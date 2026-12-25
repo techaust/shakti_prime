@@ -2,6 +2,7 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   signedInAs,
   snap,
   test,
@@ -98,6 +99,46 @@ test.describe('the lead screens as a tele-caller', () => {
     await save.focus();
     await save.click();
     await expect(mobile).toBeFocused();
+  });
+
+  test('a list nobody chose from says what to choose, on both forms', async ({ page }) => {
+    const name = `Nand Lal ${String(Date.now()).slice(-5)}`;
+    const fill = async () => {
+      await page.getByLabel('Customer name').fill(name);
+      await page.getByLabel('Mobile number').fill('98765 40177');
+      const company = page.getByLabel('Company', { exact: true });
+      if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
+    };
+    const general = page.getByText('Some details are missing or incorrect', { exact: false });
+
+    await page.goto('/leads/new');
+    await hydrated(page.getByLabel('Customer name'));
+    await fill();
+    await page.getByLabel('Village or town').fill('Bagru');
+    const save = page.getByRole('button', { name: 'Save lead' });
+    // One after another, in the order the answer names them.
+    for (const { list, says, choose } of [
+      { list: 'Line of business', says: 'Choose the line of business.', choose: 'Farmer Pumps' },
+      { list: 'Type of customer', says: 'Choose the type of customer.', choose: 'Farm' },
+      { list: 'Kind of site', says: 'Choose the kind of site.', choose: undefined },
+    ]) {
+      await save.click();
+      await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
+      await expect(page.getByLabel(list)).toBeFocused();
+      await expect(general).toHaveCount(0);
+      if (choose !== undefined) await page.getByLabel(list).selectOption({ label: choose });
+    }
+    await expectNoAxeViolations(page);
+
+    await page.goto('/leads/walk-in');
+    await hydrated(page.getByLabel('Customer name'));
+    await fill();
+    await page.getByRole('button', { name: 'Save walk-in' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Choose what the customer is interested in.' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Interested in')).toBeFocused();
+    await expect(general).toHaveCount(0);
   });
 });
 

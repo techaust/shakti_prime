@@ -430,7 +430,7 @@ describe('the handover', () => {
     // Another company knows of no such customer, and a role that adds no enquiries asks nothing.
     expect(await holder(gmOther, 2)).toEqual({ name: null });
     expect(code(await refusal(holder(caller, 2)))).toBe('forbidden');
-    expect(code(await refusal(holder(principalFor('hr', [CO]))))).toBe('forbidden');
+    expect(code(await refusal(holder(principalFor('hr_admin', [CO]))))).toBe('forbidden');
   });
 
   it('holds the lock against another caller and still lets the team lead reassign', async () => {
