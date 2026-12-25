@@ -37,12 +37,12 @@ All four points are written and pushed as `wip`; **none is proven on Postgres ye
 
 | Check | Commit | Result |
 |---|---|---|
-| typecheck contracts, db, domain, web | `48243817f` (point 5) | passed (contracts and db on `a46602ad8` with the migration) |
+| typecheck contracts, db, domain, web | `48243817f` (point 5) | passed (contracts and db on `c5f87fc5a`) |
 | `consignment.test.ts`; print and dispatch units of web | `48243817f` | 13 passed; 318 passed |
 | `dispatch.test.ts` and `returns.test.ts` on Postgres | `48243817f` | passed (71 of the run's 79) |
 | `dispatch-value.test.ts` on Postgres | `48243817f` | **8 failed**: the test gave `1` where a pick takes `1.000`. Mended, not run again |
 | five security files of db | `48243817f` | 586 passed, **14 failed**, two causes, below. Mended, not run again |
-| units of contracts, domain, web, db | `b2c65d39e` and later wip | 403; 4,875 and 1 failed; 5,157 and 12 failed; 258 and 1 failed |
+| units of contracts, domain, web, db | `e98036151`, with the tests and the registry mended in `7e1f3d837` | 403; 4,875 and 1 failed; 5,157 and 12 failed; 258 and 1 failed |
 | format:check, copy-lint | the same | passed |
 | lint of the folders | the same | **no result**: it ran out of memory; its exit code said 0. To be run folder by folder |
 
