@@ -1464,6 +1464,32 @@ describe('the worker’s take-in (messaging.media.checked)', () => {
     });
   });
 
+  it('ends as a moved document, not tried for ever, when the customer’s details went meanwhile', async () => {
+    const customer = await customerProject();
+    await askSurvey(customer);
+    const file = await mediaOn(customer.threadId ?? '', { bytes: PHOTO });
+    const { intakeId } = await run<DocumentIntakeReceived>(workers(), receiveDocumentIntake, {
+      entityId: E,
+      fileId: file,
+    });
+    await run(workers(), scanDocumentIntake, { entityId: E, intakeId });
+    // The retention rule reached the customer, whose papers may have no new file any more.
+    await asMigrator(
+      (m) => m`update accounts set anonymised_at = now() where id = ${customer.accountId}`,
+    );
+    const { transport, deps: d } = deps(['{"kind":"electricity_bill","confidence":0.9}']);
+    for (let delivery = 0; delivery < 2; delivery += 1) {
+      expect(await takeInWhatsAppDocument(E, file, d)).toEqual({ outcome: 'moved', intakeId });
+    }
+    const [copies] = await asMigrator(
+      (m) => m<{ n: number }[]>`
+        select count(*)::int as n from files
+         where purpose = 'customer_document' and account_id = ${customer.accountId}`,
+    );
+    expect(copies?.n).toBe(0);
+    expect(transport.requests).toHaveLength(0);
+  });
+
   it('leaves the paper for a person when its copy cannot be read back', async () => {
     const customer = await customerProject();
     await askSurvey(customer);

@@ -105,7 +105,13 @@ function run(
   return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(
       command,
-      { context, audit, outbox, fileStore: storeHolding(input), ...(now === undefined ? {} : { now }) },
+      {
+        context,
+        audit,
+        outbox,
+        fileStore: storeHolding(input),
+        ...(now === undefined ? {} : { now }),
+      },
       await asJustRead(command.name, input),
     ),
   );

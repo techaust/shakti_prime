@@ -49,6 +49,8 @@ export interface TakeInDeps {
 export type TakeInOutcome =
   | { outcome: Exclude<DocumentIntakeReceived['outcome'], 'received' | 'already'> }
   | { outcome: 'scan_not_clean'; intakeId: string }
+  /** The customer's details were removed meanwhile, so no paper is kept for them. */
+  | { outcome: 'moved'; intakeId: string }
   | { outcome: 'done'; intakeId: string; state: string };
 
 const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -192,12 +194,21 @@ export async function takeInWhatsAppDocument(
       sha256: sha256Hex(bytes),
     };
     const copy = { entityId, intakeId, fileId: copyId, stored };
-    await storeRowFirst({
+    const kept = await storeRowFirst({
       store: deps.store,
       key,
       bytes,
       contentType,
-      reserve: async () => (await run<ReserveFileDto>(reserveIntakeCopy, copy)).reservation,
+      reserve: async () => {
+        try {
+          return (await run<ReserveFileDto>(reserveIntakeCopy, copy)).reservation;
+        } catch (error) {
+          if (!(error instanceof DomainError)) throw error;
+          // The retention rule reached the customer: no later delivery could keep the paper either.
+          if (error.details?.reason !== 'customer_paper_anonymised') throw error;
+          return 'refused';
+        }
+      },
       record: () => run(maskDocumentIntake, copy),
       // Not recorded, so never read: the copy goes for good, whatever stopped it.
       drop: (again) => run(dropFileBytes, { entityId, fileId: copyId, forGood: !again }),
@@ -210,6 +221,10 @@ export async function takeInWhatsAppDocument(
         });
       },
     });
+    if (kept.outcome === 'refused') {
+      log.log('info', 'documents.intake_moved', { requestId: deps.requestId, intakeId });
+      return { outcome: 'moved', intakeId };
+    }
     current = await facts(intakeId);
   }
 
