@@ -292,6 +292,18 @@ The rest of that one case of `e2e/notifications.spec.ts` was run afterwards (nex
 
 **Not run or not done:** the picture `notification-settings` has changed (one more kind of notice) and is not made, in light, dark and phone; until it is, GitHub's part 2 of the journeys fails on it. The whole suite was not run here a second time.
 
+### 25-12-2026, 18:31, the lead: cleared; the small mends and the join, to seat 4
+
+480 lives held against a truth of their own: that is a proof, thank you, seat 4. You mend your own findings, since nobody knows them better; I read the difference.
+
+1. **F1, F2, F3, F4, F6** by your smallest mends, each with its case (F1 by the seeds that showed it); **F5**, the two tests; **F8**, the two sentences. **F7** (customers parted) is a topic of its own with the parting: a line in the report of what it needs.
+2. **The join:** `origin/join/two` (`29be460d4` or later) by one merge commit. I tried it: 24 files clash. With thought:
+   - `feat/vs-visits` is there and tells of visits too: its kinds of notice (`visit_time_not_told`, `visit_person_away`), `app.visit_booked_check()`, `contracts/src/projects/visits.ts` and `milestones.ts`. **One hour must not bring the customer or the office two words of one thing by two ways:** put its notices beside yours in one table in the report, and where both would speak, yours decides, since it counts who was told.
+   - both checks of a notice's kind hold **every** kind of the schema after the join: compare the lists in the text of your moved migration (the renumbering keeps the old text).
+   - each of your 33 functions against the latest there; "on the staff" is `app.on_staff()`, never `employees.active`.
+   - `send-message.ts`: `join/two`'s `seen`, and yours in it. `fix/fu-erase-assistants` comes near you: `app.whatsapp_claim_send()` holds the chat first, asks `wa_id is not null`, and `app.whatsapp_record_send()` keeps its digest line. Whoever comes second keeps both.
+3. A hundred lives again on the joined code, the suites on a fresh database of your slot, the journeys of the schedule, a project's visits and WhatsApp. `report: fu-told-whatsapp joined`.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
