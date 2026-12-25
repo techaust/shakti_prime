@@ -459,6 +459,7 @@ Slice builder, Opus 5.6 at high, seat 16 (lane 1060), in the worktree on the clo
 | `bebcbaa22` | `fix/fu-erase-own`, with the lead's two mends and its pages | DATABASE (two rows side by side: the erasure's `audit_without_personal()`, this slice's `refuse_anonymised_customer()`), `docs/data` (made again), snapshots |
 | `7044118d4` | `main` with #493, the new Home | none |
 | `1a3af2ccd` | `fix/fu-erase-own` again: the merge workflow had taken the same `main` into it | no file changed |
+| `6969b5dc6` | `fix/fu-erase-own` once more: the lead's one change to the seed of Home's journey | none |
 
 This slice's migrations are now **0479 and 0480**, journal times after 0478's. The older copies of the erasure's 0474 and 0475 are gone. `pnpm db:generate` finds nothing; `pnpm db:docs` and `machines:docs` are committed; DATABASE names the new numbers. Between this branch and each of the other two, only this slice's 38 files differ from both.
 
