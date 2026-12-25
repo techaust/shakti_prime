@@ -173,12 +173,26 @@ Two reviewers, apart from each other, found the same high fault: that settles it
 5. **11:** `file_unused` is left alone in both places, with a test, whichever of the branches comes first.
 
 ### 25-12-2026, seat 15: the fix round (lane 1183)
-**Where it stands:** the whole `pnpm test:security` has **not** passed on the final code yet. What was run:
-- *Once, on the empty database, on `8049c3a03`:* the db suite stopped it: 131 files passed and 3 failed (4,137 cases passed, 3 failed, 4 skipped); domain and web did not start. Two failures were lists to fill in (`retention-contact`, `right-deciders`). The third, `shared-writes`, showed a gap: `app.release_stored_round()` asked for the right and not for every company, which only the command did; it asks now (`71a8f0fd8`, in `0527`), with a case.
-- *Then, on the same database and `71a8f0fd8`, domain and web by themselves:* web 1,354 passed, 3 skipped (101 files); domain 5,663 passed, 5 failed (285 files). Two were this slice's: `copy-and-erasure`, a new suite of `join/two` that recorded an export with no store at hand (its runner has one now), and `shared-writes`, the list of commands. Three were not: `press-outcome` and `reports-margins-export` passed when run again; `claim-work` looks for 7654 in what it reads and met the random number 276545 of another suite's fixture, so it fails on this database and passes on most.
-- After the mends the failing files were run again and passed, but for `claim-work` as said. **An empty database is needed once more, for one whole run.**
+**Done.** Everything of the two rulings is built, with `origin/join/two` as it stood at the close of 25-12-2026 (`b80598ef2`) merged in (`8f3c6a717`).
 
-Before that, everything of the two rulings is built and pushed, with `origin/join/two` as it stood at the close of 25-12-2026 (`b80598ef2`) merged in (`8f3c6a717`). What is left is `pnpm test:security` whole on an empty database, its counts here, and the commit `report: fu-files-certain fixes`.
+**The whole security suite, on `0ff4e31fd`, once, on an empty database: green** (`pnpm test:security --continue`, exit code 0).
+
+| Suite | Files | Passed | Skipped |
+|---|---|---|---|
+| db | 134 | 4,145 | 0 |
+| domain | 285 | 5,669 | 0 |
+| web | 101 | 1,354 | 3 |
+
+`print-two-runs` drew the seed `TWO_RUNS_SEED=785547423`. Only this file changed after `0ff4e31fd`.
+
+**The first whole run was red**, on `8049c3a03`: the db suite failed in three files, and domain and web did not start. Two were lists to fill in (`retention-contact`, `right-deciders`). The third, `shared-writes`, showed a gap: `app.release_stored_round()` asked for the right and not for every company, which only the command did; it asks now, with a case. Domain and web were then run by themselves on the used database (`71a8f0fd8`): web green, domain with five failures.
+- Two were this slice's: the runner of the erasure suites had no store at hand for a new suite of `join/two`, and the commands' list lacked `files.round.release`.
+- `press-outcome` (line 83) asks for the outcome right after it lets the open transaction go, and before it waits for it to end, so now and then it still reads `running`: the test's own race.
+- `claim-work` (line 437) forbids `7654` in what it reads and met the random number 276545 of another suite's fixture. Its search case (line 374) failed only on the used database; the cause was not looked for.
+- `reports-margins-export` (line 290) counted one event of somebody else since the file began; whose was not found, as the database has been emptied since.
+None of these three files is this slice's, none was changed, and all passed in the whole run above.
+
+**One unit test fails, and not by this slice:** `apps/web/src/screens/ask-start.test.ts` expects `leadsByStage` among the questions Ask offers. It and `ask-start.ts` are the same on `join/two` (`b80598ef2`).
 
 Each mend had a test that failed before it, unless said otherwise.
 
@@ -207,7 +221,7 @@ Each mend had a test that failed before it, unless said otherwise.
 5. A failover of the database also counts as another database (its timeline changes), so it stops the rounds until someone has looked.
 6. After a restore the past rounds are left in place; the older line of `incidents.md` §6 said to delete them.
 
-**Checks on `8f3c6a717`:** typecheck of contracts, db, domain and web clean; eslint on contracts, domain, db and web clean; format and copy-lint clean; `db:generate` finds nothing, `db:docs` and `machines:docs` written; build, and every one of 201 pages within its budget. Unit tests: contracts 408, db 259, domain 4,948, ui 313, web 6,706 passed, 1 skipped and **1 failed**: `apps/web/src/screens/ask-start.test.ts` (*leadsByStage*), whose two files are the same on `join/two`, so it fails there too; not touched. Suites on 54332: `tests/security` of domain and the changed command files 526; the changed web suites 200 on the merge before. The panel was driven once in Chromium at desktop and phone width by a journey I did not keep (36 passed each, axe and the buttons' alignment with it): no journey of the repository writes to the database, and a seeded stop would stand in the page's pictures.
+**The other checks, on `8f3c6a717`** (after it, for what changed: typecheck of db and domain, eslint on `packages/db` and the domain's tests, the unit tests of db and the format, all clean)**:** typecheck of contracts, db, domain and web clean; eslint on contracts, domain, db and web clean; format and copy-lint clean; `db:generate` finds nothing, `db:docs` and `machines:docs` written; build, and every one of 201 pages within its budget. Unit tests: contracts 408, db 259, domain 4,948, ui 313, web 6,706 passed, 1 skipped and **1 failed**: `apps/web/src/screens/ask-start.test.ts` (*leadsByStage*), whose two files are the same on `join/two`, so it fails there too; not touched. Suites on 54332: `tests/security` of domain and the changed command files 526; the changed web suites 200 on the merge before. The panel was driven once in Chromium at desktop and phone width by a journey I did not keep (36 passed each, axe and the buttons' alignment with it): no journey of the repository writes to the database, and a seeded stop would stand in the page's pictures.
 **`EXPLAIN (ANALYZE)`** over 9,000 kept runs: `app.stored_round_state()` 10 ms, `app.stored_round_check()` 5 ms, `app.stored_round_stopped()` 0.3 ms, `app.notice_round_stopped()` 0.4 ms.
 
 **Not certain:** a real restore was not made; what one changes was put into the rows by hand, and the rows deleted. A deletion that S3 carries out within the moment between another run's record and the mark leaves a `ready` paper with no bytes; the next delivery of its job prints it again.
