@@ -283,7 +283,7 @@ const BOXES: Record<string, Box> = {
     form: (
       <AnswerForm
         project={project}
-        gate={{ id: 'g', gate: 'feasibility' }}
+        gate={{ id: 'g', gate: 'feasibility', submittedAt: null }}
         own={false}
         load="1200.00"
         papers={{ missing: '', href: '/projects' }}
