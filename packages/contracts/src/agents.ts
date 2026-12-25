@@ -471,6 +471,8 @@ export const InboxProjectDto = z
   .object({
     projectId: IdSchema,
     projectNo: z.string(),
+    /** Whose project it is, by the project's own reads; null when they name nobody to the viewer. */
+    customerName: z.string().nullable(),
     stepKey: z.string().nullable(),
     stepTitle: z.string().nullable(),
     daysLate: z.number().int().min(0).nullable(),
@@ -629,7 +631,7 @@ export const InboxDecidedItemDto = z
     edited: z.boolean(),
     subjectType: InboxSubjectTypeSchema,
     subjectId: IdSchema,
-    /** The customer, when the caller reads the lead or customer; null otherwise. */
+    /** The customer, when the caller reads the lead, the customer or the project; null otherwise. */
     subjectName: z.string().nullable(),
     accountId: IdSchema.nullable(),
     /** The project's number, when it is about a project the caller reads; null otherwise. */

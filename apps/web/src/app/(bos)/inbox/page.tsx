@@ -32,7 +32,7 @@ export default async function InboxPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { access, principal } = await screenAccess(navRequires('inbox'));
+  const { access, principal, can } = await screenAccess(navRequires('inbox'));
   const t = await getTranslations('agentInbox');
   const address = inboxAddress(await searchParams);
   const decided = address.view === 'decided';
@@ -43,7 +43,7 @@ export default async function InboxPage({
   const waiting = inboxWaiting();
   const body = decided
     ? decidedBody(address, companies, principal.id)
-    : waitingBody(address, companies, principal.id, waiting);
+    : waitingBody(address, companies, principal.id, waiting, can('crm.lead.assign', 'team'));
   const [counted, shown] = await Promise.all([waiting, body]);
   const tabs = (
     <PageTabs label={t('tabs.label')}>
@@ -80,6 +80,7 @@ async function waitingBody(
   companies: Record<number, string>,
   person: string,
   waiting: ReturnType<typeof inboxWaiting>,
+  givesLeads: boolean,
 ) {
   const [page, named, counted] = await Promise.all([
     listInbox({
@@ -102,6 +103,7 @@ async function waitingBody(
         counts={counted.ok ? counted.data.groups : []}
         companies={companies}
         person={person}
+        givesLeads={givesLeads}
         opened={opened}
         openedFailure={named === undefined ? undefined : firstFailure(named)}
       />

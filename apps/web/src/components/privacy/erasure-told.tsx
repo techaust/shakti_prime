@@ -4,7 +4,7 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { useFormatter, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { PRIVACY_ERASED_RECORDS } from '../../screens/contract-values';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { orderHref } from '../../screens/orders';
 import { privacyCaseHref, privacyItemGroups, privacyItemKey } from '../../screens/privacy';
 import { ItemAbout, ItemWords } from './item-parts';

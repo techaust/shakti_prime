@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import {
   commitProgress,
   failedBatchRange,

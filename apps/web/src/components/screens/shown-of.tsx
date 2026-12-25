@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { Suspense, use } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /** How many a view holds: its tab's count, which comes after the list as the dearer read. */
 export type ViewTotal = { count: number; more?: boolean } | undefined;

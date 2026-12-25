@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { listLeadRows } from '../../actions/leads-list';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { leadPageHref } from '../../screens/lead-page';
 import type { LeadsAddress } from '../../screens/leads-list';
 import { PartFailure, SignalPlace } from '../calling/signal';

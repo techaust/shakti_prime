@@ -4,8 +4,8 @@ import type { ScreenAccess } from './access';
 /** A question to begin with, by its words under `ask.start`. */
 export type StartQuestion = keyof (typeof en)['ask']['start'];
 
-/** How many a person is offered: enough to begin, few enough to read. */
-const OFFERED = 6;
+/** How many a person is offered: enough to begin, few enough that a phone shows the box below. */
+const OFFERED = 4;
 
 /**
  * The questions Ask offers on an empty page, each one that a lookup of Ask answers under the

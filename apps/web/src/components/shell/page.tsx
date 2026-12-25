@@ -27,11 +27,6 @@ export interface PageProps {
   more?: ReactNode;
   /** The page's own views (`PageTabs`), in place of the tabs of its menu entry. */
   tabs?: ReactNode;
-  /**
-   * Buttons as pages drew them before the header had places for them. It goes when the last page
-   * has moved its own (`page-actions.test.ts` holds which are left).
-   */
-  actions?: ReactNode;
   width?: PageWidth;
   className?: string;
   children: ReactNode;
@@ -80,7 +75,6 @@ export function PageLayout({
   more,
   tabs,
   form,
-  actions,
   width = 'full',
   className,
   children,
@@ -110,7 +104,7 @@ export function PageLayout({
           className={cn(
             'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
             // More alone stands beside the title, however long the line under it is.
-            !hasBar && !drawn(actions) && 'flex-nowrap',
+            !hasBar && 'flex-nowrap',
           )}
         >
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -130,9 +124,6 @@ export function PageLayout({
               <p className="text-text-muted max-w-form">{keepDates(description)}</p>
             ) : null}
           </div>
-          {drawn(actions) ? (
-            <div className="flex flex-wrap items-center gap-2">{actions}</div>
-          ) : null}
           {hasBar ? (
             <div ref={form?.barRef} data-action-bar={form ? 'form' : ''}>
               {form ? (

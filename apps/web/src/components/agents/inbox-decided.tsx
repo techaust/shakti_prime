@@ -43,9 +43,10 @@ export function InboxDecided({
   const subject = (item: InboxDecidedItemDto) => {
     const name =
       item.subjectType === 'project'
-        ? item.projectNo === null
-          ? t('decided.project')
-          : t('decided.projectName', { project: item.projectNo })
+        ? (item.subjectName ??
+          (item.projectNo === null
+            ? t('decided.project')
+            : t('decided.projectName', { project: item.projectNo })))
         : (item.subjectName ?? t('decided.customer'));
     return t(`kinds.${kindOf(item.group)}.past`, { name });
   };

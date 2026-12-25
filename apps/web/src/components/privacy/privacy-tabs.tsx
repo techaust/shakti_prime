@@ -2,7 +2,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { privacyIncidentsHref, privacyListHref } from '../../screens/privacy';
 
 /** The companies the person works in, for the page's own tabs; none for a person of one company. */

@@ -4,7 +4,7 @@ import { Figure, Figures } from '@shakti/ui/figure';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import {
   loanEnded,
   loansStanding,

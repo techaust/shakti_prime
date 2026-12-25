@@ -7,7 +7,7 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { dispatchHref } from '../../screens/dispatch';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { withQuery } from '../../screens/grown-list';
 import type { HomeReach } from '../../screens/home-waiting';
 import { listCompany } from '../../screens/home-work';

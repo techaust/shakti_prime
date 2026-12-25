@@ -27,7 +27,7 @@ import {
   OPPORTUNITY_NURTURE_REASONS,
 } from '../../screens/contract-values';
 import { dueFromLocal } from '../../screens/customers';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { NURTURE_CALL_DAYS, REOPEN_DAYS } from '../../screens/lead-page';
 import { useFailureSentence } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';

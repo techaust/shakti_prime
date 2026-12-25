@@ -441,7 +441,7 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
     );
     await checked(clean, false, new Date(NOON.getTime() - 5 * DAY));
     await checked(listed, true, new Date(NOON.getTime() - DAY));
-    for (const lead of [clean, listed]) {
+    for (const lead of [clean, { ...listed, e164: clean.e164 }]) {
       expect(await failure(dial(lead, deps(port)))).toMatchObject({
         reason: 'dial_refused',
         refusals: ['recipient_on_dnd'],

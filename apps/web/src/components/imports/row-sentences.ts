@@ -8,7 +8,7 @@ import type {
 } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { MORE_SITES_MAX } from '../../screens/contract-values';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { rowProblemKey, rowValue, type RowFinding } from '../../screens/import-wizard';
 import { namesakeWords } from '../../screens/vendor-namesakes';
 import { useCommaWords } from '../screens/use-comma-words';

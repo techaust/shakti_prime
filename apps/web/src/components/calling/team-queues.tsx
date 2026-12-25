@@ -6,7 +6,7 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { callerQueueHref } from '../../screens/calling';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { BADGE_WRAPS } from './badge-wraps';
 import { NearTime } from './time-beside';
 

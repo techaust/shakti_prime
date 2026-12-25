@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -67,5 +69,14 @@ describe('the root error screen', () => {
     const tree = ErrorScreen({ error: new Error('x'), reset });
     retryHandler(tree)?.();
     expect(reset).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the two screens that are in the first load of every page', () => {
+  // Next.js's own link would come a second and a third time to every page: 3 kB for each of these.
+  it.each(['error.tsx', 'not-found.tsx'])('%s goes home by a plain link', (file) => {
+    const source = readFileSync(path.join(import.meta.dirname, file), 'utf8');
+    expect(source).not.toMatch(/from 'next\/link'/);
+    expect(source).toMatch(/<a\s+href="\/home"/);
   });
 });

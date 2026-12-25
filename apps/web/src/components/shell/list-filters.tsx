@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { addressWith, searchToKeep } from './list-filter-address';
 import { useNoSignalHold, type Choice } from './no-signal-hold';
 

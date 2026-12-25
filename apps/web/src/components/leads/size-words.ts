@@ -2,7 +2,7 @@
 
 import type { LeadPageDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /** The size that fits, in words: "2.7 kWp", "5 HP"; nothing while the lead has none. */
 export function useSizeWords(): (size: LeadPageDto['size']) => string | undefined {

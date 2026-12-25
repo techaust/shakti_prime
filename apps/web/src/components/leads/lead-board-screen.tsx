@@ -25,9 +25,17 @@ import {
 import { CallIcon, MoreIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useState, type ComponentProps, type DragEvent, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useState,
+  type ComponentProps,
+  type DragEvent,
+  type ReactNode,
+} from 'react';
+import { useLoadedAhead } from '../calling/loaded-ahead';
+import { whenHere } from '../calling/when-here';
 import { listBoardStageLeads, moveOpportunityStage } from '../../actions/crm';
 import {
   appendStagePage,
@@ -45,7 +53,7 @@ import {
 } from '../../screens/lead-board';
 import { formatDateTime } from '../../screens/format';
 import { leadPageHref } from '../../screens/lead-page';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 import { useCommand, useQuery } from '../screens/use-command';
 import { usePart } from '../screens/use-part';
 import { useAnswerWords } from './answer-words';
@@ -59,7 +67,10 @@ const loadQuestions = () => import('./lead-questions').then((m) => m.LeadQuestio
 const loadDetails = () => import('./qualification-card').then((m) => m.QualificationDialog);
 
 /** What a colleague moved between the page and a drop, fetched with the first such answer. */
-const MovedMeanwhile = dynamic(() => import('./moved-meanwhile').then((m) => m.MovedMeanwhile));
+const loadMoved = whenHere(() => import('./moved-meanwhile'));
+/** Why a card did not move. `next/dynamic` would weigh more than what it brings. */
+const MovedMeanwhile = lazy(() => loadMoved().then((m) => ({ default: m.MovedMeanwhile })));
+const LOADED_AHEAD = [loadMoved];
 
 const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
   open: 'accent',
@@ -100,6 +111,7 @@ export function LeadBoardScreen({
   const common = useTranslations('common');
   const answered = useAnswerWords();
   const states = statesFor(show);
+  useLoadedAhead(LOADED_AHEAD);
   const [board, setBoard] = useState(initial);
   const [dialog, setDialog] = useState<{ kind: LeadQuestion; lead: BoardLeadDto } | undefined>();
   const [details, setDetails] = useState<BoardLeadDto | undefined>();
@@ -253,19 +265,22 @@ export function LeadBoardScreen({
 
       {dropped === undefined || move.failure === undefined ? null : move.failure.asRead ===
         undefined ? (
-        <FailureMessage failure={move.failure} />
+        <FailureLater failure={move.failure} />
       ) : move.pending ? null : (
-        <MovedMeanwhile
-          name={dropped.customerName}
-          stageId={dropped.stageId}
-          stageNames={stageNames}
-          failure={move.failure}
-        />
+        <Suspense fallback={null}>
+          {' '}
+          <MovedMeanwhile
+            name={dropped.customerName}
+            stageId={dropped.stageId}
+            stageNames={stageNames}
+            failure={move.failure}
+          />
+        </Suspense>
       )}
       {unsold === 0 ? null : (
-        <FailureMessage failure={{ error: 'win_needs_order', attempt: unsold }} />
+        <FailureLater failure={{ error: 'win_needs_order', attempt: unsold }} />
       )}
-      <FailureMessage failure={more.failure} />
+      <FailureLater failure={more.failure} />
       <p role="status" className="sr-only">
         {move.pending ? t('moving') : ''}
       </p>
