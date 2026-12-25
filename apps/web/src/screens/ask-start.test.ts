@@ -11,7 +11,7 @@ describe('the questions Ask offers to begin with', () => {
   it('are only those a lookup answers under the person’s grants', () => {
     expect(startQuestions(holding('knowledge.vault.read.staff'))).toEqual(['item', 'rule', 'file']);
     const withLeads = startQuestions(holding('knowledge.vault.read.staff', 'crm.lead.read'));
-    expect(withLeads).toContain('leadsByStage');
+    expect(withLeads).toContain('salesThisMonth');
     expect(withLeads).not.toContain('dealerCredit');
   });
 

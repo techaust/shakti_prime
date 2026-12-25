@@ -18,14 +18,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import {
-  approveSuggestion,
-  completeRoutedWork,
-  dismissSuggestion,
-  editSuggestion,
-  listInbox,
-  rejectSuggestion,
-} from '../../actions/agents';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import {
@@ -53,7 +45,7 @@ import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-
 import { answerLost } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
-import { useQuery, type CommandFailure } from '../screens/use-command';
+import type { CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
 import {
   addPage,
@@ -84,11 +76,16 @@ const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
+const InboxMore = dynamic(() => import('./inbox-more').then((m) => m.InboxMore));
+let acts: typeof import('./inbox-acts') | undefined;
+const loadActs = () =>
+  import('./inbox-acts').then((m) => {
+    acts = m;
+    return m;
+  });
 const loadKeys = () => import('./inbox-keyboard');
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
-
-const PAGE_SIZE = 50;
 
 /** A second press so soon after the last is the same press, now over another item's button. */
 const SAME_PRESS_MS = 500;
@@ -103,18 +100,9 @@ function useSamePress() {
   return { isSame, taken };
 }
 
-/** Sends one press by the action that exists for it. */
-function send({ input, key }: HeldAction<InboxPress>) {
-  const { entityId, itemId, decision, changes } = input;
-  const ref = { entityId, itemId };
-  if (decision === 'approve') {
-    return changes === undefined
-      ? approveSuggestion(ref, key)
-      : editSuggestion({ ...ref, changes }, key);
-  }
-  if (decision === 'reject') return rejectSuggestion(ref, key);
-  return decision === 'dismiss' ? dismissSuggestion(ref, key) : completeRoutedWork(ref, key);
-}
+/** Sends one press; at once when its part is here, since a page that closes waits for nothing. */
+const send = (press: HeldAction<InboxPress>) =>
+  acts === undefined ? loadActs().then((m) => m.sendPress(press)) : acts.sendPress(press);
 
 /** An answer that did not go through, with the press it was. */
 interface Refusal {
@@ -198,7 +186,6 @@ export function InboxScreen({
   const [Leaving, setLeaving] = useState<Leaving>();
   const [unsent, setUnsent] = useState<Unsent | undefined>();
   const sayError = useSayError();
-  const more = useQuery<InboxPageDto>();
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
@@ -212,6 +199,7 @@ export function InboxScreen({
       loadQuestion,
       loadNotes,
       loadTogether,
+      loadActs,
     ]) {
       load().catch(() => undefined);
     }
@@ -248,7 +236,9 @@ export function InboxScreen({
     itemId,
     entityId,
   }: InboxPress): Promise<'waits' | 'gone' | undefined> {
-    const read = await listInbox({ limit: 1, itemId, entityId }).catch(() => undefined);
+    const read = await loadActs()
+      .then((m) => m.readItem({ itemId, entityId }))
+      .catch(() => undefined);
     if (read?.ok !== true) return undefined;
     const [now] = read.data.items;
     if (now === undefined) {
@@ -551,30 +541,15 @@ export function InboxScreen({
                   </InboxGroupRows>
                 ))}
                 {list.cursor === null ? null : (
-                  <Button
-                    variant="secondary"
-                    className="self-start"
-                    pending={more.pending}
-                    onClick={() => {
-                      const { cursor } = list;
-                      more.load(
-                        () =>
-                          listInbox({
-                            limit: PAGE_SIZE,
-                            cursor,
-                            ...(group === undefined ? {} : { group }),
-                            ...(company === undefined ? {} : { entityId: company }),
-                          }),
-                        (page) => {
-                          setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
-                        },
-                      );
+                  <InboxMore
+                    cursor={list.cursor}
+                    group={group}
+                    company={company}
+                    onPage={(cursor, page) => {
+                      setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
                     }}
-                  >
-                    {t('list.loadMore')}
-                  </Button>
+                  />
                 )}
-                <FailureMessage failure={more.failure} />
               </div>
             }
             chosen={
