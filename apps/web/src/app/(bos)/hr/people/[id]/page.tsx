@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('hr-leave'), (await getTranslations('hr.person'))('title'));
+  return screenTitle(navRequires('my-leave'), (await getTranslations('hr.person'))('title'));
 }
 
 /**
@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * read; anyone else gets the not-found screen, since row security hides the record.
  */
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
-  const { principal, access, can } = await screenAccess(navRequires('hr-leave'));
+  const { principal, access, can } = await screenAccess(navRequires('my-leave'));
   const { id } = await params;
   if (!UUID.test(id)) notFound();
   const sheet = await getEmployee({ id });

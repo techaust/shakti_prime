@@ -936,8 +936,8 @@ test.describe("the person's menu", () => {
       await page.goto('/home');
       await (await accountButton(page)).click();
       await page.getByRole('menuitem', { name: 'My work' }).click();
-      await expect(page).toHaveURL(/\/hr\/leave$/);
-      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
+      await expect(page).toHaveURL(/\/my-work$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of your own work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
       // No line of this role's menu holds them, so the person's button is marked.
       if (!isPhone()) {
@@ -946,8 +946,8 @@ test.describe("the person's menu", () => {
           'true',
         );
       }
-      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
-      await expect(page).toHaveURL(/\/expenses/);
+      await (await hydrated(tabs.getByRole('link', { name: 'Claims' }))).click();
+      await expect(page).toHaveURL(/\/my-work\/claims$/);
       await expectNoAxeViolations(page);
     });
   });
@@ -1246,7 +1246,7 @@ test.describe("a page's header", () => {
         .getByRole('navigation', { name: 'Settings', exact: true });
       const back = page.getByRole('main').getByRole('link', { name: 'Settings', exact: true });
       const tabs = page.getByRole('navigation', { name: 'Pages of Shifts, leave and holidays' });
-      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Leave types');
+      await expect(tabs.locator('[aria-current="page"]')).toHaveText('Kinds of leave');
       // From 1536 px on the list stands beside the page; below that a wide table needs the room.
       if (!isPhone()) {
         for (const width of [1280, 1535]) {
@@ -1391,7 +1391,7 @@ test.describe('the list of the settings', () => {
         'Safety',
         'Connections',
       ]);
-      await expect(settings(page)).toHaveCount(22);
+      await expect(settings(page)).toHaveCount(24);
       await expectNoAxeViolations(page);
       await snap(page, 'settings');
       if (!isPhone()) return;

@@ -10,6 +10,7 @@ import {
   EmployeeLeavingInput,
   GetEmployeeInput,
   HrChoicesInput,
+  LeavePreviewInput,
   LeaveWithdrawalInput,
   ListEmployeesInput,
   ListHolidaysInput,
@@ -17,12 +18,16 @@ import {
   ListShiftsInput,
   PersonStandingInput,
   ReinstateEmployeeInput,
+  ReadDaysOffInput,
+  ReadLeaveAwayInput,
+  ReadLeaveRequestInput,
   RequestLeaveInput,
   SetHolidayInput,
   SetLeaveTypeInput,
   SetShiftInput,
   UpdateEmployeeInput,
   WithdrawLeaveInput,
+  type DaysOffDto,
   type EmployeeDto,
   type EmployeeLeavingDto,
   type EmployeePageDto,
@@ -30,7 +35,10 @@ import {
   type HolidayDto,
   type HolidayListDto,
   type HrChoicesDto,
+  type LeaveAwayDto,
+  type LeaveDecisionDto,
   type LeaveMovementDto,
+  type LeavePreviewDto,
   type LeaveDecidedDto,
   type LeaveRequestDto,
   type LeaveScreenDto,
@@ -43,12 +51,14 @@ import {
   type PersonStandingDto,
   type ShiftDto,
   type ShiftListDto,
+  type ShiftPeopleDto,
 } from '@shakti/contracts';
 import {
   adjustLeave as adjustLeaveCommand,
   approveLeave as approveLeaveCommand,
   cancelLeave as cancelLeaveCommand,
   cancelLeaving as cancelLeavingCommand,
+  countShiftPeople as countShiftPeopleQuery,
   createEmployee as createEmployeeCommand,
   deactivateEmployee as deactivateEmployeeCommand,
   executeCommand,
@@ -66,6 +76,10 @@ import {
   readEmployeeLeaving as readEmployeeLeavingQuery,
   readPersonStanding as readPersonStandingQuery,
   reinstateEmployee as reinstateEmployeeCommand,
+  readDaysOff as readDaysOffQuery,
+  readLeaveAway as readLeaveAwayQuery,
+  readLeavePreview as readLeavePreviewQuery,
+  readLeaveRequest as readLeaveRequestQuery,
   rejectLeave as rejectLeaveCommand,
   requestLeave as requestLeaveCommand,
   setHoliday as setHolidayCommand,
@@ -325,6 +339,17 @@ export async function listShifts(rawInput: unknown): Promise<ActionResult<ShiftL
   });
 }
 
+/** How many people of the companies viewed work each shift, and how many have none. */
+export async function countShiftPeople(): Promise<ActionResult<ShiftPeopleDto>> {
+  return toResult('countShiftPeople', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => countShiftPeopleQuery(ctx), {
+      name: 'countShiftPeople',
+    });
+  });
+}
+
 export async function listLeaveTypes(rawInput: unknown): Promise<ActionResult<LeaveTypeListDto>> {
   return toResult('listLeaveTypes', async () => {
     const principal = await signedIn();
@@ -361,6 +386,18 @@ export async function readEmployeeLeaving(
   });
 }
 
+/** The working days leave would take and what is then left, before it is asked for. */
+export async function readLeavePreview(rawInput: unknown): Promise<ActionResult<LeavePreviewDto>> {
+  return toResult('readLeavePreview', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LeavePreviewInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeavePreviewQuery(ctx, input), {
+      name: 'readLeavePreview',
+    });
+  });
+}
+
 /** What still stands in the name of a person who leaves or left. */
 export async function readPersonStanding(
   rawInput: unknown,
@@ -371,6 +408,18 @@ export async function readPersonStanding(
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => readPersonStandingQuery(ctx, input), {
       name: 'readPersonStanding',
+    });
+  });
+}
+
+/** The days that are no working day for a person, for the calendar they pick leave on. */
+export async function readDaysOff(rawInput: unknown): Promise<ActionResult<DaysOffDto>> {
+  return toResult('readDaysOff', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadDaysOffInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readDaysOffQuery(ctx, input), {
+      name: 'readDaysOff',
     });
   });
 }
@@ -386,6 +435,18 @@ export async function listLeftSignIns(): Promise<ActionResult<LeftSignInsDto>> {
   });
 }
 
+/** Who is on approved leave between two days, for whoever decides leave. */
+export async function readLeaveAway(rawInput: unknown): Promise<ActionResult<LeaveAwayDto>> {
+  return toResult('readLeaveAway', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadLeaveAwayInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveAwayQuery(ctx, input), {
+      name: 'readLeaveAway',
+    });
+  });
+}
+
 /** Whose sign-in the last night closed because they left, for the Executives and HR. */
 export async function listNightClosed(): Promise<ActionResult<NightClosedDto[]>> {
   return toResult('listNightClosed', async () => {
@@ -393,6 +454,18 @@ export async function listNightClosed(): Promise<ActionResult<NightClosedDto[]>>
     const { requestId } = await requestMeta();
     return executeQuery(principal, { requestId }, (ctx) => listNightClosedQuery(ctx), {
       name: 'listNightClosed',
+    });
+  });
+}
+
+/** One leave request, for the page it is decided on. */
+export async function readLeaveRequest(rawInput: unknown): Promise<ActionResult<LeaveDecisionDto>> {
+  return toResult('readLeaveRequest', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadLeaveRequestInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (ctx) => readLeaveRequestQuery(ctx, input), {
+      name: 'readLeaveRequest',
     });
   });
 }

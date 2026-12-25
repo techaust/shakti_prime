@@ -100,7 +100,9 @@ const iso = (value: Date | string | null): string | null =>
  *   for the number, run in this transaction with the call's own key, then the call is recorded
  *   unanswered on that lead with a callback for the lead's owner due now inside calling hours, else
  *   at the next opening; `calls.missed.recorded` tells the owner.
- * The number is never stored on the call nor audited.
+ * The number is never stored on the call nor audited. The call names whose it was when one person of
+ * the company has it; whoever else has it counts as having rung too, for the clean-up of old
+ * customers alone (`app.number_rang()`).
  */
 export const recordInboundCall = defineCommand({
   name: 'calls.inbound_call.record',
@@ -160,7 +162,7 @@ export const recordInboundCall = defineCommand({
         sql`select outcome, provider_call_id
               from app.record_inbound_call(${entityId}::smallint, ${id}::uuid,
                                            ${input.callSid}::text, ${answererId}::uuid,
-                                           ${startedAt}::timestamptz)`,
+                                           ${startedAt}::timestamptz, ${input.from}::text)`,
       )) as unknown as { outcome: 'recorded' | 'repeat'; provider_call_id: string }[];
       if (row === undefined) throw new DomainError('internal', 'the inbound call answered no row');
       if (row.outcome === 'repeat') {

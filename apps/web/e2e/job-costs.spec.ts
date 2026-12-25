@@ -16,9 +16,9 @@ import { JOB_COST_JOURNEY as J } from './support/users';
 // one job (`e2e/setup/job-costs.ts`): a confirmed order with its budget, a project, a delivered
 // dispatch, a labour charge and its reversal, a crane charge, an approved expense, a warranty
 // replacement with the supplier's credit, a sales invoice with GST and a credit note, and a visit
-// by the field engineer. Accounts finds the job with its cost by kind, budget, revenue and margin,
-// opens its sheet and sees each source, and switches to the totals by business line and by
-// engineer; the Executive sees the job's figures on the project's Costs tab; the General Manager
+// by the field engineer; and a second order whose pump cost more than its budget. Accounts opens
+// on the jobs over their budget; finds the other job with its budget, what was billed and its margin,
+// opens it and sees each source; and reads the totals by business line and by engineer; the Executive sees the job's figures on the project's Costs tab; the General Manager
 // and the Inventory Manager have no Job costs and are shown the not-found screen; the Project
 // Manager has no Costs tab. The journeys only read, so the three projects share the one job.
 // No name or figure here is client data.
@@ -27,76 +27,85 @@ const NOT_FOUND = /^We couldn[’']t find this screen$/;
 /** The period's line names this month's days. */
 const PERIOD_LINE = /^Orders confirmed from /;
 
-/** Every row of a table, or every card of its list on a phone. */
-function rowsOf(grid: Locator): Locator {
-  return grid.locator('tbody tr').or(grid.getByRole('listitem'));
-}
-
-/** What changes with the day on the list and the totals: the period's two dates and its line. */
-function periodMasks(page: Page) {
-  return [
-    page.getByLabel('Confirmed from'),
-    page.getByLabel('Confirmed up to'),
-    page.getByText(PERIOD_LINE),
-  ];
-}
+/**
+ * What the other journeys' orders and the clock move: the line of the whole period, the tabs with
+ * their counts, and the rows that are not this journey's.
+ */
+const moving = (page: Page, list: Locator, mine: string) => [
+  page.getByText(PERIOD_LINE),
+  // Whole, since a count of one figure more moves the tabs after it.
+  page.getByRole('navigation', { name: 'Job costs by view' }),
+  list.locator('tbody tr, li').filter({ hasNotText: mine }),
+];
 const SHEET = `/finance/job-costs/${J.orderId}?company=${String(J.entityId)}`;
-
-/** The list of company 1's delivered commercial solar jobs this month, as Accounts chooses it. */
-async function showDeliveredSolarJobs(page: Page): Promise<void> {
-  await (
-    await hydrated(page.getByLabel('Business line'))
-  ).selectOption({
-    label: 'Commercial solar projects',
-  });
-  await page.getByLabel('Order status').selectOption({ label: 'Delivered' });
-  await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await expect(page).toHaveURL(/segment=commercial_epc/);
-}
 
 test.describe('job costs as Accounts', () => {
   test.use(signedInAs('accounts'));
 
-  test('finds the job with its figures, opens its sheet and sees where each cost came from', async ({
-    page,
-  }) => {
+  test('opens on the jobs over their budget, and the job says by how much', async ({ page }) => {
     await page.goto('/finance/job-costs');
     await expect(page.getByRole('heading', { name: 'Job costs', level: 1 })).toBeVisible();
+    const over = dataGrid(
+      page,
+      'Jobs that used more material than their budget, the furthest over first',
+    );
+    const row = rowOf(over, J.over.soNo);
+    await expect(row).toContainText(J.over.material);
+    await expect(row).toContainText(`of ${J.over.budget}`);
+    await expect(row).toContainText(`${J.over.by} over`);
+    await expect(row).toContainText('Not billed yet');
+    // A job that used just what was planned is not over.
+    await expect(rowOf(over, J.soNo)).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await showDeliveredSolarJobs(page);
+    await snap(page, 'job-costs-over-budget', { mask: moving(page, over, J.over.soNo) });
+
+    await row.getByRole('link', { name: J.customer }).click();
+    await expect(page.getByRole('heading', { name: J.customer, level: 1 })).toBeVisible();
+    await expect(page.getByText('Over budget', { exact: true })).toBeVisible();
+    await expect(page.getByText(`${J.over.by} over the budget of ${J.over.budget}`)).toBeVisible();
+    await expect(page.getByText('It shows once Tally has the invoice')).toBeVisible();
+    await expect(page.getByText('No sales invoice is matched to this order yet.')).toBeVisible();
+    await expectNoAxeViolations(page);
+  });
+
+  test('finds a job with its figures, opens it and sees where each cost came from', async ({
+    page,
+  }) => {
+    await page.goto('/finance/job-costs?view=jobs');
+    await (
+      await hydrated(page.getByLabel('Business line'))
+    ).selectOption({ label: 'Commercial solar projects' });
+    await expect(page).toHaveURL(/segment=commercial_epc/);
+    await page.getByLabel('Order status').selectOption({ label: 'Delivered' });
+    await expect(page).toHaveURL(/state=dispatched/);
 
     const jobs = dataGrid(page, 'Jobs confirmed in the period, newest first');
     const row = rowOf(jobs, J.soNo);
-    await expect(row).toBeVisible();
     for (const figure of [
       J.projectNo,
       J.customer,
-      J.figures.budget,
       J.figures.material,
-      J.figures.expense,
-      J.figures.warranty,
-      J.figures.other,
+      `of ${J.figures.budget}`,
       J.figures.cost,
       J.figures.revenue,
       J.figures.margin,
       J.figures.share,
     ]) {
-      await expect(row.getByText(figure, { exact: true }).first()).toBeVisible();
+      await expect(row).toContainText(figure);
     }
+    await expect(row).not.toContainText(' over');
     await expectNoAxeViolations(page);
-    // The list with its filters; another job a journey confirmed this month is masked.
-    await snap(page, 'job-costs-list', {
-      mask: [...periodMasks(page), rowsOf(jobs).filter({ hasNotText: J.soNo })],
-    });
+    await snap(page, 'job-costs-list', { mask: moving(page, jobs, J.soNo) });
 
-    await row.getByRole('link', { name: J.soNo }).click();
-    await expect(page.getByRole('heading', { name: J.soNo, level: 1 })).toBeVisible();
-    const figures = page.getByRole('region', { name: 'Figures' });
-    await expect(figures.getByText(J.figures.cost, { exact: true })).toBeVisible();
-    await expect(figures.getByText(J.figures.margin, { exact: true })).toBeVisible();
-    await expect(figures.getByText(J.figures.share, { exact: true })).toBeVisible();
+    await row.getByRole('link', { name: J.customer }).click();
+    await expect(page.getByRole('heading', { name: J.customer, level: 1 })).toBeVisible();
+    await expect(page.getByText(`Order ${J.soNo}, `, { exact: false })).toBeVisible();
+    await expect(page.getByText(J.figures.margin, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(`${J.figures.share} of what was billed`)).toBeVisible();
+    await expect(page.getByText(`As the budget of ${J.figures.budget}`)).toBeVisible();
 
-    const costs = dataGrid(page, 'Every cost of this job, oldest first');
+    // Every kind of cost, as FN6 adds them up, and every cost with where it came from.
+    const costs = dataGrid(page, 'Every cost of this job, newest first');
     for (const source of [
       `Goods sent on dispatch ${String(J.dispatchNo)}`,
       'Labour charge',
@@ -108,10 +117,23 @@ test.describe('job costs as Accounts', () => {
     ]) {
       await expect(rowOf(costs, source).first()).toBeVisible();
     }
-    const revenue = dataGrid(page, 'Sales invoices and credit notes linked to this order');
-    await expect(rowOf(revenue, J.invoiceNo).getByText('₹50,000.00')).toBeVisible();
-    await expect(rowOf(revenue, J.creditNoteNo).getByText('-₹5,000.00')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Budget' })).toContainText(J.figures.budget);
+    await expect(rowOf(costs, J.figures.cost).last()).toBeVisible();
+    const chart = page.getByRole('figure', { name: 'Where the money went' });
+    for (const cost of [
+      J.figures.material,
+      J.figures.expense,
+      J.figures.warranty,
+      J.figures.other,
+    ]) {
+      await expect(chart).toContainText(cost);
+    }
+    const billed = page.getByRole('region', { name: 'Billed in Tally' });
+    await expect(billed).toContainText(`Invoice ${J.invoiceNo}`);
+    await expect(billed).toContainText('₹50,000.00');
+    await expect(billed).toContainText('-₹5,000.00');
+    await expect(page.getByRole('region', { name: 'Budget', exact: true })).toContainText(
+      J.figures.budget,
+    );
     await expect(page.getByRole('region', { name: 'Engineers who visited' })).toContainText(
       'Ravi Meena',
     );
@@ -120,51 +142,35 @@ test.describe('job costs as Accounts', () => {
     await snap(page, 'job-cost-sheet');
   });
 
-  test('switches to the totals by business line and by engineer', async ({ page }) => {
+  test('adds the jobs up by business line and by engineer', async ({ page }) => {
     await page.goto('/finance/job-costs');
-    await (
-      await hydrated(page.getByLabel('Show', { exact: true }))
-    ).selectOption({
-      label: 'Totals by business line',
-    });
-    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    const tabs = page.getByRole('navigation', { name: 'Job costs by view' });
+    await (await hydrated(tabs.getByRole('link', { name: 'By business line' }))).click();
     await expect(page).toHaveURL(/view=segment/);
-    const bySegment = dataGrid(
-      page,
-      'Totals by business line for the orders confirmed in the period',
-    );
+    const bySegment = dataGrid(page, "The period's jobs by business line");
     await expect(rowOf(bySegment, 'Commercial solar projects')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'All jobs in the period' })).toBeVisible();
+    await expect(rowOf(bySegment, 'All jobs')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    await (
-      await hydrated(page.getByLabel('Show', { exact: true }))
-    ).selectOption({
-      label: 'Totals by engineer',
-    });
-    await page.getByRole('button', { name: 'Show', exact: true }).click();
+    await tabs.getByRole('link', { name: 'By engineer' }).click();
     await expect(page).toHaveURL(/view=engineer/);
     await expect(
       page.getByText(
-        "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
+        'A job counts in full under each engineer who visited it, so these rows may not add up to all jobs.',
       ),
     ).toBeVisible();
-    const byEngineer = dataGrid(page, 'Totals by engineer for the orders confirmed in the period');
+    const byEngineer = dataGrid(page, "The period's jobs by engineer");
     const engineer = rowOf(byEngineer, 'Ravi Meena');
     await expect(engineer).toBeVisible();
     await expectNoAxeViolations(page);
-    // The totals with the sentence and the tiles. Every job of the company confirmed this month
-    // counts here, other journeys' among them, so the rows and the tiles' figures are masked.
+    // Every job of the company confirmed this month counts here, other journeys' among them, so
+    // the figures are masked.
     await snap(page, 'job-costs-by-engineer', {
-      mask: [
-        ...periodMasks(page),
-        rowsOf(byEngineer),
-        page.getByRole('region', { name: 'All jobs in the period' }).locator('dd'),
-      ],
+      mask: [page.getByText(PERIOD_LINE), tabs, byEngineer.locator('tbody tr, tfoot tr, li')],
     });
     // The engineer's row opens the jobs that engineer visited, the seed's among them.
     await engineer.getByRole('link', { name: 'Ravi Meena' }).click();
-    await expect(page.getByText('Only the jobs one engineer visited are shown.')).toBeVisible();
+    await expect(page.getByLabel('Engineer', { exact: true })).toContainText('Ravi Meena');
     await expect(
       rowOf(dataGrid(page, 'Jobs confirmed in the period, newest first'), J.soNo),
     ).toBeVisible();
@@ -192,7 +198,7 @@ test.describe('the project’s Costs tab as the Executive', () => {
     // The chart alone: J6's charges below it are other journeys' to picture.
     await snap(page, 'job-costs-tab', { element: byKind });
     await byKind.getByRole('link', { name: 'Open the job sheet' }).click();
-    await expect(page.getByRole('heading', { name: J.soNo, level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: J.customer, level: 1 })).toBeVisible();
   });
 });
 

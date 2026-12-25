@@ -106,7 +106,8 @@ test.describe('as an Executive', () => {
       rowOf(dataGrid(page, `Prices of ${list}`), CABLE).filter({ visible: true }),
     ).toContainText('The same');
     await expectNoAxeViolations(page);
-    await snap(page, 'price-list-in-use');
+    // The day the list was approved is the day the seed ran.
+    await snap(page, 'price-list-in-use', { mask: [page.getByText(/Approved by .+ on \d/)] });
 
     await openItem(page, '/price-master', CABLE);
     await expect(

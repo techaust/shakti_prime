@@ -48,9 +48,20 @@ export const ProjectStepsSchema = z
     error: 'each step once',
   });
 
+/**
+ * The version a form was opened on, 0 where nothing was published yet: the next one is refused
+ * when somebody else published in between, and never drops what they changed.
+ */
+export const OpenedVersionSchema = z.number().int().min(0);
+
 /** `projects.template.publish`: a new version of one company's checklist for a segment. */
 export const PublishProjectTemplateInput = z
-  .object({ entityId: EntityIdSchema, segment: ProjectSegmentSchema, steps: ProjectStepsSchema })
+  .object({
+    entityId: EntityIdSchema,
+    segment: ProjectSegmentSchema,
+    openedVersion: OpenedVersionSchema,
+    steps: ProjectStepsSchema,
+  })
   .strict();
 export type PublishProjectTemplateInput = z.input<typeof PublishProjectTemplateInput>;
 

@@ -3,8 +3,6 @@ import {
   CancelLeaveInput,
   DecideLeaveInput,
   DomainError,
-  hasGrant,
-  LEAVE_REQUEST_MAX_DAYS,
   LeaveMovementDto,
   LeaveDecidedDto,
   LeaveRequestDto,
@@ -19,8 +17,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertManagesEmployee } from '../../hr/approver-scope';
-import { isOnStaff } from '../../hr/on-staff';
-import { isCalendarDate, spanDays } from '../../hr/leave-days';
+import { assertLeaveSpan, assertLeaveTypeOffered, personAskedFor } from '../../hr/leave-asking';
 import { mayTakeBackLeave } from '../../hr/leave-rights';
 import { planLeaveWithdrawal, workingDaysOf } from '../../hr/leave-withdrawal';
 import {
@@ -76,31 +73,7 @@ export const requestLeave = defineCommand({
   auditFields: REQUEST_AUDIT_FIELDS,
   constraintReasons: { leave_requests_no_overlap: 'leave_overlaps' },
   async handler(ctx, input) {
-    const e = schema.employees;
-    const [employee] = await ctx.tx.select().from(e).where(eq(e.id, input.employeeId)).limit(1);
-    if (!employee) {
-      throw new DomainError('not_found', `employee ${input.employeeId} is not readable`, {
-        reason: 'employee_missing',
-      });
-    }
-    if (!ctx.entityIds.includes(employee.entityId)) {
-      throw new DomainError('forbidden', 'company outside the request scope', {
-        reason: 'config_company_scope',
-      });
-    }
-    if (
-      employee.userId !== ctx.principal.id &&
-      !hasGrant(ctx.principal.permissions, 'hr.employee.write', 'all')
-    ) {
-      throw new DomainError('forbidden', 'leave for someone else is asked for by HR', {
-        reason: 'leave_for_someone_else',
-      });
-    }
-    if (!isOnStaff(employee.leftOn, ctx.now)) {
-      throw new DomainError('conflict', `employee ${employee.id} has left`, {
-        reason: 'employee_inactive',
-      });
-    }
+    const employee = await personAskedFor(ctx, input.employeeId, ctx.now);
     transition(
       leaveRequestMachine,
       {
@@ -113,39 +86,8 @@ export const requestLeave = defineCommand({
       'request',
       { actor: { kind: 'principal', principal: ctx.principal }, now: ctx.now, params: {} },
     );
-    if (!isCalendarDate(input.fromDate) || !isCalendarDate(input.toDate)) {
-      throw new DomainError('validation_failed', 'not a calendar date', {
-        reason: 'leave_dates_invalid',
-      });
-    }
-    const span = spanDays(input.fromDate, input.toDate);
-    if (span === 0) {
-      throw new DomainError('validation_failed', 'the last day is before the first', {
-        reason: 'leave_dates_backwards',
-      });
-    }
-    if (span > LEAVE_REQUEST_MAX_DAYS) {
-      throw new DomainError('validation_failed', 'the span is longer than a year', {
-        reason: 'leave_span_too_long',
-      });
-    }
-    const t = schema.leaveTypes;
-    const [type] = await ctx.tx
-      .select({ id: t.id })
-      .from(t)
-      .where(
-        and(
-          eq(t.id, input.leaveTypeId),
-          isNull(t.archivedAt),
-          or(isNull(t.entityId), eq(t.entityId, employee.entityId)),
-        ),
-      )
-      .limit(1);
-    if (!type) {
-      throw new DomainError('validation_failed', `leave type ${input.leaveTypeId} is not offered`, {
-        reason: 'leave_type_missing',
-      });
-    }
+    assertLeaveSpan(input.fromDate, input.toDate);
+    await assertLeaveTypeOffered(ctx.tx, employee.entityId, input.leaveTypeId);
     const days = await workingDaysOf(ctx.tx, employee, input.fromDate, input.toDate);
     if (days === 0) {
       throw new DomainError('validation_failed', 'the span holds no working day', {
