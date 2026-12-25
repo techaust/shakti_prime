@@ -1,15 +1,15 @@
 seat: 8
 max_agents: 2
-updated: 25-12-2026 14:18 UTC
+updated: 25-12-2026 15:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1193
+lane: 1206
 role: fix
 branch: feat/vs-customers
 run_file: docs/runs/phase7/vs-customers.md
 wait_for: none
-done_when: report: vs-customers joined
-note: Moved from seat 13, not begun there. You joined the leads: the lead's last two words at the end of the report are the list. Before the commas' review.
+done_when: report: vs-customers after the join
+note: It is in join/two: only what your own runs still show. The lead's last word is at the end of the report.
 
 lane: 1199
 role: fix
