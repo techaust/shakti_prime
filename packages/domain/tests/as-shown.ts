@@ -117,7 +117,7 @@ const page: Readonly<
     const [openRule] = await asMigrator(
       (m) => m`
         select basis, amount::text, effective_from::text as "effectiveFrom" from commission_rules
-         where partner_id is not distinct from ${partnerId === null ? null : String(partnerId)}::uuid
+         where partner_id is not distinct from ${typeof partnerId === 'string' ? partnerId : null}::uuid
            and archived_at is null and effective_to is null`,
     );
     return { openRule: openRule ?? null };
