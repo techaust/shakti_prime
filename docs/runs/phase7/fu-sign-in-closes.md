@@ -89,7 +89,29 @@ Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, 
 
 ### 25-12-2026, seat 19 (lane 1203): the mends of SC1 to SC7
 
-**Where it stands** (`origin/join/two` was taken in once, `082b53011`, by `e802cebc7`): SC1 to SC7 are built and pushed, in migration 0526. **Run on `6c78de708`:** the domain files (29, 792 passed) and the web files (10, 272 passed); before them, on the fresh database, 18 files of `packages/db` (1,542 passed); each guard taken out once and red. **Not run yet:** the unit tests, typecheck, lint, copy-lint, `format:check` and `db:generate`, which are the next step.
+**Usage:** Opus 5.6 at high. **Where it stands:** SC1 to SC7 are done and pushed; `origin/join/two` was taken in once (`082b53011`, by `e802cebc7`), without a conflict. One migration, 0526 (`fu_sign_in_closes`), three functions replaced and two inner ones new, for no role to call. The skill `add-table` was read for the migration; no table, package or limit changed.
+
+**What each finding became**
+- **SC1 and SC2, one change.** `app.night_closes()` is the one question whether the night closes a person: not while another company has them at work, not for a sign-in merely taken off a record, never an Executive. The closing asks it, and so does `app.left_to_close()`, which stands behind the list on Home, People and the notice; so they cannot part. Whoever the night does not close is named from the last day on, as soon as it is written down. Whoever it closes is left out, but where its last run should have closed them and did not: it would have closed them the day before too, and since that midnight no leaving was written down, no sign-in opened again, no role of Executive taken away and no sign-in taken off the record that kept them. The notice's key stays the person's last day. Whom the upper list names, the list of whom the night closed does not name to the same reader (`listNightClosed()`); HR, who reads that list alone, still finds them there.
+- **SC3.** `hr.employee.create` with a sign-in, and `hr.employee.update` that links another one, take `lockSignInChanges()` first, before the record's lock and the managers' lock, in the order of `reinstateEmployee` and `cancelLeaving`. A save that links none waits for nothing.
+- **SC4.** The title is true of both rows: "Sign-in marked as left". *Closed because they left* stands only on the row of a sign-in the night closed.
+- **SC5.** INCIDENTS §11 names `incentive-close` and `hr.signins.close_failed`, what stays open and what to do. **SC6.** The comment, and the one above `reactivateUser`.
+- **SC7.** A word in the catalogue, not an event for each company: the night's run sees one company, and the person's others are not its to name; nobody subscribes to the event.
+- **Words.** The push now says that the last day has come, since an Executive is asked about on that day. The other words of the notice, Home, People and the help were read and are true. phase5 §6.4, DATABASE, SECURITY and the generated documents say the new timing; API says nothing of it.
+
+**The cases tried**, in `person-leaves.test.ts` of `packages/domain` (74, two real connections where two meet): an Executive marked today with a last day of yesterday, by the event and by the scan, once, never the person; with a last day to come, not before it; the only Executive; two companies, one over, and then the other; a role changed to and from Executive after the last day; told of before and then the night's, told no second time; let in again, told of to nobody and named once; a run that did not come, named and told of the morning after; every kind of person asked about the day before exactly when that night's function leaves them; a record made, and a sign-in linked, at another company while the night runs.
+
+**Each guard taken out once:** those who are not the night's named at once (15 red), a run that did not come (25), the leaving's own time (3), the person taken as a whole, the opening since, the role since, the sign-in taken off since (one each), the lock in each command (one each), the lower list (one), the settled row (two). The words of SC4's title, SC5 to SC7 and the push are held by no red run; the title has a test.
+
+**Checks**
+- `packages/db`, on the fresh database and first: 18 files (its person-leaves, hr, grants, seeds, isolation, roles), 1,542 passed, on `73ce2f90c` with the migration as it stands.
+- On `6c78de708`: `packages/domain` 29 files, 792 passed; `web` 10 files (left-sign-ins, mobile-auth, actions, notifications and what calls these commands), 272 passed.
+- On `f9df02f66`: unit tests of contracts 408, db 259, domain 2,850 (hr, commands, queries, state machines, defaults), web 2,576 and 1 skipped (Home, People, leaving, activity, staff, admin, workers); typecheck of contracts, db, domain and web; `format:check`; copy-lint; `db:generate` and the generated documents left nothing to commit. Lint of the folders touched, clean. After it only this file changed.
+- **The list's plan** as an Executive of four companies, 3,250 staff records: 5 ms with nobody waiting, and 305 ms with 739 people whom the night has yet to close, which no office comes near: about 0.4 ms a person.
+
+**Not run:** the three whole suites, the journeys, the pictures, the build and the page weights, which GitHub's run does. `person-leaves.spec.ts` was changed and not run: the other Executive now reads Home at once, with no moved clock. **Pictures:** none of mine is expected to change beyond the builder's `mark-as-left`; `home-left-sign-in` shows the same line.
+
+**Left as it is:** HR alone may read "closes tonight" of somebody the night closed who was then let in and made an Executive within the same week, which is not so. `check-doc-links.py` names one missing link, in `vs-sales.md`, which came with `join/two`. `join/two` has moved since and was not taken in again.
 
 ## Review
 
