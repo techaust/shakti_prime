@@ -486,6 +486,80 @@ From its review (seat 17). They wait until that branch is on `main` and this one
 - **The preferred vendor:** marking one takes the mark from another, and nobody is told when a colleague moved it meanwhile. The form shows who has the mark now, sends it in `seen`, and `ItemVendorAsRead` holds it (`commands/procurement/vendor-links.ts:135`, `:158`).
 - **Somebody who may write an order and not read rates** sends its lines, and every rate of the draft goes, unsaid (`commands/procurement/orders.ts:301`). The command keeps the rate of a line whose item and vendor stay and says in the trail that rates were kept; a changed line has none, as now.
 
+### 25-12-2026, seat 17, in the cloud: the last mends
+
+**For the lead first**
+- **All thirteen, N1 to N13, are mended**, and the whole `pnpm test:security` passed on this slot's new `postgres`, before any seed: db 3,970, domain 3,789, web 1,014 passed and 3 skipped. No right moved; no command, permission, table or limit is new.
+- **The migrations are changed in place, not added to: 0480 and 0481, each with a later time in the journal.** Both are the slice's own, and `main` has neither. The migrator goes by that time, so a database of this branch that already ran them runs both once more; 0480 is `create or replace`, and 0481 drops the function and makes it again under the same name and arguments. Tried on a database made from the old ones: 482 entries became 484, and its 720 functions of `app`, with their grants, then equal those of an empty database migrated once. Nothing else can hold the old bodies. At the renumbering they keep their order and need times after `main`'s last, as always.
+- **`main` moved during the round** (`feat/vs-home`, #493, and `fix/fu-erase-own`, #494) and is **not** taken in: no check here needed it. Its shared parts may weigh on the order's forms, which stand 0.2 and 0.3 kB under their limit.
+- **Your two points that come with `fix/fu-as-read-a`** (the preferred vendor; an order's rates when somebody without rates sends its lines) wait for it, as you say. Nothing of them is here.
+
+**What was mended**
+
+| # | Now |
+|---|---|
+| N1 | A movement that was itself reversed no longer stops a receipt from being taken back, of a serial number or of loose goods. Goods carried out and back by hand still do, and the question names the newest movement in the way: *20 metres of Solar cable went from bin A1 to bin B2 on 24-12-2026, after this receipt was saved. Reverse that movement under Stock first, then this receipt. If the goods moved again since, start with the newest movement.* One that nobody can reverse by hand (a dispatch, or older than the 7 days of `WORKSHOP_DEFAULTS.stock.reversalDays`) asks for an adjustment. The movement is read under the person's own rights, so whoever may not see the stock gets the plain sentence of before |
+| N2, N3 | `app.import_vendors_undo()` judges a vendor by its own times, never by the row's, which the purge writes too, and answers every vendor it archived, for whichever reason; the undo marks those rows as kept |
+| N4 | The vendors' list counts late only what was sent |
+| N5 | `commas.ts` and `number-value.ts` with their tests, word for word from `feat/vs-stock`. *7,5* and western groups are refused in receiving and in the order's form with what to write (*Write 7.5, with a point.*; of pieces and sets *Write the number without commas.*) |
+| N6 | Three tests; below |
+| N7 | Whoever may not cancel reads *Nothing more can be ordered from {vendor}.* alone |
+| N8 | The way back is the order's number alone, on receiving and on a draft's form |
+| N9 | The email link is 44 px high on a phone; the number to call and *Choose a file* go on in a second line |
+| N10 | An item only a quote names says *Not on the list yet. Add it before you order it.*, and its menu offers *Add it* to whoever may change vendors |
+| N11 | *The quote ended on 30-11-2026. Check the rate.*, also beside a rate that stands |
+| N12 | *What came in so far is counted in.* |
+| N13 | The chosen vendor is among the filter's options, by the name on its orders, else read by its id; an archived one too |
+
+**Page weight.** After the mends receiving was 206.3 of 206 kB. The camera's dialog now comes when it is opened: **receiving is 190.7 of 206 kB**, and the pages of returns and picking, which use the same box, lose it too. The comma's sentence comes with the lines of the order: a draft's form 187.8 of 188, a new order 187.7 of 188 (187.6 and 187.5 before).
+
+**What I took from `feat/vs-stock` beside the two files, because they need it** (all as it stands there)
+- `packages/ui/src/number-stepper.tsx`, its cases in `choices.test.tsx`, its line in the design system and the two exports in `packages/ui/package.json`: `settled()` left `number-value.ts`, and the stepper is what used it.
+- `use-comma-words.ts` with `common.number.*`, the sentence.
+- `screens/scan/camera-dialog.tsx`, and in `scan-field.tsx` only the part that fetches it, with `scan.cameraNotOpened`: `feat/vs-stock` and `feat/vs-returns` hold the same. Their other changes to `scan-field.tsx` (codes that wait their turn) are not here.
+- **Not copied, to know:** the error under the stepper in the `/design` gallery, and the quote's *Smallest order* box and the other areas' boxes, which still take a comma out wherever it stands. The rate of a quote and the quantities under Stock go through `typed-rate.ts` and `typed-quantity.ts`, so they refuse *7,5* already, with their own older sentence.
+
+**Tests, each seen to fail**
+- **On the old code and the old definers, on real Postgres:** 10 of the 134 cases of the three files fail: N1 five, N2 one, N3 one, N4 three (one new, two that had held the wrong count). With the mends all 134 pass.
+- **N6, each with its fault planted, seen, and taken out:** who received first in place of last (`purchase-orders.test.ts`); a GSTIN that moved to another vendor let through (`import-vendors.test.ts`); the notice told from the page as last read, not as opened (`receive-screen.test.tsx`).
+- **Domain, on Postgres:** `purchase-orders` 69 cases (8 more), `import-vendors` 23 (3), `buying-work` 42 (1).
+- **Web, unit:** `order-questions` 3 (new), `ended-quote` 2 (new), `offered-vendors` 3 (new), `receive-goods` 8 more, `receive-screen` 3 more, `order-quote` 2 more, `vendor-page` 1 more, `result` 1 more; `order-page` holds N7 and N12.
+
+**`EXPLAIN (ANALYZE)`**, on databases of my own
+- **N4**, 60,000 orders, 2,000 vendors: the vendors' list takes 5.1 ms for one company and 5.9 ms for four (medians of 20), by a name 13.0 and 13.8 ms, its tabs 2.2 and 2.4 ms. It has no new read and no other order; reads this round did not touch took 1 to 2 ms longer than on 24-12 as well, with another builder on the machine.
+- **N1**, 300,000 movements: the newest movement in the way is found in 0.1 ms, by `stock_movements_card_idx` and `stock_movements_from_bin_idx` together, also with a plan made without the values; what was reversed goes by `stock_movements_reverses_unique`.
+
+**Checks**
+
+| Check | Code | Answer |
+|---|---|---|
+| `pnpm test:security` whole, on the untouched `postgres` | 8f89ebf4a; only sentences and tests of `web` changed since | exit 0: db 3,970, domain 3,789, web 1,014 passed, 3 skipped |
+| Unit | 046efd636 | domain 4,672, contracts 392, ui 306, db 249 passed; web 3,803 passed, 1 skipped, 1 failed: `errors-catalogue.test.ts` read *transfer* in a new test of mine as an error's reason. Mended in d93da17f2, both files passed. The other workspaces have no change and were not run |
+| Typecheck of domain, contracts, db, ui, web | d93da17f2 for `web`, the last code of each for the others | exit 0 |
+| `pnpm lint` whole; `format:check`; `copy-lint` | 046efd636; the folder of the mended test, and `format:check`, again on d93da17f2 | exit 0 |
+| `db:generate`, `db:docs`, `machines:docs` | 046efd636 | no change |
+| Build, `js-budget` | 046efd636 (only a test changed since) | pass, no limit raised |
+| Journeys, eight files (`purchase-orders`, `procurement`, `imports`, `returns`, `dispatch-gates`, `shell`, `catalogue`, `uat`), each project on a fresh database, pictures not compared | 8f89ebf4a | desktop light 124 passed, 9 skipped; phone 126, 7 skipped; desktop dark 124, 9 skipped |
+| The first three again, after the last sentence | 046efd636 | 44 passed in each project |
+
+**Looked at** on the built app at 1280, 400 and 320 px, light and dark, and with double text at 400 and 320 px, with a vendor of 83 letters and a long email address: receiving, a draft's form, an order partly in, a draft to an archived vendor (for whoever may and may not cancel), a vendor, the vendors, the filtered orders, choosing a file, the reversal's question naming the movement, and *Add it* pressed. Nothing is wider than the page; the way back is one line, two at 320 px with double text. It showed one fault of mine, mended: *Write 7.5, with a point.* was also said of pieces.
+
+**Decisions I took**
+- The newest movement in the way is the one named, since the older ones can only be reversed after it.
+- N4 changes the vendors' list alone; the rule the tabs, Home and the links share stays.
+- *Add it* adds the item as *Add an item* does. From a page left open it could write over a code or a preferred mark a colleague gave meanwhile; `seen` for it comes with `fix/fu-as-read-a`.
+- A vendor a person had archived before the undo is not named as kept: the undo leaves it as it is.
+
+**Found, and left**
+- With double text at 320 px the buttons of the bar at the foot of a phone (*Add a quote*, *New purchase order*, *Download the PDF*) are narrower than their longest word, which runs over their edge. It is the shell's bar, on every page.
+- `check-doc-links.py`: the same 3 bad links as before, to run files on their own branches.
+
+**The server and the disk.** The disk stood at 0 MB free when I began. I removed this worktree's old build and my own copies of migrations; about 2 GB was free for most of the round, and another builder shares it. The new server had no roles of the app: the repository's own migrator made them, on a database I dropped after; `postgres` was not touched before the whole suite. My databases are dropped. `postgres` has now been used by the whole suite, so a new whole run needs a new one.
+
+**Skills:** `add-command`, `add-table`, `vercel-react-best-practices`.
+
+**Slips of my own:** `copy-lint`, a formatter on my files and two small looks into my own databases ran outside the lock. The first commit came late, after the code of all thirteen was written.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
