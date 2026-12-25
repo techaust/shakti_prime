@@ -314,12 +314,7 @@ export {
   replaceWarranty,
   settleWarrantyClaim,
 } from './commands/inventory/warranty';
-export {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from './queries/inventory/warranty';
+export { getWarrantyClaim, readWarrantyClaimCosts } from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
@@ -342,6 +337,20 @@ export {
   readPickBins,
 } from './queries/inventory/dispatch-work';
 export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from './queries/inventory/return-work';
+export { listLeftovers } from './queries/inventory/leftovers';
+export {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from './queries/inventory/claim-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -407,9 +416,6 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,

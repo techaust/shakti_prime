@@ -236,6 +236,10 @@
     "warranty_serial_unknown": "We couldn't find that serial number in this company. Check the number and try again.",
     "warranty_serial_not_delivered": "This serial isn't with a customer, so it can't be claimed under warranty. Check the number.",
     "warranty_serial_other_customer": "This serial was delivered to a different customer. Check the serial number or the customer.",
+    "warranty_supplier_serial_unknown": "We couldn't find this serial number for the same product in this company. Record the goods receipt it came with first, or check the number.",
+    "warranty_supplier_serial_not_received": "This product didn't come from the claim's vendor after the faulty one was sent. Check the number, or enter their credit note.",
+    "warranty_supplier_serial_not_free": "This product isn't free in your stock: it was written off, sent back or given to a customer, or it stands on a return or a dispatch. Check the number, or enter their credit note.",
+    "warranty_supplier_serial_used": "Another claim already ended with this product. Check the serial number on the one that came for this claim.",
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
     "file_not_clean": "This file failed the safety check and was not kept. Ask the customer to send it again.",
     "file_customer_mismatch": "This file came from a different customer. File it against the customer who sent it.",
@@ -12659,6 +12663,7 @@
     }
   },
   "inventory": {
+    "today": "Today",
     "hubKinds": {
       "godown": "Godown",
       "factory": "Factory",
@@ -13407,137 +13412,312 @@
   },
   "warranty": {
     "title": "Warranty claims",
-    "intro": "A company's warranty claims, from the customer's report to the supplier's settlement. Raise a claim from the customer's page or the serial's page.",
-    "caption": "Warranty claims, newest first",
-    "empty": "No warranty claims here.",
-    "companiesLabel": "Company",
-    "statesLabel": "Show claims",
-    "allStates": "All ({shown})",
-    "stateCount": "{state} ({shown})",
-    "columns": {
-      "claim": "Claim",
+    "about": "What customers reported on our products, and what the vendor still owes an answer to.",
+    "sections": "Warranty claims by who has the next move",
+    "withUsUrgent": "waiting for you",
+    "failed": "The claims did not load",
+    "start": "Start a claim",
+    "empty": {
+      "with_us": {
+        "title": "No claim needs anything from us",
+        "note": "A claim stands here from the day it is started until the faulty one is with its vendor."
+      },
+      "with_vendor": {
+        "title": "No claim waits for a vendor",
+        "note": "Claims stand here from the day the faulty one is sent until its vendor answers."
+      },
+      "finished": {
+        "title": "No claim is finished yet",
+        "note": "Claims move here once the vendor’s answer is recorded, or once they are turned down."
+      },
+      "noMatch": "No claim matches what you chose",
+      "noMatchNote": "Try other words or another choice, or show the whole list again.",
+      "showAll": "Show the whole list"
+    },
+    "work": {
+      "caption": {
+        "with_us": "Claims that need something from us",
+        "with_vendor": "Claims that wait for a vendor",
+        "finished": "Finished claims"
+      },
+      "columns": {
+        "customer": "Customer",
+        "waitsFor": "What it waits for",
+        "ended": "How it ended",
+        "fault": "What is wrong",
+        "day": {
+          "with_us": "Since",
+          "with_vendor": "Sent",
+          "finished": "Finished"
+        },
+        "actions": "What to do"
+      },
+      "customerHidden": "Name not shown to you",
+      "claim": "{first, select, yes {Claim} other {claim}} {claim}",
+      "product": "Which product is it?",
+      "storeFinds": "The store finds its serial number",
+      "replacement": "Replacement to give",
+      "toSend": "Faulty one to send",
+      "withVendor": "With {vendor}",
+      "sentAgo": "{days, plural, =0 {Sent today} one {Sent # day ago} other {Sent # days ago}}, their number {reference}",
+      "gaveCredit": "Vendor gave credit",
+      "sentNew": "Vendor sent a new one",
+      "turnedDown": "Turned down",
+      "serial": "Serial number {serial}",
+      "acts": {
+        "find": "Find the product",
+        "replace": "Give a replacement",
+        "send": "Send it",
+        "answer": "Record the answer"
+      },
+      "actionOf": "{action}: claim {claim}",
+      "askVendor": "Ask {vendor} for an answer"
+    },
+    "products": {
+      "name": "{item}, {serial}",
+      "until": "{first, select, yes {Warranty} other {warranty}} until {date}",
+      "ended": "{first, select, yes {Its} other {its}} warranty ended on {date}",
+      "noWarranty": "{first, select, yes {It} other {it}} has no warranty",
+      "claimOpen": "{first, select, yes {Claim} other {claim}} {claim} on it is open",
+      "delivered": "Delivered on {date}",
+      "waiting": "Looking for their products",
+      "findProduct": "Find a product by serial number or name",
+      "noneFound": "None of their products has that number or name.",
+      "more": "These are the first {count, number}. Type more of the serial number or the name to reach the others."
+    },
+    "begin": {
+      "title": "Start a warranty claim",
+      "about": "For a product with a serial number that we delivered.",
       "customer": "Customer",
-      "product": "Product",
-      "fault": "Fault reported",
-      "state": "Status"
-    },
-    "customerHidden": "A customer you do not look after",
-    "notIdentified": "Not identified yet",
-    "raise": "Raise a warranty claim",
-    "back": "All claims",
-    "identify": "Identify the serial",
-    "reject": "Reject the claim",
-    "settle": "Record the credit",
-    "sheetTitle": "Warranty claim {claim}",
-    "raisedOn": "Raised on {date} for {company}",
-    "fields": {
-      "customer": "Customer",
-      "site": "Site",
-      "product": "Product",
-      "serial": "Faulty serial",
-      "fault": "Fault reported",
-      "replacement": "Replacement given",
-      "supplier": "Supplier",
-      "settlement": "Settled by",
-      "rejectedReason": "Why it was rejected"
-    },
-    "noSite": "No site named",
-    "siteWithoutVillage": "Site without a village",
-    "noWarrantyDate": "No warranty date",
-    "warrantyUntil": "Warranty until {date}",
-    "supplierRef": "{vendor}, their return reference {ref}",
-    "settlements": {
-      "credit": "Credit from the supplier",
-      "replacement": "Replacement from the supplier"
-    },
-    "steps": {
-      "title": "Steps",
-      "raised": "Claim raised",
-      "serial_identified": "Faulty serial identified, in warranty",
-      "replacement_issued": "Replacement given from stock",
-      "rma_raised": "Faulty item sent back to the supplier",
-      "closed": "Supplier's credit or replacement received",
-      "rejected": "Claim rejected"
-    },
-    "stepStatus": {
-      "done": "Done",
-      "current": "Next"
-    },
-    "costs": {
-      "title": "Costs",
-      "replacement": "Replacement's cost",
-      "credit": "Supplier's credit",
-      "none": "Not recorded"
-    },
-    "states": {
-      "raised": "Raised",
-      "serial_identified": "Serial identified",
-      "replacement_issued": "Replacement given",
-      "rma_raised": "With the supplier",
-      "closed": "Closed",
-      "rejected": "Rejected"
-    },
-    "dialogs": {
-      "raiseTitle": "Raise a warranty claim",
-      "raiseCustomerIntro": "Write down the fault as the customer describes it. You identify the serial next, from what was delivered to them.",
-      "raiseSerialIntro": "The claim is raised on serial {serial}, for the customer it was delivered to. Write down the fault as the customer describes it.",
+      "customerSearch": "Name, village or the last digits of the phone, from three letters.",
+      "customerMissing": "Choose the customer from the list.",
+      "find": {
+        "list": "Customers",
+        "waiting": "Looking for customers",
+        "nothing": "No customer has that name, village or number. Try part of the name.",
+        "failed": "The search did not work. Check your signal.",
+        "found": "{count, plural, one {# customer} other {# customers}}"
+      },
+      "product": "Which product has the fault?",
+      "productMissing": "Choose the product, or say that you do not know yet.",
+      "unknown": "I do not know yet",
+      "unknownNote": "The store finds the serial number later.",
+      "noneNote": "Nothing with a serial number is recorded as delivered to them. The store looks for it later.",
+      "company": "Which company sold it?",
+      "companyMissing": "Choose the company.",
+      "fault": "What is wrong?",
+      "faultNote": "In the customer’s words: what stopped working, and since when.",
+      "faultMissing": "Say what is wrong, in a few words.",
+      "submit": "Start the claim",
+      "started": "Claim {claim} is started.",
       "site": "Site",
       "noSite": "No particular site",
       "siteWithoutVillage": "Site without a village",
-      "fault": "Fault reported",
-      "faultHelper": "What stopped working, and since when.",
-      "faultInvalid": "Describe the fault in 3 to 1,000 characters.",
-      "raiseSubmit": "Raise the claim",
-      "raised": "Claim {claim} raised.",
-      "identifyTitle": "Identify the faulty serial",
-      "identifyIntro": "Choose the serial that failed, from those delivered to this customer. A serial out of warranty can't be claimed.",
-      "serial": "Serial",
-      "serialOption": "{serial}, {item}",
-      "warrantyUntil": "Warranty until {date}",
-      "noWarrantyDate": "This serial has no warranty date.",
-      "expiredOn": "The warranty on this serial ended on {date}. Reject the claim, or offer a paid repair.",
-      "noSerials": "No serial of this company is with this customer. Reject the claim if the product was not ours.",
-      "identifySubmit": "Identify",
-      "identified": "Serial identified.",
-      "rejectTitle": "Reject the claim",
-      "rejectIntro": "Say why: out of warranty, or not a fault. The claim can't be reopened.",
-      "rejectReason": "Why it is rejected",
-      "rejectReasonInvalid": "Give the reason in 3 to 300 characters.",
-      "rejectSubmit": "Reject",
-      "rejected": "Claim rejected.",
-      "settleTitle": "Record the supplier's credit",
-      "settleIntro": "The supplier's credit note closes the claim. The amount is kept with the claim's costs, which only people who see costs can read.",
-      "credit": "Credit amount in rupees",
-      "creditHelper": "As on the credit note, in rupees and paise.",
-      "creditInvalid": "Enter an amount above zero, such as 1,250 or 1,250.50.",
-      "settleSubmit": "Close the claim",
-      "settled": "Claim closed with the credit.",
-      "replaceTitle": "Give a replacement from stock",
-      "replaceIntro": "A {product} from stock goes to the customer in place of the faulty one, with the same warranty.",
-      "fromBin": "From bin",
-      "binOption": "{bin}, {hub}",
-      "replacementSerial": "Serial number of the replacement",
-      "replacementSerialHelper": "Scan it or type it as printed on the item.",
-      "replacementSerialInvalid": "Enter the serial number, up to 100 characters.",
-      "faultyBack": "The faulty item",
-      "faultyNotBack": "Still with the customer",
-      "faultyIsBack": "Back with us now",
-      "noQuarantineBin": "No hub has a quarantine bin yet, so the faulty item stays recorded with the customer. Add one on the Hubs and bins page to take it back.",
-      "quarantineBin": "Quarantine bin",
-      "quarantineBinHelper": "The faulty item comes back into this bin before it goes to the supplier.",
-      "replaceSubmit": "Give the replacement",
-      "replaced": "Replacement given.",
-      "rmaTitle": "Send the faulty item to the supplier",
-      "rmaIntro": "The faulty item goes back to its supplier under their warranty. Record the return reference they gave.",
-      "supplier": "Supplier",
-      "rmaRef": "Supplier's return reference",
-      "rmaRefHelper": "As the supplier wrote it on their return note or email.",
-      "rmaRefInvalid": "Enter the reference, up to 100 characters.",
-      "rmaSubmit": "Send to the supplier",
-      "rmaRaised": "Sent to the supplier."
+      "customerNote": "The store finds which product it is next, from what was delivered to them.",
+      "serialNote": "The claim is on serial number {serial}, for the customer it was delivered to.",
+      "productsFirst": "Wait until their products are here, then choose one."
     },
-    "replace": "Give a replacement",
-    "rma": "Send to the supplier"
+    "ask": {
+      "notOpened": "The question did not open. Check your signal and try again.",
+      "findTitle": "Which product has the fault?",
+      "findNote": "Everything with a serial number that {customer} has from this company.",
+      "findNone": "Nothing with a serial number from this company is with {customer}. Turn the claim down if the product is not ours.",
+      "product": "Product",
+      "productMissing": "Choose the product.",
+      "allOver": "A claim cannot go on with any of these. Turn it down, or offer a paid repair.",
+      "findSubmit": "This is the one",
+      "found": "The product is found.",
+      "replaceTitle": "Give {customer} a replacement?",
+      "replaceNote": "One {item} leaves the stock at no charge. It takes over the same warranty.",
+      "newSerial": "Serial number of the new one",
+      "newSerialNote": "Scan it, or type it as printed on the item.",
+      "serialMissing": "Enter the serial number.",
+      "fromBin": "It leaves bin",
+      "faultyWhere": "Where is the faulty one?",
+      "faultyBack": "Back with us",
+      "faultyBackNote": "It goes into a quarantine bin.",
+      "faultyWithCustomer": "Still with the customer",
+      "faultyLaterNote": "You say where it is when you send it to the vendor.",
+      "faultyMissing": "Say where the faulty one is.",
+      "faultyBin": "Quarantine bin",
+      "faultyBinNote": "The faulty one comes back into this bin and leaves from it.",
+      "replaceSubmit": "Give the replacement",
+      "replaced": "The replacement is recorded.",
+      "sendTitle": "Send the faulty one to its vendor?",
+      "sendNote": "{item} goes back under the vendor’s own warranty.",
+      "vendor": "Vendor",
+      "chooseVendor": "Choose the vendor",
+      "vendorMissing": "Choose the vendor.",
+      "theirNumber": "Their return number",
+      "theirNumberNote": "As they wrote it in their email or on their note.",
+      "theirNumberMissing": "Enter their return number.",
+      "sendSubmit": "Send it",
+      "sent": "The faulty one is on its way to the vendor.",
+      "answerTitle": "What did {vendor} answer?",
+      "answerNote": "Their answer closes the claim.",
+      "answer": "Answer",
+      "answerMissing": "Choose what they answered.",
+      "credit": "A credit note",
+      "newOne": "A new one in its place",
+      "newOneNote": "Record its goods receipt first, so that its serial number is known.",
+      "amount": "Amount of the credit note",
+      "amountNote": "In rupees and paise. Only people who see costs can read it later.",
+      "amountWrong": "Write an amount above zero, with a point for the paise, like 1200.50.",
+      "cameSerial": "Serial number of the one that came",
+      "answerSubmit": "Close the claim",
+      "settled": "The claim is settled.",
+      "turnDownThis": "Turn down this claim",
+      "turnDownTitle": "Turn down this claim?",
+      "turnDownNote": "{customer} gets no replacement. A claim that is turned down cannot be opened again.",
+      "turnDown": "Turn it down",
+      "keep": "Keep the claim",
+      "why": "Why",
+      "whyNote": "Such as: the warranty has ended, or nothing is wrong with it.",
+      "whyMissing": "Say why the claim is turned down.",
+      "turnedDown": "The claim is turned down.",
+      "productsFirst": "Wait until their products are here, then choose one.",
+      "hubOf": {
+        "storage": "It leaves hub",
+        "quarantine": "The faulty one comes to hub"
+      },
+      "chooseHub": "Choose the hub",
+      "hubMissing": "Choose the hub.",
+      "hubsWaiting": "Looking for the hubs",
+      "chooseBin": "Choose the bin",
+      "binMissing": "Choose the bin.",
+      "binsWaiting": "Looking for the bins",
+      "noBin": {
+        "storage": "This hub has no storage bin. Choose another hub.",
+        "quarantine": "This hub has no quarantine bin yet. Add one under Hubs and bins, or choose another hub."
+      },
+      "vendorsWaiting": "Looking for the vendors"
+    },
+    "record": {
+      "failed": "The claim did not load",
+      "about": "Claim {claim}, {company}",
+      "aboutItem": "Claim {claim} for {item}, {company}",
+      "openCustomer": "Open the customer",
+      "more": "More actions for claim {claim}",
+      "waits": "What this claim waits for",
+      "fault": "What is wrong",
+      "badge": {
+        "raised": "Which product is it?",
+        "serial_identified": "Replacement to give",
+        "replacement_issued": "Faulty one to send",
+        "rma_raised": "With {vendor}",
+        "closed": "Settled",
+        "rejected": "Turned down",
+        "ask": "Ask {vendor} for an answer"
+      },
+      "band": {
+        "product": "Which of {customer}’s products is it?",
+        "productNote": "Choose it from what was delivered. The claim goes on only while the warranty runs.",
+        "replacement": "{customer} waits for a new one",
+        "replacementNote": "The warranty runs until {date}. The new one takes over the same end date.",
+        "sameEnd": "The new one takes over the same end date.",
+        "faultyHere": "The faulty one is still here",
+        "faultyHereNote": "Its vendor replaces it under their warranty. It stands in a quarantine bin until it goes.",
+        "faultyOut": "The faulty one is still with the customer",
+        "faultyOutNote": "Its vendor replaces it under their warranty once it is back and sent.",
+        "noAnswer": "{vendor} has not answered yet",
+        "noAnswerNote": "Sent: {when}. Their number: {reference}.",
+        "turnedDown": "This claim was turned down",
+        "acts": {
+          "find": "Find the product",
+          "replace": "Give a replacement",
+          "send": "Send it",
+          "answer": "Record the answer"
+        },
+        "who": {
+          "find": "The store finds it",
+          "replace": "The store gives it",
+          "send": "The store sends it",
+          "answer": "The store records it"
+        },
+        "askVendor": "{vendor} has not answered for {days, plural, one {# day} other {# days}}",
+        "askVendorNote": "Ask them how it stands. Sent: {when}. Their number: {reference}."
+      },
+      "steps": {
+        "label": "Steps of this claim",
+        "progress": "Step {step} of {steps}: {name}",
+        "next": "Next: {name}",
+        "all": "All steps",
+        "names": {
+          "raised": "Reported",
+          "serial_identified": "Product found",
+          "replacement_issued": "Replaced",
+          "rma_raised": "With the vendor",
+          "closed": "Settled"
+        },
+        "state": {
+          "done": "done",
+          "now": "now",
+          "next": "still to come"
+        }
+      },
+      "log": {
+        "title": "What happened so far",
+        "serial": "Serial number {serial}",
+        "theirNumber": "Their number {reference}",
+        "credit": "They gave a credit note.",
+        "newOne": "They sent a new one, serial number {serial}.",
+        "kinds": {
+          "raised": "Reported",
+          "replacement_given": "Replacement given",
+          "faulty_back": "Faulty one came back",
+          "sent_to_vendor": "Sent to {vendor}",
+          "settled": "Settled",
+          "turned_down": "Turned down"
+        }
+      },
+      "product": {
+        "label": "About this claim",
+        "title": "The product",
+        "unknown": "Not known yet.",
+        "neverFound": "It was never found.",
+        "item": "Item",
+        "serial": "Serial number",
+        "until": "Warranty until",
+        "noWarranty": "No date recorded",
+        "delivered": "Delivered",
+        "dispatch": "Dispatch {number}",
+        "order": "Order",
+        "vendor": "Vendor",
+        "given": "Given in its place",
+        "came": "Came from the vendor",
+        "cost": "What it cost us",
+        "newOne": "The new one",
+        "credit": "Credit from the vendor",
+        "notYet": "Not yet",
+        "notRecorded": "Not recorded"
+      }
+    },
+    "askVendorUrgent": "{count, plural, one {# vendor to ask for an answer} other {# vendors to ask for an answer}}",
+    "raise": "Start a warranty claim",
+    "tabs": {
+      "with_us": "With us",
+      "with_vendor": "With the vendor",
+      "finished": "Finished"
+    },
+    "filters": {
+      "label": "Choose what the list shows",
+      "company": "Company",
+      "anyCompany": "All companies",
+      "waitsFor": "What it waits for",
+      "anything": "Anything",
+      "result": "How it ended",
+      "anyResult": "Any result",
+      "states": {
+        "raised": "Product to find",
+        "serial_identified": "Replacement to give",
+        "replacement_issued": "Faulty one to send",
+        "rma_raised": "With the vendor",
+        "closed": "Settled",
+        "rejected": "Turned down"
+      },
+      "findClaim": "Customer, serial or claim number",
+      "hintClaim": "Name, serial, number"
+    }
   },
   "loans": {
     "state": {
@@ -16638,6 +16818,7 @@
         "numberHelper": "Letters, numbers and the signs / _ . - with no spaces, as printed on the certificate.",
         "reason": "Why you are recording it",
         "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
+        "notOpened": "The question did not open. Check your signal and try again.",
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
       },
@@ -18243,204 +18424,439 @@
     "feedbackTooLong": "Feedback can be up to {max} characters. Shorten it and send it again."
   },
   "returns": {
-    "title": "Returns",
-    "intro": "Goods customers send back after delivery, and goods going back to suppliers. Record a customer return from a delivered dispatch, and a supplier return from a receipt.",
-    "companies": "Companies",
-    "sections": "Returns by stage",
-    "kindFilter": "Kind of return",
-    "views": {
-      "open": "Open",
-      "done": "Done",
-      "cancelled": "Cancelled"
-    },
-    "kindFilters": {
-      "all": "All",
-      "customer": "From customers",
-      "supplier": "To suppliers"
-    },
+    "title": "Returns and leftovers",
+    "sections": "Returns and leftovers by stage",
     "empty": {
-      "open": "No return is open.",
-      "done": "No return is done yet.",
-      "cancelled": "No return was cancelled."
+      "to_do": {
+        "title": "No return waits for anything",
+        "note": "A return stands here from the day it is recorded until every item is decided or sent."
+      },
+      "leftovers": {
+        "title": "There are no leftovers to use",
+        "note": "What a job did not use stands here once it is logged. A dispatch of the same item can take it in place of new stock."
+      },
+      "finished": {
+        "title": "No return is finished yet",
+        "note": "Returns move here once every item is decided, the goods are sent, or the return is cancelled."
+      },
+      "noMatch": "Nothing matches what you chose",
+      "noMatchNote": "Try other words or another choice, or show the whole list again.",
+      "showAll": "Show the whole list"
     },
-    "columns": {
-      "return": "Return",
-      "from": "From",
-      "hub": "Hub",
-      "qty": "Quantity",
-      "state": "Status",
-      "made": "Made"
+    "work": {
+      "toDo": "Returns that wait for something",
+      "finished": "Finished returns",
+      "partyHidden": "Name not shown to you",
+      "about": {
+        "customer": "Return {number}, from a customer",
+        "supplier": "Return {number}, to a vendor"
+      },
+      "firstAndMore": "{item} and {count, plural, one {# other item} other {# other items}}",
+      "notHere": "Not here yet",
+      "storeTakesIn": "The store takes it in when it comes",
+      "takeIn": "Take in",
+      "toDecide": "{count, plural, one {# item to decide} other {# items to decide}}",
+      "storeDecides": "The store decides where each one goes",
+      "decide": "Decide",
+      "notSent": "Not sent yet",
+      "storeSends": "The store sends it to the vendor",
+      "send": "Send",
+      "cancelled": "Cancelled",
+      "sent": "Sent to the vendor",
+      "decided": "Every item decided",
+      "actionOf": "{action}: return {number}",
+      "columns": {
+        "who": "Who",
+        "waitsFor": "What it waits for",
+        "decided": "What was decided",
+        "reason": "Why it comes back",
+        "since": "Since",
+        "finished": "Finished",
+        "actions": "What to do"
+      }
     },
-    "number": "Return {number}",
-    "kinds": {
-      "customer": "From a customer",
-      "supplier": "To a supplier"
+    "leftoverList": {
+      "caption": "Leftovers",
+      "noValue": "Leftovers carry no value in the books. A dispatch of the same item can take them in place of new stock.",
+      "place": "{hub}, bin {bin}",
+      "columns": {
+        "item": "Item",
+        "qty": "How much",
+        "could": "What it could do",
+        "from": "Where it came from",
+        "actions": "More"
+      },
+      "usable": "Can be used now",
+      "noUse": "No dispatch needs it today",
+      "couldTake": "Dispatch {number} could take {qty}",
+      "moreUses": "Other dispatches could take it too",
+      "dispatch": "Dispatch {number}",
+      "states": {
+        "held": "Held for a dispatch",
+        "reused": "Used on a dispatch",
+        "scrapped": "Written off"
+      },
+      "sources": {
+        "dispatch": "A delivery",
+        "order": "An order",
+        "return": "A return",
+        "count": "A stock count",
+        "adjustment": "A change of stock"
+      },
+      "sourceNo": {
+        "dispatch": "Dispatch {number}",
+        "order": "Order {number}",
+        "return": "Return {number}",
+        "count": "Stock count {number}",
+        "adjustment": "Change of stock {number}"
+      },
+      "sourceOf": "{source}, {customer}",
+      "moreOf": "What to do with {item}",
+      "seeSource": "See where it came from",
+      "writeOff": "Write it off",
+      "writeOffTitle": "Write off this {item}?",
+      "writeOffNote": "There are {qty}. What you write off leaves the leftovers for good, and this cannot be taken back.",
+      "keep": "Keep it",
+      "howMuch": "How much",
+      "most": "At most {qty}.",
+      "over": "There are only {qty}.",
+      "noNumber": "Write a number above zero, with a point for a part, like 2.5.",
+      "decimals": "Write a number with up to three decimals.",
+      "why": "Why it is written off",
+      "whyMissing": "Say why it is written off.",
+      "writtenOff": "{item} is written off.",
+      "writeOffFailed": "The question did not open. Check your signal and try again."
     },
-    "fromDispatch": "Dispatch {number}",
-    "fromReceipt": "Receipt {number}",
-    "lineQty": "{qty} on {lines, plural, one {# line} other {# lines}}",
-    "states": {
-      "draft": "Being prepared",
-      "received": "Received",
-      "closed": "Closed",
-      "sent": "Sent to the supplier",
-      "cancelled": "Cancelled"
+    "find": {
+      "returnTitle": "Record a return",
+      "logTitle": "Log leftovers",
+      "returns": "Returns and leftovers",
+      "leftovers": "Leftovers",
+      "about": {
+        "customer": "Choose the delivery the goods went out with.",
+        "supplier": "Choose the receipt the goods came in with.",
+        "leftovers": "Choose the delivery they were part of. What a job did not use goes back on the shelf for leftovers, at no value."
+      },
+      "where": "Where the goods go",
+      "tabs": {
+        "customer": "From a customer",
+        "supplier": "Back to a vendor"
+      },
+      "searchLabel": "Find where the goods came from",
+      "search": {
+        "customer": "Customer or dispatch",
+        "supplier": "Vendor or receipt"
+      },
+      "company": "Company",
+      "anyCompany": "All companies",
+      "none": {
+        "customer": "No delivery found for “{text}”",
+        "supplier": "No receipt found for “{text}”"
+      },
+      "noneNote": {
+        "customer": "Look at the number on the challan, or choose the delivery below.",
+        "supplier": "Look at the number on the receipt, or choose it below."
+      },
+      "failed": "The list did not load",
+      "lately": {
+        "customer": "Delivered lately",
+        "supplier": "Received lately"
+      },
+      "found": "What we found",
+      "empty": {
+        "customer": "Nothing is delivered yet",
+        "supplier": "Nothing is received yet"
+      },
+      "emptyNote": {
+        "customer": "A delivery stands here once its arrival is recorded.",
+        "supplier": "A receipt stands here once the goods of a purchase order are received."
+      },
+      "more": "There are more. Type more of the name or the number.",
+      "columns": {
+        "customer": "Customer",
+        "supplier": "Vendor",
+        "held": "What it held",
+        "date": "Date"
+      },
+      "partyHidden": "Name not shown to you",
+      "source": {
+        "customer": "{first, select, yes {Dispatch} other {dispatch}} {number}",
+        "supplier": "{first, select, yes {Receipt} other {receipt}} {number}"
+      },
+      "firstAndMore": "{item} and {count, plural, one {# other item} other {# other items}}",
+      "over": {
+        "nothingLeft": {
+          "customer": "Everything on it came back already",
+          "supplier": "Everything on it went back already"
+        },
+        "orderClosed": {
+          "customer": "Its order is billed or closed, so nothing can come back on it",
+          "supplier": "Its purchase order is closed, so nothing can go back on it"
+        }
+      },
+      "closedNote": "Choose another one from the list."
     },
     "recordReturn": "Record a return",
     "sheet": {
-      "title": "Return",
-      "heading": "Return {number}",
-      "intro": "What came back or is going back, and what was decided of each line.",
-      "back": "Back to returns",
-      "kind": "Kind",
-      "from": "From",
-      "order": "Order",
-      "customer": "Customer",
-      "hidden": "Not shown to you",
-      "purchaseOrder": "Purchase order",
-      "vendor": "Vendor",
-      "hub": "Hub",
-      "reason": "Why",
-      "value": "Value at the receipt’s rate",
-      "vehicle": "Vehicle",
-      "ewayBill": "E-way bill",
-      "made": "Made",
-      "received": "Received",
-      "closed": "Closed",
-      "sent": "Sent",
-      "cancelReason": "Why it was cancelled",
-      "linesCaption": "Lines of the return",
-      "item": "Item",
-      "qty": "Quantity",
-      "bin": "Bin",
-      "decided": "Decided",
-      "serials": "Serials: {serials}",
-      "noBin": "Not yet in a bin",
-      "decisions": "To storage {storage}, to leftover stock {surplus}, written off {scrapped}"
+      "title": "Return"
     },
-    "decisions": {
-      "storage": "Back to storage",
-      "surplus": "To leftover stock",
-      "scrapped": "Written off"
-    },
-    "actions": {
-      "receive": "Receive",
-      "send": "Send to supplier",
-      "decide": "Decide {item}",
-      "cancel": "Cancel return",
-      "receiveTitle": "Receive return {number}",
-      "receiveIntro": "The goods go into the hub’s quarantine bin until you decide each line, and anything that went out as leftover stock goes back to leftover stock. The order is owed these goods again.",
-      "receiveConfirm": "Receive",
-      "received": "Return {number} received.",
-      "sendTitle": "Send return {number}",
-      "sendIntro": "The goods leave for the supplier. Above the e-way bill limit, enter the e-way bill, its validity and the vehicle.",
-      "sendConfirm": "Send",
-      "sent": "Return {number} sent to the supplier.",
-      "vehicle": "Vehicle number",
-      "vehicleHelper": "As on the number plate, such as MH15AB1234.",
-      "ewbNo": "E-way bill number",
-      "ewbNoHelper": "Twelve digits, from Tally or the e-way bill portal.",
-      "ewbValidUntil": "E-way bill valid until",
-      "cancelTitle": "Cancel return {number}",
-      "cancelIntro": "Nothing has moved yet. Say why the return is cancelled.",
-      "cancelConfirm": "Cancel return",
-      "cancelled": "Return {number} cancelled.",
-      "reason": "Why",
-      "decideTitle": "Decide {item}",
-      "decideIntro": "{left} still to decide. Send it back to storage, keep it as leftover stock at no value, or write it off.",
-      "decideConfirm": {
-        "storage": "Move to storage",
-        "surplus": "Keep as leftover",
-        "scrapped": "Write off"
+    "record": {
+      "failed": "The return did not load",
+      "number": "Return {number}",
+      "waits": "What this return waits for",
+      "about": {
+        "customer": "Return {number}, from a customer, {company}",
+        "supplier": "Return {number}, to a vendor, {company}"
       },
-      "decided": "{item} decided.",
-      "decision": "What to do",
-      "serials": "Serial numbers",
-      "qty": "Quantity",
-      "bin": "Storage bin",
-      "writeOffReason": "Why it is written off",
-      "bar": "Actions for return {number}"
+      "openOrder": "Open the order",
+      "openPurchaseOrder": "Open the purchase order",
+      "more": "More actions for return {number}",
+      "badge": {
+        "notHere": "Not here yet",
+        "notSent": "Not sent yet",
+        "toDecide": "{count, plural, one {# item to decide} other {# items to decide}}",
+        "cancelled": "Cancelled",
+        "closed": "Finished",
+        "sent": "Sent to the vendor"
+      },
+      "band": {
+        "notBrought": "The customer has not brought these back yet",
+        "notBroughtBy": "{party} has not brought these back yet",
+        "notBroughtNote": "Take them in when they arrive at {hub}. They then wait in a bin of their own, and nobody can sell them until you decide.",
+        "storeTakesIn": "The store takes them in",
+        "takeIn": "Take it in",
+        "stillHere": "These goods still stand at {hub}",
+        "stillHereNote": "They leave with the vehicle’s number. Above the e-way bill limit they need that bill too.",
+        "storeSends": "The store sends them",
+        "send": "Send it",
+        "toDecide": "{count, plural, one {# item is still to decide} other {# items are still to decide}}",
+        "toDecideNote": "The goods stand apart at {hub} until then, and nobody can sell them.",
+        "storeDecides": "The store decides",
+        "cancelled": "This return was cancelled"
+      },
+      "item": "Item",
+      "qty": "How many",
+      "leftOf": "{left} of {qty}",
+      "serials": "{count, plural, one {# serial number} other {# serial numbers}}",
+      "items": {
+        "customer": "What comes back",
+        "supplier": "What goes back",
+        "sent": "What went back",
+        "cancelled": "What was recorded"
+      },
+      "decided": "What was decided",
+      "went": "Where it went",
+      "ways": {
+        "storage": "{qty} back on the shelf",
+        "surplus": "{qty} to leftovers",
+        "scrapped": "{qty} written off"
+      },
+      "facts": {
+        "label": "About this return",
+        "why": {
+          "customer": "Why it came back",
+          "supplier": "Why it went back"
+        },
+        "whyNext": {
+          "customer": "Why it comes back",
+          "supplier": "Why it goes back"
+        },
+        "whyCancelled": "Why it was recorded",
+        "from": "Where it is from",
+        "order": "Order",
+        "purchaseOrder": "Purchase order",
+        "cameWith": "Came with",
+        "dispatch": "Dispatch {number}",
+        "receipt": "Receipt {number}",
+        "place": "Site",
+        "hub": "Hub",
+        "recorded": "Recorded",
+        "received": "Came in",
+        "closed": "Decided",
+        "sent": "Sent",
+        "vehicle": "Vehicle",
+        "ewayBill": "E-way bill",
+        "until": "until {when}",
+        "value": "Worth before GST"
+      }
+    },
+    "decide": {
+      "itemOf": "Item {number} of {count}",
+      "stillToDecide": "Still to decide",
+      "pieces": "How many: {qty}",
+      "inBin": "in bin {bin}",
+      "first": "Decide this first",
+      "firstOf": "Decide this first: {item}",
+      "waits": "{count, plural, one {An order of this company waits for {qty} of these.} other {# orders of this company wait for {qty} of these.}}",
+      "seeItem": "See the item",
+      "where": "Where does it go?",
+      "ways": {
+        "storage": {
+          "name": "Back on the shelf",
+          "note": "As good as new. It can be sold again."
+        },
+        "surplus": {
+          "name": "To leftovers",
+          "note": "Usable, not as new. A later job takes it at no value."
+        },
+        "scrapped": {
+          "name": "Write it off",
+          "note": "Broken. It leaves the stock for good."
+        }
+      },
+      "which": "Which ones?",
+      "partNote": "Take the tick off those that go somewhere else. You decide on them next.",
+      "noSerial": "Tick at least one serial number.",
+      "qty": "How much of it?",
+      "lessNote": "Write less than {qty} to decide on the rest apart.",
+      "over": "Only {qty} are still to decide.",
+      "noNumber": "Write a number above zero, with a point for a part, like 2.5.",
+      "decimals": "Write a number with up to three decimals.",
+      "bin": "Which bin?",
+      "usualBin": "Where this item usually stands.",
+      "chooseBin": "Choose a bin",
+      "noBin": "Choose the bin it goes into.",
+      "why": "Why is it written off?",
+      "noWhy": "Say why, in a few words.",
+      "saveNext": "Save, then the next",
+      "saveLast": "Save and finish",
+      "savePart": "Save this part",
+      "decided": "{item} is decided.",
+      "allDecided": "Every item is decided. The return is finished."
+    },
+    "ask": {
+      "notOpened": "The question did not open. Check your signal and try again.",
+      "notYet": "Not yet",
+      "goods": "The goods on this return",
+      "fromBin": "from bin {bin}",
+      "receiveTitle": "Take these goods in?",
+      "receiveNote": "They go into a bin of their own until you decide on each. The order then counts them as still to deliver.",
+      "receive": "Take them in",
+      "received": "The goods are taken in.",
+      "cancelThis": "Cancel this return",
+      "cancelTitle": "Cancel return {number}?",
+      "cancelNote": "Nothing has moved yet, so no stock changes.",
+      "cancel": "Cancel the return",
+      "keep": "Keep the return",
+      "cancelWhy": "Why it is cancelled",
+      "whyMissing": "Say why the return is cancelled.",
+      "cancelled": "Return {number} is cancelled.",
+      "sendTitle": "Send these goods to {party}?",
+      "sendNote": "They leave the stock, and the purchase order counts them as still to come.",
+      "send": "Send it",
+      "sent": "The return is on its way to {party}.",
+      "vehicle": "Vehicle number",
+      "vehicleNote": "As on the number plate, such as MH15AB1234.",
+      "ewayBill": "E-way bill",
+      "ewayNote": "Needed when the goods are worth more than the e-way bill limit.",
+      "ewbNo": "E-way bill number",
+      "ewbNoNote": "Twelve digits, from Tally or the e-way bill portal.",
+      "ewbValidUntil": "Valid until"
     },
     "form": {
-      "title": "Record a return",
-      "customerHeading": "Return from dispatch {number}",
-      "supplierHeading": "Return to the supplier from receipt {number}",
-      "customerIntro": "Enter what the customer sends back. When you receive it, it comes into {hub}’s quarantine bin, and anything that went out as leftover stock goes back to leftover stock.",
-      "supplierIntro": "Enter what goes back to the supplier from {hub}.",
-      "closed": {
-        "customer": "Goods can come back only from a delivery or collection that has been delivered.",
-        "supplier": "Goods can go back only from a receipt that still stands, on a purchase order not yet closed."
+      "anotherDelivery": "Another delivery",
+      "anotherReceipt": "Another receipt",
+      "failed": "This page did not load",
+      "heading": {
+        "customer": "Return from dispatch {number}",
+        "supplier": "Goods back from receipt {number}",
+        "leftovers": "Leftovers of dispatch {number}"
       },
-      "available": "Up to {qty} can come back.",
+      "headingOf": {
+        "customer": "Return from {party}",
+        "supplier": "Goods back to {party}",
+        "leftovers": "Leftovers of {party}"
+      },
+      "about": {
+        "customer": "Dispatch {number}, from {hub}.",
+        "supplier": "Receipt {number}, at {hub}.",
+        "leftovers": "Dispatch {number}. They go into the leftovers bin at {hub}, at no value."
+      },
+      "closed": {
+        "customer": "Goods can come back only once they are delivered",
+        "supplier": "Goods can go back only while the receipt stands and its purchase order is open",
+        "leftovers": "Leftovers can be logged only once the goods are delivered"
+      },
+      "what": {
+        "customer": "What came back?",
+        "supplier": "What goes back?",
+        "leftovers": "What was not used?"
+      },
+      "leave": {
+        "customer": "Leave an item as it is when nothing of it came back.",
+        "supplier": "Leave an item as it is when nothing of it goes back.",
+        "leftovers": "Leave an item as it is when nothing of it is left over."
+      },
       "serials": "Serial numbers",
-      "serialsHelper": "Scan or type each serial number that comes back.",
-      "qty": "Quantity",
-      "qtyHelper": "Leave empty when none of it comes back.",
-      "bin": "From bin",
-      "reason": "Why it comes back",
-      "reasonHelper": "At least three characters.",
-      "nothing": "Enter a quantity or a serial number on at least one line.",
-      "createCustomer": "Record return",
-      "createSupplier": "Record return"
+      "serialsNote": "Scan or type each one. There are {count}.",
+      "fromBin": "From bin",
+      "qty": {
+        "customer": "How much came back",
+        "supplier": "How much goes back",
+        "leftovers": "How much is left over"
+      },
+      "which": {
+        "customer": "{item}: which ones came back",
+        "supplier": "{item}: which ones go back",
+        "leftovers": "{item}: which ones are left over"
+      },
+      "allBack": {
+        "customer": "All of it is back already.",
+        "supplier": "None of it is here to go back.",
+        "leftovers": "All of it is back already."
+      },
+      "ofItem": "of {item}",
+      "most": "At most {qty}.",
+      "over": "Only {qty} of this delivery can still come back.",
+      "overReceipt": "Only {qty} of this receipt can still go back.",
+      "noNumber": "Write the quantity of {item} in digits, with a point for a part, like 2.5, or leave it empty.",
+      "decimals": "Write a number with up to three decimals.",
+      "nothing": {
+        "customer": "Say what came back: a number, or a tick, for at least one item.",
+        "supplier": "Say what goes back: a number, or a tick, for at least one item.",
+        "leftovers": "Say what is left over: a number, or a tick, for at least one item."
+      },
+      "why": {
+        "customer": "Why does it come back?",
+        "supplier": "Why does it go back?"
+      },
+      "whyMissing": "Say why, in a few words.",
+      "note": "Note, if you want one",
+      "submit": "Record the return",
+      "logSubmit": "Log leftovers",
+      "recorded": {
+        "customer": "The return is recorded. Take the goods in when they come.",
+        "supplier": "The return is recorded. Send the goods when a vehicle goes."
+      },
+      "logged": "{count, plural, one {# leftover is logged.} other {# leftovers are logged.}}"
     },
     "surplus": {
-      "title": "Leftover stock",
-      "intro": "Material a job did not use, kept apart at no value. A later dispatch of the same item can take it.",
-      "logHeading": "Log leftovers",
-      "dispatchNo": "Dispatch number",
-      "dispatchNoHelper": "The delivered dispatch the leftovers came back from.",
-      "logLeftovers": "Log leftovers",
-      "sections": "Leftover stock by status",
-      "caption": "Leftover stock",
-      "columns": {
-        "item": "Item",
-        "hub": "Hub",
-        "qty": "Quantity",
-        "source": "From",
-        "state": "Status",
-        "actions": "Actions"
-      },
-      "empty": {
-        "available": "No leftover stock is available.",
-        "held": "No leftover stock is held for a dispatch.",
-        "reused": "No leftover stock has been used yet.",
-        "scrapped": "No leftover stock has been written off."
-      },
-      "writeOff": "Write off",
-      "writeOffLabel": "Write off leftover {item}",
-      "writeOffTitle": "Write off leftover {item}",
-      "writeOffIntro": "{qty} at {hub}. It leaves the leftover stock for good.",
-      "writeOffConfirm": "Write off",
-      "writtenOff": "Leftover {item} written off.",
-      "qty": "Quantity",
-      "reason": "Why it is written off"
+      "logLeftovers": "Log leftovers"
     },
-    "surplusStates": {
-      "available": "Available",
+    "filters": {
+      "label": "Choose what the list shows",
+      "company": "Company",
+      "anyCompany": "All companies",
+      "hub": "Hub",
+      "anyHub": "Any hub",
+      "kind": "Where the goods go",
+      "anyKind": "Every return",
+      "fromCustomers": "From customers",
+      "toVendors": "To vendors",
+      "result": "How it ended",
+      "anyResult": "Any result",
+      "closed": "Decided",
+      "sent": "Sent to the vendor",
+      "cancelled": "Cancelled",
+      "leftovers": "Leftovers",
+      "free": "Free to use",
       "held": "Held for a dispatch",
       "reused": "Used on a dispatch",
-      "scrapped": "Written off"
-    },
-    "sources": {
-      "dispatch": "A dispatch",
-      "order": "An order",
-      "return": "A return",
-      "count": "A stock count",
-      "adjustment": "An adjustment"
-    },
-    "log": {
-      "title": "Log leftovers",
-      "heading": "Leftovers from dispatch {number}",
-      "intro": "Enter what came back unused. It goes into {hub}’s bin for leftover stock, at no value.",
-      "noDispatch": "No delivered dispatch has the number {number}. Check the number on the challan.",
-      "notDelivered": "Leftovers can be logged only from a delivery or collection that has been delivered.",
-      "serials": "Serial numbers",
-      "serialsHelper": "Scan or type each serial number that came back.",
-      "qty": "Quantity",
-      "qtyHelper": "Up to {qty}. Leave empty when none came back.",
-      "note": "Note",
-      "nothing": "Enter a quantity or a serial number for at least one item.",
-      "submit": "Log leftovers"
+      "scrapped": "Written off",
+      "findReturn": "Customer, serial or return number",
+      "hintReturn": "Name, serial, number",
+      "findLeftover": "Customer, item or serial number",
+      "hintLeftover": "Name, item, serial"
     },
     "leftovers": {
       "heading": "Leftover stock",
@@ -18457,7 +18873,12 @@
       "useIntro": "{open} still to pick on this line. The same quantity of its reserved stock is freed for other orders.",
       "useConfirm": "Use leftover stock",
       "used": "{qty} of leftover {item} taken for this dispatch.",
-      "lotQty": "Lot of {qty}"
+      "lotQty": "Lot of {qty}",
+      "noNumber": "Write a number above zero, with a point for a part, like 2.5, or leave it empty.",
+      "decimals": "Write a number with up to three decimals.",
+      "over": "There are only {qty} in this lot.",
+      "lotNone": "Write how much to use of at least one lot.",
+      "serialNone": "Choose at least one."
     },
     "order": {
       "heading": "Returns and leftover stock",
@@ -18465,7 +18886,14 @@
       "leftoversIntro": "Leftover stock of this order’s items, which its next dispatch can take:",
       "leftover": "{item}: {qty} at {hub}"
     },
-    "waiting": "{count, plural, one {# return is open.} other {# returns are open, the oldest first.}}"
+    "about": "What customers send back, what goes back to a vendor, and what a job did not use.",
+    "toDoUrgent": "waiting for you",
+    "failed": "The list did not load",
+    "tabs": {
+      "to_do": "To do",
+      "leftovers": "Leftovers",
+      "finished": "Finished"
+    }
   },
   "inventoryHome": {
     "title": "Inventory overview",

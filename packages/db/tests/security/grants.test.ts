@@ -884,6 +884,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A company's replaced proof pages and guides the hourly files sweep deletes again, the
       // worker's only.
       'app.retired_files_due(text,timestamp with time zone,integer)',
+      // The search of Returns and leftovers by a customer's name, for whom its rows name them.
+      'app.returned_from_customer(text)',
       // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
       // claims and where the months begin, each with hr.export for the company, checked inside.
       'app.salary_sheet_attendance(smallint,date)',
@@ -960,6 +962,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.visit_replies_of_ended_projects(uuid[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
+      // Whose each warranty claim is, and the claims a customer's name finds, for the claims' readers.
+      'app.warranty_claim_customers(uuid[])',
+      'app.warranty_claims_of_customer(text)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

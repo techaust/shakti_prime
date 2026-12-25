@@ -683,8 +683,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     returnId: newId(),
     kind: 'supplier',
     reason: 'Refused return',
+    seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -693,7 +694,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     qty: '1',
     note: 'Refused write-off',
   },
-  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.send': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.cancel': {
     entityId: 1,
     returnId: newId(),
@@ -712,7 +713,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     lineId: newId(),
     lots: [{ lotId: newId(), qty: '1' }],
   },
-  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId(), seen: { qty: '0.000' } },
   'inventory.surplus.scrap': {
     entityId: 1,
     lotId: newId(),

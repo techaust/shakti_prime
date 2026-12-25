@@ -553,6 +553,10 @@
       "maxKb": 188,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the warranty claim sheet with its steps; the identify, reject and credit dialogs load when first opened (R3). Measured 178.2 kB on 22-12-2026, plus 5 %."
     },
+    "/inventory/warranty/new": {
+      "maxKb": 200,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that starts a warranty claim: the customer's search box, their products to choose from, what is wrong, and the question before unsaved words are lost (vs-returns). Measured 189.6 kB on 24-12-2026, plus 5 %."
+    },
     "/orders": {
       "maxKb": 193,
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the orders grid with its number search and status filter. Measured 183.0 kB on 22-12-2026, plus 5 %."

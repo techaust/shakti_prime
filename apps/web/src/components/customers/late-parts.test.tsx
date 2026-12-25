@@ -52,7 +52,7 @@ vi.mock('../../actions/files', () => ({ openFile: vi.fn() }));
 vi.mock('../../actions/quotes', () => ({ listTierOptions: vi.fn(), setCustomerTier: vi.fn() }));
 vi.mock('../sizing/sizing-panel', () => ({ SizingPanel: () => 'the sizes' }));
 vi.mock('../leads/qualification-card', () => ({ QualificationCard: () => 'the details' }));
-vi.mock('../inventory/warranty-dialogs', () => ({
+vi.mock('../inventory/raise-claim-dialog', () => ({
   RaiseClaimDialog: () => <div role="dialog">a claim</div>,
 }));
 vi.mock('../documents/customer-documents', () => ({ CustomerDocuments: () => null }));
