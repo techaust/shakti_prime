@@ -720,6 +720,84 @@ The pages, their pictures (GitHub's run 51709042093) and three journeys are in (
 
 Then lint, types, the unit tests, the suites of both areas, the build and `js-budget`, and `report: vs-settings joined`. Another seat reviews the join.
 
+### 25-12-2026, seat 16 (lane 1103): the join with "a person who leaves"
+
+Built in the cloud VM, on 54332. Another seat reviews it.
+
+#### First: what failed or was not run
+- **Four cases of the whole domain suite failed, on the database the journeys had used; I mended none of them.** The other 4,198 passed.
+  - `update-entity.test.ts`, "records the GSTIN and address": the journey `settings-company` had given RCREF the same GSTIN. Known since lane 1082.
+  - `inbox-rights.test.ts`, "gives nothing of a chat of another company": the test looks for its draft in the first 100 of Shakti Supreme's Inbox, and the journeys' seed left 131 open there.
+  - `order-views.test.ts` and `quote-views.test.ts`, "are searched by the customer's name or the number": they count every customer called Gopal and Bhanwar, and the journeys make customers of those names.
+  - No file of these three is touched by this slice. The cause of the last two is read from the cases and the journeys' names, not proved on a fresh database: GitHub gives the suite one of its own.
+- **Not run:** the journeys outside the settings, HR, the shell, the notices and the field phones; the secret scan (it needs `docker`).
+- **Pictures: none made.** The list is below.
+
+#### Where each thing of `fix/fu-person-leaves` stands now
+| On the old Team members | Now |
+|---|---|
+| "Left, and can still sign in" above the list (`LeftSignIns`) | People › *Needs you*, above the list, the same component. *Suspend* asks there, *Change roles* opens the form of roles (`?change=roles`), and from one company it says to choose All companies |
+| "Sign-ins closed because they left" (`ClosedLastNight`) | the same place, under it. *Put back* leads to the staff record, and only whoever keeps the staff list has it; *Reactivate* for somebody back on the list |
+| One person's row with the two lists narrowed to them (`?person=`) | the person's page. The band at the top says when they left and offers *Suspend* or *Change roles*. The old address leads to the page |
+| "Still in the name of" (`StandingSection`) under one person | the same section on the person's page, by the same rule (`handsOver()`). *Move all leads* is a button there, since the page would lead to itself; where the band already offers the leads, they are not said twice |
+| *Left* and *Suspended* in the list (`shownStatus()`) | the list and the person's page. The list has a tab *Left*; somebody a staff list has back stands under *Suspended* |
+| *Reactivate* in the row's menu, with a sentence for somebody who left | the person's page, More › *Reactivate*, with that sentence |
+| *Send invitation again* in the row's menu | the person's page: in the band "has not signed in yet", and under More |
+| *Change roles* for a closed sign-in | the person's page, its first button |
+| *Suspend* in the row's menu | the person's page, More › *Suspend*; the same question, which sends `seen` only where the page named the person as gone |
+| The rows read again after an act above them | the list starts again from its first page, so that no row added by *Load more* says what is no longer so |
+| Home's part, HR's pages, the notice, the push, the night's run, every command and database function | as that branch has them. The notice leads to the person's page, the push to People |
+| The journey `person-leaves.spec.ts` | the same steps on the new pages, and new ones: the person's page while they can still sign in, *Needs you* with its number, the tabs *Left* and *Suspended* |
+| `leaving.test.tsx`, `leaving.test.ts`, `notices.test.ts`, `user-roles.test.ts`, `admin-lists.test.ts` | kept, with the new addresses and words. `handsOver()` takes the one person's facts in place of a list |
+
+**One word for one act:** *Reactivate*, *Suspend*, *Send invitation again*. "Let them work again" of this slice is gone. *Let them try again* stays: it lifts the lock after wrong passwords, which is another act.
+
+**Words of that branch that changed or went,** each looked for by its key:
+- `users.suspendDialog` and `users.reactivateDialog` are gone: `leaving.suspend` and `leaving.reactivate` say the same, once. The sentences for somebody who left, and for somebody with no password, went there with them.
+- The three questions end in a question mark, as every question on these pages does: "Suspend …?", "Reactivate …?", "Send … the invitation again?". The button that keeps things as they are is *Cancel* in the first two.
+- "Team members" reads "People" in the push, the two sentences about reactivating, the help page, `phase5.md` §6.4, `05-database.md`, `incidents.md` and `CLAUDE.md`.
+- "Ask an Executive to open their sign-in" is "Ask an Executive to reactivate their sign-in".
+
+#### One read
+`countUsers()` answers the people *Needs you* names, from `listLeftSignIns()` and `listNightClosed()`, so the number on the tab and the names under it are one read. A person who is in several of the lists counts once. `readUser()` answers one person's part of it.
+
+#### What is on both sides
+| What | The result |
+|---|---|
+| Migrations | this slice's four are the last, 0488 to 0491, with later journal times; `pnpm db:generate` finds nothing. No function, policy, grant or check is redefined by both sides |
+| `right-deciders.test.ts` | all four functions: `take_back_composite_rule`, `take_back_tax_rate`, `person_has_left`, `user_has_password` |
+| Message catalogue | compared key by key with the base and both sides: no key was changed on both. Of that branch's keys only those named above differ |
+| Every other file both sides changed (69) | compared line by line with what each side had added; every line not found was looked at, and is one of the moves above or a comment |
+| Setting a tax rate or split | that branch's `seen` and this slice's last day together: compared with the period in force on the first day, under the same lock, before an overlap is refused |
+| A supplier's GSTIN | left out it stays, and `seen` is compared |
+| `as-read-list.test.ts` | `tax.rate.take_back` and `tax.composite.take_back` are new under what waits |
+| `home-accounts.png`, three projects | both sides had drawn it: I took theirs, so it has to be drawn again |
+
+#### What I decided
+- **Somebody gone for good is asked for less.** No team, no "not signed in yet" and no refused sign-in is said of them: *Suspend* is the one thing to do. Their open leads are still said. Somebody another company has at work, or only taken off a record, is asked for all of it.
+- **A filter narrows the named people too.** Without one all are named, somebody without a role in the companies viewed as well.
+- **The names stand on *Needs you* alone**, not above the other tabs.
+
+#### Access
+The commands decide as before; none is changed. New cases on Postgres: HR, a General Manager, Accounts, a team lead, an agent and the workers are refused the list, the counts and the person's page. An Executive of another company gets no name, no number and "not found". In the browser code: from one of a person's two companies neither *Suspend*, *Change roles*, *Reactivate* nor *Send invitation again* is offered.
+
+#### Pictures for the lead
+- **To draw again, in three projects:** `team-members` and `people-needs-you` (the tab *Left*), `put-back` (one word), `home-accounts`.
+- **As they are:** `home-left-sign-in`, `mark-as-left`, `person`, `person-fine`, `person-roles`, `invite-error`.
+
+#### Open, for the lead
+- **On a phone a role stands about 4 pixels lower than its company's name** on a person's page (2 on a desktop), in the pictures already drawn as well. The test of L7 does not see it: it measures the name's box, which is stretched to the height of the link. The mend is one word in the kit's `Facts`, and moves every page with a link in such a list, so I left it.
+- **Beyond 100 people who left and can still sign in** the list says "The first 100 people", as that branch has it; the number on the tab and a person's own band then know only those.
+- **Inviting somebody who is invited already** sends a new link and says "Invitation sent"; that the command answers `alreadyInvited` is said nowhere yet, on either side.
+- The commands of this slice that wait for `seen` still wait, *Suspend* beside whoever left excepted.
+- `useDialogPart()` of that branch and `onDemand()` of this one do the same work; I kept both.
+
+#### Checks, each through the lock
+- **Journeys, pictures ignored, on 54332 while it was fresh:** `person-leaves` and `settings-people` in three projects, 80 passed, 6 skipped (only for a phone). The rest of the settings, `admin`, `shell`, `hr`, `notifications` and `field-phones` on a desktop and a phone, 251 passed, 21 skipped.
+- **Suites on Postgres, whole:** db 129 files, 4,044 passed; domain 227 files, 4,198 passed and the 4 above failed; web 86 files, 1,039 passed, 3 skipped.
+- `pnpm typecheck` of contracts, db, domain, web and field.
+- **Still running as this is written:** the whole lint, the format, the unit tests, the last build with `js-budget`, and the time of the reads.
+
 ## Review
 
 ### 24-12-2026, seat 12 (lane 908): review, on `b6de8c52b`
