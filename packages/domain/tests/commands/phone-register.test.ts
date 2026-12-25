@@ -126,18 +126,19 @@ describe('an order taken back after the phone was entered in the register', () =
     const phoneId = await createTestMobileDevice(owner.id);
     expect(await order(exec, phoneId)).toMatchObject({ mayRecord: true });
     const { id } = await record(exec, phoneId);
-    const waiting = { emptiedAt: null, takenBack: false };
+    const waiting = { emptiedAt: null, takenBack: false, personId: owner.id };
     expect((await incident(exec, id)).phone).toEqual(waiting);
     await back(exec, phoneId);
     for (const reads of [exec, gm]) {
-      expect((await incident(reads, id)).phone).toEqual({ emptiedAt: null, takenBack: true });
+      expect((await incident(reads, id)).phone).toEqual({ ...waiting, takenBack: true });
     }
-    // Whoever reads the register and not the phones is not told that it was taken back: unknown.
+    // Whoever reads the register and not the phones is not told that it was taken back, nor whose
+    // phone it is: unknown.
     const reader = principalFor('general_manager', [1], {
       id: gm.id,
       permissions: gm.permissions.filter((g) => g.key !== 'field.device.revoke'),
     });
-    expect((await incident(reader, id)).phone).toEqual(waiting);
+    expect((await incident(reader, id)).phone).toEqual({ ...waiting, personId: null });
     await order(gm, phoneId);
     expect((await incident(exec, id)).phone).toEqual(waiting);
     await emptied(phoneId);
@@ -225,7 +226,8 @@ describe('privacy.incident.record for a lost phone', () => {
       details: { reason: 'privacy_incident_phone_recorded' },
     });
     expect((await phoneFor(exec, id)).companies).toEqual([{ entityId: 1, incidentId: made.id }]);
-    expect((await incident(exec, made.id)).phone).toEqual({ emptiedAt: null, takenBack: false });
+    const { phone } = await incident(exec, made.id);
+    expect(phone).toEqual({ emptiedAt: null, takenBack: false, personId: both.id });
     await run(execTwo, closePrivacyIncident, {
       entityId: 2,
       incidentId: theirs.id,
@@ -237,7 +239,7 @@ describe('privacy.incident.record for a lost phone', () => {
     );
     const at = row?.at.toISOString();
     expect(at).toBeDefined();
-    expect((await incident(exec, made.id)).phone).toEqual({ emptiedAt: at, takenBack: false });
+    expect((await incident(exec, made.id)).phone).toEqual({ ...phone, emptiedAt: at });
     const [closed] = await asMigrator(
       (m) => m<{ at: Date }[]>`
         select phone_emptied_at as at from privacy_incidents where id = ${theirs.id}`,
@@ -255,11 +257,16 @@ describe('privacy.incident.record for a lost phone', () => {
     await order(exec, id);
     await emptied(id);
     const phone = await phoneFor(exec, id);
-    expect(phone).toMatchObject({ person: 'Naveen Engineer', waiting: null });
+    expect(phone).toMatchObject({
+      personId: engineer.id,
+      person: 'Naveen Engineer',
+      waiting: null,
+    });
     const made = await record(exec, id);
     expect((await incident(exec, made.id)).phone).toEqual({
       emptiedAt: phone.emptiedAt,
       takenBack: false,
+      personId: engineer.id,
     });
     expect(phone.emptiedAt).not.toBeNull();
   });
@@ -311,7 +318,10 @@ describe('privacy.incident.record for a lost phone', () => {
     expect((await phoneFor(exec, id)).companies).toEqual([{ entityId: 1, incidentId: null }]);
     const second = await record(exec, id);
     await emptied(id);
-    expect((await incident(exec, first.id)).phone).toEqual({ emptiedAt: null, takenBack: false });
+    expect((await incident(exec, first.id)).phone).toMatchObject({
+      emptiedAt: null,
+      takenBack: false,
+    });
     expect((await incident(exec, second.id)).phone?.emptiedAt).not.toBeNull();
   });
 

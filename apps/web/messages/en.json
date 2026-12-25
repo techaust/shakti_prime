@@ -17048,7 +17048,7 @@
         "emptied": "A lost phone of {person} was emptied on {time}",
         "waitsIn": "Not in the register yet for {companies}.",
         "namedWaitsIn": "{phone}, not in the register yet for {companies}.",
-        "back": "Back to the phones of {person}"
+        "back": "Back to their phones"
       },
       "deadlinesNote": "The times to tell the Data Protection Board and the people affected are working periods the company has set until its legal adviser confirms them.",
       "empty": "No privacy incidents recorded.",

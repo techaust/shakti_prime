@@ -361,6 +361,28 @@ async function phoneRow(userId: string, deviceId: string) {
 }
 
 /** An Executive with an authenticator app, signed in on a new phone with a code. */
+/** Days in India from today. */
+const day = (offset: number) =>
+  new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
+
+/** Puts a person on a company's staff list, with their last day. */
+async function onStaff(hr: Principal, userId: string, entityId: number, leftOn: string) {
+  const { id } = await executeCommand(hr, {}, createEmployee, {
+    entityId,
+    userId,
+    name: `Night ${testTag(8)}`,
+    joinedOn: '2024-04-01',
+  });
+  await executeCommand(hr, {}, deactivateEmployee, { id, leftOn });
+  return id;
+}
+
+/** The night's run, again while somebody else on this database waits for a turn. */
+async function night() {
+  const forget = (userId: string) => invalidatePrincipal(keyValue, userId);
+  while ((await runCloseLeftSignIns({ forget })) > 0);
+}
+
 async function executiveOnPhone() {
   const { user, secret, backupCodes } = await enrolledExecutive();
   const phone = device();
@@ -1278,19 +1300,6 @@ describe('a person’s phones are signed out with their website sessions', () =>
     ]);
     const hr = principalFor('hr_admin', [1, 3], { id: admin.id });
     const exec = await createTestExecutive();
-    /** Days in India from today. */
-    const day = (offset: number) =>
-      new Date(Date.now() + 330 * 60_000 + offset * 86_400_000).toISOString().slice(0, 10);
-    const onStaff = async (userId: string, entityId: number, leftOn: string | null) => {
-      const { id } = await executeCommand(hr, {}, createEmployee, {
-        entityId,
-        userId,
-        name: `Night ${testTag(8)}`,
-        joinedOn: '2024-04-01',
-      });
-      if (leftOn !== null) await executeCommand(hr, {}, deactivateEmployee, { id, leftOn });
-      return id;
-    };
     const onWeb = async (user: { email: string }) => {
       const web = new Headers({ [TURNSTILE_HEADER]: 'ok', 'x-forwarded-for': nextAddress() });
       const session = await auth.api.signInEmail({
@@ -1305,25 +1314,19 @@ describe('a person’s phones are signed out with their website sessions', () =>
     const asksOnWeb = async (web: Headers) =>
       (await resolveSessionPrincipal(web, undefined, { auth, keyValue, now: () => clock }))
         ?.principal?.id;
-    /** The night's run, again while somebody else on this database waits for a turn. */
-    const night = async () => {
-      const forget = (userId: string) => invalidatePrincipal(keyValue, userId);
-      while ((await runCloseLeftSignIns({ forget })) > 0);
-    };
-
     const both: Parameters<typeof engineerOnPhone>[0] = [
       { entityId: 1, roleKey: 'field_engineer' },
       { entityId: 3, roleKey: 'field_engineer' },
     ];
     const gone = await engineerOnPhone();
-    const record = await onStaff(gone.user.id, 1, day(-1));
+    const record = await onStaff(hr, gone.user.id, 1, day(-1));
     const today = await engineerOnPhone();
-    await onStaff(today.user.id, 1, day(0));
+    await onStaff(hr, today.user.id, 1, day(0));
     const elsewhere = await engineerOnPhone(both);
-    await onStaff(elsewhere.user.id, 1, day(-1));
-    const second = await onStaff(elsewhere.user.id, 3, day(0));
+    await onStaff(hr, elsewhere.user.id, 1, day(-1));
+    const second = await onStaff(hr, elsewhere.user.id, 3, day(0));
     const executive = await person([{ entityId: 1, roleKey: 'executive' }]);
-    await onStaff(executive.id, 1, day(-1));
+    await onStaff(hr, executive.id, 1, day(-1));
     const web = {
       gone: await onWeb(gone.user),
       today: await onWeb(today.user),
@@ -2031,6 +2034,63 @@ describe('a phone the office has asked to empty itself', () => {
       // The ended token opens nothing else.
       expect(await reasonOf(await refresh(third, mine.phone.deviceId))).toMatchObject({
         reason: 'device_revoked',
+      });
+    });
+
+    // docs/03-roadmap-appendix/phase5.md §6.4: the sign-in of a person who left closes by itself.
+    it('is still heard once the night closed the sign-in of a person who left, whichever came first', async () => {
+      const admin = await createTestUser([{ entityId: 1, roleKey: 'hr_admin' }]);
+      const hr = principalFor('hr_admin', [1], { id: admin.id });
+      const before = await engineerOnPhone();
+      const after = await engineerOnPhone();
+      const never = await engineerOnPhone();
+      for (const { user } of [before, after, never]) await onStaff(hr, user.id, 1, day(-1));
+      // Lost on the last day: ordered while they could still sign in.
+      await order(before.user.id, before.phone.deviceId);
+      const ordered = await orderRow(before.user.id, before.phone.deviceId);
+      await night();
+      // The order stands as it was given; the other two are signed out, and nothing more.
+      expect(await orderRow(before.user.id, before.phone.deviceId)).toEqual(ordered);
+      expect(ordered).toMatchObject({ revoked_reason: 'revoked', told_at: null });
+      for (const { user, phone, tokens } of [after, never]) {
+        expect(await orderRow(user.id, phone.deviceId)).toMatchObject({
+          revoked_reason: 'suspended',
+          asked_at: null,
+        });
+        expect(await answered(await ask(tokens.refreshToken, phone.deviceId))).toEqual({
+          ended: true,
+          empty: false,
+        });
+      }
+      // Found missing after they left: the office can still order it.
+      await order(after.user.id, after.phone.deviceId);
+      expect(await orderRow(after.user.id, after.phone.deviceId)).toMatchObject({
+        revoked_reason: 'suspended',
+        told_at: null,
+      });
+      for (const { user, phone, tokens } of [before, after]) {
+        expect(await answered(await ask(tokens.refreshToken, phone.deviceId))).toEqual({
+          ended: true,
+          empty: true,
+        });
+        // Nobody gets round it by signing in, and the phone's own word is kept.
+        expect(await reasonOf(await signInOn(user.email, phone))).toMatchObject(TO_EMPTY);
+        await answered(
+          await ask(tokens.refreshToken, phone.deviceId, { emptied: { changes: 2, photos: 1 } }),
+        );
+        const done = await orderRow(user.id, phone.deviceId);
+        expect(done).toMatchObject({ changes: 2, photos: 1 });
+        expect(done.emptied_at).not.toBeNull();
+      }
+      // The next night finds nothing to do on a phone that is empty, and leaves its row alone.
+      const empty = await orderRow(before.user.id, before.phone.deviceId);
+      await night();
+      expect(await orderRow(before.user.id, before.phone.deviceId)).toEqual(empty);
+      // The phone nobody reported stays as it was: signed out, and never emptied.
+      expect(await orderRow(never.user.id, never.phone.deviceId)).toMatchObject({
+        asked_at: null,
+        told_at: null,
+        emptied_at: null,
       });
     });
 

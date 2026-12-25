@@ -37,7 +37,7 @@ export async function LostPhoneBand({
           href={personPhonesHref(phone.personId)}
           className="text-accent-text underline underline-offset-4"
         >
-          {t('back', { person: phone.person })}
+          {t('back')}
         </Link>
       }
     />

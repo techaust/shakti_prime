@@ -168,6 +168,19 @@ test.describe('as an Executive', () => {
     );
     await expect(record.getByLabel('Found at')).not.toHaveValue('');
     await expectNoAxeViolations(page);
+    // Called off, the page still says of which phone it is, and leads back to it.
+    await record.getByRole('button', { name: 'Cancel' }).click();
+    await expect(record).toHaveCount(0);
+    const lost = page.getByRole('region', { name: `A lost phone of ${owner} is being emptied` });
+    await expect(lost).toContainText(`${phone.model}, not in the register yet for `);
+    await expectNoAxeViolations(page);
+    await lost.getByRole('link', { name: 'Back to their phones' }).click();
+    await expect(page.getByRole('heading', { name: owner, level: 1 })).toBeVisible();
+    await itemOf(page, phone).getByRole('link', { name: 'Enter it in the register' }).click();
+    await expect(record).toBeVisible();
+    await record.getByRole('button', { name: 'Cancel' }).click();
+    await page.getByRole('button', { name: 'Record incident' }).click();
+    await expect(record.getByLabel('What happened')).toHaveValue(new RegExp(phone.model));
     await record.getByLabel('Records affected').fill('3');
     await record.getByRole('button', { name: 'Record incident' }).click();
     await expect(page.getByRole('heading', { name: 'Privacy incident', level: 1 })).toBeVisible();
@@ -177,7 +190,8 @@ test.describe('as an Executive', () => {
     await page.reload();
     await expect(page.getByText(/^Emptied on /)).toBeVisible();
     await expectNoAxeViolations(page);
-    await openPhones(page, owner);
+    await page.getByRole('link', { name: "Open this person's phones" }).click();
+    await expect(page.getByRole('heading', { name: owner, level: 1 })).toBeVisible();
     await openFold(page);
     const last = itemOf(page, phone, SIGNED_OUT);
     await expect(
