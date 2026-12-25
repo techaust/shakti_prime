@@ -872,8 +872,26 @@ L10, low: the last two need a test each (a stand-in site that answers 307 to a p
 
 ### 25-12-2026, seat 18 (lane 1116): part one, what empties
 
-Reviewer: Opus 5.6 at high. The code reviewed is `199ba1e29`. Trials run on databases of my own on 127.0.0.1:54331; no request leaves the VM. **Under way: the verdict comes at the top of this part when it is done. As it stands: no, not yet, because of N1.**
+Reviewer: Opus 5.6 at high. The code reviewed is `199ba1e29`; what came after it on this branch is not judged here. Every trial ran on databases of my own on 127.0.0.1:54331, with PostgreSQL 17.6's own tools; no request left the VM. "Tried" means that the whole tool ran, with the real `work.ts`, on a database made by every migration, with rows in 174 tables.
 
+**Verdict: no, the owner may not press it yet.** Not because it could empty the wrong database or lose a record: I found no way to do either by a cut, a kill, a second run or a bad copy. Two things stand in the way:
+1. **On production it would only refuse** (N1; and on Windows perhaps also over the copy, seat 14's R2).
+2. **On a bad day it leaves the owner stuck or misinformed:** a way back that ends earlier than promised (N3) and that drops before it has seen the copy (N6), and rows of a table made during the comparison that go unsaid (N2).
+
+**First to be changed:** N1, N2, N3 and N6, with seat 14's R2 and R4. The lead has ruled on all of them already. **And before the day itself:** `look` on production without `stranger`, one real copy opened on the owner's own computer, the two tests that say `NOT PROVED HERE` run there, and the way back walked once more after these changes.
+
+| | Severity | What | State |
+|---|---|---|---|
+| N1 | high | On production the tool always refuses: a schema of the app's own is on no list | tried |
+| N2 | medium | A table made while the copy is compared goes with its rows, in silence | tried |
+| N3 | medium | The way back is shut from step 11 on, with words that are not so | tried |
+| N6 | medium | The way back drops the tables before the copy was seen | tried |
+| N4 | low | Things in Supabase's schemas that stand on the app's tables go unnamed | tried |
+| N5 | low | A look without a network goes on for 20 seconds and says one reason eight times | tried |
+| N7 | low | A note written over by hand leaves a state that no word ends | tried |
+| N8 | low | "Nothing was changed" when the logins were just barred (seat 14's R5, medium there) | tried |
+
+#### The findings
 **N1, high. On production the tool always refuses: it does not know a schema that the app itself makes there** (`packages/db/src/clean-start/known.ts`, `strangersIn`; `packages/db/src/app-schemas.ts`).
 Migration `0411_sr1_realtime_policies.sql` makes the schema `bos_realtime`, with two functions and two rules on `realtime.messages`, but only where Supabase's `realtime.messages` exists: on a hosted project, never on a local Postgres. The schema is in neither `APP_SCHEMAS` nor `SUPABASE_SCHEMAS`, so no test here could show it. *Tried,* with stand-ins for Supabase's three schemas and the migration's own text: `look` and `empty` both stop with `stranger … (the schema bos_realtime)`. Nothing is changed. The refusal then tells the owner to find out who made it and "take it away by hand", which would cut the live screens' channels off.
 *Smallest fix:* name it in `known.ts` as the app's own schema that stays (its migration replaces everything in it when it runs again), and give the rehearsal's database the stand-ins of `realtime.messages`, `realtime.topic()` and `auth.jwt()`, so that this migration does its work there too.
@@ -882,31 +900,65 @@ Migration `0411_sr1_realtime_policies.sql` makes the schema `bos_realtime`, with
 In the emptying's one transaction the strangers are looked for first, then every row is compared with the copy, then `emptyTables` reads the list of tables anew and empties whatever stands in the app's schemas. The tables are held, but a new one can still be made, for as long as the comparison takes (minutes on a full database). *Tried, five ways, the whole tool on a migrated database:* a table with one row, made by hand in another session. Before the strangers are looked for: refused, by name, twice of two. After it, while the comparison runs, at the logins' bar, or right after the emptying is kept: gone, three times of three, and nothing said. No copy holds that row, which is what H1 was about.
 *Smallest fix:* `assertNoStrangers` once more at the end of that transaction, beside the marks that are read last (a refusal there takes everything back), and once at the head of `clear`.
 
-*So far besides:* the connection cut before and after **every one of the 263 statements** of the emptying's transaction (526 cuts): 525 left the full, marked database with every login in, one (the commit's answer lost) left the note with every login barred, and the next run ended it as on a first day. The two tests that say `NOT PROVED HERE` in CI ran and passed here with PostgreSQL 17.6's own tools.
-
 **N3, medium. The way back is shut from step 11 on, and says something untrue** (`back.ts`, `noWork`; [DEPLOY §6](../../runbooks/deploy.md#6-the-clean-start-once-before-the-groups-first-real-record), step 11 and *The way back*).
 The runbook promises the way back "until the group's first real record". Step 11 invites the first Executive, which is a row in `users`, and from then on `back` refuses. *Tried:* after a clean start with one user in it, `back` answers `records-came-back`: "A clean start was stopped in the middle here, and the database holds records again: a copy was put back (public.users). Do not go on." None of that happened. So what steps 12 to 14 are there to find (the site does not open, a schedule does not run) is found when there is no way back any more. Nothing is lost; the person is stuck.
 *Smallest fix:* say in the runbook that the way back ends with step 11, move everything that can fail before it, and give `back` words of its own ("somebody has begun to work here: ...").
-
-*The way back walked by the runbook's words,* with a real copy and PostgreSQL 17.6's own tools (`pg_restore` on Linux, not PowerShell): from an ended clean start every line of the database is back as at the copy, 0 of 8,500 differ, nine jobs, and `look` finds nothing. From a clean start that was stopped before its migrations, everything but the jobs: **none of the nine stands,** step 6 says to schedule them by hand, and `look` says "Nothing here would stop the clean start now" without a word of it. Nine slips tried (a step left out, done twice, done out of order, cut off in the middle, the list not made): each is refused by `pg_restore` or by the tool, or does no harm.
-
-**N4, low. A thing of somebody's in one of Supabase's schemas that stands on the app's tables goes with them, unnamed** (`work.ts`, `dropNext`, `cascade`; `known.ts`, `strangersIn`). Seat 14's R3 has the view and the foreign key; *tried besides:* a trigger on `auth.users` that calls a function of the app, and a column of `storage.objects` with a type of the app, **with what stood in it.** Both gone, nothing said. The rows of the tables themselves, in `auth`, `storage` and `vault`, all stayed. *Fix:* as R3.
-
-**N5, low. A look that loses the network keeps on for 20 to 25 seconds and then gives the same reason eight times** (`look.ts`, `check`). *Tried,* cut for good at the 8th to the 11th statement. *Fix:* end after the first `database-unreadable`.
-
-*Counted since:* **the look,** cut at each of its 84 statements: 84 of 84 left the database as it was, line for line. **The dropping,** cut at 415 places spread evenly over its 1,208 statements: 36 different states and no other, each with the note, every login barred and no row; every one of them was then ended by a next run (four only on the second try, because my own trials beside it changed the same logins). **The way back** is being cut now. **Real copies** (PostgreSQL 17.6): cut short at 17 lengths from nothing to one byte less, one byte wrong, 4 kB of the data zeroed with the list whole, without its data, without one table, with the head of version 16 or of a later one, another project's of the same shape, the same project's with one row less or one row changed, yesterday's: 27 of 27 refused before anything was changed. A copy replaced in the store at the question is not seen by the run, and need not be: the way back compares its SHA-256.
-**Marks of go-live:** 24 forms. Every word on `public` or another schema of the app stops it, in any case and language, one space too. An empty comment does not, as the report says, nor does a word on a single table that is not `shakti live`, nor `shakti live` on a login.
-**Memory:** a copy with 1 GB of rows takes 120 MB above rest and 6 seconds each way.
 
 **N6, medium. `back` takes the tables away before anybody has seen that the copy is there and whole** (DEPLOY §6, *The way back*, steps 2 and 3; `back.ts`).
 Step 2 drops everything, step 3 then fetches the copy and compares its SHA-256. *Tried:* after `back`, `empty` answers `live` and `back` finds nothing more to do, so if the copy is gone (30 days), damaged or its line not at hand, production has no tables, its logins are barred, and none of the three words helps. Until then it had a good first day's database. Nor does a step say to keep the line of step 3 of the clean start, which alone names the SHA-256 once the note is off.
 *Smallest fix:* put step 3 before step 2, and "the line goes into the record" into the table's step 3.
 
+**N4, low. A thing of somebody's in one of Supabase's schemas that stands on the app's tables goes with them, unnamed** (`work.ts`, `dropNext`, `cascade`; `known.ts`, `strangersIn`). Seat 14's R3 has the view and the foreign key; *tried besides:* a trigger on `auth.users` that calls a function of the app, and a column of `storage.objects` with a type of the app, **with what stood in it.** Both gone, nothing said. The rows of the tables themselves, in `auth`, `storage` and `vault`, all stayed. *Fix:* as R3.
+
+**N5, low. A look that loses the network keeps on for 20 to 25 seconds and then gives the same reason eight times** (`look.ts`, `check`). *Tried,* cut for good at the 8th to the 11th statement. *Fix:* end after the first `database-unreadable`.
+
 **N7, low. A stopped run whose note is written over or taken off by hand cannot be ended by any word, and is told untrue things** (`database.ts`, `phaseIn`). *Tried,* 12 ways (emptied, dropped or made again; the owner's mark set over the note, or no comment; `empty` and `back`): all 12 refuse, with every login barred. After the owner's mark, `back` says "this would remove the tables of a database that is whole", and with no comment both say "if it was emptied already, there is nothing to do". *Fix:* one line in the runbook, "between a stopped run and its end nobody touches the comments", and words for a database whose logins are barred: "a clean start was stopped here and its note is gone; ask the lead developer".
 
 **N8, low. "Nothing was changed" when `back` has just barred the logins** (`back.ts`, `standing`). *Tried:* the connection cut at the answer of the commit that bars them: five logins barred, and that sentence. The site would answer nobody and no one would know why. *Fix:* set `standing` before that commit, as `run.ts` does with `unknown`.
 
-*Counted since:* **`back`,** cut at every one of its 1,275 statements (1,323 cuts with those at each commit's answer): 37 states, the last run of each ended by `back` started again; no lock and no session was left once. **A stopped run and then a release with one migration more:** `empty` refuses for good, `back` goes through, so the way out is the copy, then the release, then a new clean start; the runbook should say so.
+#### The findings of the early check, again
+| | State | How, this time |
+|---|---|---|
+| H1 | settled | Run: a row changed, a row removed, a new row dated last year, one letter changed with every date kept, a row written between the question and the held tables: 5 of 5 refuse `written-since-copy` with the table named. N2 is what is left of it |
+| H2 | settled | Run: after a clean start 500 new rows and the owner's mark set again by hand: `live`. Only the day itself taken off by hand opens it again |
+| H3 | settled | Run: cut and killed inside the real migrator, the next run ends it |
+| M1 | settled | Run: the go-live mark set while the copy is compared: `live`, all put back. Set just before the note is written: `live-too-early`, with the way out |
+| M2 | settled | Run: one migration more, one fewer, a changed folder, another commit: 4 of 4 refuse |
+| M4 | settled | Run: with the roles' rights lost after the seed, `not-first-day`, and the files are not asked for |
+| M5 | in part | Run: the way back works, from its first line to its last. N3 and N6 are open |
+| M6 | settled | Run: the committed test: the one transaction stays within the number `look` names, the dropping below it |
+| M7 | settled | Run: `?host=`, `?hostaddr=`, two hosts, a percent-coded host, no host: the suites, the connection and this tool refuse 5 of 5. `demo-data-target.ts` takes the same reader (read) |
+| L2, L3 | settled | Run: the first run loses its session inside its migration, a second ends the clean start; the first does not seed, and says that it cannot know |
+| L4 | settled | Read, and seen in 24 refusals of a second window |
+| L5 | settled | Read, with its unit test; not run on a terminal again |
+
+#### What held, and with how many trials
+- **The two tests that print `NOT PROVED HERE` in CI ran and passed here.** All seven files of the clean start's tests: 148 of 148 (two of the files in the worktree, since they ask git).
+- **The connection cut, 2,450 times,** the statements numbered from what the tool sends:
+
+| Part | Statements | Cuts | What was left, and the next run |
+|---|---|---|---|
+| The emptying's transaction | 263, all | 526, before and after each | 525 as before, whole; one (the commit's answer) emptied, noted and barred, and ended by the next run |
+| The dropping | 1,208, every third | 419 | 36 states, each with the note, all logins barred, no row, no lock, no session; **each** ended by a next run, line for line a first day |
+| Seed, first day, files, the last transaction | 93, all | 98 | the note, or ended; 52 states ended by a next run |
+| `back` | 1,275, all | 1,323 | 37 states; each ended by `back` again |
+| `look` | 84, all | 84 | the database as it was, line for line |
+
+  The migrator's 7,300 statements are one transaction; I cut there with SIGKILL only (below), seat 14 at 194 places.
+- **The process killed with SIGKILL, 29 times** on one database, one after another, 21 in `empty` and 8 in `back`: the same states, and in the end a first day, 0 lines of difference.
+- **Two at once:** `look`, `back` and `empty` started beside a run at 12 places, inside the emptying and inside a drop too: 24 of 24 of `back` and `empty` refuse `someone-else`, and the first run ends as if alone.
+- **Real copies:** 29 bad ones of 29 refused with nothing changed: 17 lengths from nothing to one byte short, a wrong byte in the data, 4 kB of it zeroed with the list whole, no data, a table's rows or the whole table missing, the head of version 16 or of a later one, another project's of the same shape, one row less, one row changed, yesterday's, a wrong SHA-256. A byte changed in the copy's *structure* is seen by the SHA-256 alone, and so is a copy replaced in the store after the question: the way back compares it.
+- **Marks of go-live, 24 forms:** any word on `public` or on another schema of the app stops it, whatever its case or language, one space too. Not an empty comment, as the report says; nor a word on a single table other than `shakti live`; nor `shakti live` on a login.
+- **Supabase's own,** in the database `postgres` with the real scheduler and Supabase's real schemas, a made-up user in `auth` and a made-up secret in `vault`: 113 lines of its tables, rows, rights, rules and extensions are the same after `empty` and after `back`, but for the scheduler's own counter; nine jobs before and after. The dropping holds none of its tables. The **migrations** hold `auth`'s and `storage`'s tables for as long as they run, because Supabase's own extension does so at each `create policy`; every release does the same.
+- **The way back walked by the runbook's words,** with a real copy and PostgreSQL 17.6's own tools (`pg_restore` on Linux, not PowerShell): from an ended clean start every line of the database is back as at the copy, 0 of 8,500 differ, nine jobs, and `look` finds nothing. From a clean start that was stopped before its migrations, everything but the jobs: **none of the nine stands,** step 6 says to schedule them by hand, and `look` says "Nothing here would stop the clean start now" without a word of it. Nine slips tried (a step left out, done twice, done out of order, cut off in the middle, the list not made): each is refused by `pg_restore` or by the tool, or does no harm.
+- **A stopped run, then a release with one migration more:** `empty` refuses for good, `back` goes through. The way out is the copy, the release, a new clean start.
+- **Memory and time:** 1 GB of rows is read with 120 MB above rest, 6 seconds each way. One row of 50 MB takes 23 seconds, and it grows with the square of its length; the app has none like it.
+
+#### The three guards not taken out before
+The certificate: three ways out of it (not checked, not asked for, a hosted address taken for a local one), each noticed by `connection.test.ts`. The other two are being run.
+
+#### Not tried
+Anything hosted. Windows and PowerShell (seat 1's half). A copy made by a real server of version 16: `pg_dump` 16 refuses to read this one, so only the copy's head was changed. Ctrl-C on a terminal, which was tried in the early check. Two thirds of the single statements inside the dropping.
 
 ### 25-12-2026, seat 14 (lane 1059): part one
 
