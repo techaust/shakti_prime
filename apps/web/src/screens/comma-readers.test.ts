@@ -95,8 +95,15 @@ describe('a form of several numbers', () => {
       ok: false,
       problem: 'pointWrong',
     });
-    const spend = { id: 'a', category: 'fuel', spentOn: '2026-12-01', description: 'Diesel' };
-    const line = { ...spend, receiptFileId: null, projectId: null, amount: '640,50' } as const;
-    expect(spendProblems(line, false)).toEqual(['amount']);
+    const spend = {
+      id: 'a',
+      category: 'fuel' as const,
+      spentOn: '2026-12-01',
+      amount: '640,50',
+      description: 'Diesel',
+      receiptFileId: null,
+      projectId: null,
+    };
+    expect(spendProblems(spend, false)).toEqual(['amount']);
   });
 });
