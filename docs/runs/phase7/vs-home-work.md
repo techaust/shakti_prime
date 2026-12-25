@@ -388,15 +388,59 @@ No file of the database, the domain or the contracts changed after `65c497f7f`, 
 
 ## Review
 
-### 25-12-2026, seat 2 (lane 953): interim, the review goes on
-Opus 5.6 at high, on `f4659423b` (code as of `a398a90cf`), with the production build of this worktree. No verdict yet. Confirmed so far:
+### 25-12-2026, seat 2 (lane 953)
+Opus 5.6 at high, on `f4659423b` (code as of `a398a90cf`), with the production build of this worktree. **Verdict: not yet. No critical finding, 1 high, 4 medium, 9 low.** H1 blocks the merge, and its fix on Home is one condition. No cost, rate, margin, salary, phone number, paper or private reason reached somebody who may not have it. Paths are under `apps/web/src` unless they say otherwise. Every finding is confirmed: seen on the page, or with the numbers named.
 
-| Severity | Where | What is wrong, and how it shows |
-|---|---|---|
-| high | `apps/web/src/components/home/store-manager.tsx:124` | The Store Manager reads a green *Ready to leave* on goods that are held for payment: the read tells them no payment hold, and the page takes "no hold told" for "nothing holds it". On the journeys' own day too (the order to be collected) |
-| medium | `accounts.tsx:137`, `store-manager.tsx:255` | With two companies, *Dealers over their limit* and *Running low* name the first company's three and never the second's, however far over or low |
-| medium | `project-manager.tsx:69`, `apps/web/src/screens/home-work.ts` (`clashesOf`) | "7 clashes" in the title, three on the list, and no word of the other four; one engineer's two separate pairs are one line that says all four visits clash with each other |
-| medium | `screens/home-work.ts` (`addLanes`) | Rooftop projects whose subsidy steps are not started are left out of *Subsidy, by stage* and of its sentence, though the page behind the link has a lane of them |
-| low | `project-manager.tsx` (`Tomorrow`); `hr.tsx` | With two companies *Tomorrow* stops at 6 of 12 visits and does not say so; "-2 days left to take." |
+| # | Severity | Where | What is wrong, and the case that shows it | Fix |
+|---|---|---|---|---|
+| H1 | high | `components/home/store-manager.tsx:118` | The Store Manager reads a green *Ready to leave* on goods held for a payment. Their read leaves out the holds they may not know, and the page takes "no hold told" for "nothing holds it". On the journeys' own day: the order Dinesh Pareek comes to collect is *Ready to leave* and *waits to be collected* for the store, while the Inventory Manager's answer for it is `payment_milestone_open`; six more in the two busy companies. The one at the counter is told that unpaid goods may go. Nothing can be recorded wrongly, since the sending itself is refused | On Home, *Ready to leave* only for who sends goods (`reach.may(entityId, ['inventory.dispatch.write', 'entity'])`), and for others the neutral *Packed* that the day line already says. **Stock's, the same fault:** the dispatch page tells the Store Manager "Everything is in place to leave. Nothing holds it."; the read should say when a hold was not told |
+| M1 | medium | `components/home/accounts.tsx:142`, `store-manager.tsx:223` | With two companies the rows stand company after company and are cut to three. *Dealers over their limit* named the first company's, ₹15,000 to ₹29,000 over; the second's, ₹1,05,000 to ₹1,19,000 over, never show. *Running low* the same: three pumps of the first company, never the second's items at 1 of 20 | Sort over the companies before the cut: dealers by `overBy`, items by the list's own order |
+| M2 | medium | `components/home/project-manager.tsx:61`, `:113` | A list stops and does not say so. The title says "7 clashes", *Needs you* names three, nothing speaks of the other four. With two companies *Tomorrow* shows 6 of 12 visits with no count and no link | "and 4 more clashes" with the way to the schedule; "and 6 more" under *Tomorrow*, as words where no address holds both companies |
+| M3 | medium | `screens/home-work.ts:12` (`currentVisit`) | An engineer whose job runs over loses it. Once the visit's hour is past and it is not marked done, with none later that day, the title is "Today", the page says "No visit is left today" and *Open this job* is gone, while they are still at the site. It is written so on purpose and a test holds it, but the sentence is untrue and running over is an ordinary day | Keep the last visit not marked done until the next one begins or the day ends, with the words *Not marked done yet* |
+| M4 | medium | `screens/home-work.ts:199` (`addLanes`) | Rooftop projects whose subsidy steps nobody has started are left out of *Subsidy, by stage* and of its sentence: 4 of one company, 2 of the other, beside "32 projects are under way". Where all are so, the part is gone. *All stages* opens a page that has a lane of them, *Subsidy steps not started*. The report does not name it | Show that lane first, with its own words and address, which the projects' list has already |
+| L1 | low | `screens/home-work.ts:130` (`clashesOf`) | One engineer with two separate pairs of visits is one line: "has 4 visits that clash ... 2 more visits clash with them", though those two are three hours later and clash with each other alone | A line for each pair or run of visits that touch |
+| L2 | low | `components/home/day.tsx:143` | The same visit past its hour is a red *Late* to its engineer and *Not marked done yet* to the Project Manager. `visitTone()` is asked only of a mark that is `to_come`, and the read has already made this one `late`, so what the report says of the shared line does not hold | Ask `visitTone()` for `late` visits too |
+| L3 | low | `components/home/hr.tsx:54` | Somebody who has taken more than they had: "-2 days left to take." | "2 days over what they have", as the leave page says it |
+| L4 | low | `app/(bos)/home/page.tsx:599` | Two roles at once. A Project Manager who is an engineer elsewhere: the heading *Your jobs* with nothing under it, and "No visit is left today" right below "14 visits today, 4 clashes". Accounts and HR: two parts *Month end*, neither naming its company | Heading only where its part has something; the engineer's sentence says *yours*; the company in *Month end* when several are viewed |
+| L5 | low | `components/home/hr.tsx:150`, `month-end.tsx` | A company's first day: HR reads "Everybody whose shift has begun is in." with nobody on the staff, and is told that November is not worked out yet; Accounts gets *Record* for a month before the company began | *No one is on the staff list yet*, which the catalogue has; no month before the first record |
+| L6 | low | `components/home/project-manager.tsx:237` | *People today* leaves out who went home, starts later or has no shift: "At work 24 of 36, Not in yet 8" leaves four unsaid | One line for the rest |
+| L7 | low | `components/home/waits.tsx:498`, `work-lanes.tsx` | HR with the leave unreadable: the title still says "3 answers to give" (it was 6), and the day line "Nothing is set for an hour of today." because the people could not be read | A plain *Today* when a part of the count failed; no sentence of an empty day after a failed read |
+| L8 | low | `components/home/link.ts:6` | axe, on a computer with text at twice its size: *and n more* in the day's list is told from the words around it by colour alone (`link-in-text-block`) | Underline it there |
+| L9 | low | `docs/03-roadmap-appendix/phase3.md:290` | Still says that the Inventory home is the Inventory Manager's section of `/home`; and no design document has a Built record of the six homes | Two sentences, with the merge |
 
-912 comparisons of a number with the tables and with its list hold, in four companies and at four hours, midnight's two sides among them.
+**The numbers,** by scripts of my own. Each line of the six homes was counted from the tables, by Home's read and by the list its link opens, walked to its end: in the journeys' company, two busy ones and an empty one, at 09:00, 11:00, 23:59:30 and 00:01 in India. 912 comparisons hold. Twelve did not, all of one line, the missing e-way numbers, where my own statement asked the database outside a person's request and got no answer; there Home and the list agree. For two companies the rows of every list on Home (`/home?list=`) are the number on its line. What is wrong above is what a part shows of a right number, not the number.
+
+**What each may not see.** The whole answer the browser got, for 16 people, was searched for values I had put in: a transfer's cost, a purchase order's rates, a purchase in Tally, phone numbers, the reason of an absence, of a leave and of a correction, e-mail addresses. None is there. An order's total goes to the Inventory Manager alone, whose right it is. Every kind of list was asked for as each of the six: one that is not theirs says so and holds nothing.
+
+**The pages**
+- *Links:* every link in the page's body was opened for the six in one company, in two, and for four people with different roles in two companies: all 250 answer, on the record or the list they name. Whether an area's page shows the same rows was held by its read, above, and not counted on the page.
+- *Looks:* 1,280, 400 and 320 px, dark at 1,280 and 400 px, text at twice its size at 1,280, 820, 400 and 320 px. No page is wider than its screen, but for the shell's top bar at 820 px with large text, known. Every target on a phone is 44 px or more. axe found L8 and nothing else.
+- *Keyboard:* down the page on computer and phone, each stop with its ring and none covered.
+- *A bad line* (100 kbit/s, 800 ms): title, main button and the engineer's job after 10 s, the whole page after 47 to 52 s.
+- *No signal:* the page stands and says nothing of it; a pressed link leaves for the browser's own error page and does not come back. That is every page's, for the shell.
+- *A table that does not answer:* the part says so after 10 s and the others stand, but for L7.
+- *First thing on the page:* on a phone it is what needs the person, for all six. On a computer the day comes first and what waits begins between 300 and 560 px.
+
+**The scores,** from my own look. I had read the report, the builder's scores in it, before I began
+
+| Home | Mine | Builder's | What keeps it from more |
+|---|---|---|---|
+| Store Manager | 7.8 | 9.2 | H1, M1; the long day on a phone |
+| Inventory Manager | 8.9 | 9.1 | M1 (*Running low*) |
+| Project Manager | 8.0 | 9.1 | M2, M4, L1 |
+| Field Engineer | 8.3 | 9.3 | M3, L2 |
+| Accounts | 8.6 | 9.0 | M1 (*Dealers*) |
+| HR | 8.9 | 9.2 | L3, L5 |
+
+With H1 and M1 to M4 mended I would give each 9 or more. The looks, the words and the order beside the drawing are sound, and the differences the report names are fair; M4 is one it does not name.
+
+**Run here:** `pnpm build`, passed; `js-budget`, `/home` 183.9 of 185 kB and the same five pages of the areas over; unit tests of the homes' parts, screens and `links.test.ts`, 268 passed; `home-work.test.ts` and `several-company-reads.test.ts` of the domain, 83 passed; `home-work.test.ts` of the web's suite, 32 passed.
+
+**Not done**
+- The journeys: `home-work.spec.ts`, `home.spec.ts` and the rest were read, not run, and no picture was made or compared. The browser part above is my own scripts on the local app, signed in through its own screens with made-up people.
+- `test:security` as a whole, the whole lint and typecheck, Lighthouse, a load of many people at once, and plans at volume: the builder's figures stand unchecked.
+- A quiet day of its own: I saw the busy days, the journeys' day and the first day.
+- My busy days were written to the tables, as the journeys' seed does, not through the commands.
+- The other areas' code was read only where a link of Home led to it.
+
+**The slot's database (54331) holds my records** (two more companies, some forty people, two busy days): it needs to be made new before a suite or a journey is run on it.
