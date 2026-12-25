@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { AttendanceEventTypeSchema, CheckInRequest } from '../api/attendance';
+import { ExpectedUpdatedAtSchema } from '../as-read';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { saysWhatItRead, WHAT_IT_READ } from './people';
 
 /**
  * F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): the offices and hubs people
@@ -32,6 +34,7 @@ export const AttendanceSiteDto = z
     lng: z.number(),
     radiusM: z.number().int(),
     archivedAt: z.iso.datetime().nullable(),
+    updatedAt: z.iso.datetime(),
   })
   .strict();
 export type AttendanceSiteDto = z.infer<typeof AttendanceSiteDto>;
@@ -43,6 +46,7 @@ export type AttendanceSiteDto = z.infer<typeof AttendanceSiteDto>;
 export const SetAttendanceSiteInput = z
   .object({
     id: IdSchema.optional(),
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.optional(),
     entityId: EntityIdSchema,
     name: SiteNameSchema,
     kind: AttendanceSiteKindSchema,
@@ -51,7 +55,8 @@ export const SetAttendanceSiteInput = z
     radiusM: RadiusSchema.optional(),
     archived: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .refine(saysWhatItRead, WHAT_IT_READ);
 export type SetAttendanceSiteInput = z.infer<typeof SetAttendanceSiteInput>;
 
 /**

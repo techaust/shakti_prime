@@ -195,6 +195,28 @@ describe('admin.user.invite', () => {
     );
     expect(principal?.kind).toBe('user');
   });
+
+  it('says when the person had been invited already, so what was typed is not taken for saved', async () => {
+    const exec = await createTestPrincipal('executive');
+    const address = email();
+    const invite = (displayName: string, roleKey: string) =>
+      asPrincipal(exec, (context) =>
+        runCommand(
+          inviteUser,
+          { context, audit, outbox },
+          { email: address, displayName, entityRoles: [{ entityId: 1, roleKey }] },
+        ),
+      );
+    const first = await invite('Ravi Kumar', 'accounts');
+    expect(first.alreadyInvited).toBe(false);
+    const { alreadyInvited, ...again } = await invite('Ravi K. Kumar', 'general_manager');
+    expect(alreadyInvited).toBe(true);
+    expect(again).toMatchObject({
+      id: first.id,
+      displayName: 'Ravi Kumar',
+      entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
+    });
+  });
 });
 
 describe('admin.user.role.set, suspend, reactivate and session revoke', () => {

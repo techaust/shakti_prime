@@ -89,6 +89,11 @@ export const PublishIncentiveRuleInput = z
     releaseOn: IncentiveReleaseSchema,
     effectiveFrom: IncentiveMonthSchema,
     slabs: z.array(IncentiveSlabSchema).min(1).max(INCENTIVE_SLABS_MAX),
+    /**
+     * The newest version of the role and metric the form read, null for none: a rule published over
+     * one it did not read is refused (`incentive_rule_changed_meanwhile`).
+     */
+    expectedVersion: z.number().int().min(1).nullable(),
   })
   .strict()
   .superRefine((input, ctx) => {
@@ -105,16 +110,35 @@ export const PublishIncentiveRuleInput = z
   });
 export type PublishIncentiveRuleInput = z.input<typeof PublishIncentiveRuleInput>;
 
-/** `hr.incentive.rule.archive`: a version that pays nothing from `effectiveFrom` on. */
+/**
+ * `hr.incentive.rule.archive`: a version that pays nothing from `effectiveFrom` on. Refused over a
+ * version the page that asked did not read, as a rule published is.
+ */
 export const ArchiveIncentiveRuleInput = z
   .object({
     entityId: EntityIdSchema,
     roleKey: StaffRoleKeySchema,
     metric: TargetMetricSchema,
     effectiveFrom: IncentiveMonthSchema,
+    /** The newest version of the role and metric the page read. */
+    expectedVersion: z.number().int().min(1),
   })
   .strict();
 export type ArchiveIncentiveRuleInput = z.input<typeof ArchiveIncentiveRuleInput>;
+
+/**
+ * `hr.incentive.rule.resume`: the newest version is a stop, `expectedVersion`, and is taken back:
+ * what stood before it is published again.
+ */
+export const ResumeIncentiveRuleInput = z
+  .object({
+    entityId: EntityIdSchema,
+    roleKey: StaffRoleKeySchema,
+    metric: TargetMetricSchema,
+    expectedVersion: z.number().int().min(1),
+  })
+  .strict();
+export type ResumeIncentiveRuleInput = z.input<typeof ResumeIncentiveRuleInput>;
 
 /** One version of a rule as the commands answer it. */
 export const IncentiveRuleDto = z
@@ -132,6 +156,12 @@ export const IncentiveRuleDto = z
   })
   .strict();
 export type IncentiveRuleDto = z.infer<typeof IncentiveRuleDto>;
+
+/** What a stop taken back put back: each version published again, the first to begin first. */
+export const IncentiveRulesResumedDto = z
+  .object({ entityId: EntityIdSchema, rules: z.array(IncentiveRuleDto).min(1) })
+  .strict();
+export type IncentiveRulesResumedDto = z.infer<typeof IncentiveRulesResumedDto>;
 
 /** `hr.incentive.close`: the platform closes one ended month of a company. */
 export const CloseIncentiveMonthInput = z

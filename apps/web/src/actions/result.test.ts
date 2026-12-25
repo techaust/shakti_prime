@@ -1,4 +1,4 @@
-import { DomainError } from '@shakti/contracts';
+import { DomainError, RejectExpenseClaimInput } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import { REFERENCE_LENGTH } from '../reference';
 import { actionFailure, toResult } from './result';
@@ -40,6 +40,32 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('ask for the page again when it was opened before what it showed was sent, never for a detail', () => {
+    const missing = (path: string) =>
+      actionFailure(
+        'x',
+        new DomainError('validation_failed', 'invalid input', {
+          issues: [{ path, message: 'Invalid input: expected object, received undefined' }],
+        }),
+      );
+    for (const path of ['shown', 'shown.mark', 'shownValue', 'seen']) {
+      expect(missing(path), path).toEqual({ ok: false, error: 'page_opened_before' });
+    }
+    expect(missing('shownBy')).toEqual({
+      ok: false,
+      error: 'validation_failed',
+      field: 'shownBy',
+    });
+    // A claim turned down from such a page names no step.
+    const old = RejectExpenseClaimInput.safeParse({
+      id: '01990000-0000-7000-8000-00000000c501',
+      entityId: 1,
+      reason: 'Not ours',
+    });
+    const [issue] = old.error?.issues ?? [];
+    expect([issue?.path, issue?.message]).toEqual([['step'], 'page_opened_before']);
+  });
+
   it('name the clashes a visit or a crew was refused for, and nothing else of the refusal', () => {
     const clash = {
       kind: 'unavailable',
@@ -69,6 +95,27 @@ describe('action results (review 3)', () => {
     expect(refusal({ conflicts: [] })).toEqual({ ok: false, error: 'schedule_conflict' });
   });
 
+  it('say when a corrected day would start and end, and nothing that is not two times', () => {
+    const refusal = (dayTimes: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'round', {
+          reason: 'regularisation_times_backwards',
+          dayTimes,
+        }),
+      );
+    const times = { checkInAt: '2026-11-25T09:30:00.000Z', checkOutAt: '2026-11-25T06:30:00.000Z' };
+    expect(refusal({ ...times, name: 'kept back' })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+      dayTimes: times,
+    });
+    expect(refusal({ checkInAt: '15:00', checkOutAt: null })).toEqual({
+      ok: false,
+      error: 'regularisation_times_backwards',
+    });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -89,6 +136,45 @@ describe('action results (review 3)', () => {
       error: 'stock_count_serial_unknown',
       serialNo: 'KL-0007',
     });
+  });
+
+  it('carry what changed on a money page, only as the contract words it', () => {
+    const refused = (changed: unknown) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
+      );
+    const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
+    expect(refused(changed)).toEqual({
+      ok: false,
+      error: 'expense_month_changed',
+      moneyChanged: changed,
+    });
+    for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
+      expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
+    }
+  });
+
+  it('carry who changed a setting and what, when the refusal names it as agreed', () => {
+    const changed = {
+      by: ['An Executive'],
+      self: false,
+      things: [{ how: 'added', name: 'Later' }],
+    };
+    const refusal = (details: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'changed', {
+          reason: 'dispositions_changed_meanwhile',
+          ...details,
+        }),
+      );
+    expect(refusal({ changed })).toEqual({
+      ok: false,
+      error: 'dispositions_changed_meanwhile',
+      changed,
+    });
+    expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
   });
 
   it('name the first field of an input problem', () => {

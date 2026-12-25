@@ -218,7 +218,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
 /** A person's own days, leave, claims and earnings, reached from the person's menu. */
 export const MY_WORK: Omit<MenuEntry, 'icon'> = {
   key: 'myWork',
-  screens: ['hr-leave', 'hr-attendance', 'my-expenses', 'hr-incentives'],
+  screens: ['my-work', 'hr-attendance', 'my-leave', 'my-expenses', 'my-incentives'],
 };
 
 /** What stands in the top bar. */
@@ -250,7 +250,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     key: 'sales',
     lines: [
       { key: 'pipelinesAndStages', screens: ['settings-pipelines'] },
+      { key: 'callResults', screens: ['settings-call-results'] },
       { key: 'leadSources', screens: ['settings-lead-sources'] },
+      { key: 'referralPartners', screens: ['settings-referrals'] },
     ],
   },
   {

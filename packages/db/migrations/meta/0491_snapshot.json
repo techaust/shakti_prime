@@ -1,6 +1,6 @@
 {
-  "id": "2cfc9eb9-902d-4a85-9aa8-e2d77155d3eb",
-  "prevId": "c357cde2-19e5-47d6-8ea4-bc7ad5553825",
+  "id": "dc54d217-a614-45dc-92e4-ef6ad059188d",
+  "prevId": "01b6b438-b7ab-4562-995b-aeee6a593da6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1073,6 +1073,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_account_idx": {
+          "name": "agent_actions_account_idx",
+          "columns": [
+            {
+              "expression": "(\"input_json\" ->> 'accountId')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(\"agent_actions\".\"input_json\" ->> 'accountId') is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_thread_idx": {
+          "name": "agent_actions_thread_idx",
+          "columns": [
+            {
+              "expression": "(\"input_json\" ->> 'threadId')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(\"agent_actions\".\"input_json\" ->> 'threadId') is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22058,7 +22090,7 @@
         },
         "opportunities_retention_kept_reason_check": {
           "name": "opportunities_retention_kept_reason_check",
-          "value": "\"opportunities\".\"retention_kept_reason\" is null or \"opportunities\".\"retention_kept_reason\" in ('won', 'qualified', 'quote', 'order', 'commission', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer', 'merge')"
+          "value": "\"opportunities\".\"retention_kept_reason\" is null or \"opportunities\".\"retention_kept_reason\" in ('won', 'qualified', 'quote', 'order', 'commission', 'product', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer')"
         },
         "opportunities_retention_kept_check": {
           "name": "opportunities_retention_kept_check",

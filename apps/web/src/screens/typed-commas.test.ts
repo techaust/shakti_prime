@@ -6,6 +6,7 @@ import { creditDaysFromTyped } from './dealer-credit';
 import { twoDecimals } from './finance';
 import { moneyFromTyped } from './typed-money';
 import { parseTargetValue } from './home';
+import { readLevels } from './incentive-rules';
 import { quantityFromTyped } from './inventory';
 import { rateFromTyped } from './procurement';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
@@ -38,6 +39,8 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
     const read = readTypedPrice(typed, null);
     return read.do === 'save' ? read.price : undefined;
   },
+  'what a level of an incentive rule pays': (typed) =>
+    readLevels([{ id: 1, fromPct: '80', perUnit: typed }]).slabs?.[0]?.perUnit,
   'how many a kit holds': kitQuantity,
   'how much a bought unit holds': purchaseFactor,
   'the load of a connection': loadFromTyped,
@@ -77,7 +80,7 @@ describe('what a box says of a number it cannot take', () => {
     en.dealerCredit.terms.limitInvalid,
     en.expenses.problems.amount,
     en.finance.terms.stepsInvalid,
-    en.incentives.rules.slabsInvalid,
+    en.incentives.rules.form.amountMissing,
     en.loans.create.amountInvalid,
     en.priceMaster.setPrice.priceWrong,
     en.priceMaster.sheet.wrong,
@@ -87,7 +90,7 @@ describe('what a box says of a number it cannot take', () => {
     en.projects.costs.quantityWrong,
     en.projects.costs.rateWrong,
     en.projects.qc.numberWrong,
-    en.stockValuation.record.valueInvalid,
+    en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
     en.targets.form.valueInvalid,
     en.warranty.dialogs.creditInvalid,

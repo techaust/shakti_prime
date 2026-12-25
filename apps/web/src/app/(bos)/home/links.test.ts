@@ -182,11 +182,6 @@ const queue = (entityId: number) => ({
   callsToday: 1,
 });
 
-// The page fetches these lists on a day somebody is named; here they stand in it from the start.
-vi.mock('../../../components/leaving/leaving-lists', async () => ({
-  ...(await import('../../../components/leaving/left-sign-ins')),
-  ...(await import('../../../components/leaving/closed-last-night')),
-}));
 // Somebody whose roles go, one to suspend and one the night closed, in each company viewed.
 vi.mock('../../../actions/hr', () => ({
   listLeftSignIns: () =>
@@ -355,11 +350,13 @@ const group = {
   costs: { material: '1.00' },
   totalCost: '1.00',
   budget: '1.00',
+  budgetedMaterial: '1.00',
   variance: '0.00',
   revenue: '2.00',
   margin: '1.00',
   marginShareBp: 5000,
   noRevenueJobs: 0,
+  creditedJobs: 0,
   budgetIncompleteJobs: 0,
 };
 const sum = <T extends object>(of: T) => ({

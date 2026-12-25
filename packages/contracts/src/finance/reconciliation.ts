@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
+import { SalesOrderStateSchema } from '../dto/sales-order';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 
 /**
@@ -59,13 +61,29 @@ export const ReconcileVouchersOutcome = z
   .strict();
 export type ReconcileVouchersOutcome = z.infer<typeof ReconcileVouchersOutcome>;
 
-/** `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or project. */
+/** What a match was asked about: the record as Tally had it, and what the order still owed. */
+export const ShownMatchSchema = z
+  .object({
+    /** The record's version (Tally's AlterID): Tally gives a changed record a new one. */
+    version: z.number().int().nonnegative(),
+    amount: MoneySchema,
+    owed: MoneySchema,
+  })
+  .strict();
+export type ShownMatch = z.infer<typeof ShownMatchSchema>;
+
+/**
+ * `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or
+ * project. When the record or what the order owes is no longer as `shown`, nothing is linked
+ * (`reconciliation_record_changed`, `reconciliation_order_changed`).
+ */
 export const LinkVoucherInput = z
   .object({
     entityId: EntityIdSchema,
     voucherId: IdSchema,
     refType: ReconciliationRefTypeSchema,
     refId: IdSchema,
+    shown: ShownMatchSchema,
   })
   .strict();
 export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
@@ -73,7 +91,7 @@ export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
 /**
  * `finance.recon.unlink`: Accounts undo the link `linkId` of a voucher, the one they were shown;
  * the voucher waits in the review queue again. When its live link is another by then (a colleague
- * moved it to another order), the call answers `concurrent_change` and nothing is undone.
+ * moved it to another order), the call answers `reconciliation_link_changed` and nothing is undone.
  */
 export const UnlinkVoucherInput = z
   .object({ entityId: EntityIdSchema, voucherId: IdSchema, linkId: IdSchema })
@@ -102,6 +120,8 @@ export type VoucherLinkDto = z.infer<typeof VoucherLinkDto>;
 export const ReconQueueInput = z
   .object({
     entityId: EntityIdSchema,
+    /** Part of the record's number in Tally, or of the party's name there. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
   })
@@ -148,6 +168,8 @@ export const ReconQueueItemDto = z
     partyGstin: z.string().nullable(),
     buyerOrderNo: z.string().nullable(),
     amount: MoneySchema,
+    /** The record's version in Tally, which a match sends back; null for a purchase, never matched. */
+    version: z.number().int().nonnegative().nullable(),
     state: z.enum(['unlinked', 'tombstoned']),
     /** A purchase or debit note, shown only with `procurement.rate.read`; never linked. */
     restricted: z.boolean(),
@@ -194,3 +216,60 @@ export const SearchReconTargetsInput = z
   .object({ entityId: EntityIdSchema, number: z.string().trim().min(1).max(60) })
   .strict();
 export type SearchReconTargetsInput = z.input<typeof SearchReconTargetsInput>;
+
+// Find the order for one record (`/finance/reconciliation/[voucherId]`, `finance.recon.write`).
+
+/** One waiting record of a company, and the orders that owe nearest to its sum. */
+export const ReadReconVoucherInput = z
+  .object({ entityId: EntityIdSchema, voucherId: IdSchema })
+  .strict();
+export type ReadReconVoucherInput = z.input<typeof ReadReconVoucherInput>;
+
+/** The company's orders of a customer, or with an order's or a proforma's number, holding `q`. */
+export const SearchReconOrdersInput = z
+  .object({ entityId: EntityIdSchema, q: SearchTextSchema })
+  .strict();
+export type SearchReconOrdersInput = z.input<typeof SearchReconOrdersInput>;
+
+/** The most orders one search, or one look for a sum, answers. */
+export const RECON_ORDERS_MAX = 20;
+export const RECON_NEAR_ORDERS_MAX = 5;
+
+/** An order a record can be matched to: confirmed, and neither closed nor cancelled. */
+export const ReconOrderDto = z
+  .object({
+    orderId: IdSchema,
+    soNo: z.string(),
+    orderState: SalesOrderStateSchema,
+    /** The customer, as the caller reads customers; null when they may not. */
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+    /** All that is still to pay on the order, due or not. */
+    owed: MoneySchema,
+    /** What is due of it now. */
+    dueNow: MoneySchema,
+    /** The payment a receipt pays first; null when none is planned or nothing is left to pay. */
+    payment: z.object({ label: z.string(), owed: MoneySchema }).strict().nullable(),
+  })
+  .strict();
+export type ReconOrderDto = z.infer<typeof ReconOrderDto>;
+
+/** The orders found, and whether more were left out than the search answers. */
+export const ReconOrderSearchDto = z
+  .object({ items: z.array(ReconOrderDto).max(RECON_ORDERS_MAX), more: z.boolean() })
+  .strict();
+export type ReconOrderSearchDto = z.infer<typeof ReconOrderSearchDto>;
+
+export const ReconVoucherDto = z
+  .object({
+    voucher: ReconQueueItemDto,
+    /**
+     * The orders whose sum due now, or one payment due on them, is nearest to the record's sum,
+     * the nearest first; `difference` is how far, 0 for an order that owes exactly it.
+     */
+    near: z
+      .array(ReconOrderDto.extend({ difference: MoneySchema }).strict())
+      .max(RECON_NEAR_ORDERS_MAX),
+  })
+  .strict();
+export type ReconVoucherDto = z.infer<typeof ReconVoucherDto>;

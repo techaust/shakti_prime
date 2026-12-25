@@ -167,6 +167,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'ownPresence loadOwnPresence',
         'ownPresences loadOwnPresences',
       ],
+      'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -215,9 +216,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'listDispositions listDispositions',
-        'listScoreRules listScoreRules',
-        'pipelineSettings listPipelineSettings, listLeadSources',
+        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions, requestCoversAllCompanies',
+        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -260,15 +261,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
         'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
-        'HolidaysPage.coversGroup requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/holidays/page.tsx': ['HolidaysPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/hr/leave-types/page.tsx': [
-        'LeaveTypesPage.coversGroup requestCoversAllCompanies',
+        'LeaveTypesPage requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/shifts/page.tsx': [
-        'ShiftsPage.coversGroup requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/shifts/page.tsx': ['ShiftsPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/imports/new/page.tsx': [
         'NewImportPage.coversAll requestCoversAllCompanies',
       ],
@@ -362,12 +359,20 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
+      'The people on the staff counted by shift, for `hr.employee.write` alone: a grant that exists only over whole companies and is the same in each one of the person’s, so the count of several is the sum of the count of each, and names nobody.',
+    calls: { 'apps/web/src/actions/hr.ts': ['countShiftPeople countShiftPeople'] },
+  },
+  {
+    word: 'no team rule',
+    reason:
       'For the roles as seeded: only a grant over whole companies opens them. Each also reads orders, customers, leads or chats by their own row rule, so a role given that grant and only a team’s customers and leads would miss a teammate’s with several companies chosen.',
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
         'listReferralPartners listReferralPartners',
+        'pipelineSettings readPipelines',
+        'pipelinesToChange readPipelines',
       ],
       'apps/web/src/actions/dealer-credit.ts': [
         'listDealerStandings listDealerStandings',
@@ -403,8 +408,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/attendance.ts': [
         'listAttendanceSites listAttendanceSites',
+        'listAttendanceToDecide listAttendanceToDecide',
         'listCheckInsToReview listCheckInsToReview',
         'listRegularisations listRegularisations',
+        'readAttendanceDayCounts readAttendanceDayCounts',
+        'readAttendanceDecision readAttendanceDecision',
         'readMyAttendanceMonth readMyAttendanceMonth',
         'readTeamAttendanceDay readTeamAttendanceDay',
         'readTeamAttendanceMonth readTeamAttendanceMonth',
@@ -415,6 +423,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'readDaysOff readDaysOff',
+        'readLeaveAway readLeaveAway',
+        'readLeavePreview readLeavePreview',
+        'readLeaveRequest readLeaveRequest',
       ],
     },
   },

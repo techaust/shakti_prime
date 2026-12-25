@@ -113,7 +113,7 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.source.set': { externalId: AADHAAR, pageToken: `EAAG${AADHAAR}ZCZBxyzw` },
   'crm.ingest_key.create': { keyHash: HEX },
   // A WhatsApp phone_number_id is a long number; an Aadhaar-shaped one stays whole.
-  'org.channel.set': { providerRef: AADHAAR },
+  'org.channel.set': { providerRef: AADHAAR, 'seen.providerRef': AADHAAR },
   // WhatsApp's ids for a company number, a customer number and a message stay whole.
   'messaging.inbound.record': {
     phoneNumberId: AADHAAR,
@@ -146,6 +146,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'privacy.export.record': { sha256: HEX },
   // fu-erase-own: the digest of what the last question before an erasure showed.
   'privacy.request.erase': { 'seen.version': HEX_32 },
+  // The digest of the records a held daily check's page listed: 43 characters too.
+  'tally.snapshot.confirm': { 'shown.mark': TALLY_KEY },
   // The provider's id of a call and a copied recording's SHA-256.
   'calls.provider_call.record': { callSid: HEX },
   'calls.inbound_call.record': { callSid: HEX },
@@ -193,7 +195,10 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
   // R2: a supplier return's e-way bill number, twelve digits by law.
-  'inventory.return.send': { ewbNo: AADHAAR },
+  // The serials a page showed are matched whole against the ones in stock.
+  'inventory.return.send': { ewbNo: AADHAAR, 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.receive': { 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.update': { 'seen.lines.serialNos': [AADHAAR] },
   // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
   'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
   'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },

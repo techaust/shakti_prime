@@ -41,6 +41,13 @@ export const UserDto = z
 export type UserDto = z.infer<typeof UserDto>;
 
 /**
+ * What `admin.user.invite` answers: the person, and whether they had been invited already, in which
+ * case the name, phone and roles just typed were not saved and only a new link goes out.
+ */
+export const InvitedUserDto = UserDto.extend({ alreadyInvited: z.boolean() }).strict();
+export type InvitedUserDto = z.infer<typeof InvitedUserDto>;
+
+/**
  * What `admin.user.two_factor.reset` reports: the user as they are now, and whether this call
  * removed an authenticator app, decided in the command's own transaction, so the action emails
  * the user only when there was one to remove.

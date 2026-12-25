@@ -94,9 +94,34 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
-  '/hr': ['common', 'hr', 'incentives', 'leaving'],
+  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The settings' forms: what is not saved yet, and the question before it is left.
+  '/hr': [
+    'common',
+    'formPage',
+    'hr',
+    'incentives',
+    'leaveToDecide',
+    'leaving',
+    'moneyChanged',
+    'pictureViewer',
+    'teamAttendance',
+    'unsaved',
+  ],
+  // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
+  // (`finance.expenses`, the one part of the group its layout keeps).
+  '/my-work': [
+    'common',
+    'expenses',
+    'files',
+    'finance',
+    'formPage',
+    'moneyChanged',
+    'myWork',
+    'pictureViewer',
+    'unsaved',
+  ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -133,7 +158,20 @@ export const CLIENT_SCOPES = {
   '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
-  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
+  // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
+  // open larger.
+  // One page, which leads on to My work.
+  '/expenses': [],
+  '/finance': [
+    'collections',
+    'common',
+    'finance',
+    'formPage',
+    'moneyChanged',
+    'pictureViewer',
+    'stockValuation',
+    'unsaved',
+  ],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
@@ -188,10 +226,12 @@ export const CLIENT_SCOPES = {
     'checklists',
     'common',
     'companies',
-    // J3: Settings › Document requirements.
+    // J3: Settings › Papers to collect.
     'documents',
     'files',
     'finance',
+    // The header of a page that is one form, and what these settings' own parts say.
+    'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
     'listWait',
@@ -199,14 +239,14 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'profile',
     'projectSteps',
-    'projects',
+    'settingsWork',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',
   ],
   '/targets': ['common', 'targets'],
   // TC2 Tally checks.
-  '/tally-checks': ['common', 'tallyChecks'],
+  '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

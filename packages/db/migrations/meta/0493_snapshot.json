@@ -1,6 +1,6 @@
 {
-  "id": "2533506a-33d9-4eb9-a65f-3fd209276829",
-  "prevId": "666c41c0-b8d3-4eb1-acba-1e96304e9c5b",
+  "id": "895b4c0b-d7c8-4035-a897-ea35ef30dfe7",
+  "prevId": "d752756e-4e77-4984-952a-698732cc2d0b",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1073,6 +1073,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_account_idx": {
+          "name": "agent_actions_account_idx",
+          "columns": [
+            {
+              "expression": "(\"input_json\" ->> 'accountId')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(\"agent_actions\".\"input_json\" ->> 'accountId') is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_actions_thread_idx": {
+          "name": "agent_actions_thread_idx",
+          "columns": [
+            {
+              "expression": "(\"input_json\" ->> 'threadId')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "(\"agent_actions\".\"input_json\" ->> 'threadId') is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9702,34 +9734,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "dispatches_delivered_idx": {
-          "name": "dispatches_delivered_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "delivered_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"dispatches\".\"state\" = 'delivered'",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -18465,27 +18469,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "items_name_id_idx": {
-          "name": "items_name_id_idx",
-          "columns": [
-            {
-              "expression": "name",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -22107,7 +22090,7 @@
         },
         "opportunities_retention_kept_reason_check": {
           "name": "opportunities_retention_kept_reason_check",
-          "value": "\"opportunities\".\"retention_kept_reason\" is null or \"opportunities\".\"retention_kept_reason\" in ('won', 'qualified', 'quote', 'order', 'commission', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer', 'merge')"
+          "value": "\"opportunities\".\"retention_kept_reason\" is null or \"opportunities\".\"retention_kept_reason\" in ('won', 'qualified', 'quote', 'order', 'commission', 'product', 'dealer_credit', 'referral_partner', 'other_lead', 'customer', 'dealer')"
         },
         "opportunities_retention_kept_check": {
           "name": "opportunities_retention_kept_check",
@@ -36439,12 +36422,6 @@
             },
             {
               "expression": "item_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "warehouse_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"

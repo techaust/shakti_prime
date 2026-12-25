@@ -11,6 +11,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import {
   archiveBin,
@@ -22,6 +23,9 @@ import {
 } from '../../src/commands/inventory/hubs';
 import { adjustStock, reverseStock, transferStock } from '../../src/commands/inventory/stock';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
+import { listStockBalances } from '../../src/queries/inventory/stock';
+import { expectUntold, readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 import {
   onHand,
   removeHubAtEnd,
@@ -29,6 +33,8 @@ import {
   stockFixture,
   type StockFixture,
 } from '../stock/stock-fixture';
+import { expectHeldToPage } from '../held-to-page';
+import { readHub } from '../../src/queries/inventory/hubs';
 
 afterAll(closeDb);
 
@@ -81,16 +87,17 @@ beforeAll(async () => {
   f = await stockFixture(exec.id);
 });
 
-describe('inventory.hub.* and inventory.bin.*', () => {
-  const godown = () => ({
-    code: code('G'),
-    name: 'Jaipur godown',
-    kind: 'godown',
-    address: 'Plot 4, Sitapura',
-    stateCode: '08',
-    pinCode: '302022',
-  });
+/** A new godown, as the form sends it. */
+const godown = () => ({
+  code: code('G'),
+  name: 'Jaipur godown',
+  kind: 'godown',
+  address: 'Plot 4, Sitapura',
+  stateCode: '08',
+  pinCode: '302022',
+});
 
+describe('inventory.hub.* and inventory.bin.*', () => {
   it('are refused to every role without inventory.stock.adjust for every company', async () => {
     for (const roleKey of ['inventory_manager', 'general_manager', 'accounts'] as const) {
       const who = await createTestPrincipal(roleKey, [1]);
@@ -475,6 +482,103 @@ describe('inventory.stock.adjust', () => {
   });
 });
 
+describe('what the form of an adjustment showed (AGENTS.md §5)', () => {
+  /** What the item's bin holds, as the form says it. */
+  const held = (itemId: string) => async (ctx: Parameters<typeof listStockBalances>[0]) => {
+    const { items } = await listStockBalances(ctx, { entityId: 1, binId: f.binA, itemId });
+    return { onHand: items[0]?.onHand ?? '0.000' };
+  };
+
+  it('the same broken pieces, seen by two people, are written off once', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const start = Number(await onHand(1, f.binA, f.cable));
+    const loss = {
+      entityId: 1,
+      itemId: f.cable,
+      binId: f.binA,
+      adjustment: 'loss' as const,
+      qty: '5',
+      note: 'Five broken in unloading',
+    };
+    await run(manager, adjustStock, {
+      ...loss,
+      adjustment: 'gain',
+      qty: '20',
+      note: 'Stock for the test',
+    });
+    const seen = await readBefore(manager, held(f.cable), {
+      by: other,
+      command: adjustStock,
+      input: loss,
+    });
+    expect(Number(seen.onHand)).toBe(start + 20);
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, adjustStock, { ...loss, seen: shown as typeof seen });
+
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['onHand'],
+      by: { kind: 'person', name: 'test inventory_manager' },
+      now: { onHand: (start + 15).toFixed(3) },
+    });
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(start + 15);
+    // Five more, said on purpose of what the bin holds now, are taken off.
+    expect((await press(told.now)).movementIds).toHaveLength(1);
+    expect(Number(await onHand(1, f.binA, f.cable))).toBe(start + 10);
+  });
+
+  it('a loss being saved is waited for, and then told', async () => {
+    const other = await createTestPrincipal('inventory_manager', [1]);
+    const line = { entityId: 1, itemId: f.cable, binId: f.binA, qty: '5' };
+    await run(manager, adjustStock, { ...line, adjustment: 'gain', note: 'Stock for the test' });
+    const seen = await executeQuery(manager, {}, held(f.cable));
+    const loss = { ...line, adjustment: 'loss' as const, note: 'Five broken in unloading' };
+    const met = await meets(await heldCommand(other, adjustStock, loss), () =>
+      executeCommand(manager, {}, adjustStock, { ...loss, seen }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+
+  it('who may not read stock is told nothing of it, and their press changes nothing', async () => {
+    const unread: Principal = {
+      ...manager,
+      permissions: manager.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+    };
+    const start = await onHand(1, f.binA, f.cable);
+    const gain = {
+      entityId: 1,
+      itemId: f.cable,
+      binId: f.binA,
+      adjustment: 'gain' as const,
+      qty: '1',
+      note: 'Found behind the shelf',
+      seen: { onHand: '1.000' },
+    };
+    await expectUntold(executeCommand(unread, {}, adjustStock, gain));
+    expect(await onHand(1, f.binA, f.cable)).toBe(start);
+  });
+
+  it('serials count one each, in a gain as in a loss', async () => {
+    const serialNos = [code('AS-'), code('AS-')];
+    const input = (adjustment: 'gain' | 'loss', numbers: string[], holds: number) => ({
+      entityId: 1,
+      itemId: f.pump,
+      binId: f.binA,
+      adjustment,
+      serialNos: numbers,
+      note: 'Counted by the serial',
+      seen: { onHand: holds.toFixed(3) },
+    });
+    const start = Number(await onHand(1, f.binA, f.pump));
+    await executeCommand(manager, {}, adjustStock, input('gain', serialNos, start));
+    await toldOf(
+      executeCommand(manager, {}, adjustStock, input('loss', serialNos.slice(0, 1), start)),
+    );
+    await executeCommand(manager, {}, adjustStock, input('loss', serialNos.slice(0, 1), start + 2));
+    expect(Number(await onHand(1, f.binA, f.pump))).toBe(start + 1);
+  });
+});
+
 describe('inventory.stock.transfer', () => {
   it('is refused without inventory.stock.move for the company, and in another company', async () => {
     const input = {
@@ -595,5 +699,74 @@ describe('events', () => {
     );
     expect(events.map((e) => e.type)).toEqual(['inventory.stock.moved']);
     expect(JSON.stringify(events[0]?.payload_json)).not.toMatch(/cost|Event check/i);
+  });
+});
+
+describe('what the form of a hub or a bin showed (AGENTS.md §5)', () => {
+  it('a field a colleague changed is not put back by the save of another', async () => {
+    const other = await createTestPrincipal('executive');
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const page = async (ctx: { tx: Parameters<typeof readHub>[0] }) => {
+      const { code, name, address, stateCode, pinCode, pinCodes } = await readHub(ctx.tx, hub.id);
+      return { code, name, address, stateCode, pinCode, pinCodes };
+    };
+    const shown = await executeQuery(exec, {}, page);
+    const save = (change: object) => ({
+      by: other,
+      command: updateHub,
+      input: { hubId: hub.id, ...shown, ...change },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page,
+      first: save({ address: 'Plot 4, the new road' }),
+      second: save({ address: 'Plot 5, the new road' }),
+      press: (seen) =>
+        executeCommand(exec, {}, updateHub, {
+          hubId: hub.id,
+          code: seen.code,
+          name: 'Renamed godown',
+          address: seen.address,
+          stateCode: '08',
+          pinCode: seen.pinCode,
+          seen,
+        }),
+      record: () => asMigrator((m) => m`select * from warehouses where id = ${hub.id}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['address'],
+      by: { kind: 'person' },
+      now: { address: 'Plot 4, the new road' },
+    });
+    expect(answer).toMatchObject({ name: 'Renamed godown', address: 'Plot 5, the new road' });
+  });
+
+  it('a bin renamed or made another kind meanwhile is not changed unread', async () => {
+    const other = await createTestPrincipal('executive');
+    const hub = await run<HubOut>(exec, createHub, godown());
+    const { id: binId } = await run<{ id: string }>(exec, createBin, {
+      hubId: hub.id,
+      code: 'K-01',
+      kind: 'storage',
+    });
+    const save = (code: string, kind: string) => ({
+      by: other,
+      command: updateBin,
+      input: { binId, code, kind },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: exec,
+      page: async (ctx) => {
+        const bin = (await readHub(ctx.tx, hub.id)).bins.find((b) => b.id === binId);
+        if (bin === undefined) throw new Error('no bin');
+        return { code: bin.code, kind: bin.kind };
+      },
+      first: save('K-01', 'quarantine'),
+      second: save('K-02', 'quarantine'),
+      press: (seen) => executeCommand(exec, {}, updateBin, { binId, code: 'K-09', seen }),
+      record: () => asMigrator((m) => m`select * from bins where id = ${binId}`),
+    });
+    expect(told).toMatchObject({ changed: ['kind'], now: { code: 'K-01', kind: 'quarantine' } });
+    expect(answer).toMatchObject({ code: 'K-09', kind: 'quarantine' });
   });
 });
