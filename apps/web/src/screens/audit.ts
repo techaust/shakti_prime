@@ -534,6 +534,7 @@ const ACTIONS = {
   'privacy.request.refuse': 'privacyRequestRefuse',
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
+  'privacy.request.item.choose': 'privacyItemChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',
@@ -994,6 +995,8 @@ const CODE_GROUPS = [
   'privacyRequestKind',
   'privacySubjectKind',
   'privacyRequestState',
+  'privacyItemKind',
+  'privacyItemChoice',
   // F3 site surveys
   'surveyState',
   // J7 document collection on WhatsApp
@@ -1685,6 +1688,10 @@ const FIELD_KINDS = [
   ['contactName', 'text'],
   ['erasedRows', 'number'],
   ['keptRecords', 'number'],
+  ['waitingRecords', 'number'],
+  ['itemKind', 'privacyItemKind'],
+  ['itemChoice', 'privacyItemChoice'],
+  ['itemCount', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],
