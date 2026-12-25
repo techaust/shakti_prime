@@ -1,0 +1,89 @@
+// @vitest-environment jsdom
+import type { VendorDto } from '@shakti/contracts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { button, click, field, mount, settled, type, unmount } from '../../testing/mount';
+import { VendorFormDialog } from './vendor-form';
+
+// A supplier whose GSTIN was mistyped long ago can still be renamed: the form sends the GSTIN only
+// when it was changed (docs/runs/phase7/vs-settings.md, N4).
+
+const actions = vi.hoisted(() => ({
+  createVendor: vi.fn(),
+  findVendorsNamed: vi.fn(),
+  updateVendor: vi.fn(),
+}));
+vi.mock('../../actions/procurement', () => actions);
+
+const id = '01990000-0000-7000-8000-000000000001';
+const vendor: VendorDto = {
+  id,
+  name: 'Meena Pipes',
+  gstin: '08ABCDE1243F1Z0',
+  stateCode: '08',
+  pan: 'ABCDE1243F',
+  address: {},
+  paymentTermsDays: null,
+  leadTimeDays: null,
+  kind: 'supplier',
+  isActive: true,
+  notes: null,
+  updatedAt: '2026-12-01T05:30:00.000Z',
+};
+const show = (of: VendorDto = vendor) =>
+  mount(
+    <VendorFormDialog
+      vendor={of}
+      returnFocusTo={() => []}
+      onClose={() => undefined}
+      onSaved={() => undefined}
+    />,
+  );
+const save = async () => {
+  await click(button('Save vendor'));
+  await settled();
+  return actions.updateVendor.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+};
+
+afterEach(async () => {
+  await settled();
+  await unmount();
+  vi.resetAllMocks();
+});
+
+describe('a supplier’s form', () => {
+  it('leaves out a GSTIN nobody changed, with the PAN it holds, so that a new name is saved', async () => {
+    actions.updateVendor.mockResolvedValue({ ok: true, data: vendor });
+    await show();
+    await type(field('vendor-name'), 'Meena Pipes and Fittings');
+    const sent = await save();
+    expect(sent).toMatchObject({ vendorId: id, name: 'Meena Pipes and Fittings' });
+    expect(sent).not.toHaveProperty('gstin');
+    expect(sent).not.toHaveProperty('pan');
+  });
+
+  it('sends one that was changed, and says at its box what the save finds wrong with it', async () => {
+    actions.updateVendor.mockResolvedValue({ ok: false, error: 'gstin_invalid', field: 'gstin' });
+    await show();
+    await type(field('vendor-gstin'), '08ABCDE1324F1Z0');
+    expect(await save()).toMatchObject({ gstin: '08ABCDE1324F1Z0', pan: null });
+    await vi.waitFor(() => {
+      expect(field('vendor-gstin').getAttribute('aria-invalid')).toBe('true');
+    });
+    expect(document.getElementById('vendor-gstin-error')?.textContent).toContain('GSTIN');
+  });
+
+  it('sends one that was emptied as none, with the PAN typed in its place', async () => {
+    actions.updateVendor.mockResolvedValue({ ok: true, data: vendor });
+    await show();
+    await type(field('vendor-gstin'), '');
+    await type(field('vendor-pan'), 'ABCDE1234F');
+    expect(await save()).toMatchObject({ gstin: null, pan: 'ABCDE1234F' });
+  });
+
+  it('sends the PAN of a supplier without a GSTIN as it stands', async () => {
+    actions.updateVendor.mockResolvedValue({ ok: true, data: vendor });
+    await show({ ...vendor, gstin: null, pan: 'ABCDE1234F' });
+    await type(field('vendor-name'), 'Meena Pipes and Fittings');
+    expect(await save()).toMatchObject({ gstin: null, pan: 'ABCDE1234F' });
+  });
+});

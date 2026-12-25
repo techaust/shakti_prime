@@ -332,7 +332,9 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     servicesRatePct: '18.00',
     effectiveFrom: '2031-04-01',
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
   'tax.rate.set': { hsn: '8413', ratePct: '18.00', effectiveFrom: '2031-04-01' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
   'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
@@ -854,6 +856,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     snapshotId: newId(),
     shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },

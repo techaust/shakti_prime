@@ -502,6 +502,8 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
+export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
+export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
@@ -694,8 +696,8 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
-  accountEnding,
   bankCipherContext,
+  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,
@@ -798,7 +800,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { listUsers, listUserSessions } from './queries/admin/list-users';
+export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
 export {
   countOpenLeads,
   listTeamOptions,
@@ -857,6 +859,7 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
+  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,
@@ -1929,5 +1932,6 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

@@ -822,7 +822,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.pending_erased_files(smallint,integer,uuid[])',
       // Which of a company's people can go on no visit any more, for the schedule and its forms.
       'app.people_not_going(smallint,uuid[])',
-      // Whom a staff list has back, for Team members and the question about who left.
+      // Whom a staff list has back, for People and the question about who left.
       'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
@@ -925,8 +925,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_ok(uuid,smallint,uuid)',
       // A team's figures: the work done while a person was in it (team-membership.test.ts).
       'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
+      // The GST rates and splits no paper carries, which Prices and tax offers to take back.
+      'app.unused_tax_rows()',
       'app.user_is_active(uuid)',
-      // Whether every company of a person is being viewed, for Team members (ADR 0016).
+      // Whether every company of a person is being viewed, for People (ADR 0016).
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',

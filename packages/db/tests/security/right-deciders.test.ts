@@ -59,6 +59,8 @@ const REFUSES_A_STRANGER: Readonly<Record<string, string>> = {
   // A person of no company is every company's to change, and the probe asks for one company.
   'app.person_has_left(uuid,date)': REFUSED,
   'app.user_has_password(uuid)': REFUSED,
+  'app.take_back_composite_rule(uuid)': REFUSED,
+  'app.take_back_tax_rate(uuid)': REFUSED,
   'app.whatsapp_attach_media(uuid,uuid)': '23514',
   'app.whatsapp_thread_opted_out(uuid)': REFUSED,
 };

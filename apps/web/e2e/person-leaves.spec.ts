@@ -12,6 +12,7 @@ import {
   test,
 } from './support/fixtures';
 import { runLetters } from './support/run-letters';
+import { chooseFromMore } from './support/settings';
 import { storageStatePath, type SignedInRole } from './support/users';
 
 // A person leaves (docs/03-roadmap-appendix/phase5.md §6.4). The person, their role and their staff
@@ -93,14 +94,12 @@ test.describe('HR and an Executive', () => {
 
     // The Executive invites them.
     const exec = await asRole(browser, 'executive');
-    await exec.goto('/admin/users');
-    await (await hydrated(exec.getByRole('button', { name: 'Invite a person' }))).click();
-    const invite = exec.getByRole('dialog', { name: 'Invite a person' });
-    await invite.getByLabel('Full name').fill(name);
-    await invite.getByLabel('Work email').fill(email);
-    await invite.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Store Manager' });
-    await invite.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(invite).toBeHidden();
+    await exec.goto('/admin/users?invite=1');
+    await (await hydrated(exec.getByLabel('Full name'))).fill(name);
+    await exec.getByLabel('Work email').fill(email);
+    await exec.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Store Manager' });
+    await exec.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(exec.getByText(`Invitation sent to ${email}.`)).toBeVisible();
 
     // HR puts them on the staff list with that sign-in.
     await page.goto('/hr/people');
@@ -177,7 +176,7 @@ test.describe('HR and an Executive', () => {
     await expect(line).toContainText(`They still have a role in ${COMPANY}.`);
     await expectNoAxeViolations(exec);
     const theirs = (await line.getByRole('link').getAttribute('href')) ?? '';
-    expect(theirs).toContain('/admin/users?person=');
+    expect(theirs).toMatch(/^\/admin\/users\/[0-9a-f-]{36}$/);
     // The name and the day are this run's.
     await snap(exec, 'home-left-sign-in', { element: line, mask: [line.getByRole('link')] });
     await touchable(line.getByRole('link'));
@@ -205,23 +204,45 @@ test.describe('HR and an Executive', () => {
     await expect(exec.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(line).toHaveCount(0);
 
-    // They leave after all, and the Executive closes it.
+    // They leave after all. Their page in People says so, and what the tab counts is who it names.
     await savedMessagesGone(page);
     await leftYesterday();
-    await exec.goto('/home');
+    await exec.goto(theirs);
+    await expect(exec.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(exec.getByText(`${name} left on ${day(-1)}`)).toBeVisible();
+    await expectNoAxeViolations(exec);
+    const askThere = exec.getByRole('main').getByRole('button', { name: 'Suspend', exact: true });
+    await (await hydrated(askThere)).click();
+    await expect(close).toBeVisible();
+    await close.getByRole('button', { name: 'Cancel' }).click();
+    await expect(askThere).toBeFocused();
+    const only = `q=${encodeURIComponent(name)}`;
+    await exec.goto(`/admin/users?view=needs_you&${only}`);
+    await expect(exec.getByRole('link', { name: /^Needs you 1/ })).toBeVisible();
+    await expect(line).toContainText(`${name} left on ${day(-1)}`);
+    await expect(exec.getByText('Nobody matches.', { exact: false })).toHaveCount(0);
+    await touchable(line.getByRole('link'));
+    await expectNoAxeViolations(exec);
+
+    // Closed there: the line goes, and so does the number.
     await (await hydrated(suspend)).click();
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(exec.getByText(`${name} is suspended.`)).toBeVisible();
     await expect(line).toHaveCount(0);
-    // Their name led to them alone in Team members.
-    await exec.goto(theirs);
-    await expect(rowOf(dataGrid(exec, 'Team members'), name)).toContainText('Left');
-    const menu = exec.getByRole('button', { name: `Actions for ${name}` });
+    await expect(exec.getByRole('link', { name: /^Needs you/ })).not.toContainText('1');
+    // Under Left they are listed, and their page says how they stand.
+    await exec.goto(`/admin/users?view=left&${only}`);
+    const listed = rowOf(dataGrid(exec, 'People'), name);
+    await expect(listed).toContainText('Left');
+    await listed.getByRole('link', { name, exact: true }).click();
+    await expect(exec.getByRole('heading', { name, level: 1 })).toBeVisible();
+    const stands = (word: string) => exec.getByRole('main').getByText(word, { exact: true });
+    await expect(stands('Left')).toBeVisible();
+    await expect(exec.getByRole('link', { name: 'Change roles' })).toBeVisible();
     const gone = 'If they are back at work, ask HR to put them back on the staff list too.';
     const reactivate = async (says: boolean) => {
-      await (await hydrated(menu.filter({ visible: true }))).click();
-      await exec.getByRole('menuitem', { name: 'Reactivate' }).click();
-      const asked = exec.getByRole('dialog', { name: `Reactivate ${name}` });
+      await chooseFromMore(exec, 'Reactivate');
+      const asked = question(exec, `Reactivate ${name}?`);
       await expect(asked).toBeVisible();
       await expect(asked.getByText(gone)).toHaveCount(says ? 1 : 0);
       await asked.getByRole('button', { name: 'Cancel' }).click();
@@ -236,9 +257,11 @@ test.describe('HR and an Executive', () => {
     await back.getByRole('button', { name: 'Put back' }).click();
     await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
     await exec.goto(theirs);
-    await expect(rowOf(dataGrid(exec, 'Team members'), name)).toContainText('Suspended');
-    await expect(rowOf(dataGrid(exec, 'Team members'), name)).not.toContainText('Left');
+    await expect(stands('Suspended')).toBeVisible();
+    await expect(stands('Left')).toHaveCount(0);
     await reactivate(false);
+    await exec.goto(`/admin/users?view=suspended&${only}`);
+    await expect(listed).toContainText('Suspended');
     await exec.context().close();
     // For the journey after this one.
     await savedMessagesGone(page);
@@ -249,7 +272,7 @@ test.describe('HR and an Executive', () => {
     await openPerson(page, true);
     await (await hydrated(page.getByRole('button', { name: 'Put back on the list' }))).click();
     const back = question(page, `Put ${name} back on the staff list?`);
-    await expect(back).toContainText('an Executive reactivates it on Team members');
+    await expect(back).toContainText('an Executive reactivates it in People');
     await expectNoAxeViolations(page, QUESTION_ONLY);
     // The day it names is yesterday's.
     await snap(page, 'put-back', {

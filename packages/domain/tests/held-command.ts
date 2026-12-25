@@ -6,7 +6,6 @@ import { databaseAuditSink as audit } from '../src/audit/sink';
 import type { AnyCommand } from '../src/command/define-command';
 import { runCommand } from '../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../src/outbox/sink';
-import type { FieldCipher } from '../src/privacy/field-cipher';
 import { asShownNow } from './schedule-shown';
 
 // Two real transactions at once, for the tests of what each finds when they meet: one command's
@@ -26,8 +25,8 @@ export async function heldCommand<T>(
   command: AnyCommand,
   input: unknown,
   scope: RequestScope = {},
-  /** What the command needs of its runtime, such as the cipher that seals a key. */
-  runtime: { fieldCipher?: FieldCipher } = {},
+  /** What the command needs of its runtime beside the sinks, such as the field cipher. */
+  runtime: Omit<Parameters<typeof runCommand>[1], 'context' | 'audit' | 'outbox'> = {},
 ): Promise<HeldCommand<T>> {
   let held!: (pid: number) => void;
   let release!: () => void;

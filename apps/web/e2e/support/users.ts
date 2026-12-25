@@ -1201,7 +1201,7 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
- * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
  * company 1 whose phone the Executive signs out, signed in again by every seed run.
