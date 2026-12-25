@@ -43,7 +43,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 
 **For the CA:** whether several consignments of one kit on one day count together for the e-way bill; whether the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
 
-**Pictures, new or changed (none made):** `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home` and `inventory-home-gm-view`, the money pages with a choice of company, the purchase order after a receipt.
+**Pictures, new or changed (none made):** by this branch `print-challan-delivery`, `print-challan-cancelled`, `dispatch-picking`, `dispatch-sheet`, `inventory-home`, the money pages with a choice of company, the purchase order after a receipt. Seen to differ from their baselines on the host, so partly by the machine's own drawing: `inventory-home`, `inventory-home-section`, `inventory-reports`, `inventory-report-stock-on-hand`, `purchase-order-email-dialog`, `purchase-order-sheet`, `purchase-order-sheet-no-rates`, `purchase-orders-list`; the last five show nothing this branch changed.
 
 #### Where it stands
 
@@ -70,7 +70,8 @@ Not yours: points 1 to 4, the payment gate, returns.
 | the whole security suite of `web` | `e55ac64b9` | 1,113 passed, 3 skipped |
 | the whole security suite of `packages/domain` | `e55ac64b9` | 4,983 passed, 34 failed in 11 files, the same 34 as at `b59f00737`, where this branch was cut (below) |
 | `kit-in-parts.spec.ts`: a kit in three parts, all six orders, on three screens | `041495935` | 6 of 6 passed at the first try |
-| `purchase-orders.spec.ts`, `inventory-home.spec.ts` | `041495935` | 15 failed by pictures only, no other assertion; run again without pictures (below) |
+| `purchase-orders.spec.ts`, `inventory-home.spec.ts`, three screens | `041495935` | 15 failed, every first attempt by its pictures alone |
+| journeys with pictures ignored, desktop light: kit-in-parts, purchase-orders, inventory-home, dispatch, dispatch-gates, field-jobs, labels, inventory, orders-without-prices, collections, expense-approval, job-costs, margins, finance | `65d359471` | passed as far as they came, but for the order sent by email: it can be sent once on a database, and an earlier run had sent it |
 
 **Red, and why: none of it this branch's**
 - Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
@@ -80,11 +81,11 @@ Not yours: points 1 to 4, the payment gate, returns.
 - The other files of the 11 (`attendance-expenses`, `handover`, `knowledge-audio`, `playbook-check`, `playbook`, `teams-work`, `teams`, `order-views`): an inbox item that may not be handed over (`inbox_item.assign needs its permission`), a page's facts sent in an older form, and `187def5d7`'s causes. **Proven the base's:** the same 11 files run at `b59f00737` on the same database fail in all 34 of these tests, and in one more of `order-views`.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
 
-**Running:** the last three rules below, and seventeen journeys that touch *Mark ready*, picking, receiving and the money pages, with pictures ignored.
+**Not run:** with pictures ignored, `returns`, `reservations`, `reconciliation`, and the dark and the phone screen of the journeys above: the VM started anew in the middle of that run (about 17:56 UTC), and the database on 54333 is down since.
 
 **Next:** `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`, all through `heavy.sh`.
 
-**A fresh database** is not needed for these: the seed and the kit's journey ran on the one the suites had used. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
+**A fresh database**, please, for that last run: 54333 answers nobody since the restart, and the order sent by email wants one. No correction to a migration is left. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
 
 **Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
 
@@ -109,8 +110,8 @@ Not yours: points 1 to 4, the payment gate, returns.
 | other companies are named | `waits > 0` in `companies-waiting.tsx` | the page test of Payments due | 1 failed |
 | prices of the day of the order | `l.created_at <= so.created_at` in `app.dispatch_consignment()` | `dispatch-value.test.ts` | 2 failed |
 | the order is held while it is shared out | `app.dispatch_for_change()` in it | the same | 1 failed |
-| leaving with scans asks | the condition of `useLeaveGuard()` | `picking-screen.test.tsx` | not proven yet: the test was at fault (a new router at each drawing), mended in `9507bebcc` |
-| the bill is asked by the whole kit | `max(l.kit_value)` in the sum of `app.dispatch_ready()` | `dispatch-value.test.ts` | not run |
-| shares are those of what is picked | the refusal in `app.dispatch_ready()` | the same | not run |
+| leaving with scans asks | the condition of `useLeaveGuard()` | `picking-screen.test.tsx` | 1 failed, once the test kept one router (`9507bebcc`) |
+| the bill is asked by the whole kit | `max(l.kit_value)` in the sum of `app.dispatch_ready()` | `dispatch-value.test.ts` | 2 failed |
+| shares are those of what is picked | the refusal in `app.dispatch_ready()` | the same | 1 failed |
 
 ## Review
