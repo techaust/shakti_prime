@@ -10,14 +10,13 @@ import type {
 import { Button, Field, Select, toast } from '@shakti/ui';
 import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { CheckField } from '@shakti/ui/checkbox';
-import { withoutCommas } from '@shakti/ui/commas';
 import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { createItem, getItem, updateItem } from '../../actions/catalogue';
-import { specNumber } from '../../screens/catalogue';
+import { purchaseFactor, specNumber } from '../../screens/catalogue';
 import {
   BARCODE_MAX_LENGTH,
   ITEM_SPEC_FIELDS,
@@ -63,12 +62,6 @@ function typedMonths(typed: string): number | null | undefined {
   if (!/^\d{1,3}$/.test(plain)) return undefined;
   const months = Number(plain);
   return months <= WARRANTY_MONTHS_MAX ? months : undefined;
-}
-
-/** A purchase unit's factor typed with up to three decimals, at least 1; undefined when wrong. */
-function typedFactor(typed: string): string | undefined {
-  const plain = withoutCommas(typed) ?? '';
-  return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 
 /** The fields of an item that its form saves, as the item holds them. */
@@ -231,7 +224,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
       problems.supplierWarrantyMonths = t('monthsWrong', { max: WARRANTY_MONTHS_MAX });
     }
     const factorTyped = formText(data, 'purchaseUnitFactor');
-    const factor = needsFactor ? typedFactor(factorTyped) : undefined;
+    const factor = needsFactor ? purchaseFactor(factorTyped) : undefined;
     if (needsFactor && factor === undefined) problems.purchaseUnitFactor = t('factorWrong');
     const barcode = formText(data, 'barcode').trim();
     const serialPattern = formText(data, 'serialPattern').trim();

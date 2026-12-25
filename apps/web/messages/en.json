@@ -7553,7 +7553,7 @@
       "add": "Add",
       "addItem": "Add {name}",
       "quantity": "Quantity of {name}",
-      "quantityWrong": "Enter a quantity above zero with up to three decimal places.",
+      "quantityWrong": "Enter a quantity above zero, such as 3 or 2.5.",
       "remove": "Remove",
       "removeItem": "Remove {name}",
       "noComponents": "Add at least one item.",
@@ -15431,7 +15431,7 @@
       "no": "No",
       "save": "Save details",
       "referenceWrong": "Use letters, digits, - and / only, with no spaces.",
-      "loadWrong": "Enter the load in kW, above zero, with up to two decimals.",
+      "loadWrong": "Enter the load in kW, above zero, such as 3 or 5.5.",
       "dateWrong": "Enter the date as DD-MM-YYYY.",
       "sanctionedLoadUnderReview": "Sent with the feasibility approval. It can change only if the approval is returned."
     },

@@ -5,6 +5,7 @@
 
 import type { SubsidyGateKey, SubsidyGateState, SubsidyStage } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
+import { withoutCommas } from '@shakti/ui/commas';
 import type { Route } from 'next';
 
 /** How each state of a gate reads as a badge. */
@@ -18,6 +19,12 @@ export const GATE_STATE_TONE: Record<SubsidyGateState, StatusTone> = {
 /** `/projects/subsidy` of one company. */
 export function subsidyQueueHref(entityId: number): Route {
   return `/projects/subsidy?company=${String(entityId)}` as Route;
+}
+
+/** A load in kW as typed, above zero and with up to two decimals, or undefined. */
+export function loadFromTyped(typed: string): string | undefined {
+  const plain = withoutCommas(typed) ?? '';
+  return /^\d{1,6}(\.\d{1,2})?$/.test(plain) && Number(plain) > 0 ? plain : undefined;
 }
 
 /** The stages with a gate of their own: the project leaves them by the gate's approval. */
