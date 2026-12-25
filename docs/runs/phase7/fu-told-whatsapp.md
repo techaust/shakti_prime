@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): messages to customers |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the last look at `fix/fu-visit-cancelled`; built by seat 2, Opus 5.6 at high |
-| State | the review's round, being finished by seat 7 on 54331 |
-| Next step | close the gaps of the table "what stood on the branch", then the report `fixes` |
+| State | the review's round is built and pushed by seat 7; an empty database on 54331 is asked for the full security suite |
+| Next step | an empty database, the full security suite, then a seeded one for the journeys, the build and the page weights, and the report `fixes` |
 
 ## Brief
 N1 to N5 stand with their cases in the last section of [fu-visit-cancelled](fu-visit-cancelled.md); each is low by itself, together they are the customers nobody tells.
@@ -165,6 +165,77 @@ The seven wip commits of seat 2 (0bf2ef17d to 90bd19782), read line by line; the
 | L9 | the comment is corrected; the notice itself is not tried again | none asked for |
 | L10 | tested | the rule is to be broken once to see it |
 | Every notice once for one visit and one reason, whoever caused it | once for each **person** and act | Two causes that name two different people make two notices; and an act with one visit silent and one called about never asks again for the first |
+
+### 25-12-2026, seat 7: built, needs an empty database
+
+**For the lead to decide**
+1. **Two cases of the walk are outside the rulings and stand as they are** (seeds below). A visit nobody was told of on WhatsApp, cancelled while another stood at its time, is not taken up again when that one leaves: M1 speaks of whoever *was told*. If the office gave that visit by phone, nobody is asked to call. The table keeps no mark that a cancelled visit had been confirmed, so this needs a column.
+2. **After a move's message failed and the office was asked to call, a cancellation names both days**, since the customer may have heard the new one by phone. This changes what one existing test expected (`visit-cancelled`, "when the move's message was failed / held"); after a refused message it is the old day still.
+3. **L12's words are not changed.** `queued_in_part` says "We gave this time to more than one person, and not all of them can be told on WhatsApp", which is untrue where the others wait for another visit. Proposal: "More than one person knows when we come, and not all of them can be told on WhatsApp. Please call the customer."
+4. **L1 covers a visit's messages only.** A quote, an order, a reminder to pay or a request for papers that waits on a chat which became another customer's is not refused; it needs a refusal reason of its own.
+5. **L3 asks for a call only when the earlier word is untrue now** (another start of the visit, or "nobody comes" at this one), not after any earlier word.
+
+**The rulings**
+
+| Ruling | Now | Broken once, a test fails |
+|---|---|---|
+| M1, the four ways | A cancellation that failed or was refused while another visit stood is taken up when that one leaves, as a call. A visit that becomes another customer's (no event) is found by the hourly sweep. "Done" cannot free a time to come | yes, five ways |
+| M2 | Only the person who was told hears, of a cancellation and of a move | yes, three ways |
+| L1 | a visit's messages; the rest is decision 4 | yes |
+| L2 | over the customer's projects in the company | yes |
+| L3 | The notice about a time; it also comes when the booking's own answer never came, and while WhatsApp has "nobody comes" and has not answered | yes, five ways |
+| L4 | A move waits for the answer of the booking's message, as a cancellation does | yes, three ways |
+| L5 | Settled after an hour, the office calls. The words of a cancellation that may have arrived are not sent again for another visit of the same time either | yes, three ways |
+| L6 | Both days are named; a start the office was asked to give by phone counts too | yes, two ways |
+| L7 | Both notices and both alerts say that others were told | not broken by itself |
+| L8 | also a number in use whose WhatsApp id was taken away | yes, two ways |
+| L9 | A notice that failed after its record is found by the sweep, for a cancellation; for any other message its log line is all that is left | yes |
+| L10 | tested | yes, two ways |
+| Once for one visit and one reason | by the visit, whoever is asked; two at one moment wait for one another | yes, four ways; "called about is not told of again" got a new test after its rule was missed, and **that rule was not broken again** |
+
+39 of 40 breaks were seen by a test in the end: four were missed at first and got a test (18 cases in `visit-left-waiting` now, 32 in `visit-told-again`); three of those four were broken again and seen, the fourth is the one in bold above.
+
+**The random lives, own seeds**
+400 lives, compared before any event was given a second time: 200 free (seeds 21000 to 21199), 120 that favour two visits at one time (20000 to 20119), 80 with two people at once on two connections (22000 to 22079); 2,079 messages, 275 notices. Then 41 more on the last functions (20087, 20120 to 20139, 21200 to 21209, 22080 to 22089): 234 messages, 18 notices. The lives use STOP, reports that come late, answers that never come, a worker that stops, another person writing, a changed engineer, an ended project and two joined customers parted. The last function change (a visit moved away and back) came at about life 325, so the lives before it ran on the function before it.
+
+What the walk found and is fixed, each with a small test: the same words sent again for a second visit of that time after an answer that never came (first seen in 20007); no call for a booking whose answer never came at a time they heard nobody comes at (20020, 21030); a visit moved away and back while its messages wait, told twice (20087).
+
+What is left, after the hour's sweep had run:
+- **Nobody waits for a cancelled visit without a message or a call.** No message went twice, and no visit has two notices of one cancellation.
+- Until the hour is over, a customer whose cancellation a worker took and never answered for waits (20007, 20054, 20087, 21176, 21208; 21030 the same for a booking): the sweep settles each.
+- 22003: a cancellation left in the same moment as another visit was moved to its time; that visit's own message follows it.
+- 22063: the comparison's own mistake: the person had since been told that somebody comes at that time.
+- An event given again tells something new only of a visit WhatsApp never told of (decision 1, or a customer who had stopped messages and wrote again): 20002, 20021, 20049, 20061, 20063, 20073, 20077, 20087, 20100, 20138; 21023, 21030, 21036, 21046, 21051, 21070, 21080, 21085, 21087, 21089, 21090, 21098, 21101, 21109, 21116, 21118, 21119, 21147, 21149, 21156, 21163, 21181, 21190; 22021, 22040.
+- Two joined customers parted: a booking's message that waits on the old chat is refused and the right customer is first told by the reminder (22000 to 22079 part them often; no person waits for a visit that does not come).
+
+The walk's file is not in the branch.
+
+**Main taken in** (#492, #493, #494). The erasure took 0477 and 0478, so ours are 0479 to 0482, with journal times after main's. No function is redefined by both. The two checks on a notice's kind are: ours keep `erasure_ready`. The cancelled visit's functions were compared with main's latest text (0473) before the merge, and main has not touched them since.
+
+**Checks, after the merge**
+
+| Check | Result |
+|---|---|
+| `pnpm db:generate` | no schema changes |
+| `pnpm db:docs`, `machines:docs` | written and committed |
+| typecheck of contracts, db, domain, web | clean |
+| ESLint of every file the slice changed | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| document links | one bad path, in `fu-label-files.md`, on main too |
+| unit tests | web 3,948 passed and 1 skipped; domain 4,593; contracts 392; db 249 |
+
+**Before the merge, on the aged database:** `visit-left-waiting`, `visit-told-again`, `visit-cancelled`, `whatsapp-out-of-use` and `files-sweep` 175 passed; `visit-left-waiting` with its last test 18 passed. `grants` and `phase4-sweep` 493 passed earlier in the round, before the last changes to four functions.
+
+**EXPLAIN (ANALYZE)**, on 2,200 to 5,000 test messages: messages with no answer 0.4 ms (index on the company and time), messages on a number out of use 0.4 ms, the projects to look at 3.4 ms for 506 projects, `visits_waited_for` 3 ms a project (it was 11 ms before `visit_customer_projects` said how few rows it gives). The sweep's cost is about 3 ms for each project with a cancelled visit told and still to come: on 2,295 such test projects it took 6.6 s and two tests ran into their time limit; with the old lives removed they pass.
+
+**Not run**
+- **The full security suite: it needs an empty database**, since main's 0477 and 0478 cannot go under ours on 54331. No test on Postgres has run since the merge.
+- The build and the page weights, the whole-repository lint.
+- The journeys. Touched: `e2e/visits.spec.ts`, `e2e/project-visits.spec.ts`, `e2e/notifications.spec.ts`. Pictures expected to change: `notification-settings` (the new kind of notice). To look at: `visit-cancel-customer-told`, `visit-cancel-customer-not-told`, `project-cancel-visits-dialog`. None was made.
+
+**Left as follow-ups:** L11 (an old number entered again); a message that waits because the WhatsApp access key is missing; a quote settled as unanswered tells only its chat, as any failed quote does.
+
+Skills loaded: none.
 
 ## Review
 
