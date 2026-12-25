@@ -4,15 +4,13 @@ import type { LeadSourceDto, PipelineDto } from '@shakti/contracts';
 import { Button, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { Fold } from '@shakti/ui/fold';
-import { CallingIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { takeEnquiry } from '../../actions/crm';
-import { takeHandedPhone, typedPhone } from '../../calls/new-lead-phone';
 import {
   ACCOUNT_TYPES,
   asksPlace,
@@ -67,6 +65,8 @@ const FOLDED: readonly string[] = [
 ];
 
 type Problems = Partial<Record<CheckedBox, BoxProblem>>;
+/** Seldom needed, so it comes beside the page's own code. */
+const loadHanded = () => import('../../calls/new-lead-phone');
 const loadCheck = () => import('../../screens/lead-check').then((m) => m.leadProblems);
 
 const BOX_ID: Record<Exclude<CheckedBox, 'pipelineKey'>, string> = {
@@ -106,6 +106,7 @@ export function NewLeadForm({
   consent,
   customer,
   cancelHref,
+  callIcon,
 }: {
   companies: readonly LeadFormCompany[];
   pipelines: readonly PipelineDto[];
@@ -118,6 +119,8 @@ export function NewLeadForm({
   customer?: { id: string; name: string } | undefined;
   /** Where Cancel goes: the page the form was opened from. */
   cancelHref: Route;
+  /** Drawn by the server, so that no page carries its lines as code. */
+  callIcon?: ReactNode;
 }) {
   const t = useTranslations('leadNew');
   const leads = useTranslations('leads');
@@ -161,12 +164,24 @@ export function NewLeadForm({
     );
   }, []);
   useEffect(() => {
+    // The number of a call the screen-pop opened this form for, never over what was typed.
+    let here = true;
+    loadHanded().then(
+      ({ takeHandedPhone, typedPhone }) => {
+        if (!here) return;
+        const handed = takeHandedPhone();
+        const phone = formRef.current?.querySelector<HTMLInputElement>('[name="phone"]');
+        if (handed !== undefined && phone?.value === '') phone.value = typedPhone(handed);
+      },
+      () => undefined,
+    );
+    return () => {
+      here = false;
+    };
+  }, []);
+  useEffect(() => {
     const form = formRef.current;
     if (form === null) return;
-    // The number of a call the screen-pop opened this form for, never over what was typed.
-    const phone = form.querySelector<HTMLInputElement>('[name="phone"]');
-    const handed = takeHandedPhone();
-    if (handed !== undefined && phone?.value === '') phone.value = typedPhone(handed);
     // At the counter the first box is ready to type in; one who has begun stays where they are.
     if (counter && !form.contains(document.activeElement)) {
       form.querySelector<HTMLElement>('select, input:not([type="hidden"])')?.focus();
@@ -494,7 +509,7 @@ export function NewLeadForm({
             <Link href={cancelHref}>{t('cancel')}</Link>
           </Button>
           <Button type="submit" pending={pending}>
-            {mayCall ? <CallingIcon aria-hidden /> : null}
+            {mayCall ? callIcon : null}
             {t(mayCall ? 'submitCall' : 'submit')}
           </Button>
           <BarRoom />

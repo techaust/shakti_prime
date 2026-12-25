@@ -29,7 +29,7 @@ import {
   type TargetChange,
 } from '../../screens/target-edits';
 import { settle } from '../screens/settle';
-import { leaveIfSignedOut } from '../screens/use-command';
+import { leaveIfSignedOut } from '../screens/signed-out';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { TargetBars } from './target-bars';
