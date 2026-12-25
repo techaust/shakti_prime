@@ -2,7 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
-import { useMoveLeadsNotice } from './move-leads';
+import { useMoveLeadsNotice } from './user-dialogs';
 
 /** The notice once a run has moved `moved` leads of Ravi and left `remaining` the mover can see. */
 function notice(moved: number, remaining: number, teamOnly: boolean): string {

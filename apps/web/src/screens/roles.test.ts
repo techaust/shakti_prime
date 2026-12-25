@@ -8,15 +8,15 @@ import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
 import {
   byModule,
-  changedChoices,
   choicesFor,
   costWarning,
   grantsOf,
+  hasChanges,
   initialChoices,
   isScopeChoice,
   permissionMessageKey,
-  roleViewOf,
   SCOPE_CHOICES,
+  summarise,
 } from './roles';
 
 const perm = (
@@ -73,7 +73,7 @@ describe('the role editor', () => {
     expect(choicesFor({ scopes: [] })).toEqual(['none']);
   });
 
-  it('lists what the choices change, with what each was', () => {
+  it('summarises what the choices change', () => {
     const saved = initialChoices(catalogue);
     expect(saved).toEqual({
       'crm.lead.read': 'team',
@@ -82,7 +82,9 @@ describe('the role editor', () => {
       'pricing.read': 'entity',
       'finance.cost.read': 'none',
     });
-    expect(changedChoices(catalogue, saved, saved)).toEqual([]);
+    const none = summarise(saved, saved);
+    expect(none).toEqual({ added: 0, removed: 0, widened: 0, narrowed: 0 });
+    expect(hasChanges(none)).toBe(false);
 
     const chosen = {
       ...saved,
@@ -92,28 +94,15 @@ describe('the role editor', () => {
       'finance.cost.read': 'entity',
       'pricing.read': 'none',
     } as const;
-    expect(changedChoices(catalogue, saved, chosen)).toEqual([
-      { key: 'crm.lead.read', was: 'team', now: 'own' },
-      { key: 'crm.lead.write', was: 'own', now: 'all' },
-      { key: 'crm.lead.assign', was: 'none', now: 'team' },
-      { key: 'pricing.read', was: 'entity', now: 'none' },
-      { key: 'finance.cost.read', was: 'none', now: 'entity' },
-    ]);
+    const summary = summarise(saved, chosen);
+    expect(summary).toEqual({ added: 2, removed: 1, widened: 1, narrowed: 1 });
+    expect(hasChanges(summary)).toBe(true);
     expect(grantsOf(catalogue, chosen)).toEqual([
       { permission: 'crm.lead.read', scope: 'own' },
       { permission: 'crm.lead.write', scope: 'all' },
       { permission: 'crm.lead.assign', scope: 'team' },
       { permission: 'finance.cost.read', scope: 'entity' },
     ]);
-  });
-
-  it('keeps a changed permission in the view it was found in until it is saved', () => {
-    const saved = initialChoices(catalogue);
-    const at = (key: string, locked: 'costHolders' | null = null) =>
-      roleViewOf({ key: key as 'crm.lead.read', locked }, saved);
-    expect(at('crm.lead.read')).toBe('can');
-    expect(at('crm.lead.assign')).toBe('not');
-    expect(at('finance.cost.read', 'costHolders')).toBe('locked');
   });
 
   it('groups permissions by module in catalogue order', () => {

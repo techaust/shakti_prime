@@ -9,6 +9,8 @@ import { COST_PERMISSION_KEYS, SCOPE_VALUES } from './contract-values';
 export const SCOPE_CHOICES = ['none', 'own', 'team', 'entity', 'all'] as const;
 export type ScopeChoice = (typeof SCOPE_CHOICES)[number];
 
+const SCOPE_ORDER: readonly string[] = SCOPE_VALUES;
+
 /** The key of a permission's plain name under `adminRoles.permissions`: dots become underscores. */
 export function permissionMessageKey(key: string): string {
   return key.replaceAll('.', '_');
@@ -42,39 +44,29 @@ export function initialChoices(permissions: readonly RolePermissionDto[]): Choic
   return Object.fromEntries(permissions.map((p) => [p.key, p.scope ?? 'none']));
 }
 
-/** A permission whose choice differs from the one saved. */
-export interface ChangedChoice {
-  key: PermissionKey;
-  was: ScopeChoice;
-  now: ScopeChoice;
+export interface ChangeSummary {
+  added: number;
+  removed: number;
+  widened: number;
+  narrowed: number;
 }
 
-/** What the choices change against the saved grants, in catalogue order. */
-export function changedChoices(
-  permissions: readonly RolePermissionDto[],
-  saved: Choices,
-  chosen: Choices,
-): ChangedChoice[] {
-  return permissions.flatMap(({ key }) => {
-    const was = saved[key] ?? 'none';
+/** What the choices change against the saved grants: "3 permissions given, 1 narrowed". */
+export function summarise(saved: Choices, chosen: Choices): ChangeSummary {
+  const summary: ChangeSummary = { added: 0, removed: 0, widened: 0, narrowed: 0 };
+  for (const [key, was] of Object.entries(saved)) {
     const now = chosen[key] ?? was;
-    return now === was ? [] : [{ key, was, now }];
-  });
+    if (now === was) continue;
+    if (was === 'none') summary.added += 1;
+    else if (now === 'none') summary.removed += 1;
+    else if (SCOPE_ORDER.indexOf(now) > SCOPE_ORDER.indexOf(was)) summary.widened += 1;
+    else summary.narrowed += 1;
+  }
+  return summary;
 }
 
-/** The views of one role: what it can do, what it is not given, and what is not its to choose. */
-export type RoleView = 'can' | 'not' | 'locked';
-
-/**
- * The view a permission stands in. It follows the saved role, so one that is being changed stays
- * where the person found it until the change is saved.
- */
-export function roleViewOf(
-  permission: Pick<RolePermissionDto, 'key' | 'locked'>,
-  saved: Choices,
-): RoleView {
-  if (permission.locked !== null) return 'locked';
-  return (saved[permission.key] ?? 'none') === 'none' ? 'not' : 'can';
+export function hasChanges(summary: ChangeSummary): boolean {
+  return summary.added + summary.removed + summary.widened + summary.narrowed > 0;
 }
 
 /** The grant set the command receives: every permission with a scope, in catalogue order. */

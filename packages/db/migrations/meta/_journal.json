@@ -3344,29 +3344,22 @@
     {
       "idx": 477,
       "version": "7",
-      "when": 1798114282688,
-      "tag": "0477_vs_settings_tax_periods",
+      "when": 1798112186813,
+      "tag": "0477_dealer_order_credit_rls",
       "breakpoints": true
     },
     {
       "idx": 478,
       "version": "7",
-      "when": 1798114294278,
-      "tag": "0478_vs_settings_tax_periods_rls",
+      "when": 1798112187813,
+      "tag": "0478_price_readers_rls",
       "breakpoints": true
     },
     {
       "idx": 479,
       "version": "7",
-      "when": 1798117029072,
-      "tag": "0479_vs_settings_company_rules",
-      "breakpoints": true
-    },
-    {
-      "idx": 480,
-      "version": "7",
-      "when": 1798117041354,
-      "tag": "0480_vs_settings_company_rules_rls",
+      "when": 1798112188813,
+      "tag": "0479_dealer_credit_positions_rls",
       "breakpoints": true
     }
   ]

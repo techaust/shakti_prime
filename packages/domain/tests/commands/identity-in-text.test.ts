@@ -17,7 +17,7 @@ import { addNote } from '../../src/commands/crm/customer';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import type { OutboxRecord } from '../../src/outbox/sink';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
-import { bankFacts, openBankDetails } from '../../src/queries/org/bank-details';
+import { openBankDetails } from '../../src/queries/org/bank-details';
 
 // An Aadhaar number typed into any command's input keeps only its last four digits before the
 // command sees it (docs/07-security.md §5, the runner's `maskInputIdentity()`): the stored row,
@@ -227,8 +227,6 @@ describe('a field left whole by design (org.entity.update)', () => {
       (m) => m<{ bank: unknown; upi: string | null }[]>`
         select bank_json as bank, upi_id as upi from entities where id = ${ENTITY}`,
     );
-    // Another suite's account is sealed under another key, which this one cannot open.
-    await asMigrator((m) => m`update entities set bank_json = null where id = ${ENTITY}`);
   });
 
   afterAll(async () => {
@@ -253,7 +251,7 @@ describe('a field left whole by design (org.entity.update)', () => {
       executive,
       { entityIds: [ENTITY], requestId },
       updateEntity,
-      { entityId: ENTITY, bankDetails: account, upiId, seen: bankFacts(null) },
+      { entityId: ENTITY, bankDetails: account, upiId },
       { fieldCipher: cipher },
     );
     const [stored] = await asMigrator(
@@ -266,7 +264,7 @@ describe('a field left whole by design (org.entity.update)', () => {
     });
     expect(stored?.upi).toBe(upiId);
     const audit = await auditRows(requestId);
-    expect(audit[0]).toMatchObject({ outcome: 'ok', after: { bankRecorded: true } });
+    expect(audit[0]).toMatchObject({ outcome: 'ok', after: { bankAccount: '****0124' } });
     expect(JSON.stringify(audit)).not.toMatch(HIDDEN);
   });
 });

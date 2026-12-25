@@ -107,11 +107,7 @@ export const CreateVendorInput = z
   .transform(withIdentity);
 export type CreateVendorInput = z.input<typeof CreateVendorInput>;
 
-/**
- * `procurement.vendor.update`: every field of the vendor sheet, sent as the sheet shows it. A GSTIN
- * nobody changed is left out: it stays, with the state and the PAN it gave, so that a vendor whose
- * GSTIN was mistyped before its last character was checked can still be renamed. `null` takes it away.
- */
+/** `procurement.vendor.update`: every field of the vendor sheet, sent as the sheet shows it. */
 export const UpdateVendorInput = z
   .object({ vendorId: IdSchema, ...vendorFields, kind: VendorKindSchema.optional() })
   .strict()

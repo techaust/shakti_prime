@@ -124,10 +124,10 @@ test.describe('the menus of a grid', () => {
   test("a row's Actions says so when its menu cannot be fetched, and opens on the next press", async ({
     page,
   }) => {
-    await page.goto('/admin/teams');
-    const actions = page.getByRole('button', { name: /^More actions for / }).first();
+    await page.goto('/admin/users');
+    const actions = page.getByRole('button', { name: /^Actions for / }).first();
     const menu = await failsThenOpens(page, actions);
-    await menu.getByRole('menuitem', { name: 'Rename' }).click();
+    await menu.getByRole('menuitem', { name: 'Sign-ins' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await page.keyboard.press('Escape');

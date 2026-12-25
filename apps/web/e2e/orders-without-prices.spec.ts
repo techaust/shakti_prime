@@ -268,11 +268,14 @@ test.describe('as the Inventory Manager, the prices', () => {
     page,
   }) => {
     await page.goto('/catalogue');
-    await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Price lists' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('₹');
+    // The address of the prices leads to the same items without them.
     await page.goto('/price-master');
-    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogue$/);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('₹');
   });
 });
 

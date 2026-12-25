@@ -272,16 +272,10 @@ export const RUNNER_REASONS = [
 
 /**
  * Constraints any command may meet, with their catalogue reason: a write to a customer the
- * retention job has anonymised (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9), and a paper made
- * with a GST rate or split somebody takes back at the same moment (`app.take_back_tax_rate()`).
+ * retention job has anonymised (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9).
  */
 export const SHARED_CONSTRAINT_REASONS: Readonly<Record<string, string>> = {
   customer_anonymised: 'customer_anonymised',
-  quote_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
-  quote_lines_composite_rule_id_composite_supply_rules_id_fk: 'tax_changed_meanwhile',
-  sales_order_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
-  sales_order_lines_composite_rule_fk: 'tax_changed_meanwhile',
-  po_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
 };
 
 /** A PostgreSQL SQLSTATE: five digits or capitals. Driver codes such as ECONNREFUSED are not. */

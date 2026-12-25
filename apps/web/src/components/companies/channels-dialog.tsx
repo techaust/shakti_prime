@@ -13,54 +13,55 @@ import {
   Input,
   StatusBadge,
   toast,
-  useFocusTargets,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import { CheckField } from '@shakti/ui/checkbox';
-import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import { useState } from 'react';
-import { archiveEntityChannel, setEntityChannel, type CompanyNumbers } from '../../actions/org';
+import { useCallback, useEffect, useState, type SyntheticEvent } from 'react';
+import {
+  archiveEntityChannel,
+  loadCompanyNumbers,
+  restoreEntityChannel,
+  setClickToDial,
+  setEntityChannel,
+  type CompanyNumbers,
+} from '../../actions/org';
 import { ENTITY_CHANNEL_KINDS } from '../../screens/contract-values';
 import { formatPhone } from '../../screens/format';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand, type CommandFailure } from '../screens/use-command';
-import { useFailureSentence } from './failure-sentence';
-import { FormDialog } from './form-dialog';
+import { useCommand, useQuery } from '../screens/use-command';
 
 /** The calling channels, whose numbers carry a DLT header and must be of their series. */
 const CALLING: ReadonlySet<EntityChannelKind> = new Set(['call_promo_140', 'call_service_160']);
 
 /**
- * Settings › Companies, a company's numbers (docs/03-roadmap-appendix/phase2.md §5.2): its WhatsApp,
+ * Settings › Companies › Channels (docs/03-roadmap-appendix/phase2.md §5.2): a company's WhatsApp,
  * 140-series, 160-series, incoming-calls and missed-call numbers, whether each was checked, and
  * plainly when a calling number is not of its series (every call on it is refused). An Executive
- * adds or changes a number, or takes one out of use after a question that says what stops; the
- * numbers are the client's, entered here.
+ * adds or changes a number, takes one out of use or brings it back, and turns calling from the
+ * screen on or off for the company; the numbers are the client's, entered here.
  */
 export function ChannelsDialog({
   company,
-  numbers,
-  failure,
+  closeLabel,
   returnFocusTo,
   onClose,
 }: {
   company: EntityDto;
-  /** As the page read them; it reads them again after each change. */
-  numbers: CompanyNumbers | undefined;
-  failure: CommandFailure | undefined;
+  closeLabel: string;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('companies.channels');
-  const common = useTranslations('common');
-  const router = useRouter();
+  const { load, failure: readFailure } = useQuery<CompanyNumbers>();
+  const [numbers, setNumbers] = useState<CompanyNumbers | undefined>();
   const [editing, setEditing] = useState<EntityChannelKind | undefined>();
-  const [archiving, setArchiving] = useState<EntityChannelDto | undefined>();
-  const buttons = useFocusTargets<EntityChannelKind>();
-  const archiveButtons = useFocusTargets<EntityChannelKind>();
+
+  // Read again after each change: the server decides which numbers may be brought back.
+  const reload = useCallback(() => {
+    load(() => loadCompanyNumbers({ entityId: company.id }), setNumbers);
+  }, [company.id, load]);
+  useEffect(reload, [reload]);
 
   return (
     <Dialog
@@ -69,109 +70,41 @@ export function ChannelsDialog({
         if (!open) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
+      <DialogContent closeLabel={closeLabel} returnFocusTo={returnFocusTo}>
         <DialogHeader>
           <DialogTitle>{t('title', { name: company.legalName })}</DialogTitle>
           <DialogDescription>{t('intro')}</DialogDescription>
         </DialogHeader>
         {numbers === undefined ? (
-          <FailureMessage failure={failure} />
+          readFailure === undefined ? (
+            <p className="text-text-muted text-sm" role="status">
+              {t('loading')}
+            </p>
+          ) : (
+            <FailureMessage failure={readFailure} />
+          )
+        ) : editing === undefined ? (
+          <div className="flex flex-col gap-6">
+            <ChannelList
+              company={company}
+              channels={numbers.inUse}
+              onEdit={setEditing}
+              onArchived={reload}
+            />
+            <OutOfUse company={company} channels={numbers.outOfUse} onRestored={reload} />
+            <ClickToDialSwitch company={company} on={numbers.clickToDial} onChanged={reload} />
+            <FailureMessage failure={readFailure} />
+          </div>
         ) : (
-          <ul className="divide-border flex flex-col divide-y" aria-label={t('listLabel')}>
-            {ENTITY_CHANNEL_KINDS.map((kind) => {
-              const channel = numbers.inUse.find((c) => c.channel === kind);
-              const name = t(`kind.${kind}`);
-              return (
-                <li
-                  key={kind}
-                  // The buttons keep their place whatever stands in the row.
-                  className="grid items-start gap-x-4 gap-y-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
-                >
-                  <div className="flex min-w-0 flex-col items-start gap-1">
-                    <span className="font-semibold">{name}</span>
-                    {channel === undefined ? (
-                      <span className="text-text-muted">{t('notConnected')}</span>
-                    ) : (
-                      <>
-                        <span className="tabular-nums">{formatPhone(channel.numberE164)}</span>
-                        <StatusBadge tone={channel.verifiedAt === null ? 'neutral' : 'success'}>
-                          {channel.verifiedAt === null ? t('unverified') : t('verified')}
-                        </StatusBadge>
-                        {channel.inSeries === false ? (
-                          <span className="text-danger">
-                            {t(kind === 'call_service_160' ? 'outOfSeries160' : 'outOfSeries140')}
-                          </span>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap gap-2 sm:justify-end">
-                    {channel === undefined ? null : (
-                      <Button
-                        ref={archiveButtons.ref(kind)}
-                        variant="ghost"
-                        size="sm"
-                        aria-label={t('archiveLabel', { kind: name })}
-                        onClick={() => {
-                          setArchiving(channel);
-                        }}
-                      >
-                        {t('archive')}
-                      </Button>
-                    )}
-                    <Button
-                      ref={buttons.ref(kind)}
-                      variant="secondary"
-                      size="sm"
-                      aria-label={t(channel === undefined ? 'addLabel' : 'editLabel', {
-                        kind: name,
-                      })}
-                      onClick={() => {
-                        setEditing(kind);
-                      }}
-                    >
-                      {channel === undefined ? t('add') : t('edit')}
-                    </Button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        <DialogFooter>
-          <Button variant="secondary" onClick={onClose}>
-            {common('close')}
-          </Button>
-        </DialogFooter>
-        {archiving === undefined ? null : (
-          <ArchiveQuestion
-            company={company}
-            channel={archiving}
-            // The button goes with the number, so the focus goes on to Add in its place.
-            returnFocusTo={() => [
-              archiveButtons.get(archiving.channel),
-              buttons.get(archiving.channel),
-            ]}
-            onClose={() => {
-              setArchiving(undefined);
-            }}
-            onDone={() => {
-              setArchiving(undefined);
-              router.refresh();
-            }}
-          />
-        )}
-        {editing === undefined ? null : (
-          <NumberDialog
+          <ChannelForm
             company={company}
             kind={editing}
-            current={numbers?.inUse.find((c) => c.channel === editing)}
-            returnFocusTo={() => [buttons.get(editing)]}
+            current={numbers.inUse.find((c) => c.channel === editing)}
             onSaved={() => {
+              reload();
               setEditing(undefined);
-              router.refresh();
             }}
-            onClose={() => {
+            onCancel={() => {
               setEditing(undefined);
             }}
           />
@@ -181,70 +114,195 @@ export function ChannelsDialog({
   );
 }
 
-/** The question before a number is taken out of use: what stops at once, and for which company. */
-function ArchiveQuestion({
+function ChannelList({
   company,
-  channel,
-  returnFocusTo,
-  onClose,
-  onDone,
+  channels,
+  onEdit,
+  onArchived,
 }: {
   company: EntityDto;
-  channel: EntityChannelDto;
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onDone: () => void;
+  channels: readonly EntityChannelDto[];
+  onEdit: (kind: EntityChannelKind) => void;
+  onArchived: () => void;
 }) {
   const t = useTranslations('companies.channels');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(archiveEntityChannel);
-  const refusal = useFailureSentence(failure);
-  const kind = t(`kind.${channel.channel}`);
+  const archive = useCommand(archiveEntityChannel);
   return (
-    <Question
-      open
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
-      }}
-      title={t('archiveQuestion.title', { kind })}
-      detail={`${t(`archiveQuestion.stops.${channel.channel}`, {
-        company: company.legalName,
-        number: formatPhone(channel.numberE164),
-      })} ${t('archiveQuestion.comesBack')}`}
-      confirmLabel={t('archive')}
-      keepLabel={t('archiveQuestion.keep')}
-      serious
-      pending={pending}
-      error={refusal}
-      onConfirm={() => {
-        run({ entityId: company.id, channelId: channel.id }, () => {
-          toast.success(t('archived', { kind }));
-          onDone();
-        });
-      }}
-      returnFocusTo={returnFocusTo}
-      failed={common('openFailed')}
-    />
+    <div className="flex flex-col gap-3">
+      <ul className="divide-border flex flex-col divide-y" aria-label={t('listLabel')}>
+        {ENTITY_CHANNEL_KINDS.map((kind) => {
+          const channel = channels.find((c) => c.channel === kind);
+          return (
+            <li key={kind} className="flex flex-wrap items-start justify-between gap-2 py-3">
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="font-semibold">{t(`kind.${kind}`)}</span>
+                {channel === undefined ? (
+                  <span className="text-text-muted text-sm">{common('notSet')}</span>
+                ) : (
+                  <>
+                    <span className="tabular-nums">{formatPhone(channel.numberE164)}</span>
+                    <span className="flex flex-wrap gap-2">
+                      <StatusBadge tone={channel.verifiedAt === null ? 'neutral' : 'success'}>
+                        {channel.verifiedAt === null ? t('unverified') : t('verified')}
+                      </StatusBadge>
+                    </span>
+                    {channel.inSeries === false ? (
+                      <span className="text-danger text-sm">
+                        {t(kind === 'call_service_160' ? 'outOfSeries160' : 'outOfSeries140')}
+                      </span>
+                    ) : null}
+                  </>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label={t(channel === undefined ? 'addLabel' : 'editLabel', {
+                    kind: t(`kind.${kind}`),
+                  })}
+                  onClick={() => {
+                    onEdit(kind);
+                  }}
+                >
+                  {channel === undefined ? t('add') : t('edit')}
+                </Button>
+                {channel === undefined ? null : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    pending={archive.pending}
+                    aria-label={t('archiveLabel', { kind: t(`kind.${kind}`) })}
+                    onClick={() => {
+                      archive.run({ entityId: company.id, channelId: channel.id }, () => {
+                        onArchived();
+                        toast.success(t('archived', { kind: t(`kind.${kind}`) }));
+                      });
+                    }}
+                  >
+                    {t('archive')}
+                  </Button>
+                )}
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      <FailureMessage failure={archive.failure} />
+    </div>
   );
 }
 
-/** One number, added or changed, over the list of them. */
-function NumberDialog({
+/** The numbers taken out of use, each brought back as it was with one press. */
+function OutOfUse({
+  company,
+  channels,
+  onRestored,
+}: {
+  company: EntityDto;
+  channels: readonly EntityChannelDto[];
+  onRestored: () => void;
+}) {
+  const t = useTranslations('companies.channels');
+  const restore = useCommand(restoreEntityChannel);
+  if (channels.length === 0) return null;
+  return (
+    <section aria-labelledby="numbers-out-of-use" className="flex flex-col gap-2">
+      <h3 id="numbers-out-of-use" className="font-semibold">
+        {t('outOfUse')}
+      </h3>
+      <p className="text-text-muted text-sm">{t('outOfUseIntro')}</p>
+      <ul className="divide-border flex flex-col divide-y" aria-labelledby="numbers-out-of-use">
+        {channels.map((channel) => {
+          const number = formatPhone(channel.numberE164);
+          return (
+            <li key={channel.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <div className="flex min-w-0 flex-col">
+                <span className="tabular-nums">{number}</span>
+                <span className="text-text-muted text-sm">{t(`kind.${channel.channel}`)}</span>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                pending={restore.pending}
+                aria-label={t('restoreLabel', { number })}
+                onClick={() => {
+                  restore.run({ entityId: company.id, channelId: channel.id }, () => {
+                    onRestored();
+                    toast.success(t('restored', { number }));
+                  });
+                }}
+              >
+                {t('restore')}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      <FailureMessage failure={restore.failure} />
+    </section>
+  );
+}
+
+/** Whether the company's callers call from the screen, or dial every call by hand. */
+function ClickToDialSwitch({
+  company,
+  on,
+  onChanged,
+}: {
+  company: EntityDto;
+  on: boolean;
+  onChanged: () => void;
+}) {
+  const t = useTranslations('companies.channels.clickToDial');
+  const { run, pending, failure } = useCommand(
+    setClickToDial,
+    `${String(company.id)}:${String(on)}`,
+  );
+  return (
+    <section aria-labelledby="click-to-dial" className="flex flex-col gap-2">
+      <h3 id="click-to-dial" className="font-semibold">
+        {t('heading')}
+      </h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <StatusBadge tone={on ? 'success' : 'warning'}>{on ? t('on') : t('off')}</StatusBadge>
+        <Button
+          variant="secondary"
+          size="sm"
+          pending={pending}
+          aria-label={on ? t('turnOffLabel') : t('turnOnLabel')}
+          onClick={() => {
+            run({ entityId: company.id, enabled: !on }, (saved) => {
+              onChanged();
+              toast.success(saved.enabled ? t('turnedOn') : t('turnedOff'));
+            });
+          }}
+        >
+          {on ? t('turnOff') : t('turnOn')}
+        </Button>
+      </div>
+      <p className="text-text-muted text-sm">{on ? t('onNote') : t('offNote')}</p>
+      <FailureMessage failure={failure} />
+    </section>
+  );
+}
+
+function ChannelForm({
   company,
   kind,
   current,
-  returnFocusTo,
   onSaved,
-  onClose,
+  onCancel,
 }: {
   company: EntityDto;
   kind: EntityChannelKind;
   current: EntityChannelDto | undefined;
-  returnFocusTo: ReturnFocusTo;
-  onSaved: () => void;
-  onClose: () => void;
+  onSaved: (channel: EntityChannelDto) => void;
+  onCancel: () => void;
 }) {
   const t = useTranslations('companies.channels');
+  const common = useTranslations('common');
   const { run, pending, failure } = useCommand(setEntityChannel, `${String(company.id)}:${kind}`);
   const failures = useFieldFailure(failure, ['number', 'providerRef', 'dltHeader']);
   const currentNumber = current?.numberE164 ?? '';
@@ -256,7 +314,10 @@ function NumberDialog({
     ticked ??
     (current !== undefined && current.verifiedAt !== null && typed.trim() === currentNumber);
 
-  function submit(data: FormData) {
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
     const providerRef = formText(data, 'providerRef');
     const dltHeader = formText(data, 'dltHeader');
     run(
@@ -268,23 +329,16 @@ function NumberDialog({
         ...(CALLING.has(kind) ? { dltHeader: dltHeader === '' ? null : dltHeader } : {}),
         verified,
       },
-      () => {
+      (saved) => {
         toast.success(t('saved', { kind: t(`kind.${kind}`) }));
-        onSaved();
+        onSaved(saved);
       },
     );
   }
 
   return (
-    <FormDialog
-      title={t(`kind.${kind}`)}
-      submitLabel={t('save')}
-      pending={pending}
-      failure={failures.formFailure}
-      returnFocusTo={returnFocusTo}
-      onSubmit={submit}
-      onClose={onClose}
-    >
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <h3 className="font-semibold">{t(`kind.${kind}`)}</h3>
       <Field
         id="channel-number"
         label={t('number')}
@@ -332,14 +386,27 @@ function NumberDialog({
           />
         </Field>
       ) : null}
-      <CheckField
-        name="verified"
-        label={t('verifiedCheck')}
-        checked={verified}
-        onChange={(e) => {
-          setTicked(e.currentTarget.checked);
-        }}
-      />
-    </FormDialog>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="verified"
+          className="accent-accent size-4"
+          checked={verified}
+          onChange={(e) => {
+            setTicked(e.currentTarget.checked);
+          }}
+        />
+        {t('verifiedCheck')}
+      </label>
+      <FailureMessage failure={failures.formFailure} />
+      <DialogFooter>
+        <Button variant="secondary" onClick={onCancel}>
+          {common('cancel')}
+        </Button>
+        <Button type="submit" pending={pending}>
+          {t('save')}
+        </Button>
+      </DialogFooter>
+    </form>
   );
 }

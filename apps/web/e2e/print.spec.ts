@@ -2,16 +2,15 @@ import type { Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  dataGrid,
   expect,
   expectNoAxeViolations,
-  hydrated,
   projectName,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { writtenPapers } from './support/papers';
-import { openCompany } from './support/settings';
 
 /** The template pages the seed writes (`e2e/setup/print-pages.ts`), with the spike's data. */
 const PAGES = join(import.meta.dirname, '.print');
@@ -198,9 +197,12 @@ test.describe('the proof page of a company', () => {
   test.use(signedInAs('executive'));
 
   test('an Executive prints a proof page and opens it', async ({ page }) => {
-    await openCompany(page, 'Shakti Supreme');
-    const print = await hydrated(page.getByRole('button', { name: 'Print a proof page' }));
-    await print.click();
+    await page.goto('/settings/companies');
+    await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
+    await dataGrid(page, 'Companies')
+      .getByRole('button', { name: 'Print a proof page' })
+      .first()
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: /^Proof page of / })).toBeVisible();
     // No queue on this machine: the worker prints the page in the app before the answer comes.
@@ -224,6 +226,8 @@ test.describe('the proof page of a company', () => {
 
     await dialog.getByRole('button', { name: 'Close' }).first().click();
     await expect(dialog).toBeHidden();
-    await expect(print).toBeFocused();
+    await expect(
+      dataGrid(page, 'Companies').getByRole('button', { name: 'Print a proof page' }).first(),
+    ).toBeFocused();
   });
 });

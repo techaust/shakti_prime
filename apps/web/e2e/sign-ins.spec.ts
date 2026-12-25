@@ -1,5 +1,4 @@
 import {
-  dataGrid,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -82,13 +81,13 @@ test('a person signs out another browser and a phone, after typing their passwor
 
   await page.goto('/settings/profile');
   const section = page.getByRole('region', { name: 'Where you are signed in' });
-  await expect(section.getByText('This browser').filter({ visible: true })).toBeVisible();
-  const browsers = dataGrid(page, 'Browsers');
+  await expect(section.getByText('This browser')).toBeVisible();
+  const browsers = section.getByRole('list').first();
   const browserSignOuts = browsers.getByRole('button', { name: /^Sign out / });
   // A retry of this journey may find an earlier try's browser still signed in.
   const before = await browserSignOuts.count();
   expect(before).toBeGreaterThanOrEqual(1);
-  await expect(section.getByText('Galaxy M14').filter({ visible: true })).toBeVisible();
+  await expect(section.getByText('Galaxy M14')).toBeVisible();
   await expectNoAxeViolations(page);
 
   // A wrong password signs nothing out.
@@ -121,11 +120,7 @@ test('a person signs out another browser and a phone, after typing their passwor
   await elsewhere.close();
 
   // The phone, the same way.
-  await (
-    await hydrated(
-      section.getByRole('button', { name: 'Sign out Galaxy M14' }).filter({ visible: true }),
-    )
-  ).click();
+  await (await hydrated(section.getByRole('button', { name: 'Sign out Galaxy M14' }))).click();
   await expect(dialog).toBeVisible();
   await dialog.getByLabel('Your password').fill(E2E_PASSWORD);
   await dialog.getByRole('button', { name: 'Sign out', exact: true }).click();

@@ -1,66 +1,65 @@
+'use client';
+
 import type { RoleSummaryDto } from '@shakti/contracts';
-import { EmptyState, StatusBadge } from '@shakti/ui';
-import { PlainTable } from '@shakti/ui/plain-table';
+import { Button, DataGrid, EmptyState, StatusBadge, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import type { Route } from 'next';
 import Link from 'next/link';
 import { formatDate } from '../../screens/format';
 
-/**
- * Admin › Roles: each staff role with one sentence on what it is for and how many people hold it; a
- * row opens what the role can do. The sentence is about the role as it was set up, so one an
- * Executive has changed says since when.
- */
-export function RolesScreen({ roles }: { roles: readonly RoleSummaryDto[] }) {
+/** Admin › Roles: the staff roles as a grid, each opening its own page of permissions. */
+export function RolesScreen({ roles }: { roles: RoleSummaryDto[] }) {
   const t = useTranslations('adminRoles');
   const names = useTranslations('roles');
-  if (roles.length === 0) return <EmptyState message={t('empty')} />;
+
+  const columns: DataGridColumn<RoleSummaryDto>[] = [
+    { id: 'role', header: t('columns.role'), cell: (r) => names(r.key), primary: true },
+    {
+      id: 'permissions',
+      header: t('columns.permissions'),
+      cell: (r) => t('permissionCount', { count: r.grantCount }),
+    },
+    {
+      id: 'people',
+      header: t('columns.people'),
+      cell: (r) => t('peopleCount', { count: r.holderCount }),
+    },
+    {
+      id: 'changed',
+      header: t('columns.changed'),
+      cell: (r) =>
+        r.customisedAt === null ? (
+          <StatusBadge tone="neutral">{t('standard')}</StatusBadge>
+        ) : (
+          <StatusBadge tone="info">
+            {t('customised', { date: formatDate(r.customisedAt) })}
+          </StatusBadge>
+        ),
+    },
+    {
+      id: 'actions',
+      header: t('columns.actions'),
+      align: 'end',
+      cell: (r) => (
+        <Button variant="secondary" size="sm" asChild>
+          <Link
+            href={`/admin/roles/${r.key}` as Route}
+            aria-label={t('editLabel', { role: names(r.key) })}
+          >
+            {t('edit')}
+          </Link>
+        </Button>
+      ),
+    },
+  ];
+
   return (
-    <div className="flex flex-col gap-3">
-      <PlainTable
-        caption={t('caption')}
-        rows={roles}
-        rowKey={(role) => role.key}
-        columns={[
-          {
-            id: 'role',
-            header: t('columns.role'),
-            primary: true,
-            cell: (role) => (
-              <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                <Link
-                  href={`/admin/roles/${role.key}`}
-                  className="font-semibold underline-offset-4 hover:underline"
-                >
-                  {names(role.key)}
-                </Link>
-                {role.customisedAt === null ? null : (
-                  <StatusBadge>
-                    {t('customised', { date: formatDate(role.customisedAt) })}
-                  </StatusBadge>
-                )}
-              </span>
-            ),
-          },
-          {
-            id: 'about',
-            header: t('columns.about'),
-            phonePlace: 'own',
-            phoneLabel: null,
-            cell: (role) => <span className="text-text-muted">{t(`about.${role.key}`)}</span>,
-          },
-          {
-            id: 'people',
-            header: t('columns.people'),
-            phoneLabel: null,
-            align: 'end',
-            numeric: true,
-            cell: (role) => t('peopleCount', { count: role.holderCount }),
-          },
-        ]}
-      />
-      {roles.some((role) => role.customisedAt !== null) ? (
-        <p className="text-text-muted text-body-dense">{t('aboutChanged')}</p>
-      ) : null}
-    </div>
+    <DataGrid
+      caption={t('caption')}
+      columns={columns}
+      rows={roles}
+      rowKey={(r) => r.key}
+      empty={<EmptyState message={t('empty')} />}
+    />
   );
 }

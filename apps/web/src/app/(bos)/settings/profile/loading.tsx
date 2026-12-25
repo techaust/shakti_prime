@@ -1,5 +1,5 @@
-import { FormLoading } from '../../../../components/companies/page-loading';
+import { ScreenSkeleton } from '../../../../components/screens/screen';
 
 export default function Loading() {
-  return <FormLoading />;
+  return <ScreenSkeleton rows={3} />;
 }

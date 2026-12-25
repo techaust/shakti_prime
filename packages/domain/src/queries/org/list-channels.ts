@@ -6,7 +6,6 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, sql } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
 import { toEntityChannelDto } from '../../commands/org/channels';
 
 /**
@@ -42,15 +41,12 @@ export const OUT_OF_USE_LIST_MAX = 50;
 /**
  * `org.channel.list_out_of_use`: a company's numbers out of use, which `org.channel.restore` may
  * bring back, by channel and the last taken out first. A number set and taken out more than once
- * shows once, as its last row, and one in use on the channel again is not listed. Only who may
- * bring one back reads them, with the service's reference and the DLT header they carry
- * (`admin.entities.write` for the whole group): nobody calls or writes from them.
+ * shows once, as its last row, and one in use on the channel again is not listed.
  */
 export async function listOutOfUseEntityChannels(
-  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
+  ctx: Pick<RequestContext, 'tx' | 'entityIds'>,
   rawInput: ListEntityChannelsInput,
 ): Promise<EntityChannelDto[]> {
-  checkPermission(ctx.principal, 'admin.entities.write', 'all');
   const input = ListEntityChannelsInput.parse(rawInput);
   if (!ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {

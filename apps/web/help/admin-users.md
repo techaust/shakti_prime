@@ -1,21 +1,19 @@
-# People
+# Team members
 
-Everyone who can sign in, their role and team in each company, and who needs you now.
+Everyone who can sign in, their role and team in each company and how they sign in.
 
 ## What you can do
 
-- See who needs you first: somebody the sign-in turned away, a suspended person who still has open leads, an invitation nobody has used, and a person without the team their role wants.
-- **Invite a person**. They get an email with a link to choose their password.
-- Open a person to see what they can do in each company and where they are signed in.
-- **Change roles** and teams on their own page. Under the three dots are **Move all leads**, **Reset authenticator app** and **Suspend**, or **Let them work again**.
-- Sign a person out of a browser, or out of the field app on a lost phone.
+- **Invite** a person. They get an email with a link to choose their password.
+- Change a person's roles and teams, suspend them or reactivate them.
+- Sign a person out of their devices, or out of the field app on a lost phone.
+- Move a leaver's open leads to someone else.
 
 ## Good to know
 
 - To change a person who also works in a company you are not viewing, choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.
-- Reset a person's authenticator app, or press **Let them try again**, only after you have confirmed who is asking, by phone or in person.
+- Reset a person's authenticator, or lift a lock, only after you have confirmed who is asking, by phone or in person.
 - A change of roles or teams signs the person out, and they sign in again with the new ones.
-- When you take somebody's access to a company away, their open leads there stay with them. The page says how many, and **Move all leads** gives them to somebody else.
 - Choose a person's team when you invite them. A team's figures count only the work done while a person was in it, so the days worked in no team, or in the wrong one, can't be moved later.
 - A person's leads, customers and orders go with them to a new team, and so do the open tasks and chats about their own leads. To leave the leads with the old team, move them first with **Move all leads**.
 - An open task on somebody else's lead stays with that lead's team.

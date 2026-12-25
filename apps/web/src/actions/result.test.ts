@@ -78,30 +78,18 @@ describe('action results (review 3)', () => {
     expect(actionFailure('x', e)).toEqual({ ok: false, error: 'team_has_people', count: 2 });
   });
 
-  it('name the first field of an input problem, and each other field once with its own sentence', () => {
+  it('name the first field of an input problem', () => {
     const e = new DomainError('validation_failed', 'bad', {
       issues: [
         { path: 'contact.phone', message: 'x' },
         { path: 'account.type', message: 'y' },
-        { path: 'gstin', message: 'gstin_invalid' },
-        { path: 'gstin', message: 'gstin_state_mismatch' },
-        { path: 'contact.phone', message: 'z' },
-        { path: '', message: 'the whole input' },
       ],
     });
     expect(actionFailure('x', e)).toEqual({
       ok: false,
       error: 'validation_failed',
       field: 'contact.phone',
-      others: [
-        { field: 'account.type', error: 'validation_failed' },
-        { field: 'gstin', error: 'gstin_invalid' },
-      ],
     });
-    const one = new DomainError('validation_failed', 'bad', {
-      issues: [{ path: 'gstin', message: 'gstin_invalid' }],
-    });
-    expect(actionFailure('x', one)).toEqual({ ok: false, error: 'gstin_invalid', field: 'gstin' });
   });
 
   it('name the field a domain error names itself, whatever its code', () => {

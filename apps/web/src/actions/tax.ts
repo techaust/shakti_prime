@@ -6,11 +6,8 @@
 import {
   SetCompositeRuleInput,
   SetTaxRateInput,
-  TakeBackCompositeRuleInput,
-  TakeBackTaxRateInput,
-  type CompositeRuleDto,
-  type TakenBackDto,
-  type TaxRateDto,
+  type CompositeRuleRow,
+  type TaxRateRow,
   type TaxSettingsDto,
 } from '@shakti/contracts';
 import {
@@ -19,8 +16,6 @@ import {
   readTaxSettings as readTaxSettingsQuery,
   setCompositeRule as setCompositeRuleCommand,
   setTaxRate as setTaxRateCommand,
-  takeBackCompositeRule as takeBackCompositeRuleCommand,
-  takeBackTaxRate as takeBackTaxRateCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
@@ -29,7 +24,7 @@ import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 export async function setTaxRate(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<TaxRateDto>> {
+): Promise<ActionResult<TaxRateRow>> {
   return toResult('setTaxRate', async () => {
     const principal = await signedIn();
     const input = parseInput(SetTaxRateInput, rawInput);
@@ -48,7 +43,7 @@ export async function setTaxRate(
 export async function setCompositeRule(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<CompositeRuleDto>> {
+): Promise<ActionResult<CompositeRuleRow>> {
   return toResult('setCompositeRule', async () => {
     const principal = await signedIn();
     const input = parseInput(SetCompositeRuleInput, rawInput);
@@ -57,44 +52,6 @@ export async function setCompositeRule(
       principal,
       { requestId: meta.requestId },
       setCompositeRuleCommand,
-      input,
-      commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/** A GST rate entered by mistake is taken away, while no paper carries it. */
-export async function takeBackTaxRate(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<TakenBackDto>> {
-  return toResult('takeBackTaxRate', async () => {
-    const principal = await signedIn();
-    const input = parseInput(TakeBackTaxRateInput, rawInput);
-    const meta = await requestMeta();
-    return executeCommand(
-      principal,
-      { requestId: meta.requestId },
-      takeBackTaxRateCommand,
-      input,
-      commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/** The same for a split of goods and services. */
-export async function takeBackCompositeRule(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<TakenBackDto>> {
-  return toResult('takeBackCompositeRule', async () => {
-    const principal = await signedIn();
-    const input = parseInput(TakeBackCompositeRuleInput, rawInput);
-    const meta = await requestMeta();
-    return executeCommand(
-      principal,
-      { requestId: meta.requestId },
-      takeBackCompositeRuleCommand,
       input,
       commandOptions(meta, idempotencyKey),
     );

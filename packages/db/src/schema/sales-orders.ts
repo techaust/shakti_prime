@@ -308,8 +308,6 @@ export const salesOrderLines = pgTable(
     ),
     index('sales_order_lines_item_idx').on(t.itemId),
     index('sales_order_lines_kit_idx').on(t.kitId),
-    index('sales_order_lines_tax_rate_idx').on(t.taxRateId),
-    index('sales_order_lines_composite_rule_idx').on(t.compositeRuleId),
   ],
 );
 

@@ -12,11 +12,11 @@ Your work is to run the group: decide, approve and keep the system set up right.
 ## Approvals
 
 - Approve new Playbook rules on [Playbook](/knowledge/playbook).
-- Approve price lists on [Price lists](/price-master) and purchase orders on [Purchase orders](/procurement).
+- Approve price lists on [Prices and items](/price-master) and purchase orders on [Purchase orders](/procurement).
 
 ## Setting up
 
-- People, their teams and their roles: [People](/admin/users), [Teams](/admin/teams) and [Roles](/admin/roles).
+- People, their teams and their roles: [Team members](/admin/users), [Teams](/admin/teams) and [Roles](/admin/roles).
 - Companies, their numbers and documents: [Companies](/settings/companies).
 - How far each agent may go and spend: [Assistants](/admin/agents).
 

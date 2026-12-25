@@ -701,6 +701,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.customer_search_ranked(text,real,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
+      // The same for every dealer of the companies at once, for the dealers' list and Accounts' home.
+      'app.dealer_credit_positions(integer[],uuid[])',
+      // The limit and dues of a dealer, for the person who may make the dealer's order.
+      'app.dealer_order_credit(smallint,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
@@ -899,8 +903,6 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_ok(uuid,smallint,uuid)',
       // A team's figures: the work done while a person was in it (team-membership.test.ts).
       'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
-      // The GST rates and splits no paper carries, which Prices and tax offers to take back.
-      'app.unused_tax_rows()',
       'app.user_is_active(uuid)',
       // Whether every company of a person is being viewed, for Team members (ADR 0016).
       'app.user_roles_outside_request(uuid)',

@@ -57,7 +57,6 @@ export {
 
 // WhatsApp and a company's channels.
 export {
-  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,
@@ -82,6 +81,7 @@ export {
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
   SALES_ORDER_STATES,
+  DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
   TARGET_METRICS,
   TARGET_PERIODS,
@@ -168,6 +168,9 @@ export {
   ITEM_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
+  PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
+  PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
 // Settings for calling, scoring, stages and commission.
@@ -307,7 +310,6 @@ export {
   MILESTONE_STEPS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
-  MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
 } from './contract-values-by-area/payments';
 

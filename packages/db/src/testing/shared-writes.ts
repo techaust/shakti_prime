@@ -155,8 +155,6 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
 export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // The group's records.
   recheck_site_pins: { rule: 'group', reason: 'Every site, after the one PIN code list changed.' },
-  take_back_composite_rule: { rule: 'group', reason: TAX },
-  take_back_tax_rate: { rule: 'group', reason: TAX },
   tally_connector_register: { rule: 'group', reason: TALLY },
   tally_connector_retire_key: { rule: 'group', reason: TALLY },
   tally_connector_revoke: { rule: 'group', reason: TALLY },

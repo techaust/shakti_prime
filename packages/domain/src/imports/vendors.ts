@@ -114,7 +114,6 @@ export function checkVendorRow(
       for (const key of path) at = (at as Record<string, unknown> | undefined)?.[key];
       if (at === undefined) add({ field, code: 'required' });
       else if (field === 'personPhone') add({ field, code: 'phone_invalid' });
-      else if (field === 'gstin') add({ field, code: 'gstin_invalid' });
       else if (issue.code === 'too_big' && typeof at === 'string') add({ field, code: 'too_long' });
       else add({ field, code: 'invalid' });
     }

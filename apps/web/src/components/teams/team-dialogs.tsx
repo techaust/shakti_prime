@@ -1,15 +1,20 @@
 'use client';
 
-import type { TeamDto, TeamRowDto } from '@shakti/contracts';
-import { Field, Input, type ReturnFocusTo } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
+import type { TeamDto } from '@shakti/contracts';
+import {
+  Button,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  Input,
+  Select,
+} from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { archiveTeam, createTeam, renameTeam } from '../../actions/teams';
-import type { PageCompany } from '../../screens/company-page';
-import { useFailureSentence } from '../companies/failure-sentence';
-import { FormDialog } from '../companies/form-dialog';
-import { useFieldFailure } from '../screens/failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 
@@ -19,6 +24,30 @@ const NAME_MAX = 60;
 /** The refusals that are about the name, shown under it rather than under the form. */
 const NAME_REASONS: readonly string[] = ['team_name_taken'];
 
+function Footer({
+  onCancel,
+  pending,
+  danger = false,
+  children,
+}: {
+  onCancel: () => void;
+  pending: boolean;
+  danger?: boolean;
+  children: ReactNode;
+}) {
+  const common = useTranslations('common');
+  return (
+    <DialogFooter>
+      <Button variant="secondary" onClick={onCancel}>
+        {common('cancel')}
+      </Button>
+      <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
+        {children}
+      </Button>
+    </DialogFooter>
+  );
+}
+
 /** A taken name is the name field's failure, though the command answers it as a conflict. */
 function aboutName(failure: CommandFailure | undefined): CommandFailure | undefined {
   return failure !== undefined && NAME_REASONS.includes(failure.error)
@@ -26,69 +55,108 @@ function aboutName(failure: CommandFailure | undefined): CommandFailure | undefi
     : failure;
 }
 
-interface DialogProps {
-  returnFocusTo: ReturnFocusTo;
-  onDone: (team: TeamDto) => void;
-  onClose: () => void;
-}
-
-/** Add a team to the company the page shows. */
-export function NewTeamDialog({
-  company,
+/** Add a team: its company, asked for when more than one is being viewed, and its name. */
+export function NewTeamForm({
+  companies,
+  companyId,
   onDone,
-  ...dialog
-}: DialogProps & { company: PageCompany }) {
+  onCancel,
+}: {
+  companies: readonly { id: number; name: string }[];
+  /** The company the button that opened it is about; it can still be changed. */
+  companyId?: number | undefined;
+  onDone: (team: TeamDto) => void;
+  onCancel: () => void;
+}) {
   const t = useTranslations('teams.addDialog');
   const { run, pending, failure } = useCommand(createTeam);
   const { fieldError, formFailure } = useFieldFailure(aboutName(failure), ['entityId', 'name']);
-  const [needsName, setNeedsName] = useState(false);
+  const only = companies.length === 1 ? companies[0] : undefined;
+  const [missing, setMissing] = useState<{ company: boolean; name: boolean }>();
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    const name = formText(data, 'name');
+    const entityId = only?.id ?? Number(formText(data, 'entityId'));
+    const needs = { company: entityId === 0, name: name === '' };
+    setMissing(needs);
+    if (needs.company || needs.name) return;
+    run({ entityId, name }, onDone);
+  }
+
   return (
-    <FormDialog
-      {...dialog}
-      title={t('title')}
-      intro={t('introCompany', { company: company.name })}
-      submitLabel={t('submit')}
-      pending={pending}
-      failure={formFailure}
-      onSubmit={(data) => {
-        const name = formText(data, 'name');
-        setNeedsName(name === '');
-        if (name !== '') run({ entityId: company.id, name }, onDone);
-      }}
-    >
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <DialogHeader>
+        <DialogTitle>{t('title')}</DialogTitle>
+        <DialogDescription>
+          {only === undefined ? t('intro') : t('introCompany', { company: only.name })}
+        </DialogDescription>
+      </DialogHeader>
+      {only === undefined ? (
+        <Field
+          id="team-company"
+          label={t('company')}
+          error={missing?.company === true ? t('needsCompany') : fieldError('entityId')}
+        >
+          <Select name="entityId" required defaultValue={companyId ?? ''}>
+            <option value="">{t('chooseCompany')}</option>
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
       <Field
         id="team-name"
         label={t('name')}
         helper={t('nameHelper')}
-        error={needsName ? t('needsName') : fieldError('name')}
+        error={missing?.name === true ? t('needsName') : fieldError('name')}
       >
         <Input name="name" required maxLength={NAME_MAX} autoComplete="off" />
       </Field>
-    </FormDialog>
+      <FailureMessage failure={formFailure} />
+      <Footer onCancel={onCancel} pending={pending}>
+        {t('submit')}
+      </Footer>
+    </form>
   );
 }
 
 /** Rename: the new name shows everywhere at once, past targets included. */
-export function RenameTeamDialog({ team, onDone, ...dialog }: DialogProps & { team: TeamDto }) {
+export function RenameTeamForm({
+  team,
+  onDone,
+  onCancel,
+}: {
+  team: TeamDto;
+  onDone: (team: TeamDto) => void;
+  onCancel: () => void;
+}) {
   const t = useTranslations('teams.renameDialog');
   const add = useTranslations('teams.addDialog');
   const { run, pending, failure } = useCommand(renameTeam);
   const { fieldError, formFailure } = useFieldFailure(aboutName(failure), ['name']);
   const [needsName, setNeedsName] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const name = formText(new FormData(e.currentTarget), 'name');
+    setNeedsName(name === '');
+    if (name === '') return;
+    run({ teamId: team.id, name }, onDone);
+  }
+
   return (
-    <FormDialog
-      {...dialog}
-      title={t('title', { name: team.name })}
-      intro={t('intro')}
-      submitLabel={t('submit')}
-      pending={pending}
-      failure={formFailure}
-      onSubmit={(data) => {
-        const name = formText(data, 'name');
-        setNeedsName(name === '');
-        if (name !== '') run({ teamId: team.id, name }, onDone);
-      }}
-    >
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <DialogHeader>
+        <DialogTitle>{t('title', { name: team.name })}</DialogTitle>
+        <DialogDescription>{t('intro')}</DialogDescription>
+      </DialogHeader>
       <Field
         id="team-new-name"
         label={add('name')}
@@ -102,7 +170,11 @@ export function RenameTeamDialog({ team, onDone, ...dialog }: DialogProps & { te
           autoComplete="off"
         />
       </Field>
-    </FormDialog>
+      <FailureMessage failure={formFailure} />
+      <Footer onCancel={onCancel} pending={pending}>
+        {t('submit')}
+      </Footer>
+    </form>
   );
 }
 
@@ -114,47 +186,43 @@ const IN_THE_WAY: Readonly<Record<string, 'peopleInTeam' | 'leadsOnTeam' | 'work
 };
 
 /**
- * Archive: no undo. The question says at once how many are still in the team, and the command
- * refuses it while people, open leads or open work are on it, with the number as the server
- * counted them, whatever the list showed.
+ * Archive: no undo. The command refuses it while people, open leads or open work are on the team,
+ * and the refusal says how many as the server counted them, whatever the list showed.
  */
-export function ArchiveTeamQuestion({
+export function ArchiveTeamForm({
   team,
-  returnFocusTo,
   onDone,
-  onClose,
-}: DialogProps & { team: TeamRowDto }) {
+  onCancel,
+}: {
+  team: TeamDto;
+  onDone: (team: TeamDto) => void;
+  onCancel: () => void;
+}) {
   const t = useTranslations('teams.archiveDialog');
-  const common = useTranslations('common');
   const { run, pending, failure } = useCommand(archiveTeam);
-  const refusal = useFailureSentence(failure);
   const inTheWay = failure === undefined ? undefined : IN_THE_WAY[failure.error];
   return (
-    <Question
-      open
-      onOpenChange={(open) => {
-        if (!open && !pending) onClose();
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!pending) run({ teamId: team.id }, onDone);
       }}
-      title={t('title', { name: team.name })}
-      detail={
-        team.people === 0
-          ? t('intro')
-          : `${t('intro')} ${t('peopleInTeam', { count: team.people })}`
-      }
-      confirmLabel={t('submit')}
-      keepLabel={t('keep')}
-      serious
-      pending={pending}
-      error={
-        failure?.count === undefined || inTheWay === undefined
-          ? refusal
-          : t(inTheWay, { count: failure.count })
-      }
-      onConfirm={() => {
-        run({ teamId: team.id }, onDone);
-      }}
-      returnFocusTo={returnFocusTo}
-      failed={common('openFailed')}
-    />
+      className="flex flex-col gap-4"
+    >
+      <DialogHeader>
+        <DialogTitle>{t('title', { name: team.name })}</DialogTitle>
+        <DialogDescription>{t('intro')}</DialogDescription>
+      </DialogHeader>
+      {failure?.count === undefined || inTheWay === undefined ? (
+        <FailureMessage failure={failure} />
+      ) : (
+        <p key={failure.attempt} role="alert" className="text-danger text-body">
+          {t(inTheWay, { count: failure.count })}
+        </p>
+      )}
+      <Footer onCancel={onCancel} pending={pending} danger>
+        {t('submit')}
+      </Footer>
+    </form>
   );
 }

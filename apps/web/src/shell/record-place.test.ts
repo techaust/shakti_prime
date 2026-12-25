@@ -23,16 +23,15 @@ function valuePages(dir = bos): string[] {
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
   '/admin/roles/[roleKey]',
-  // A person may work in several companies, and is found in each of theirs being viewed.
-  '/admin/users/[id]',
-  // The company itself, and one of the messages every company sends.
-  '/settings/companies/[id]',
-  '/settings/whatsapp-templates/[message]',
   '/hr/salary-sheets/[month]',
   '/inventory/reports/[report]',
   '/reports/[report]',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Items and kits are the group's: their pages open in every company.
+  ...['/catalogue', '/price-master'].flatMap((base) =>
+    ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
+  ),
 ];
 
 describe('the pages of one record', () => {

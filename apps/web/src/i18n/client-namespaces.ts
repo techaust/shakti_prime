@@ -30,8 +30,6 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
-    // The count of what is not saved, in the header of a form.
-    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -48,8 +46,6 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
-    // What the pages of a setting share: a read that failed, their tabs.
-    'settingsParts',
     'sizing',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
@@ -73,7 +69,7 @@ export const CLIENT_SCOPES = {
     'qualification',
     'sizing',
   ],
-  '/catalogue': ['catalogue', 'common'],
+  '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes; the question before an order is left unsaved.
   '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
@@ -98,7 +94,7 @@ export const CLIENT_SCOPES = {
   '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
-  '/converters': ['common', 'converters', 'users'],
+  '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -131,7 +127,7 @@ export const CLIENT_SCOPES = {
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
-  '/dealer-credit': ['common', 'dealerCredit'],
+  '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
@@ -156,7 +152,7 @@ export const CLIENT_SCOPES = {
     'projects',
     'quotes',
   ],
-  '/price-master': ['catalogue', 'common', 'priceMaster'],
+  '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
   // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
   // J4: the Subsidy tab's words, with the document requirements it names.
@@ -191,8 +187,6 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'finance',
-    // The count of what is not saved, in the header of a form.
-    'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
     'listWait',
@@ -201,8 +195,6 @@ export const CLIENT_SCOPES = {
     'profile',
     'projectSteps',
     'projects',
-    // What the pages of a setting share: a read that failed, their tabs.
-    'settingsParts',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',

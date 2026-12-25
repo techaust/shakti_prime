@@ -22,7 +22,7 @@ export const LEAD_SORT_COLUMNS = ['updated', 'score'] as const;
 export const LeadSortSchema = listSortOf(LEAD_SORT_COLUMNS);
 export type LeadSort = z.infer<typeof LeadSortSchema>;
 
-/** Admin › People: the staff list is small, so any stored column sorts it. */
+/** Admin › Team members: the staff list is small, so any stored column sorts it. */
 export const USER_SORT_COLUMNS = ['name', 'email', 'authenticator', 'lastSignIn'] as const;
 export const UserSortSchema = listSortOf(USER_SORT_COLUMNS);
 export type UserSort = z.infer<typeof UserSortSchema>;

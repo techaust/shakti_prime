@@ -1,7 +1,6 @@
 import { DomainError, type CompanyPaperDetail } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { eq } from 'drizzle-orm';
-import { missingPaperDetails } from './missing-paper-details';
 
 /**
  * The details a company's record lacks of those its papers print: named, never a value, so whoever
@@ -31,5 +30,13 @@ export async function companyPaperGaps(
   if (company === undefined) {
     throw new DomainError('not_found', 'entity not visible in this scope', { entityId });
   }
-  return { legalName: company.legalName, missing: missingPaperDetails(company) };
+  const address = [company.addressLine1, company.addressLine2, company.city, company.pin];
+  return {
+    legalName: company.legalName,
+    missing: [
+      ...(address.every((part) => part === null) ? (['address'] as const) : []),
+      ...(company.gstin === null ? (['gstin'] as const) : []),
+      ...(company.bankDetailsSet ? [] : (['bank'] as const)),
+    ],
+  };
 }

@@ -499,8 +499,6 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
-export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
-export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
@@ -689,8 +687,8 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
+  accountEnding,
   bankCipherContext,
-  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,
@@ -721,7 +719,16 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { loadQuoteBuilder, previewQuote } from './queries/sales/quote-builder';
+export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
+export { listOrderView } from './queries/sales/order-views';
+export { listQuoteLeads } from './queries/sales/quote-leads';
+export { listQuoteView } from './queries/sales/quote-views';
+export {
+  loadQuoteBuilder,
+  loadQuoteForm,
+  previewQuote,
+  searchQuoteItems,
+} from './queries/sales/quote-builder';
 export { quoteReadinessOf } from './queries/sales/quote-readiness';
 export {
   accountSalesOrders,
@@ -741,12 +748,19 @@ export {
   searchOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
-export { loadSalesOrderBuilder, previewSalesOrder } from './queries/sales/order-facts';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,
   listDealerCredit,
 } from './queries/sales/dealer-credit';
+export { listDealerStandings, readDealerStanding } from './queries/sales/dealer-standings';
 export { listPriceTierOptions } from './queries/pricing/price-tiers';
 export { loadQuoteForPrint } from './queries/sales/quote-print';
 export type { QuoteForPrint } from './queries/sales/quote-print';
@@ -777,7 +791,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
+export { listUsers, listUserSessions } from './queries/admin/list-users';
 export {
   countOpenLeads,
   listTeamOptions,
@@ -795,7 +809,10 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
+export { readPriceSheet } from './queries/pricing/price-sheet';
+export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';
 export { toItemDto, toItemWithCostDto } from './queries/catalogue/item-dto';
 export {
   documentPrefix,
@@ -833,7 +850,6 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
-  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,
@@ -1828,6 +1844,5 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
-export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

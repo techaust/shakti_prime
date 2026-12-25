@@ -50,8 +50,8 @@ export const EmailSchema = z
   .string()
   .trim()
   .toLowerCase()
-  .pipe(z.email({ error: 'email_invalid' }))
-  .pipe(z.string().max(254, { error: 'email_invalid' }));
+  .pipe(z.email())
+  .pipe(z.string().max(254));
 
 /** Why a session stopped being valid. Shown to admins on the sessions screen, never to the user. */
 export const SESSION_REVOKE_REASONS = [

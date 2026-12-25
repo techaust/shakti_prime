@@ -8,7 +8,6 @@ import {
 import {
   expect,
   expectNoAxeViolations,
-  hydrated,
   projectName,
   signedInAs,
   snap,
@@ -288,12 +287,13 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     const section = page.locator('#dial-phone');
     const field = section.getByLabel('Your phone number');
     await expect(field).toBeVisible();
-    await hydrated(field);
-    // A number saved by an earlier journey is no change, and nothing is sent for it.
-    if ((await field.inputValue()) === '+91 98000 00192') return;
-    await field.fill('98000 00192');
-    await section.getByRole('button', { name: 'Save numbers' }).click();
-    await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
+    await expect(async () => {
+      await field.fill('98000 00192');
+      await section.getByRole('button', { name: 'Save' }).click();
+      await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({
+        timeout: 5_000,
+      });
+    }).toPass({ timeout: 30_000 });
   }
 
   test('keeps a call with its lead, live and ended, through other tabs and leads, and saves it there', async ({

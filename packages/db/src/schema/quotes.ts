@@ -241,8 +241,6 @@ export const quoteLines = pgTable(
       columns: [t.quoteId, t.entityId],
       foreignColumns: [quotes.id, quotes.entityId],
     }),
-    index('quote_lines_tax_rate_idx').on(t.taxRateId),
-    index('quote_lines_composite_rule_idx').on(t.compositeRuleId),
     check('quote_lines_target_check', sql`(${t.itemId} is null) <> (${t.kitId} is null)`),
     check('quote_lines_position_check', sql`${t.position} >= 1`),
     check('quote_lines_qty_check', sql`${t.qty} > 0`),

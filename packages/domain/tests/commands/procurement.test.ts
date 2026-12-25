@@ -270,41 +270,6 @@ describe('procurement.vendor.create / update / archive', () => {
     expect(sheet.vendor.isActive).toBe(false);
   });
 
-  it('keeps a GSTIN that is left out, an older mistyped one too, and checks one that is given', async () => {
-    const good = gstin();
-    const mistyped = `${good.gstin.slice(0, 14)}${good.gstin.endsWith('A') ? 'B' : 'A'}`;
-    const v = await run<VendorOut>(manager, createVendor, {
-      name: vendorName('older'),
-      gstin: good.gstin,
-    });
-    // As recorded before the last character of a GSTIN was checked.
-    await asMigrator((m) => m`update vendors set gstin = ${mistyped} where id = ${v.id}`);
-    const edited = await run<VendorOut>(manager, updateVendor, {
-      vendorId: v.id,
-      name: `${v.name} renamed`,
-    });
-    expect(edited).toMatchObject({
-      name: `${v.name} renamed`,
-      gstin: mistyped,
-      stateCode: '08',
-      pan: good.pan,
-    });
-    await expect(
-      run(manager, updateVendor, { vendorId: v.id, name: v.name, gstin: mistyped }),
-    ).rejects.toMatchObject({
-      code: 'validation_failed',
-      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
-    });
-    const changed = { vendorId: v.id, name: v.name, gstin: good.gstin };
-    expect(await run(manager, updateVendor, changed)).toMatchObject({ gstin: good.gstin });
-    // Taken away, it takes its state and its PAN with it.
-    expect(await run(manager, updateVendor, { ...changed, gstin: null })).toMatchObject({
-      gstin: null,
-      stateCode: null,
-      pan: null,
-    });
-  });
-
   it('answers vendor_missing for a vendor that does not exist', async () => {
     await expect(run(manager, archiveVendor, { vendorId: newId() })).rejects.toMatchObject({
       code: 'not_found',

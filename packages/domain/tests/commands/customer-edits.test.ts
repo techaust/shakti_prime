@@ -110,14 +110,14 @@ describe('crm.account.update', () => {
       entityId: 1,
       accountId: k.accountId,
       name: 'Ramesh Agro Farm',
-      gstin: '08abcde1234f1z0',
+      gstin: '08abcde1234f1z5',
       type: 'farm',
     });
     const [account] = await asMigrator(
       (m) => m<{ name: string; gstin: string }[]>`
         select name, gstin from accounts where id = ${k.accountId}`,
     );
-    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z0' });
+    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z5' });
     const row = await lastAudit('crm.account.update', k.accountId);
     expect(row?.before_json).toEqual({ name: 'Edit customer', gstin: null });
     expect(Object.keys(row?.after_json ?? {}).sort()).toEqual(['gstin', 'name']);
@@ -133,26 +133,6 @@ describe('crm.account.update', () => {
     await expect(
       run(caller, updateAccount, { entityId: 1, accountId: k.accountId, gstin: '08ABC' }),
     ).rejects.toMatchObject({ code: 'validation_failed' });
-  });
-
-  it('changes the name beside an older mistyped GSTIN, and checks one that is given', async () => {
-    const k = await customerOf(caller);
-    const older = '08ABCDE1243F1Z0';
-    // As recorded before the last character of a GSTIN was checked.
-    await asMigrator((m) => m`update accounts set gstin = ${older} where id = ${k.accountId}`);
-    const change = { entityId: 1, accountId: k.accountId, name: 'Renamed farm' };
-    await run(caller, updateAccount, change);
-    const [account] = await asMigrator(
-      (m) => m<{ name: string; gstin: string }[]>`
-        select name, gstin from accounts where id = ${k.accountId}`,
-    );
-    expect(account).toEqual({ name: 'Renamed farm', gstin: older });
-    await expect(
-      run(caller, updateAccount, { ...change, gstin: '08ABCDE1324F1Z0' }),
-    ).rejects.toMatchObject({
-      code: 'validation_failed',
-      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
-    });
   });
 
   it('is refused without crm.account.write, and to an agent', async () => {

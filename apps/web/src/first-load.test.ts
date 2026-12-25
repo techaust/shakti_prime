@@ -184,11 +184,11 @@ describe('the first load of every signed-in page', () => {
     }
   });
 
-  it("follows the saved theme without its switches, which the person's menu has", () => {
+  it("follows the saved theme without the profile's switches", () => {
     const shell = firstLoad(SHELL);
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
-    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual([]);
+    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
     // The first case to walk every page: a busy machine took more than vitest's 5 seconds over it.
   }, 30_000);
 

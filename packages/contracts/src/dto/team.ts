@@ -9,7 +9,7 @@ export const TeamOptionDto = TeamDto.extend({ hasLead: z.boolean() }).strict();
 export type TeamOptionDto = z.infer<typeof TeamOptionDto>;
 
 /**
- * What the invitation, Change roles and People need to know of teams: every team of the
+ * What the invitation, Change roles and Team members need to know of teams: every team of the
  * request's companies, an archived one too so a past member's team keeps its name; the roles that
  * see only their own work without one; and the callers' roles, for which no target can be set
  * without one. Strict.

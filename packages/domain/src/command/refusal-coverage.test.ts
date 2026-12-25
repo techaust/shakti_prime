@@ -62,10 +62,6 @@ const REVIEWED: Record<string, string> = {
     'Tax rates are shared by every company: the company case is a request for fewer than every company, refused in tax.test.ts ("is refused to Accounts … acting for fewer than every company" and "… acting for one company").',
   'tax.rate.set':
     'Tax rates are shared by every company: the company case is a request for fewer than every company, refused in tax.test.ts ("is refused to Accounts … acting for fewer than every company" and "… acting for one company").',
-  'tax.rate.take_back':
-    'GST rates are shared by every company: the company case is a request for one company, refused with `tax_group_scope` in tax.test.ts, tax.rate.take_back "is refused from fewer than every company, by the command and by the database".',
-  'tax.composite.take_back':
-    'The splits are shared by every company: the company case is a request for one company, refused with `tax_group_scope` in tax.test.ts, tax.composite.take_back "is denied without tax.rates.write and refused from one company".',
   'webhooks.event.claim':
     'A webhook delivery belongs to no company when it is claimed (`webhook_inbox`, platform data): the worker runs with no company, and the denied case refuses every person and agent in webhooks.test.ts.',
   'webhooks.inbox.sweep':

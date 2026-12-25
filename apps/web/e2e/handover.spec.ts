@@ -1,6 +1,5 @@
 import type { Page } from '@playwright/test';
 import {
-  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -8,7 +7,6 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
-import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
 
 // The handover of qualified leads (PRD TEL-02, docs/03-roadmap-appendix/phase1.md §8.2): a tele-caller
@@ -112,28 +110,18 @@ test.describe('a lead a tele-caller qualifies', () => {
     await context.close();
   });
 
-  test('switches her own presence in her menu, its one place', async ({ page }) => {
+  test('switches her own presence on her profile', async ({ page }) => {
     await page.goto('/settings/profile');
-    await expect(
-      page.getByRole('heading', { name: 'Password and devices', level: 1 }),
-    ).toBeVisible();
-    await expect(page.getByText('Taking new leads')).toHaveCount(0);
-    const open = async () => {
-      await (await accountButton(page)).click();
-      const line = page.getByRole('menuitemcheckbox', { name: /^Taking new leads/ });
-      await expect(line).toHaveAttribute('aria-checked', /true|false/);
-      return line;
-    };
-    const present = await open();
-    if (!(await present.isChecked())) await present.click();
+    await expect(page.getByRole('heading', { name: 'Taking new leads', level: 2 })).toBeVisible();
+    const present = page.getByLabel('I am present in Shakti Supreme');
+    await present.check();
+    await expect(page.getByText('You are present in Shakti Supreme.')).toBeVisible();
     await expect(present).toBeChecked();
-    await expectNoAxeViolations(page, { include: '[role="menu"]' });
-    await present.click();
-    await expect(present).not.toBeChecked();
-    await expect(present).not.toHaveAttribute('aria-busy', 'true');
-    await page.waitForLoadState('networkidle');
+    await expectNoAxeViolations(page);
+    await present.uncheck();
+    await expect(page.getByText('You are away in Shakti Supreme.')).toBeVisible();
     await page.reload();
-    await expect(await open()).not.toBeChecked();
+    await expect(page.getByLabel('I am present in Shakti Supreme')).not.toBeChecked();
   });
 });
 
@@ -195,19 +183,20 @@ test.describe('a leaving caller', () => {
   test('has all their leads moved to one person at once', async ({ page }) => {
     test.slow();
     const leaver = `E2E leaver ${projectName()}`;
-    await page.goto(`/admin/users?view=all&q=${encodeURIComponent(leaver)}`);
-    await dataGrid(page, 'People').getByRole('link', { name: leaver, exact: true }).click();
-    await expect(page.getByText(/, with 2 open leads$/)).toBeVisible();
-    await chooseFromMore(page, 'Move all leads');
+    await page.goto('/admin/users');
+    await page.getByRole('button', { name: `Actions for ${leaver}` }).click();
+    await page.getByRole('menuitem', { name: 'Move all leads' }).click();
     const dialog = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await dialog.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Move leads' }).click();
     await expect(page.getByText(`2 leads moved from ${leaver}.`)).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText(/ open leads$/)).toHaveCount(0);
+    // The notice lies over the menu of a row low on the page, so it goes first.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
 
     // Nothing is left with them: a second run finds no lead to move.
-    await chooseFromMore(page, 'Move all leads');
+    await page.getByRole('button', { name: `Actions for ${leaver}` }).click();
+    await page.getByRole('menuitem', { name: 'Move all leads' }).click();
     const again = page.getByRole('dialog', { name: `Move all leads from ${leaver}` });
     await again.getByLabel('Give the leads to').selectOption({ label: 'Kishan Verma' });
     await again.getByRole('button', { name: 'Move leads' }).click();

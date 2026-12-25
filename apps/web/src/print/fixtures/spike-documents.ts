@@ -150,7 +150,7 @@ export function spikeCompany(
     legalName: 'Agro Solar Hub',
     brandName: 'Agro Solar Hub',
     addressLines: ['Plot 14, Sitapura Industrial Area', 'Jaipur, Rajasthan 302022'],
-    gstin: '08AAKFA4821M1Z8',
+    gstin: '08AAKFA4821M1Z3',
     phone: null,
     email: null,
     website: null,

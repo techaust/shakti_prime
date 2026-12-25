@@ -133,7 +133,7 @@ test.describe('a refused press', () => {
     // The words are on their way: no empty box, no key, and the press still counts as running.
     await expect(said).toHaveCount(0);
     release();
-    await expect(said).toHaveText(sentence('phone_invalid'));
+    await expect(said).toHaveText(sentence('validation_failed'));
     await expect(mobile).toBeFocused();
     await expectNoAxeViolations(page);
   });
@@ -149,7 +149,7 @@ test.describe('a refused press', () => {
     await expect(mobile).toBeFocused();
     await page.unroute(FILE, block);
     await save.click();
-    await expect(said).toHaveText(sentence('phone_invalid'));
+    await expect(said).toHaveText(sentence('validation_failed'));
   });
 
   test('says the short sentence when the file is stuck on a slow line', async ({ page }) => {

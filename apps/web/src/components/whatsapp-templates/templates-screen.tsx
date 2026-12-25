@@ -1,130 +1,300 @@
-import type { WhatsAppTemplateSettingsDto } from '@shakti/contracts';
-import { Button, EmptyState } from '@shakti/ui';
-import { PlainTable } from '@shakti/ui/plain-table';
-import { Section } from '@shakti/ui/section';
-import { WaitBand } from '@shakti/ui/wait-band';
+'use client';
+
+import type {
+  WhatsAppMilestoneDto,
+  WhatsAppTemplateDto,
+  WhatsAppTemplateSettingsDto,
+} from '@shakti/contracts';
+import { Button, EmptyState, Field, Select, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
-import type { PageCompany } from '../../screens/company-page';
-import { companyMessages, isHeld } from '../../screens/messaging/message-state';
-import { CompanyTabs } from '../companies/company-tabs';
-import { Page } from '../shell/page';
-import { MessageStateBadge } from './message-state-badge';
-import { RegisterButton } from './register-button';
-import { RegisteredTemplates } from './registered-templates';
+import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
+import { useRef, useState, type SyntheticEvent } from 'react';
+import { setWhatsAppMilestone } from '../../actions/whatsapp-templates';
+import { ScrollTable } from '../home/scroll-table';
+import { WHATSAPP_LIVE_MILESTONE_VALUES } from '../../screens/contract-values';
+import { FailureMessage } from '../screens/failure';
+import { formText } from '../screens/form-data';
+import { useCommand } from '../screens/use-command';
+
+// Loaded when the form is opened: the page is read far more often than a template is registered.
+const RegisterDialog = dynamic(() => import('./register-dialog').then((m) => m.RegisterDialog));
+
+type LiveMilestone = keyof typeof WHATSAPP_LIVE_MILESTONE_VALUES;
+const LIVE_MILESTONES = Object.keys(WHATSAPP_LIVE_MILESTONE_VALUES) as LiveMilestone[];
+
+const STATUS_TONE = {
+  pending: 'warning',
+  approved: 'success',
+  rejected: 'danger',
+  paused: 'warning',
+  disabled: 'neutral',
+} as const;
 
 /**
- * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): one company at a time, the
- * messages its WhatsApp number sends by itself, those that do not reach customers told first, and
- * under them the templates it has registered. A message whose template is not approved is held, not
- * sent (WA-01). A row opens the message.
+ * The company's templates a milestone may send: those the server found fit it (its values, header
+ * and buttons, by `messaging.milestone.set`'s own rule).
+ */
+function fitFor(
+  milestone: LiveMilestone,
+  templates: readonly WhatsAppTemplateDto[],
+  fits: WhatsAppTemplateSettingsDto['fits'],
+) {
+  return templates.filter((t) =>
+    fits.some((fit) => fit.templateId === t.id && fit.milestone === milestone),
+  );
+}
+
+/**
+ * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): each company's
+ * registered templates with their review state and use, and the customer updates its number sends,
+ * each mapped to one of its templates. An update whose template is not approved is held, not
+ * sent (WA-01). Only those who may change templates get the forms, one to register a template and
+ * one per update; others read the map.
  */
 export function TemplatesScreen({
-  company,
   companies,
-  settings,
-  onlyHeld,
+  initial,
+  canChange,
 }: {
-  company: PageCompany;
-  companies: readonly PageCompany[];
-  settings: WhatsAppTemplateSettingsDto;
-  /** Only the messages that do not reach customers. */
-  onlyHeld: boolean;
+  companies: readonly { id: number; name: string }[];
+  initial: WhatsAppTemplateSettingsDto;
+  canChange: boolean;
 }) {
   const t = useTranslations('whatsappTemplates');
   const values = useTranslations('activity.values');
-  const heldOf = (entityId: number) => companyMessages(settings, entityId).filter(isHeld).length;
-  const here = `/settings/whatsapp-templates?company=${String(company.id)}` as const;
-  const messages = companyMessages(settings, company.id);
-  const held = heldOf(company.id);
-  const shown = onlyHeld ? messages.filter(isHeld) : messages;
-  const templates = settings.templates.filter((tpl) => tpl.entityId === company.id);
+  const router = useRouter();
+  const [milestones, setMilestones] = useState(initial.milestones);
+  const [registering, setRegistering] = useState<{ id: number; name: string }>();
+  const registerButtons = useRef(new Map<number, HTMLButtonElement>());
   return (
-    <Page
-      title={t('title')}
-      description={t('intro')}
-      width="detail"
-      primary={<RegisterButton key={company.id} company={company} registered={templates} />}
-      tabs={
-        <CompanyTabs
-          companies={companies}
-          current={company.id}
-          hrefFor={(id) => `/settings/whatsapp-templates?company=${String(id)}`}
-          urgent={(id) => {
-            const count = heldOf(id);
-            return { count, words: t('tabUrgent', { count }) };
+    <div className="flex flex-col gap-8">
+      {companies.map((company) => {
+        const templates = initial.templates.filter((tpl) => tpl.entityId === company.id);
+        return (
+          <section
+            key={company.id}
+            aria-labelledby={`company-${String(company.id)}`}
+            className="flex flex-col gap-4"
+          >
+            <h2 id={`company-${String(company.id)}`} className="text-h3">
+              {company.name}
+            </h2>
+            <h3 className="font-medium">{t('updatesHeading')}</h3>
+            <p className="text-text-muted text-sm">{t('updatesIntro')}</p>
+            <div className="flex flex-col gap-4">
+              {LIVE_MILESTONES.map((milestone) => (
+                <MilestoneRow
+                  key={milestone}
+                  entityId={company.id}
+                  milestone={milestone}
+                  templates={fitFor(milestone, templates, initial.fits)}
+                  current={milestones.find(
+                    (m) => m.entityId === company.id && m.milestone === milestone,
+                  )}
+                  canChange={canChange}
+                  onSaved={(saved) => {
+                    setMilestones((all) => [...all.filter((m) => m.id !== saved.id), saved]);
+                  }}
+                />
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-medium">{t('templatesHeading')}</h3>
+              {canChange ? (
+                <Button
+                  ref={(button) => {
+                    if (button === null) registerButtons.current.delete(company.id);
+                    else registerButtons.current.set(company.id, button);
+                  }}
+                  variant="secondary"
+                  size="sm"
+                  aria-label={t('register.openLabel', { company: company.name })}
+                  onClick={() => {
+                    setRegistering(company);
+                  }}
+                >
+                  {t('register.open')}
+                </Button>
+              ) : null}
+            </div>
+            {templates.length === 0 ? (
+              <EmptyState message={t('noTemplates')} />
+            ) : (
+              <ScrollTable
+                label={t('templatesCaption', { company: company.name })}
+                className="rounded-none border-0 bg-transparent"
+              >
+                <table className="w-full text-sm">
+                  <caption className="sr-only">
+                    {t('templatesCaption', { company: company.name })}
+                  </caption>
+                  <thead>
+                    <tr className="text-text-muted text-left">
+                      <th scope="col" className="py-2 pe-4 font-medium">
+                        {t('columns.label')}
+                      </th>
+                      <th scope="col" className="py-2 pe-4 font-medium">
+                        {t('columns.kind')}
+                      </th>
+                      <th scope="col" className="py-2 pe-4 font-medium">
+                        {t('columns.use')}
+                      </th>
+                      <th scope="col" className="py-2 font-medium">
+                        {t('columns.status')}
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {templates.map((tpl) => (
+                      <tr key={tpl.id} className="border-border border-t">
+                        <td className="py-2 pe-4">
+                          <span className="block">{tpl.label}</span>
+                          <span className="text-text-muted block break-all">{tpl.name}</span>
+                        </td>
+                        <td className="py-2 pe-4">
+                          {values(`whatsappTemplateCategory.${tpl.category}`)}
+                        </td>
+                        <td className="py-2 pe-4">
+                          {tpl.purpose === null
+                            ? t('sentByPeople')
+                            : values(`whatsappTemplatePurpose.${tpl.purpose}`)}
+                        </td>
+                        <td className="py-2">
+                          <StatusBadge tone={STATUS_TONE[tpl.status]}>
+                            {values(`whatsappTemplateStatus.${tpl.status}`)}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+            )}
+          </section>
+        );
+      })}
+      {registering === undefined ? null : (
+        <RegisterDialog
+          company={registering}
+          registered={initial.templates.filter((tpl) => tpl.entityId === registering.id)}
+          returnFocusTo={() => [registerButtons.current.get(registering.id)]}
+          onClose={() => {
+            setRegistering(undefined);
+          }}
+          onSaved={() => {
+            setRegistering(undefined);
+            // The server lists it, with the updates it fits.
+            router.refresh();
           }}
         />
-      }
-    >
-      {onlyHeld ? (
-        <p className="text-text-muted flex flex-wrap items-baseline gap-x-3">
-          {held === 0 ? t('noneHeld', { company: company.name }) : t('onlyHeld')}
-          <Button variant="link" asChild>
-            <Link href={here}>{t('showAll')}</Link>
+      )}
+    </div>
+  );
+}
+
+function MilestoneRow({
+  entityId,
+  milestone,
+  templates,
+  current,
+  canChange,
+  onSaved,
+}: {
+  entityId: number;
+  milestone: LiveMilestone;
+  templates: readonly WhatsAppTemplateDto[];
+  current: WhatsAppMilestoneDto | undefined;
+  canChange: boolean;
+  onSaved: (saved: WhatsAppMilestoneDto) => void;
+}) {
+  const t = useTranslations('whatsappTemplates');
+  const values = useTranslations('activity.values');
+  const { run, pending, failure } = useCommand(setWhatsAppMilestone);
+  const id = `milestone-${String(entityId)}-${milestone}`;
+  const label = values(`whatsappMilestone.${milestone}`);
+  const chosen = templates.find((tpl) => tpl.id === current?.templateId);
+  const [missing, setMissing] = useState(false);
+
+  function submit(e: SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const form = new FormData(e.currentTarget);
+    const templateId = formText(form, 'templateId');
+    if (templateId === '') {
+      setMissing(true);
+      document.getElementById(id)?.focus();
+      return;
+    }
+    run({ entityId, milestone, templateId, isActive: form.get('isActive') === 'on' }, (saved) => {
+      onSaved(saved);
+      toast.success(t('saved', { update: label }));
+    });
+  }
+
+  if (!canChange) {
+    return (
+      <p>
+        <span className="font-medium">{label}: </span>
+        {chosen === undefined
+          ? t('notSet')
+          : current?.isActive === false
+            ? t('offWith', { template: chosen.label })
+            : chosen.label}
+      </p>
+    );
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-2" noValidate>
+      <Field
+        id={id}
+        label={label}
+        helper={templates.length === 0 ? t('noFit') : t(`helper.${milestone}`)}
+        error={missing ? t('noTemplate') : undefined}
+        actions={
+          <Button
+            type="submit"
+            variant="secondary"
+            pending={pending}
+            disabled={templates.length === 0}
+          >
+            {t('save')}
           </Button>
-        </p>
-      ) : held === 0 ? null : (
-        <WaitBand
-          tone="you"
-          title={t('band.title', { count: held })}
-          detail={t('band.detail')}
-          action={
-            <Button variant="secondary" size="sm" asChild>
-              <Link href={`${here}&show=held`}>{t('band.see', { count: held })}</Link>
-            </Button>
-          }
+        }
+      >
+        <Select
+          name="templateId"
+          defaultValue={current?.templateId ?? ''}
+          required
+          onChange={() => {
+            setMissing(false);
+          }}
+        >
+          <option value="" disabled>
+            {t('choose')}
+          </option>
+          {templates.map((tpl) => (
+            <option key={tpl.id} value={tpl.id}>
+              {tpl.status === 'approved'
+                ? tpl.label
+                : t('notApprovedOption', {
+                    template: tpl.label,
+                    status: values(`whatsappTemplateStatus.${tpl.status}`),
+                  })}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          name="isActive"
+          className="accent-accent size-4"
+          defaultChecked={current?.isActive ?? true}
         />
-      )}
-      {shown.length === 0 ? null : (
-        <PlainTable
-          caption={t('messagesCaption', { company: company.name })}
-          rows={shown}
-          rowKey={(row) => row.message}
-          columns={[
-            {
-              id: 'message',
-              header: t('messageColumns.message'),
-              primary: true,
-              cell: ({ message }) => (
-                <>
-                  <Link
-                    href={`/settings/whatsapp-templates/${message}?company=${String(company.id)}`}
-                    className="font-semibold underline-offset-4 hover:underline"
-                  >
-                    {values(`whatsappMilestone.${message}`)}
-                  </Link>
-                  <span className="text-text-muted text-body-dense block font-normal">
-                    {t(`when.${message}`)}
-                  </span>
-                </>
-              ),
-            },
-            {
-              id: 'template',
-              header: t('messageColumns.template'),
-              cell: ({ template }) =>
-                template?.label ?? <span className="text-text-muted">{t('noneChosen')}</span>,
-            },
-            {
-              id: 'state',
-              header: t('messageColumns.state'),
-              phonePlace: 'end',
-              phoneLabel: null,
-              cell: ({ state }) => <MessageStateBadge state={state} />,
-            },
-          ]}
-        />
-      )}
-      {onlyHeld ? null : (
-        <Section title={t('templatesHeading')}>
-          {templates.length === 0 ? (
-            <EmptyState message={t('noTemplates')} />
-          ) : (
-            <RegisteredTemplates company={company.name} templates={templates} />
-          )}
-        </Section>
-      )}
-    </Page>
+        {t('active')}
+      </label>
+      <FailureMessage failure={failure} />
+    </form>
   );
 }

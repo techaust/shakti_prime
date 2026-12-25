@@ -109,31 +109,22 @@ test.describe('as an Executive, Settings › Payment terms', () => {
     await page.goto('/settings/payment-terms');
     await expect(page.getByRole('heading', { level: 1, name: 'Payment terms' })).toBeVisible();
     // RCREF's commercial projects: a company and a kind of order no other journey changes.
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: 'RCREF' });
     await page
-      .getByRole('navigation', { name: 'Companies' })
-      .getByRole('link', { name: 'RCREF' })
-      .click();
-    await expect(page).toHaveURL(/company=4/);
-    const line = page.getByRole('radio', { name: 'Commercial solar projects' });
-    await hydrated(line);
-    await page.getByText('Commercial solar projects', { exact: true }).click();
-    await expect(line).toBeChecked();
-    await expect(page).toHaveURL(/line=commercial_epc/);
+      .getByLabel('Kind of order', { exact: true })
+      .selectOption({ label: 'Commercial solar projects' });
     await expect(rows(page, 'Payments of these terms').getByText('Advance')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'finance-payment-terms', {
-      mask: [page.getByText(/^Version \d+, published/), page.getByText('Earlier versions')],
+      mask: [page.getByRole('region', { name: 'Current terms', exact: true }).locator('p.text-sm')],
     });
 
-    await page.getByRole('link', { name: 'Change terms' }).click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: 'Change payment terms' }),
-    ).toBeVisible();
-    const dialog = page.getByRole('main');
+    await page.getByRole('button', { name: 'Change terms' }).click();
+    const dialog = page.getByRole('dialog');
     // From whatever the current version holds, down to its first payment.
-    await hydrated(dialog.getByLabel('Payment name').first());
-    await expectNoAxeViolations(page);
-    await snap(page, 'finance-payment-terms-form');
+    await expect(dialog.getByLabel('Payment name').first()).toBeVisible();
     const remove = dialog.getByRole('button', { name: /^Remove payment/ });
     // Each payment has a Remove button while there are two or more.
     for (let rows = await remove.count(); rows > 1; rows -= 1) {
@@ -158,8 +149,10 @@ test.describe('as an Executive, Settings › Payment terms', () => {
     await expect(
       rows(page, 'Payments of these terms').first().getByText('After installation'),
     ).toBeVisible();
-    await expect(page.getByText(/^Version \d+, published/).first()).toBeVisible();
-    // Back at the same company and kind of order.
-    await expect(page).toHaveURL(/company=4&line=commercial_epc$/);
+    await expect(
+      page
+        .getByRole('region', { name: 'Current terms', exact: true })
+        .getByText(/^Version \d+, published/),
+    ).toBeVisible();
   });
 });

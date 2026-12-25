@@ -85,7 +85,7 @@ export function ProofDialog({
           <DialogTitle>{t('proofTitle', { name: company.legalName })}</DialogTitle>
           <DialogDescription>{t('proofIntro')}</DialogDescription>
         </DialogHeader>
-        <p className="text-body" role="status" aria-live="polite">
+        <p className="text-sm" role="status" aria-live="polite">
           {status}
         </p>
         <FailureMessage failure={failure} />

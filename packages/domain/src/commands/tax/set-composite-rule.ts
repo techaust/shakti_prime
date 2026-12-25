@@ -1,24 +1,19 @@
 import {
-  CompositeRuleDto,
   CompositeRuleRowSchema,
   DomainError,
   newId,
   SetCompositeRuleInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull, lt } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
-import { istCalendarDate } from '../../numbering/financial-year';
-import { endAfterLastDay, lastDayBefore } from '../../tax/last-day';
-import { planPeriod } from '../../tax/periods';
 import { assertTaxGroupScope } from './group-scope';
-import { lockTaxPeriods, withLastDay } from './tax-rows';
 
 /**
  * `tax.composite.set` (design §6, ADR 0007): the goods and services split of a composite supply
- * for a segment, from its first day to its last or until changed. It takes its place among the
- * segment's other splits as a rate does among its code's (`planPeriod()`, `tax.rate.set`): no day
- * is left without a split and none has two. Any other overlap is refused with
+ * for a segment from a date. The rule that was open-ended ends where the new one starts; when the
+ * new one has an end date, the old rule carries on from that date, open-ended, so no day is left
+ * without a rule (DOM-7). Any other overlap is refused by the exclusion constraint, which answers
  * `composite_rule_overlap`.
  * Rules are shared by every company, so the audit rows belong to no one company, and only a request
  * acting for every company may record one (`tax_group_scope`).
@@ -28,7 +23,7 @@ export const setCompositeRule = defineCommand({
   permission: 'tax.rates.write',
   minScope: 'entity',
   input: SetCompositeRuleInput,
-  output: CompositeRuleDto,
+  output: CompositeRuleRowSchema,
   auditFields: [
     'segment',
     'goodsSharePct',
@@ -36,7 +31,7 @@ export const setCompositeRule = defineCommand({
     'goodsRatePct',
     'servicesRatePct',
     'effectiveFrom',
-    'lastDay',
+    'effectiveTo',
   ],
   constraintReasons: {
     composite_supply_rules_period_excl: 'composite_rule_overlap',
@@ -46,30 +41,36 @@ export const setCompositeRule = defineCommand({
     await assertTaxGroupScope(ctx);
     const cr = schema.compositeSupplyRules;
     const actor = ctx.principal.id;
-    await lockTaxPeriods(ctx, input.segment);
-    const periods = await ctx.tx.select().from(cr).where(eq(cr.segment, input.segment));
-    const plan = planPeriod(
-      periods,
-      { from: input.effectiveFrom, to: endAfterLastDay(input.lastDay) },
-      istCalendarDate(ctx.now),
-    );
-    if (plan === null) {
-      throw new DomainError('validation_failed', 'the period overlaps another split', {
-        reason: 'composite_rule_overlap',
-      });
-    }
-    const { cut } = plan;
-    if (cut !== null) {
+    const [open] = await ctx.tx
+      .select({
+        id: cr.id,
+        goodsSharePct: cr.goodsSharePct,
+        servicesSharePct: cr.servicesSharePct,
+        goodsRatePct: cr.goodsRatePct,
+        servicesRatePct: cr.servicesRatePct,
+      })
+      .from(cr)
+      .where(
+        and(
+          eq(cr.segment, input.segment),
+          isNull(cr.effectiveTo),
+          lt(cr.effectiveFrom, input.effectiveFrom),
+        ),
+      )
+      .limit(1)
+      // a concurrent change of the same segment waits here and then finds nothing open
+      .for('update');
+    if (open) {
       await ctx.tx
         .update(cr)
         .set({ effectiveTo: input.effectiveFrom, updatedBy: actor })
-        .where(eq(cr.id, cut.id));
+        .where(eq(cr.id, open.id));
       ctx.audit({
         aggregateType: 'composite_supply_rule',
-        aggregateId: cut.id,
+        aggregateId: open.id,
         entityId: null,
-        before: { lastDay: lastDayBefore(cut.effectiveTo) },
-        after: { lastDay: lastDayBefore(input.effectiveFrom) },
+        before: { effectiveTo: null },
+        after: { effectiveTo: input.effectiveFrom },
       });
     }
 
@@ -83,28 +84,26 @@ export const setCompositeRule = defineCommand({
         goodsRatePct: input.goodsRatePct,
         servicesRatePct: input.servicesRatePct,
         effectiveFrom: input.effectiveFrom,
-        effectiveTo: plan.effectiveTo,
-        plannedTo: plan.plannedTo,
+        effectiveTo: input.effectiveTo ?? null,
         createdBy: actor,
       })
       .returning();
     if (!row) throw new DomainError('internal', 'composite rule insert returned no row');
 
-    // The rule the new one cut goes on after it ends.
+    // The rule the new one cut carries on after it ends.
     let continuedRuleId: string | null = null;
-    if (cut !== null && plan.goesOnTo !== undefined && plan.effectiveTo !== null) {
+    if (open && row.effectiveTo !== null) {
       const [continued] = await ctx.tx
         .insert(cr)
         .values({
           id: newId(),
           segment: input.segment,
-          goodsSharePct: cut.goodsSharePct,
-          servicesSharePct: cut.servicesSharePct,
-          goodsRatePct: cut.goodsRatePct,
-          servicesRatePct: cut.servicesRatePct,
-          effectiveFrom: plan.effectiveTo,
-          effectiveTo: plan.goesOnTo,
-          plannedTo: cut.plannedTo,
+          goodsSharePct: open.goodsSharePct,
+          servicesSharePct: open.servicesSharePct,
+          goodsRatePct: open.goodsRatePct,
+          servicesRatePct: open.servicesRatePct,
+          effectiveFrom: row.effectiveTo,
+          effectiveTo: null,
           createdBy: actor,
         })
         .returning();
@@ -122,30 +121,28 @@ export const setCompositeRule = defineCommand({
           goodsRatePct: continued.goodsRatePct,
           servicesRatePct: continued.servicesRatePct,
           effectiveFrom: continued.effectiveFrom,
-          lastDay: lastDayBefore(continued.effectiveTo),
-          continuesRuleId: cut.id,
+          effectiveTo: null,
+          continuesRuleId: open.id,
         },
       });
     }
 
-    const dto = withLastDay(
-      CompositeRuleRowSchema.parse({
-        id: row.id,
-        segment: row.segment,
-        goodsSharePct: row.goodsSharePct,
-        servicesSharePct: row.servicesSharePct,
-        goodsRatePct: row.goodsRatePct,
-        servicesRatePct: row.servicesRatePct,
-        effectiveFrom: row.effectiveFrom,
-        effectiveTo: row.effectiveTo,
-      }),
-    );
+    const dto = CompositeRuleRowSchema.parse({
+      id: row.id,
+      segment: row.segment,
+      goodsSharePct: row.goodsSharePct,
+      servicesSharePct: row.servicesSharePct,
+      goodsRatePct: row.goodsRatePct,
+      servicesRatePct: row.servicesRatePct,
+      effectiveFrom: row.effectiveFrom,
+      effectiveTo: row.effectiveTo,
+    });
     ctx.audit({
       aggregateType: 'composite_supply_rule',
       aggregateId: row.id,
       entityId: null,
       before: null,
-      after: { ...dto, closedRuleId: cut?.id ?? null, continuedRuleId },
+      after: { ...dto, closedRuleId: open?.id ?? null, continuedRuleId },
     });
     return dto;
   },

@@ -277,22 +277,6 @@ describe('what changed', () => {
     expect(Object.keys(values.screen).sort()).toEqual([...SavedViewScreenSchema.options].sort());
   });
 
-  it('names the parts of a bank account that changed, and never a figure (D8)', () => {
-    expect(
-      auditChanges(
-        { bankRecorded: true },
-        { bankRecorded: true, bankParts: ['ifsc', 'branch'] },
-      ).map((r) => [r.field, r.before, r.after]),
-    ).toEqual([
-      ['bankRecorded', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: true }],
-      [
-        'bankParts',
-        { kind: 'empty' },
-        { kind: 'codes', group: 'bankPart', values: ['ifsc', 'branch'] },
-      ],
-    ]);
-  });
-
   it('reads lead moves, tax rates and import runs as values, not raw data', () => {
     const lead = auditChanges(
       { state: 'open', stageId: 's1', lockedUntil: null },
@@ -318,15 +302,14 @@ describe('what changed', () => {
       hsn: '8413',
       ratePct: '12.00',
       effectiveFrom: '2026-10-01',
-      lastDay: '2027-03-31',
+      effectiveTo: null,
       closedRateId: 'r0',
     });
     expect(rate.map((r) => [r.field, r.after])).toEqual([
       ['hsn', { kind: 'text', text: '8413' }],
       ['ratePct', { kind: 'percent', value: '12.00' }],
       ['effectiveFrom', { kind: 'date', iso: '2026-10-01' }],
-      // The last day itself, as it was typed: never the first day without the rate.
-      ['lastDay', { kind: 'date', iso: '2027-03-31' }],
+      ['effectiveTo', { kind: 'empty' }],
     ]);
 
     const mapped = auditChanges(

@@ -37,7 +37,7 @@ describe('the company edit form', () => {
     const typed = {
       ...typedFrom(company),
       upiId: '',
-      gstin: '08abcde1234f1z0',
+      gstin: '08abcde1234f1z5',
       addressLine1: 'Plot 14, Industrial Area',
       city: 'Jaipur',
       pin: '302013',
@@ -45,7 +45,7 @@ describe('the company edit form', () => {
     const changes = companyChanges(company, typed);
     expect(changes).toEqual({
       upiId: null,
-      gstin: '08ABCDE1234F1Z0',
+      gstin: '08ABCDE1234F1Z5',
       addressLine1: 'Plot 14, Industrial Area',
       city: 'Jaipur',
       pin: '302013',

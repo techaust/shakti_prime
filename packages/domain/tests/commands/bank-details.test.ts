@@ -1,4 +1,4 @@
-import { AsReadChange, newId, type BankDetails, type Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -8,23 +8,21 @@ import {
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { randomBytes } from 'node:crypto';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
-import { executeCommand, executeQuery } from '../../src/command/execute';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import type { Logger } from '../../src/ports/logger';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import {
-  bankFacts,
   openBankDetails,
   readEntityBankDetails,
   readSealedBankDetails,
 } from '../../src/queries/org/bank-details';
 import { loadCompanyForPrint } from '../../src/queries/org/company-print';
 import { listEntities } from '../../src/queries/org/list-entities';
-import { heldCommand, meets } from '../held-command';
 
 afterAll(closeDb);
 
@@ -47,8 +45,6 @@ beforeAll(async () => {
     (m) => m<{ bank: unknown }[]>`select bank_json as bank from entities where id = ${ENTITY}`,
   );
   saved = row?.bank ?? null;
-  // Another suite's account is sealed under another key, which this one cannot open.
-  await asMigrator((m) => m`update entities set bank_json = null where id = ${ENTITY}`);
 });
 
 afterAll(async () => {
@@ -58,24 +54,14 @@ afterAll(async () => {
   );
 });
 
-/** What a form opened now shows of the account, as the page is given it. */
-const seenNow = async () => {
-  const [row] = await asMigrator(
-    (m) => m<{ bank: unknown }[]>`select bank_json as bank from entities where id = ${ENTITY}`,
-  );
-  return bankFacts(row?.bank == null ? null : await openBankDetails(cipher, ENTITY, row.bank));
-};
-
-const setBank = async (principal: Principal, bankDetails: unknown, entityId = ENTITY) => {
-  const seen = await seenNow();
-  return asPrincipal(principal, (context) =>
+const setBank = (principal: Principal, bankDetails: unknown, entityId = ENTITY) =>
+  asPrincipal(principal, (context) =>
     runCommand(
       updateEntity,
       { context, audit, outbox, fieldCipher: cipher },
-      { entityId, bankDetails, seen },
+      { entityId, bankDetails },
     ),
   );
-};
 
 async function auditRow(requestId: string) {
   const [row] = await asMigrator(
@@ -113,7 +99,6 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
   });
 
   it('is unavailable without a field cipher, and stores nothing', async () => {
-    const seen = await seenNow();
     await expect(
       asPrincipal(executive, (context) =>
         runCommand(
@@ -122,14 +107,13 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
           {
             entityId: ENTITY,
             bankDetails: ACCOUNT,
-            seen,
           },
         ),
       ),
     ).rejects.toMatchObject({ code: 'integration_unavailable' });
   });
 
-  it('stores the account sealed, audits which parts changed and never a figure, and logs none of it (D8)', async () => {
+  it('stores the account sealed, audits its last four digits only and logs none of it', async () => {
     const lines: string[] = [];
     const logger: Logger = {
       log: (level, event, fields) => {
@@ -143,7 +127,7 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
       executive,
       { entityIds: [ENTITY], requestId },
       updateEntity,
-      { entityId: ENTITY, bankDetails: ACCOUNT, seen: bankFacts(null) },
+      { entityId: ENTITY, bankDetails: ACCOUNT },
       { fieldCipher: cipher, logger },
     );
     expect(dto).toMatchObject({ id: ENTITY, bankDetailsSet: true });
@@ -162,22 +146,18 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
     const row = await auditRow(requestId);
     expect(row).toMatchObject({
       outcome: 'ok',
-      before: { bankRecorded: false },
-      after: {
-        bankRecorded: true,
-        bankParts: ['bank_name', 'account_number', 'ifsc', 'branch'],
-      },
-      input: { entityId: ENTITY, bankRecorded: true },
+      before: { bankAccount: null },
+      after: { bankAccount: '****4519' },
+      input: { entityId: ENTITY, bankAccount: '****4519' },
     });
     const recorded = JSON.stringify(row);
     for (const clear of Object.values(ACCOUNT)) expect(recorded).not.toContain(clear);
-    expect(recorded).not.toContain(ACCOUNT.accountNumber.slice(-4));
     for (const line of lines) {
       for (const clear of Object.values(ACCOUNT)) expect(line).not.toContain(clear);
     }
     expect(lines.length).toBeGreaterThan(0);
 
-    // A second account replaces the first: the audit names the parts that differ, nothing more.
+    // A second account replaces the first; the audit shows both endings and nothing more.
     const second = { ...ACCOUNT, accountNumber: '50100213877662', ifsc: 'HDFC0001234' };
     const secondId = newId();
     await asPrincipal(executive, (context) =>
@@ -189,51 +169,18 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
           outbox: emitted,
           fieldCipher: cipher,
         },
-        { entityId: ENTITY, bankDetails: second, seen: bankFacts(ACCOUNT) },
+        { entityId: ENTITY, bankDetails: second },
       ),
     );
     expect(await auditRow(secondId)).toMatchObject({
-      before: { bankRecorded: true },
-      after: { bankRecorded: true, bankParts: ['account_number', 'ifsc'] },
+      before: { bankAccount: '****4519' },
+      after: { bankAccount: '****7662' },
     });
-
-    // The payment redirected: another branch of the bank, under the same last four digits (D8).
-    const redirected = {
-      ...second,
-      accountNumber: '91100213877662',
-      ifsc: 'HDFC0009999',
-      branch: 'Elsewhere road',
-    };
-    const redirectedId = newId();
-    await asPrincipal(executive, (context) =>
-      runCommand(
-        updateEntity,
-        {
-          context: { ...context, requestId: redirectedId },
-          audit,
-          outbox: emitted,
-          fieldCipher: cipher,
-        },
-        { entityId: ENTITY, bankDetails: redirected, seen: bankFacts(second) },
-      ),
-    );
-    const trail = await auditRow(redirectedId);
-    expect(trail).toMatchObject({
-      after: { bankRecorded: true, bankParts: ['account_number', 'ifsc', 'branch'] },
-    });
-    // No figure and no word of either account: not in the trail, not in the event.
-    const told = JSON.stringify([trail, await auditRow(secondId), emitted.records]);
-    for (const account of [ACCOUNT, second, redirected]) {
-      for (const clear of [...Object.values(account), account.accountNumber.slice(-4)]) {
-        expect(told).not.toContain(clear);
-      }
-    }
     expect(emitted.records).toEqual([
       expect.objectContaining({
         type: 'org.entity.updated',
         payload: { fields: ['bankDetails'], v: 1 },
       }),
-      expect.objectContaining({ payload: { fields: ['bankDetails'], v: 1 } }),
     ]);
 
     // Cleared with null: nothing is printed for payment any more.
@@ -246,139 +193,6 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
   });
 });
 
-describe('two people on one bank account (H2, AGENTS.md §5)', () => {
-  const NEWER = { ...ACCOUNT, accountNumber: '50100213877662', ifsc: 'HDFC0001234' };
-  let asha: Principal;
-  let ravi: Principal;
-
-  beforeAll(async () => {
-    asha = await createTestPrincipal('executive', [ENTITY]);
-    ravi = await createTestPrincipal('executive', [ENTITY]);
-  });
-  beforeEach(async () => {
-    await setBank(executive, ACCOUNT);
-  });
-
-  const open = (principal: Principal) =>
-    executeQuery(principal, { entityIds: [ENTITY] }, (ctx) =>
-      readEntityBankDetails(ctx, cipher, ENTITY),
-    );
-  const press = (
-    principal: Principal,
-    bankDetails: BankDetails | null,
-    seen: unknown,
-    requestId = newId(),
-  ) =>
-    executeCommand(
-      principal,
-      { entityIds: [ENTITY], requestId },
-      updateEntity,
-      { entityId: ENTITY, bankDetails, seen },
-      { fieldCipher: cipher },
-    );
-  const refusalOf = async (pressed: Promise<unknown>) => {
-    const error = (await pressed.then(
-      () => undefined,
-      (e: unknown) => e,
-    )) as { code: string; details: { reason: string; asRead: unknown } } | undefined;
-    expect(error).toMatchObject({ code: 'conflict', details: { reason: 'changed_since_read' } });
-    return AsReadChange.parse(error?.details.asRead);
-  };
-  const stored = async () => (await open(executive)).bankDetails;
-
-  it('refuses the older form, says which parts changed and who did it, and shows no digit', async () => {
-    const shown = await open(asha);
-    await press(ravi, NEWER, (await open(ravi)).seen);
-    const requestId = newId();
-    const corrected = { ...ACCOUNT, branch: 'Sitapura Industrial Area' };
-    const asRead = await refusalOf(press(asha, corrected, shown.seen, requestId));
-    expect(asRead.changed).toEqual(['accountNumber', 'ifsc']);
-    expect(asRead.by).toEqual({ kind: 'person', name: expect.any(String) as unknown });
-    expect(asRead.at).not.toBeNull();
-    // The older number is not back.
-    expect(await stored()).toEqual(NEWER);
-    // No part of either account, whole or its last four digits: not in the answer, not in the trail.
-    const [row] = await asMigrator(
-      (m) => m`select * from audit_logs where request_id = ${requestId}`,
-    );
-    expect(row).toMatchObject({ outcome: 'failed' });
-    const said = JSON.stringify([asRead, row]);
-    for (const account of [ACCOUNT, NEWER, corrected]) {
-      for (const clear of [...Object.values(account), account.accountNumber.slice(-6)]) {
-        expect(said).not.toContain(clear);
-      }
-    }
-    // Opened again, the correction is saved on the newer account.
-    const again = await open(asha);
-    await press(asha, { ...NEWER, branch: corrected.branch }, again.seen);
-    expect(await stored()).toEqual({ ...NEWER, branch: corrected.branch });
-  });
-
-  it('names who changed the bank account, not who changed something else of the company since', async () => {
-    const shown = await open(asha);
-    await press(ravi, NEWER, (await open(ravi)).seen);
-    await executeCommand(executive, { entityIds: [ENTITY] }, updateEntity, {
-      entityId: ENTITY,
-      addressLine2: 'Second floor',
-    });
-    const [name] = await asMigrator(
-      (m) =>
-        m<{ name: string }[]>`select display_name as name from principals where id = ${ravi.id}`,
-    );
-    const asRead = await refusalOf(press(asha, ACCOUNT, shown.seen));
-    expect(asRead.by).toEqual({ kind: 'person', name: name?.name });
-  });
-
-  it('lets a form through whose account is as it was read, whatever else of the company changed', async () => {
-    const shown = await open(asha);
-    await executeCommand(ravi, { entityIds: [ENTITY] }, updateEntity, {
-      entityId: ENTITY,
-      addressLine2: 'Third floor',
-    });
-    // Saved once more with the same parts: sealed anew, and still the same account.
-    await press(ravi, ACCOUNT, (await open(ravi)).seen);
-    await press(asha, NEWER, shown.seen);
-    expect(await stored()).toEqual(NEWER);
-  });
-
-  it('refuses a first account over one that somebody gave meanwhile, and a newer one taken away', async () => {
-    await press(executive, null, (await open(executive)).seen);
-    const none = await open(asha);
-    expect(none).toEqual({ entityId: ENTITY, bankDetails: null, seen: bankFacts(null) });
-    await press(ravi, NEWER, none.seen);
-    const all = ['bankName', 'accountNumber', 'ifsc', 'branch'];
-    expect((await refusalOf(press(asha, ACCOUNT, none.seen))).changed).toEqual(all);
-    expect((await refusalOf(press(asha, null, none.seen))).changed).toEqual(all);
-    expect(await stored()).toEqual(NEWER);
-  });
-
-  it('waits for a change that is still open, and is then refused by it', async () => {
-    const shown = await open(asha);
-    const held = await heldCommand(
-      ravi,
-      updateEntity,
-      { entityId: ENTITY, bankDetails: NEWER, seen: shown.seen },
-      { entityIds: [ENTITY] },
-      { fieldCipher: cipher },
-    );
-    const met = await meets(held, () => press(asha, { ...ACCOUNT, branch: 'Bassi' }, shown.seen));
-    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
-    expect(await stored()).toEqual(NEWER);
-  });
-
-  it('asks for what the form showed, and for a page of today', async () => {
-    await expect(press(asha, NEWER, undefined)).rejects.toMatchObject({
-      code: 'conflict',
-      details: { reason: 'conflict' },
-    });
-    await expect(press(asha, NEWER, { accountNumber: 'x' })).rejects.toMatchObject({
-      code: 'conflict',
-      details: { reason: 'conflict' },
-    });
-    expect(await stored()).toEqual(ACCOUNT);
-  });
-});
-
 describe('reading a bank account back (docs/07-security.md §5)', () => {
   beforeAll(async () => {
     await setBank(executive, ACCOUNT);
@@ -387,15 +201,10 @@ describe('reading a bank account back (docs/07-security.md §5)', () => {
   it('opens it in clear for an Executive and the worker principal only', async () => {
     const read = (principal: Principal) =>
       asPrincipal(principal, (ctx) => readEntityBankDetails(ctx, cipher, ENTITY));
-    expect(await read(executive)).toEqual({
-      entityId: ENTITY,
-      bankDetails: ACCOUNT,
-      seen: bankFacts(ACCOUNT),
-    });
+    expect(await read(executive)).toEqual({ entityId: ENTITY, bankDetails: ACCOUNT });
     expect(await read(principalFor('system:workers', [ENTITY]))).toEqual({
       entityId: ENTITY,
       bankDetails: ACCOUNT,
-      seen: bankFacts(ACCOUNT),
     });
     for (const role of [
       'general_manager',

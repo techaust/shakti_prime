@@ -122,9 +122,14 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'messaging.message.record_send': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.media.attach': { sha256: HEX },
   'catalogue.item.create': { sku: AADHAAR, barcode: AADHAAR },
-  'catalogue.item.update': { sku: AADHAAR, barcode: AADHAAR },
+  'catalogue.item.update': {
+    sku: AADHAAR,
+    barcode: AADHAAR,
+    'seen.sku': AADHAAR,
+    'seen.barcode': AADHAAR,
+  },
   'catalogue.kit.create': { sku: AADHAAR },
-  'catalogue.kit.update': { sku: AADHAAR },
+  'catalogue.kit.update': { sku: AADHAAR, 'seen.sku': AADHAAR, 'seen.components.sku': AADHAAR },
   'files.upload.begin': { sha256: HEX },
   'files.upload.complete': { 'stored.sha256': HEX },
   'files.file.mark_ready': { 'stored.sha256': HEX },
@@ -210,10 +215,10 @@ const MASKED_ON_PURPOSE: readonly { command: string; path: string }[] = [
  * as the input schema parses it, comes through the masker unchanged.
  */
 const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[] = [
-  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
+  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
   { command: 'org.entity.update', path: 'bankDetails.ifsc', value: 'SBIN0001234' },
   { command: 'org.entity.update', path: 'pin', value: '302001' },
-  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
+  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
   { command: 'tax.rate.set', path: 'hsn', value: '85414300' },
   { command: 'pricing.price.set', path: 'price', value: `${AADHAAR}.00` },
   { command: 'sales.dealer_terms.set', path: 'creditLimit', value: `${AADHAAR}.00` },

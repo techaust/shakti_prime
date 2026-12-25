@@ -20,28 +20,6 @@ export const COMPANY_FIELDS = [
 
 export type CompanyField = (typeof COMPANY_FIELDS)[number];
 
-/**
- * Where the form of a company's details opens, from its address: at its first box, or at the one
- * that is missing. Anything else in the address opens no form.
- */
-const DETAILS_START = {
-  details: 'brandName',
-  address: 'addressLine1',
-  gstin: 'gstin',
-} as const satisfies Record<string, CompanyField>;
-
-export type DetailsStart = keyof typeof DETAILS_START;
-
-export function detailsToChange(value: unknown): DetailsStart | undefined {
-  return typeof value === 'string' && Object.hasOwn(DETAILS_START, value)
-    ? (value as DetailsStart)
-    : undefined;
-}
-
-export function firstBoxOf(start: DetailsStart): CompanyField {
-  return DETAILS_START[start];
-}
-
 /** Fields a company must always have; every other one is cleared by leaving it empty. */
 const REQUIRED: ReadonlySet<CompanyField> = new Set(['brandName', 'stateCode']);
 

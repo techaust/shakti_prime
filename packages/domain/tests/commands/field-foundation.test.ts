@@ -1,4 +1,3 @@
-import { newId } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -202,24 +201,6 @@ describe('field.device.revoke', () => {
       expect.objectContaining({ id, name: 'Galaxy M14', revokedReason: 'revoked' }),
     ]);
     expect(Object.keys(listed[0] ?? {})).not.toContain('refreshTokenHash');
-  });
-
-  it('lists the phones of nobody who works only in another company (D5)', async () => {
-    const elsewhere = await createTestUser([{ entityId: 1, roleKey: 'field_engineer' }]);
-    const id = await createTestMobileDevice(elsewhere.id);
-    const missing = { code: 'not_found', details: { reason: 'user_missing' } };
-    for (const role of ['executive', 'general_manager'] as const) {
-      const reader = await createTestPrincipal(role, [2]);
-      const phones = (userId: string) =>
-        asPrincipal(reader, (ctx) => listMobileDevices(ctx, { userId }));
-      await expect(phones(elsewhere.id), role).rejects.toMatchObject(missing);
-      await expect(phones(newId()), role).rejects.toMatchObject(missing);
-    }
-    const ofTheirs = await createTestPrincipal('executive', [1]);
-    const listed = await asPrincipal(ofTheirs, (ctx) =>
-      listMobileDevices(ctx, { userId: elsewhere.id }),
-    );
-    expect(listed.map((d) => d.id)).toEqual([id]);
   });
 
   it('lists phones only for a holder of field.device.revoke', async () => {

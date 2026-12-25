@@ -21,7 +21,7 @@ import { parseQueryInput } from '../parse-input';
 
 type AdminContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-/** Every team screen reads other people's roles, as People does. */
+/** Every team screen reads other people's roles, as Team members does. */
 function checkAdministrator(ctx: AdminContext): void {
   checkPermission(ctx.principal, 'admin.users.write', 'all');
 }
@@ -133,59 +133,6 @@ const leftOnItsTeam = and(
        and uer.team_id = ${schema.opportunities.teamId})`,
 );
 
-/** Someone at work whose role wants a team in this company, and who has none there. */
-interface WithoutTeam {
-  userId: string;
-  displayName: string;
-  entityId: number;
-  roleKey: StaffRoleKey;
-  gap: TeamGap;
-}
-
-/** The query `peopleWithoutTeam` runs, unexecuted, so the plan can be read. */
-export function withoutTeamQuery(
-  ctx: AdminContext,
-  roleKeys: readonly StaffRoleKey[],
-  userIds?: readonly string[],
-) {
-  const uer = schema.userEntityRoles;
-  const u = schema.users;
-  const r = schema.roles;
-  return ctx.tx
-    .select({ userId: u.id, displayName: u.name, entityId: uer.entityId, roleKey: r.key })
-    .from(uer)
-    .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
-    .innerJoin(r, eq(r.id, uer.roleId))
-    .where(
-      and(
-        isNull(uer.teamId),
-        inArray(uer.entityId, [...ctx.entityIds]),
-        inArray(r.key, [...roleKeys]),
-        userIds === undefined ? undefined : inArray(u.id, [...userIds]),
-      ),
-    )
-    .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
-}
-
-/**
- * Who works without the team their role wants, a row for each company of the request, by company
- * and name: the one answer for Admin › Teams and for what a person needs in Admin › People.
- * Somebody suspended or gone needs none. `userIds` narrows it to these people.
- */
-export async function peopleWithoutTeam(
-  ctx: AdminContext,
-  userIds?: readonly string[],
-): Promise<WithoutTeam[]> {
-  const gaps = await gapsByRole(ctx);
-  if (gaps.size === 0 || userIds?.length === 0) return [];
-  const rows = await withoutTeamQuery(ctx, [...gaps.keys()], userIds);
-  return rows.flatMap((row) => {
-    const roleKey = StaffRoleKeySchema.parse(row.roleKey);
-    const gap = gaps.get(roleKey);
-    return gap === undefined ? [] : [{ ...row, roleKey, gap }];
-  });
-}
-
 /**
  * Admin › Teams (`admin.users.write` at group scope): the teams of the request's companies in one
  * query, each with who leads it and how many are in it; the open leads left on a team by people who
@@ -229,7 +176,32 @@ export async function teamsScreen(ctx: AdminContext): Promise<TeamsScreenDto> {
     : null;
   const left = leftRows && new Map(leftRows.map((row) => [row.teamId, row.openLeads]));
 
-  const withGap = await peopleWithoutTeam(ctx);
+  const gaps = await gapsByRole(ctx);
+  const without =
+    gaps.size === 0
+      ? []
+      : await ctx.tx
+          .select({
+            userId: u.id,
+            displayName: u.name,
+            entityId: uer.entityId,
+            roleKey: r.key,
+          })
+          .from(uer)
+          .innerJoin(u, and(eq(u.id, uer.userId), inArray(u.status, ['invited', 'active'])))
+          .innerJoin(r, eq(r.id, uer.roleId))
+          .where(
+            and(
+              isNull(uer.teamId),
+              inArray(uer.entityId, entities),
+              inArray(r.key, [...gaps.keys()]),
+            ),
+          )
+          .orderBy(asc(uer.entityId), asc(u.name), asc(u.id));
+  const withGap = without.map((row) => ({
+    ...row,
+    gap: gaps.get(StaffRoleKeySchema.parse(row.roleKey)),
+  }));
   return TeamsScreenDto.parse({
     teams: teams.map((row) => ({
       ...row,

@@ -70,7 +70,7 @@ Each waits for the owner's go-ahead for a run against preview (`--base-url` with
 The Phase 4 exit gate's final-phase item ([exit-gate-actions §9](../13-client-packs/exit-gate-actions.md#9-phase-4-final-phase-checklist), row G4; the owner's action 30): 2–3 engineers and their Project Manager on live jobs for two weeks, with the app built and installed as row F1–F5 says. **State: not run; it runs in the final phase.**
 
 Each day the Project Manager records, from screens and alerts that exist:
-- each pilot phone signed in, and when it last synced (Admin › People › the person › **Phones with the field app**);
+- each pilot phone signed in, and when it last synced (Admin › Team members › **Phones**);
 - whether `field.sync_failing` or `field.uploads_pending` was raised, and for which phone;
 - the changes in **Changes to check** on each phone, by reason, read from the phone;
 - the longest time a phone worked offline;

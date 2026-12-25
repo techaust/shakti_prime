@@ -22,7 +22,7 @@ import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
 /**
- * Password and devices, "Where you are signed in" (SR1-L1, ASVS 3.3.4): the caller's own website
+ * Settings › Profile, "Where you are signed in" (SR1-L1, ASVS 3.3.4): the caller's own website
  * sessions and phones, and signing one of them out after typing the current password. Each answers
  * an `ActionResult` instead of throwing, because Next.js masks thrown errors in production.
  */

@@ -33,11 +33,7 @@ const EntityRolesInput = z
 export const InviteUserInput = z
   .object({
     email: EmailSchema,
-    displayName: z
-      .string()
-      .trim()
-      .min(2, { error: 'person_name_invalid' })
-      .max(120, { error: 'person_name_invalid' }),
+    displayName: z.string().trim().min(2).max(120),
     phone: E164Schema.optional(),
     entityRoles: EntityRolesInput,
   })

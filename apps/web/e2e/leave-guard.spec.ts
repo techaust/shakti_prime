@@ -38,28 +38,21 @@ async function goToSetting(page: Page, name: string) {
     await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   }
-  const setting = onPhone()
-    ? main.getByRole('link', { name: `${name} ` })
-    : main.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name, exact: true });
+  const setting = main.getByRole('link', onPhone() ? { name: `${name} ` } : { name, exact: true });
   await (await hydrated(setting)).click();
 }
 
-/** The page a person came to Roles from: People, or on a phone all the settings. */
+/** The page a person came to Roles from: Team members, or on a phone all the settings. */
 function beforeRoles(page: Page) {
-  const name = onPhone() ? 'Settings' : 'People';
+  const name = onPhone() ? 'Settings' : 'Team members';
   return page.getByRole('heading', { name, level: 1 });
 }
 
-/** The way back over a role's name; on a wide screen the list of the settings has a Roles too. */
-function backToRoles(page: Page) {
-  return page.locator('[data-form-page]').getByRole('link', { name: 'Roles', exact: true });
-}
-
-/** Opens a role from the Roles page, reached from People, all inside the app. */
+/** Opens a role from the Roles page, reached from Team members, all inside the app. */
 async function openRole(page: Page) {
   await page.goto('/admin/users');
   await goToSetting(page, 'Roles');
-  await page.getByRole('link', { name: 'Store Manager', exact: true }).click();
+  await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
   return hydrated(page.getByLabel('See leads'));
 }
 
@@ -199,12 +192,12 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     const chosen = await change(page);
-    await backToRoles(page).click();
+    await page.getByRole('link', { name: 'All roles' }).click();
     await expect(question(page)).toBeVisible();
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
     await expect(leads).toHaveValue(chosen);
     await context.setOffline(false);
-    await backToRoles(page).click();
+    await page.getByRole('link', { name: 'All roles' }).click();
     await question(page).getByRole('button', { name: 'Leave' }).click();
     await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   });
@@ -213,7 +206,9 @@ test.describe("leaving a role's changes, for the Executive", () => {
     page,
   }) => {
     await page.goto('/admin/roles');
-    const role = await hydrated(page.getByRole('link', { name: 'Store Manager', exact: true }));
+    const role = await hydrated(
+      page.getByRole('link', { name: 'Change permissions of Store Manager' }),
+    );
     await page.waitForLoadState('networkidle');
     let lost = true;
     let stopped = 0;
@@ -231,14 +226,14 @@ test.describe("leaving a role's changes, for the Executive", () => {
     const chosen = await change(page);
     // The browser code of Next.js tries each piece twice before it gives up.
     await expect.poll(() => stopped).toBe(2);
-    await backToRoles(page).click();
+    await page.getByRole('link', { name: 'All roles' }).click();
     // The press asked for it again, and both tries were stopped again.
     await expect.poll(() => stopped).toBe(4);
     await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
     expect(new URL(page.url()).pathname).toBe(ROLE);
     lost = false;
-    await backToRoles(page).click();
+    await page.getByRole('link', { name: 'All roles' }).click();
     await expect(question(page)).toBeVisible();
     await expect(leads).toHaveValue(chosen);
   });
