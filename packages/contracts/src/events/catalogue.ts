@@ -379,6 +379,22 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ employeeId: IdSchema }).strict(),
   },
+  // The Executives are told while the person can still sign in (`left_can_sign_in`): at once when
+  // the last day has come, by the notification scan on the day when it is still ahead.
+  'hr.employee.left': {
+    meaning:
+      'HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in.',
+    emittedBy: ['hr.employee.deactivate'],
+    subscribed: true,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
+  'hr.employee.reinstated': {
+    meaning:
+      'HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed.',
+    emittedBy: ['hr.employee.leaving.cancel', 'hr.employee.reinstate'],
+    subscribed: false,
+    payload: z.object({ employeeId: IdSchema }).strict(),
+  },
   // The schedule holds the leave only of people who go on visits.
   'projects.visit_people.changed': {
     meaning:
@@ -633,8 +649,9 @@ const eventCatalogue = {
     payload: z.object({ roleId: IdSchema }).strict(),
   },
   'admin.user.suspended': {
-    meaning: 'A person was suspended and signed out everywhere.',
-    emittedBy: ['admin.user.suspend'],
+    meaning:
+      'The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere.',
+    emittedBy: ['admin.user.suspend', 'hr.sign_in.close_left'],
     subscribed: false,
     payload: z.object({ revokedSessions: z.number().int().min(0) }).strict(),
   },
@@ -645,7 +662,7 @@ const eventCatalogue = {
     payload: z.object({ revokedSessions: z.number().int().min(0) }).strict(),
   },
   'admin.user.reactivated': {
-    meaning: 'A suspended person may sign in again.',
+    meaning: 'A closed sign-in was opened again: the person may sign in, or use their invitation.',
     emittedBy: ['admin.user.reactivate'],
     subscribed: false,
     payload: z.object({}).strict(),
@@ -1394,7 +1411,7 @@ const eventCatalogue = {
   'projects.project.milestone_completed': {
     meaning:
       "A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step.",
-    emittedBy: ['projects.milestone.complete'],
+    emittedBy: ['projects.milestone.complete', 'projects.qc.signoff'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },

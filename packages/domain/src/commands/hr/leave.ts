@@ -19,6 +19,7 @@ import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertManagesEmployee } from '../../hr/approver-scope';
+import { isOnStaff } from '../../hr/on-staff';
 import { isCalendarDate, spanDays } from '../../hr/leave-days';
 import { mayTakeBackLeave } from '../../hr/leave-rights';
 import { planLeaveWithdrawal, workingDaysOf } from '../../hr/leave-withdrawal';
@@ -95,7 +96,7 @@ export const requestLeave = defineCommand({
         reason: 'leave_for_someone_else',
       });
     }
-    if (!employee.active) {
+    if (!isOnStaff(employee.leftOn, ctx.now)) {
       throw new DomainError('conflict', `employee ${employee.id} has left`, {
         reason: 'employee_inactive',
       });

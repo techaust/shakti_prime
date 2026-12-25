@@ -133,10 +133,13 @@ export const PriceChangeDto = z
   .object({
     id: IdSchema,
     priceListId: IdSchema,
+    tierCode: z.string(),
     tierName: z.string(),
     /** Null for a list shared by every company. */
     entityId: EntityIdSchema.nullable(),
     version: z.number().int(),
+    /** The day quotes may use it from: that of the change, or the list's first when it is later. */
+    countsFrom: z.iso.date(),
     oldPrice: MoneySchema.nullable(),
     newPrice: MoneySchema,
     reason: z.string().nullable(),

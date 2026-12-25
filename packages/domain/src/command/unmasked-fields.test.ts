@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { z } from 'zod';
+import { z } from 'zod';
 import { uploadKey } from '../files/limits';
 import { maskInputIdentity, maskTypedIdentity } from '../privacy/input-masking';
 import { commands } from './registry';
@@ -10,6 +10,8 @@ const AADHAAR = '234567890124';
 const MOBILE_91 = '919876543216';
 /** A SHA-256 in hexadecimal with a valid Aadhaar number among its digits. */
 const HEX = `ab${AADHAAR}${'c'.repeat(50)}`;
+/** A digest of 32 hexadecimal characters, as Postgres's `md5()` writes one, with one among them. */
+const HEX_32 = `ab${AADHAAR}${'c'.repeat(18)}`;
 /** A Tally connector's key (43 base64url characters) with a valid Aadhaar number among them. */
 const TALLY_KEY = `ab${AADHAAR}${'c'.repeat(29)}`;
 
@@ -122,9 +124,14 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'messaging.message.record_send': { providerMessageId: `wamid.${AADHAAR}` },
   'messaging.media.attach': { sha256: HEX },
   'catalogue.item.create': { sku: AADHAAR, barcode: AADHAAR },
-  'catalogue.item.update': { sku: AADHAAR, barcode: AADHAAR },
+  'catalogue.item.update': {
+    sku: AADHAAR,
+    barcode: AADHAAR,
+    'seen.sku': AADHAAR,
+    'seen.barcode': AADHAAR,
+  },
   'catalogue.kit.create': { sku: AADHAAR },
-  'catalogue.kit.update': { sku: AADHAAR },
+  'catalogue.kit.update': { sku: AADHAAR, 'seen.sku': AADHAAR, 'seen.components.sku': AADHAAR },
   'files.upload.begin': { sha256: HEX },
   'files.upload.complete': { 'stored.sha256': HEX },
   'files.file.mark_ready': { 'stored.sha256': HEX },
@@ -137,6 +144,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'hr.salary_sheet.file.record': { sha256: HEX },
   // DP1: a person's export, its stored archive's SHA-256.
   'privacy.export.record': { sha256: HEX },
+  // fu-erase-own: the digest of what the last question before an erasure showed.
+  'privacy.request.erase': { 'seen.version': HEX_32 },
   // The provider's id of a call and a copied recording's SHA-256.
   'calls.provider_call.record': { callSid: HEX },
   'calls.inbound_call.record': { callSid: HEX },
@@ -173,7 +182,13 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.loan.sanction': { reference: AADHAAR },
   'crm.loan.disburse': { reference: AADHAAR },
   // J4: the portal's application number and the electricity consumer number are long numbers.
-  'projects.subsidy.application.update': { portalApplicationNo: AADHAAR, consumerNo: AADHAAR },
+  // Both as they are typed and as the form was opened on them, which are held to be the same.
+  'projects.subsidy.application.update': {
+    portalApplicationNo: AADHAAR,
+    consumerNo: AADHAAR,
+    'shown.portalApplicationNo': AADHAAR,
+    'shown.consumerNo': AADHAAR,
+  },
   // D2: an e-way bill number is twelve digits by law, and the invoice or challan it names may be
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
@@ -239,6 +254,90 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
   { command: 'crm.lead.anonymise', path: 'after.at', value: '2026-11-09T10:15:30.123456Z' },
   { command: 'sales.target.set', path: 'startsOn', value: '2026-11-01' },
 ];
+
+/**
+ * What a machine writes to say "this is still what it was": a digest in hexadecimal at each usual
+ * length, and in base64url as `markOf()` writes one. About one in a thousand holds twelve digits
+ * the masker takes for an Aadhaar number, and a masked one never matches again.
+ */
+const MACHINE_WORDS = [
+  HEX_32,
+  `ab${AADHAAR}${'c'.repeat(26)}`,
+  HEX,
+  TALLY_KEY,
+  `${TALLY_KEY.slice(0, 42)}=`,
+];
+
+/** Codes a person or the code names things by (a step, a template, a bucket): no digest is one. */
+const CODES = ['first_call', 'first-call'];
+
+/** The words of a field's name that say it holds one (`expectedVersion`, `wordingSha256`). */
+const MACHINE_NAME =
+  /^(?:version|fingerprint|digest|checksum|hash|etag|signature|sha\d*|md5|mark)s?$/;
+const namesMachineWord = (field: string) =>
+  field
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .toLowerCase()
+    .split(/[ _]/)
+    .some((word) => MACHINE_NAME.test(word));
+
+/**
+ * Fields a name or a schema makes look like one, and why each is safe masked. A new line here is a
+ * claim to check: the field never holds a digest, a mark or a version made by a machine.
+ */
+const NO_MACHINE_WORD: Record<string, string> = {
+  'crm.consent.record textVersion': 'the name of a consent text, as `v1`, that the code sets',
+  'crm.enquiry.route consent.textVersion': 'the same',
+  'crm.enquiry.take consent.textVersion': 'the same',
+  'crm.lead.create consent.textVersion': 'the same',
+  'crm.lead.ingest consent.textVersion': 'the same',
+  'tally.heartbeat.record heartbeat.tallyVersion': 'the release Tally says it is, only shown',
+};
+
+/** Every field of an input, through unions, records and tuples too, each at its own path. */
+function everyField(schema: z.ZodType, at = ''): { path: string; schema: z.ZodType }[] {
+  const def = (schema as unknown as ZodNode)._zod.def;
+  const inner = (name: string) => def[name] as z.ZodType;
+  switch (def.type) {
+    case 'optional':
+    case 'nullable':
+    case 'default':
+    case 'prefault':
+    case 'readonly':
+    case 'catch':
+    case 'nonoptional':
+      return everyField(inner('innerType'), at);
+    case 'array':
+      return everyField(inner('element'), at);
+    case 'record':
+      return everyField(inner('valueType'), at);
+    case 'lazy':
+      return everyField((def.getter as () => z.ZodType)(), at);
+    case 'tuple':
+      return (def.items as z.ZodType[]).flatMap((item) => everyField(item, at));
+    case 'union':
+      return (def.options as z.ZodType[]).flatMap((option) => everyField(option, at));
+    case 'intersection':
+      return [...everyField(inner('left'), at), ...everyField(inner('right'), at)];
+    case 'object':
+      return Object.entries(def.shape as Record<string, z.ZodType>).flatMap(([key, field]) =>
+        everyField(field, at === '' ? key : `${at}.${key}`),
+      );
+    default:
+      return [{ path: at, schema }];
+  }
+}
+
+const holds = (field: z.ZodType, value: string) => field.safeParse(value).success;
+
+/** Whether a field takes one, and is one by its name or takes neither typed text nor a code. */
+function takesMachineWord({ path, schema: field }: { path: string; schema: z.ZodType }): boolean {
+  if (!MACHINE_WORDS.some((word) => holds(field, word))) return false;
+  return (
+    namesMachineWord(path.split('.').at(-1) ?? '') ||
+    ![FREE_TEXT, ...CODES].some((text) => holds(field, text))
+  );
+}
 
 /**
  * What this test reads of a command. The registry is read once, through this one narrow view: a
@@ -352,6 +451,33 @@ describe('the fields the Aadhaar masking leaves whole (unmaskedFields)', () => {
     expect(free).toEqual(['bankDetails.bankName', 'bankDetails.branch']);
     // The push keys are an object whose every field refuses free text.
     expect(leavesOf(keys, 'keys').map((leaf) => leaf.path)).toEqual(['keys.p256dh', 'keys.auth']);
+  });
+
+  it('never masks a version, a fingerprint, a digest or a mark, in any command', () => {
+    for (const word of MACHINE_WORDS) expect(maskTypedIdentity(word).text).not.toBe(word);
+    const masked = [...registry.values()].flatMap((command) => {
+      const whole = command.unmaskedFields ?? [];
+      return everyField(command.input)
+        .filter(takesMachineWord)
+        .filter(({ path }) => !whole.some((w) => path === w || path.startsWith(`${w}.`)))
+        .map(({ path }) => `${command.name} ${path}`);
+    });
+    expect([...new Set(masked)].sort()).toEqual(Object.keys(NO_MACHINE_WORD).sort());
+  });
+
+  it('would find a mark under any name, and one a schema leaves open', () => {
+    const found = (schema: z.ZodType) =>
+      everyField(schema)
+        .filter(takesMachineWord)
+        .map((f) => f.path);
+    const mark = z.string().regex(/^[\w-]{43}$/);
+    expect(found(z.object({ seen: z.object({ prices: mark }).nullable() }))).toEqual([
+      'seen.prices',
+    ]);
+    expect(found(z.object({ seen: z.object({ version: z.string().max(64) }) }))).toEqual([
+      'seen.version',
+    ]);
+    expect(found(z.object({ note: z.string(), id: z.uuid(), count: z.number() }))).toEqual([]);
   });
 
   it.each(MASKED_ON_PURPOSE)(

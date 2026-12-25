@@ -18,7 +18,7 @@ import {
   Select,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import {
   clearSignInLock,
   inviteUser,
@@ -333,6 +333,38 @@ export function ReactivateForm(props: {
       action={reactivateUser}
       title={t('title', { name: props.user.displayName })}
       intro={t('intro')}
+      {...(props.user.left ? { more: t('left') } : {})}
+      submit={t('submit')}
+    />
+  );
+}
+
+/** Sends somebody still invited a fresh link, as inviting them again does; their roles stay. */
+export function InviteAgainForm(props: {
+  user: UserDto;
+  onDone: (user: UserDto) => void;
+  onCancel: () => void;
+}) {
+  const t = useTranslations('users.inviteAgainDialog');
+  const { user } = props;
+  const send = useCallback(
+    (_: unknown, idempotencyKey?: unknown) =>
+      inviteUser(
+        {
+          email: user.email,
+          displayName: user.displayName,
+          entityRoles: user.entityRoles.map(({ entityId, roleKey }) => ({ entityId, roleKey })),
+        },
+        idempotencyKey,
+      ),
+    [user],
+  );
+  return (
+    <ConfirmForm
+      {...props}
+      action={send}
+      title={t('title', { name: user.displayName })}
+      intro={t('intro', { email: user.email })}
       submit={t('submit')}
     />
   );

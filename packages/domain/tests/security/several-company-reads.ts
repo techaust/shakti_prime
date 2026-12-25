@@ -102,6 +102,17 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
+      'apps/web/src/actions/home-day.ts': [
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeOrdersMonth homeOrdersByDay',
+        'homePastDues homePastDue',
+        'homePeopleToday homePeople',
+        'homeProjectsLate',
+        'homeSteps loadConvertingBoard',
+        'homeTeamQueues listTeamQueues',
+        'homeWaiting whereAllowed',
+        'homeWeeks homeWeek',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
@@ -225,12 +236,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/org.ts': ['listEntities listEntities'],
       'apps/web/src/actions/pin-codes.ts': ['lookupPin lookupPin'],
       'apps/web/src/actions/pricing.ts': [
-        'countUnpriced countUnpriced',
-        'listKitPrices listKitPrices',
         'listPriceChanges listPriceChanges',
-        'listPriceLists listPriceLists',
-        'listPrices listPrices',
+        'listPricedItems listPricedItems',
+        'listPricedKits listPricedKits',
         'readCoversAllCompanies requestCoversAllCompanies',
+        'readPriceLists readPriceLists',
+        'readPriceSheet readPriceSheet',
+        'readPricesOnLists readPricesOnLists',
       ],
       'apps/web/src/actions/quotes.ts': ['listTierOptions listPriceTierOptions'],
       'apps/web/src/actions/tally-releases.ts': ['listTallyReleases listTallyReleases'],
@@ -357,6 +369,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listCommissionRules listCommissionRules',
         'listReferralPartners listReferralPartners',
       ],
+      'apps/web/src/actions/dealer-credit.ts': [
+        'listDealerStandings listDealerStandings',
+        'readDealerStanding readDealerStanding',
+      ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',
         'readDispatchHolds readDispatchHolds',
@@ -373,6 +389,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'packages/domain/src/ai/ask/tools.ts': ['dealerCredit.run.rows listDealerCredit'],
     },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
+    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
   },
   {
     word: 'no team rule',
@@ -398,8 +420,27 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   },
   {
     word: 'no team rule',
+    reason:
+      'Who left, and what still stands in their name, is read only with grants over whole companies.',
+    calls: {
+      'apps/web/src/actions/hr.ts': [
+        'listLeftSignIns listLeftSignIns',
+        'listNightClosed listNightClosed',
+        'readEmployeeLeaving readEmployeeLeaving',
+        'readPersonStanding readPersonStanding',
+      ],
+    },
+  },
+  {
+    word: 'no team rule',
     reason: 'Projects and their papers are read by company or by who works on the project.',
     calls: {
+      'apps/web/src/actions/project-board.ts': [
+        'loadBoardPeople listProjectBoardPeople',
+        'loadContracts listContracts',
+        'loadFinishedProjects listFinishedProjects',
+        'loadProjectBoard readProjectBoard',
+      ],
       'apps/web/src/actions/document-collection.ts': [
         'loadWaitingDocumentCounts waitingDocumentCounts',
       ],
@@ -454,6 +495,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
+      'apps/web/src/workers/hr/left-sign-ins.ts': ['runCloseLeftSignIns.standing companyStanding'],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',
