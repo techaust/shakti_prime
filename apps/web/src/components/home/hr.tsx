@@ -7,12 +7,14 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { teamAttendanceHref } from '../../screens/attendance';
 import { formatCount, formatDate, formatTime } from '../../screens/format';
-import { homeListHref } from '../../screens/home-waiting';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { istDay } from '../../screens/ist';
+import { leaveRequestHref } from '../../screens/leave';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readLeaves, readNow, readStaffToday } from './reads';
+import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
 
 // HR's own parts of Home (docs/runs/phase7/vs-home-work.md point 18): each leave asked for with
@@ -41,7 +43,7 @@ export async function readLeavesAsked() {
 }
 
 /** Each leave to decide: whose, how long, what they have left and who else is away. */
-export async function LeavesAsked({ primary }: { primary: boolean }) {
+export async function LeavesAsked({ reach, primary }: { reach: HomeReach; primary: boolean }) {
   const leaves = await readLeavesAsked();
   if (!leaves.ok) return null;
   const t = await getTranslations('home.leaves');
@@ -59,7 +61,7 @@ export async function LeavesAsked({ primary }: { primary: boolean }) {
   };
   return (
     <>
-      {leaves.rows.slice(0, LEAVES_SHOWN).map(({ row, beside: b }, i) => {
+      {leaves.rows.slice(0, LEAVES_SHOWN).map(({ row, entityId, beside: b }, i) => {
         const who = row.name ?? say('somebody');
         const title =
           b === undefined ? t('asked', { who }) : t('askedDays', { who, count: b.days });
@@ -72,14 +74,18 @@ export async function LeavesAsked({ primary }: { primary: boolean }) {
             icon={<LeaveIcon />}
             title={title}
             detail={b === undefined ? days : `${days} ${beside(b)}`}
-            action={
-              <LineButton
-                href="/hr/leave"
-                word={say('button.decide')}
-                what={title}
-                primary={primary && i === 0}
-              />
-            }
+            {...(reach.opens(entityId, 'hr-leave', ['hr.leave.approve'])
+              ? {
+                  action: (
+                    <LineButton
+                      href={leaveRequestHref(row.id)}
+                      word={say('button.decide')}
+                      what={title}
+                      primary={primary && i === 0}
+                    />
+                  ),
+                }
+              : {})}
           />
         );
       })}
@@ -88,7 +94,13 @@ export async function LeavesAsked({ primary }: { primary: boolean }) {
 }
 
 /** Who should be at work by now and has not checked in, the earliest shift first. */
-export async function NotInYet({ companies }: { companies: Record<number, string> }) {
+export async function NotInYet({
+  reach,
+  companies,
+}: {
+  reach: HomeReach;
+  companies: Record<number, string>;
+}) {
   const [staff, now] = await Promise.all([readStaffToday(), readNow()]);
   if (!staff.ok) return <FailedPart part="notIn" failure={firstFailure(staff)} />;
   const [company, ...others] = staff.data;
@@ -118,7 +130,7 @@ export async function NotInYet({ companies }: { companies: Record<number, string
               </Link>
             ),
           }
-        : others.length > 0
+        : others.length > 0 || !reach.opens(company.people.entityId, 'hr-attendance-team')
           ? {}
           : {
               link: (
@@ -147,7 +159,8 @@ export async function NotInYet({ companies }: { companies: Record<number, string
               header: t('person'),
               primary: true,
               cell: (r) => (
-                <Link
+                <ScreenLink
+                  opens={reach.opens(r.entityId, 'hr-attendance-team')}
                   href={teamAttendanceHref({
                     company: String(r.entityId),
                     view: 'day',
@@ -156,7 +169,7 @@ export async function NotInYet({ companies }: { companies: Record<number, string
                   className={LINK}
                 >
                   {r.name}
-                </Link>
+                </ScreenLink>
               ),
             },
             {

@@ -287,7 +287,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     store: (
       <>
         <HomePart part="goodsOut">
-          <GoodsOut />
+          <GoodsOut reach={reach} />
         </HomePart>
         <HomePart part="goodsIn">
           <GoodsIn reach={reach} />
@@ -296,27 +296,27 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     ),
     inventory: (
       <HomePart part="toPick" rows={5}>
-        <ToPick />
+        <ToPick reach={reach} />
       </HomePart>
     ),
     project: (
       <HomePart part="tomorrow">
-        <Tomorrow />
+        <Tomorrow reach={reach} />
       </HomePart>
     ),
     field: (
       <HomePart part="nextVisits">
-        <NextVisits />
+        <NextVisits reach={reach} />
       </HomePart>
     ),
     accounts: (
       <HomePart part="whoToAsk" rows={5}>
-        <WhoToAsk />
+        <WhoToAsk reach={reach} />
       </HomePart>
     ),
     hr: (
       <HomePart part="notIn">
-        <NotInYet companies={companies} />
+        <NotInYet reach={reach} companies={companies} />
       </HomePart>
     ),
   };
@@ -369,10 +369,10 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
     store: (
       <>
         <HomePart part="runningLow">
-          <RunningLow />
+          <RunningLow reach={reach} />
         </HomePart>
         <HomePart part="counts" rows={2}>
-          <StockCounts />
+          <StockCounts reach={reach} />
         </HomePart>
       </>
     ),
@@ -380,27 +380,27 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
       <>
         {held.includes('store') ? null : (
           <HomePart part="runningLow">
-            <RunningLow />
+            <RunningLow reach={reach} />
           </HomePart>
         )}
         <HomePart part="notMoving" rows={2}>
-          <NotMoving companies={companies} />
+          <NotMoving reach={reach} companies={companies} />
         </HomePart>
       </>
     ),
     project: (
       <>
         <HomePart part="stages" rows={5}>
-          <Stages />
+          <Stages reach={reach} />
         </HomePart>
         <HomePart part="people" rows={2}>
-          <TeamToday />
+          <TeamToday reach={reach} />
         </HomePart>
       </>
     ),
     field: (
       <HomePart part="ownWork">
-        <OwnWork />
+        <OwnWork reach={reach} />
       </HomePart>
     ),
     accounts: (
@@ -409,7 +409,7 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
           <MoneyToComeIn section="accounts" />
         </HomePart>
         <HomePart part="dealers">
-          <DealersOver />
+          <DealersOver reach={reach} />
         </HomePart>
         <HomePart part="monthEnd" rows={2}>
           <MonthEnd section="accounts" reach={reach} companies={companies} />

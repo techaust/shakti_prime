@@ -29,7 +29,7 @@ import { REPORT_LIBRARY } from '../../../screens/reports';
 
 // Every address on Home leads to a page that opens (docs/runs/phase7/vs-home.md, finding N1). The
 // page is drawn whole, with something in every line, lane and figure, for a person of each two
-// different day roles in two companies; and each address is held against what `screenAccess()` asks:
+// different roles in two companies; and each address is held against what `screenAccess()` asks:
 // the grants held in every company viewed.
 
 const NOW = '2026-12-23T05:30:00.000Z';
@@ -43,6 +43,12 @@ const ROLES = [
   'sales_team_lead',
   'general_manager',
   'executive',
+  'store_manager',
+  'inventory_manager',
+  'project_manager',
+  'field_engineer',
+  'accounts',
+  'hr_admin',
 ] as const satisfies readonly StaffRoleKey[];
 
 interface Held {
@@ -164,6 +170,19 @@ const queue = (entityId: number) => ({
   callsToday: 1,
 });
 
+const people = (entityId: number) => ({
+  entityId,
+  day: '2026-12-23',
+  total: 5,
+  atWork: 3,
+  goneHome: 0,
+  onLeave: 0,
+  dayOff: 0,
+  startsLater: 0,
+  noShift: 0,
+  notIn: waiting('people_not_in', entityId),
+});
+
 vi.mock('../../../actions/support', () => ({ testNow: () => Promise.resolve(new Date(NOW)) }));
 vi.mock('../../../actions/agents', () => ({
   // As the action does: refused without the grant in every company viewed.
@@ -195,9 +214,9 @@ vi.mock('../../../actions/home-day', () => ({
             LANES_OF[s].map((key) => lane(key, e, s === 'lead' ? CALLER : null)),
           ),
         ),
-        next: [...sectionEntities(held(), 'caller'), ...sectionEntities(held(), 'converter')].map(
-          (e) => ({ ...HomeWaitingDto.shape.rows.element.parse(row(9, e)), entityId: e }),
-        ),
+        next: (['caller', 'converter', 'store'] as const)
+          .flatMap((s) => sectionEntities(held(), s))
+          .map((e) => ({ ...HomeWaitingDto.shape.rows.element.parse(row(9, e)), entityId: e })),
         moreCallers: 2,
       },
     }),
@@ -233,18 +252,7 @@ vi.mock('../../../actions/home-day', () => ({
     visitsDone: null,
     dispatchesDelivered: null,
   })),
-  homePeopleToday: each(['manager'], (entityId) => ({
-    entityId,
-    day: '2026-12-23',
-    total: 5,
-    atWork: 3,
-    goneHome: 0,
-    onLeave: 0,
-    dayOff: 0,
-    startsLater: 0,
-    noShift: 0,
-    notIn: waiting('people_not_in', entityId),
-  })),
+  homePeopleToday: each(['manager'], people),
   homeOrdersMonth: each(['executive'], (entityId) => ({
     entityId,
     month: '2026-12-01',
@@ -254,14 +262,191 @@ vi.mock('../../../actions/home-day', () => ({
     lastMonthDays: [],
     toDate: { thisMonth: { orders: 1, value: '10.00' }, lastMonth: { orders: 0, value: '0.00' } },
   })),
-  homePastDues: each(['executive'], (entityId) => ({
-    ...waiting('customers_past_due', entityId),
-    asOf: '2026-12-23',
-    amount: '20.00',
-    bucketDays: [30, 60, 90],
-    buckets: { first: '20.00', second: '0.00', third: '0.00', beyond: '0.00' },
-  })),
+  homePastDues: (section: 'executive' | 'accounts') =>
+    each([section], (entityId) => ({
+      ...waiting('customers_past_due', entityId),
+      asOf: '2026-12-23',
+      amount: '20.00',
+      bucketDays: [30, 60, 90],
+      buckets: { first: '20.00', second: '0.00', third: '0.00', beyond: '0.00' },
+    }))(),
   homeProjectsLate: each(['executive'], (entityId) => waiting('projects_late', entityId)),
+}));
+/** Rows of a part: more of them than it shows, so that each has the way to its list. */
+const MANY = 12;
+const many = (of: (n: number) => unknown) => Array.from({ length: MANY }, (_, n) => of(n));
+const dispatch = (entityId: number) => (n: number) => ({
+  id: id(entityId * 1000 + n),
+  entityId,
+  dispatchNo: n,
+  soNo: 'SO-1',
+  customerName: 'A customer',
+  place: 'A village',
+  toHubName: null,
+  createdAt: '2026-12-22T05:30:00.000Z',
+  lines: 3,
+  linesPicked: 1,
+  holds: [],
+});
+const mark = (entityId: number, n: number, over: object = {}) => ({
+  id: id(entityId * 1000 + 700 + n),
+  opens: id(entityId * 1000 + 800 + n),
+  startsAt: '2026-12-23T05:00:00.000Z',
+  endsAt: '2026-12-23T07:00:00.000Z',
+  allDay: false,
+  tone: 'to_come',
+  number: '1',
+  name: 'A customer',
+  place: 'A village',
+  who: null,
+  step: { key: 'survey', title: null },
+  accountId: null,
+  ...over,
+});
+const schedule = (entityId: number) => ({
+  entityId,
+  day: '2026-12-23',
+  visits: MANY,
+  clashing: 2,
+  lanes: many((n) => ({
+    person: { id: id(entityId * 1000 + 100 + n), name: `Engineer ${String(n)}` },
+    visits: Array.from({ length: 5 }, (_, v) => ({
+      id: id(entityId * 1000 + 200 + n * 5 + v),
+      projectId: id(entityId * 1000 + 300 + n),
+      startsAt: '2026-12-23T07:00:00.000Z',
+      endsAt: '2026-12-23T08:00:00.000Z',
+      state: 'confirmed',
+      name: 'A customer',
+      place: 'A village',
+      step: { key: 'survey', title: null },
+      clashes: n < 2,
+    })),
+    away: [],
+  })),
+  moreLanes: 1,
+});
+const month = (entityId: number) => ({
+  entityId,
+  month: '2026-11',
+  stock: { months: 2, oldest: '2026-10' },
+  incentives: false,
+  salarySheet: { madeAt: null },
+});
+vi.mock('../../../actions/home-work', () => ({
+  homeGoodsOut: each(['store'], (entityId) => ({
+    entityId,
+    rows: many(dispatch(entityId)),
+    more: true,
+  })),
+  homeGoodsIn: each(['store', 'inventory'], (entityId) => ({
+    entityId,
+    count: MANY,
+    late: 1,
+    rows: many((n) => ({
+      id: id(entityId * 1000 + n),
+      poNo: 'PO-1',
+      vendorName: 'A vendor',
+      hubName: 'A hub',
+      firstItem: 'A pump',
+      moreItems: 0,
+      expectedAt: '2026-12-23',
+      daysLate: null,
+    })),
+    today: many((n) => mark(entityId, n, { allDay: true, endsAt: null, step: null })),
+    more: 1,
+  })),
+  homeRunningLow: each(['store', 'inventory'], (entityId) => ({
+    entityId,
+    items: many((n) => ({
+      entityId,
+      itemId: id(entityId * 1000 + n),
+      itemName: 'A pump',
+      unit: 'nos',
+      need: 'nothing_ordered',
+      waiting: { orders: 0, qty: '0' },
+      lowAt: [{ hubId: id(7), hubName: 'A hub', free: '1.000', reorderLevel: '5.000' }],
+    })),
+    nextCursor: 'more',
+    count: null,
+  })),
+  homeOpenCounts: each(['store'], (entityId) => ({
+    entityId,
+    rows: many((n) => ({
+      id: id(entityId * 1000 + n),
+      entityId,
+      hubName: 'A hub',
+      state: 'counting',
+      progress: { itemsInBins: 3, toCount: 1, recountOpen: 0 },
+    })),
+    more: true,
+  })),
+  homeStore: each(['inventory'], (entityId) => ({
+    entityId,
+    toPick: many(dispatch(entityId)),
+    figures: { entityId, toPick: MANY, noMovement: 3 },
+  })),
+  homeScheduleToday: each(['project'], schedule),
+  homeScheduleTomorrow: each(['project'], schedule),
+  homeStages: each(['project'], (entityId) => ({
+    entityId,
+    lanes: [{ flow: 'surya_ghar', key: 'feasibility', title: null, count: 4, late: 0 }],
+  })),
+  homeTeamToday: each(['project'], people),
+  homeFieldDay: each(['field'], (entityId) => ({
+    entityId,
+    visits: {
+      entityId,
+      lane: { ...lane('visits', entityId), marks: [mark(entityId, 0)] },
+      next: many((n) => mark(entityId, n + 1, { startsAt: '2026-12-24T05:00:00.000Z' })),
+    },
+    job: null,
+  })),
+  homeOwnWork: each(['field'], () => ({
+    month: { totals: { daysPresent: 3, onLeave: 0, waitingReview: 0 }, days: [] },
+    claims: { waiting: ['1.00'], toPay: '1.00', toPayCount: 1 },
+  })),
+  homeMoneyDay: each(['accounts'], (entityId) => ({
+    entityId,
+    work: {
+      entityId,
+      claimsToCheck: { count: 2, total: '2.00' },
+      claimsToPay: { count: 2, total: '2.00' },
+      receiptsUnmatched: { count: 2, total: '2.00' },
+      reminders: { count: 1, from: NOW, to: NOW },
+    },
+    lastReadAt: NOW,
+  })),
+  homeWhoToAsk: each(['accounts'], (entityId) => ({
+    entityId,
+    customers: MANY,
+    pastDue: '20.00',
+    rows: many((n) => ({
+      accountId: id(entityId * 1000 + n),
+      name: 'A customer',
+      order: null,
+      orders: 2,
+      oldestDueOn: '2026-11-01',
+      daysLate: 52,
+      lastReminderOn: null,
+      owed: '10.00',
+    })),
+  })),
+  homeDealersOver: each(['accounts'], (entityId) => ({
+    entityId,
+    count: MANY,
+    rows: many((n) => ({ ...row(n, entityId), creditLimit: '5.00' })),
+  })),
+  homeAccountsMonth: each(['accounts'], month),
+  homeHrMonth: each(['hr'], month),
+  homeLeaves: each(['hr'], (entityId) => ({
+    waiting: {
+      ...waiting('leave_to_decide', entityId),
+      count: MANY,
+      rows: many((n) => ({ ...row(n, entityId), from: '2026-12-28', to: '2026-12-29' })),
+    },
+    beside: [],
+  })),
+  homeStaffToday: each(['hr'], (entityId) => ({ people: people(entityId), roles: [] })),
 }));
 vi.mock('../../../actions/targets', () => ({
   myProgress: ok([]),
@@ -425,13 +610,19 @@ function screenOf(path: string): string | undefined {
   )[0]?.id;
 }
 
-/** How widely each day role reads the records its Home names. */
+/** How widely each role reads the records its Home names. */
 const READS_AT = {
   tele_caller_cc: 'own',
   tele_caller_lc: 'own',
   sales_team_lead: 'team',
   general_manager: 'entity',
   executive: 'entity',
+  store_manager: 'own',
+  inventory_manager: 'entity',
+  project_manager: 'entity',
+  field_engineer: 'own',
+  accounts: 'entity',
+  hr_admin: 'entity',
 } as const satisfies Record<(typeof ROLES)[number], Scope>;
 
 /** The grant a record's own page reads by (`getCustomer`, `getQuote`, `getOrder`, `getProject`). */
@@ -479,17 +670,19 @@ beforeEach(() => {
 });
 
 describe('every address on Home answers a page', () => {
-  it('has the twenty pairs of day roles', () => {
-    expect(PAIRS).toHaveLength(20);
+  it('has every pair of the eleven roles', () => {
+    expect(PAIRS).toHaveLength(110);
   });
 
   it.each(PAIRS)('%s in one company and %s in the other', async (one, two) => {
     as([ONE, one], [TWO, two]);
     const sections = homeSections([one, two]);
+    const steers = sections.some((s) => s === 'manager' || s === 'executive');
     const pages: Record<string, string> = {};
     for (const count of [1, 2]) {
       world.count = count;
-      for (const view of ['day', 'figures', 'inventory']) {
+      // The other views are the General Manager's and the Executive's; for anybody else both are the day.
+      for (const view of steers ? ['day', 'figures', 'inventory'] : ['day']) {
         pages[`${view} of ${String(count)}`] = await html({ view });
       }
     }

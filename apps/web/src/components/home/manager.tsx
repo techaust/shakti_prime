@@ -143,7 +143,7 @@ export async function PeopleToday({ reach }: { reach: HomeReach }) {
                   formatCount(0)
                 ) : (
                   <Link
-                    href={homeListHref('people_not_in')}
+                    href={homeListHref('people_not_in', { figureOf: 'manager' })}
                     className={LINK}
                     aria-label={t('notInList', { count: sum.notIn })}
                   >

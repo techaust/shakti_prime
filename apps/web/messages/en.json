@@ -1539,6 +1539,7 @@
         "projectNone": "No visits today",
         "project": "{count, plural, one {# visit today} other {# visits today}}",
         "projectClash": "{count, plural, one {# visit today} other {# visits today}}, {clashing, plural, one {# clash} other {# clashes}}",
+        "fieldVisit": "{step}, {place}",
         "fieldNow": "{visit}",
         "fieldUntil": "{visit}, until {time}",
         "fieldNext": "Next: {visit}, at {time}",

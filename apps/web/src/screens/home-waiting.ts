@@ -44,6 +44,7 @@ import { expenseClaimHref, expenseClaimsHref } from './expense-approval';
 import { withQuery } from './grown-list';
 import { DAY_SECTIONS, sectionEntities, type DaySection, type HomeSection } from './home';
 import { istDay } from './ist';
+import { LEAVE_TO_DECIDE_HREF, leaveRequestHref } from './leave';
 import { messagesHref } from './messaging/links';
 import { ordersHref } from './order-filter';
 import { orderHref } from './orders';
@@ -283,15 +284,15 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     late: false,
     screen: 'hr-leave',
     reads: ['hr.leave.approve'],
-    row: () => '/hr/leave',
+    row: (r) => leaveRequestHref(r.id),
     button: 'decide',
-    list: { all: '/hr/leave' },
+    list: { all: LEAVE_TO_DECIDE_HREF },
   },
   claims_to_check: {
     icon: ExpensesIcon,
     late: false,
     screen: 'finance-expenses',
-    row: (r) => expenseClaimsHref(String(r.entityId), { tab: 'waiting' }),
+    row: (r) => expenseClaimHref(String(r.entityId), r.id, { tab: 'waiting' }),
     button: 'check',
     list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'waiting' }) },
   },
@@ -531,7 +532,9 @@ function companiesOf(
 ): number[] {
   const names = (kinds: readonly HomeWaitingKind[] | undefined) => kinds?.includes(kind) === true;
   const counting = DAY_SECTIONS.filter(
-    (s) => names(KINDS_OF_SECTION[s]) || names(LINE_ONLY_KINDS[s]),
+    (s) =>
+      (names(KINDS_OF_SECTION[s]) || names(LINE_ONLY_KINDS[s])) &&
+      sectionEntities(roles, s).length > 0,
   );
   const figures = DAY_SECTIONS.filter((s) => names(FIGURE_KINDS[s]));
   const sections =

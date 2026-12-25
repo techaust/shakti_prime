@@ -354,7 +354,7 @@ export async function HomeWaits({
           </Link>,
         ]
       : []),
-    ...(leaveCount > LEAVES_SHOWN
+    ...(leaveCount > LEAVES_SHOWN && reach.page('hr', 'hr-leave')
       ? [
           <Link key="leaves" href="/hr/leave">
             {t('sections.allLeaves', { count: leaveCount })}
@@ -393,9 +393,11 @@ export async function HomeWaits({
           {has('converter') ? (
             <Steps reach={reach} primary={primaryHere && callersDue.length === 0} />
           ) : null}
-          {clashCount > 0 ? <Clashes /> : null}
+          {clashCount > 0 ? <Clashes reach={reach} /> : null}
           {late.map((l, i) => item(l, i))}
-          {leaveCount > 0 ? <LeavesAsked primary={linesLead && late.length === 0} /> : null}
+          {leaveCount > 0 ? (
+            <LeavesAsked reach={reach} primary={linesLead && late.length === 0} />
+          ) : null}
           {next === null ? null : (
             <TodoItem
               icon={<CallIcon />}

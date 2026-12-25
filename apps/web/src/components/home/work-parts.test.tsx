@@ -99,20 +99,20 @@ async function html(part: ReactNode): Promise<string> {
 }
 
 const PARTS: [string, string[], () => ReactNode][] = [
-  ['the goods going out', ['homeGoodsOut'], () => <GoodsOut />],
+  ['the goods going out', ['homeGoodsOut'], () => <GoodsOut reach={reach} />],
   ['the goods coming in', ['homeGoodsIn'], () => <GoodsIn reach={reach} />],
-  ['what runs low', ['homeRunningLow'], () => <RunningLow />],
-  ['the stock counts', ['homeOpenCounts'], () => <StockCounts />],
-  ['the goods to pick', ['homeStore'], () => <ToPick />],
-  ['what does not move', ['homeStore'], () => <NotMoving companies={companies} />],
-  ['tomorrow’s visits', ['homeScheduleTomorrow'], () => <Tomorrow />],
-  ['the subsidy stages', ['homeStages'], () => <Stages />],
+  ['what runs low', ['homeRunningLow'], () => <RunningLow reach={reach} />],
+  ['the stock counts', ['homeOpenCounts'], () => <StockCounts reach={reach} />],
+  ['the goods to pick', ['homeStore'], () => <ToPick reach={reach} />],
+  ['what does not move', ['homeStore'], () => <NotMoving reach={reach} companies={companies} />],
+  ['tomorrow’s visits', ['homeScheduleTomorrow'], () => <Tomorrow reach={reach} />],
+  ['the subsidy stages', ['homeStages'], () => <Stages reach={reach} />],
   ['this job', ['homeFieldDay'], () => <JobNeeds />],
-  ['your next visits', ['homeFieldDay'], () => <NextVisits />],
-  ['your days and claims', ['homeOwnWork'], () => <OwnWork />],
-  ['who to ask first', ['homeWhoToAsk'], () => <WhoToAsk />],
-  ['the dealers over their limit', ['homeDealersOver'], () => <DealersOver />],
-  ['who is not in yet', ['homeStaffToday'], () => <NotInYet companies={companies} />],
+  ['your next visits', ['homeFieldDay'], () => <NextVisits reach={reach} />],
+  ['your days and claims', ['homeOwnWork'], () => <OwnWork reach={reach} />],
+  ['who to ask first', ['homeWhoToAsk'], () => <WhoToAsk reach={reach} />],
+  ['the dealers over their limit', ['homeDealersOver'], () => <DealersOver reach={reach} />],
+  ['who is not in yet', ['homeStaffToday'], () => <NotInYet reach={reach} companies={companies} />],
   [
     'the month end',
     ['homeHrMonth'],
@@ -170,7 +170,7 @@ describe('the store', () => {
         more: true,
       },
     ];
-    const shown = await html(<GoodsOut />);
+    const shown = await html(<GoodsOut reach={reach} />);
     expect(shown).toContain('Balaji Traders, Sanganer');
     expect(shown).toContain('SO/7, 6 items');
     expect(shown).toContain('Ready to leave');
@@ -252,7 +252,7 @@ describe('the store', () => {
         hiddenHubs: [],
       },
     ];
-    const shown = await html(<RunningLow />);
+    const shown = await html(<RunningLow reach={reach} />);
     expect(shown).toContain('PVC pipe, Jaipur store');
     expect(shown).toContain('12 of 100 metres');
     expect(shown).toContain('2 orders wait for 3');
@@ -275,7 +275,7 @@ describe('the store', () => {
         more: false,
       },
     ];
-    const shown = await html(<StockCounts />);
+    const shown = await html(<StockCounts reach={reach} />);
     expect(shown).toContain('14 of 22 items counted.');
     expect(shown).toContain('Counted. It waits for its check.');
     expect(shown.match(/href=/g)).toHaveLength(1);
@@ -294,10 +294,10 @@ describe('the Inventory Manager', () => {
         figures: { entityId: 1, toPick: 9, noMovement: 0 },
       },
     ];
-    const shown = await html(<ToPick />);
+    const shown = await html(<ToPick reach={reach} />);
     expect(shown.indexOf('Balaji Traders')).toBeLessThan(shown.indexOf('Shyam Lal'));
     expect(shown).toContain('All 9 to pick');
-    expect(await html(<NotMoving companies={companies} />)).toBe('');
+    expect(await html(<NotMoving reach={reach} companies={companies} />)).toBe('');
   });
 
   it('has a figure of its own for each company whose items do not move', async () => {
@@ -307,7 +307,7 @@ describe('the Inventory Manager', () => {
       figures: { entityId, toPick: 0, noMovement },
     });
     answers.by.homeStore = [store(1, 11), store(2, 1)];
-    const shown = await html(<NotMoving companies={companies} />);
+    const shown = await html(<NotMoving reach={reach} companies={companies} />);
     expect(shown).toContain('No movement in 180 days');
     expect(shown).toContain('Shakti Motor Pumps');
     expect(shown).toContain('/inventory/reports/ageing?company=2&amp;noMovement=1');
@@ -346,10 +346,10 @@ describe('the Project Manager', () => {
       slot('a', '08:30', '10:00', { clashes: true }),
       slot('b', '09:45', '11:00', { clashes: true, place: 'Renwal' }),
     ]);
-    const shown = await html(<Clashes />);
+    const shown = await html(<Clashes reach={reach} />);
     expect(shown).toContain('Mukesh has 2 visits that clash');
     expect(shown).toContain(
-      'Site survey, Sikar, 14:00 to 15:30, and Site survey, Renwal, 15:15 to 16:30',
+      'Sikar, Site survey, 14:00 to 15:30, and Renwal, Site survey, 15:15 to 16:30',
     );
     expect(shown).toContain('/projects/schedule?company=1&amp;tab=day&amp;day=2026-12-23');
     expect(shown).not.toMatch(/free/);
@@ -357,18 +357,18 @@ describe('the Project Manager', () => {
 
   it('says of one visit that its person is away or cannot be there in time', async () => {
     answers.by.homeScheduleToday = lanes([slot('a', '08:30', '10:00', { clashes: true })]);
-    const shown = await html(<Clashes />);
+    const shown = await html(<Clashes reach={reach} />);
     expect(shown).toContain('Mukesh has a visit that clashes');
     expect(shown).toContain('They are away then, or cannot get there in time.');
   });
 
   it('says of a visit of tomorrow that it is not confirmed yet', async () => {
     answers.by.homeScheduleTomorrow = lanes([slot('a', '04:30', '06:00', { state: 'proposed' })]);
-    const shown = await html(<Tomorrow />);
+    const shown = await html(<Tomorrow reach={reach} />);
     expect(shown).toContain('10:00 to 11:30');
     expect(shown).toContain('Not confirmed yet');
     answers.by.homeScheduleTomorrow = lanes([]);
-    expect(await html(<Tomorrow />)).toContain('No visit is booked for tomorrow.');
+    expect(await html(<Tomorrow reach={reach} />)).toContain('No visit is booked for tomorrow.');
   });
 
   it('has each stage as the way to its projects, and no chart of nothing', async () => {
@@ -382,12 +382,12 @@ describe('the Project Manager', () => {
     answers.by.homeStages = [
       { entityId: 1, lanes: [lane('feasibility', 4), lane('agreement', 0)] },
     ];
-    const shown = await html(<Stages />);
+    const shown = await html(<Stages reach={reach} />);
     expect(shown).toContain('4 projects are under way.');
     expect(shown).toContain('view=going&amp;company=1&amp;step=');
     expect(shown).not.toContain('Agreement');
     answers.by.homeStages = [{ entityId: 1, lanes: [lane('feasibility', 0)] }];
-    expect(await html(<Stages />)).toBe('');
+    expect(await html(<Stages reach={reach} />)).toBe('');
   });
 
   it('counts the team at work', async () => {
@@ -405,7 +405,7 @@ describe('the Project Manager', () => {
         notIn: { count: 0 },
       },
     ];
-    expect(await html(<TeamToday />)).toContain('6 of 7');
+    expect(await html(<TeamToday reach={reach} />)).toContain('6 of 7');
   });
 });
 
@@ -448,7 +448,7 @@ describe('the Field Engineer', () => {
     ];
     const shown = await html(<JobNeeds />);
     expect(shown).toContain('Done in the field app');
-    expect(shown).toContain('At the site since on 22-12-2026');
+    expect(shown).toContain('At the site since 22-12-2026');
     expect(shown).toContain('24 points to fill in');
     expect(shown).not.toContain('href=');
   });
@@ -465,7 +465,7 @@ describe('the Field Engineer', () => {
       },
     ];
     expect(await html(<JobNeeds />)).toContain('Your next visit is on 26-12-2026 at 10:00.');
-    expect(await html(<NextVisits />)).toContain('Saturday 26-12-2026');
+    expect(await html(<NextVisits reach={reach} />)).toContain('Saturday 26-12-2026');
   });
 
   it('adds up what is on its way to them', async () => {
@@ -475,7 +475,7 @@ describe('the Field Engineer', () => {
         claims: { waiting: ['420.00', '80.50'], toPay: '860.00', toPayCount: 1 },
       },
     ];
-    const shown = await html(<OwnWork />);
+    const shown = await html(<OwnWork reach={reach} />);
     expect(shown).toContain('18');
     expect(shown).toContain('₹860');
     expect(shown).toContain('₹500.50');
@@ -513,7 +513,7 @@ describe('Accounts', () => {
         ],
       },
     ];
-    const shown = await html(<WhoToAsk />);
+    const shown = await html(<WhoToAsk reach={reach} />);
     expect(shown.indexOf('Jai Bhawani Pumps')).toBeLessThan(shown.indexOf('Ramesh Choudhary'));
     expect(shown).toContain('SO-1093, due on 13-10-2026');
     expect(shown).toContain('71 days');
@@ -527,7 +527,7 @@ describe('Accounts', () => {
 
   it('leaves the dealers out when none is over', async () => {
     answers.by.homeDealersOver = [{ entityId: 1, count: 0, rows: [] }];
-    expect(await html(<DealersOver />)).toBe('');
+    expect(await html(<DealersOver reach={reach} />)).toBe('');
   });
 });
 
@@ -547,7 +547,7 @@ describe('HR', () => {
         beside: all.map((l) => l.beside),
       },
     ];
-    const shown = await html(<LeavesAsked primary />);
+    const shown = await html(<LeavesAsked reach={reach} primary />);
     expect(shown).toContain('Aman asked for 2 days of leave');
     expect(shown).toContain(
       '28-12-2026 to 29-12-2026. 6 days of it left. Nobody else is away then.',
@@ -572,7 +572,7 @@ describe('HR', () => {
         roles: [{ employeeId: 'e1', roleKey: 'store_manager' }],
       },
     ];
-    const shown = await html(<NotInYet companies={companies} />);
+    const shown = await html(<NotInYet reach={reach} companies={companies} />);
     expect(shown).toContain('Store Manager');
     expect(shown).toContain('Does not sign in');
     expect(shown).toContain('09:00');

@@ -1,5 +1,6 @@
 import type { HomeMarkDto, HomePersonDto, HomeScheduledVisitDto } from '@shakti/contracts';
 import { addMoney, minutesToday } from './home-day';
+import type { HomeReach } from './home-waiting';
 
 // The figures and lines of the homes of the work put together over the companies a person views
 // (docs/runs/phase7/vs-home-work.md). Pure, so the page and its tests share them.
@@ -191,8 +192,19 @@ export function daysToMonthEnd(today: string): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate() - day;
 }
 
-/** The company a link names when the part is of one company alone, as an address carries it. */
-export function onlyCompany(parts: readonly { entityId: number }[]): string | undefined {
+/**
+ * The company the address of an area's list names for a part of Home: the part's one company, or
+ * none where it is of every company viewed, which is what the list then holds. Undefined where the
+ * list does not open for the person, or where no address of it shows just the part's companies.
+ */
+export function listCompany(
+  parts: readonly { entityId: number }[],
+  reach: Pick<HomeReach, 'opens' | 'viewed'>,
+  screen: string,
+): { company: string | undefined } | undefined {
   const [first, ...others] = parts;
-  return first === undefined || others.length > 0 ? undefined : String(first.entityId);
+  if (first === undefined || !parts.every((p) => reach.opens(p.entityId, screen))) return undefined;
+  if (others.length === 0) return { company: String(first.entityId) };
+  const whole = reach.viewed.every((id) => parts.some((p) => p.entityId === id));
+  return whole ? { company: undefined } : undefined;
 }

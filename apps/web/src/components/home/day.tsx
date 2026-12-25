@@ -63,7 +63,7 @@ function restHref(
   if (lane === 'callbacks') {
     return reach.page('converter', 'converting') ? '/converting' : undefined;
   }
-  if (lane === 'quotes') return homeListHref('quotes_lapsing_today');
+  if (lane === 'quotes') return homeListHref('quotes_lapsing_today', { figureOf: 'converter' });
   const [entityId, ...others] = entityIds;
   if (entityId === undefined || others.length > 0) return undefined;
   if (lane === 'visits') {
@@ -190,22 +190,24 @@ export async function HomeDay({
       name: t(`lanes.${lane.lane}`),
       items: lane.marks.map((m) => toMark(lane.lane, m)),
     }));
-  /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
-  const withRoom = (own: DayLane, frame: { from: number; to: number }): DayLane => {
-    const lane = merged.find((l) => l.person === null && l.lane === own.id);
-    if (lane === undefined) return own;
-    const { shown, left } = inThreeRows(own.items, frame);
-    const count = lane.more + left;
-    if (count === 0) return own;
+  /** What a lane of a kind of work leaves out before its rows are counted, and what holds it all. */
+  const restOf = (id: string): { count: number; href: Route | undefined } | undefined => {
+    const lane = merged.find((l) => l.person === null && l.lane === id);
+    if (lane === undefined) return work.lanes.find((w) => w.lane.id === id)?.rest;
     const of = day.data.lanes.filter(
       (l) => l.person === null && l.lane === lane.lane && l.marks.length > 0,
     );
-    const href = restHref(
-      lane.lane,
-      of.map((l) => l.entityId),
-      istDay(now),
-      reach,
-    );
+    const entityIds = of.map((l) => l.entityId);
+    return { count: lane.more, href: restHref(lane.lane, entityIds, istDay(now), reach) };
+  };
+  /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
+  const withRoom = (own: DayLane, frame: { from: number; to: number }): DayLane => {
+    const rest = restOf(own.id);
+    if (rest === undefined) return own;
+    const { shown, left } = inThreeRows(own.items, frame);
+    const count = rest.count + left;
+    if (count === 0) return own;
+    const { href } = rest;
     const words = t('more', { count: formatCount(count) });
     return {
       ...own,
@@ -251,7 +253,7 @@ export async function HomeDay({
     };
   });
   const moreCallers = team.more + day.data.moreCallers;
-  const lanes = [...kinds, ...work.lanes, ...callers];
+  const lanes = [...kinds, ...work.lanes.map((w) => w.lane), ...callers];
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
@@ -307,10 +309,14 @@ export async function HomeDay({
         linkAs={MarkLink}
       />
       {work.more > 0 ? (
-        <p className={join('text-accent-text text-body-dense', roomForLinks)}>
-          <Link href="/projects/schedule" className="underline-offset-4 hover:underline">
+        <p className={join('text-text-muted text-body-dense', roomForLinks)}>
+          <ScreenLink
+            opens={reach.page('project', 'projects-schedule')}
+            href="/projects/schedule"
+            className={LINK}
+          >
             {t('morePeople', { count: work.more })}
-          </Link>
+          </ScreenLink>
         </p>
       ) : null}
       {moreCallers > 0 ? (

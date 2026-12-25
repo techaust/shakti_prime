@@ -10,7 +10,8 @@ import { homeScheduleTomorrow, homeStages, homeTeamToday } from '../../actions/h
 import { teamAttendanceHref } from '../../screens/attendance';
 import { formatCount, formatTime } from '../../screens/format';
 import { addPeople } from '../../screens/home-day';
-import { addLanes, clashesOf, visitsOf, type VisitOf } from '../../screens/home-work';
+import type { HomeReach } from '../../screens/home-waiting';
+import { addLanes, clashesOf, listCompany, visitsOf, type VisitOf } from '../../screens/home-work';
 import { istDay } from '../../screens/ist';
 import { laneHref, projectsHref } from '../../screens/project-list';
 import { firstFailure } from '../../screens/result';
@@ -18,6 +19,7 @@ import { scheduleHref, visitDayHref, visitHref } from '../../screens/visit-links
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readNow, readScheduleToday } from './reads';
+import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
 import { homeWords, type HomeWords } from './words';
 
@@ -28,7 +30,7 @@ import { homeWords, type HomeWords } from './words';
 const CLASHES = 3;
 const VISITS = 6;
 
-/** A visit by its step and where it is: "Survey, Chomu". */
+/** A visit by where it is and its step: "Chomu, Site survey". */
 export async function visitNamer(words: HomeWords) {
   const t = await getTranslations('home.day');
   const waiting = await getTranslations('home.waiting');
@@ -40,7 +42,7 @@ export async function visitNamer(words: HomeWords) {
  * Each clash of today that is not over, by whom it is about and the visits it is between. It opens
  * the schedule on that day, and never says who is free.
  */
-export async function Clashes() {
+export async function Clashes({ reach }: { reach: HomeReach }) {
   const [days, now] = await Promise.all([readScheduleToday(), readNow()]);
   if (!days.ok) return null;
   const clashes = clashesOf(days.data, now);
@@ -78,13 +80,17 @@ export async function Clashes() {
                   })
             }
             lateText={t('word')}
-            action={
-              <LineButton
-                href={visitDayHref(clash.entityId, first.startsAt)}
-                word={t('open')}
-                what={title}
-              />
-            }
+            {...(reach.opens(clash.entityId, 'projects-schedule')
+              ? {
+                  action: (
+                    <LineButton
+                      href={visitDayHref(clash.entityId, first.startsAt)}
+                      word={t('open')}
+                      what={title}
+                    />
+                  ),
+                }
+              : {})}
           />
         );
       })}
@@ -93,7 +99,7 @@ export async function Clashes() {
 }
 
 /** Tomorrow's visits as the schedule has them, the first hour first. */
-export async function Tomorrow() {
+export async function Tomorrow({ reach }: { reach: HomeReach }) {
   const [days, now] = await Promise.all([homeScheduleTomorrow(), readNow()]);
   if (!days.ok) return <FailedPart part="tomorrow" failure={firstFailure(days)} />;
   const [company, ...others] = days.data;
@@ -108,7 +114,7 @@ export async function Tomorrow() {
   return (
     <Section
       title={t('title')}
-      {...(others.length > 0
+      {...(others.length > 0 || !reach.opens(company.entityId, 'projects-schedule')
         ? {}
         : {
             link: (
@@ -131,9 +137,13 @@ export async function Tomorrow() {
               header: t('visit'),
               primary: true,
               cell: (v) => (
-                <Link href={visitHref(v.entityId, v.id)} className={LINK}>
+                <ScreenLink
+                  opens={reach.opens(v.entityId, 'projects-schedule')}
+                  href={visitHref(v.entityId, v.id)}
+                  className={LINK}
+                >
                   {nameOf(v)}
-                </Link>
+                </ScreenLink>
               ),
             },
             { id: 'customer', header: t('customer'), phoneLabel: null, cell: (v) => v.name },
@@ -169,7 +179,7 @@ export async function Tomorrow() {
 }
 
 /** The rooftop projects by the stage of their subsidy, each stage the way to its projects. */
-export async function Stages() {
+export async function Stages({ reach }: { reach: HomeReach }) {
   const boards = await homeStages();
   if (!boards.ok) return <FailedPart part="stages" failure={firstFailure(boards)} />;
   if (boards.data.length === 0) return null;
@@ -178,10 +188,15 @@ export async function Stages() {
   const lanes = addLanes(boards.data);
   const count = lanes.reduce((n, l) => n + l.count, 0);
   if (count === 0) return null;
-  const [only, ...others] = boards.data;
-  const query = only === undefined || others.length > 0 ? {} : { company: String(only.entityId) };
+  const list = listCompany(boards.data, reach, 'projects');
+  const query = list?.company === undefined ? {} : { company: list.company };
   return (
-    <Section title={t('title')} link={<Link href={projectsHref('steps', query)}>{t('link')}</Link>}>
+    <Section
+      title={t('title')}
+      {...(list === undefined
+        ? {}
+        : { link: <Link href={projectsHref('steps', query)}>{t('link')}</Link> })}
+    >
       <BarChart
         caption={t('caption')}
         summary={t('summary', { count })}
@@ -190,9 +205,13 @@ export async function Stages() {
         bars={lanes.map((lane) => ({
           id: lane.key,
           name: (
-            <Link href={laneHref({ flow: 'surya_ghar', key: lane.key }, query)} className={LINK}>
+            <ScreenLink
+              opens={list !== undefined}
+              href={laneHref({ flow: 'surya_ghar', key: lane.key }, query)}
+              className={LINK}
+            >
               {names.has(lane.key as 'survey') ? names(lane.key as 'survey') : lane.title}
-            </Link>
+            </ScreenLink>
           ),
           value: lane.count,
           text: formatCount(lane.count),
@@ -204,7 +223,7 @@ export async function Stages() {
 }
 
 /** Who is at work today, in the companies the person runs projects in. */
-export async function TeamToday() {
+export async function TeamToday({ reach }: { reach: HomeReach }) {
   const [people, now] = await Promise.all([homeTeamToday(), readNow()]);
   if (!people.ok) return <FailedPart part="people" failure={firstFailure(people)} />;
   const [company, ...others] = people.data;
@@ -216,7 +235,7 @@ export async function TeamToday() {
   return (
     <Section
       title={t('title')}
-      {...(others.length > 0
+      {...(others.length > 0 || !reach.opens(company.entityId, 'hr-attendance-team')
         ? {}
         : {
             link: (

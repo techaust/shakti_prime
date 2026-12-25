@@ -6,13 +6,14 @@ import Link from 'next/link';
 import { homeDealersOver, homeWhoToAsk } from '../../actions/home-work';
 import { dealerHref } from '../../screens/dealer-credit';
 import { formatCount, formatDate } from '../../screens/format';
-import { homeListHref } from '../../screens/home-waiting';
+import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { addSummed } from '../../screens/home-work';
 import { customerDuesHref, paymentsDuePlace } from '../../screens/payments-due';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readMoneyDay } from './reads';
+import { ScreenLink } from './screen-link';
 import { rupees } from './words';
 
 // Accounts' own parts of Home (docs/runs/phase7/vs-home-work.md point 17): the sums beside what
@@ -51,7 +52,7 @@ export async function readSums(): Promise<
 }
 
 /** The customers whose money has been past its date longest. */
-export async function WhoToAsk() {
+export async function WhoToAsk({ reach }: { reach: HomeReach }) {
   const asked = await homeWhoToAsk();
   if (!asked.ok) return <FailedPart part="whoToAsk" failure={firstFailure(asked)} />;
   if (asked.data.length === 0) return null;
@@ -92,12 +93,13 @@ export async function WhoToAsk() {
               header: t('customer'),
               primary: true,
               cell: (r) => (
-                <Link
+                <ScreenLink
+                  opens={reach.opens(r.entityId, 'finance-ageing')}
                   href={customerDuesHref(String(r.entityId), r.accountId, paymentsDuePlace({}))}
                   className={LINK}
                 >
                   {r.name ?? say('customer')}
-                </Link>
+                </ScreenLink>
               ),
             },
             { id: 'about', header: t('about'), phoneLabel: null, cell: about },
@@ -133,7 +135,7 @@ export async function WhoToAsk() {
 }
 
 /** The dealers over their limit, the furthest over first. */
-export async function DealersOver() {
+export async function DealersOver({ reach }: { reach: HomeReach }) {
   const over = await homeDealersOver();
   if (!over.ok) return <FailedPart part="dealers" failure={firstFailure(over)} />;
   const count = over.data.reduce((n, o) => n + o.count, 0);
@@ -161,9 +163,13 @@ export async function DealersOver() {
             header: t('dealer'),
             primary: true,
             cell: (r) => (
-              <Link href={dealerHref({ entityId: r.entityId, accountId: r.id })} className={LINK}>
+              <ScreenLink
+                opens={reach.opens(r.entityId, 'dealer-credit')}
+                href={dealerHref({ entityId: r.entityId, accountId: r.id })}
+                className={LINK}
+              >
                 {r.name}
-              </Link>
+              </ScreenLink>
             ),
           },
           {

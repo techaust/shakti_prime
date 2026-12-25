@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { homeOwnWork } from '../../actions/home-work';
 import { formatCount, formatDate, formatTime } from '../../screens/format';
 import { addMoney, minutesToday, weekdayName } from '../../screens/home-day';
+import type { HomeReach } from '../../screens/home-waiting';
 import { currentVisit, isOn } from '../../screens/home-work';
 import { MY_CLAIMS_HREF, myAttendanceHref } from '../../screens/my-work';
 import { projectHref } from '../../screens/projects';
@@ -16,6 +17,7 @@ import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { visitNamer } from './project-manager';
 import { readFieldDay, readNow } from './reads';
+import { ScreenLink } from './screen-link';
 import { homeWords, rupees } from './words';
 
 // The Field Engineer's own parts of Home (docs/runs/phase7/vs-home-work.md point 16): the job of
@@ -50,11 +52,9 @@ export async function jobTitle(): Promise<string> {
   if (!job.ok || job.current === undefined) return t('title');
   const { visit } = job.current;
   const words = await homeWords(job.now);
-  const nameOf = await visitNamer(words);
+  const place = visit.place ?? visit.name ?? '';
   const what =
-    visit.step === null
-      ? (visit.place ?? visit.name ?? '')
-      : nameOf({ ...visit, step: visit.step });
+    visit.step === null ? place : t('titles.fieldVisit', { step: words.step(visit.step), place });
   return !isOn(visit, job.now)
     ? t('titles.fieldNext', { visit: what, time: formatTime(visit.startsAt) })
     : visit.endsAt === null || minutesToday(visit.endsAt, job.now) === undefined
@@ -105,7 +105,7 @@ export async function JobNeeds() {
     label: t('goods'),
     value:
       g.deliveredAt !== null
-        ? t('goodsThere', { when: words.when(g.deliveredAt) })
+        ? t('goodsThere', { when: words.time(g.deliveredAt) })
         : g.departedAt !== null
           ? t('goodsLeft', { when: words.when(g.departedAt) })
           : t('goodsComing'),
@@ -141,7 +141,7 @@ export async function JobNeeds() {
 }
 
 /** The visits after today. */
-export async function NextVisits() {
+export async function NextVisits({ reach }: { reach: HomeReach }) {
   const [days, now] = await Promise.all([readFieldDay(), readNow()]);
   if (!days.ok) return <FailedPart part="nextVisits" failure={firstFailure(days)} />;
   const visits = days.data
@@ -158,7 +158,12 @@ export async function NextVisits() {
       ? t('tomorrow')
       : t('on', { weekday: weekdayName(new Date(iso)), date: formatDate(iso) });
   return (
-    <Section title={t('title')} link={<Link href="/projects">{t('link')}</Link>}>
+    <Section
+      title={t('title')}
+      {...(reach.page('field', 'projects')
+        ? { link: <Link href="/projects">{t('link')}</Link> }
+        : {})}
+    >
       <PlainTable
         caption={t('title')}
         rows={visits}
@@ -169,11 +174,15 @@ export async function NextVisits() {
             header: t('visit'),
             primary: true,
             cell: (v) => (
-              <Link href={projectHref(v.entityId, v.opens)} className={LINK}>
+              <ScreenLink
+                opens={reach.opens(v.entityId, 'projects')}
+                href={projectHref(v.entityId, v.opens)}
+                className={LINK}
+              >
                 {v.step === null
                   ? words.who({ name: v.name, place: v.place })
                   : nameOf({ ...v, step: v.step })}
-              </Link>
+              </ScreenLink>
             ),
           },
           { id: 'customer', header: t('customer'), phoneLabel: null, cell: (v) => v.name },
@@ -197,7 +206,7 @@ export async function NextVisits() {
 }
 
 /** The person's own month at work, and the money on its way to them. */
-export async function OwnWork() {
+export async function OwnWork({ reach }: { reach: HomeReach }) {
   const own = await homeOwnWork();
   if (!own.ok) return <FailedPart part="ownWork" failure={firstFailure(own)} />;
   const t = await getTranslations('home.ownWork');
@@ -211,7 +220,9 @@ export async function OwnWork() {
       {totals.length === 0 ? null : (
         <Section
           title={t('attendance')}
-          link={<Link href={myAttendanceHref()}>{t('attendanceLink')}</Link>}
+          {...(reach.page('field', 'hr-attendance')
+            ? { link: <Link href={myAttendanceHref()}>{t('attendanceLink')}</Link> }
+            : {})}
         >
           <Facts
             items={[
@@ -225,7 +236,12 @@ export async function OwnWork() {
         </Section>
       )}
       {claims.length === 0 ? null : (
-        <Section title={t('claims')} link={<Link href={MY_CLAIMS_HREF}>{t('claimsLink')}</Link>}>
+        <Section
+          title={t('claims')}
+          {...(reach.page('field', 'my-expenses')
+            ? { link: <Link href={MY_CLAIMS_HREF}>{t('claimsLink')}</Link> }
+            : {})}
+        >
           <Facts
             items={[
               {

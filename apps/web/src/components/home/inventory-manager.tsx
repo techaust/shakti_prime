@@ -9,10 +9,12 @@ import Link from 'next/link';
 import { dispatchHref } from '../../screens/dispatch';
 import { formatCount } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
-import { onlyCompany } from '../../screens/home-work';
+import type { HomeReach } from '../../screens/home-waiting';
+import { listCompany } from '../../screens/home-work';
 import { figureHref } from '../../screens/inventory-home';
 import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
+import { LINK } from './link';
 import { readNow, readStore } from './reads';
 import { dispatchNames } from './store-manager';
 import { homeWords } from './words';
@@ -52,26 +54,23 @@ export async function StartPickingButton() {
   );
 }
 
-export async function ToPick() {
+export async function ToPick({ reach }: { reach: HomeReach }) {
   const [pick, now] = await Promise.all([readToPick(), readNow()]);
   if (!pick.ok) return <FailedPart part="toPick" failure={pick.failure} />;
   if (pick.parts.length === 0) return null;
   const t = await getTranslations('home.toPick');
   const words = await homeWords(now);
   const rows = pick.rows.slice(0, ROWS);
-  const name = await dispatchNames(rows);
+  const name = await dispatchNames(rows, reach);
+  const list = listCompany(pick.parts, reach, 'inventory-dispatch');
   return (
     <Section
       title={t('title')}
-      {...(pick.count > rows.length
+      {...(pick.count > rows.length && list !== undefined
         ? {
             link: (
               <Link
-                href={withQuery('/inventory/dispatch', {
-                  company: onlyCompany(pick.parts),
-                  view: 'to_do',
-                  kind: 'to_pick',
-                })}
+                href={withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'to_pick' })}
               >
                 {t('link', { count: formatCount(pick.count) })}
               </Link>
@@ -121,7 +120,13 @@ export async function ToPick() {
  * The items with no movement for the workshop's days, a figure a company, since the report each
  * opens is of one company; nothing where every item moves.
  */
-export async function NotMoving({ companies }: { companies: Record<number, string> }) {
+export async function NotMoving({
+  reach,
+  companies,
+}: {
+  reach: HomeReach;
+  companies: Record<number, string>;
+}) {
   const store = await readStore();
   if (!store.ok) return <FailedPart part="notMoving" failure={firstFailure(store)} />;
   const still = store.data.flatMap(({ entityId, figures }) =>
@@ -137,14 +142,15 @@ export async function NotMoving({ companies }: { companies: Record<number, strin
             key={entityId}
             label={store.data.length > 1 ? companies[entityId] : t('label')}
             value={formatCount(count)}
-            action={
-              <Link
-                href={figureHref('noMovement', entityId)}
-                className="text-accent-text underline-offset-4 hover:underline"
-              >
-                {t('link', { count })}
-              </Link>
-            }
+            {...(reach.opens(entityId, 'inventory-home')
+              ? {
+                  action: (
+                    <Link href={figureHref('noMovement', entityId)} className={LINK}>
+                      {t('link', { count })}
+                    </Link>
+                  ),
+                }
+              : {})}
           />
         ))}
       </Figures>

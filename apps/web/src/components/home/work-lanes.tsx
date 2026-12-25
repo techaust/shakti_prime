@@ -1,16 +1,17 @@
 import type { HomeMarkDto } from '@shakti/contracts';
 import type { DayLane, DayMark } from '@shakti/ui/day-line';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
+import type { Route } from 'next';
 import { purchaseHref, PURCHASES_PATH } from '../../screens/buying-links';
 import { formatCount, formatTime } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
 import type { DaySection } from '../../screens/home';
 import { addPeople, minutesToday } from '../../screens/home-day';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
-import { atWorkToday, engineerLanes, onlyCompany } from '../../screens/home-work';
+import { atWorkToday, engineerLanes, listCompany } from '../../screens/home-work';
 import { istDay } from '../../screens/ist';
 import { visitDayHref, visitHref } from '../../screens/visit-links';
+import { LINK } from './link';
 import { visitNamer } from './project-manager';
 import {
   readGoodsIn,
@@ -20,26 +21,30 @@ import {
   readScheduleToday,
   readStaffToday,
 } from './reads';
+import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
 
 // The lanes the homes of the work add to the day line (docs/runs/phase7/vs-home-work.md). A read
 // that fails leaves its lane out: the part it belongs to says so in its own place.
 
-/** The most marks of goods coming in one lane carries. */
-const MARKS = 6;
+/** A lane of the work, and what stands behind it that the read itself left out. */
+export interface WorkLane {
+  lane: DayLane;
+  /** Marks beyond those of the lane, and the list that holds them all where it opens. */
+  rest?: { count: number; href: Route | undefined };
+}
 
 /** What the day begins with on the line, for a thing known only up to now. */
 const MORNING = 9 * 60;
 
 /** Goods that came in, at their hour, and those expected today, which have none. */
-async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
+async function comingIn(reach: HomeReach, now: Date): Promise<WorkLane[]> {
   const goods = await readGoodsIn();
   if (!goods.ok) return [];
   const t = await getTranslations('home.day');
   const marks = goods.data.flatMap((g) => g.today.map((m) => ({ ...m, entityId: g.entityId })));
-  const more = goods.data.reduce((n, g) => n + g.more, 0) + Math.max(0, marks.length - MARKS);
   if (marks.length === 0) return [];
-  const opens = (entityId: number) => reach.opens(entityId, 'procurement');
+  const list = listCompany(goods.data, reach, 'procurement');
   const mark = (m: HomeMarkDto & { entityId: number }): DayMark => {
     const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
     return {
@@ -53,33 +58,22 @@ async function comingIn(reach: HomeReach, now: Date): Promise<DayLane[]> {
       timeText:
         from === undefined ? t('times.allDay') : t('times.at', { from: formatTime(m.startsAt) }),
       ...(from === undefined ? {} : { from }),
-      ...(opens(m.entityId) ? { href: purchaseHref(m.opens) } : {}),
+      ...(reach.opens(m.entityId, 'procurement') ? { href: purchaseHref(m.opens) } : {}),
     };
   };
   return [
     {
-      id: 'coming_in',
-      name: t('lanes.coming_in'),
-      items: marks.slice(0, MARKS).map(mark),
-      ...(more === 0
-        ? {}
-        : {
-            more: goods.data.every((g) => opens(g.entityId)) ? (
-              <Link
-                href={withQuery(PURCHASES_PATH, { company: onlyCompany(goods.data), view: 'due' })}
-              >
-                {t('more', { count: formatCount(more) })}
-              </Link>
-            ) : (
-              t('more', { count: formatCount(more) })
-            ),
-          }),
+      lane: { id: 'coming_in', name: t('lanes.coming_in'), items: marks.map(mark) },
+      rest: {
+        count: goods.data.reduce((n, g) => n + g.more, 0),
+        href: list && withQuery(PURCHASES_PATH, { ...list, view: 'due' }),
+      },
     },
   ];
 }
 
 /** A lane for each person on a visit or away, and how many others the schedule has. */
-async function engineers(now: Date): Promise<{ lanes: DayLane[]; more: number }> {
+async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[]; more: number }> {
   const days = await readScheduleToday();
   if (!days.ok) return { lanes: [], more: 0 };
   const t = await getTranslations('home.day');
@@ -108,7 +102,9 @@ async function engineers(now: Date): Promise<{ lanes: DayLane[]; more: number }>
           timeText: t('times.span', { from: formatTime(v.startsAt), to: formatTime(v.endsAt) }),
           from,
           ...(to === undefined || to <= from ? {} : { to }),
-          href: visitHref(v.entityId, v.id),
+          ...(reach.opens(v.entityId, 'projects-schedule')
+            ? { href: visitHref(v.entityId, v.id) }
+            : {}),
         };
       });
       const away = lane.away.map((a, i): DayMark => {
@@ -140,9 +136,13 @@ async function engineers(now: Date): Promise<{ lanes: DayLane[]; more: number }>
           ? {}
           : {
               more: (
-                <Link href={visitDayHref(lane.entityId, first.startsAt)}>
+                <ScreenLink
+                  opens={reach.opens(lane.entityId, 'projects-schedule')}
+                  href={visitDayHref(lane.entityId, first.startsAt)}
+                  className={LINK}
+                >
                   {t('more', { count: formatCount(lane.more) })}
-                </Link>
+                </ScreenLink>
               ),
             }),
       };
@@ -312,16 +312,17 @@ async function staff(now: Date): Promise<DayLane[]> {
 export async function workLanes(
   sections: readonly DaySection[],
   reach: HomeReach,
-): Promise<{ lanes: DayLane[]; more: number }> {
+): Promise<{ lanes: WorkLane[]; more: number }> {
   const now = await readNow();
   const has = (...of: DaySection[]) => of.some((s) => sections.includes(s));
   const none = Promise.resolve<DayLane[]>([]);
   const [goods, visits, own, money, day] = await Promise.all([
-    has('store', 'inventory') ? comingIn(reach, now) : none,
-    has('project') ? engineers(now) : { lanes: [], more: 0 },
+    has('store', 'inventory') ? comingIn(reach, now) : [],
+    has('project') ? engineers(reach, now) : { lanes: [], more: 0 },
     has('field') ? ownHours(now) : none,
     has('accounts') ? moneyToday(now) : none,
     has('hr') ? staff(now) : none,
   ]);
-  return { lanes: [...goods, ...visits.lanes, ...own, ...money, ...day], more: visits.more };
+  const others = [...visits.lanes, ...own, ...money, ...day].map((lane) => ({ lane }));
+  return { lanes: [...goods, ...others], more: visits.more };
 }

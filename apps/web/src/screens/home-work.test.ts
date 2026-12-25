@@ -9,7 +9,7 @@ import {
   daysToMonthEnd,
   engineerLanes,
   isOn,
-  onlyCompany,
+  listCompany,
   visitsOf,
   type DayOfVisits,
 } from './home-work';
@@ -210,9 +210,21 @@ describe('sums over the companies', () => {
   });
 
   it('names the company of a link only when there is one', () => {
-    expect(onlyCompany([{ entityId: 3 }])).toBe('3');
-    expect(onlyCompany([{ entityId: 3 }, { entityId: 4 }])).toBeUndefined();
-    expect(onlyCompany([])).toBeUndefined();
+    const at = (...ids: number[]) => ids.map((entityId) => ({ entityId }));
+    const reach = {
+      viewed: [3, 4],
+      opens: (_: number, screen: string) => screen === 'inventory-dispatch',
+    };
+    const list = (ids: number[], screen = 'inventory-dispatch') =>
+      listCompany(at(...ids), reach, screen);
+    expect(list([3])).toEqual({ company: '3' });
+    expect(list([3, 4])).toEqual({ company: undefined });
+    expect(list([])).toBeUndefined();
+    // Three companies viewed and two in the part: no address of the list shows just the two.
+    expect(listCompany(at(3, 4), { ...reach, viewed: [3, 4, 5] }, 'inventory-dispatch')).toBe(
+      undefined,
+    );
+    expect(list([3], 'procurement')).toBeUndefined();
   });
 });
 

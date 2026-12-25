@@ -351,6 +351,17 @@ describe('the list an address opens', () => {
     expect(homeList({}, caller)).toBeUndefined();
   });
 
+  it('falls back on the role whose lane or figure it is where no role of theirs counts the kind', () => {
+    // The store counts the quotes that lapse today; a converter has them as a lane of the day.
+    const converter = [{ entityId: 4, roleKey: 'tele_caller_lc' as const }];
+    expect(homeList({ list: 'quotes_lapsing_today' }, converter)?.entityIds).toEqual([4]);
+    const both = [...converter, { entityId: 3, roleKey: 'store_manager' as const }];
+    expect(homeList({ list: 'quotes_lapsing_today' }, both)?.entityIds).toEqual([3]);
+    expect(homeList({ list: 'quotes_lapsing_today', for: 'converter' }, both)?.entityIds).toEqual([
+      4,
+    ]);
+  });
+
   it('keeps the person of a team’s late calls, and of no other list', () => {
     const personId = newId();
     expect(opened(homeListHref('team_calls_late', { entityId: 3, personId }))).toMatchObject({

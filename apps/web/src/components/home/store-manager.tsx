@@ -13,7 +13,7 @@ import { dispatchHref } from '../../screens/dispatch';
 import { formatCount, formatDate } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
 import type { HomeReach } from '../../screens/home-waiting';
-import { onlyCompany } from '../../screens/home-work';
+import { listCompany } from '../../screens/home-work';
 import { formatQty } from '../../screens/inventory';
 import { istDay } from '../../screens/ist';
 import { quantityWords } from '../../screens/quantity-words';
@@ -22,6 +22,7 @@ import { countHref } from '../../screens/stock-counts';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readGoodsIn, readNow, readRunningLow } from './reads';
+import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
 
 // The store's parts of Home (docs/runs/phase7/vs-home-work.md, points 13 and 14): what goes out,
@@ -40,21 +41,25 @@ export async function dispatchName(row: DispatchWorkRowDto): Promise<string> {
 }
 
 /** The names of some dispatches, read before a table draws its cells. */
-export async function dispatchNames(rows: readonly DispatchWorkRowDto[]) {
+export async function dispatchNames(rows: readonly DispatchWorkRowDto[], reach: HomeReach) {
   const names = new Map(
     await Promise.all(rows.map(async (r) => [r.id, await dispatchName(r)] as const)),
   );
   return function NamedDispatch(row: DispatchWorkRowDto) {
     return (
-      <Link href={dispatchHref(row.id)} className={LINK}>
+      <ScreenLink
+        opens={reach.opens(row.entityId, 'inventory-dispatch')}
+        href={dispatchHref(row.id)}
+        className={LINK}
+      >
         {names.get(row.id)}
-      </Link>
+      </ScreenLink>
     );
   };
 }
 
 /** What is packed and has not left: ready, or what it still waits for. */
-export async function GoodsOut() {
+export async function GoodsOut({ reach }: { reach: HomeReach }) {
   const out = await homeGoodsOut();
   if (!out.ok) return <FailedPart part="goodsOut" failure={firstFailure(out)} />;
   if (out.data.length === 0) return null;
@@ -65,19 +70,16 @@ export async function GoodsOut() {
     .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
   const rows = all.slice(0, ROWS);
   const more = all.length > rows.length || out.data.some((c) => c.more);
-  const name = await dispatchNames(rows);
+  const name = await dispatchNames(rows, reach);
+  const list = listCompany(out.data, reach, 'inventory-dispatch');
   return (
     <Section
       title={t('title')}
-      {...(more
+      {...(more && list !== undefined
         ? {
             link: (
               <Link
-                href={withQuery('/inventory/dispatch', {
-                  company: onlyCompany(out.data),
-                  view: 'to_do',
-                  kind: 'ready',
-                })}
+                href={withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'ready' })}
               >
                 {t('link')}
               </Link>
@@ -143,16 +145,14 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
     .flatMap((g) => g.rows.map((r) => ({ ...r, entityId: g.entityId })))
     .sort((a, b) => due(a).localeCompare(due(b)))
     .slice(0, ROWS);
-  const opens = goods.data.every((g) => reach.opens(g.entityId, 'procurement'));
+  const list = listCompany(goods.data, reach, 'procurement');
   return (
     <Section
       title={t('title')}
-      {...(count > rows.length && opens
+      {...(count > rows.length && list !== undefined
         ? {
             link: (
-              <Link
-                href={withQuery(PURCHASES_PATH, { company: onlyCompany(goods.data), view: 'due' })}
-              >
+              <Link href={withQuery(PURCHASES_PATH, { ...list, view: 'due' })}>
                 {t('link', { count: formatCount(count) })}
               </Link>
             ),
@@ -176,12 +176,14 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
                   r.moreItems === 0
                     ? r.firstItem
                     : t('goodsMore', { item: r.firstItem, count: r.moreItems });
-                return reach.opens(r.entityId, 'procurement') ? (
-                  <Link href={purchaseHref(r.id)} className={LINK}>
+                return (
+                  <ScreenLink
+                    opens={reach.opens(r.entityId, 'procurement')}
+                    href={purchaseHref(r.id)}
+                    className={LINK}
+                  >
                     {text}
-                  </Link>
-                ) : (
-                  text
+                  </ScreenLink>
                 );
               },
             },
@@ -215,7 +217,7 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
 }
 
 /** The items shortest against the level to buy more at, or short for orders. */
-export async function RunningLow() {
+export async function RunningLow({ reach }: { reach: HomeReach }) {
   const low = await readRunningLow();
   if (!low.ok) return <FailedPart part="runningLow" failure={firstFailure(low)} />;
   const rows = low.data.flatMap((c) => c.items);
@@ -225,6 +227,7 @@ export async function RunningLow() {
   const needs = await getTranslations('inventory.lowList');
   const qty = quantityWords(await getTranslations('procurement.qty'));
   const cut = low.data.some((c) => c.nextCursor !== null) || rows.length > LOW_SHOWN;
+  const list = listCompany(low.data, reach, 'inventory-stock');
   /** The hub where it is shortest against its level; none where only an order waits for it. */
   const shortest = (row: RunningLowRowDto) =>
     [...row.lowAt].sort(
@@ -234,15 +237,10 @@ export async function RunningLow() {
   return (
     <Section
       title={t('title')}
-      {...(cut
+      {...(cut && list !== undefined
         ? {
             link: (
-              <Link
-                href={withQuery('/inventory/stock', {
-                  company: onlyCompany(low.data),
-                  view: 'low',
-                })}
-              >
+              <Link href={withQuery('/inventory/stock', { ...list, view: 'low' })}>
                 {t('link')}
               </Link>
             ),
@@ -290,25 +288,21 @@ export async function RunningLow() {
 const LOW_SHOWN = 3;
 
 /** The counts not finished: how far each is, and the way on. */
-export async function StockCounts() {
+export async function StockCounts({ reach }: { reach: HomeReach }) {
   const counts = await homeOpenCounts();
   if (!counts.ok) return <FailedPart part="counts" failure={firstFailure(counts)} />;
   const rows = counts.data.flatMap((c) => c.rows);
   if (rows.length === 0) return null;
   const t = await getTranslations('home.counts');
   const cut = counts.data.some((c) => c.more) || rows.length > LOW_SHOWN;
+  const list = listCompany(counts.data, reach, 'inventory-counts');
   return (
     <Section
       title={t('title')}
-      {...(cut
+      {...(cut && list !== undefined
         ? {
             link: (
-              <Link
-                href={withQuery('/inventory/counts', {
-                  company: onlyCompany(counts.data),
-                  view: 'open',
-                })}
-              >
+              <Link href={withQuery('/inventory/counts', { ...list, view: 'open' })}>
                 {t('link')}
               </Link>
             ),
@@ -336,7 +330,7 @@ export async function StockCounts() {
                       })
               }
               // Who counts does not check: a count that waits for its check is out of their hands.
-              {...(checks
+              {...(checks || !reach.opens(row.entityId, 'inventory-counts')
                 ? {}
                 : {
                     action: (
