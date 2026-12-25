@@ -30,7 +30,8 @@ const ASKS = `
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
-    knowledge.transcript.correct`;
+    knowledge.transcript.correct
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -89,11 +90,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   'fix/fu-field-server': {
     'finance.expense.claim.update': "One's own claim: Edit",
-  },
-  'feat/vs-people-hr': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Issue',
   },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',

@@ -1,6 +1,6 @@
 {
-  "id": "822148b5-d214-4209-a242-218095dbb1c8",
-  "prevId": "32543012-1d72-46e8-97df-bb14614ac3ad",
+  "id": "c8963dc6-899d-4480-b8a1-10aa2ac99aba",
+  "prevId": "976f56ed-60a3-49fe-88c8-1b56edf486fd",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -16323,28 +16323,6 @@
             }
           ],
           "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "inbox_items_done_idx": {
-          "name": "inbox_items_done_idx",
-          "columns": [
-            {
-              "expression": "done_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"inbox_items\".\"state\" = 'done'",
           "concurrently": false,
           "method": "btree",
           "with": {}

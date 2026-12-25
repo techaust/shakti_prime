@@ -1525,6 +1525,7 @@ export {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {

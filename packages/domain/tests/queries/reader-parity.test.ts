@@ -409,6 +409,7 @@ import {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
@@ -1125,6 +1126,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
   listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
   readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetStaff: (ctx) => readSalarySheetStaff(ctx, { entityId: 1, month: '2026-01' }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>

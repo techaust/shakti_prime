@@ -278,6 +278,8 @@ export const ListStaffInput = z
     view: StaffViewSchema,
     /** In the missing view, only those who lack this. */
     lacks: StaffMissingSchema.optional(),
+    /** One company of the request; the counts are then of its staff alone. */
+    entityId: EntityIdSchema.optional(),
     /** Part of the name; the counts are of what it finds. */
     q: z.string().trim().min(1).max(80).optional(),
     cursor: z.string().min(1).max(1024).optional(),

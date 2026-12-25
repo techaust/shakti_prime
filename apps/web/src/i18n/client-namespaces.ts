@@ -99,7 +99,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
-  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The questions on leave are asked by Money's hook, which holds the words for what changed
+  // meanwhile.
   // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',

@@ -31,10 +31,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'tally.connector.rotate': "Settings, systems: Tally's key",
     'privacy.contact.set': 'Settings, systems: The privacy contact',
   },
-  'feat/vs-people-hr': {
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Make',
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
