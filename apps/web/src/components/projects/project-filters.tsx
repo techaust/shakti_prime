@@ -93,6 +93,7 @@ export function ProjectFilters({
       label: by('person'),
       all: by('anyPerson'),
       options: people.map((person) => ({ value: person.id, label: person.name })),
+      ofPeople: true,
     });
   }
   filters.push(...ofCompany);

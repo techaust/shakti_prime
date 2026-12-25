@@ -282,6 +282,7 @@ const ACTIONS = {
   'notifications.push.subscribe': 'pushSubscribe',
   'notifications.push.unsubscribe': 'pushUnsubscribe',
   'crm.pipeline.update': 'pipelineUpdate',
+  'crm.pipeline.save': 'pipelineSave',
   'crm.stage.create': 'stageCreate',
   'crm.stage.update': 'stageUpdate',
   'crm.stage.reorder': 'stageReorder',
@@ -405,6 +406,7 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
@@ -544,6 +546,7 @@ const ACTIONS = {
   // HR3 incentives
   'hr.incentive.rule.publish': 'incentiveRulePublish',
   'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.rule.resume': 'incentiveRuleResume',
   'hr.incentive.close': 'incentiveClose',
   'hr.incentive.release': 'incentiveRelease',
   'hr.incentive.withdraw': 'incentiveWithdraw',
@@ -1144,6 +1147,7 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1588,6 +1592,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],

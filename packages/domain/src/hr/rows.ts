@@ -1,5 +1,6 @@
 import type {
   EmployeeDto,
+  HolidayDto,
   LeaveMovementDto,
   LeaveMovementKind,
   LeaveRequestDto,
@@ -14,6 +15,7 @@ import { isOnStaff } from './on-staff';
 
 export type EmployeeRow = typeof schema.employees.$inferSelect;
 export type ShiftRow = typeof schema.shifts.$inferSelect;
+export type HolidayRow = typeof schema.holidays.$inferSelect;
 export type LeaveTypeRow = typeof schema.leaveTypes.$inferSelect;
 export type LeaveRequestRow = typeof schema.leaveRequests.$inferSelect;
 export type LeaveMovementRow = typeof schema.leaveBalances.$inferSelect;
@@ -40,7 +42,8 @@ export function toEmployeeDto(row: EmployeeRow, now?: Date): EmployeeDto {
   };
 }
 
-export function toShiftDto(row: ShiftRow): ShiftDto {
+/** A shift as a person's page shows it, without what only the form that changes it needs. */
+export function toShownShift(row: ShiftRow): Omit<ShiftDto, 'updatedAt'> {
   return {
     id: row.id,
     entityId: row.entityId,
@@ -54,6 +57,20 @@ export function toShiftDto(row: ShiftRow): ShiftDto {
   };
 }
 
+export function toShiftDto(row: ShiftRow): ShiftDto {
+  return { ...toShownShift(row), updatedAt: row.updatedAt.toISOString() };
+}
+
+export function toHolidayDto(row: HolidayRow): HolidayDto {
+  return {
+    id: row.id,
+    entityId: row.entityId,
+    date: row.onDate,
+    name: row.name,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {
   return {
     id: row.id,
@@ -63,6 +80,7 @@ export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {
     carriesForward: row.carriesForward,
     paid: row.isPaid,
     archived: row.archivedAt !== null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

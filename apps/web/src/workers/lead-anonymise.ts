@@ -19,9 +19,10 @@ import { systemWorkersPrincipal } from './events/system-principal';
 import { LEAD_ANONYMISE_PATH, publishWorkerRun, qstashConfig } from './qstash';
 
 /**
- * How long one run keeps starting batches. A batch looks at 500 leads and checks each in about a
- * quarter of a millisecond (docs/runs/phase1/m1-migration-uat.md), well inside the twenty seconds
- * left to the route's `maxDuration` of 60 seconds for the batch started last and the hand-over.
+ * How long one run keeps starting batches. A batch looks at 250 leads; when all are due and each
+ * has two customers joined into its own, it takes about seven seconds, and up to sixteen in a
+ * database with some 20,000 live joins (docs/runs/phase7/fu-joined-retention.md): inside the twenty
+ * seconds left to the route's `maxDuration` of 60 for the batch started last and the hand-over.
  */
 export const LEAD_ANONYMISE_RUN_BUDGET_MS = 40_000;
 
@@ -68,7 +69,15 @@ export async function runLeadAnonymise(
   const { requestId } = options;
   const scope = (entityId: number) =>
     requestId === undefined ? { entityIds: [entityId] } : { entityIds: [entityId], requestId };
-  const result = { dryRun, batches: 0, examined: 0, anonymised: 0, kept: 0, failedCustomers: 0 };
+  const result = {
+    dryRun,
+    batches: 0,
+    examined: 0,
+    anonymised: 0,
+    joinedCustomers: 0,
+    kept: 0,
+    failedCustomers: 0,
+  };
   let after: LeadRetentionCursor | null = body.after ?? null;
   for (let entityId = body.entityId ?? 1; ; entityId += 1) {
     const principal = systemWorkersPrincipal(entityId);
@@ -119,6 +128,7 @@ export async function runLeadAnonymise(
         );
         result.anonymised += batch.anonymised;
         result.examined += batch.examined;
+        result.joinedCustomers += batch.joinedCustomers;
         result.kept += batch.kept;
         if (batch.failedCustomers > 0) {
           // The definer recorded the failure on its run; those customers wait for the next night.

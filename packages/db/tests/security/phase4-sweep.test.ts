@@ -592,6 +592,12 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       3: sql`now() - interval '1 day'`,
     }),
   },
+  'app.anonymise_stale_leads(smallint,integer,uuid[],uuid[])': {
+    of: 'the clean-up of old customers, which takes and holds the papers filed for them',
+    control: { by: 'system:workers' },
+    // No lead named: a run that finds nobody is still written down.
+    args: () => ({ 1: sql`24`, 2: sql`'{}'::uuid[]`, 3: sql`'{}'::uuid[]` }),
+  },
   'app.attach_discom_pack(smallint,uuid,uuid)': {
     of: 'J10, the render worker',
     control: { by: 'system:workers' },

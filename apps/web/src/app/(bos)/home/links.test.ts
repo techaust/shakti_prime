@@ -326,11 +326,13 @@ const group = {
   costs: { material: '1.00' },
   totalCost: '1.00',
   budget: '1.00',
+  budgetedMaterial: '1.00',
   variance: '0.00',
   revenue: '2.00',
   margin: '1.00',
   marginShareBp: 5000,
   noRevenueJobs: 0,
+  creditedJobs: 0,
   budgetIncompleteJobs: 0,
 };
 const sum = <T extends object>(of: T) => ({

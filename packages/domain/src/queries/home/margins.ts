@@ -24,7 +24,7 @@ export function marginsPeriod(now: Date): { from: string; to: string } {
  * The Executive home's margin on jobs for the request's one company (RP1b points 3 and 4): FN6's
  * `readJobCostSummary` by business line over `marginsPeriod()`, under the viewer's own grants.
  * Its groups are the margins by business line; its `total` the company's revenue, cost, margin,
- * budget, material used, variance and flags. FN6 refuses it without `finance.cost.read` and
+ * budget, material and variance of its jobs with a full budget, and flags. FN6 refuses it without `finance.cost.read` and
  * `finance.read` for the company, so no agent, the workers principal or a voice session reads it.
  */
 export async function homeMargins(

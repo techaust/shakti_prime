@@ -3417,6 +3417,20 @@
       "when": 1798156704088,
       "tag": "0487_vs_projects_fix_round",
       "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1798156705088,
+      "tag": "0488_fu_joined_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1798156706088,
+      "tag": "0489_fu_joined_retention_rls",
+      "breakpoints": true
     }
   ]
 }
