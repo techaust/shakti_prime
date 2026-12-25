@@ -82,12 +82,27 @@ function happens(type: string, target: EventTarget = goOnHere, key?: string): bo
 }
 
 const { mountHook } = await import('../screens/mount-hook');
-const { lookAgain, pageOfOthers } = await import('../screens/opened-for');
+const { lookAgain } = await import('../screens/opened-for');
 const { chooseHere } = await import('../screens/company-tabs');
 const { keepTab } = await import('../screens/work-in-hand');
 const { PAUSE_MS } = await import('../screens/pause');
 const { FIRST_MOMENT_MS } = await import('./first-moment');
 const { useOtherTab } = await import('./use-other-tab');
+
+/**
+ * A page came for these companies, and the frame shows its waiting block in place of it
+ * (`InViewOnly`); the function it answers takes the block away.
+ */
+function pageOfOthers(companies: string): () => void {
+  const block = { dataset: { companyWait: companies } };
+  Object.assign(document, {
+    querySelector: (selector: string) => (selector === '[data-company-wait]' ? block : null),
+  });
+  lookAgain();
+  return () => {
+    Object.assign(document, { querySelector: () => null });
+  };
+}
 
 async function openTab(shown: InView) {
   browser.cookie = shown;
@@ -250,10 +265,14 @@ describe('a page that came for another company than the frame’s', () => {
   });
 
   it('is opened again also when it was here before the tab could follow', async () => {
-    const before = await openTab(1);
-    await before.leave();
-    done = pageOfOthers('1,2');
-    const tab = await mountHook(useOtherTab, { shown: 1 });
+    const tab = await mountHook(
+      (props: { shown: InView }) => {
+        // The block was there before the part that follows.
+        if (done === undefined) done = pageOfOthers('1,2');
+        return useOtherTab(props);
+      },
+      { shown: 1 },
+    );
     expect(tab.visited[0]).toBe('again');
     await tab.leave();
   });

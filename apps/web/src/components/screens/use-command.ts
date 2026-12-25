@@ -59,15 +59,14 @@ export function formKeyFor(
  */
 export function leaveIfSignedOut(error: string): void {
   if (error !== 'unauthorized') return;
-  const { pathname } = window.location;
-  void import('./sign-in-after')
-    .then(
-      (m) => m.signInAfter(error, pathname),
-      () => undefined,
-    )
-    .then((to) => {
-      window.location.assign(to ?? '/sign-in?reason=session_ended');
-    });
+  void import('./sign-in-after').then(
+    (m) => {
+      m.leaveForSignIn();
+    },
+    () => {
+      window.location.assign('/sign-in?reason=session_ended');
+    },
+  );
 }
 
 /**

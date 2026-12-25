@@ -42,24 +42,10 @@ export function lookIfChanged(error: string): void {
   if (error === 'company_changed') lookAgain();
 }
 
-let others: string | undefined;
-
-/** The companies the page on the screen was drawn for, with commas, while the frame names others. */
-export const drawnForOthers = (): string | undefined => others;
-
-/** Notes them and has the tab look; the function it answers says the page is gone or right again. */
-export function pageOfOthers(companies: string): () => void {
-  others = companies;
-  lookAgain();
-  return () => {
-    others = undefined;
-  };
-}
-
 /**
  * A page, shown only while the frame round it names the companies the page was drawn for
  * (docs/08-design-system.md §5). Otherwise a waiting page stands in its place, and the tab is told
- * (`pageOfOthers()`): it opens the page again, or asks first where something is in hand. An
+ * (it reads the block, `drawnForOthers()`): it opens the page again, or asks first where something is in hand. An
  * ordinary press of a link finds both the same, and nothing waits.
  *
  * A page that comes for another company is not even drawn, so nothing of it stays when it is drawn
@@ -76,13 +62,15 @@ export function InViewOnly({
   const same = String(useContext(CompaniesInView)) === companies;
   const [shown, setShown] = useState(same);
   if (same && !shown) setShown(true);
-  useEffect(() => (same ? undefined : pageOfOthers(companies)), [same, companies]);
+  useEffect(() => {
+    if (!same) lookAgain();
+  }, [same, companies]);
   return (
     <>
       {same ? null : (
         <div
           aria-busy
-          data-company-wait
+          data-company-wait={companies}
           className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none"
         />
       )}

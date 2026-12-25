@@ -1,7 +1,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { CompaniesInViewProvider, drawnForOthers, InViewOnly } from './opened-for';
+import { CompaniesInViewProvider, InViewOnly } from './opened-for';
 import { mountHook } from './mount-hook';
 
 afterEach(() => {
@@ -45,11 +45,14 @@ describe('a page inside the frame', () => {
       (at) => () =>
         (tab.current() as ReactElement<{ children: ReactNode[] }>).props.children[
           at
-        ] as ReactElement<{ className: string; children: ReactNode }> | null,
+        ] as ReactElement<{
+          className: string;
+          children: ReactNode;
+          'data-company-wait'?: string;
+        }> | null,
     );
     expect(waits?.()).toBeNull();
     expect(box?.()?.props).toEqual({ className: 'contents', children: 'Page' });
-    expect(drawnForOthers()).toBeUndefined();
 
     let told = 0;
     window.addEventListener('shakti:company-look', () => {
@@ -58,13 +61,13 @@ describe('a page inside the frame', () => {
     await tab.render({ companies: '2,3', children: 'Page' });
     expect(isValidElement(waits?.())).toBe(true);
     expect(box?.()?.props).toEqual({ className: 'hidden', children: 'Page' });
-    expect(drawnForOthers()).toBe('2,3');
+    // What follows the other tabs reads the companies there (`drawnForOthers()`).
+    expect(waits?.()?.props['data-company-wait']).toBe('2,3');
     expect(told).toBeGreaterThan(0);
 
     await tab.render({ companies: '', children: 'Page' });
     expect(waits?.()).toBeNull();
     expect(box?.()?.props.className).toBe('contents');
-    expect(drawnForOthers()).toBeUndefined();
     await tab.leave();
   });
 });

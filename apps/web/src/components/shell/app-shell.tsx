@@ -320,7 +320,9 @@ export function AppShell({
             </div>
           </header>
 
-          <OtherTabCompany companies={companies} shown={activeCompany} />
+          {companies.length > 1 ? (
+            <OtherTabCompany companies={companies} shown={activeCompany} />
+          ) : null}
 
           <main
             id="main-content"
