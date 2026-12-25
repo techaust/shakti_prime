@@ -681,7 +681,7 @@ describe('suspend and reactivate give the true status', () => {
         },
       });
       expect(await statusOf(p.id)).toBe('active');
-      const asRead = AsReadChange.parse(refused?.details.asRead);
+      const asRead = AsReadChange.parse(refused?.details?.asRead);
       expect(
         await run<UserDto>(exec, suspendUser, { userId: p.id, seen: asRead.now }),
       ).toMatchObject({ status: 'suspended' });

@@ -137,7 +137,7 @@ export const CLIENT_SCOPES = {
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
-  '/home': ['leaving'],
+  '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
