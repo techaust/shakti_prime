@@ -383,6 +383,7 @@ create function app.goods_with_customer(p_orders uuid[])
   returns table (order_id uuid, item_id uuid, delivered_on date)
   language sql stable security definer
   set search_path = ''
+  rows 20
 as $$
   select d.sales_order_id, l.item_id,
          (pg_catalog.max(d.delivered_at) at time zone 'Asia/Kolkata')::date

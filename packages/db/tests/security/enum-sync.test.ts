@@ -810,6 +810,9 @@ describe('the lists a definer reads by name are the contracts’ own', () => {
     expect([...(row?.papers ?? [])].sort()).toEqual(
       DOCUMENT_REQUIREMENT_KEYS.filter((key) => PAPER_GIVERS[key] === 'customer').sort(),
     );
-    expect(row?.stages).toEqual([...SUBSIDY_STAGES]);
+    // The stages a rooftop passes, without its two ends.
+    expect(row?.stages).toEqual(
+      SUBSIDY_STAGES.filter((s) => s !== 'completed' && s !== 'cancelled'),
+    );
   });
 });
