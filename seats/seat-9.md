@@ -1,6 +1,6 @@
 seat: 9
 max_agents: 2
-updated: 25-12-2026 13:57 UTC
+updated: 25-12-2026 14:19 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1195
@@ -10,3 +10,11 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: none
 done_when: report: fu-phone-empty joined
 note: Taken over from seat 14: the lead's last word at the end of the report is the list.
+
+lane: 1200
+role: fix
+branch: fix/fu-systems-last
+run_file: docs/runs/phase7/fu-systems-last.md
+wait_for: none
+done_when: report: fu-systems-last done
+note: Small. The last look (git show origin/feat/vs-settings-systems:docs/runs/phase7/vs-settings-systems.md, lane 1129) is the brief. Beside the phone's join.
