@@ -12,7 +12,7 @@ import { listLinkedVouchers, listReconQueue } from '../../../../actions/reconcil
 import { ListPlace } from '../../../../components/finance/list-place';
 import { MatchedRecords } from '../../../../components/finance/matched-records';
 import { RecordsToMatch } from '../../../../components/finance/records-to-match';
-import { TallyWorkPage } from '../../../../components/finance/tally-work-page';
+import { readLastRead, TallyWorkPage } from '../../../../components/finance/tally-work-page';
 import { GrowList } from '../../../../components/screens/grow-list';
 import { ReadFailed } from '../../../../components/screens/read-failed';
 import { navRequires } from '../../../../nav';
@@ -72,8 +72,13 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const failure = read === undefined ? undefined : firstFailure(read);
   const data = read?.ok === true ? read.data : undefined;
   const tab = view === 'waiting' ? 'toMatch' : 'matched';
+  // Nothing was ever read is not the same as everything matched.
+  const lastRead =
+    q === undefined && data?.items.length === 0 ? await readLastRead(entityId) : undefined;
   const none =
-    q !== undefined ? (
+    lastRead?.ok === true && lastRead.data.lastReadAt === null ? (
+      <EmptyState title={t('toMatch.never')} message={t('toMatch.neverNote')} />
+    ) : q !== undefined ? (
       <EmptyState
         title={t('toMatch.nothing', { text: q })}
         message={t(`${tab}.nothingNote`)}

@@ -36,6 +36,7 @@ import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
+import { PersonLeadsPart, type PersonLeads } from './person-leads';
 import { PERSON_STATUS_TONE } from './people-table';
 import { PersonPhones } from './person-phones';
 import type { PersonAct } from './person-question';
@@ -96,6 +97,7 @@ export function PersonScreen({
   links,
   now,
   canOpenRoles,
+  takes,
 }: {
   person: PersonDto;
   selfId: string;
@@ -114,6 +116,8 @@ export function PersonScreen({
   /** When the page was read: a sign-in past its end has ended. */
   now: string;
   canOpenRoles: boolean;
+  /** How they take leads, in each company where leads are theirs to be given; else none. */
+  takes: readonly PersonLeads[];
 }) {
   const t = useTranslations('users');
   const p = useTranslations('users.person');
@@ -403,6 +407,9 @@ export function PersonScreen({
             }))}
           />
         </Section>
+        {takes.length === 0 ? null : (
+          <PersonLeadsPart name={name} rows={takes} companyName={companyName} />
+        )}
         <Section title={p('signingIn')}>
           <Facts
             items={[

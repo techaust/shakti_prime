@@ -231,6 +231,16 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
   const key = listKey(shown.boardInput, shown.companies);
   if (rows.length === 0 && held.length === 0) {
     if (narrowed({ view, ...shown })) return <NothingFound view={view} />;
+    const { going, finished } = read.data.counts;
+    if (going + finished === 0) {
+      return (
+        <EmptyState
+          icon={<ProjectsIcon />}
+          title={t('empties.noneTitle')}
+          message={t(shown.readsCompany ? 'empties.going' : 'empties.goingOwn')}
+        />
+      );
+    }
     return view === 'attention' ? (
       <EmptyState
         icon={<ProjectsIcon />}

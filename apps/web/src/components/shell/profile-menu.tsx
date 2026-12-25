@@ -63,7 +63,8 @@ function TakingLeads({ companies }: { companies: readonly CompanyOption[] }) {
     <DropdownMenuGroup aria-busy={(rows === undefined && !failed) || undefined}>
       {several ? <DropdownMenuLabel>{t('takingLeads')}</DropdownMenuLabel> : null}
       {companies.map((company) => {
-        const taking = rows?.find((row) => row.entityId === company.entityId)?.presence;
+        const row = rows?.find((own) => own.entityId === company.entityId);
+        const taking = row?.presence;
         return (
           <OnOff
             key={company.entityId}
@@ -74,7 +75,9 @@ function TakingLeads({ companies }: { companies: readonly CompanyOption[] }) {
                 : taking === undefined
                   ? 'leadsLoading'
                   : taking === 'present'
-                    ? 'taking'
+                    ? row?.notSet === true
+                      ? 'takingNotSet'
+                      : 'taking'
                     : 'notTaking',
             )}
             checked={taking === 'present'}

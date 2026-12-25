@@ -315,6 +315,7 @@ export function OrderForm({
           <Field
             id="order-hub"
             label={t('hub')}
+            helper={hubs.length === 0 ? t('noHub') : undefined}
             error={wrongIn('order-hub') ?? fieldError('deliverToWarehouseId')}
           >
             <Select

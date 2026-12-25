@@ -1452,6 +1452,7 @@
       "company": "{role}, {company}",
       "takingLeads": "Taking new leads",
       "taking": "On. New leads can come to you.",
+      "takingNotSet": "On, but you are not set to take qualified leads yet. Ask your Sales Team Lead.",
       "notTaking": "Off. No new leads come to you.",
       "leadsLoading": "Checking if you take new leads",
       "leadsFailed": "We couldn't check. Press to try again.",
@@ -1827,8 +1828,8 @@
       "why": {
         "details": "Missing for {companies}: {missing}.",
         "detailsSome": "Something is missing for {companies}.",
-        "detailsStop": "Quotes and proformas go out without it.",
-        "noRates": "No rate is set, so nothing can be quoted and no purchase order approved.",
+        "detailsStop": "Quotes and proformas are printed without that.",
+        "noRates": "No rate is set, so nothing can be quoted and no purchase order approved. The CA gives the rates.",
         "someRates": "{count, plural, one {# of {items} items has no rate, so it can’t be quoted or bought.} other {# of {items} items have no rate, so they can’t be quoted or bought.}}",
         "split": "No split of goods and services is set for {work}, so supply and installation can’t be quoted there as one job.",
         "nobody": "Nobody but an Executive can sign in for {companies}.",
@@ -1849,31 +1850,31 @@
         "sources": "No lead form and no number is set for {companies}, so every lead is typed in by hand."
       },
       "who": {
-        "company_details": "You do this.",
-        "gst_rates": "You or Accounts do this, with the CA’s figures.",
-        "people": "You do this.",
-        "items": "You or the Inventory Manager do this.",
-        "price_list": "You do this.",
-        "pump_curve": "You or the Inventory Manager do this.",
-        "hub": "You do this.",
-        "vendor": "You or the Inventory Manager do this.",
-        "staff_list": "You or HR do this.",
-        "converter": "You or the Sales Team Lead do this.",
-        "lead_sources": "You do this.",
-        "orExecutive": "You or an Executive do this."
+        "company_details": "You",
+        "gst_rates": "You or Accounts",
+        "people": "You",
+        "items": "You or the Inventory Manager",
+        "price_list": "You",
+        "pump_curve": "You or the Inventory Manager",
+        "hub": "You",
+        "vendor": "You or the Inventory Manager",
+        "staff_list": "You or HR",
+        "converter": "You or the Sales Team Lead",
+        "lead_sources": "You",
+        "orExecutive": "You or an Executive"
       },
       "ask": {
-        "company_details": "Ask an Executive.",
-        "gst_rates": "Ask an Executive or Accounts.",
-        "people": "Ask an Executive.",
-        "items": "Ask an Executive or the Inventory Manager.",
-        "price_list": "Ask an Executive.",
-        "pump_curve": "Ask an Executive or the Inventory Manager.",
-        "hub": "Ask an Executive.",
-        "vendor": "Ask an Executive or the Inventory Manager.",
-        "staff_list": "Ask HR.",
-        "converter": "Ask your Sales Team Lead.",
-        "lead_sources": "Ask an Executive."
+        "company_details": "Ask an Executive",
+        "gst_rates": "Ask an Executive or Accounts",
+        "people": "Ask an Executive",
+        "items": "Ask an Executive or the Inventory Manager",
+        "price_list": "Ask an Executive",
+        "pump_curve": "Ask an Executive or the Inventory Manager",
+        "hub": "Ask an Executive",
+        "vendor": "Ask an Executive or the Inventory Manager",
+        "staff_list": "Ask HR",
+        "converter": "Ask your Sales Team Lead",
+        "lead_sources": "Ask an Executive"
       },
       "own": {
         "leadsTitle": "New leads do not come to you",
@@ -3640,7 +3641,7 @@
       "noEnd": "No end date",
       "allPriced": "All priced",
       "notPriced": "{count, plural, one {# not priced} other {# not priced}}",
-      "empty": "There is no price list yet, so nothing can be quoted.",
+      "empty": "There is no price list yet, so nothing can be quoted. An Executive starts the first one.",
       "emptyStart": "Start the first price list. Until one is in use, nothing can be quoted.",
       "more": "Only the newest lists are shown here."
     },
@@ -4169,7 +4170,13 @@
       "phones": "Phones with the field app",
       "noPhones": "No phone is signed in to the field app now.",
       "phonesOut": "Phones signed out",
-      "phonesOutCaption": "Phones signed out of the field app"
+      "phonesOutCaption": "Phones signed out of the field app",
+      "takes": {
+        "title": "Taking leads",
+        "qualified": "Takes qualified leads, {company}",
+        "ownOn": "“Taking new leads” is on. {name} turns it on and off in the menu under their own name.",
+        "ownOff": "“Taking new leads” is off, so no new lead comes to them. {name} turns it on in the menu under their own name."
+      }
     },
     "roleIn": "{company}: {role}",
     "roleInTeam": "{company}: {role}, {team}"
@@ -7590,8 +7597,8 @@
     },
     "itemsCaption": "Items in the catalogue",
     "kitsCaption": "Kits in the catalogue",
-    "itemsEmpty": "No items yet.",
-    "kitsEmpty": "No kits yet. A kit is several items sold together as one line.",
+    "itemsEmpty": "No items yet. An Executive or the Inventory Manager adds them, each with its HSN code.",
+    "kitsEmpty": "No kits yet. A kit is several items sold together as one line. An Executive or the Inventory Manager makes it.",
     "itemsNoMatch": "No item matches. Change what you search for or a filter.",
     "kitsNoMatch": "No kit matches. Change what you search for or a filter.",
     "failed": {
@@ -7898,7 +7905,7 @@
     "toCome": "Still to come",
     "ratesCaption": "GST rates that apply now, with their dates",
     "ratesToComeCaption": "GST rates that start later, with their dates",
-    "ratesEmpty": "No GST rates yet. Accounts adds each rate with the notification it comes from.",
+    "ratesEmpty": "No GST rates yet. An Executive or Accounts adds each rate, with the notification it comes from.",
     "rulesHeading": "Solar split",
     "rulesCaption": "Goods and services split that applies now, by business line",
     "rulesToComeCaption": "Splits that start later, with their dates",
@@ -7969,7 +7976,8 @@
       "lastDayTooSoon": "The last day can't be before the first day. Check both dates.",
       "dateWrong": "Enter the date as DD-MM-YYYY.",
       "submit": "Save split",
-      "done": "The composite supply split is saved."
+      "done": "The composite supply split is saved.",
+      "segmentHelper": "Farmer pumps and dealers’ goods are taxed item by item, so they have no split."
     },
     "startQuestion": {
       "title": "Start on {date}?",
@@ -11477,6 +11485,7 @@
       "companyMissing": "Choose the company that buys.",
       "vendorMissing": "Choose the vendor.",
       "chooseHub": "Choose a hub",
+      "noHub": "No hub is set up yet, so nothing can be delivered. An Executive adds the first one under Stock, Hubs and bins.",
       "hubMissing": "Choose where the goods go.",
       "vendorTitle": "Change the vendor?",
       "vendorIntro": "{count, plural, one {The item you added is taken off, because each vendor supplies its own items.} other {The # items you added are taken off, because each vendor supplies its own items.}}",
@@ -12572,6 +12581,7 @@
       "attentionTitle": "Nothing needs you now",
       "attention": "Projects that wait for us, or are late, stand here first.",
       "attentionLink": "See every project",
+      "noneTitle": "No project yet",
       "goingTitle": "No projects going on",
       "going": "A project starts when an order that needs installing is confirmed.",
       "goingOwn": "A project shows here once you are named on it.",
@@ -13412,7 +13422,7 @@
       "showLeft": "Show people who have left",
       "add": "Add a person",
       "caption": "Staff",
-      "empty": "No one is on the staff list yet.",
+      "empty": "Nobody is on the staff list yet. HR adds each person, with a shift.",
       "noMatch": "No one on the staff list has that name.",
       "columns": {
         "name": "Name",
@@ -13472,7 +13482,7 @@
       "putBack": "Put back on the list",
       "balances": "Leave balance",
       "balancesCaption": "Days of each leave type",
-      "noLeaveTypes": "No leave types are set up yet. HR adds them under Leave types.",
+      "noLeaveTypes": "No kind of leave is set up yet. HR adds it in Settings, Kinds of leave.",
       "requests": "Leave asked for",
       "requestsCaption": "Leave asked for, newest first",
       "noRequests": "No leave asked for yet.",
@@ -13497,7 +13507,7 @@
       "balanceForm": {
         "title": "Change {name}'s leave balance",
         "intro": "Give days of a leave type, or correct the balance up or down. The reason is kept with the change.",
-        "noLeaveTypes": "No leave types are set up yet. Add one under Leave types first.",
+        "noLeaveTypes": "No kind of leave is set up yet. Add one in Settings, Kinds of leave, first.",
         "leaveType": "Leave type",
         "kind": "Change",
         "grant": "Give days",
@@ -13565,7 +13575,7 @@
       "takeBack": "Take back",
       "approve": "Approve",
       "reject": "Turn down",
-      "noLeaveTypes": "No leave types are set up yet. Ask HR to add them.",
+      "noLeaveTypes": "No kind of leave is set up yet. Ask HR to add one.",
       "mineTitle": "Your leave",
       "balances": "Your balance",
       "noRequests": "You have not asked for leave yet.",
@@ -17558,6 +17568,10 @@
       "moreItems": "{count, plural, one {and # more} other {and # more}}",
       "actionOf": "{action}: {number}, {vendor}",
       "empty": {
+        "none": {
+          "title": "Nothing is on order yet",
+          "note": "An Executive or the Inventory Manager makes the first one. It needs a vendor, an item and a hub to deliver to."
+        },
         "attention": {
           "title": "Nothing needs attention",
           "note": "Orders to approve, orders to send and orders past their day show here."
@@ -17763,11 +17777,11 @@
       "empty": {
         "suppliers": {
           "title": "No suppliers yet",
-          "note": "Add whom the companies buy from. Purchase orders and quotes then start from here."
+          "note": "An Executive or the Inventory Manager adds whom the companies buy from. Purchase orders and quotes then start from here."
         },
         "contractors": {
           "title": "No contractors yet",
-          "note": "Add whom the companies pay for labour or installation. Their charges go in a project’s costs."
+          "note": "An Executive or the Inventory Manager adds whom the companies pay for labour or installation. Their charges go in a project’s costs."
         },
         "archived": {
           "title": "No archived vendors",
@@ -18258,6 +18272,7 @@
       "leftNone": "none left",
       "leftBelow": "taken more than given",
       "noKinds": "HR has not set up any leave yet.",
+      "noDays": "HR has not given you days in this company yet.",
       "record": "Your staff record",
       "asked": {
         "title": "Your leave",
@@ -18960,6 +18975,8 @@
       "purchase": "A purchase is not matched to an order",
       "empty": "Every record is matched",
       "emptyNote": "A record from Tally waits here when it names no order we know.",
+      "never": "Nothing has come from Tally yet",
+      "neverNote": "An Executive connects Tally in Settings. Its records then arrive by themselves, and those that name no order wait here.",
       "nothing": "No record found for “{text}”",
       "nothingNote": "Only records waiting to be matched are looked through. It may be under Matched.",
       "owesNothing": "Nothing is owed on it any more."

@@ -1,9 +1,10 @@
-import { IdSchema, STAFF_ROLE_KEYS } from '@shakti/contracts';
+import { IdSchema, STAFF_ROLE_KEYS, type StaffRoleKey } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listUserSessions, readUser } from '../../../../../actions/admin';
 import { listMobileDevices } from '../../../../../actions/field';
+import { listCallerProfiles } from '../../../../../actions/handover';
 import { readPersonStanding } from '../../../../../actions/hr';
 import type { ActionResult } from '../../../../../actions/result';
 import { listTeamOptions } from '../../../../../actions/teams';
@@ -24,6 +25,9 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('admin-users'), (await getTranslations('users'))('title'));
 }
+
+/** The roles the platform gives leads to. */
+const GIVEN_LEADS: readonly StaffRoleKey[] = ['tele_caller_cc', 'tele_caller_lc'];
 
 /** What a part of the page read, or why it could not: the rest of the page stands without it. */
 const part = <T,>(result: ActionResult<T>) => ({
@@ -79,10 +83,16 @@ export default async function PersonPage({
       />
     );
   }
-  const [sessions, phones, standing] = await Promise.all([
+  // Whoever is given leads: where they take none, this page says which switch is off.
+  const given = user.entityRoles.filter(
+    (r) => GIVEN_LEADS.includes(r.roleKey) && principal.entityIds.includes(r.entityId),
+  );
+  const asked = user.status === 'active' && can('crm.lead.assign', 'entity') ? given : [];
+  const [sessions, phones, standing, profiles] = await Promise.all([
     listUserSessions({ userId: user.id }),
     can('field.device.revoke', 'entity') ? listMobileDevices({ userId: user.id }) : undefined,
     handsOver(user, leftSignIn) ? readPersonStanding({ userId: user.id }) : undefined,
+    Promise.all(asked.map(({ entityId }) => listCallerProfiles({ entityId }))),
   ]);
   return (
     <PersonScreen
@@ -97,6 +107,11 @@ export default async function PersonPage({
       links={standingLinks(visibleNav(principal.permissions), user.id)}
       now={new Date().toISOString()}
       canOpenRoles={can('admin.roles.write', 'all')}
+      takes={asked.flatMap(({ entityId }, i) => {
+        const read = profiles[i];
+        const profile = read?.ok === true ? read.data.find((p) => p.userId === user.id) : undefined;
+        return profile === undefined ? [] : [{ entityId, profile }];
+      })}
     />
   );
 }

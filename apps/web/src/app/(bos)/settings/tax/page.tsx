@@ -1,3 +1,4 @@
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { readTaxSettings } from '../../../../actions/tax';
@@ -40,6 +41,7 @@ export default async function TaxSettingsPage({
   return (
     <TaxSettingsScreen
       settings={settings.data}
+      splitWork={WORKSHOP_DEFAULTS.tax.compositeSegments}
       view={view}
       today={istToday(new Date())}
       canChooseAll={canChooseAllCompanies(screen)}

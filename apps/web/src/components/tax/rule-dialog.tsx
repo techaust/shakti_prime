@@ -1,11 +1,11 @@
 'use client';
 
 import { DateInput, Field, Input, Select, toast, type ReturnFocusTo } from '@shakti/ui';
+import type { Segment } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { setCompositeRule } from '../../actions/tax';
 import { percentFromTyped } from '../../screens/catalogue';
-import { SEGMENTS } from '../../screens/contract-values';
 import { FormDialog } from '../companies/form-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -28,11 +28,14 @@ type Problem = PercentField | 'shares' | 'from' | 'to' | 'order';
 
 /** Adds the goods and services split of a composite supply for a business line (`tax.composite.set`). */
 export function RuleDialog({
+  segments,
   today,
   returnFocusTo,
   onClose,
   onSaved,
 }: {
+  /** The business lines whose supply and installation are taxed as one job. */
+  segments: readonly Segment[];
   /** The day in India, as `YYYY-MM-DD`. */
   today: string;
   returnFocusTo: ReturnFocusTo;
@@ -121,9 +124,14 @@ export function RuleDialog({
       onClose={onClose}
       asks={question}
     >
-      <Field id="rule-segment" label={t('segment')} error={fieldError('segment')}>
-        <Select name="segment" defaultValue={SEGMENTS[0]}>
-          {SEGMENTS.map((s) => (
+      <Field
+        id="rule-segment"
+        label={t('segment')}
+        helper={t('segmentHelper')}
+        error={fieldError('segment')}
+      >
+        <Select name="segment" defaultValue={segments[0]}>
+          {segments.map((s) => (
             <option key={s} value={s}>
               {activity(`values.segment.${s}`)}
             </option>

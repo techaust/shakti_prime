@@ -215,7 +215,13 @@ export default async function PurchaseOrdersPage({
       ) : null}
       {list.ok && rows.length === 0 ? (
         <Nothing
-          tab={tab}
+          tab={
+            ask.only === undefined &&
+            tabs.ok &&
+            PURCHASE_TABS.every((view) => tabs.data[view] === 0)
+              ? 'none'
+              : tab
+          }
           q={q}
           narrowed={ask.only !== undefined || hubId !== undefined || vendorId !== undefined}
           all={buyingAddress(PATH, { company, view: tab })}
@@ -290,14 +296,15 @@ async function Nothing({
   all,
   elsewhere,
 }: {
-  tab: PurchaseView;
+  /** `none`: no order was ever made, so there is no tab to look on. */
+  tab: PurchaseView | 'none';
   q: string | undefined;
   narrowed: boolean;
   all: Route;
   elsewhere: readonly { view: PurchaseTab; href: Route }[];
 }) {
   const t = await getTranslations('buying.work');
-  if (q === undefined && !narrowed) {
+  if (tab === 'none' || (q === undefined && !narrowed)) {
     return <EmptyState title={t(`empty.${tab}.title`)} message={t(`empty.${tab}.note`)} />;
   }
   const [other] = elsewhere;

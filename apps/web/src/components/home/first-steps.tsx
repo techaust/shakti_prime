@@ -115,16 +115,12 @@ async function firstWords(viewer: FirstStepsViewer) {
       case 'gst_rates': {
         const [p] = partsOf(line, 'gst_rates');
         if (p === undefined) return [];
-        return [
-          ...(!p.anyRate
-            ? [t('why.noRates')]
-            : p.withoutRate === 0
-              ? []
-              : [t('why.someRates', { count: p.withoutRate, items: p.items })]),
-          ...(p.noSplit.length === 0
-            ? []
-            : [t('why.split', { work: namesOf(p.noSplit.map((s) => inSentence(segment(s)))) })]),
-        ];
+        // The splits come after the rates: one thing at a time.
+        if (!p.anyRate) return [t('why.noRates')];
+        if (p.withoutRate > 0) {
+          return [t('why.someRates', { count: p.withoutRate, items: p.items })];
+        }
+        return [t('why.split', { work: namesOf(p.noSplit.map((s) => inSentence(segment(s)))) })];
       }
       case 'people': {
         const of = (is: (p: { active: number; invited: number; withoutTeam: number }) => boolean) =>
@@ -226,11 +222,10 @@ function OpenStep({
     <TodoItem
       icon={<Icon />}
       title={title}
-      detail={[
+      detail={`${words.who(line)} · ${[
         ...words.why(line),
-        words.who(line),
         ...(line.way.kind === 'widen' ? [words.widen] : []),
-      ].join(' ')}
+      ].join(' ')}`}
       {...(line.way.kind === 'do'
         ? {
             action: (

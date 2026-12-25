@@ -3,7 +3,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { cache, type ReactNode } from 'react';
 import { readTallyLastRead, readTallyWorkCounts } from '../../actions/reconciliation';
 import type { ActionResult } from '../../actions/result';
 import { SEARCH_MIN_CHARS } from '../../screens/contract-values';
@@ -14,6 +14,9 @@ import { dailyChecksHref, monthStockHref, recordsHref } from '../../screens/tall
 import { momentValues } from '../date-time';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
+
+/** When one company's records were last read, once for the page and what stands on it. */
+export const readLastRead = cache((entityId: number) => readTallyLastRead({ entityId }));
 
 export type TallyWorkTab = 'toMatch' | 'dailyCheck' | 'monthEndStock' | 'matched';
 
@@ -50,7 +53,7 @@ export async function TallyWorkPage({
     getTranslations('tallyWork'),
     getTranslations('money'),
     given ?? readTallyWorkCounts({ entityId, ...(q === undefined ? {} : { q }) }),
-    readTallyLastRead({ entityId }),
+    readLastRead(entityId),
   ]);
   const data = counts.ok ? counts.data : undefined;
   const tabs: { id: TallyWorkTab; href: Route; count: number | undefined; urgent: boolean }[] = [

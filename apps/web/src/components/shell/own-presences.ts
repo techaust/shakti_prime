@@ -11,6 +11,8 @@ import { settle } from '../screens/settle';
 interface Row {
   entityId: number;
   presence: CallerPresence;
+  /** Nobody has set them to take qualified leads there, which are the ones they are given. */
+  notSet: boolean;
 }
 
 /**
@@ -48,7 +50,7 @@ export function useOwnPresences(): {
   }
 
   function show(entityId: number, presence: CallerPresence) {
-    setRows((all) => all?.map((row) => (row.entityId === entityId ? { entityId, presence } : row)));
+    setRows((all) => all?.map((row) => (row.entityId === entityId ? { ...row, presence } : row)));
   }
 
   function set(entityId: number, presence: CallerPresence) {

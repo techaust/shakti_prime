@@ -49,6 +49,7 @@ const show = (rows = rates) =>
   mount(
     <TaxSettingsScreen
       settings={{ rates: rows, compositeRules: [], coversAllCompanies: true }}
+      splitWork={['residential_rooftop', 'commercial_epc']}
       view="rates"
       today={TODAY}
       canChooseAll={false}

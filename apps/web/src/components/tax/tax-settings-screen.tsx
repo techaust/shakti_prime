@@ -2,6 +2,7 @@
 
 import type {
   CompositeRuleListRowDto,
+  Segment,
   TakeBackDto,
   TaxRateListRowDto,
   TaxSettingsDto,
@@ -58,11 +59,14 @@ interface Taken {
  */
 export function TaxSettingsScreen({
   settings,
+  splitWork,
   view,
   today,
   canChooseAll,
 }: {
   settings: TaxSettingsDto;
+  /** The business lines a split is offered for: every other is taxed item by item. */
+  splitWork: readonly Segment[];
   view: TaxView;
   /** The day in India, as `YYYY-MM-DD`. */
   today: string;
@@ -295,7 +299,11 @@ export function TaxSettingsScreen({
           earlierCaption={t('earlierRulesCaption')}
         />
       )}
-      {!adding ? null : rates ? <RateDialog {...dialog} /> : <RuleDialog {...dialog} />}
+      {!adding ? null : rates ? (
+        <RateDialog {...dialog} />
+      ) : (
+        <RuleDialog segments={splitWork} {...dialog} />
+      )}
       {taken === undefined ? null : (
         <TakeBackQuestion
           key={taken.id}

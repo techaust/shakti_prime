@@ -70,6 +70,8 @@ export async function loadOwnPresence(
 export interface OwnPresence {
   entityId: number;
   presence: CallerPresence;
+  /** They convert leads there and nobody has set them to take qualified ones, which goes with it. */
+  notSet: boolean;
 }
 
 /**
@@ -82,14 +84,25 @@ export async function loadOwnPresences(
 ): Promise<OwnPresence[]> {
   if (ctx.entityIds.length === 0) return [];
   const cp = schema.callerProfiles;
+  const uer = schema.userEntityRoles;
+  const r = schema.roles;
   const rows = await ctx.tx
-    .select({ entityId: cp.entityId, presence: cp.presence })
-    .from(cp)
-    .where(and(eq(cp.userId, ctx.principal.id), inArray(cp.entityId, [...ctx.entityIds])));
-  return ctx.entityIds.map((entityId) => ({
-    entityId,
-    presence: CallerPresenceSchema.parse(
-      rows.find((row) => row.entityId === entityId)?.presence ?? 'away',
-    ),
-  }));
+    .select({
+      entityId: uer.entityId,
+      converts: sql<boolean>`${r.key} = 'tele_caller_lc'`,
+      presence: cp.presence,
+      isConverter: cp.isConverter,
+    })
+    .from(uer)
+    .innerJoin(r, eq(r.id, uer.roleId))
+    .leftJoin(cp, and(eq(cp.userId, uer.userId), eq(cp.entityId, uer.entityId)))
+    .where(and(eq(uer.userId, ctx.principal.id), inArray(uer.entityId, [...ctx.entityIds])));
+  return ctx.entityIds.map((entityId) => {
+    const row = rows.find((own) => own.entityId === entityId);
+    return {
+      entityId,
+      presence: CallerPresenceSchema.parse(row?.presence ?? 'away'),
+      notSet: row?.converts === true && row.isConverter !== true,
+    };
+  });
 }

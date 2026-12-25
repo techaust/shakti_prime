@@ -34,6 +34,9 @@ export async function MyLeave({
   const t = await getTranslations('myWork.leave');
   const words = await getTranslations('myWork');
   const kinds = screen.balances.filter((b) => b.employeeId === record.id);
+  const offered = screen.leaveTypes.some(
+    (k) => k.entityId === null || k.entityId === record.entityId,
+  );
   const requests = screen.requests.filter((r) => r.employeeId === record.id);
   return (
     <>
@@ -46,7 +49,7 @@ export async function MyLeave({
         link={<Link href={`/hr/people/${record.id}`}>{t('record')}</Link>}
       >
         {kinds.length === 0 ? (
-          <p className="text-text-muted">{t('noKinds')}</p>
+          <p className="text-text-muted">{t(offered ? 'noDays' : 'noKinds')}</p>
         ) : (
           <Figures>
             {kinds.map((b) => (
