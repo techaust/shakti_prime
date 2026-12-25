@@ -464,6 +464,17 @@ The review of the helper (`fix/fu-read-then-done`) found that a second press can
 
 **Skills:** `add-command`, `vercel-react-best-practices`; `web-design-guidelines` was loaded, but its rules stand on a site this session may not reach, so `docs/08-design-system.md` was used instead.
 
+### 25-12-2026, the lead: the last mends, after seat 20's check
+
+All thirteen, as the check proposes, each small, N1 to N4 with a test that fails without it, N6 the three tests. To be exact:
+
+- **N1:** a receipt can be taken back when every later movement of its goods was itself reversed. By hand moved back is not a reversal: that stays refused, and the sentence names the movement, so the Inventory Manager knows what to reverse.
+- **N5:** the rule stands for the whole product in `packages/ui/src/number-value.ts` on `feat/vs-stock` (a comma counts only between thousands, Indian or western groups; "7,5" is refused with a sentence). Take that file and its test over word for word, use it in receiving and in the order's form, and change nothing in it.
+- **N10:** the row of an item only a quote names says so and offers *Add it*.
+- **N11:** the drawing's sentence for an ended quote.
+
+Then lint, types, the unit tests, the suites and journeys of the area, the build and `js-budget`, and `report: vs-buying ready`. No further review: the lead reads the difference and GitHub runs every check.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
