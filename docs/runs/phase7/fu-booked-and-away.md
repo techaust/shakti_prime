@@ -23,4 +23,94 @@ Who is *told* (the bell, Home) is `fix/fu-next-person`'s, which stands on your o
 
 ## Report
 
+### 25-12-2026, seat 6 (lane 1157): early check, every state of a person against every place that asks
+
+Written from the code on `76fa109ad`, before anything was built. "Today" is what stands there now; the rest is what this slice builds.
+
+#### 1. The states
+The states are of one person, one company and one stretch of time. What "today" says nothing of is marked **(new)**.
+
+| State | When it is so | Warns or refuses |
+|---|---|---|
+| **Free** | none of the others | books |
+| **No role here** | no role in the company, or **(new)** one whose role opens no project there (no `projects.read` of any reach, as a Store Manager) | refuses |
+| **Left** | closed as left; **(new)** or the last day is over at that hour, by the staff lists: that company's own record, or, where it keeps none, every record they have | refuses |
+| **Cannot sign in yet** | invited and not in yet, or suspended | refuses |
+| **Away** | approved leave, or training and other time away that was recorded | a clash: saved only with a reason, as today |
+| **Asked to be away (new)** | leave asked for and not answered, touching that time | warns: named before the save, no reason asked |
+| **Elsewhere** | another visit then, or too little time on the road | a clash, as today |
+| **Off the project (new)** | a booked visit of somebody who opens only their own projects and is no longer on this one | of the visit, not of the hour: it needs somebody else |
+
+**Two companies.** Leave of one company keeps the person from a visit of the other: it is said without its kind, as today, and leave asked for likewise. A role and a last day count for the company they are of: whoever left the first and still works in the second goes on the second's visits only. Whoever is on one staff list and has a role in four companies leaves all four with that one last day.
+
+#### 2. The places
+| Place | Who reads it | No role, left, not signed in | Away | Asked to be away | Elsewhere |
+|---|---|---|---|---|---|
+| **Who goes** (book, move, crew) | `projects.schedule.write` of the company | not offered; one who has the visit is marked "cannot go on visits here"; a last day still to come: refused for a day after it, and that day is not among the free times | not among the free times; beside the form "On leave" | not among the free times; beside the form **"Asked to be away, not decided yet"** | as today |
+| **Clash check** before a save | the same | refused with "Choose somebody else" | named, a reason asked | **named, "asked to be away on this day, not decided yet"; a second press saves** | named, a reason asked |
+| **The save itself** (propose, confirm, move, book) | the same | refused | a clash not shown before is named and refused once, as today | **one not shown before is named and refused once** | as today |
+| **The assistants** | none reads why | never offered | never offered | **never offered; a customer's pick of it is answered with new times** | as today |
+| **The board and one visit** | the same | **"… cannot go on this visit"**, and *Somebody else has to go* | "Clash: away then" | **shaded lighter with its words; the visit is not called a clash** | as today |
+| **Crew**, joining | the same | refused | a clash with each visit | **named, no reason asked** | as today |
+| **Leave to decide**: the request's page, and the question before *Approve* | whoever decides it (HR, the Executive, the General Manager, their manager) | – | **"2 visits are booked on these days"**: each with its customer's village and hour where the decider reads that visit, else the count | – | – |
+| **Change roles** | `admin.users.write` | **a question names what the new role cannot open: projects, visits, leads, chats, what waits for their decision** | – | – | – |
+| **Off a project** | `projects.write` of the company | **a question names their visits to come on it** | – | – | – |
+| **Last day set or changed** | `hr.employee.write` | **the question counts the visits after that day, and names those the reader may read; projects and chats join what it names today** | – | – | – |
+| **Put back, last day taken back** | the same | the visits still in their name leave *Somebody else has to go* by themselves; one given to somebody else stays there | – | – | – |
+| ***Somebody else has to go*** (new, on the schedule) | `projects.schedule.write` | every visit to come, kept or booked, whose person cannot come at its hour, each with "The person on this visit cannot come" and the way to give it on | the same words | not there | not there |
+| **A project's visits** | whoever reads the project's company | the same words in place of the name | the same words | – | – |
+| **Whose visit it was** | themselves | nothing tells them it is theirs: no notice of a visit goes to who can no longer open it | – | – | – |
+
+**What is never said:** the kind of leave, its reason and its days, to anybody but who reads the leave itself; and why a person cannot come, in *Somebody else has to go* and on the project. A last day still to come is told to nobody on the schedule: only that the person cannot go on that day.
+
+**Offered** in the brief is read as *kept*: a time booked by nobody yet (`proposed`). A time an assistant has only offered in a chat holds nobody; it lapses at the customer's pick, and leave asked for now makes it lapse too.
+
+#### 3. The one read
+**In the database** (both held by the owner and granted to nobody; a definer with its own caller check stands before each):
+
+```sql
+app.who_cannot_come(p_entity smallint, p_people uuid[], p_from timestamptz, p_to timestamptz)
+  returns table (person_id uuid, why text, starts_at timestamptz, ends_at timestamptz)
+-- why: 'no_role' | 'left' | 'no_sign_in' | 'away' | 'asked'
+-- One row for each stretch in the way between the two times, cut to them. No row: they can come.
+
+app.visits_without_their_person(p_entity smallint, p_person uuid)
+  returns table (slot_id uuid, project_id uuid, person_id uuid, starts_at timestamptz,
+                 ends_at timestamptz, state text)
+-- The visits to come, kept or booked, whose person cannot come at their hour (any of the first four,
+-- or off the project). Of one person, or of everybody where p_person is null.
+```
+
+**In TypeScript:** `packages/domain/src/projects/can-come.ts` puts it beside the other visits (`app.schedule_busy()`), and `findScheduleConflicts()` alone still names what stands in a visit's way. The board, the clash check, the booking and the crew ask through it. `app.people_not_going()` and `app.leave_meeting_visit()` answer from it, so the rule stands once.
+
+**For `fu-next-person`:**
+- Both functions stay as they are written here. Your own definer (behind `app.require_notice_sender()`) calls them: they need no permission, and are granted to no login role.
+- *Is this person at work now?* No row of `app.who_cannot_come(company, array[person], now(), now() + interval '1 minute')` with a `why` other than `asked`.
+- *Which visits need somebody (H72, H73)?* `app.visits_without_their_person(company, person)`; the project's `owner_id` is whose turn it is. Never give `why` on.
+- *When?* `projects.visit_people.changed` (`payload.personId`) in each company concerned: raised today by a changed role, and from this slice on also by a last day set, changed or taken back and by a person taken off a project, whenever visits to come stand in their name. Approved leave keeps `projects.visit.person_away`.
+- *The words:* "The person on this visit cannot come."
+
+#### 4. Two at once: one lock order
+`people's access` (`admin.executives`) → `the leave request's row` → `the staff record's row` → `the project's picks` → `the project's row` → `the visit's row` → `the crew` → **`the person's schedule`** (`schedule:<person>`, several in order of id), always last.
+
+- **Booking** (propose, confirm, move, the crew) takes the project, the visit, the crew and then each person's schedule, as today, and reads the person after it.
+- **New:** asking for leave, approving it, changing a role and setting a last day take the person's schedule too, after their own rows, and read the visits after it. Whoever comes second waits, and then sees what the first left.
+- Asking for leave and approving it hold the staff record first (`for key share`), because the row they write points at it and a last day locks it: without that the two could wait for each other.
+- Taking somebody off a project needs nothing new: a booking holds the project's row already.
+
+**What a question showed goes back** as `seen`: `{ visits: [{ id, startsAt }], others: n }`, the visits by name and the number of those the reader may not read. The command reads them again under the lock and refuses when they differ, with the visits as they are now, so the question names the new one before anything is saved. Not sent, it counts as "no visit was shown", so no way in passes over a visit in silence.
+
+| Two at once | The booking is first | The other is first |
+|---|---|---|
+| booking, asking for leave | the request is saved; the visit stands in the question before it is approved | the booking is told once: "asked to be away" |
+| booking, approving leave | the approval is refused once and names the visit | the booking is told: "on leave", and asks a reason |
+| booking, changing the role | the change is refused once and names the visit | the booking is refused: choose somebody else |
+| booking, the last day | the last day is refused once and names the visit | the booking is refused for a day after it |
+
+Each has its test on two connections in both orders, for a new visit; a move has them for the approval and the last day.
+
+#### 5. Weights
+`/projects/schedule`, `/hr/people/[id]`, `/hr/leave` and `/admin/users/[id]` are measured before and after. *Somebody else has to go* is drawn on the server; the visits of a question are read when it is opened.
+
+
 ## Review
