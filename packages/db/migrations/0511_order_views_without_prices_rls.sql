@@ -57,11 +57,14 @@ begin
   end if;
   if not exists (select 1 from public.sales_orders so
                   where so.id = p_order
-                    and so.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
-     or not (v_sends
-             or (v_pays and app.order_finance_readable(p_order))
-             -- A reader of payments may read an order whose payments they do not.
-             or app.order_person_reads(p_order)) then
+                    and so.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    return null;
+  end if;
+  -- Apart from the question above: with a table in it this one is planned anew for every order.
+  if not (v_sends
+          or (v_pays and app.order_finance_readable(p_order))
+          -- A reader of payments may read an order whose payments they do not.
+          or app.order_person_reads(p_order)) then
     return null;
   end if;
   return app.order_payment_gate_now(p_order);
