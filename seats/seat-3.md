@@ -1,6 +1,6 @@
 seat: 3
 max_agents: 2
-updated: 25-12-2026 06:54 UTC
+updated: 25-12-2026 07:56 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1128
@@ -10,3 +10,11 @@ run_file: docs/runs/phase7/vs-settings-systems.md
 wait_for: none
 done_when: report: vs-settings-systems ready
 note: New to you: seats 18 and 19 built it, seat 16 checked it twice. Read its check of 25-12-2026 whole, then the lead's ruling at the end of the report: A to K, then take in origin/join/two.
+
+lane: 1143
+role: review
+branch: fix/fu-other-person
+run_file: docs/runs/phase7/fu-other-person.md
+wait_for: report: fu-other-person done
+done_when: review: fu-other-person, the second look
+note: Tier A, the second of two, without reading seat 13's first: what is written, read, counted, paid or shown in the wrong person's name, when two people share one computer; and does the person at the screen understand what happened and lose nothing.
