@@ -22,3 +22,5 @@ export * from './waiting';
 export * from './approvals';
 // J10 DISCOM packs
 export * from './discom-packs';
+// How the projects of the orders a person sold stand.
+export * from './sold';

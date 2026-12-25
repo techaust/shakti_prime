@@ -39,12 +39,16 @@ export const PERMISSION_KEYS = [
   'inventory.dispatch.arrive',
   'inventory.eway.write',
   'inventory.warranty.write',
+  // A warranty claim on goods delivered on an order the person sold, and nothing else of the claims.
+  'inventory.warranty.raise',
   'procurement.po.write',
   'procurement.grn.write',
   'procurement.rate.read',
   // U2: approving a purchase order (docs/03-roadmap-appendix/phase3.md §4, question 5 (a)).
   'procurement.po.approve',
   'projects.read',
+  // How the projects of the orders a person sold stand: four facts, never the project itself.
+  'projects.sold.read',
   'projects.write',
   'projects.gate.approve',
   'projects.qc.signoff',
@@ -353,6 +357,9 @@ export const AGENT_FORBIDDEN_PERMISSIONS = [
   'privacy.write',
   // J6: a project's cost lines are a person's charges (phase4 §7.3, question 1 (a)).
   'projects.cost.write',
+  // Whoever sold an order answers its customer: a person's word, never an agent's.
+  'projects.sold.read',
+  'inventory.warranty.raise',
 ] as const satisfies readonly PermissionKey[];
 
 /**
@@ -526,11 +533,13 @@ export const PERMISSION_SCOPES: Record<PermissionKey, readonly Scope[]> = {
   'inventory.dispatch.arrive': ['own', 'entity', 'all'],
   'inventory.eway.write': ['entity', 'all'],
   'inventory.warranty.write': ['entity', 'all'],
+  'inventory.warranty.raise': ['own', 'team', 'entity', 'all'],
   'procurement.po.write': ['entity', 'all'],
   'procurement.grn.write': ['entity', 'all'],
   'procurement.rate.read': ['entity', 'all'],
   'procurement.po.approve': ['entity', 'all'],
   'projects.read': ['own', 'entity', 'all'],
+  'projects.sold.read': ['own', 'team', 'entity', 'all'],
   'projects.write': ['own', 'entity', 'all'],
   'projects.gate.approve': ['entity', 'all'],
   'projects.qc.signoff': ['entity', 'all'],

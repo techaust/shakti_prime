@@ -1,0 +1,5 @@
+ALTER TABLE "warranty_claims" ADD COLUMN "sales_order_id" uuid;--> statement-breakpoint
+ALTER TABLE "warranty_claims" ADD CONSTRAINT "warranty_claims_sales_order_fk" FOREIGN KEY ("sales_order_id","entity_id") REFERENCES "public"."sales_orders"("id","entity_id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "warranty_claims_waiting_goods_unique" ON "warranty_claims" USING btree ("sales_order_id","item_id") WHERE "warranty_claims"."sales_order_id" is not null and "warranty_claims"."state" = 'raised';--> statement-breakpoint
+CREATE INDEX "warranty_claims_sales_order_idx" ON "warranty_claims" USING btree ("sales_order_id") WHERE "warranty_claims"."sales_order_id" is not null;--> statement-breakpoint
+ALTER TABLE "warranty_claims" ADD CONSTRAINT "warranty_claims_sold_goods_check" CHECK ("warranty_claims"."sales_order_id" is null or "warranty_claims"."item_id" is not null);

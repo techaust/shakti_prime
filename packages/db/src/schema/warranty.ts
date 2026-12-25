@@ -16,6 +16,7 @@ import { accounts, customerSites } from './accounts';
 import { actorsRequired, timestamps } from './columns';
 import { entities } from './entities';
 import { items } from './items';
+import { salesOrders } from './sales-orders';
 import { serials } from './stock';
 import { vendors } from './vendors';
 
@@ -39,7 +40,12 @@ export const warrantyClaims = pgTable(
       .notNull()
       .references(() => accounts.id),
     siteId: uuid('site_id').references(() => customerSites.id),
-    /** The failed product, known once the serial is (or from the serial it was raised on). */
+    /** The order the goods were delivered on, for a claim raised by whoever sold it. */
+    salesOrderId: uuid('sales_order_id'),
+    /**
+     * The failed product: named with the order it was sold on, or known once the serial is (or
+     * from the serial it was raised on).
+     */
     itemId: uuid('item_id').references(() => items.id),
     serialId: uuid('serial_id'),
     reportedFault: text('reported_fault').notNull(),
@@ -58,6 +64,11 @@ export const warrantyClaims = pgTable(
   (t) => [
     unique('warranty_claims_entity_claim_no_unique').on(t.entityId, t.claimNo),
     unique('warranty_claims_id_entity_unique').on(t.id, t.entityId),
+    foreignKey({
+      name: 'warranty_claims_sales_order_fk',
+      columns: [t.salesOrderId, t.entityId],
+      foreignColumns: [salesOrders.id, salesOrders.entityId],
+    }),
     foreignKey({
       name: 'warranty_claims_serial_fk',
       columns: [t.serialId, t.entityId, t.itemId],
@@ -96,6 +107,10 @@ export const warrantyClaims = pgTable(
       sql`(${t.serialId} is null and ${t.replacementSerialId} is null and ${t.supplierSerialId} is null)
           or ${t.itemId} is not null`,
     ),
+    check(
+      'warranty_claims_sold_goods_check',
+      sql`${t.salesOrderId} is null or ${t.itemId} is not null`,
+    ),
     // Each step keeps what its machine guard asked for.
     check(
       'warranty_claims_steps_check',
@@ -116,6 +131,15 @@ export const warrantyClaims = pgTable(
     uniqueIndex('warranty_claims_open_serial_unique')
       .on(t.serialId)
       .where(sql`${t.serialId} is not null and ${t.state} not in ('closed', 'rejected')`),
+    // Of one product of one order, one claim at a time waits to be looked at: a second press, or a
+    // second person, is told so. Once its serial is identified the next piece can be claimed.
+    uniqueIndex('warranty_claims_waiting_goods_unique')
+      .on(t.salesOrderId, t.itemId)
+      .where(sql`${t.salesOrderId} is not null and ${t.state} = 'raised'`),
+    // The claims of the orders a person sold.
+    index('warranty_claims_sales_order_idx')
+      .on(t.salesOrderId)
+      .where(sql`${t.salesOrderId} is not null`),
     // The list by state, and of every state, newest first.
     index('warranty_claims_list_idx').on(t.entityId, t.state, t.createdAt.desc(), t.id.desc()),
     index('warranty_claims_entity_created_idx').on(t.entityId, t.createdAt.desc(), t.id.desc()),

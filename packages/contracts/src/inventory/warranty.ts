@@ -38,21 +38,32 @@ const Reason = z.string().trim().min(3).max(300);
 
 /**
  * `inventory.warranty.raise`: a claim on a customer (from Account 360), or on a serial found by
- * scan or search (from the serial's page), whose customer the claim takes.
+ * scan or search (from the serial's page), whose customer the claim takes; or, from whoever sold
+ * them, on goods delivered on an order: the order and the product, which name the customer.
  */
-export const RaiseWarrantyClaimInput = z
-  .object({
-    entityId: EntityIdSchema,
-    accountId: IdSchema.optional(),
-    siteId: IdSchema.nullable().optional(),
-    serialId: IdSchema.optional(),
-    reportedFault: ReportedFault,
-  })
-  .strict()
-  .refine((v) => v.accountId !== undefined || v.serialId !== undefined, {
-    error: 'a customer or a serial',
-    path: ['accountId'],
-  });
+export const RaiseWarrantyClaimInput = z.union([
+  z
+    .object({
+      entityId: EntityIdSchema,
+      orderId: IdSchema,
+      itemId: IdSchema,
+      reportedFault: ReportedFault,
+    })
+    .strict(),
+  z
+    .object({
+      entityId: EntityIdSchema,
+      accountId: IdSchema.optional(),
+      siteId: IdSchema.nullable().optional(),
+      serialId: IdSchema.optional(),
+      reportedFault: ReportedFault,
+    })
+    .strict()
+    .refine((v) => v.accountId !== undefined || v.serialId !== undefined, {
+      error: 'a customer or a serial',
+      path: ['accountId'],
+    }),
+]);
 export type RaiseWarrantyClaimInput = z.input<typeof RaiseWarrantyClaimInput>;
 
 /** `inventory.warranty.identify_serial`: the failed serial, in warranty by its date in India. */
@@ -163,6 +174,8 @@ export const WarrantyClaimDto = z
     reportedFault: z.string(),
     replacementSerial: SerialRef.nullable(),
     vendor: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
+    /** Who raised it, for the stores to ask. */
+    raisedBy: z.string().nullable(),
     supplierRmaRef: z.string().nullable(),
     settlement: WarrantySettlementSchema.nullable(),
     supplierSerial: SerialRef.nullable(),
@@ -227,3 +240,59 @@ export type ClaimSerialDto = z.infer<typeof ClaimSerialDto>;
 
 export const ClaimSerialListDto = z.object({ serials: z.array(ClaimSerialDto) }).strict();
 export type ClaimSerialListDto = z.infer<typeof ClaimSerialListDto>;
+
+/**
+ * Where a claim stands, as its seller tells the customer: what the supplier owes the company
+ * afterwards is the stores' own business.
+ */
+export const SOLD_CLAIM_STANDINGS = ['with_stores', 'looked_at', 'replaced', 'rejected'] as const;
+export const SoldClaimStandingSchema = z.enum(SOLD_CLAIM_STANDINGS);
+export type SoldClaimStanding = z.infer<typeof SoldClaimStandingSchema>;
+
+/** Which standing each state of a claim is (`app.sold_warranty_claims()` answers the same). */
+export const SOLD_STANDING_OF: Readonly<Record<WarrantyClaimState, SoldClaimStanding>> = {
+  raised: 'with_stores',
+  serial_identified: 'looked_at',
+  replacement_issued: 'replaced',
+  rma_raised: 'replaced',
+  closed: 'replaced',
+  rejected: 'rejected',
+};
+
+/**
+ * The warranty of the orders a person sold (`inventory.warranty.raise`): the goods a claim can be
+ * raised for, and the claims that name one of those orders. No serial, supplier, reason or cost.
+ */
+export const SoldWarrantyDto = z
+  .object({
+    /** What was delivered on the orders and has not all come back. */
+    goods: z.array(
+      z
+        .object({
+          orderId: IdSchema,
+          soNo: z.string(),
+          itemId: IdSchema,
+          name: z.string(),
+          /** The day in India it was last delivered. */
+          deliveredOn: z.iso.date(),
+          /** A claim for it waits for the stores to look at it, so no second one is taken. */
+          claimWaits: z.boolean(),
+        })
+        .strict(),
+    ),
+    claims: z.array(
+      z
+        .object({
+          claimNo: z.string(),
+          orderId: IdSchema,
+          soNo: z.string(),
+          product: z.string(),
+          fault: z.string(),
+          raisedOn: z.iso.date(),
+          standing: SoldClaimStandingSchema,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+export type SoldWarrantyDto = z.infer<typeof SoldWarrantyDto>;

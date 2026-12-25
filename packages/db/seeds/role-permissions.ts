@@ -160,6 +160,13 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
   },
   'inventory.eway.write': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
   'inventory.warranty.write': { ...EXEC, inventory_manager: 'entity' },
+  // Whoever sold the order raises a claim for its customer (the owner, 25-12-2026).
+  'inventory.warranty.raise': {
+    ...EXEC,
+    sales_team_lead: 'team',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
+  },
   'procurement.po.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.grn.write': { ...EXEC, inventory_manager: 'entity' },
   'procurement.rate.read': { ...EXEC, inventory_manager: 'entity', accounts: 'entity' },
@@ -172,6 +179,13 @@ export const STAFF_MATRIX: Record<PermissionKey, StaffRow> = {
     project_manager: 'entity',
     field_engineer: 'own',
     accounts: 'entity',
+  },
+  // Whoever sold the order sees how its project stands (the owner, 25-12-2026).
+  'projects.sold.read': {
+    ...EXEC,
+    sales_team_lead: 'team',
+    tele_caller_lc: 'own',
+    store_manager: 'own',
   },
   'projects.write': {
     ...EXEC,

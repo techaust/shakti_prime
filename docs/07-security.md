@@ -164,10 +164,12 @@ Columns are the staff roles of `STAFF_ROLE_KEYS` (`packages/contracts/src/roles.
 | `inventory.dispatch.arrive` | all | entity | – | – | – | – | entity | entity | own | – | – |
 | `inventory.eway.write` | all | – | – | – | – | – | entity | – | – | entity | – |
 | `inventory.warranty.write` | all | – | – | – | – | – | entity | – | – | – | – |
+| `inventory.warranty.raise` | all | – | team | – | own | own | – | – | – | – | – |
 | `procurement.po.write` / `.grn.write` | all | – | – | – | – | – | entity | – | – | – | – |
 | `procurement.rate.read` | all | – | – | – | – | – | entity | – | – | entity | – |
 | `procurement.po.approve` | all | – | – | – | – | – | entity | – | – | – | – |
 | `projects.read` / `.write` | all | entity | – | – | own (read) | – | – | entity | own | entity (read) | – |
+| `projects.sold.read` | all | – | team | – | own | own | – | – | – | – | – |
 | `projects.gate.approve` / `.qc.signoff` | all | entity | – | – | – | – | – | entity | – | – | – |
 | `projects.cost.write` | all | – | – | – | – | – | – | – | – | entity | – |
 | `projects.schedule.write` | all | entity | – | – | – | – | – | entity | – | – | – |
