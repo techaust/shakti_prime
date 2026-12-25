@@ -224,7 +224,7 @@ export async function StockItemsList({
                     <span key={place.hubId} className="block @md:inline">
                       {t('place', { hub: place.hubName, qty: formatQty(place.onHand) })}
                       {i === row.places.length - 1 ? null : (
-                        <span className="hidden @md:inline">, </span>
+                        <span className="hidden @md:inline">{', '}</span>
                       )}
                     </span>
                   ))}
