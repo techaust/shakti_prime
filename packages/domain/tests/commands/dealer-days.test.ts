@@ -392,6 +392,7 @@ describe('finance.milestone.let_go', () => {
     for (const who of [w.accounts, w.gm, w.lc, w.manager]) {
       expect(await refusal(press(who, letGoMilestone, input)), who.roleKey).toBe('forbidden');
     }
+    // Nor an Executive who works in another company.
     expect(await refusal(press({ ...w.exec, entityIds: [1] }, letGoMilestone, input))).toBe(
       'forbidden',
     );

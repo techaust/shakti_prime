@@ -898,7 +898,12 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     const dealer = await newDealer();
     const order = await dealerOrder(dealer, 1);
     await run(lc, confirmSalesOrder, { entityId: E, orderId: order.id });
-    const release = { entityId: E, orderId: order.id, reason: 'Paid by cheque this morning' };
+    const release = {
+      entityId: E,
+      orderId: order.id,
+      reason: 'Paid by cheque this morning',
+      creditDays: 30,
+    };
     // Only the Executive releases, and only with a reason.
     for (const who of [lc, gm, accounts]) {
       expect(await failure(who, releaseCredit, release)).toMatchObject({

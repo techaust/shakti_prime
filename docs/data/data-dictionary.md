@@ -10302,7 +10302,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### order_goods_credited
 
-**Catalogue entry** (05-database.md §6.7; created in fu-goods-and-money): `entity_id`, `sales_order_id` and `return_id` (composite foreign keys; one row a return), `amount` (what the credited goods were sold for, with GST), `never_invoiced_at`, `never_invoiced_by` and `note` (Accounts said that no credit note is to come, once), `over` (what of never invoiced goods had been paid); written only through the definers of returns and `app.order_goods_never_invoiced()`; gone when the answer is put right to sent again; read with `finance.read` over the order. Which credit notes are still to be written is worked out by the view `order_credit_notes_due` alone
+**Catalogue entry** (05-database.md §6.7; created in 0532, 0533): `entity_id`, `sales_order_id` and `return_id` (composite foreign keys; one row a return), `amount` (what the credited goods were sold for, with GST), `never_invoiced_at`, `never_invoiced_by` and `note` (Accounts said that no credit note is to come, once), `over` (what of never invoiced goods had been paid); written only through the definers of returns and `app.order_goods_never_invoiced()`; gone when the answer is put right to sent again; read with `finance.read` over the order. Which credit notes are still to be written is worked out by the view `order_credit_notes_due` alone
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -10354,7 +10354,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### order_money_settlements
 
-**Catalogue entry** (05-database.md §6.7; created in fu-goods-and-money; append-only): `entity_id`, `sales_order_id` (composite foreign key), `amount` (positive; the row that takes one back carries its negative and names it in `reverses_id`, unique), `note` (how it was settled, in Accounts' words), `created_by`; written only through `app.order_money_settle()` and `app.order_money_unsettle()` (§4.1); read with `finance.read` over the order. What is owed back is worked out by the view `order_money_back` alone
+**Catalogue entry** (05-database.md §6.7; created in 0528, 0529; append-only): `entity_id`, `sales_order_id` (composite foreign key), `amount` (positive; the row that takes one back carries its negative and names it in `reverses_id`, unique), `note` (how it was settled, in Accounts' words), `created_by`; written only through `app.order_money_settle()` and `app.order_money_unsettle()` (§4.1); read with `finance.read` over the order. What is owed back is worked out by the view `order_money_back` alone
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

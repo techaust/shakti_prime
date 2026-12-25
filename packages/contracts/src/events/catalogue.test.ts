@@ -94,6 +94,9 @@ describe('the event catalogue', () => {
         'inventory.dispatch.readied',
         'inventory.dispatch.delivered',
         'inventory.eway.alert',
+        // What became of goods that came back: the order, its money and what waits for stock follow.
+        'inventory.return.answered',
+        'inventory.return.received',
         // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
         // reorder check after a stock issue or loss.
         'inventory.reservation.expiring',

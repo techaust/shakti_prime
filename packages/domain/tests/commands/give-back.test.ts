@@ -260,19 +260,28 @@ describe('the line on Accounts’ Home', () => {
         cursor = page.next;
       }
     };
-    const tab = await asPrincipal(w.accounts, (ctx) =>
-      listMoneyToGiveBack(ctx, { entityId: E, limit: 100 }),
-    );
-    expect(tab.nextCursor).toBeNull();
+    const items: MoneyToGiveBackRowDto[] = [];
+    for (let cursor: string | undefined; ;) {
+      const page = await asPrincipal(w.accounts, (ctx) =>
+        listMoneyToGiveBack(ctx, {
+          entityId: E,
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+      items.push(...page.items);
+      if (page.nextCursor === null) break;
+      cursor = page.nextCursor;
+    }
     const line = await home();
-    expect(line.rows.map((r) => r.id)).toEqual(tab.items.map((i) => i.orderId));
-    expect(line.count).toBe(tab.items.length);
+    expect(line.rows.map((r) => r.id)).toEqual(items.map((i) => i.orderId));
+    expect(line.count).toBe(items.length);
     expect(line.rows.find((r) => r.id === o.id)).toMatchObject({
       number: o.soNo,
       amount: '1200.50',
     });
     const work = await asPrincipal(w.accounts, (ctx) => homeMoneyWork(ctx));
-    const owed = tab.items.map((i) => Number(i.owed)).filter((x) => x > 0);
+    const owed = items.map((i) => Number(i.owed)).filter((x) => x > 0);
     expect(work.toGiveBack.count).toBe(line.count);
     expect(Number(work.toGiveBack.total)).toBeCloseTo(
       owed.reduce((sum, x) => sum + x, 0),

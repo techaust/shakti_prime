@@ -937,6 +937,7 @@ describe('the review queue (finance.recon.write)', () => {
       village: null,
       // The balance waits for the dispatch: owed, and not due.
       owed: '10000.00',
+      noteRoom: '10000.00',
       dueNow: '6000.00',
       payment: { label: 'Advance', owed: '6000.00' },
     });

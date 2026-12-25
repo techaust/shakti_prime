@@ -659,15 +659,15 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     },
   },
   {
-    // What Accounts did with money an order had no use for, in their words: kept with its payments.
-    table: 'order_money_settlements',
-    keeps: { note: 'how the money was settled, kept as proof with the payments' },
-    customer: kept('payments', 'payments', out('no_personal_value')),
-  },
-  {
     // Why goods that came back get no credit note, in Accounts' words: kept with its payments.
     table: 'order_goods_credited',
     keeps: { note: 'why no credit note is written, kept as proof with the payments' },
+    customer: kept('payments', 'payments', out('no_personal_value')),
+  },
+  {
+    // What Accounts did with money an order had no use for, in their words: kept with its payments.
+    table: 'order_money_settlements',
+    keeps: { note: 'how the money was settled, kept as proof with the payments' },
     customer: kept('payments', 'payments', out('no_personal_value')),
   },
   { table: 'outbox_events', customer: ownRule('outbox_purge', out('no_personal_value')) },

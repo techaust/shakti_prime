@@ -156,7 +156,11 @@ const FIXTURES: Fixture[] = [
     record: { ruleMet: true, loanGate: 'none' },
     params: { reason: 'Settled in person' },
     // TC3: a payment taken back leaves it due only if it had fallen due.
-    events: { unpay: { record: { fellDue: true } } },
+    events: {
+      unpay: { record: { fellDue: true } },
+      // Goods are let go only while the dispatch waits for the payment.
+      let_go: { record: { holdsGoods: true } },
+    },
   },
   { machine: knowledgeFileMachine, record: {}, params: {} },
   { machine: taskMachine, record: {}, params: { dueAt: new Date(NOW.getTime() + HOUR) } },
@@ -221,6 +225,8 @@ const FIXTURES: Fixture[] = [
     params: { reason: 'released for the harvest season' },
     // A hold fires only when the credit check blocks: here, past the limit.
     events: {
+      // Its goods all came back, were credited and were never invoiced.
+      close_returned: { record: { voucherLinked: false, goodsGone: true } },
       'credit.hold': {
         record: {
           credit: {
@@ -855,6 +861,23 @@ const GUARDS: GuardCase[] = [
     actor: platform,
     code: 'conflict',
     reason: 'milestone_fell_due',
+  },
+  {
+    fixture: 'payment_milestone',
+    from: 'pending',
+    event: 'let_go',
+    record: { holdsGoods: false },
+    code: 'conflict',
+    reason: 'payment_not_holding_goods',
+  },
+  {
+    fixture: 'sales_order',
+    from: 'dispatched',
+    event: 'close_returned',
+    record: { voucherLinked: false, goodsGone: false },
+    actor: platform,
+    code: 'conflict',
+    reason: 'order_voucher_missing',
   },
   // Dispatch
   {

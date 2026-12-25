@@ -702,6 +702,7 @@ describe('who may', () => {
     for (const who of [w.accounts, w.lc]) {
       await expect(press(who, answerReturn, answer)).rejects.toMatchObject({ code: 'forbidden' });
     }
+    // Nor Accounts of another company.
     const elsewhere = await createTestPrincipal('accounts', [1]);
     await expect(press(elsewhere, neverInvoicedGoods, said)).rejects.toMatchObject({
       code: 'forbidden',
