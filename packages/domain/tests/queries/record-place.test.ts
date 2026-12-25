@@ -26,6 +26,8 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 /** The table of each kind, and the columns of the record's id and of when it was made. */
 const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = {
   agentRun: ['agent_runs'],
+  attendanceCheckIn: ['attendance_events'],
+  attendanceCorrection: ['regularisations'],
   customer: ['account_entities', 'account_id'],
   dispatch: ['dispatches'],
   employee: ['employees'],
@@ -33,6 +35,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   import: ['import_jobs'],
   knowledgeFile: ['knowledge_files'],
   lead: ['opportunities'],
+  leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
@@ -42,6 +45,8 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   serial: ['serials'],
   stockCount: ['stock_counts'],
   stockReturn: ['stock_returns'],
+  tallyCheck: ['tally_snapshots'],
+  tallyRecord: ['tally_vouchers', 'id', 'received_at'],
   warrantyClaim: ['warranty_claims'],
 };
 

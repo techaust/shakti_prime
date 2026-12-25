@@ -56,6 +56,7 @@ import {
   settleWarrantyClaim,
 } from '../../src/commands/inventory/warranty';
 import { recordStockValuation } from '../../src/commands/finance/stock-valuation';
+import { readMonthStockValue } from '../../src/queries/finance/stock-valuation';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import {
   approvePurchaseOrder,
@@ -541,9 +542,14 @@ beforeAll(async () => {
               'transfer', ${s.hub}, ${s.otherHub}, 'ready', ${manager.id})`,
   );
   await removeCheck();
-  await act(await createTestPrincipal('accounts', [E]), recordStockValuation, {
+  const accounts = await createTestPrincipal('accounts', [E]);
+  const { bosValue } = await asPrincipal(accounts, (ctx) =>
+    readMonthStockValue(ctx, { entityId: E, month: CHECKED_MONTH }),
+  );
+  await act(accounts, recordStockValuation, {
     entityId: E,
     month: CHECKED_MONTH,
+    shownValue: bosValue,
     tallyValue: '1000.00',
   });
   ids.mailedPo = (

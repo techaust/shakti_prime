@@ -1023,6 +1023,7 @@ describe('the writers', () => {
         // 7,249.50 / 18,000 = 40.275 %.
         marginShareBp: 4028,
         noRevenue: false,
+        credited: false,
         budgetIncomplete: false,
       } satisfies JobCostSheetDto['rollup']);
       expect(sheet.entries).toHaveLength(7);

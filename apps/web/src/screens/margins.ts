@@ -72,8 +72,8 @@ export interface VarianceWords {
   noEngineer: string;
   /** In place of a customer the viewer does not read. */
   hidden: string;
-  /** FN6's two flags on a job. */
-  flag: (flag: 'noRevenue' | 'budgetIncomplete') => string;
+  /** FN6's flags on a job. */
+  flag: (flag: 'noRevenue' | 'credited' | 'budgetIncomplete') => string;
   /** The totals line's name. */
   totals: string;
 }
@@ -106,7 +106,7 @@ const JOB_COLUMNS = [
 const GROUP_FIGURES = [
   'jobs',
   'budget',
-  'material',
+  'budgetedMaterial',
   'variance',
   'cost',
   'revenue',
@@ -132,7 +132,7 @@ function columns(
 function jobCells(row: JobCostRowDto, words: VarianceWords): ReportCell[] {
   const r = row.rollup;
   const flags = [
-    ...(r.noRevenue ? [words.flag('noRevenue')] : []),
+    ...(r.noRevenue ? [words.flag(r.credited ? 'credited' : 'noRevenue')] : []),
     ...(r.budgetIncomplete ? [words.flag('budgetIncomplete')] : []),
   ];
   return [
@@ -160,7 +160,7 @@ function groupFigures(g: JobCostGroupDto): ReportCell[] {
   return [
     count(g.jobs),
     money(g.budget),
-    money(g.costs.material),
+    money(g.budgetedMaterial),
     money(g.variance),
     money(g.totalCost),
     money(g.revenue),
