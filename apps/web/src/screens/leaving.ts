@@ -3,6 +3,7 @@ import type {
   LeftSignInDto,
   NightClosedDto,
   PersonStandingDto,
+  UserDto,
 } from '@shakti/contracts';
 import type { Route } from 'next';
 import { addDays } from './schedule';
@@ -87,6 +88,18 @@ export function standingLinks(
     if (href !== undefined) links[kind] = href;
   }
   return links;
+}
+
+/**
+ * Whether Team members lists what still stands in a person's name, to be handed over: of whoever
+ * has left or is suspended. What stands in the name of somebody at work is theirs to do, and so it
+ * is again once a staff list has them back.
+ */
+export function handsOver(
+  user: Pick<UserDto, 'id' | 'status' | 'left'>,
+  leftAndOpen: readonly Pick<LeftSignInDto, 'userId'>[],
+): boolean {
+  return user.left || user.status === 'suspended' || leftAndOpen.some((p) => p.userId === user.id);
 }
 
 /** What an Executive does about somebody who left and can still sign in. */

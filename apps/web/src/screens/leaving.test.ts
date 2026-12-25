@@ -2,6 +2,7 @@ import type { LeftSignInDto, NightClosedDto, PersonStandingDto } from '@shakti/c
 import type { Route } from 'next';
 import { describe, expect, it } from 'vitest';
 import {
+  handsOver,
   leaveNotBack,
   leftFacts,
   leftStep,
@@ -98,6 +99,22 @@ describe('what an Executive does about somebody who left', () => {
     expect(
       leftFacts(left({ companies: elsewhere === undefined ? [] : [elsewhere] }), COMPANIES),
     ).toEqual({ leftOn: null, where: 'First' });
+  });
+});
+
+describe('whether Team members lists what stands in a name', () => {
+  const user = { id: USER, status: 'offboarded', left: true } as const;
+
+  it('does of whoever left or is suspended, and no more once a staff list has them back', () => {
+    expect(handsOver(user, [])).toBe(true);
+    expect(handsOver({ ...user, left: false }, [])).toBe(false);
+    expect(handsOver({ ...user, status: 'suspended', left: false }, [])).toBe(true);
+  });
+
+  it('does of whoever left and can still sign in, and not of anybody at work', () => {
+    const active = { id: USER, status: 'active', left: false } as const;
+    expect(handsOver(active, [{ userId: USER }])).toBe(true);
+    expect(handsOver(active, [{ userId: RECORD }])).toBe(false);
   });
 });
 

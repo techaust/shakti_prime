@@ -11,7 +11,7 @@ import { Page } from '../../../../components/shell/page';
 import { UsersScreen } from '../../../../components/users/users-screen';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { navRequires } from '../../../../nav';
-import { standingLinks } from '../../../../screens/leaving';
+import { handsOver, standingLinks } from '../../../../screens/leaving';
 import { visibleNav } from '../../../../screens/menu-access';
 import { firstFailure } from '../../../../screens/result';
 
@@ -53,10 +53,7 @@ export default async function TeamMembersPage({
     : only === undefined
       ? left.data
       : { people: left.data.people.filter((p) => p.userId === only), more: false };
-  // What stands in the name of somebody at work is theirs to do.
-  const leaves =
-    shown !== undefined &&
-    (shown.left || shown.status === 'suspended' || (leftShown?.people.length ?? 0) > 0);
+  const leaves = shown !== undefined && handsOver(shown, leftShown?.people ?? []);
   const viewed = access.entities
     .filter((e) => principal.entityIds.includes(e.entityId))
     .map((e) => ({ id: e.entityId, name: e.entityName }));
