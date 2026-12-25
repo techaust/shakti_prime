@@ -610,7 +610,7 @@ Seat 4 looks at the fixes; beside it this branch is made ready for `main`, so th
 
 ### 25-12-2026, seat 16 (lane 1051): made ready for `main`
 
-**All of the list is done but one line: seat 4's check is still under way, and its points come on top.** Until they are in, this slice is not reported ready.
+**All of the list is done.** Seat 7's check came after it, and its points are in the entry of lane 1082 below, with the figures that stand now.
 
 **Open, first**
 - **Two people on one form, the rest:** a number of a company, a template, a rate and a split, a caller's profile, payment terms, a lender, a team's name, a person's roles. The lead gave these to one last round on `fix/fu-read-then-done` ("the rest is one last round here once the areas are on `main`", in its run file), so they are left. Until then the second person still saves over the first there without a word.
@@ -668,6 +668,37 @@ To make again: `tax-rates`, `tax-rates-one-company`, `team-members`, `print-quot
 Seat 7's check: nothing critical, high or medium of this slice's own is open. Now, in one go: **N1, N2, N3, N4 and N5** as the check proposes (N4 for the customer's and the supplier's form, with a test that an older mistyped GSTIN does not stop a change of the name, and that a changed one is still checked); of **N6** the date in one piece and a button in the band "9 people need a team" that leads to them; **N7** the same question as for a start far away. The rest of H2 and M1 stay with their own slices.
 
 Then lint, types, the unit tests, the suites and the journeys of the area, and `report: vs-settings ready`. No further review: the lead reads the difference and GitHub runs every check.
+
+### 25-12-2026, seat 16 (lane 1082): the last points, ready for `main`
+
+**N1 to N7 are in, as the lead's list has them.** Each has a test that failed first. `origin/main` was still `23547e136` at the end, so nothing more was taken in; no migration changed.
+
+**For the lead, first**
+- **What stays open is with other slices:** the rest of H2 and of M1 (`fix/fu-read-then-done`, `fix/fu-person-leaves`), as you ruled. The other open points stand in the entry of lane 1051.
+- **Of N6 two things are left as they were,** not on your list: the uneven rows of Teams on a phone, and the empty *Solar split* beside the empty *Lenders*.
+- **N2 lies in a part that every page uses** (`components/shell/page.tsx`, `globals.css`). At the usual size of text every bar measured before and after is the same to the pixel, so no picture changes for it.
+- **Two shared parts have a new, optional piece:** `Question` has `focusAfter`, for a focus that goes elsewhere than to what opened it; a refused save names the other wrong fields too (`others` in `ActionResult`), which only the two forms of a company read today. Nothing changes for whoever does not use them.
+- **`procurement.vendor.update` reads a GSTIN that is left out as "keep it",** with its state and PAN; before, it emptied it. The form is the only caller that leaves it out; the import and its undo always send it.
+- **`/admin/teams` stands at 209.1 of 210 kB** with the band's button in it. No limit was raised.
+
+| No | What a person meets now | Where | Its test |
+|---|---|---|---|
+| N1 | Once a rate or a split is taken back, the focus is on *Add a rate* or *Add a split*; *Keep the rate* leaves it on the row's own button | `take-back-question.tsx`, `question-dialog.tsx` | `tax-settings-screen.test.tsx`; the journey in `catalogue.spec.ts` |
+| N2 | Where large text leaves the bar of a phone no room, its buttons go one under another, and the page still ends above them | `page.tsx`, `globals.css` | `settings-people.spec.ts`: a company, its form and People at 400 and 320 px with twice the text, no word cut and nothing under the bar; it failed first on *Edit details*, 24 px too wide. `page.test.tsx` |
+| N3 | Every wrong box of a company's details and of its bank account is marked at the first try, each with its own sentence; the focus goes to the first | `result.ts`, `every-field-failure.tsx`, the two forms | `company-details-form.test.tsx`, `bank-dialog.test.tsx`, `result.test.ts` |
+| N4 | A customer or a supplier with an older mistyped GSTIN can be renamed; one that is typed anew is checked | `customer-dialogs.tsx`, `vendor-form.tsx`, the vendor's command | Both forms (`customer-dialogs.test.tsx`, `vendor-form.test.tsx`) and both commands on Postgres (`customer-edits.test.ts`, `procurement.test.ts`): the name alone is saved and the GSTIN stays; a mistyped one that is sent is refused at its box; one taken away takes its state and PAN along |
+| N5 | *Change the date* leads to *Applies from* | `use-start-question.tsx` | `tax-settings-screen.test.tsx`; the journey |
+| N6 | A date stays in one piece in both questions; the band "9 people need a team" has *See them in People*, which opens that company's people who need somebody | `take-back-question.tsx`, `teams-screen.tsx` | `tax-settings-screen.test.tsx`, `teams.test.tsx`, the journey in `teams.spec.ts` |
+| N7 | A first day that has passed is asked about like one far away: "That day is in the past. Quotes already made do not change. Check the date." Today is not | `use-start-question.tsx` | `tax-settings-screen.test.tsx`; the journey |
+
+**Every page with a bar, looked at for N2:** BARS
+
+**Pictures, beside the list of lane 1051:** `teams`, for the band's button, which stands on that list already. None new.
+
+**Documents:** `docs/08-design-system.md` §5 has the bar's rule; the help page of Prices and tax has the question.
+
+#### Checks, each through the lock
+CHECKS
 
 ## Review
 

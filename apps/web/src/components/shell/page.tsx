@@ -95,11 +95,7 @@ export function PageLayout({
     <div
       data-form-page={form ? '' : undefined}
       data-bar-page={hasBar && !form ? '' : undefined}
-      className={cn(
-        'mx-auto flex w-full flex-col gap-5',
-        WIDTHS[width],
-        className,
-      )}
+      className={cn('mx-auto flex w-full flex-col gap-5', WIDTHS[width], className)}
     >
       <div
         ref={form?.headerRef}
