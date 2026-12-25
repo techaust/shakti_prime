@@ -277,6 +277,10 @@ Read by the code of `5d6a656d1` against the lead's answers; no test was run for 
 | The lead, 25-12: a long question opens at its top | **missing** | |
 | `main`, 612 commits | **not in** | |
 
+### 25-12-2026, the lead: one more point of the top bar
+
+Seat 16 measured it: at 320 px with twice the text, the bell's count with two digits stands 10 px over the edge of the window, on every page. The bar keeps within 320 px with a count of any length ("9+" is the drawing's), and the journey that measures it sets the count to two digits.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
