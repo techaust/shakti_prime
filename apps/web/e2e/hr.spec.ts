@@ -328,6 +328,8 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     // With no signal the question does not open, and says so; the page stays, and the next press
     // with signal opens it.
     await hydrated(cancelButton(page));
+    // What shows a message is fetched once the page is at rest; without it nothing could say so.
+    await page.waitForLoadState('networkidle');
     await page.context().setOffline(true);
     await cancelButton(page).click();
     await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
