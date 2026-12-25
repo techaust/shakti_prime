@@ -139,12 +139,14 @@ No page is over its limit, and none is nearer to it than before. No page has und
 
 **Where to look when a page is short again** (measured, not mended, since no page needs it now): the merging of class names with the buttons is 6.2 kB of the frame, the shell itself 6 kB, the messages' formatter 4.3 kB.
 
-**Checks so far:** the build and `js-budget` pass. The rest runs.
+**Checks on `eaeebb1a2`:** the build; `js-budget`, all 201 pages inside; `format:check`; ESLint on the changed folder; the unit tests of `src/app`, `src/components` and `src/i18n`, 2,419 passed in 270 files, two of them new; both passes of `web`'s typecheck. A production server of the same change, made before the panels came in, answered three unknown addresses with status 404 and the plain link home.
+
+**Not checked:** no journey ran and no picture was compared. No journey opens the two root screens: those that look for "We couldn't find this screen" are signed in, and see the frame's own, which is not changed. So the click home was not tried in a browser, and the root error screen was not seen there. The other unit tests of `web` did not run, nor did the suites on a real Postgres.
 
 **Where it stands**
 - Done and pushed: the merge `f8fc46d0b` and the mend `eaeebb1a2`. The mend needs `join/two` with the panels under it.
-- Half done: nothing in the code. The last run of the unit tests and of the two passes of the typecheck on this commit is on its way.
-- Next: the journeys `access`, `shell` and `privacy` on this build (`apps/web/.next` of this worktree), which the seat runs; then `fix/fu-two-tabs`, and measure again.
+- Half done: nothing.
+- Next: the journeys `access` and `shell` on this build (`apps/web/.next` of this worktree), which the seat runs, as the frame and its "not found" screen are drawn there; no picture should change; then `fix/fu-two-tabs`, and measure again.
 - How to measure: `pnpm build`, then `pnpm --filter web js-budget`. For what a page carries: `apps/web/.next/diagnostics/route-bundle-stats.json` names each page's `firstLoadChunkPaths`; a module's number (`,747231,`) found in two files of one page is loaded twice.
 
 ## Review
