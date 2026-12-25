@@ -91,7 +91,8 @@ const WORDS: Readonly<Record<string, string>> = {
   'admin-teams': 'group, team lead, callers of a team, no team',
   'admin-roles': 'permission, access, right, who can see',
   'admin-activity': 'audit, history, log, who changed, change history',
-  'admin-integrations': 'integration health, connection, whatsapp status, sync, not working, failed messages',
+  'admin-integrations':
+    'integration health, connection, whatsapp status, sync, not working, failed messages',
   'admin-agents': 'ai, assistant, bot, automatic, spending limit, ai cost, cost of ai',
   'settings-companies':
     'company, letterhead, logo, branding, bank details, gstin, company address, bank account',
