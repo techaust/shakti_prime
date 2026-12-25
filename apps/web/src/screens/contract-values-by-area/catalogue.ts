@@ -1,10 +1,4 @@
-import type {
-  ItemCategory,
-  ItemUnit,
-  PricedSort,
-  PriceListState,
-  PriceSheetView,
-} from '@shakti/contracts';
+import type { ItemCategory, ItemUnit, PriceListState } from '@shakti/contracts';
 
 // Items, kits and price lists: the contract values browser code reads (see `contract-values.ts`).
 
@@ -43,20 +37,3 @@ export const PRICE_LIST_STATES = [
 
 /** The price tiers the group sells at (docs/01-blueprint.md §8.3), in the order lists are offered. */
 export const PRICE_TIER_CODES = ['retail', 'dealer', 'commercial'] as const;
-
-/** The views of one price list, typed down (`PRICE_SHEET_VIEWS`). */
-export const PRICE_SHEET_VIEWS = [
-  'not_priced',
-  'changed',
-  'all',
-] as const satisfies readonly PriceSheetView[];
-
-/** What the items and kits with their prices can be ordered by (`PRICED_SORT_COLUMNS`). */
-export const PRICED_SORT_COLUMNS = [
-  'name',
-  'code',
-  'updated',
-] as const satisfies readonly PricedSort['column'][];
-
-/** How many of the prices others set last a draft's approval shows (`PRICES_BY_OTHERS_SHOWN`). */
-export const PRICES_BY_OTHERS_SHOWN = 5;

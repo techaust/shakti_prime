@@ -26,14 +26,8 @@ interface BrowserNavigation {
  * and what was typed stay, and the guard goes back to where they were. Holding the press itself
  * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
  * button on the second Back, so either loses the changes to a person who presses Back twice.
- *
- * A page that saves by itself passes `goOnceSaved`: when nothing is unsaved any more, what was
- * asked for goes ahead without an answer, as nothing is lost by it.
  */
-export function useLeaveGuard(
-  unsaved: boolean,
-  { goOnceSaved = false }: { goOnceSaved?: boolean } = {},
-): {
+export function useLeaveGuard(unsaved: boolean): {
   ask: (leave: () => void) => void;
   question: ReactNode;
 } {
@@ -122,12 +116,6 @@ export function useLeaveGuard(
       setLeaving(undefined);
     };
   }, [unsaved, router]);
-
-  // `leaving` is still what was asked for in the drawing that finds nothing unsaved; the clean-up
-  // above takes it away for the next one.
-  useEffect(() => {
-    if (goOnceSaved && !unsaved) leaving?.();
-  }, [goOnceSaved, unsaved, leaving]);
 
   return {
     ask: (then) => {

@@ -6,7 +6,7 @@
 // run under the policies as an Executive, a General Manager and the Lead Converter, as the screens
 // run them. Everything it made is removed at the end. Local database only (prepareDatabase refuses
 // any other host). Not part of CI; it lives under tests/ for the testing helpers.
-import { ListQuoteViewInput, newId, QUOTE_VIEWS, type Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
@@ -17,9 +17,7 @@ import {
   prepareDatabase,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import { PgDialect } from 'drizzle-orm/pg-core';
 import { quoteListQuery, quoteSearchQuery } from '../../src/queries/sales/list-quotes';
-import { quoteViewCountsQuery, quoteViewQuery } from '../../src/queries/sales/quote-views';
 
 const ENTITY = 2;
 const LEADS = 2000;
@@ -115,8 +113,7 @@ async function main(): Promise<void> {
                   where account_id in (select id from accounts where name like 'EXPLQ customer %'))
                select app.uuid_v7(), ${ENTITY}, 'EXPLQ/' || lpad(g::text, 6, '0'), '2026-27', o.id,
                       o.account_id, (select id from price_tiers where code = 'retail'), ${list}, 'none',
-                      '08', 'intra', now() - (g || ' minutes')::interval
-                        + case when g % 5 = 3 then interval '0' else interval '15 days' end,
+                      '08', 'intra', now() - (g || ' minutes')::interval + interval '15 days',
                       (array['draft', 'sent', 'sent', 'expired', 'superseded'])[1 + g % 5],
                       1000, 90, 90, 0, 180, 0, 1180, now() - (g || ' minutes')::interval, ${exec.id}
                  from generate_series(1, ${QUOTES}::int) g
@@ -146,44 +143,6 @@ async function main(): Promise<void> {
   await explain('⌘K quote number serial, Lead Converter', lc, (ctx) =>
     quoteSearchQuery(ctx, { q: '0123', limit: 8 }),
   );
-  // The views of the page, their counts, and a search that found 200 customers (as run, the ids
-  // come first from `app.customer_search_ranked()`, whose plan is `search-explain.ts`'s).
-  const found = await asMigrator(
-    (m) => m<{ id: string }[]>`
-      select id from accounts where name like 'EXPLQ customer %' order by id limit 200`,
-  );
-  const matches = { accounts: found.map((f) => f.id), numbers: [] };
-  for (const [who, principal, entityIds] of [
-    ['Executive', exec, [1, 2, 3, 4]],
-    ['Lead Converter', lc, [ENTITY]],
-  ] as const) {
-    const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
-    for (const view of QUOTE_VIEWS) {
-      await explain(`/quotes?view=${view}, ${who}`, principal, (ctx) =>
-        quoteViewQuery(scoped(ctx), ListQuoteViewInput.parse({ view }), null, now),
-      );
-    }
-    await explain(`/quotes?view=all, one maker, ${who}`, principal, (ctx) =>
-      quoteViewQuery(
-        scoped(ctx),
-        ListQuoteViewInput.parse({ view: 'all', madeBy: exec.id }),
-        null,
-        now,
-      ),
-    );
-    await explain(`/quotes?view=all, 200 customers found, ${who}`, principal, (ctx) =>
-      quoteViewQuery(scoped(ctx), ListQuoteViewInput.parse({ view: 'all' }), matches, now),
-    );
-    await explainText(
-      `the counts of the five views, ${who}`,
-      principal,
-      inline(
-        new PgDialect().sqlToQuery(
-          quoteViewCountsQuery({ entityIds }, ListQuoteViewInput.parse({}), null, now),
-        ),
-      ),
-    );
-  }
   const [account] = await asMigrator(
     (m) => m<{ account_id: string }[]>`
       select account_id from quotes where quote_no = 'EXPLQ/000100'`,

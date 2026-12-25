@@ -94,7 +94,7 @@ export function ItemPicker({
             >
               <span className="min-w-0">
                 <span className="block break-words">{item.name}</span>
-                <span className="text-text-muted text-body-dense block">{item.sku}</span>
+                <span className="text-text-muted block text-sm">{item.sku}</span>
               </span>
               <Button
                 variant="secondary"

@@ -7,9 +7,9 @@
 // each customer one of four tiers with 100 price lists between them, every pump on each list. Then prints `EXPLAIN (ANALYZE, BUFFERS)` of both
 // counts, and of each statement of the readiness read for 200 leads, run under the policies as an
 // Executive, a General Manager, a team lead and a Lead Converter, with the middle time of 20 runs
-// of each read, and the same for the leads a new quote may be for (docs/runs/phase7/vs-sales.md, R3).
-// What it made is removed at the end, and at the start when an earlier run was stopped. Local database
-// only (prepareDatabase refuses any other host). Not part of CI; it lives under tests/ for the helpers.
+// of each read. What it makes stays, so run it on a database that is made fresh afterwards, and
+// once: it stops when it finds its own customers. Local database only (prepareDatabase refuses any
+// other host). Not part of CI; it lives under tests/ for the helpers.
 import { newId, type Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import {
@@ -29,7 +29,6 @@ import {
   openLeadsByPerson,
   openLeadsByStage,
 } from '../../src/queries/crm/open-leads';
-import { listQuoteLeads, quoteLeadsQuery } from '../../src/queries/sales/quote-leads';
 import {
   liveListsQuery,
   newestSizesQuery,
@@ -104,32 +103,6 @@ async function time(
 const counted = (rows: readonly { leads: number }[]) =>
   `${String(rows.length)} rows, ${String(rows.reduce((total, row) => total + row.leads, 0))} leads`;
 
-/** Takes away the rows of a run; its people and teams stay, as every suite's do. */
-async function cleanUp(): Promise<void> {
-  await asMigrator(async (m) => {
-    await m.begin(async (tx) => {
-      await tx`set local session_replication_role = replica`;
-      const customers = tx`select id from accounts where name like 'EXPLL customer %'`;
-      await tx`delete from quotes where quote_no like 'EXPLL/%'`;
-      await tx`delete from sizings where opportunity_id in
-                 (select id from opportunities where account_id in (${customers}))`;
-      await tx`delete from opportunities where account_id in (${customers})`;
-      await tx`delete from account_entities where account_id in (${customers})`;
-      await tx`delete from accounts where name like 'EXPLL customer %'`;
-      await tx`delete from price_list_items where item_id in
-                 (select id from items where name like 'EXPLL pump %')`;
-      await tx`delete from tax_rates where source_ref = 'EXPLL made up'`;
-      await tx`delete from items where name like 'EXPLL pump %'`;
-      const tiers = tx`select id from price_tiers where name like 'EXPLL tier %'`;
-      await tx`delete from price_lists where tier_id in (${tiers})`;
-      await tx`delete from price_tiers where name like 'EXPLL tier %'`;
-    });
-    for (const table of ['accounts', 'account_entities', 'opportunities', 'sizings', 'quotes']) {
-      await m`vacuum analyze ${m(table)}`;
-    }
-  });
-}
-
 interface Person {
   id: string;
   entityId: number;
@@ -163,10 +136,10 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
       await tx`alter table price_list_items enable trigger price_list_items_log_change`;
       // Half the pumps have a rate of their own, the rest their HSN code's.
       await tx`insert into tax_rates (id, item_id, hsn, rate_pct, effective_from, source_ref)
-               select app.uuid_v7(), id, null::text, 12, date '2026-04-01', 'EXPLL made up' from items
+               select app.uuid_v7(), id, null::text, 12, date '2026-04-01', 'made up' from items
                 where name like 'EXPLL pump %' and right(sku, 1) in ('1', '3', '5', '7', '9')
                 union all
-               select app.uuid_v7(), null::uuid, (99000000 + g)::text, 12, date '2026-04-01', 'EXPLL made up'
+               select app.uuid_v7(), null::uuid, (99000000 + g)::text, 12, date '2026-04-01', 'made up'
                  from generate_series(0, 6) g`;
       await tx`insert into accounts (id, type, name, tier_id, created_by)
                select app.uuid_v7(), 'farm', 'EXPLL customer ' || g, (${tiers}::uuid[])[1 + g % 4], ${exec.id}
@@ -228,7 +201,10 @@ async function fill(exec: Principal, people: readonly Person[]): Promise<void> {
 
 async function main(): Promise<void> {
   await prepareDatabase();
-  await cleanUp();
+  const [earlier] = await asMigrator(
+    (m) => m<{ id: string }[]>`select id from accounts where name like 'EXPLL customer %' limit 1`,
+  );
+  if (earlier !== undefined) throw new Error('make the database fresh: this ran on it before');
 
   const exec = await createTestPrincipal('executive');
   const gm = await createTestPrincipal('general_manager', [1]);
@@ -321,39 +297,12 @@ async function main(): Promise<void> {
       return `${String(states.length)} answered, ${String(ready)} ready`;
     });
   }
-
-  // Who a new quote is for: the search takes the most customers it may.
-  for (const [who, principal, ownerIds] of callers) {
-    const [ownerId] = ownerIds;
-    const accounts = await asMigrator(async (m) =>
-      (
-        await m<{ id: string }[]>`
-            select account_id as id from opportunities where owner_id = any (${[...ownerIds]}::uuid[])
-             order by md5(id::text) limit 200`
-      ).map((a) => a.id),
-    );
-    await explain(`leads due a quote, ${who}`, principal, (ctx) =>
-      quoteLeadsQuery(ctx, {}, null, now),
-    );
-    await explain(`leads due a quote, 200 customers found, ${who}`, principal, (ctx) =>
-      quoteLeadsQuery(ctx, {}, accounts, now),
-    );
-    await explain(`leads due a quote, one person, ${who}`, principal, (ctx) =>
-      quoteLeadsQuery(ctx, { ownerId }, null, now),
-    );
-    await time(`who a new quote is for, whole, ${who}`, principal, async (ctx) => {
-      const page = await listQuoteLeads(principal, (_, read) => read(ctx), {}, now);
-      return `${String(page.ready.length)} ready, ${String(page.missing.length)} missing`;
-    });
-  }
-  await cleanUp();
 }
 
 main()
   .then(() => closeDb())
   .catch(async (error: unknown) => {
     console.error(error);
-    await cleanUp().catch(() => undefined);
     await closeDb();
     process.exit(1);
   });

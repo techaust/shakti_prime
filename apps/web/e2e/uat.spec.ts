@@ -410,15 +410,15 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
 
     // Accounts sets a small limit with 30 credit days.
     const accounts = await asRole(browser, 'journeyAccounts');
-    const credit = `/dealer-credit/${company}/${dealer.accountId}`;
-    await accounts.goto(credit);
-    await expect(accounts.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
-    await (await hydrated(accounts.getByRole('button', { name: 'Set limit and days' }))).click();
+    await accounts.goto('/dealer-credit');
+    await expect(accounts.getByRole('heading', { name: 'Dealer credit', level: 1 })).toBeVisible();
+    await accounts.getByRole('button', { name: `Actions for ${dealer.name}` }).click();
+    await accounts.getByRole('menuitem', { name: 'Enter limit and days' }).click();
     const terms = accounts.getByRole('dialog');
     await terms.getByLabel('Credit limit in rupees').fill('1,000');
     await terms.getByLabel('Credit days').fill('30');
     await expectNoAxeViolations(accounts);
-    await terms.getByRole('button', { name: 'Save limit and days' }).click();
+    await terms.getByRole('button', { name: 'Save the terms' }).click();
     await expect(accounts.getByText('Credit limit and days saved.')).toBeVisible();
 
     // The Executive makes the dealer's order; confirming it is held, naming the limit.
@@ -469,10 +469,8 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await expect(page.getByText('Order confirmed.')).toBeVisible();
 
     // Accounts sees the confirmed order counted against the dealer.
-    await accounts.goto(credit);
-    await expect(accounts.getByRole('region', { name: 'How the limit is used' })).toContainText(
-      'Orders confirmed since ₹13,440.00',
-    );
+    await accounts.goto('/dealer-credit');
+    await expect(dataGrid(accounts, 'Dealers').getByText('₹13,440.00').first()).toBeVisible();
     await expectNoAxeViolations(accounts);
     await accounts.context().close();
   });

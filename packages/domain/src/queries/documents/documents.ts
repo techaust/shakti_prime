@@ -55,7 +55,7 @@ export function toRequirementDto(row: RequirementRow): DocumentRequirementDto {
 }
 
 /** The identity numbers' last four digits of the given documents, as the caller may read them. */
-async function lastFourByDocument(
+export async function lastFourByDocument(
   tx: Tx,
   documentIds: readonly string[],
 ): Promise<Map<string, { kind: IdentityDocumentKind; lastFour: string }[]>> {

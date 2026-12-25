@@ -6,7 +6,6 @@ import {
   type QuoteDto,
   type SalesOrderDto,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asOutboxPublisher,
@@ -14,7 +13,6 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
-  createTestVoicePrincipal,
   principalFor,
   testPhone,
 } from '@shakti/db/testing';
@@ -45,14 +43,7 @@ import {
   listSalesOrders,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
-import {
-  loadSalesOrderBuilder,
-  loadSalesOrderForm,
-  previewSalesOrder,
-  searchOrderItems,
-} from '../../src/queries/sales/order-facts';
-import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
-import { heldCommand, meets } from '../held-command';
+import { loadSalesOrderBuilder, previewSalesOrder } from '../../src/queries/sales/order-facts';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -742,52 +733,6 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(outcomes.map((o) => o.outcome).sort()).toEqual(['confirmed', 'held']);
   });
 
-  it('confirms by the terms and the dues Accounts are entering, or before they count', async () => {
-    const dealer = await newDealer();
-    const terms = (creditLimit: string) => ({
-      entityId: E,
-      accountId: dealer,
-      creditLimit,
-      creditDays: 30,
-    });
-    await run(accounts, setDealerTerms, terms('100000.00'));
-    const [first, second, third] = [
-      await dealerOrder(dealer, 1), // 13,440.00 each
-      await dealerOrder(dealer, 1),
-      await dealerOrder(dealer, 1),
-    ];
-
-    // The confirmation is first: the lower limit waits, and counts from the next order.
-    const confirming = await heldCommand<{ outcome: string }>(lc, confirmSalesOrder, {
-      entityId: E,
-      orderId: first.id,
-    });
-    const lowered = await meets(confirming, () => run(accounts, setDealerTerms, terms('14000.00')));
-    expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
-
-    // The new terms are first: the order waits for them and passes by them.
-    const raising = await heldCommand(accounts, setDealerTerms, terms('30000.00'));
-    expect(await meets(raising, () => confirm(second.id))).toMatchObject({
-      waited: true,
-      other: { outcome: 'confirmed' },
-    });
-
-    // The dues too.
-    await run(accounts, setDealerTerms, terms('50000.00'));
-    const owing = await heldCommand(accounts, recordDealerOutstanding, {
-      entityId: E,
-      accountId: dealer,
-      outstanding: '40000.00',
-      oldestUnpaidInvoiceDate: null,
-      oldestUnpaidInvoiceNo: null,
-      asOf: yesterday(),
-    });
-    expect(await meets(owing, () => confirm(third.id))).toMatchObject({
-      waited: true,
-      other: { outcome: 'held' },
-    });
-  });
-
   it('holds on the age of the oldest unpaid invoice today, not on its age on the day it was entered', async () => {
     const dealer = await newDealer();
     await run(accounts, setDealerTerms, {
@@ -946,162 +891,6 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(await failure(lc, confirmSalesOrder, { ...input, entityId: 1 })).toMatchObject({
       code: 'forbidden',
     });
-  });
-});
-
-describe('the order form and its search', () => {
-  it('opens as the builder does without its choices, and finds priced items, never a kit', async () => {
-    const dealer = await newDealer();
-    const at = { entityId: E, accountId: dealer };
-    const read = <T>(who: Principal, fn: (context: RequestContext) => Promise<T>) =>
-      asPrincipal(who, fn);
-    const builder = await read(lc, (context) => loadSalesOrderBuilder(context, at));
-    expect(builder.choices.map((c) => c.sku)).toEqual(['OT-CABLE', 'OT-MODULE']);
-    expect(await read(lc, (context) => loadSalesOrderForm(context, at))).toEqual({
-      ...builder,
-      choices: [],
-    });
-    const search = (who: Principal, q: string, accountId = dealer) =>
-      read(who, (context) => searchOrderItems(context, { ...at, accountId, q }));
-    expect(await search(lc, 'test mod')).toEqual({
-      choices: builder.choices.filter((c) => c.sku === 'OT-MODULE'),
-      kitsOffered: false,
-    });
-    // A kit is on the same list, and its order line would be refused.
-    const kit = newId();
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`insert into kits (id, sku, name) values (${kit}, ${`OT-${kit}`}, 'order test kit')`;
-        await tx`alter table price_list_items disable trigger price_list_items_log_change`;
-        await tx`insert into price_list_items (id, price_list_id, kit_id, price)
-                 values (${newId()}, ${ids.list}, ${kit}, 5000.00)`;
-        await tx`alter table price_list_items enable trigger price_list_items_log_change`;
-      }),
-    );
-    expect((await search(lc, 'order test')).choices.map((c) => c.sku)).toEqual([
-      'OT-CABLE',
-      'OT-MODULE',
-    ]);
-    await expect(search(otherLc, 'OT-')).rejects.toMatchObject({
-      details: { reason: 'account_missing' },
-    });
-    await expect(search(cc, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(search(gm1, 'OT-')).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      search(await createTestVoicePrincipal('executive', [E]), 'OT-'),
-    ).rejects.toMatchObject({ details: { reason: 'people_only' } });
-    // A customer who is no dealer is quoted, not ordered for.
-    await asMigrator((m) => m`update accounts set type = 'business' where id = ${dealer}`);
-    await expect(search(lc, 'OT-')).rejects.toMatchObject({
-      details: { reason: 'order_needs_accepted_quote' },
-    });
-  });
-});
-
-describe('the dealer’s credit before the order is made (S14)', () => {
-  const credit = (who: Principal, input: Record<string, unknown>) =>
-    asPrincipal(who, (context) => readDealerOrderCredit(context, { entityId: E, ...input }));
-  const preview = (who: Principal, accountId: string, qty: string) =>
-    asPrincipal(who, (context) =>
-      previewSalesOrder(context, {
-        entityId: E,
-        accountId,
-        lines: [{ itemId: ids.module, qty }],
-      }),
-    );
-
-  /** A dealer with a limit of 50,000 who owed 30,000 yesterday and has 13,440 confirmed since. */
-  async function owingDealer(): Promise<string> {
-    const dealer = await newDealer();
-    await run(accounts, setDealerTerms, {
-      entityId: E,
-      accountId: dealer,
-      creditLimit: '50000.00',
-      creditDays: 30,
-    });
-    await run(accounts, recordDealerOutstanding, {
-      entityId: E,
-      accountId: dealer,
-      outstanding: '30000.00',
-      oldestUnpaidInvoiceDate: null,
-      oldestUnpaidInvoiceNo: null,
-      asOf: yesterday(),
-    });
-    expect((await confirm((await dealerOrder(dealer, 1)).id)).outcome).toBe('confirmed');
-    return dealer;
-  }
-
-  it('comes with the total, and says what the confirmation then does', async () => {
-    const dealer = await owingDealer();
-    expect(await credit(lc, { accountId: dealer })).toEqual({
-      limit: '50000.00',
-      creditDays: 30,
-      owes: '43440.00',
-      owesWithOrder: '43440.00',
-      left: '6560.00',
-      over: null,
-      oldestInvoiceNo: null,
-      oldestInvoiceAgeDays: null,
-      hold: null,
-    });
-    const before = await preview(lc, dealer, '1');
-    expect(before.credit).toMatchObject({
-      owes: '43440.00',
-      owesWithOrder: '56880.00',
-      left: null,
-      over: '6880.00',
-      hold: 'credit_limit_exceeded',
-    });
-    const order = await dealerOrder(dealer, 1);
-    // The page of the draft counts the draft itself.
-    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toEqual(before.credit);
-    const held = await confirm(order.id);
-    expect(held.order.creditHold).toMatchObject({
-      reason: before.credit?.hold,
-      exposure: before.credit?.owesWithOrder,
-      limit: before.credit?.limit,
-    });
-  });
-
-  it('is null once the order is no longer a draft, and not found for another dealer’s order', async () => {
-    const dealer = await owingDealer();
-    const order = await dealerOrder(dealer, 1);
-    const other = await newDealer();
-    await expect(credit(lc, { accountId: other, orderId: order.id })).rejects.toMatchObject({
-      code: 'not_found',
-      details: { reason: 'order_missing' },
-    });
-    await run(gm, cancelSalesOrder, { entityId: E, orderId: order.id, reason: 'Not wanted' });
-    expect(await credit(lc, { accountId: dealer, orderId: order.id })).toBeNull();
-  });
-
-  it('is for the people who may make the dealer’s order, and leaves the total to the others', async () => {
-    const dealer = await owingDealer();
-    expect(await credit(gm, { accountId: dealer })).toMatchObject({ owes: '43440.00' });
-    // A colleague's dealer reads as one with no figures.
-    expect(await credit(otherLc, { accountId: dealer })).toBeNull();
-    for (const who of [cc, accounts]) {
-      await expect(credit(who, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
-    }
-    await expect(credit(gm1, { accountId: dealer })).rejects.toMatchObject({ code: 'forbidden' });
-    const voice = await createTestVoicePrincipal('executive', [E]);
-    await expect(credit(voice, { accountId: dealer })).rejects.toMatchObject({
-      details: { reason: 'people_only' },
-    });
-    const spoken = await preview(voice, dealer, '1');
-    expect(spoken.totals.grandTotal).toBe('13440.00');
-    expect(spoken.credit).toBeNull();
-    // A reader of every customer who orders for their own alone gets the total and no figures.
-    const wide: Principal = {
-      ...otherLc,
-      permissions: [
-        ...otherLc.permissions.filter((g) => g.key !== 'crm.account.read'),
-        { key: 'crm.account.read', scope: 'entity' },
-      ],
-    };
-    const total = await preview(wide, dealer, '1');
-    expect(total.totals.grandTotal).toBe('13440.00');
-    expect(total.credit).toBeNull();
   });
 });
 

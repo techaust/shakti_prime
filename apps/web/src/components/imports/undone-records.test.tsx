@@ -1,53 +1,27 @@
 // @vitest-environment jsdom
-import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import en from '../../../messages/en.json';
 
 // An item or a vendor an undone import took off its list comes back with the next file that names
-// it. Its page or sheet says so, and lets a person keep it out, through the same command that takes one out.
+// it. Its sheet says so, and lets a person keep it out, through the same command that takes one out.
 
 const ID = '01990000-0000-7000-8000-00000000d001';
 interface Server {
   item: Record<string, unknown>;
   vendor: Record<string, unknown>;
-  write: 'now' | undefined;
-  refresh: Mock;
   archiveItem: Mock;
   archiveVendor: Mock;
 }
 const server = vi.hoisted((): Server => ({
   item: {},
   vendor: {},
-  write: undefined,
-  refresh: vi.fn(),
   archiveItem: vi.fn(),
   archiveVendor: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: server.refresh }),
-  notFound: () => {
-    throw new Error('not found');
-  },
-}));
-vi.mock('next-intl/server', () => ({
-  getTranslations: (namespace: 'catalogue') =>
-    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
-}));
-vi.mock('../../screens/items-access', () => ({
-  catalogueAccess: () => Promise.resolve({ write: server.write }),
-}));
-// Parts drawn on the server alone: here a page's title and what stands on it are enough.
-vi.mock('../shell/page', () => ({
-  Page: ({ title, children }: { title: string; children: ReactNode }) => (
-    <main>
-      <h1>{title}</h1>
-      {children}
-    </main>
-  ),
-}));
-vi.mock('../catalogue/group-note', () => ({ GroupNote: () => null }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock('../../actions/catalogue', () => ({
   getItem: () => Promise.resolve({ ok: true, data: server.item }),
   archiveItem: server.archiveItem,
@@ -59,7 +33,7 @@ vi.mock('../../actions/procurement', () => ({
   withdrawVendorQuote: vi.fn(),
 }));
 
-const { KeptRecordPage } = await import('../catalogue/kept-record-page');
+const { ItemSheet } = await import('../catalogue/item-sheet');
 const { VendorSheet } = await import('../procurement/vendor-sheet');
 
 let root: Root;
@@ -127,11 +101,15 @@ async function show(sheet: ReactNode): Promise<void> {
     await Promise.resolve();
   });
 }
-/** The item's own page, as the server draws it for this person. */
-const item = async (canWrite: boolean) => {
-  server.write = canWrite ? 'now' : undefined;
-  return KeptRecordPage({ kind: 'items', id: ID });
-};
+const item = (canWrite: boolean) => (
+  <ItemSheet
+    itemId={ID}
+    canWrite={canWrite}
+    returnFocusTo={() => []}
+    onClose={vi.fn()}
+    onChanged={vi.fn()}
+  />
+);
 const vendor = (canWrite: boolean) => (
   <VendorSheet
     vendorId={ID}
@@ -148,24 +126,20 @@ async function press(name: string): Promise<void> {
   const button = [...document.querySelectorAll('button')].filter((b) => b.textContent === name);
   await act(async () => {
     button.at(-1)?.click();
-    // The question's code is loaded as it is asked.
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await Promise.resolve();
   });
 }
 
 describe('a record an undone import took off its list', () => {
-  it('is kept out of sale from the item page', async () => {
-    await show(await item(true));
+  it('is kept out of sale from the item sheet', async () => {
+    await show(item(true));
     expect(document.body.textContent).toContain(en.catalogue.item.undoneNote);
     await press('Keep out of sale');
     expect(document.body.textContent).toContain('Keep Cable out of sale?');
     await press('Keep out of sale');
     expect(server.archiveItem).toHaveBeenCalledOnce();
     expect(server.archiveItem.mock.calls[0]?.[0]).toEqual({ itemId: ID });
-    // A person's word now: the page is read again, and has nothing more to say or to press.
-    expect(server.refresh).toHaveBeenCalledOnce();
-    server.item = { ...server.item, takenOutByUndo: false };
-    await show(await item(true));
+    // A person's word now: nothing more to say or to press.
     expect(document.body.textContent).not.toContain(en.catalogue.item.undoneNote);
   });
 
@@ -181,7 +155,7 @@ describe('a record an undone import took off its list', () => {
   });
 
   it('says nothing of it to a reader, nor of a record a person took out', async () => {
-    await show(await item(false));
+    await show(item(false));
     expect(document.body.textContent).not.toContain(en.catalogue.item.undoneNote);
     server.item = { ...server.item, takenOutByUndo: false };
     server.vendor = { ...server.vendor, takenOffByUndo: false };

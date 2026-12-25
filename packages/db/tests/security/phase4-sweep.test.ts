@@ -919,6 +919,22 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
       1: sql`null::real`,
     }),
   },
+  'app.project_changed_by(uuid,text,text[])': {
+    of: 'the project screens',
+    people: true,
+    // No change of the matrix project is recorded, so the control is refused past its checks.
+    control: {
+      by: 'owner:project_manager',
+      refused: { code: '22023', message: /unknown part of a project/ },
+    },
+    args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
+  },
+  'app.projects_goods(uuid[])': { of: 'the project screens' },
+  // The matrix project's survey has its site photo, so a project with no photo is asked about.
+  'app.projects_missing_documents(uuid[])': {
+    of: 'the project screens',
+    args: () => ({ 0: sql`array[${uuid(SWEEP_RECORDS.project)}]` }),
+  },
   'app.project_sla_alert_record(uuid,smallint,uuid,uuid,integer,integer)': {
     of: 'AG2',
     control: { by: 'owner:project_manager' },

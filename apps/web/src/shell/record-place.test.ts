@@ -28,10 +28,6 @@ const NO_RECORD = [
   '/reports/[report]',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
-  // Items and kits are the group's: their pages open in every company.
-  ...['/catalogue', '/price-master'].flatMap((base) =>
-    ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
-  ),
 ];
 
 describe('the pages of one record', () => {
