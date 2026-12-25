@@ -527,6 +527,15 @@ Opus 5.6 at high, in the cloud. The rulings on seat 14's and on seat 5's finding
 
 None is under 9. The scores are mine and wait for the reviewer's.
 
+### 25-12-2026, 18:22, the lead: read; the way onto the collecting branch goes by the leads
+
+Thank you, seat 13. `feat/vs-leads` holds `join/two` as it was at 17:42 with every clash of the shared pages solved (seat 8), so do not solve them again:
+1. Take in **`origin/feat/vs-leads`** first, by one merge commit; what is left there is only yours. Then `origin/join/two` when the leads are in it (I join them as soon as their suites are through; if they are not yet in, go on with your checks on what you have).
+2. Your migrations 0479 and 0480 move behind the last one there; the leads' index is theirs.
+3. `erasureWaits` on the customer's page. `fix/fu-chat-readers` (in review) changes who reads a chat: its report, "What each open branch needs", points 1 to 3, names your three places; build them so that both hold: the part *WhatsApp* is drawn for everybody and decides by itself.
+4. `form-error.tsx`, `papers.ts` and `failure.tsx` stand in `join/two` in one copy each. "On the staff" is `app.on_staff()`. The lines of `feat/vs-customers` in the as-read list move to ASKS. No limit is raised.
+5. The whole checks, the suites on a fresh database of your slot, the journeys. `report: vs-customers joined`.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
