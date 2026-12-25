@@ -31,7 +31,7 @@ function VisitsEnd({ entityId, project }: { entityId: number; project: Project }
 
 function Ends({ order, ends }: { order: Order; ends: OrderCancelEndsDto }) {
   const t = useTranslations('orders.cancel');
-  const quantity = useTranslations('catalogue.quantities');
+  const quantity = useTranslations('quotes.lines.quantities');
   const { stock, project, commission } = ends;
   const more = stock === null ? 0 : stock.count - stock.items.length;
   return (

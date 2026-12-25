@@ -237,13 +237,13 @@ async function sizeRooftop(opportunityId: string, owner: Principal = lc): Promis
   });
 }
 
-async function sizePump(opportunityId: string): Promise<void> {
+async function sizePump(opportunityId: string, itemId: string | null = ids.pump): Promise<void> {
   await run(lc, recordSizing, {
     entityId: E,
     opportunityId,
     sizing: {
       kind: 'pump',
-      itemId: ids.pump,
+      itemId,
       inputs: {
         pumpType: 'submersible',
         drive: 'solar',
@@ -479,6 +479,16 @@ describe('sales.quote.create (design §7.3, SAL-03, SAL-04)', () => {
         lines: [{ itemId: ids.cable, qty: '30' }],
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'pump_curve_out_of_bounds' });
+    // Sized with no pump chosen, it is told that, and not that some pump cannot lift the water.
+    const unchosen = await newLead('farmer_pumps');
+    await sizePump(unchosen.id, null);
+    expect(
+      await failure(lc, createQuote, {
+        entityId: E,
+        opportunityId: unchosen.id,
+        lines: [{ itemId: ids.cable, qty: '30' }],
+      }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'pump_not_chosen' });
     const ok = await run(lc, createQuote, {
       entityId: E,
       opportunityId: pump.id,

@@ -10281,7 +10281,7 @@
       "reading": "Checking what is set aside and booked for this order.",
       "unread": "We could not check what is set aside and booked for this order. The stock set aside for it is freed, and a project with no step done is cancelled with its visits.",
       "stock": "Set aside for it, and free again: {items}.",
-      "item": "{qty} of {name}",
+      "item": "{name} ({qty})",
       "moreItems": "{count, plural, one {# more item} other {# more items}}",
       "stockUnseen": "Any stock set aside for it is free again.",
       "project": {

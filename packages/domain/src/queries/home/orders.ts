@@ -128,7 +128,7 @@ export async function homeHeldOrders(
   const today = await heldNow(ctx, entityId, set.rows, now);
   return waiting('orders_held', entityId, set, (r) => {
     const stands = today.get(r.id);
-    const ready = stands !== undefined && stands.reason === null;
+    const ready = stands?.reason === null;
     return {
       ...words(r),
       amount: r.amount,

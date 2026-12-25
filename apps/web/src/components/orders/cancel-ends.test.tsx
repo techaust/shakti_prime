@@ -56,7 +56,7 @@ describe('what ends with an order, before it is cancelled', () => {
       commission: null,
     });
     expect(lines).toEqual([
-      'Set aside for it, and free again: 1 piece of Submersible pump 5 HP.',
+      'Set aside for it, and free again: Submersible pump 5 HP (1).',
       'Project SS/PRJ/7 is cancelled with it.',
       'The visit on 02-12-2026 10:00 is cancelled. It is confirmed, and the people who go are told if they can sign in.',
       en.projects.customerTold.no_chat,
@@ -80,7 +80,7 @@ describe('what ends with an order, before it is cancelled', () => {
       },
       commission: true,
     });
-    expect(lines[0]).toBe('Set aside for it, and free again: 2.5 metres of Cable, 2 more items.');
+    expect(lines[0]).toBe('Set aside for it, and free again: Cable (2.5 metres), 2 more items.');
     expect(lines[2]).toBe(
       '2 visits are cancelled, the first on 02-12-2026 10:00. None is confirmed, so nobody is told.',
     );

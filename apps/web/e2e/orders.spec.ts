@@ -134,20 +134,10 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     const projectUrl = (await projectLink.getAttribute('href')) ?? '';
     await pickMore(page, 'Cancel this order');
     const cancel = page.getByRole('alertdialog', { name: `Cancel order ${orderNo}?` });
-    await expect(
-      cancel.getByText(
-        'If the order has a PM Surya Ghar project, or a project with a step done, that is kept',
-        { exact: false },
-      ),
-    ).toBeVisible();
-    await expect(
-      cancel.getByText('Any other project is cancelled too', { exact: false }),
-    ).toBeVisible();
-    // And whom that project's visits are told to.
-    await expect(cancel).toContainText('The customer of a confirmed visit is told on WhatsApp.');
-    await expect(cancel).toContainText(
-      'the people who look after the project are told to call them',
-    );
+    // It says what this order has, its project, and nothing of the visits that nobody has booked.
+    await expect(cancel.getByText(/^Project .+ is cancelled with it\.$/)).toBeVisible();
+    await expect(cancel).toContainText('The lead stays won.');
+    await expect(cancel).not.toContainText('visit');
     await expectNoAxeViolations(page);
     await cancel.getByLabel('Why it is cancelled').fill('The customer chose another roof');
     await cancel.getByRole('button', { name: 'Cancel the order' }).click();
@@ -202,7 +192,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     // The credit check holds it and names the limit (SAL-07).
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
-    await expect(page.getByText(/Their credit limit was ₹1,000\.00\./)).toBeVisible();
+    await expect(page.getByText(/their credit limit is ₹1,000\.00\./)).toBeVisible();
     await expect(page.getByText('Held for credit', { exact: true })).toBeVisible();
     // Confirming again would only hold it again, so it is not offered until the hold is released.
     await expect(page.getByRole('button', { name: 'Confirm the order' })).toHaveCount(0);

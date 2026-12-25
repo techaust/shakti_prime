@@ -532,6 +532,7 @@ describe('why an order waits for credit, by role', () => {
     const waits = {
       reason: null,
       heldAt: held.order.creditHold?.heldAt,
+      lifted: false,
       limit: null,
       exposure: null,
       invoiceNo: null,
@@ -576,5 +577,50 @@ describe('why an order waits for credit, by role', () => {
       );
       expect(answer).not.toMatch(/30165|20000\.00|credit_limit/);
     }
+  });
+
+  it('is of today: what is owed now, and once the dues are paid that nothing holds it', async () => {
+    const { tier } = await market('12000.00');
+    const customer = await dealer(tier);
+    const owes = (outstanding: string) =>
+      act(accounts, recordDealerOutstanding, {
+        entityId: E,
+        accountId: customer,
+        outstanding,
+        oldestUnpaidInvoiceDate: null,
+        oldestUnpaidInvoiceNo: null,
+        asOf: today(),
+      });
+    await act(accounts, setDealerTerms, {
+      entityId: E,
+      accountId: customer,
+      creditLimit: '20000.00',
+      creditDays: 30,
+    });
+    await owes('16725.00');
+    const order = await dealerOrder(customer, 1);
+    await confirm(order.id);
+    const read = (who: Principal) =>
+      asPrincipal(who, (ctx) => getSalesOrder(ctx, { entityId: E, orderId: order.id }));
+
+    await owes('8000.00');
+    for (const who of [lc, exec]) {
+      expect((await read(who)).creditHold).toMatchObject({ lifted: false, exposure: '21440.00' });
+    }
+    await owes('1000.00');
+    const lifted = { lifted: true, reason: null, exposure: null, limit: null };
+    for (const who of [lc, gm, exec]) {
+      expect(await read(who)).toMatchObject({ creditHold: lifted, canConfirm: true });
+    }
+    // Accounts entered the dues: they read that nothing holds it, and confirm nothing.
+    expect(await read(accounts)).toMatchObject({ creditHold: lifted, canConfirm: false });
+    // Somebody who reads the order and none of the credit reads that it waits, and no more.
+    const reader = {
+      ...gm,
+      permissions: gm.permissions.filter(
+        (p) => !['sales.order.create', 'sales.order.confirm'].includes(p.key),
+      ),
+    };
+    expect((await read(reader)).creditHold).toMatchObject({ lifted: false, reason: null });
   });
 });

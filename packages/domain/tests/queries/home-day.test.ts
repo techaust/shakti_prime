@@ -733,7 +733,7 @@ describe('the Lead Converter’s lines', () => {
 
 describe('homeHeldOrders', () => {
   const query = (c: HomeCtx, input: unknown) => homeHeldOrders(c, input, NOW);
-  it('names the held drafts, and how far each is over the limit only to who decides on credit', async () => {
+  it('names the held drafts, and why and by how much each is over the limit as of today', async () => {
     const exec = await lists(
       d.people.executive,
       query,
@@ -757,7 +757,51 @@ describe('homeHeldOrders', () => {
       ['held', 'heldNoLimit'],
       ['cancelledHeld'],
     );
-    expect(gm.rows.every((r) => r.overBy === null)).toBe(true);
+    // The General Manager makes orders, and so reads the dealer's credit box.
+    expect(gm.row('held')).toMatchObject({ reason: 'credit_limit_exceeded', overBy: '74000.00' });
+  });
+
+  it('tells everybody else that an order waits, and neither why nor by how much', async () => {
+    const less = (...keys: string[]) => ({
+      ...d.people.general_manager,
+      permissions: d.people.general_manager.permissions.filter((p) => !keys.includes(p.key)),
+    });
+    for (const who of [
+      less('sales.order.create'),
+      less('sales.order.create', 'sales.order.confirm'),
+    ]) {
+      const held = await lists(who, query, 'orders', ['held', 'heldNoLimit'], ['cancelledHeld']);
+      for (const row of held.rows) {
+        expect(row).toMatchObject({ reason: null, overBy: null, ready: false });
+      }
+    }
+  });
+
+  it('says of one the dues or the limit have brought in order that it can be confirmed', async () => {
+    const id = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
+               select ${id}, so.entity_id, so.account_id, 124000.00, 30, so.created_by
+                 from sales_orders so where so.id = ${d.orders.held}`,
+    );
+    try {
+      const read = (who: Principal) =>
+        lists(who, query, 'orders', ['held', 'heldNoLimit'], ['cancelledHeld']);
+      const ready = { reason: null, overBy: null, ready: true };
+      const exec = await read(d.people.executive);
+      expect(exec.row('held')).toMatchObject(ready);
+      expect(exec.row('heldNoLimit')).toMatchObject({ ready: false });
+      expect((await read(d.people.general_manager)).row('held')).toMatchObject(ready);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from dealer_terms where id = ${id}`;
+        }),
+      );
+    }
   });
 });
 
