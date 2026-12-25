@@ -552,7 +552,9 @@ describe('the file checks', () => {
       const fileId = await vaultPhoto(store);
       const key = `1/knowledge/${fileId}-checked.jpg`;
       const copy = (background: string) =>
-        sharp({ create: { width: 4, height: 4, channels: 3, background } }).jpeg().toBuffer();
+        sharp({ create: { width: 4, height: 4, channels: 3, background } })
+          .jpeg()
+          .toBuffer();
       const [first, second] = [await copy('#000000'), await copy('#ff0000')];
       // The second look hides one number more than the first.
       const masking = (image: Buffer, rects: number) => () =>

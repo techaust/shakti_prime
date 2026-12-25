@@ -58,7 +58,11 @@ function logo(overrides: Record<string, unknown> = {}) {
 
 const run = (principal: Principal, command: Parameters<typeof runCommand>[0], input: unknown) =>
   asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
+    runCommand(
+      command,
+      { context, audit, outbox, fileStore: { ...storeHolding(input), bucket: 'local' } },
+      input,
+    ),
   );
 
 async function begin(principal: Principal = executive, input: Record<string, unknown> = {}) {

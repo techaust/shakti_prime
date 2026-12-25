@@ -1007,7 +1007,12 @@ export {
   storedRoundState,
   type StoredRoundState,
 } from './queries/files/stored-round';
-export { storeBeside, StoredBytesMissing, StoredBytesOther, storeRowFirst } from './files/row-first';
+export {
+  storeBeside,
+  StoredBytesMissing,
+  StoredBytesOther,
+  storeRowFirst,
+} from './files/row-first';
 export type { RowFirst, RowFirstOutcome } from './files/row-first';
 export { namedKeys, pagesFolder, storedKeysOf, type KeyedFile } from './files/stored-keys';
 export { expirePackageLabels } from './commands/files/expire-package-labels';
