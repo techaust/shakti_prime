@@ -743,3 +743,38 @@ The ten points: 1 to 4 and 6 to 9 met (7 and 8 by the report; I did not measure 
 - Facebook's leads read from a real Page; a list of Facebook's with forms of two companies in one message; more than 1,000 waiting leads; leads not read within the 8 seconds.
 - A failed or paused scheduled task, a number rated Low and the day's WhatsApp limit: only their rules were read.
 - The branch joined with today's `main`; two servers at once; a real phone or screen reader.
+
+### Last look (seat 16, lane 1129)
+
+**Verdict: not yet, for one thing.** A to H are mended, and J and K, each tried again the way it was found. WhatsApp messages can no longer be lost under a Yes on the day they are lost. **Customers' calls still can (L):** nine calls to a number no company has here were dropped, the page said "Calls: Working. The last message went through." and "Yes. All 6 connections that are set up work.", and the details do not name them either. It is B once more, on Calls. M and N are smaller and belong in the same commit if it is open.
+
+Judged: `e8e7e7786`, 25-12-2026, a production build on a fresh seeded database. `origin/join/two` was in it up to `29be460d4`; `main` whole. While I looked, `join/two` took this branch in (`73d882774`), so the mends go there as a commit of their own.
+
+**Not checked:** the security suites, lint, typecheck, unit tests, every journey, pictures compared, `js-budget`; `join/two` after `29be460d4`; a real Facebook, Google, WhatsApp, calling service or Tally; two people pressing at once, but for the lead form. States that no act makes at a desk (a time long ago, an old update, a run of an assistant) were written as rows.
+
+| | What I did | What the page says now | True? |
+|---|---|---|---|
+| A | Started the server without the settings of all five message systems, then without WhatsApp's alone, then without that of calls received alone; each had been heard | No. Each by name: "one of its settings is missing", with when the last came in. Calls too, though calls made still report | Yes, mended |
+| B | 12 signed messages to a WhatsApp number no company has, another company's going through | No. "12 WhatsApp messages came to a number no company has here"; the details list them | Yes, mended for the day; then see M |
+| C | Two of three refused with the last let in; and 30 leads refused, then one let in | The connection works, "Yes ... Some messages were turned away in the last 24 hours. See What to do.", with how many and where to fetch them | Yes, mended for the day; then see M |
+| D | 90,000 changes to come: no record ever, the last 30 hours ago, the last 2 hours ago | Not known, "no record came in for a day", on both pages; with 2 hours, Working | Yes, mended |
+| E | Five posts with nothing on them at each of four addresses; then three wrong secrets under 60 such posts; then the two mixed | The answer stays Yes and they are counted; the real fault stays a No behind the 60, and when mixed | Yes, mended. Three posts with a made-up signature still make it No, as ruled |
+| F | ₹105.72 of ₹100 spent, the limit raised to ₹500 | "Off for today, limit spent" before, "Works in 1 company" at once after | Yes, mended |
+| G | ₹0.63 spent of the group's ₹0.50, seen from All companies, from Agro Solar Hub, and by its own Executive | "Off for today, group limit spent" in all three, no other company's amount, and who can raise it | Yes, mended |
+| H | Two leads at a form of Shakti Supreme with nothing matched; disconnected; connected, matched, to RCREF. And two people connecting one form for two companies at once | "2 leads wait for a form nobody connected", then "2 leads that waited for Right company form came in.", both in RCREF. The second person is told it is connected already; three leads, once each | Yes, mended |
+| I | The two migrations are 0511 and 0512, last and with later times; 513 applied to an empty database; `db:generate` finds nothing. The three functions they write anew were last written in 0161 and 0442, older than the join. Every sentence `join/two` added, changed or took out is so here. The settled conflicts read one by one, but for the data documents, the inbox journeys and the page that is gone | In `join/two` now they are 0512 and 0513, behind the leads' 0511, byte for byte the same | Nothing lost |
+| J | 12 records set aside; one of two companies closed | "Records set aside", no green; "Tally is closed there for RCREF" | Yes, mended |
+| K | One update two hours old and 25 new; an Executive of a company no computer reads; four of five runs without the service | "Updates have waited over an hour", no number; "No office computer reads this company yet."; "did not answer 4 of its last 5 pieces of work" | Yes, mended |
+| **State 1** | Nine customers call a number no company has here (a new line not set up, or one switched off). Each is noted `call_number_unknown` and dropped: no call in the list, no lead, no callback | "Calls: Working. The last message went through." and **Yes**, also when no other call ever came in. The details: "Incoming calls", all handled, "Nothing waits" | **No (L).** Nobody does anything |
+| **State 2** | The fault was on Saturday, and the office opens on Monday: 12 messages to an unknown number, and refusals at Google, WhatsApp and Calls, all 40 hours old; all well since | **Yes. All 6 connections that are set up work.** Nothing under What to do. The details still list the 12; the refused leads stand nowhere any more | **No (M).** Nobody fetches Saturday's leads |
+| **State 3** | WhatsApp hears but cannot send: its sending key is missing. I answered a customer in a chat | The chat: "Waiting to send". The page: Yes for the first hour; then No, but for "Updates between screens", with WhatsApp "Working"; after five hours "1 update was held back". The details under WhatsApp: "Every message was sent." | **Half (N).** The developer is called, but not told that customers get no answers |
+
+**New findings**
+| | Severity | Where | Smallest mend |
+|---|---|---|---|
+| L | High | `app.webhook_health` (0512), `lastProcessedAt` and `failures`; `workers/webhooks/exotel-incoming.ts:90-101`; `PROOFS.calls` | As for B: `call_number_unknown`, `call_number_shared` and `call_unreadable` show nothing as handled, and are a cause of the last day at `exotel_incoming`, with their line ("9 calls came to a number no company has here") and their list in the details |
+| M | Medium | `v_since` of the unknown numbers in 0512; `KEEP_SECONDS` and `refusedLastDay` in `webhooks/refusals.ts` | What was lost stays on the first page for three days instead of one, the hourly counts kept as long, and the sentence says so |
+| N | Medium | `PROOFS.whatsapp`; `noneHeld` in `en.json` | An update of the kind `messaging.message.requested` that waits an hour or is held back is WhatsApp's own line: "Answers to customers are not being sent"; "Every message was sent." only when none waits |
+| O | Low | the Assistants page, the notes "may now do this on its own" | Two companies' notes have one name for a screen reader (axe `landmark-unique`, at every width): put the company in the name |
+
+axe and the width, five pages at 1280 and 320 light and 400 dark: clean but for O, and nothing moves sideways.
