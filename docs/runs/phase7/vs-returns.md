@@ -5,9 +5,9 @@
 | Branch | `feat/vs-returns` on GitHub, from `main` after `feat/vs-stock` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high; the fixes built by seat 10 (lane 903), Opus 5.6 at high; the last mends built by seat 10 (lane 1090), Opus 5.6 at high |
-| State | built to its end on 25-12-2026: the reads, two command changes, one policy, the screens and the journeys; the review's fifteen findings, the rulings and the owner's 15 days; and the last mends A, B, D and E with the quantity that cannot be read |
-| Next step | the lead calls the merge of `main`, with which C comes; then the pictures in the Linux image; it merges after vs-stock |
+| Usage | the brief drafted by seat 5 (lane 544) as part A2 of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); the early check built by seat 10 (lane 822), Opus 5.6 at high; the commands, the screens and the journeys built by seat 10 (lane 840), Opus 5.6 at high; the reads with no screen removed by seat 10 (lane 886), Opus 5.6 at high; the fixes built by seat 10 (lane 903), Opus 5.6 at high; the last mends built by seat 10 (lane 1090), Opus 5.6 at high; joined with `join/two` by seat 19 (lane 1174) |
+| State | built to its end on 25-12-2026: the reads, two command changes, one policy, the screens and the journeys; the review's fifteen findings, the rulings and the owner's 15 days; and the last mends A, B, D and E with the quantity that cannot be read; joined with `join/two` at `b8442f5e3` the same day, with C and what the pages showed (`seen`) |
+| Next step | the journeys on the joined build and the pictures in the Linux image; then `join/two` takes it, and `fix/fu-goods-and-money` goes on with its point 3 |
 
 ## Brief
 This is part A2 of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-returns <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -573,6 +573,76 @@ The code is that of **d9e24e1e0**; **538a8e98c** before it differs by comments i
 2. The commands of `join/two` win (`counts.ts`, `dispatch.ts`, `returns.ts`: they are held to what the page last read, `seen`), with this branch's own pieces put in whole; `dispatch.ts` and `returns.ts` join without a clash and must be read all the same. The lines of `feat/vs-returns` in `as-read-list.test.ts` move to ASKS.
 3. Its words win for what it renamed. "On the staff" is `app.on_staff()`. No limit is raised.
 4. The whole checks, the suites, the journeys of returns, leftovers, warranty and dispatch. `report: vs-returns joined`. `fix/fu-goods-and-money` waits for this one with its point 3.
+
+### 25-12-2026, seat 19 (lane 1174), in the cloud: joined with `join/two`
+
+**Taken in:** `join/two` at `6333f82e7` by one merge commit (45befb593); then, on the coordinator's word, two small ones: `187def5d7`, five test files (a748dffb1), and `b8442f5e3`, the assistants' mended suites (c2a81bc84). Nothing of `join/two` after that.
+
+#### Point 1, the migrations
+- Stock's six stood here as 0474 to 0479 and there as 0505 to 0510, byte for byte the same, so they went. The returns' six are now 0511 to 0516 (`vs_returns_product_came` to `vs_returns_claims_and_drafts_rls`), their SQL unchanged. `db:generate` finds nothing; `db:docs` and `machines:docs` have nothing left to write.
+- Of what the six redefine, `app.stock_return_set_lines()` and three dropped indexes alone stood before, and no migration of `join/two` touches one of them. Nothing of the returns asks who is on the staff.
+- One meeting to know: the reversal of a receipt is refused by the same name (`goods_receipt_moved_on`) when its product ended a claim. That refusal names no movement, so the page says the plain sentence and offers no movement to reverse, which is right.
+
+#### Point 2, what the page showed
+- This branch had changed nothing in `counts.ts`, `dispatch.ts`, `returns.ts` and `surplus.ts`, so `join/two`'s stand whole. I read `returns.ts`, `surplus.ts` and `dispatch.ts` line by line; `counts.ts` is the very file of `join/two`, and I did not read it again. The sheet that `returns.ts` compares with is read by this branch's `readReturnSheet()`, which gives the reason, the lines, their bins and their serials as before.
+- The four lines of `feat/vs-returns` stand on ASKS, and `seen` is required in their contracts.
+
+| Command | Screen | What it sends | When it changed |
+|---|---|---|---|
+| `inventory.return.receive` | the question *Take these goods in?* | the lines: item, quantity, bin, serials | the question shows the goods as read and as they are now; the next press is of those |
+| `inventory.return.send` | the form *Send these goods to …?* | the same | the same, above the form's buttons; what was typed stays |
+| `inventory.surplus.unhold` | *Put back* on a dispatch and on its picking | how much the line holds | the line shows both quantities; the other lines keep theirs |
+| `inventory.return.update` | none | its reason and lines | no screen edits a return, so only the action and the tests send it |
+
+An item that came on the return since has no name on the page. It is then only said that the goods changed, with *Open this page again*, and no press agrees to them.
+
+#### Point C, the comma
+
+| Box | Reader | Taken | Refused, with its sentence |
+|---|---|---|---|
+| a return, goods back, leftovers | `lineQty()` | 1,200 | 1,5 and 1,2,3 |
+| how much of an item to decide | `lineQty()` | 1,200 | the same |
+| how much to write off | `lineQty()` | 1,200 | the same |
+| how much of a lot to use | `lineQty()` | 1,200 | the same |
+| the credit note's amount | `moneyFromTyped()` | 1,200 and ₹ 1,25,000.5 | 1,5 and 12,50 |
+
+Four sentences did not say where the point goes and now do: *Write a number above zero, with a point for a part, like 2.5* (three) and *Write an amount above zero, with a point for the paise, like 1200.50*. `typed-commas.test.ts` holds them, the return's own sentence and the reader.
+
+#### Point 3 and the sweep
+- Of the 581 sentences that this branch brings or changes, none holds a word that `join/two` gave up; *supplier* is *vendor* in all of them. `en.json` and the copy lint's list hold no key twice. Two sentences are new (*The goods on this return*, *from bin …*) and one is gone.
+- Every spec was compared with the 1,632 sentences that are gone or reworded: none names one.
+- The questions *Use leftover stock*, *Write off* and *Start a warranty claim* come through `usePartOnPress()`, as Stock's do. `AskedForm` stays for a return's and a claim's page, whose forms an address can open too, with no press.
+- `searchParam()` stood twice; the returns' own is gone. Three casts of an address went, and two branches of a search test that nothing reached any more.
+- No limit in `js-budget.json` is raised. `/inventory/warranty/new` at 200 kB is this branch's own new line, as before, and needs the owner's `checks-ok`.
+
+#### Tests added
+`as-read.test.tsx` 8 and `late-parts.test.tsx` 3; 5 cases of the credit note; two more values in each number box's cases; the reader and its five sentences in `typed-commas.test.ts`. The domain's cases of `seen` are `join/two`'s, with every caller now sending what it read (`returnSeen()` in `tests/fixtures/seen.ts`).
+
+#### Checks
+
+| Check | On | Result |
+|---|---|---|
+| Format, copy lint | 7f5aba427 | clean |
+| Typecheck, all workspaces | 7f5aba427; `db` again on 12db85773 | clean, 12 tasks |
+| Lint, whole | 7f5aba427, then 12db85773 | two errors in `record-search-candidates.test.ts`, mended; then clean |
+| Unit tests | 7f5aba427 | contracts 403, ui 309, db 259, domain 4,863, tokens 218, voice 51, voice-agent 72, copy-lint 20, tally-connector 151 passed and 1 skipped, web 5,269 passed and 1 skipped |
+| Security, `db`, whole, on the new database | 7f518a072 | 4,076 passed |
+| Security, `domain`, whole | 7f518a072 | **33 of 5,103 red**, in 10 files: see below |
+| Security, `domain`: those 10 files, `phase4-sweep` and every file of returns, leftovers, warranty, dispatch and counts (44) | c2a81bc84 | **908 of 909 passed, one timed out**: see below |
+| Security, `web`, whole | c2a81bc84 | 1,119 passed, 3 skipped |
+| Build and page weights | 7f5aba427 | clean, 200 pages |
+| Documents' links | the last tree | two broken, `fu-label-files.md` and `vs-assistants.md`, neither this slice's |
+
+- **The 33.** The ones of `agent-refusals.test.ts` were mine in part: the four commands had no `seen` in `command-inputs.ts`; they have it now. The others were `join/two`'s, and its `b8442f5e3` mended them. The whole `domain` suite did not run again after that merge.
+- **The one that timed out:** `order-views.test.ts`, *count as many as they list, for each reader over what they read*, over its 20 s. It failed again run alone. With a longer limit on the command line it passes in 38 s, so its numbers are right. It passed within the limit in the first whole run, when the database was newer. No limit is raised in the code. **The message of the empty commit 7f5aba427 says that the domain's files pass; this one did not.** Not yet timed on a new database.
+- **Not run after its last change:** `record-search-candidates.test.ts`, whose two mended lines give the same text as before; it needs a new database.
+
+Sizes in kB, of the limit: `/inventory/dispatch/[id]/pick` 195.6 of 206, `/inventory/warranty/new` 191.8 of 200, `/inventory/returns/[id]` 191.6 of 210, `/inventory/returns/new` 191.2 of 205, `/inventory/surplus/log` 191.2 of 205, `/inventory/dispatch/[id]` 189.1 of 211, `/inventory/serials/[id]` 183.3 of 211, `/inventory/warranty/[id]` 183.2 of 188, `/inventory/returns` 181.9 of 184, `/inventory/dispatch` 181.0 of 184, `/inventory/warranty` 181.0 of 191, `/inventory/surplus` 176.4 of 210.
+
+#### Open
+- **The journeys on this build:** `returns`, `warranty`, `dispatch`, `dispatch-gates`; `inventory-home`, `labels`, `inventory`, `orders`, `customers` and `job-costs`, whose pages link to or hold these parts; `handover`, which came with `b8442f5e3`.
+- **Pictures that change or are new,** in the three projects: `return-form`, `return-to-decide`, `return-send-dialog`, `returns-list`, `leftovers-list`; `warranty-list`, `warranty-start`, `warranty-replace-dialog`, `warranty-send-dialog`, `warranty-answer-dialog`, `warranty-raise-dialog`, `warranty-claim-closed-gm`. The join itself should change no other picture.
+- **For the lead:** `inventory.return.update` has no screen. The lines of `feat/vs-stock` in the list (a dispatch's *Ready to go* and *Cancel*, the counts, *Adjust*, a hub and a bin) still wait: their `seen` is optional, and they are Stock's. `fix/fu-goods-and-money` can go on with its point 3.
 
 ## Review
 
