@@ -183,12 +183,12 @@ function collections(root: ts.Node): Set<string> {
   return names;
 }
 
-/** `createHash('sha256')…`: a digest is updated, not a table. */
+/** `createHash('sha256')…` and `createHmac('sha256', …)…`: a digest is updated, not a table. */
 function isDigest(node: ts.Expression): boolean {
   if (!ts.isCallExpression(node)) return false;
   const called = node.expression;
   return ts.isIdentifier(called)
-    ? called.text === 'createHash'
+    ? called.text === 'createHash' || called.text === 'createHmac'
     : ts.isPropertyAccessExpression(called) && isDigest(called.expression);
 }
 

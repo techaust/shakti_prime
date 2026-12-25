@@ -170,8 +170,13 @@ Each through the lock.
 | Suite | Files | Tests |
 |---|---|---|
 | db | 134 passed | 4,134 passed |
-| domain | running | |
-| web | after it | |
+| domain | 281 passed, 4 failed | 5,654 passed, **6 failed**, below |
+| web | running | |
+
+**The six of the domain suite:**
+1. **Four are mine, in lists alone:** `customer-merge-coverage` (`whatsapp_stops.key_id` is an id with no foreign key) and three of `shared-writes` (the commands that look a number up, and an HMAC's `.update()` read as a write to a table). Mended; run again once web has ended.
+2. **One is the base's, mended since:** `click-to-dial`, "never reaches the provider for a refused dial": the test presses with a number it has just changed. `join/two` has it right since `f51cc1e24`.
+3. **One is the base's, by chance:** `claim-work`, "every staff role that reads the company's stock". It looks for `7654` in every claim of the company, those of other suites too, and the privacy fixture had drawn the random number 876549 for its claim (`PV…876549/WC/…`). Neither file is changed here. It should look at its own claims alone.
 
 **Not run:** any journey.
 
@@ -179,7 +184,7 @@ Each through the lock.
 
 ### Where it stands
 **Built whole;** nothing is half changed.
-**Under way:** the whole security suite on an empty database: db green, domain running, web after it.
+**Under way:** the web suite, the last of the three, on the same database. Then the four mended tests of domain again.
 **Not done:** the journeys, which need a new database after it: `leads` ("a number that asked for no WhatsApp messages"), `customers`, `privacy`, `public`, in light, dark and phone.
 **Next step:** what the two suites find, the journeys, then `report: fu-stop-kept done`.
 

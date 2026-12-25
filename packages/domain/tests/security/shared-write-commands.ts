@@ -235,6 +235,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'knowledge.file.record_index',
       'knowledge.file.record_transcript',
       'knowledge.playbook.record_check',
+      'messaging.inbound.record',
       'messaging.media.expire',
       'messaging.media.record_orphans',
       'messaging.opt_in.record',
@@ -254,6 +255,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
 const REVERSAL =
   "The code it shares can note that an agent's work was undone, which demotes the agent in that company alone (`app.agent_note_reversal()`).";
 
+const NEW_NUMBER =
+  'The number it just wrote itself is looked up, and stands as stopped in every company if it did (`app.whatsapp_stops_arrived()`).';
+
 /**
  * Records of another rule than its own that a command reaches too, and why it may. A command that
  * writes a record of the whole group is filed under `group` or named here for it.
@@ -267,8 +271,10 @@ export const SHARED_WRITES_BESIDE: Readonly<
   'agents.config.set': { company: REVERSAL },
   'agents.promotion.signoff': { company: REVERSAL },
   'agents.settings.save': { company: REVERSAL },
+  'calls.inbound_call.record': { customer: NEW_NUMBER },
   'crm.enquiry.take': { company: REVERSAL },
   'crm.lead.create': { company: REVERSAL },
+  'crm.lead.ingest': { customer: NEW_NUMBER },
   'imports.job.commit_batch': {
     company: REVERSAL,
     customer: 'A file of customers.',
@@ -280,6 +286,7 @@ export const SHARED_WRITES_BESIDE: Readonly<
     group: 'A file of items or PIN codes taken back, for every company only.',
     supplier: 'A file of suppliers taken back.',
   },
+  'messaging.inbound.record': { customer: NEW_NUMBER },
   'profile.phone.sign_out': { person: "The caller's own phone." },
   'profile.session.end': { person: "The caller's own sign-in." },
   'voice.session.start': { company: REVERSAL },
