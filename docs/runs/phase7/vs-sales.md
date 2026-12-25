@@ -851,6 +851,10 @@ The other 181 domain and 65 web files ran only before it; they were picked out b
 - `fix/fu-goods-and-money` changes the answer for dealers: `five-buyers.test.ts` then wants its dealers' cases written anew.
 - Not run: Lighthouse, a voice reader, a real phone. The screens are not scored again.
 
+### 25-12-2026, 19:48, the lead: joined
+
+`feat/vs-sales` (`37b5fdc04`) is in `join/two`. Leads, the commas, Home for the work roles, the systems and what the areas showed had come in since, so about twenty places met; the suites and journeys run on GitHub there. Your helper of a press on a sales page is `tests/sales-shown.ts` now, beside `as-shown.ts`; a lead's page has the builder's words. A thorough round again, thank you, seat 18.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 880), Opus 5.6 at high: the screens
