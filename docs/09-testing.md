@@ -11,7 +11,7 @@ Blueprint reference: §17 (verification strategy) and §19 item 9. This document
 - **Every contract parses a recorded example.** Each `/api/v1` route and each provider webhook has a fixture that its Zod schema must accept, so a contract change that breaks a caller fails the build, not production (API §7).
 - **Generated files are checked, never trusted.** A document or file generated from code fails a test when it does not match its source.
 - **A test that reads shared state filters by what it wrote.** The suites never clean `audit_logs`, `idempotency_keys` or the CRM tables, so a test reads back by its own request id, actor, random name or key.
-- **No test rests on chance.** A figure that must not be there is looked for in `withoutIds(value)`, since a random id may hold it; a number or month that must be free is read free first, or takes at least the last six characters of an id, never four; two writers at once are ordered by `holding()` and `waitUntilBlockedBy()`, never by a timer (all in `@shakti/db/testing`).
+- **No test rests on chance.** A figure that must not be there is looked for in `withoutIds(value)`, since a random id may hold it; a number or month that must be free is read free first, or takes at least the last six characters of an id, never four; two writers at once are ordered by `holding()` and `waitUntilBlockedBy()`, never by a timer; rows made in one transaction share one `created_at`, so "the newest" of them is any of them; and a test whose rows and their reading stand on one side of a midnight in India, or that counts the runs of a nightly job, starts with `clearOf()` (all in `@shakti/db/testing`).
 
 ## 2. Layers
 | Layer | Where | Runs with | Proves |
