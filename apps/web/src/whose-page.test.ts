@@ -250,6 +250,18 @@ describe('an action that runs a command', () => {
     expect([...otherwise].sort()).toEqual(Object.keys(OTHERWISE).sort());
   });
 
+  it('never says itself whose page it was', () => {
+    const says = ACTIONS.filter(([, source]) => {
+      let found = false;
+      walk(source, (node) => {
+        if (ts.isPropertyAssignment(node) && node.name.getText() === 'drawnFor') found = true;
+      });
+      return found;
+    }).map(([file]) => file);
+    // A call placed: asked by then, and the platform's own command goes with the same options.
+    expect(says).toEqual(['actions/dialling.ts']);
+  });
+
   it('is asked with it by every screen', () => {
     const without: string[] = [];
     for (const [file, source] of sources) {
@@ -261,10 +273,18 @@ describe('an action that runs a command', () => {
         const place = action === undefined ? -1 : (BESIDE.get(action) ?? -1);
         if (place < 0) return;
         const beside = node.arguments[place];
-        // `sentWith()` of `useSentWith()`, or what `useCommand()` handed on under one of these names.
+        // `sentWith()` of `useSentWith()`, or what `useCommand()` handed on under one of these
+        // names; a constant of the file's own may only be the first.
+        const name = beside?.getText() ?? '';
+        let made = '';
+        walk(source, (n) => {
+          if (ts.isVariableDeclaration(n) && n.name.getText() === name) {
+            made = n.initializer?.getText() ?? '';
+          }
+        });
         if (
-          beside === undefined ||
-          !/^(sentWith\(\)|beside|key|idempotencyKey)$/.test(beside.getText())
+          !/^(sentWith\(\)|beside|key|idempotencyKey)$/.test(name) ||
+          !/^(sentWith\(\))?$/.test(made)
         ) {
           without.push(`${file}: ${oneLine(node)}`);
         }
