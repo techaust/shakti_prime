@@ -121,7 +121,8 @@ The order, the words and the rule "a line stands while its command would refuse"
   - `reconciliation.spec.ts:117` looks for the payments on an order's first view; they have a view of their own.
   - `settings-people.spec.ts:186` fills "Line of business" in the lead form, which now asks "What do they want?".
   - `uat.spec.ts:186` presses "Open the lead" and goes on before the lead's page is there, so it stays on the customer's.
-- **Where it stands:** desktop-dark and phone are still to run. **Next step:** the 24 files there, then the report. Nothing is off GitHub.
+  - desktop-dark: 267 passed, 30 skipped, the same seven failed at the same lines and 5 behind them did not run.
+- **Where it stands:** phone is still running. **Next step:** its result, then the report. Nothing is off GitHub.
 
 **Checks before the merge**
 - **The whole security suite** (by the coordinator, on 0aff0516d and a fresh database): db 4,055 of 4,055 (130 files); domain 4,715 of 4,716; web 1,071 of 1,075, 3 skipped. Both failures are mended; the two files passed again on a fresh database, `order-views` run after `demo-data`: 14 of 14 (with `demo-data`) and 8 of 8. The whole suite was not run a second time.
