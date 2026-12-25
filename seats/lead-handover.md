@@ -338,3 +338,6 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - `join/two` at `5740d08b7`: also the commas and what the areas showed (both reviewed there: seats 8 and 17); round 51787489210. The suites of `d883ece27` all passed. Next: the panels (seat 16), leads (8), sales (18), returns (19), phone-empty (14), Insight (5).
 - **For the CA, with the others:** several consignments of one kit on one day, one e-way bill or each by itself (built: each); do the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
 - `fix/fu-lost-answers` takes in seat 6's list too: thirteen forms still ask "Leave without saving?" in the moment after they were saved (`fu-hr-mends.md`, "Not of this lane").
+
+### 25-12-2026, 18:50
+- **Leads are in `join/two`.** Next: the panels (16), sales (18), returns (19), customers by the leads (13), phone-empty (14), systems (3), Insight (5), told-whatsapp (4), two-tabs (11), chat-readers after its reviews (2, 5).
