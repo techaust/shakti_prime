@@ -11,16 +11,11 @@ import { markedEntry, type StaffMenu, type StaffMenuEntry } from './staff-menu';
 
 type PhoneBarKey = keyof (typeof en)['shell']['phoneBar'];
 
-const place =
-  'text-text-muted aria-[current=page]:text-accent-text flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 font-medium focus-visible:-outline-offset-2 [&_svg]:size-5 [&_svg]:shrink-0';
-
-/** One word at the caption's size, which stops growing where a fifth of a small phone is full. */
-const word = 'text-caption leading-tight text-[length:min(var(--font-caption-size),3.75vw)]';
-
 /**
  * The bar at a phone's foot (docs/08-design-system.md §5): Home, the first of the person's daily
  * screens, and Menu, under the thumb. The current one is marked by its colour and by a line above
- * it. The page and its own bar of actions end above this one.
+ * it. The page and its own bar of actions end above this one. How a place looks is in `globals.css`,
+ * so that no page carries it as a script.
  */
 export function PhoneBar({
   menu,
@@ -44,11 +39,11 @@ export function PhoneBar({
       key={entry.key}
       href={entry.href}
       aria-current={entry.key === marked ? 'page' : undefined}
-      className={`${place} aria-[current=page]:border-accent border-t-2 border-transparent`}
+      data-phone-place
     >
       <MenuIcon sprite={iconSprite} id={entryIconId(entry.key)} />
       {/* `staffMenu()` hands over Home and pins, and a test holds a word for each of them. */}
-      <span className={word}>{words(entry.key as PhoneBarKey)}</span>
+      <span>{words(entry.key as PhoneBarKey)}</span>
     </Link>
   );
   return (
@@ -65,10 +60,10 @@ export function PhoneBar({
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
           onClick={onMenu}
-          className={`${place} border-t-2 border-transparent`}
+          data-phone-place
         >
           <ShellIcon name="menu" />
-          <span className={word}>{words('menu')}</span>
+          <span>{words('menu')}</span>
         </button>
       </div>
     </nav>

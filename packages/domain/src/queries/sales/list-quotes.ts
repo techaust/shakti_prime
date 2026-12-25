@@ -26,7 +26,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { containsPattern } from '../search-text';
+import { containsPattern, numberText } from '../search-text';
 import { QUOTE_ROW_COLUMNS, readQuote, shownQuoteState, toQuoteRow } from './quote-dto';
 
 type QuoteListContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -189,7 +189,7 @@ export async function getQuote(
 
 /**
  * The ⌘K search for quotes by number (RPT-03): the quotes the caller can read whose number holds
- * the typed text, a number that is the text first, then the newest. Bounded by `limit`. Under the
+ * the typed text (`numberText()`), a number that is the text first, then the newest. Bounded by `limit`. Under the
  * policies `ilike` is never an index condition, so the candidates come first from the definer
  * `app.quote_search_ids()` (0110), which finds at most 200 on the trigram index of `quote_no` in the
  * request's companies; this query then reads only those, under the policies.
@@ -217,6 +217,7 @@ export function quoteSearchQuery(ctx: QuoteListContext, input: { q: string; limi
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const q = schema.quotes;
   const a = schema.accounts;
+  const text = numberText(input.q, 'quote');
   return ctx.tx
     .select({
       id: q.id,
@@ -232,12 +233,12 @@ export function quoteSearchQuery(ctx: QuoteListContext, input: { q: string; limi
       and(
         // The candidates come from `app.quote_search_ids()` on the trigram index; the policies and
         // the text are applied again here (DATABASE §4.1).
-        inArray(q.id, sql`(select app.quote_search_ids(${input.q}, 200))`),
+        inArray(q.id, sql`(select app.quote_search_ids(${text}, 200))`),
         inArray(q.entityId, [...ctx.entityIds]),
-        ilike(q.quoteNo, containsPattern(input.q)),
+        ilike(q.quoteNo, containsPattern(text)),
         customerReadIn(q.accountId, q.entityId),
       ),
     )
-    .orderBy(sql`lower(${q.quoteNo}) = lower(${input.q}) desc`, desc(q.createdAt), desc(q.id))
+    .orderBy(sql`lower(${q.quoteNo}) = lower(${text}) desc`, desc(q.createdAt), desc(q.id))
     .limit(input.limit);
 }

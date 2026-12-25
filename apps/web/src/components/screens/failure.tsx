@@ -1,18 +1,23 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FormError } from '../form-error';
 import { failedField } from './failed-field';
 import type { CommandFailure } from './use-command';
 
+/** Comes with a page that shows it, and with no other. */
+const ReadAgain = lazy(() => import('./read-again').then((m) => ({ default: m.ReadAgain })));
+
 /**
  * The sentence for a failed answer, from the catalogue, with the reference of an unexpected one
- * (docs/08-design-system.md §11). Announced as an alert, and again after each further failed try.
+ * (docs/08-design-system.md §11). Announced as an alert, and again after each further failed try. A
+ * page's own read that failed on our side (`firstFailure()`, which brings its sentence) offers to
+ * read the page again.
  */
 export function FailureMessage({ failure }: { failure: CommandFailure | undefined }) {
   const id = useId();
-  return (
+  const message = (
     <FormError
       id={id}
       errorKey={failure?.error}
@@ -20,6 +25,16 @@ export function FailureMessage({ failure }: { failure: CommandFailure | undefine
       reference={failure?.reference}
       attempt={failure?.attempt ?? 0}
     />
+  );
+  // A reference stands for a fault that may pass; a refusal would only be refused again.
+  if (failure?.sentence === undefined || failure.reference === undefined) return message;
+  return (
+    <div className="flex flex-col items-start gap-3">
+      {message}
+      <Suspense>
+        <ReadAgain />
+      </Suspense>
+    </div>
   );
 }
 

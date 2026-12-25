@@ -228,6 +228,8 @@ export function TargetsGrid({
       // header's line parts it from the rows that pass under it.
       className={scrolled ? '' : '*:first:form-head:border-transparent'}
       changes={left}
+      // Each box that was refused says why, with the cursor in the first of them.
+      failure={null}
       save={
         left === 0 ? null : (
           <Button

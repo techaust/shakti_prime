@@ -1,19 +1,16 @@
 'use client';
 
 import type { Theme } from '@shakti/contracts';
-import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from 'react';
 import { saveContrast, saveTheme } from '../actions/profile';
 import { settle } from './screens/settle';
 import type { ErrorKey } from '../i18n/types';
-import { THEMES } from '../screens/theme-values';
-import { FailureMessage } from './screens/failure';
 import { useCommand } from './screens/use-command';
 import { applyContrast, rememberOnThisDevice, showsHighContrast } from './theme-sync';
 
 /**
- * The theme choice behind the switch on the profile screen and the profile menu: the screen
+ * The theme choice of the person's menu: the screen
  * switches at once, the profile keeps it, and a refused save puts the previous choice back and
  * names the reason (a catalogue key under `errors`).
  */
@@ -59,41 +56,6 @@ export function useThemeChoice(
   }
 
   return { chosen, choose, error, reference };
-}
-
-/** System, Light or Dark (docs/08-design-system.md §7). The screen switches at once; the profile keeps it. */
-export function ThemeSwitch({ saved }: { saved: Theme }) {
-  const t = useTranslations('theme');
-  const { chosen, choose, error, reference } = useThemeChoice(saved);
-
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-text-muted mb-2 text-sm">{t('label')}</legend>
-      <div className="bg-surface-2 border-border inline-flex self-start rounded-md border p-0.5">
-        {THEMES.map((theme) => (
-          <label
-            key={theme}
-            className="text-text-muted has-[:checked]:bg-surface has-[:checked]:text-text has-[:checked]:shadow-1 has-[:focus-visible]:outline-focus inline-flex h-8 cursor-pointer items-center rounded-sm px-3 font-medium has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 max-md:h-11"
-          >
-            <input
-              type="radio"
-              name="theme"
-              value={theme}
-              checked={chosen === theme}
-              onChange={() => {
-                choose(theme);
-              }}
-              className="sr-only"
-            />
-            {t(theme)}
-          </label>
-        ))}
-      </div>
-      <FailureMessage
-        failure={error === undefined ? undefined : { error, reference, attempt: 0 }}
-      />
-    </fieldset>
-  );
 }
 
 /**
@@ -159,43 +121,4 @@ export function useContrastChoice(
   }
 
   return { high, choose, pending: save.pending, failure: save.failure };
-}
-
-/** The stronger contrast as a switch on the profile screen. */
-export function ContrastSwitch({ saved }: { saved: boolean }) {
-  const t = useTranslations('theme');
-  const { high, choose, pending, failure } = useContrastChoice(saved);
-
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="high-contrast" className="font-medium">
-            {t('highContrast')}
-          </label>
-          <p id="high-contrast-hint" className="text-text-muted text-sm">
-            {t('highContrastHint')}
-          </p>
-        </div>
-        <button
-          id="high-contrast"
-          type="button"
-          role="switch"
-          aria-checked={high}
-          aria-describedby="high-contrast-hint"
-          aria-busy={pending}
-          onClick={() => {
-            choose(!high);
-          }}
-          className="bg-surface-3 border-border-strong aria-checked:bg-accent aria-checked:border-accent focus-visible:outline-focus relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors duration-(--motion-fast) ease-out before:absolute before:-inset-2.5 focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          <span
-            aria-hidden
-            className={`bg-surface border-border-strong shadow-1 inline-block size-5 rounded-full border transition-transform duration-(--motion-fast) ease-out ${high ? 'translate-x-5' : 'translate-x-0.5'}`}
-          />
-        </button>
-      </div>
-      <FailureMessage failure={failure} />
-    </div>
-  );
 }

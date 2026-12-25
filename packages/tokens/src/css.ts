@@ -51,9 +51,10 @@ function staticBlock(indent: string): string {
   lines.push(`${indent}--sidebar-width: ${rem(scale.shell.sidebar)};`);
   lines.push(`${indent}--sidebar-collapsed: ${rem(scale.shell.sidebarCollapsed)};`);
   lines.push(`${indent}--topbar-height: ${rem(scale.shell.topbar)};`);
-  // Its words stop growing where a fifth of the smallest phone is full, and so does the bar.
+  // Its words stop growing where a fifth of the smallest phone is full; the icons over them do not,
+  // so the bar grows a fifth taller with large text before it stops.
   lines.push(
-    `${indent}--phone-bar-height: min(${rem(scale.shell.phoneBar)}, ${String((scale.shell.phoneBar / 320) * 100)}vw);`,
+    `${indent}--phone-bar-height: min(${rem(scale.shell.phoneBar)}, ${String((scale.shell.phoneBar / 320) * 120)}vw);`,
   );
   lines.push(`${indent}--content-form: ${rem(scale.content.form)};`);
   lines.push(`${indent}--content-detail: ${rem(scale.content.detail)};`);

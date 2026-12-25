@@ -314,6 +314,7 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
           <Link href={back.href}>{common('cancel')}</Link>
         </Button>
       }
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -583,7 +584,6 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
           </Field>
         </Part>
         {changed === undefined ? null : <ChangedFacts {...changed} />}
-        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

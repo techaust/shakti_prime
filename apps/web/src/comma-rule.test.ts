@@ -156,6 +156,8 @@ function placesOf(file: string, text: string): string[] {
 const DIGITS =
   'a phone number or an identity number, which has no point: its digits are what is asked';
 const LETTERS = 'a name, a code or a heading compared without its marks, not a number';
+const RECORD_NUMBER =
+  'the number of a quote, an order or a project, looked for whatever signs it was typed with';
 const TALLY = "Tally's own export: plain digits with a point, and no comma of a person's";
 const MODEL = "a figure in a model's words, compared with the facts and never saved";
 
@@ -268,6 +270,16 @@ const ALLOWED: readonly { file: string; what: string; times?: number; why: strin
   { file: 'packages/db/src/testing/sweep.ts', what: "replace(/[^a-z0-9]/g, '')", why: LETTERS },
   { file: 'packages/domain/src/imports/items.ts', what: "replace(/[^a-z0-9]/g, '')", why: LETTERS },
   { file: 'packages/domain/src/imports/leads.ts', what: "replace(NOT_COMPARED, '')", why: LETTERS },
+  {
+    file: 'apps/web/src/screens/palette.ts',
+    what: "replaceAll(/[^a-z0-9]/g, '')",
+    why: RECORD_NUMBER,
+  },
+  {
+    file: 'packages/domain/src/queries/search-text.ts',
+    what: "replaceAll(/[^A-Z0-9]/g, '')",
+    why: RECORD_NUMBER,
+  },
 ];
 
 /**

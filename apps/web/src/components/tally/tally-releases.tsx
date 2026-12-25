@@ -68,6 +68,7 @@ export function TallyReleases({ releases }: { releases: readonly TallyReleaseDto
           {common('cancel')}
         </Button>
       }
+      failure={<FailureMessage failure={failures.formFailure} />}
       save={
         <Button type="submit" form={`${id}-form`} pending={publish.pending}>
           {t('publish')}
@@ -95,7 +96,6 @@ export function TallyReleases({ releases }: { releases: readonly TallyReleaseDto
             />
           </Field>
         ))}
-        <FailureMessage failure={failures.formFailure} />
       </form>
       <ReleaseList releases={releases} />
       {guard.question}

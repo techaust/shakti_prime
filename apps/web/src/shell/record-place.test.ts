@@ -102,14 +102,24 @@ describe('askedRecord', () => {
 
 describe('opensRecord', () => {
   it('asks for the grants of the page, one of a choice of them, and those of its step', () => {
-    const roles = (path: string) => {
-      const asked = askedRecord(path, '');
+    const roles = (path: string, search = '') => {
+      const asked = askedRecord(path, search);
       if (asked === undefined) throw new Error(path);
       return STAFF_ROLE_KEYS.filter((role) => opensRecord(grantsForRole(role), asked));
     };
     expect(roles(`/orders/1/${ID}`)).not.toContain('hr_admin');
     expect(roles(`/admin/agents/runs/${ID}`)).toEqual(['executive']);
     expect(roles(`/projects/1/${ID}`)).not.toContain('tele_caller_cc');
+    // The forms, by the grant that makes a quote or an order and not by the one that reads the list.
+    for (const [form, grant] of [
+      [roles('/quotes/new', `lead=${ID}`), 'sales.quote.create'],
+      [roles('/orders/new', `dealer=${ID}`), 'sales.order.create'],
+    ] as const) {
+      expect(form.length).toBeGreaterThan(0);
+      expect(form).toEqual(
+        STAFF_ROLE_KEYS.filter((role) => grantsForRole(role).some((g) => g.key === grant)),
+      );
+    }
     const sheet = roles(`/inventory/counts/${ID}/review`);
     expect(sheet).toContain('inventory_manager');
     expect(sheet).not.toContain('tele_caller_cc');

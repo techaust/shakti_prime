@@ -6,10 +6,13 @@ The people and businesses you deal with. The list opens on the customers with so
 
 - Find a customer by name, village or the last 4 digits of their number.
 - Choose **All** or **Dealers** for the others, or keep the list to one person or one kind of customer.
-- Open a customer. **Open now** shows what waits, the tasks and who to call. The other views hold the quotes and orders, the papers, the people and places, and the history.
-- Press **Call** to open the lead the call is written on.
-- Under **More** you add a lead for this customer, a task or a note, edit their details, or raise a warranty claim.
-- Under **People and places** you add a son or a manager who also answers for the customer.
+- Open a customer. **Open now** shows what waits, the tasks and who to call. The other views hold the orders, the papers, the people and places, and the history.
+- {crm.lead.read} Their quotes stand beside their orders.
+- {calls.dial} Press **Call** to open the lead the call is written on.
+- {crm.lead.write} Under **More** you add a lead for this customer, a task or a note.
+- {crm.account.write} Under **More** you also edit their details.
+- {inventory.warranty.write} Under **More** you also raise a warranty claim.
+- {crm.account.write} Under **People and places** you add a son or a manager who also answers for the customer.
 
 ## Good to know
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   isNoticeEvent,
   isPushServiceEndpoint,
+  noticeTypesFor,
   SetNotificationSettingsInput,
 } from './notifications';
 
@@ -55,5 +56,27 @@ describe('notification contracts (docs/03-roadmap-appendix/phase1.md §8.1)', ()
   it('names the events that notify', () => {
     expect(isNoticeEvent('crm.opportunity.assigned')).toBe(true);
     expect(isNoticeEvent('crm.lead.created')).toBe(false);
+  });
+
+  it('shows the kinds a role’s key or grants bring, in any company, and no other', () => {
+    const accounts = {
+      roleKey: 'accounts',
+      grants: [{ key: 'finance.payment.write', scope: 'entity' }],
+    } as const;
+    const manager = { roleKey: 'general_manager', grants: [] } as const;
+    expect(noticeTypesFor([])).toEqual([]);
+    expect(noticeTypesFor([accounts])).toEqual(['payments_not_planned']);
+    // A grant at a narrower scope than the worker asks for brings nothing.
+    expect(
+      noticeTypesFor([{ ...accounts, grants: [{ key: 'finance.payment.write', scope: 'own' }] }]),
+    ).toEqual([]);
+    // The role alone brings what is chosen by the role; the briefing asks for its grants too.
+    expect(noticeTypesFor([manager])).toEqual([
+      'first_call_late',
+      'project_step_late',
+      'cmc_year_due',
+      'cmc_ending',
+    ]);
+    expect(noticeTypesFor([manager, accounts])).toContain('payments_not_planned');
   });
 });

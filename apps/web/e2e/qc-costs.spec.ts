@@ -34,7 +34,7 @@ import {
 // what the check waits for at that moment.
 test.describe.configure({ mode: 'default' });
 
-const NOT_HERE = 'This project is not here';
+const NOT_HERE = "We couldn't find this project";
 const NAME = `${QC_JOURNEY.customer}, Journey village`;
 
 const here = (tab: 'steps' | 'checks' | 'costs') =>

@@ -7,8 +7,9 @@ The company's guides, terms, forms and recordings, with the words inside them.
 - Type a file's name, or words that stand inside one.
 - Choose a place found inside a file. The file opens at that place, with the words marked.
 - Read what a file says on its page, or open the file itself.
-- Play a recording and read what was said. If you add files, you can correct words that were heard wrongly.
-- **Add a file**, if your role may: choose the file first, then its name, its company and who can find it.
+- Play a recording and read what was said.
+- {knowledge.vault.write} Correct words of a recording that were heard wrongly.
+- {knowledge.vault.write} **Add a file**: choose the file first, then its name, its company and who can find it.
 
 ## Good to know
 

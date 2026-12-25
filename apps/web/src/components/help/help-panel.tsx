@@ -15,13 +15,17 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { loadHelp, requestGuide, sendFeedback, type HelpView } from '../../actions/help';
 import { helpScreenOf } from '../../help/registry';
 import { HELP_FEEDBACK_MAX_LENGTH } from '../../screens/contract-values';
+import { usesOwnHelpKey } from '../../screens/help';
 import { useOpenFile } from '../files/use-open-file';
 import { waitForFile } from '../files/wait-for-file';
+import { AddMessages } from '../../i18n/add-messages';
+import { useBackCloses } from '../shell/back-closes';
 import { FailureMessage } from '../screens/failure';
+import { ReadFailed } from '../screens/read-failed';
 import { useCommand, useQuery } from '../screens/use-command';
 import { HelpBlocks } from './help-blocks';
 
@@ -38,8 +42,8 @@ export function HelpPanel({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Where the focus goes when what opened the panel is gone: the phone's Menu button. */
-  returnFocusTo?: ReturnFocusTo | undefined;
+  /** Where the focus goes as it closes: the panel has no trigger of its own. */
+  returnFocusTo: ReturnFocusTo;
 }) {
   const t = useTranslations('help');
   const pathname = usePathname();
@@ -49,19 +53,19 @@ export function HelpPanel({
   const help = useQuery<HelpView>();
   const { load } = help;
 
+  const read = useCallback(() => {
+    load(() => loadHelp(pathname), setLoaded);
+  }, [load, pathname]);
   useEffect(() => {
-    if (!open) return;
-    load(
-      () => loadHelp(pathname),
-      (data) => {
-        setLoaded(data);
-      },
-    );
-  }, [open, pathname, load]);
+    if (open) read();
+  }, [open, read]);
 
   const close = () => {
     onOpenChange(false);
   };
+  useBackCloses(open, close);
+  // What was written about a screen and not sent stays while the app is open, panel or no panel.
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({});
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -69,30 +73,65 @@ export function HelpPanel({
         side="right"
         closeLabel={t('close')}
         returnFocusTo={returnFocusTo}
-        className="flex w-full max-w-md flex-col gap-5 p-4"
+        className="flex w-full max-w-105 flex-col gap-5 px-5 py-4 max-md:max-w-none max-md:border-0 max-md:px-4 md:rounded-l-xl"
         // HELP_PANEL_ATTRIBUTE: the `?` key closes this panel, and stays out of other dialogs.
         data-help-panel=""
       >
         <SheetHeader>
-          <SheetTitle>{view?.title ?? t('open')}</SheetTitle>
-          <SheetDescription>{t('panelIntro')}</SheetDescription>
+          <SheetTitle>
+            {/* The general help is called Help itself. */}
+            {view === undefined || view.title === t('open')
+              ? t('open')
+              : t('titleFor', { screen: view.title })}
+          </SheetTitle>
+          <SheetDescription>
+            {t('panelIntro')} {/* A phone has no such key: there the menu opens Help. */}
+            <span className="max-md:hidden">
+              {t(usesOwnHelpKey(pathname) ? 'panelOwnKey' : 'panelKey')}
+            </span>
+          </SheetDescription>
         </SheetHeader>
-        <FailureMessage failure={help.failure} />
-        {view === undefined ? (
-          help.pending ? (
-            <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
-              <Skeleton className="h-5 w-2/3" />
-              <Skeleton className="h-16" />
-              <Skeleton className="h-16" />
-            </div>
-          ) : null
+        {view !== undefined ? null : help.failure === undefined ? (
+          <div className="flex flex-col gap-2" aria-busy="true" aria-label={t('loading')}>
+            <Skeleton className="h-5 w-2/3" />
+            <Skeleton className="h-16" />
+            <Skeleton className="h-16" />
+          </div>
         ) : (
-          <HelpBlocks blocks={view.blocks} onNavigate={close} />
+          <ReadFailed
+            title={t('readFailed')}
+            failure={help.failure}
+            again={{ pending: help.pending, read }}
+          />
         )}
-        {view?.guide === true ? <GuideSection open={open} /> : null}
-        {view === undefined ? null : <FeedbackForm key={view.screen} screen={view.screen} />}
+        {view === undefined ? null : (
+          // The words from here on came with the help: until then the panel has those of its frame.
+          <AddMessages messages={view.words}>
+            <HelpBlocks blocks={view.blocks} onNavigate={close} />
+            {view.guide ? <GuideSection open={open} /> : <NoGuide />}
+            <FeedbackForm
+              key={view.screen}
+              screen={view.screen}
+              text={drafts[view.screen] ?? ''}
+              onText={(text) => {
+                setDrafts((all) => ({ ...all, [view.screen]: text }));
+              }}
+            />
+          </AddMessages>
+        )}
       </SheetContent>
     </Sheet>
+  );
+}
+
+/** In place of the guide, for a role that has none. */
+function NoGuide() {
+  const t = useTranslations('help');
+  return (
+    <section className="border-border flex flex-col gap-2 border-t pt-4">
+      <h3 className="text-h3">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-body">{t('noGuide')}</p>
+    </section>
   );
 }
 
@@ -142,9 +181,9 @@ function GuideSection({ open }: { open: boolean }) {
 
   return (
     <section className="border-border flex flex-col gap-2 border-t pt-4">
-      <h3 className="text-base font-semibold">{t('guideHeading')}</h3>
-      <p className="text-text-muted text-sm">{t('guideIntro')}</p>
-      <p className="text-sm" role="status" aria-live="polite">
+      <h3 className="text-h3">{t('guideHeading')}</h3>
+      <p className="text-text-muted text-body">{t('guideIntro')}</p>
+      <p className="text-body" role="status" aria-live="polite">
         {status}
       </p>
       <FailureMessage failure={failure} />
@@ -179,10 +218,18 @@ function GuideSection({ open }: { open: boolean }) {
 }
 
 /** Feedback about one help screen: what the person wrote goes to the Executives with their name. */
-function FeedbackForm({ screen }: { screen: string }) {
+function FeedbackForm({
+  screen,
+  text,
+  onText,
+}: {
+  screen: string;
+  /** What is written so far. */
+  text: string;
+  onText: (text: string) => void;
+}) {
   const t = useTranslations('help');
   const { run, pending, failure } = useCommand(sendFeedback, screen);
-  const [text, setText] = useState('');
   const [problem, setProblem] = useState<string | undefined>();
   const id = `help-feedback-${screen}`;
 
@@ -199,7 +246,7 @@ function FeedbackForm({ screen }: { screen: string }) {
     }
     setProblem(undefined);
     run({ screen, text: words }, () => {
-      setText('');
+      onText('');
       toast.success(t('feedbackSent'));
     });
   }
@@ -211,10 +258,10 @@ function FeedbackForm({ screen }: { screen: string }) {
       className="border-border flex flex-col gap-3 border-t pt-4"
       aria-labelledby={`${id}-heading`}
     >
-      <h3 id={`${id}-heading`} className="text-base font-semibold">
+      <h3 id={`${id}-heading`} className="text-h3">
         {t('feedbackHeading')}
       </h3>
-      <p className="text-text-muted text-sm">{t('feedbackIntro')}</p>
+      <p className="text-text-muted text-body">{t('feedbackIntro')}</p>
       <Field
         id={id}
         label={t('feedbackLabel')}
@@ -227,7 +274,7 @@ function FeedbackForm({ screen }: { screen: string }) {
           maxLength={HELP_FEEDBACK_MAX_LENGTH}
           value={text}
           onChange={(event) => {
-            setText(event.target.value);
+            onText(event.target.value);
           }}
         />
       </Field>

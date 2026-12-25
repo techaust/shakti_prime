@@ -350,6 +350,7 @@ export function SettingForm({
           {common('cancel')}
         </Button>
       }
+      failure={<FailureMessage failure={failure} />}
       save={
         <Button type="submit" form={SETTING_FORM} pending={pending}>
           {submitLabel}
@@ -369,7 +370,6 @@ export function SettingForm({
         }}
       >
         {children}
-        <FailureMessage failure={failure} />
       </form>
       {guard.question}
     </FormPage>

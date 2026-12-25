@@ -287,6 +287,8 @@ export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
       description={t('intro', { hub: order.hubName })}
       back={{ href: purchaseHref(order.id), label: order.poNo }}
       changes={saved || !waits ? 0 : changes}
+      // Said in the question, which stays open.
+      failure={null}
       save={
         !waits ? (
           <Button asChild>

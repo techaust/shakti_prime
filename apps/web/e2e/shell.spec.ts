@@ -38,8 +38,8 @@ const MENU_SCREEN = 1200;
 
 /** Opens the search box and gives back its dialog. */
 async function openPalette(page: Page) {
-  await (await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())).click();
-  const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+  await (await hydrated(page.getByRole('button', { name: /^Find a / }).first())).click();
+  const palette = page.getByRole('dialog', { name: 'Search', exact: true });
   await expect(palette.getByRole('combobox')).toBeFocused();
   return palette;
 }
@@ -203,7 +203,13 @@ test.describe('the search box, as an Executive', () => {
     expect(wrong).toEqual([]);
     const { says } = await readBox(page);
     const chosen = palette.getByRole('option', { selected: true });
-    expect(says.replace(/\s+/g, '')).toBe((await chosen.innerText()).replace(/\s+/g, ''));
+    // "Open" at the end of its line is for the eye alone.
+    const words = await chosen.evaluate((item) =>
+      [...item.children]
+        .map((part) => (part.ariaHidden === 'true' ? '' : part.textContent))
+        .join(''),
+    );
+    expect(says.replace(/\s+/g, '')).toBe(words.replace(/\s+/g, ''));
   });
 
   test('the choice stays in view while the arrow keys move it', async ({ page }) => {
@@ -260,7 +266,9 @@ test.describe('the search box, as an Executive', () => {
     // The same with words as long as a village's name can make them.
     const order = orders.first();
     await order.evaluate((item) => {
-      const words = item.querySelectorAll('span')[1];
+      const words = [...item.querySelectorAll('span')].find(
+        (s) => s.textContent.startsWith('Purchase order to') && s.children.length === 0,
+      );
       if (words) words.textContent = 'Purchase order to '.repeat(8);
     });
     expect(await order.evaluate(cut)).toBe(0);
@@ -299,8 +307,9 @@ test.describe('the search box, as an Executive', () => {
       route.request().method() === 'POST' ? route.abort() : route.fallback(),
     );
     await palette.getByRole('combobox').fill('warehouse');
-    const sentence = "We couldn't search just now. Please try again in a minute.";
-    await expect(palette.getByRole('paragraph').filter({ hasText: sentence })).toBeVisible();
+    await expect(palette.getByRole('alert')).toContainText(
+      "We couldn't search for people and records",
+    );
     await expect(palette.getByRole('option', { name: 'Hubs and bins' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -329,17 +338,20 @@ test.describe('the search box, as a Sales Team Lead of two companies', () => {
 test.describe('the search box says what it finds', () => {
   test.describe('as HR Admin', () => {
     test.use(signedInAs('hrAdmin'));
-    test('pages only, by name or by an everyday word', async ({ page }) => {
+    test('screens by name or by an everyday word, and the staff', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(palette.getByPlaceholder('Type the name of a page')).toBeVisible();
+      await expect(palette.getByPlaceholder('Name, number or screen')).toBeVisible();
       await palette.getByRole('combobox').fill('password');
-      await expect(palette.getByRole('option').first()).toContainText('Change password');
+      await expect(palette.getByRole('option').first()).toContainText('Password and devices');
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/settings\/profile#change-password$/);
+      await expect(page).toHaveURL(/\/settings\/profile$/);
       const again = await openPalette(page);
       await again.getByRole('combobox').fill('zzzz');
-      await expect(again.getByText('No page matches that. Try another word for it.')).toBeVisible();
+      await expect(again.getByText('Nothing matches “zzzz”')).toBeVisible();
+      await expect(again.getByText('Try part of the name or the number.')).toBeVisible();
+      // HR writes no leads, so the box offers none.
+      await expect(again.getByRole('button', { name: 'Add as a new lead' })).toHaveCount(0);
     });
   });
 
@@ -348,9 +360,7 @@ test.describe('the search box says what it finds', () => {
     test('customers, numbers and pages', async ({ page }) => {
       await page.goto('/home');
       const palette = await openPalette(page);
-      await expect(
-        palette.getByPlaceholder('Type a name, village, phone number or page'),
-      ).toBeVisible();
+      await expect(palette.getByPlaceholder('Name, village, phone or number')).toBeVisible();
     });
   });
 });
@@ -407,7 +417,7 @@ test.describe('changing company', () => {
     const title = `This customer belongs to ${SNAPSHOT_COMPANY.name}`;
     for (const [address, says] of [
       [`/customers/${snapshotDealerId}?company=1`, title],
-      ['/customers/01990000-0000-7000-8000-00000000dead', "We couldn't find this screen"],
+      ['/customers/01990000-0000-7000-8000-00000000dead', "We couldn't find this customer"],
     ] as const) {
       const answer = await holdActions(page);
       await page.goto(address);
@@ -434,10 +444,14 @@ test.describe('changing company', () => {
   }) => {
     await page.goto('/orders/1/01990000-0000-7000-8000-00000000dead');
     await expect(
-      page.getByRole('heading', { name: "We couldn't find this screen", level: 1 }),
+      page.getByRole('heading', { name: "We couldn't find this order", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Go to Orders' })).toHaveAttribute(
+      'href',
+      '/orders',
+    );
     await expect(page.getByRole('main')).toHaveCount(1);
-    await expect(page.getByRole('button', { name: /^Search or go to/ }).first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Find a / }).first()).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -450,8 +464,8 @@ test.describe('a part of the shell that does not load', () => {
     {
       part: 'search',
       says: "Search didn't open.",
-      open: (page: Page) => page.getByRole('button', { name: /^Search or go to/ }).first(),
-      shows: (page: Page) => page.getByRole('dialog', { name: 'Search or go to a page' }),
+      open: (page: Page) => page.getByRole('button', { name: /^Find a / }).first(),
+      shows: (page: Page) => page.getByRole('dialog', { name: 'Search', exact: true }),
       on: 'every width',
     },
     {
@@ -521,7 +535,7 @@ test.describe('a part of the shell that does not load', () => {
 
   test('its message closes, and the next press tries again', async ({ page }) => {
     await page.goto('/leads/new');
-    const search = page.getByRole('button', { name: /^Search or go to/ }).first();
+    const search = page.getByRole('button', { name: /^Find a / }).first();
     await hydrated(search);
     const found = await loseScripts(page);
     await search.click();
@@ -530,7 +544,7 @@ test.describe('a part of the shell that does not load', () => {
     await expect(message).toHaveCount(0);
     await found();
     await search.click();
-    await expect(page.getByRole('dialog', { name: 'Search or go to a page' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Search', exact: true })).toBeVisible();
   });
 });
 
@@ -785,6 +799,29 @@ test.describe("the bar at a phone's foot", () => {
       }
     });
 
+    test('keeps its counts inside the window, with text at twice its size too', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      for (const path of ['/home', '/orders', '/settings/profile']) {
+        await page.goto(path);
+        const counts = page.locator('header [data-count]');
+        await expect(counts.last()).toBeVisible();
+        for (const text of ['as it is', 'twice its size']) {
+          if (text !== 'as it is') await doubleTheText(page);
+          for (const waiting of ['7', '36', '99+']) {
+            const past = await counts.evaluateAll((all, words) => {
+              for (const count of all) count.textContent = words;
+              return Math.max(
+                ...all.map((el) => el.getBoundingClientRect().right - window.innerWidth),
+              );
+            }, waiting);
+            expect(past, `${waiting} on ${path}, text ${text}`).toBeLessThanOrEqual(0);
+          }
+        }
+      }
+    });
+
     test('ends every page above it, and keeps the keyboard in sight', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 640 });
       await page.goto('/leads');
@@ -812,6 +849,64 @@ test.describe("the bar at a phone's foot", () => {
       expect(end).toBeLessThanOrEqual(top);
     });
   });
+
+  // Every role has its own names there, and the longest stand side by side.
+  for (const role of [
+    'executive',
+    'gm',
+    'teamLead',
+    'teleCaller',
+    'converter',
+    'storeManager',
+    'inventoryManager',
+    'projectManager',
+    'fieldEngineer',
+    'accounts',
+    'hrAdmin',
+  ] as const) {
+    test.describe(`as ${role}, at 320 px`, () => {
+      test.use(signedInAs(role));
+
+      test('keeps its names whole and apart, with text at twice its size too', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.goto('/settings/profile');
+        const bar = page.getByRole('navigation', { name: 'Main screens' });
+        await expect(bar).toBeVisible();
+        for (const text of ['as it is', 'twice its size']) {
+          if (text !== 'as it is') await doubleTheText(page);
+          await expect.poll(() => tooWide(page), text).toBeLessThanOrEqual(0);
+          const { places, words } = await bar.evaluate((el) => {
+            const all = [...el.querySelectorAll('a, button')];
+            const side = (rect: DOMRect) => ({ left: rect.left, right: rect.right });
+            return {
+              places: all.map((place) => place.getBoundingClientRect().width),
+              // The letters themselves, not the box they stand in.
+              words: all.map((place) => {
+                const range = document.createRange();
+                range.selectNodeContents(place.querySelector('span:last-child') ?? place);
+                return { name: place.textContent, ...side(range.getBoundingClientRect()) };
+              }),
+            };
+          });
+          const at = (i: number) => `${words[i]?.name ?? ''}, text ${text}`;
+          places.forEach((width, i) => {
+            expect(width, at(i)).toBeGreaterThanOrEqual(44);
+          });
+          words.forEach((word, i) => {
+            const before = words[i - 1];
+            // As far from the edges as half the space between two names.
+            if (before === undefined) expect(word.left, at(i)).toBeGreaterThanOrEqual(4);
+            else
+              expect(
+                word.left - before.right,
+                `${before.name} and ${at(i)}`,
+              ).toBeGreaterThanOrEqual(8);
+          });
+          expect(320 - (words.at(-1)?.right ?? 320), text).toBeGreaterThanOrEqual(4);
+        }
+      });
+    });
+  }
 
   test.describe('as a Field Engineer', () => {
     test.use(signedInAs('fieldEngineer'));
@@ -1002,9 +1097,9 @@ test.describe('changes nobody has saved, as an Executive', () => {
     await keep(company);
     await expect(company).toContainText('All companies');
 
-    const search = await hydrated(page.getByRole('button', { name: /^Search or go to/ }));
+    const search = await hydrated(page.getByRole('button', { name: /^Find a / }));
     await search.click();
-    const palette = page.getByRole('dialog', { name: 'Search or go to a page' });
+    const palette = page.getByRole('dialog', { name: 'Search', exact: true });
     await expect(palette.getByRole('combobox')).toBeFocused();
     await page.keyboard.press('Escape');
     await expect(search).toBeFocused();
@@ -1211,10 +1306,9 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     const company = page.getByRole('button', { name: /^Showing / });
     // On a wide screen the words give way to the picture before a piece of them shows.
     if (!isPhone()) {
-      await expect(page.getByText('Search or go to', { exact: true }).first()).toHaveCSS(
-        'opacity',
-        '0',
-      );
+      await expect(
+        page.getByText('Find a customer, order or screen', { exact: true }).first(),
+      ).toHaveCSS('opacity', '0');
     }
     await expect(key).toBeHidden();
     // Every icon still drawn on the company button lies inside it.
@@ -1327,16 +1421,92 @@ test.describe("a page's header", () => {
   });
 });
 
+test.describe('a row of tabs', () => {
+  test.use(signedInAs('executive'));
+
+  test('fades where there is more of it, and nowhere when all of it fits', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto('/design?view=parts');
+    const tabs = page.getByRole('main').getByRole('navigation').first();
+    await expect(tabs).toBeVisible();
+    const fades = () =>
+      tabs.evaluate((el) => {
+        const look = getComputedStyle(el);
+        return ['--fade-start', '--fade-end'].map((name) =>
+          parseFloat(look.getPropertyValue(name)),
+        );
+      });
+    const slide = (to: 'start' | 'end') =>
+      tabs.evaluate((el, end) => {
+        el.scrollLeft = end ? el.scrollWidth : 0;
+      }, to === 'end');
+    for (const text of ['as it is', 'twice its size']) {
+      if (text !== 'as it is') await doubleTheText(page);
+      await slide('start');
+      await expect.poll(async () => (await fades())[0], text).toBe(0);
+      expect((await fades())[1], text).toBeGreaterThan(16);
+      await slide('end');
+      await expect.poll(async () => (await fades())[1], text).toBe(0);
+      expect((await fades())[0], text).toBeGreaterThan(16);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.reload();
+    await expect(tabs).toBeVisible();
+    expect(await fades()).toEqual([0, 0]);
+  });
+});
+
 test.describe('the search box and filters of a list', () => {
   test.use(signedInAs('executive'));
+  const FIND_ORDER = 'Find by order number or customer';
+
+  test('show the whole hint and the whole of each choice', async ({ page }) => {
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const company = row.getByRole('combobox', { name: 'Company' });
+    await hydrated(company);
+    /** How much wider the browser would make the control for its widest words, its own parts with it. */
+    const cut = (control: Locator) =>
+      control.evaluate((el: HTMLElement) => {
+        const has = el.getBoundingClientRect().width;
+        const kept = el.getAttribute('style');
+        // A choice is measured at its longest option, a search box at its hint.
+        el.style.cssText =
+          el.tagName === 'SELECT'
+            ? 'position: absolute; width: max-content'
+            : 'position: absolute; width: auto; field-sizing: content';
+        const needs = el.getBoundingClientRect().width;
+        if (kept === null) el.removeAttribute('style');
+        else el.setAttribute('style', kept);
+        return needs - has;
+      });
+    // Each choice is as wide as what is chosen, so the longest one is.
+    await company.selectOption('Shakti Motor Pumps Limited');
+    await expect(page).toHaveURL(/company=motor/, { timeout: 30_000 });
+    for (const width of isPhone() ? [360, 400] : [1440, 1280, 1024]) {
+      await page.setViewportSize({ width, height: 800 });
+      const box = row.getByRole('searchbox', { name: FIND_ORDER });
+      expect(await cut(box), `the hint at ${String(width)}`).toBeLessThanOrEqual(0.5);
+      expect(await cut(company), `the choices at ${String(width)}`).toBeLessThanOrEqual(0.5);
+      expect(await tooWide(page)).toBeLessThanOrEqual(0);
+    }
+    // The cross that empties a search box takes no room from the hint: without it the empty box
+    // looks the same. No size tells its room, so the picture does.
+    const box = row.getByRole('searchbox', { name: FIND_ORDER });
+    const before = await box.screenshot({ animations: 'disabled' });
+    await page.addStyleTag({
+      content: 'input::-webkit-search-cancel-button { display: none !important; }',
+    });
+    expect(before.equals(await box.screenshot({ animations: 'disabled' }))).toBe(true);
+  });
 
   test('apply at once, stay in the address, and are cleared together', async ({ page }) => {
     await page.goto('/design?view=parts');
     const row = page.getByRole('search', { name: 'Find orders' });
-    const box = row.getByRole('searchbox', { name: 'Find an order' });
+    const box = row.getByRole('searchbox', { name: FIND_ORDER });
     await (await hydrated(box)).fill('p');
     await expect(row.getByRole('status')).toHaveText('Type 2 letters or more to search.');
-    await expect(row.getByRole('button', { name: 'Clear them' })).toHaveCount(0);
+    await expect(row.getByRole('button', { name: 'Clear' })).toHaveCount(0);
     await box.pressSequentially('ump');
     await expect(page).toHaveURL(/view=parts&find=pump$/, { timeout: 30_000 });
     await expect(row.getByRole('status')).toHaveText('');
@@ -1351,7 +1521,7 @@ test.describe('the search box and filters of a list', () => {
     await expect(box).toHaveValue('pump');
     await expect(row.getByRole('combobox', { name: 'Company' })).toHaveValue('agro');
     if (isPhone()) expect(await tooWide(page)).toBeLessThanOrEqual(0);
-    await (await hydrated(row.getByRole('button', { name: 'Clear them' }))).click();
+    await (await hydrated(row.getByRole('button', { name: 'Clear' }))).click();
     await expect(page).toHaveURL(/\/design\?view=parts$/, { timeout: 30_000 });
     await expect(box).toHaveValue('');
     await expect(row.getByRole('button', { name: 'My orders', pressed: false })).toBeVisible();
@@ -1359,10 +1529,83 @@ test.describe('the search box and filters of a list', () => {
     await expect(box).toBeFocused();
   });
 
+  test('let a person go who presses something right after typing', async ({ page }) => {
+    const box = page.getByRole('searchbox', { name: FIND_ORDER });
+    const views = page.getByRole('main').getByRole('navigation').first();
+    // The list is asked for once the typing has rested for 0.3 s. Each answer takes longer, so a
+    // page that was pressed for is still on its way then.
+    const open = async () => {
+      await page.unrouteAll({ behavior: 'wait' });
+      await page.goto('/design?view=parts');
+      await hydrated(box);
+      await page.route(/[?&]_rsc=/, async (route) => {
+        await new Promise((answer) => setTimeout(answer, 900));
+        await route.continue();
+      });
+    };
+    const settled = () => page.waitForTimeout(2500);
+
+    await open();
+    await box.fill('pump');
+    // Pressed at once, not after the checks of `click()`, which may take the whole wait.
+    await views.getByRole('link', { name: 'A form' }).evaluate((link: HTMLElement) => {
+      link.click();
+    });
+    await settled();
+    await expect(page, 'by a link').toHaveURL(/\/design\?view=form$/);
+
+    await open();
+    await box.fill('pump');
+    await views.getByRole('link', { name: 'A form' }).focus();
+    await page.keyboard.press('Enter');
+    await settled();
+    await expect(page, 'by the keyboard').toHaveURL(/\/design\?view=form$/);
+
+    // The way back, to a page of the app that the person came from.
+    await open();
+    await views.getByRole('link', { name: 'A form' }).click();
+    await expect(page).toHaveURL(/view=form$/);
+    await views.getByRole('link', { name: 'Shared parts', exact: true }).click();
+    await expect(page).toHaveURL(/view=parts$/);
+    await (await hydrated(box)).fill('pump');
+    await page.evaluate(() => {
+      window.history.back();
+    });
+    await settled();
+    await expect(page, 'by the way back').toHaveURL(/\/design\?view=form$/);
+
+    // A press that opens nothing takes no search away.
+    await open();
+    await box.fill('pump');
+    await page.getByRole('heading', { level: 1 }).click();
+    await expect(page, 'by a press on nothing').toHaveURL(/find=pump$/, { timeout: 30_000 });
+  });
+
+  test('keep the button that clears beside a filter', async ({ page }) => {
+    test.skip(isPhone(), 'on a phone the row slides');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const clear = row.getByRole('button', { name: 'Clear' });
+    const lines = async () => {
+      const top = (await clear.boundingBox())?.y ?? NaN;
+      const others = await row
+        .locator('select, [aria-pressed], input')
+        .evaluateAll((all) => all.map((el) => el.getBoundingClientRect().y));
+      return others.filter((y) => Math.abs(y - top) < 8).length;
+    };
+    for (const width of [1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const chosen of ['mine=1', 'company=motor&work=commercial&step=installation&mine=1']) {
+        await page.goto(`/design?view=parts&${chosen}`);
+        await expect(clear).toBeVisible();
+        expect(await lines(), `${chosen} at ${String(width)}`).toBeGreaterThan(0);
+      }
+    }
+  });
+
   test('keep the last choice, when it takes back one still on its way', async ({ page }) => {
     await page.goto('/design?view=parts');
     const row = page.getByRole('search', { name: 'Find orders' });
-    const box = await hydrated(row.getByRole('searchbox', { name: 'Find an order' }));
+    const box = await hydrated(row.getByRole('searchbox', { name: FIND_ORDER }));
     const mine = row.getByRole('button', { name: 'My orders' });
     // Every read of the page takes this long, as over a weak signal.
     const slow = 800;
@@ -1392,7 +1635,7 @@ test.describe('the search box and filters of a list', () => {
 
     await box.fill('marudhar');
     await page.waitForTimeout(500);
-    await row.getByRole('button', { name: 'Clear them' }).click();
+    await row.getByRole('button', { name: 'Clear' }).click();
     await untouched();
   });
 });

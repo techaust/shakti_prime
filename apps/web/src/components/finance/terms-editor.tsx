@@ -200,6 +200,8 @@ export function TermsEditor({
       description={`${company.name}, ${parts(`lines.${segment}`)}`}
       back={{ href: page, label: t('terms.backTo') }}
       changes={changes}
+      // The answer to the try before this one goes once the boxes themselves are wrong.
+      failure={<FailureMessage failure={wrong.size > 0 ? undefined : publish.failure} />}
       save={
         <Button type="submit" form={FORM} pending={publish.pending}>
           {t('terms.submit')}
@@ -352,8 +354,6 @@ export function TermsEditor({
             ? t('terms.percentTotal', { total: totalText })
             : t('terms.percentTotalWrong', { total: totalText })}
         </p>
-        {/* The answer to the try before this one goes once the boxes themselves are wrong. */}
-        <FailureMessage failure={wrong.size > 0 ? undefined : publish.failure} />
       </form>
       {guard.question}
     </FormPage>

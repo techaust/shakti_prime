@@ -27,10 +27,24 @@ export function CompanyTriggerButton({
       {...props}
     >
       <ShellIcon name="company" />
-      <span className="truncate">{current?.label ?? t('allCompanies')}</span>
+      {/* Where its name has no room the sign stands alone, and the name under the bar (`CompanyLine`). */}
+      <span className="truncate @max-[14rem]:hidden">{current?.label ?? t('allCompanies')}</span>
       {/* Left out where the bar has no room for it: a small phone, or text at twice its size. */}
       <ShellIcon name="openDown" className="hidden @min-[22rem]:block" />
     </Button>
+  );
+}
+
+/**
+ * The company's name on a line of its own under the top bar, for the small phone with large text whose
+ * bar has room for the sign alone. The bar's own words say it to a screen reader.
+ */
+export function CompanyLine({ name }: { name: string }) {
+  return (
+    // As wide inside as the bar, so that the two change at one width.
+    <div aria-hidden className="@container px-2 md:hidden">
+      <p className="hidden px-2 pb-2 font-medium wrap-anywhere @max-[14rem]:block">{name}</p>
+    </div>
   );
 }
 

@@ -1,6 +1,8 @@
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import { listOwnSignIns } from '../../actions/sign-ins';
+import { firstFailure } from '../../screens/result';
+import { FailureMessage } from '../screens/failure';
 import { SignInsPanel } from './sign-ins-panel';
 
 /**
@@ -17,9 +19,7 @@ export async function SignInsSection() {
         {result.ok ? (
           <SignInsPanel initial={result.data} />
         ) : (
-          <p role="alert" className="text-danger">
-            {t('loadFailed')}
-          </p>
+          <FailureMessage failure={firstFailure(result)} />
         )}
       </Section>
     </div>

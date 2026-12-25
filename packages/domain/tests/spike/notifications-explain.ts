@@ -2,7 +2,8 @@
 // spike:notifications`. Fills the local database, in company 2, with made-up people (`EXPLN …`),
 // 40,000 leads with their customers, 40,000 open callback tasks due over a week, 10,000 quotes
 // lapsing over a month, a pipeline with a 30-minute first-contact limit holding 2,000 never-called
-// leads made over three days, and 200,000 notices (2,000 for the person whose centre is read), then
+// leads made over three days, 2,000 orders each with a project and a dispatch, 2,000 purchase
+// orders, and 200,000 notices (2,000 for the person whose centre is read), then
 // prints `EXPLAIN (ANALYZE, BUFFERS)` for the centre's first and second page and the bell's count
 // under the policies as that person, and for the statements inside the scan's three definers and
 // the duplicate owners' definer, as the definers run them (as their owner, whose rows RLS does not
@@ -20,6 +21,7 @@ import {
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { noticeCountQuery, noticeListSql } from '../../src/queries/notifications/notices';
+import { noticeTypesReachedQuery } from '../../src/queries/notifications/settings';
 
 const ENTITY = 2;
 const PEOPLE = 100;
@@ -29,6 +31,7 @@ const QUOTES = 10_000;
 const LATE_LEADS = 2_000;
 const NOTICES = 200_000;
 const MINE = 2_000;
+const RECORDS = 2_000;
 
 /** The query with its parameters written in, so `explain` can run it as one statement. */
 function inline(query: { sql: string; params: unknown[] }): string {
@@ -92,6 +95,13 @@ async function cleanUp(): Promise<void> {
     m.begin(async (tx) => {
       const people = tx`select id from principals where display_name like 'EXPLN person %'`;
       await tx`delete from notifications where user_id in (${people})`;
+      await tx`delete from dispatches where sales_order_id in
+                 (select id from sales_orders where so_no like 'EXPLN/%')`;
+      await tx`delete from projects where project_no like 'EXPLN/%'`;
+      await tx`delete from sales_orders where so_no like 'EXPLN/%'`;
+      await tx`delete from purchase_orders where po_no like 'EXPLN/%'`;
+      await tx`delete from vendors where name = 'EXPLN vendor'`;
+      await tx`delete from warehouses where code = 'EXPLN'`;
       await tx`delete from quotes where quote_no like 'EXPLN/%'`;
       await tx`delete from tasks where account_id in
                  (select id from accounts where name like 'EXPLN customer %')`;
@@ -218,8 +228,61 @@ async function main(): Promise<void> {
                  join p on p.rn = 1 + (g % ${PEOPLE - 1})
                  join a on a.rn = 1 + (g % ${LEADS})
                  join qt on qt.rn = 1 + (g % ${QUOTES})`;
+      // The records a notice may be about, and the reader's newest 2,000 notices, each about one
+      // of a project, a late step, a dispatch and a purchase order: the dearest page there is.
+      const [vendor, hub] = [newId(), newId()];
+      await tx`insert into vendors (id, name, address_json, created_by)
+               values (${vendor}, 'EXPLN vendor', '{}', ${me})`;
+      await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
+               values (${hub}, 'EXPLN', 'EXPLN hub', 'godown', '08', '302001', ${me})`;
+      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
+                 place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
+                 round_off, grand_total, confirmed_at, confirmed_by, created_by)
+               select app.uuid_v7(), ${ENTITY}, 'EXPLN/SO/' || a.rn, '2098-99', a.id, 'farm',
+                      (select id from price_tiers where code = 'retail'), '08', 'intra', 'confirmed',
+                      0, 0, 0, 0, 0, 0, 0, now(), ${me}, ${me}
+                 from (select id, row_number() over (order by id) as rn from accounts
+                        where name like 'EXPLN customer %' limit ${RECORDS}) a`;
+      await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                 scheme, flow, created_by)
+               select app.uuid_v7(), ${ENTITY}, replace(so_no, '/SO/', '/PRJ/'), fy, id, account_id,
+                      'farmer_pumps', 'none', 'standard', ${me}
+                 from sales_orders where so_no like 'EXPLN/%'`;
+      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
+                 state, departed_at, consignment_value, created_by)
+               select app.uuid_v7(), ${ENTITY}, 1500000000 + row_number() over (order by id), 'delivery',
+                      id, ${hub}, 'in_transit', now(), 1000, ${me}
+                 from sales_orders where so_no like 'EXPLN/%'`;
+      await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+                 drafted_by, place_of_supply_state_code, created_by)
+               select app.uuid_v7(), ${ENTITY}, 'EXPLN/PO/' || g, ${vendor}, ${hub}, 'draft', ${me}, '08', ${me}
+                 from generate_series(1, ${RECORDS}::int) g`;
+      await tx`update notifications n
+                  set type = r.type, subject_type = r.subject_type, subject_id = r.id, payload_json = r.payload
+                 from (select 4 * rn - 3 as g, 'visit_assigned' as type, 'project' as subject_type, id,
+                              '{}'::jsonb as payload
+                         from (select id, row_number() over (order by id) as rn from projects
+                                where project_no like 'EXPLN/%') p
+                       union all
+                       select 4 * rn - 2, 'project_step_late', 'project_sla_alert', app.uuid_v7(),
+                              jsonb_build_object('projectId', id)
+                         from (select id, row_number() over (order by id desc) as rn from projects
+                                where project_no like 'EXPLN/%') p
+                       union all
+                       select 4 * rn - 1, 'eway_bill_lapsing', 'dispatch', id, '{}'
+                         from (select id, row_number() over (order by id) as rn from dispatches
+                                where dispatch_no > 1500000000) d
+                       union all
+                       select 4 * rn, 'reorder_drafted', 'purchase_order', id, '{}'
+                         from (select id, row_number() over (order by id) as rn from purchase_orders
+                                where po_no like 'EXPLN/%') po) r
+                where n.dedupe_key = 'expln:' || r.g and r.g <= ${MINE} and n.user_id = ${me}`;
       for (const table of [
         'notifications',
+        'projects',
+        'dispatches',
+        'sales_orders',
+        'purchase_orders',
         'tasks',
         'quotes',
         'opportunities',
@@ -251,6 +314,16 @@ async function main(): Promise<void> {
       (ctx) => noticeListSql(ctx, 21),
     );
   }
+  for (const role of ['executive', 'inventory_manager', 'field_engineer', 'accounts'] as const) {
+    await explainSql(
+      `centre, first page of projects, dispatches and purchase orders, as ${role}`,
+      principalFor(role, [ENTITY], { id: me }),
+      (ctx) => noticeListSql(ctx, 21),
+    );
+  }
+  await explainQuery('settings: the kinds that reached the person in 90 days', reader, (ctx) =>
+    noticeTypesReachedQuery(ctx),
+  );
   await explainQuery('bell count (up to 100 unread)', reader, (ctx) => noticeCountQuery(ctx));
 
   const since = `now() - interval '24 hours'`;

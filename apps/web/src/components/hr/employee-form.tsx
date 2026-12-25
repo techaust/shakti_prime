@@ -294,6 +294,7 @@ export function PersonForm({
           <Link href={back.href}>{common('cancel')}</Link>
         </Button>
       }
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending} disabled={choices === undefined}>
           {t(employee === undefined ? 'add' : 'save')}
@@ -430,7 +431,6 @@ export function PersonForm({
             }}
           />
         </Field>
-        <FailureMessage failure={formFailure} />
         {changed === undefined ? null : <ChangedFacts {...changed} />}
       </form>
       {guard.question}

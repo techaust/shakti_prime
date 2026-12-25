@@ -19,8 +19,8 @@ import { requireEntity } from '../crm/opportunity-shared';
  * The alert of a late step (AG2, docs/03-roadmap-appendix/phase6.md §5, the run file's point 3):
  * the Project Orchestrator proposes it, or acts on it under Automatic, and a person may raise it
  * too; the project's owner is told (`projects.sla.alerted`, notice `project_step_late`), or the
- * company's General Managers when it has none. The person told marks it Not needed
- * (`projects.sla.dismiss`), which undoes the agent's alert. The audit rows hold ids, days and
+ * company's General Managers when it has none. The person told answers it
+ * (`projects.sla.dismiss`); that it was not late undoes the agent's alert. The audit rows hold ids, days and
  * codes, never an amount.
  */
 
@@ -179,10 +179,10 @@ export const alertLateStep = defineCommand({
 });
 
 /**
- * `projects.sla.dismiss` (people only): the alert of a late step marked Not needed, with why (the
- * step is not late, or it is in hand), once, by the person it was raised to or a writer of the
- * company's projects (the update policy and the guard). It undoes an alert the Orchestrator raised
- * on its own, which demotes that action type in the company (AU1).
+ * `projects.sla.dismiss` (people only): the alert of a late step answered, once, by the person it was
+ * raised to or a writer of the company's projects (the update policy and the guard): it is in hand,
+ * or it was not late. The second undoes an alert the Orchestrator raised on its own, which demotes
+ * that action type in the company (AU1); the first is an answer and no more.
  */
 export const dismissLateStep = defineCommand({
   name: 'projects.sla.dismiss',
@@ -222,8 +222,11 @@ export const dismissLateStep = defineCommand({
         reason: 'sla_dismiss_not_allowed',
       });
     }
-    // A person dismissing an alert the Orchestrator raised on its own demotes it (AU1).
-    await recordReversal(ctx, 'projects.sla.alert', written.entityId, written.id);
+    // "It is not late" undoes an alert the Orchestrator raised on its own, which demotes it (AU1).
+    // "I am on it" says that the alert was right.
+    if (input.reason === 'not_late') {
+      await recordReversal(ctx, 'projects.sla.alert', written.entityId, written.id);
+    }
     ctx.audit({
       aggregateType: 'project_sla_alert',
       aggregateId: written.id,

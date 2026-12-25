@@ -23,7 +23,7 @@ export function ProjectFinder({
 }) {
   const t = useTranslations('schedule.form');
   const sayError = useSayError();
-  const again = useTranslations('projects.failed')('retry');
+  const again = useTranslations('shell')('partRetry');
   const nameOf = useProjectName();
   const router = useRouter();
   const [text, setText] = useState('');

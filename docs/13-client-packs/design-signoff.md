@@ -85,7 +85,7 @@ Tick each line in both themes. Write any concern in the notes column; a concern 
 | 34 | On desktop, the side menu (232 wide) can shrink to icons to give more room | | | |
 
 ### 3.7 Words on screen
-The writing rules are in the design guide (its section 11). Check the words on the Design preview page and on these screens, each opened from the menu: the sign-in and forgotten-password pages, Home, Leads (the list, the board, New lead and Walk-in customer), Calling, Quotes (the list, the builder and a quote), Duplicates, the Agent Inbox and Agents, Your profile, Team members, Activity log, Companies, Price lists, Catalogue (items and kits), Customers (the list and a customer's page), Imports, Tax rates, Pipelines, Roles and Integration health.
+The writing rules are in the design guide (its section 11). Check the words on the Design preview page and on these screens, each opened from the menu: the sign-in and forgotten-password pages, Home, Leads (the list, the board, New lead and Walk-in customer), Calling, Quotes (the list, the builder and a quote), Duplicates, the Agent Inbox and Agents, Password and devices, Team members, Activity log, Companies, Price lists, Catalogue (items and kits), Customers (the list and a customer's page), Imports, Tax rates, Pipelines, Roles and Integration health.
 
 | # | Check | Yes | Notes |
 |---|---|---|---|

@@ -8,7 +8,7 @@ What each caller and each team is aiming for: calls, leads qualified, orders con
 - Type a target in its box. Boxes you changed are marked, and Save says how many there are.
 - See what was done so far beside each target. The mark shows where each should be today.
 - Clear a box to take a target away. You are asked first.
-- Copy last month to bring back targets that changed since then. It only fills the boxes: save to put them in place.
+- {sales.targets.write} Copy last month to bring back targets that changed since then. It only fills the boxes: save to put them in place.
 
 ## Good to know
 

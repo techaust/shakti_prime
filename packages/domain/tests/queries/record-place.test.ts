@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  LOOKED_AFTER_KINDS,
   newId,
   RECORD_KINDS,
   STAFF_ROLE_KEYS,
@@ -10,6 +11,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestPrincipal,
   type EntityMatrixFixture,
   entityMatrixFixture,
   principalFor,
@@ -18,7 +20,7 @@ import {
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seesOrdersWithoutPrices } from '../../src/queries/sales/orders-without-prices';
-import { recordIsHere } from '../../src/queries/shell/record-place';
+import { recordIsHere, wentToColleague } from '../../src/queries/shell/record-place';
 
 // Whether a record is of the request's companies, for the page that says a record belongs to
 // another company: row security answers, so nothing is said of a record the caller cannot read.
@@ -153,5 +155,54 @@ describe('recordIsHere', () => {
   it('is for people: an agent is refused, whatever it reads', async () => {
     const agent = principalFor('agent:chief', [2], { id: AGENT_PRINCIPAL_IDS['agent:chief'] });
     await expect(here(agent, 'customer', newId())).rejects.toMatchObject({ code: 'forbidden' });
+  });
+});
+
+describe('wentToColleague', () => {
+  const told = async (
+    userId: string,
+    kind: (typeof LOOKED_AFTER_KINDS)[number],
+    id: string,
+    type = 'lead_assigned',
+  ) => {
+    const notice = newId();
+    await asMigrator(
+      (m) => m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id,
+                 payload_json, dedupe_key)
+        values (${notice}, ${userId}, 2, ${type}, 'opportunity', ${newId()},
+                ${m.json({ [kind === 'quote' ? 'quoteId' : 'accountId']: id })}, ${`went/${notice}`})`,
+    );
+  };
+  const went = (who: Principal, kind: (typeof LOOKED_AFTER_KINDS)[number], id: string) =>
+    asPrincipal(who, (ctx) => wentToColleague(ctx, { kind, id }));
+
+  it.each(LOOKED_AFTER_KINDS)(
+    'a %s: only to whoever a notice of its lead told of it, once they no longer read it',
+    async (kind) => {
+      const id = await recordIn(kind, 2);
+      const { id: caller } = await createTestPrincipal('tele_caller_cc');
+      const { id: other } = await createTestPrincipal('tele_caller_cc');
+      const as = (userId: string, entityIds = [2]) =>
+        principalFor('tele_caller_cc', entityIds, { id: userId });
+      expect(await went(as(caller), kind, id)).toBe(false);
+      await told(caller, kind, id, 'visit_assigned');
+      expect(await went(as(caller), kind, id), 'a notice of no lead').toBe(false);
+      await told(caller, kind, id);
+      expect(await went(as(caller), kind, id)).toBe(true);
+      // Another person's notice, another company, and a record that no notice names.
+      expect(await went(as(other), kind, id)).toBe(false);
+      expect(await went(as(caller, [1]), kind, id)).toBe(false);
+      expect(await went(as(caller), kind, newId())).toBe(false);
+      // Whoever still reads it is told nothing of the kind.
+      await told(matrix.ownerId, kind, id);
+      expect(await went(principalFor('executive', [2], { id: matrix.ownerId }), kind, id)).toBe(
+        false,
+      );
+    },
+  );
+
+  it('is for people', async () => {
+    const agent = principalFor('agent:chief', [2], { id: AGENT_PRINCIPAL_IDS['agent:chief'] });
+    await expect(went(agent, 'customer', newId())).rejects.toMatchObject({ code: 'forbidden' });
   });
 });

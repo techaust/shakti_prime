@@ -9,7 +9,7 @@ Who owes the company money today, how much and since when.
 - Call a customer straight from the list.
 - Open a customer to see each payment, the reminders already sent and who sold the order.
 - See what is owed by age: up to 30 days, 31 to 60, 61 to 90 and more than 90 days after the payment fell due.
-- Download the list as a file, when your role allows it.
+- {reports.export} Download the list as a file.
 
 ## Good to know
 

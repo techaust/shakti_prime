@@ -86,6 +86,7 @@ export function ComputerSetup({
             {common('cancel')}
           </Button>
         }
+        failure={<FailureMessage failure={register.failure ?? otherFailure} />}
         save={
           <Button type="submit" form={`${id}-form`} pending={pending}>
             {t(computer === undefined ? 'makeKey' : 'makeNewKey')}
@@ -107,7 +108,6 @@ export function ComputerSetup({
             </Field>
           ) : null}
           {changed === undefined ? null : <ChangedFacts {...changed} />}
-          <FailureMessage failure={register.failure ?? otherFailure} />
         </form>
         {guard.question}
       </FormPage>

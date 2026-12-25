@@ -182,6 +182,7 @@ export function PeopleForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={otherFailure} underForm />}
       save={
         <Button pending={save.pending} onClick={submit}>
           {t('save')}
@@ -260,7 +261,6 @@ export function PeopleForm({
           {shown.length === 0 ? t('none') : searching && list.more ? t('more') : null}
         </p>
         {changed === undefined ? null : <ChangedFacts {...changed} />}
-        <ActFailure failure={otherFailure} underForm />
       </form>
       {form.question}
     </FormPage>
