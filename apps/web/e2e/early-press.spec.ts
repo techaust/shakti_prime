@@ -1,5 +1,6 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -357,6 +358,31 @@ test.describe('a box changed while the page takes over', () => {
     await expect(page.getByText(`Walk-in saved for ${name}.`)).toBeVisible();
     expect(sent).toHaveLength(2);
     for (const request of sent) expect(request.postData()).not.toContain('Chomu');
+  });
+
+  test('by the browser before the press, without a word, goes with the rest', async ({ page }) => {
+    test.slow();
+    const { name, phone } = someone();
+    const sent = sentWith(page, name);
+    const letThrough = await holdScripts(page);
+    await page.goto('/leads/walk-in', { waitUntil: 'commit' });
+    const save = page.getByRole('button', { name: 'Save walk-in' });
+    const number = page.getByLabel('Mobile number');
+    const interest = page.getByLabel('Interested in');
+    await page.getByLabel('Customer name').fill(name);
+    // As a browser may that knows the person's boxes, or brings a page back: no event tells of it.
+    await number.evaluate((box: HTMLInputElement, value) => {
+      box.value = value;
+    }, phone);
+    await interest.evaluate((box: HTMLSelectElement) => {
+      const line = [...box.options].find((option) => option.label === 'Farmer Pumps');
+      box.value = line?.value ?? '';
+    });
+    await save.click();
+    letThrough();
+    await expect(page.getByText(`Walk-in saved for ${name}.`)).toBeVisible();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.postData()).toContain(phone);
   });
 
   test('by the page itself stops the press, which asks for another look', async ({ page }) => {
@@ -720,6 +746,36 @@ test.describe('the profile on a slow line', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.reload();
     await expect(number).toHaveValue('+91 98000 00193');
+  });
+
+  test('saves nothing once the person turned to the menu to change the colours', async ({
+    page,
+  }) => {
+    test.slow();
+    await signIn(page);
+    const parts = await holdScriptsInParts(page);
+    await page.goto('/settings/profile', { waitUntil: 'commit' });
+    const section = page.locator('#dial-phone');
+    const number = section.getByLabel('Your phone number');
+    const save = section.getByRole('button', { name: 'Save' });
+    await number.fill('98000 00194');
+    const sent = sentWith(page, '00194');
+    await save.click();
+    await expect(said(page)).toContainText(WAITS);
+    parts.shell();
+    await (await hydrated(await accountButton(page))).click();
+    await page.getByRole('menuitemradio', { name: 'Dark' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    parts.form();
+    await expect.poll(() => isReady(save)).toBe(true);
+    await expect(save).not.toHaveAttribute('data-pressed-early');
+    await expect(said(page)).toHaveText(STOPPED);
+    await page.waitForTimeout(500);
+    expect(sent).toHaveLength(0);
+    await expect(number).toHaveValue('98000 00194');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await page.reload();
+    await expect(number).not.toHaveValue(/00194/);
   });
 
   test('changes the password once, however often it is pressed, and keeps the person signed in', async ({
