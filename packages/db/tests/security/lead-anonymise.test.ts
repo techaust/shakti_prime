@@ -466,6 +466,8 @@ describe('who may reach the definers', () => {
   const statements = [
     sql`select * from app.stale_leads(1::smallint, ${MONTHS}, null, null, 10)`,
     sql`select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[]::uuid[], array[]::uuid[])`,
+    sql`select * from app.stale_chats(1::smallint, ${MONTHS}, 10)`,
+    sql`select app.anonymise_stale_chats(1::smallint, ${MONTHS}, 10)`,
   ];
 
   it('refuses every person’s role, every agent and the workers without crm.retention.run', async () => {
@@ -500,14 +502,29 @@ describe('who may reach the definers', () => {
     for (const statement of [
       sql`select * from app.stale_leads(2::smallint, ${MONTHS}, null, null, 10)`,
       sql`select app.anonymise_stale_leads(2::smallint, ${MONTHS}, array[]::uuid[], array[]::uuid[])`,
+      sql`select * from app.stale_chats(2::smallint, ${MONTHS}, 10)`,
+      sql`select app.anonymise_stale_chats(2::smallint, ${MONTHS}, 10)`,
     ]) {
       expect(await failure(rows(workers([1]), statement))).toMatch(/outside the request/);
     }
     for (const statement of [
       sql`select * from app.stale_leads(1::smallint, 6, null, null, 10)`,
       sql`select app.anonymise_stale_leads(1::smallint, 11, array[]::uuid[], array[]::uuid[])`,
+      sql`select * from app.stale_chats(1::smallint, 6, 10)`,
+      sql`select app.anonymise_stale_chats(1::smallint, 11, 10)`,
     ]) {
       expect(await failure(rows(workers([1]), statement))).toMatch(/between 12 and 120 months/);
+    }
+  });
+
+  it('refuses a night of chats with no limit, none or too many', async () => {
+    for (const limit of [null, 0, 501]) {
+      for (const statement of [
+        sql`select * from app.stale_chats(1::smallint, ${MONTHS}, ${limit}::integer)`,
+        sql`select app.anonymise_stale_chats(1::smallint, ${MONTHS}, ${limit}::integer)`,
+      ]) {
+        expect(await failure(rows(workers([1]), statement))).toMatch(/takes 1 to 500 chats/);
+      }
     }
   });
 

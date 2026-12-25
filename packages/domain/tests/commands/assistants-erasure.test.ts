@@ -32,6 +32,7 @@ import { deleteVoiceNote } from '../../src/commands/messaging/voice-notes';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
 import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { providerIdDigest } from '../../src/privacy/provider-id';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
 import { listInbox } from '../../src/queries/agents/inbox';
 import { countStaleLeads } from '../../src/queries/crm/stale-leads';
@@ -593,6 +594,7 @@ describe.each(ways)('what we sent on WhatsApp goes as what they sent does, %s', 
             'button_payload',
             'template_params',
             'media_summary',
+            'provider_message_id',
             'created_at',
           ),
         )
@@ -601,6 +603,16 @@ describe.each(ways)('what we sent on WhatsApp goes as what they sent does, %s', 
     for (const r of after) {
       expect(r).toMatchObject({ body_masked: null, button_payload: null, template_params: null });
     }
+    // WhatsApp's own id of each holds the number: it is a digest of itself now.
+    expect(after.map((r) => r.provider_message_id).sort()).toEqual(
+      before
+        .map((r) =>
+          typeof r.provider_message_id === 'string'
+            ? providerIdDigest(r.provider_message_id)
+            : null,
+        )
+        .sort(),
+    );
     // What the removed file was stays, but for its name.
     expect(after.find((r) => r.id === talk.messages.removed)?.media_summary).toEqual({
       contentType: 'image/jpeg',

@@ -1,4 +1,5 @@
 import { AGENT_PRINCIPAL_IDS, ASSISTANT_WORD_KEYS, newId } from '@shakti/contracts';
+import { createHash } from 'node:crypto';
 import type postgres from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { asMigrator, closeDb, seedCustomerPair, type PrivacyCustomer } from '../../src/testing';
@@ -57,6 +58,10 @@ const actionsOf = (tx: Tx, c: PrivacyCustomer) =>
     select id, input_json, decided_input_json from agent_actions
      where id = any (${c.rows.agent_actions ?? []}::uuid[]) order by decided_at nulls first, id`;
 
+/** What `app.provider_id_digest()` makes of an id, by the domain's own rule. */
+const digest = (id: unknown) =>
+  typeof id === 'string' ? `sha256:${createHash('sha256').update(id).digest('hex')}` : null;
+
 const messagesOf = (tx: Tx, c: PrivacyCustomer) =>
   tx<Record<string, unknown>[]>`
     select * from whatsapp_messages where thread_id = ${c.threadId} order by direction, kind, id`;
@@ -79,7 +84,9 @@ describe('app.erase_assistant_words()', () => {
          where n.nspname = 'app'
            and p.proname in ('erase_assistant_words', 'assistant_word_keys', 'records_gone',
                              'agent_actions_refuse_gone', 'agent_run_traces_skip_gone',
-                             'privacy_unmatched_chats', 'privacy_unmatched_to_erase')
+                             'privacy_unmatched_chats', 'copilot_notes_refuse_gone',
+                             'provider_id_digest', 'keeps_stopped_numbers', 'stopped_number_digest',
+                             'stopped_number_kept', 'whatsapp_stopped_at', 'whatsapp_number_opted_out')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver')
            and has_function_privilege(r.oid, p.oid, 'execute')`,
@@ -92,7 +99,7 @@ describe('app.erase_assistant_words()', () => {
       const before = { actions: await actionsOf(tx, mine), messages: await messagesOf(tx, mine) };
       const others = [await actionsOf(tx, other), await messagesOf(tx, other)];
       const [row] = await tx<{ answer: unknown }[]>`
-        select app.erase_assistant_words(array[${mine.leadId}]::uuid[], array[${mine.threadId}]::uuid[]) as answer`;
+        select app.erase_assistant_words(array[${mine.leadId}]::uuid[], array[${mine.threadId}]::uuid[], '{}') as answer`;
       expect(row?.answer).toEqual({ assistant_drafts: 2, messages: 4 });
       const after = { actions: await actionsOf(tx, mine), messages: await messagesOf(tx, mine) };
       expect(after.actions).toEqual(
@@ -108,6 +115,7 @@ describe('app.erase_assistant_words()', () => {
           body_masked: null,
           button_payload: null,
           template_params: null,
+          provider_message_id: digest(m.provider_message_id),
           media_summary:
             m.media_summary === null ? null : { contentType: 'video/mp4', verdict: 'not_kept' },
         })),
@@ -115,7 +123,7 @@ describe('app.erase_assistant_words()', () => {
       expect([await actionsOf(tx, other), await messagesOf(tx, other)]).toEqual(others);
       // Once more finds nothing left.
       const [again] = await tx<{ answer: unknown }[]>`
-        select app.erase_assistant_words(array[${mine.leadId}]::uuid[], array[${mine.threadId}]::uuid[]) as answer`;
+        select app.erase_assistant_words(array[${mine.leadId}]::uuid[], array[${mine.threadId}]::uuid[], '{}') as answer`;
       expect(again?.answer).toEqual({ assistant_drafts: 0, messages: 0 });
     });
   });
@@ -129,7 +137,7 @@ describe('app.erase_assistant_words()', () => {
         [[mine.accountId], [mine.accountId]],
       ] as const) {
         const [row] = await tx<{ answer: unknown }[]>`
-          select app.erase_assistant_words(${leads}::uuid[], ${threads}::uuid[]) as answer`;
+          select app.erase_assistant_words(${leads}::uuid[], ${threads}::uuid[], ${leads}::uuid[]) as answer`;
         expect(row?.answer).toEqual({ assistant_drafts: 0, messages: 0 });
       }
       expect([await actionsOf(tx, mine), await messagesOf(tx, mine)]).toEqual(before);
@@ -204,7 +212,8 @@ describe('the guard of a suggestion', () => {
 describe('the guards of a message', () => {
   const empty = (tx: Tx, c: PrivacyCustomer) =>
     tx`update whatsapp_messages set body_masked = null, button_payload = null, template_params = null,
-              media_summary = media_summary - 'name' where thread_id = ${c.threadId}`;
+              media_summary = media_summary - 'name',
+              provider_message_id = app.provider_id_digest(provider_message_id) where thread_id = ${c.threadId}`;
 
   it('let the words go, theirs and ours, only for a chat named in this transaction', async () => {
     await tried(async (tx) => {
@@ -243,6 +252,14 @@ describe('the guards of a message', () => {
           sp,
         ) => sp`update whatsapp_messages set body_masked = null, button_payload = null, template_params = null,
                           provider_message_id = 'wamid.other' where thread_id = ${c} and direction = 'inbound'`,
+        // The words with the id left as it was, and an id with another in its place.
+        (
+          sp,
+        ) => sp`update whatsapp_messages set body_masked = null, button_payload = null, template_params = null
+                    where thread_id = ${c} and provider_message_id is not null`,
+        (sp) => sp`update whatsapp_messages
+                      set provider_message_id = app.provider_id_digest(provider_message_id || 'x')
+                    where thread_id = ${c}`,
         (sp) => sp`update whatsapp_messages set media_summary = null
                     where thread_id = ${c} and media_summary is not null`,
         (sp) => sp`update whatsapp_messages set media_summary = media_summary - 'contentType'
