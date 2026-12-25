@@ -382,7 +382,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     costPaise: 0,
   },
   'knowledge.ask.delete': { conversationId: newId() },
-  'knowledge.playbook.approve': { entityId: 1, directiveId: newId() },
+  'knowledge.playbook.approve': {
+    entityId: 1,
+    directiveId: newId(),
+    seen: { type: 'policy', audience: 'staff', title: 'Refused', text: 'Refused approve' },
+  },
   'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
   'knowledge.playbook.resolve_conflict': {
     entityId: 1,
@@ -950,6 +954,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     shiftId: null,
     office: null,
     joinedOn: '2030-01-01',
+    seen: {
+      userId: null,
+      name: 'Staff member',
+      phone: null,
+      managerId: null,
+      shiftId: null,
+      office: null,
+      joinedOn: '2030-01-01',
+    },
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
   'hr.employee.leaving.cancel': { id: newId() },
@@ -1125,10 +1138,19 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     metric: 'orders',
     expectedVersion: 1,
   },
-  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.confirm_month': {
+    entityId: 1,
+    month: '2026-01',
+    seen: { people: 0, amount: '0.00' },
+  },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // HR4: the monthly sheet for the CA is made, recorded and downloaded by people alone.
-  'hr.salary_sheet.issue': { entityId: 1, month: '2026-01', seenVersion: 0 },
+  'hr.salary_sheet.issue': {
+    entityId: 1,
+    month: '2026-01',
+    seenVersion: 0,
+    seen: { figures: 'x'.repeat(43) },
+  },
   'hr.salary_sheet.file.record': {
     entityId: 1,
     sheetId: newId(),

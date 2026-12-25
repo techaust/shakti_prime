@@ -1,6 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
   AsReadChange,
+  EmployeeFormFacts,
   type DomainError,
   newId,
   serializeGrants,
@@ -148,15 +149,25 @@ const takenBack = async (employeeId: string, who: Principal = hr) => {
   });
 };
 
+/** The staff record as HR's form showed it, which the press sends back. */
+const formOf = async (employeeId: string) => {
+  const [row] = await asMigrator(
+    (m) => m<{ facts: unknown }[]>`
+      select json_build_object('userId', user_id, 'name', name, 'phone', phone, 'office', office,
+               'managerId', manager_id, 'shiftId', shift_id, 'joinedOn', joined_on) as facts
+        from employees where id = ${employeeId}`,
+  );
+  return EmployeeFormFacts.parse(row?.facts);
+};
+
 /** The staff record as HR's form sends it, with another sign-in or none. */
 const linked = async (employeeId: string, userId: string | null, who: Principal = hr) => {
-  const [row] = await asMigrator(
-    (m) => m<{ name: string }[]>`select name from employees where id = ${employeeId}`,
-  );
+  const seen = await formOf(employeeId);
   return run<EmployeeDto>(who, updateEmployee, {
     id: employeeId,
+    seen,
     userId,
-    name: row?.name,
+    name: seen.name,
     phone: null,
     managerId: null,
     shiftId: null,
@@ -1474,6 +1485,7 @@ describe('a last day that is not over yet', () => {
     await expect(
       run(hr, updateEmployee, {
         id: p.employeeId,
+        seen: await formOf(p.employeeId),
         userId: p.id,
         name: p.name,
         phone: null,
@@ -1511,6 +1523,7 @@ describe('a last day that is not over yet', () => {
     await expect(
       run(hr, updateEmployee, {
         id: p.employeeId,
+        seen: await formOf(p.employeeId),
         userId: p.id,
         name: p.name,
         phone: null,

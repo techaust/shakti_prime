@@ -569,6 +569,7 @@ export {
 } from './commands/voice/commands';
 export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
 export { listVoiceCommands } from './queries/voice/commands';
+export { listVoiceCommandLinks } from './queries/voice/command-links';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -1235,6 +1236,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
+export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
+export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1282,6 +1285,7 @@ export {
   listKnowledgeFiles,
   searchKnowledge,
 } from './queries/knowledge/vault';
+export { readKnowledgeFileText } from './queries/knowledge/file-text';
 export { chunkText, KNOWLEDGE_CHUNKING } from './knowledge/chunk';
 export {
   extractWorkbook,
@@ -1318,6 +1322,11 @@ export {
   playbookSourcePassages,
 } from './queries/knowledge/playbook';
 export type { PlaybookSource } from './queries/knowledge/playbook';
+export {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from './queries/knowledge/playbook-rules';
 export { askCapReached, askTheBusiness, personSpendKey } from './ai/ask/ask';
 export { firstRecord, recordedAskTransport, STAND_IN_ASK } from './ai/ask/recorded';
 export type { AskRecording, LookupResults } from './ai/ask/recorded';
@@ -1519,6 +1528,7 @@ export {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {

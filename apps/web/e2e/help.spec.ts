@@ -194,7 +194,7 @@ test.describe('a role with no guide', () => {
 
   test('sees the help and the feedback form, and no guide to download', async ({ page }) => {
     await page.goto('/hr/people');
-    const panel = await openHelp(page, 'People');
+    const panel = await openHelp(page, 'Staff');
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toHaveCount(0);
   });

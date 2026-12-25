@@ -118,3 +118,28 @@ export function chunkText(text: string, options: ChunkingOptions = KNOWLEDGE_CHU
     return before === '' ? body : `${before} ${body}`;
   });
 }
+
+/**
+ * The shortest passage whose last `overlapChars` characters are surely its own words: what it
+ * repeats, the space after it, and one character more than an overlap of its own.
+ */
+export const OWN_END_CHARS = 2 * KNOWLEDGE_CHUNKING.overlapChars + 2;
+
+/**
+ * The passages of `chunkText()` without what each repeats from the one before, so a file is read
+ * with every word once. `passages` follow one another and start with the file's first, or with one
+ * of at least `OWN_END_CHARS` characters, whose own start is then left as it is. A passage that
+ * does not start as expected (a number masked after the cut) is kept whole: a word may be said
+ * twice, never lost.
+ */
+export function ownTexts(passages: readonly string[]): string[] {
+  let before = '';
+  return passages.map((passage) => {
+    const repeated = tail(before, KNOWLEDGE_CHUNKING.overlapChars);
+    before =
+      repeated !== '' && passage.startsWith(`${repeated} `)
+        ? passage.slice(repeated.length + 1)
+        : passage;
+    return before;
+  });
+}

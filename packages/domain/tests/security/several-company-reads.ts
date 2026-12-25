@@ -41,7 +41,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'across',
     reason: 'A list, a count or one record of a team’s rows, read through its `…Across` query.',
     calls: {
-      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'inboxPage companyRead'],
+      'apps/web/src/actions/agents.ts': [
+        'inboxCount.count companyRead',
+        'inboxPage companyRead',
+        'inboxWaiting companyRead',
+        'listInboxDecided companyRead',
+      ],
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
@@ -131,7 +136,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/incentives.ts': [
         'listIncentiveMonth listIncentiveMonth',
         'listIncentiveMonths listIncentiveMonths',
+        'listIncentivePayees listIncentivePayees',
         'listIncentiveRules listIncentiveRules',
+        'readIncentiveMonthSummary readIncentiveMonthSummary',
         'readIncentiveStatement readIncentiveStatement',
       ],
       'apps/web/src/actions/salary-sheets.ts': [
@@ -194,6 +201,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'recordedTurn.recorded and',
         'recordedTurn.visible eq',
       ],
+    },
+  },
+  {
+    word: 'own rows',
+    reason:
+      'What the person’s own spoken requests made. The customer beside one stands only while the request that lists the requests reads the lead, so a colleague’s lead gives no link, as its card gives no name.',
+    calls: {
+      'apps/web/src/actions/voice.ts': ['readVoiceCommandLinks listVoiceCommandLinks'],
     },
   },
   {
@@ -420,10 +435,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'listStaff listStaff',
         'readDaysOff readDaysOff',
         'readLeaveAway readLeaveAway',
         'readLeavePreview readLeavePreview',
         'readLeaveRequest readLeaveRequest',
+        'readPersonFigures readPersonFigures',
       ],
     },
   },
@@ -474,12 +491,16 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'openKnowledgeFile.file openVaultFile',
         'playKnowledgeRecording.file openVaultFile',
         'readFile.file getKnowledgeFile',
+        'readText.text readKnowledgeFileText',
         'searchKnowledge.hits searchKnowledge',
       ],
       'apps/web/src/actions/playbook.ts': [
+        'countPlaybook countPlaybook',
         'draftFromVaultFile.source playbookSourcePassages',
         'listPlaybook listPlaybook',
         'listPlaybookSources listPlaybookSources',
+        'listRulesFromFile listRulesFromFile',
+        'loadPlaybookPeople loadPlaybookPeople',
         'loadPlaybookReview loadPlaybookReview',
         'recheckPlaybookReview loadPlaybookReview',
       ],

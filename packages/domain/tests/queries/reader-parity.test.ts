@@ -37,6 +37,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecided, listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaiting, countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 // AU1 the promotion report
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
@@ -77,6 +79,12 @@ import {
   readAskConversation,
   readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
+import { readKnowledgeFileText } from '../../src/queries/knowledge/file-text';
+import {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from '../../src/queries/knowledge/playbook-rules';
 import {
   getKnowledgeFile,
   listKnowledgeFiles,
@@ -128,6 +136,7 @@ import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
 // VC1 Voice Command mode.
 import { listVoiceCommands } from '../../src/queries/voice/commands';
+import { listVoiceCommandLinks } from '../../src/queries/voice/command-links';
 // U1 vendors and supplier quotes.
 import {
   findVendorsNamed,
@@ -405,6 +414,7 @@ import {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
@@ -710,6 +720,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
   // VC1: the person's open spoken proposals.
   listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
+  listVoiceCommandLinks: (ctx) => listVoiceCommandLinks(ctx, { commandIds: [newId()] }),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
   // J3: a customer's documents, one document and the company's requirements.
@@ -835,6 +846,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listInboxAcross: (ctx) => listInboxAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countInbox: (ctx) => countInbox(ctx),
   countInboxAcross: (ctx) => countInboxAcross(ctx.principal, (_, read) => read(ctx)),
+  countInboxWaiting: (ctx) => countInboxWaiting(ctx),
+  countInboxWaitingAcross: (ctx) => countInboxWaitingAcross(ctx.principal, (_, read) => read(ctx)),
+  listInboxDecided: (ctx) => listInboxDecided(ctx, { limit: 20 }, new Date(NOW)),
+  listInboxDecidedAcross: (ctx) =>
+    listInboxDecidedAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, new Date(NOW)),
   listNotices: (ctx) => listNotices(ctx, { limit: 20 }),
   listNoticesAcross: (ctx) =>
     listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
@@ -896,10 +912,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
+  readKnowledgeFileText: (ctx) => readKnowledgeFileText(ctx, { knowledgeFileId: newId() }),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
   listPlaybook: (ctx) => listPlaybook(ctx, {}),
   listPlaybookSources: (ctx) => listPlaybookSources(ctx, {}),
   loadPlaybookReview: (ctx) => loadPlaybookReview(ctx, { directiveId: newId() }),
+  countPlaybook: (ctx) => countPlaybook(ctx, {}),
+  listRulesFromFile: (ctx) => listRulesFromFile(ctx, { knowledgeFileId: newId() }),
+  loadPlaybookPeople: (ctx) => loadPlaybookPeople(ctx, { directiveId: newId() }),
   loadAskConversation: (ctx) => loadAskConversation(ctx, newId(), 4),
   listAskConversations: (ctx) => listAskConversations(ctx, {}),
   readAskConversation: (ctx) => readAskConversation(ctx, { conversationId: newId() }),
@@ -1125,6 +1145,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
   listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
   readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetStaff: (ctx) => readSalarySheetStaff(ctx, { entityId: 1, month: '2026-01' }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>

@@ -68,8 +68,9 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask'],
-  '/voice': ['ask', 'playbook', 'voice'],
+  '/ask': ['ask', 'knowledgePages'],
+  // The question before drafted rules nobody kept are left.
+  '/voice': ['ask', 'common', 'playbook', 'unsaved', 'voice'],
   // Calling: the lead's band and questions, its calls and what the assistant suggests.
   '/calling': [
     'agents',
@@ -108,7 +109,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
-  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The questions on leave are asked by Money's hook, which holds the words for what changed
+  // meanwhile.
   // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',
@@ -201,8 +203,20 @@ export const CLIENT_SCOPES = {
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
-  '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
+  '/inbox': [
+    'activity',
+    'agentInbox',
+    'agents',
+    'common',
+    'customers',
+    'documents',
+    'holds',
+    'qualification',
+    'quotes',
+    // The question before words typed and not sent are left.
+    'unsaved',
+  ],
+  '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
   // board and the two forms add their own.
   '/leads': ['common', 'leads'],

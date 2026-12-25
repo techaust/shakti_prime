@@ -175,6 +175,7 @@ export * from './commands/voice/stop';
 export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
+export * from './commands/voice/links';
 export * from './api/sync';
 export * from './api/sync-records';
 // G4: what waits on a phone, sent with every pull.

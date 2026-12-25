@@ -10,6 +10,7 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { leadHeading, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
 import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
@@ -175,20 +176,20 @@ test.describe('a qualified lead with no Lead Converter in its company', () => {
 
     const context = await browser.newContext({ storageState: storageStatePath('teamLead') });
     const lead = await context.newPage();
-    await lead.goto('/inbox');
+    await openInbox(lead);
     await expect(async () => {
       await lead.reload();
-      await expect(lead.getByRole('heading', { name: `${name} is ready for a quote` })).toBeVisible(
-        {
-          timeout: 2_000,
-        },
-      );
+      await expect(inboxRow(lead, name)).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    const card = lead.getByRole('listitem').filter({ hasText: name });
-    await expect(card.getByText('Qualified lead with no Lead Converter free')).toBeVisible();
+    const item = await openSuggestion(lead, name, `Enquiry of ${name}`);
+    await expect(
+      item.getByText('Open the customer to deal with it, then mark it as done here.'),
+    ).toBeVisible();
     await expectNoAxeViolations(lead);
-    await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card).toHaveCount(0);
+    await item.getByRole('button', { name: 'Done' }).click();
+    await tenSeconds(lead);
+    await expect(lead.getByText('Marked as done.')).toBeVisible();
+    await expect(inboxRow(lead, name)).toHaveCount(0);
     await context.close();
   });
 });

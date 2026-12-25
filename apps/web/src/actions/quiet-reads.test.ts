@@ -35,7 +35,8 @@ vi.mock('@shakti/domain', async (original) => ({
 const { recheckAnsweredMessages } = await import('./agents');
 const { noticeCount } = await import('./notifications');
 const { getImportJob } = await import('./imports');
-const { recheckKnowledgeFiles } = await import('./knowledge');
+const { recheckKnowledgeFile, recheckKnowledgeFiles, recheckKnowledgeFileText } =
+  await import('./knowledge');
 const { recheckChats } = await import('./messaging');
 const { recheckConciergeDraft } = await import('./concierge');
 const { recheckCallQueue } = await import('./calling');
@@ -50,7 +51,12 @@ describe('the background reads never extend the session (WEB-8)', () => {
       'the import progress check',
       () => getImportJob({ entityId: 1, jobId: '01990000-0000-7000-8000-00000000c002' }),
     ],
-    ['the vault’s re-read', () => recheckKnowledgeFiles()],
+    ['the vault’s re-read', () => recheckKnowledgeFiles({ sourceType: 'pdf' })],
+    ['a vault file’s re-read', () => recheckKnowledgeFile('01990000-0000-7000-8000-00000000c003')],
+    [
+      'the re-read of its text',
+      () => recheckKnowledgeFileText({ knowledgeFileId: '01990000-0000-7000-8000-00000000c003' }),
+    ],
     ['the drafted replies’ re-read', () => recheckAnsweredMessages()],
     ['the waiting chats’ re-read', () => recheckChats({ view: 'waiting', limit: 25 })],
     [

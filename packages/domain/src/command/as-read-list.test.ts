@@ -29,6 +29,9 @@ const ASKS = `
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
+    knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
+    knowledge.transcript.correct
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
 
 /**
@@ -89,11 +92,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-field-server': {
     'finance.expense.claim.update': "One's own claim: Edit",
   },
-  'feat/vs-people-hr': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Issue',
-  },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',
     'org.channel.set': 'A company: Phone numbers and mail',
@@ -127,12 +125,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'feat/vs-projects': {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
