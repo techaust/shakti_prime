@@ -553,23 +553,92 @@ W1 passes its unit tests too, and the long question's scroll those of the kit, b
 **Not run, and left behind:** no journeys but their sign-in (28 passed); no typecheck or lint of mine; the moved, erased and finished states were set by hand in the database. The database on 54332 holds my records, 42,000 customers among them, so **it needs to be made anew before any journey or suite.**
 
 ### People, the check of the fixes (seat 16, lane 1022)
-**In progress, 25-12-2026; the verdict comes last.** Tried in the browser on the production build of `c693362b4`, on a fresh seed, eleven roles signed in through the screens.
+**Verdict, 25-12-2026: for the people it may merge, with N1 mended first.** N1 is one line, new in this round, and spoils the message of P11 on every phone. P7, P1 and P3 are mended, and so are all my other points but one word of P2. Nothing critical or high is open or new. This does not go against seat 11's verdict, which stands on what is let out and what it weighs; its two conditions (the whole `pnpm test:security` on an empty database, and `main` with #492) stand beside mine.
 
-#### My points again, so far
+How: production build of `c693362b4` (only this page changed since), a fresh seed, eleven roles signed in through the screens, Chromium at 320, 390, 400, 1280 and 1440 px.
+
+#### My points again, each by the way it was found
 
 | Point | State | What I did and saw |
 |---|---|---|
-| **P7** a failed save | **mended** | signal cut, Save pressed, at 320, 390, 1280 and 1440 px: "The answer did not arrive. Check your connection and try again." stands at the button each time, right above it on a phone and right under the header on a computer. The signal back, the same press saves and the sentence goes |
-| **P1** the number as dialled | **mended** | `0 98111 22334`, of nobody: *Add as a new lead* takes the number along, and the address does not hold it. `98765 4005` and `+9198765` find the customers. The first look's own forms are still to come |
-| **P3** the words | to come with the words | "instalation" and "site" find *Projects* for a Field Engineer |
-| P8 Back | **mended** | search, notices, Help and the phone's menu, by phone and computer: Back closes the panel, the page stays, the focus is on its button; the next Back goes one page back, and so it does after Escape |
-| P9 Help's links | **mended** | every link of every guide in the menu of five roles opened: none ends on "We couldn't find". The Field Engineer's guide on Projects tells of no work that is not theirs |
+| **P7** a failed save | **mended** | signal cut, Save pressed at 320, 390, 1280 and 1440 px: "The answer did not arrive. Check your connection and try again." stands at the button, right over it on a phone, under the header on a computer; doubled text too. The signal back, the same press saves and the sentence goes |
+| **P1** the number as dialled | **mended** | `09876540053`, `0 98765 40053`, `0091 9876540053` and `98765.40053` find Hemraj Yadav; `98765` finds him and three more. `0 98111 22334`, of nobody: *Add as a new lead* takes the number along, and the address does not hold it |
+| **P3** the words of each role | **mended** | "walk in" finds *Walk-in customer*; "barcode" and "scanner" *Stock counts*; a Field Engineer's "visit", "my visits", "today visit", "checklist" and "material" find *Projects*. HR's "new employee" and "add staff" find *People* |
+| P2 a caller's words | **mended, but "rate"** | "callback", "call back", "missed call", "my calls" and "calls today" find *Calling*; "new farmer" *Add a lead*. "rate" still shows four customers of like names before *Price list* (N4) |
+| P4 numbers without signs | **mended** | "ASH SO 2026-27 0001", with hyphens and with no sign at all, "quote 0001", "order 1" and "PO 0101" |
+| P5 | accepted | its line is in the comment |
+| P6 what to do, in a notice | open | not asked for by the lead |
+| P8 Back | **mended** | search, notices, Help and the phone's menu, on a phone and a computer: Back closes the panel, the page stays, the focus is on its button; the next Back goes one page back, also after Escape and after a customer opened from the search. A form not saved still asks, once |
+| P9 Help's links | **mended** | every link of the guides on the menu's screens of five roles opened: none ends on "We couldn't find". The Field Engineer's guide on Projects tells of nobody else's work |
 | P10 signed out | **mended** | the search goes to sign-in, "You were signed out", and knows the way back |
-| P11 the message | **mended** | at 320 and 390 px the inbox and the bell stay free; Try again opens the search once the signal is back |
-| P12 the settings | **mended** | after *Undo changes* by key the focus is on the first box; the heads stay in sight after scrolling, at 390 and 1280 px |
-| P13 the phone's bar | **mended** | twice the text at 320 px, eleven roles: the names end 4.5 px above the edge, at least 13 px apart |
-| The bell's count | **mended** | 7, 36 and 99+ at 320 px with twice the text, eleven roles: never past 318 px, no page wider than the window |
-| P14 the row | **mended** | "Clear 5" stands beside the row and in sight at 320 and 400 px; it clears all and leaves the focus in the search box |
-| P15 Help on a phone | **mended** | no word of a key on a phone; a half-written feedback is there again after Escape and after Back |
+| P11 the message | **mended, but see N1** | at 320 and 390 px the inbox and the bell stay free; Try again opens the search once the signal is back |
+| P12 the settings | **mended** | *Undo changes* by key leaves the focus on the first box; the heads stay in sight at 390 and 1280 px |
+| P13 the phone's bar | **mended** | twice the text at 320 px, eleven roles: the names end 4.5 px over the edge, at least 13 px apart |
+| P14 the row | **mended, but see N2** | "Clear 5" stands beside the row at 320 and 400 px, clears all, and leaves the focus in the search box |
+| P15 Help on a phone | **mended** | no word of a key; a feedback half written is there again after Escape and after Back |
 
-Still to come: the word table, the lists with no signal, a long question, the keyboard, a screen reader's names, a slow line, axe and the pictures, and the scores.
+**The lead's later points**
+
+| Point | State | |
+|---|---|---|
+| The bell's count at 320 px, doubled | **mended** | 7, 36 and 99+, eleven roles: never past 318 px, no page wider than the window |
+| A list with no signal | **mended** | offline, and online with nothing arriving, at 400 and 1280 px: the page, "pump" and *My orders* stay, the row says so, and the list changes by itself after. Tried on `/design`, the only page here that has the row |
+| A long question | **mended** | opens at its title at 320, 400 and 1280 px with doubled text, the focus on *Keep the order* |
+| *Set targets* | **mended** | inside its button at 320 and 400 px, doubled too, on a team lead's Home |
+| A caller's row | **mended** | all six 85 px high on a team lead's Home, at 320 and 390 px |
+| The sign of an order | **mended** | on `/design` at 600 px: 4 px beside its words, on one line and on two |
+| The link pressed right after typing | holds | again 144 of 144 |
+
+#### New findings
+
+| | Severity | Where | What happens, to whom | The smallest mend |
+|---|---|---|---|---|
+| **N1** | medium, mend first | `apps/web/src/app/globals.css:113` and `:131`, `[data-action]` | **On a phone, "Search didn't open. Your page is still here." is squeezed into a column 84 px wide at 390 px and 49 px at 320, seven short lines there,** beside a *Try again* stretched to 155 px. The same message stood in two lines at 390 px in my first look. The rule for the buttons of a page's bar also takes the button of the message, which the library marks with the same name. It meets the caller with no signal, for the search, the notices and Help | write both rules as `[data-action-row] > [data-action]`. Tried by a style on the page that keeps the button at its own width: 167 px for the words at 390 px, two lines |
+| **N2** | medium, before an area takes the row in | `list-filters.tsx`, `chipClasses` in `radio-field.tsx` | **With large text and a filter on, the words of the on-and-off filters run out of their box:** "Waiting for payment" 94 px past at 320 px and 63 px at 400, "My orders" 106 and 75; at 150 % already 29 and 38 px. The box may be no wider than the row, and *Clear* now takes much of that. As it is, at 320 px, "Waiting for payment" breaks into two lines and stands 10 px taller. No real page of this branch has the row yet | on a phone, `max-w-none` on those buttons and on the last pair in the row. Tried by a style: nothing past its box, one line |
+| N3 | low | the search box's line for screen readers, `foundCount()` | "password" lists *Password and devices*, and a screen reader hears "No matches found": only records are counted. `main` counts the same way | count what is listed |
+| N4 | low | `palette-words.ts`, `price-master` | "rate": the line holds "rates" and "rate list", and the rule that puts a screen before customers of like names wants the very word | add `rate` |
+| N5 | low | `packages/ui/src/dialog.tsx` | Help by keyboard: Shift+Tab from *Get your guide* puts the focus on Close, which is scrolled out of sight, 318 px over the top, and nothing scrolls to it. Escape closes all the same. The file is as on `main`; I said "always in sight" in my first look, having gone forward only | keep Close at the top while the panel scrolls |
+| N6 | low | the settings and the top bar, text doubled on a phone | Words break inside: "custom/er", "WhatsA/pp" in the notices' names. The company's name of somebody with several is cut to "A", 8 px of it. Not compared with `main` | give the names the whole line there; show the sign alone |
+| N7 | low | `back-closes.ts` | A panel closed by its cross, the page read afresh, then Back: the first press does nothing seen | accept |
+
+#### New words
+78, none of last time's by the same role, each typed in the box. **Right: 26. Beside it: 9. Nothing: 43,** three of them rightly. Nothing named was a screen or a record that the role may not open. I opened six first hits by Enter, among them the vendor that the Field Engineer and the Store Manager are shown: both may open Procurement.
+
+| Role | What was typed, and what came first | Beside it | Nothing |
+|---|---|---|---|
+| Executive | attendence: *My attendance*. commision: *Incentives*. recievable: *Payments due by age*. hemr: Hemraj Kumawat. 98765 4: customers with that number | compnay: *Subsidy approvals*, then *Companies*. munafa (profit): a customer in Mundru | kharcha, aaj ki sale, sales today, pending approvals, password bhul gaya, mail settings; JRN SO 2098 0001 (half a year), JRN/PRJ/2098-99/11 (no noughts) |
+| Accounts | outstandng: *Dealer credit*, then *Payments due by age*. marudhr: Marudhar Cables. bill no 1: two orders 0001. credit note: *Orders* | reciept: *My expenses*, then *Reconciliation*. salery: *Incentives*, then *Salary sheet for the CA*. gst return: "Journey returns farm". neft: a customer | bakaya, cash book, cheque bounce, paise aaye, sales register; 98290 (nobody has it) |
+| Tele-caller | hemr, 98765 4005, +9198765, hemraj ka number: Hemraj Yadav. jangi: Govind Ram Jangid. whatsap: *Messages*. incentiv: *Incentives*. chhutti: *Leave* | | pump ka rate, kotation, folow up, kal call karna, mobile no, aaj ke call, lead dalna, customer ka pata, busy, number galat; JRN/Q/2098-99/C001 and C001 (a converter's quote, not hers) |
+| Store Manager | dilivery, dispach: *Dispatch*. waranty: *Warranty claims*. grahak: *Customers*. counter: *Walk-in customer* | maal (goods): a vendor, Marudhar | gadi, stok, stock kitna hai, wapas, invertor, motor, kit banana, 5 hp, khata; challan 98101, though "dispatch 98101" finds it |
+| Field Engineer | instalation, site: *Projects*. hajiri: *My attendance*. prj 11: JRN/PRJ/2098-99/0011 | photo upload: a customer called "Journey uploads". map: a vendor, Marudhar | kaam, aaj ka kaam, naksha, diesel, km, signature, kit list |
+
+What it tells: one wrong letter, half a name and half a number are understood well. **A phrase in Hinglish and a word of four letters are not.** Worth adding, one word each (low): `stok`, `mobile no`, `diesel`, `cash book`, `kharcha`, `bakaya`, `naksha`, `gadi`; "ka", "ki", "ke" and "hai" could be left aside as "my" and "list" are. After a word that finds nothing the box still says what to try.
+
+#### What the fixes brought
+- **Keyboard, 1280 and 1440 px:** search, notices and Help take the focus in, hold it forward and back over 30 presses each way, and give it back after Escape and after Back. The ring shows; N5 is the exception.
+- **A screen reader's names,** read from the accessibility tree and not heard: the three panels, their groups, each notice with its own "Mark as read", the row with its pressed filter and "Clear 2". N3 is what is wrong.
+- **Slow line,** 1.2 s each way: the button says it is busy, the search opens in 3.2 s and finds `09876540053` in 2.5 s; the notices open in 2.2 s. Back closes both.
+- **Axe:** none, on ten states (search, nothing found, notices, Help, settings, a failed save, the person's page, not found, the row, the row with no signal), 320, 400 and 1440 px, light and dark. No page or panel is wider than the window, doubled text too. With a caller's text doubled the inbox and the bell stay 38 px wide, as before.
+
+#### Scores, last time's and now
+
+| Point | Search | Notices | Settings | Help | The person's page | Not found, failed |
+|---|---|---|---|---|---|---|
+| 1 Tokens and parts | 10, 10 | 10, 10 | 10, 10 | 10, 10 | 10, 10 | 10, 10 |
+| 2 The one layout | 10, 10 | 9, 9 | 9, 10 | 9, 9 | 10, 10 | 10, 10 |
+| 3 One place for actions | 10, 10 | 9, 9 | 10, 10 | 10, 10 | 9, 9 | 10, 10 |
+| 4 The way in and back | 7, 9 | 8, 10 | 9, 10 | 7, 10 | 9, 10 | 10, 10 |
+| 5 Words and states | 7, 8 | 8, 8 | 7, 10 | 7, 10 | 9, 9 | 9, 8 |
+| 6 Accessibility | 9, 9 | 9, 9 | 8, 9 | 9, 8 | 9, 9 | 9, 9 |
+| 7 Weight | seat 11 | seat 11 | seat 11 | seat 11 | seat 11 | seat 11 |
+| 8 Journeys and pictures | 8, 8 | 8, 8 | 8, 8 | 8, 8 | 8, 8 | 8, 8 |
+| 9 The drawing | 9, 9 | 9, 9 | 9, 9 | 9, 9 | 9, 9 | 9, 9 |
+| 10 The eye | 9, 9 | 9, 9 | 8, 9 | 8, 9 | 9, 9 | 9, 8 |
+
+What keeps each from 10: **search** the words above, N3, N4; **notices** P6; **settings** N6; **Help** N5, there before and only now found; **failed** N1, in points 5 and 10. The list row, which has no column: N2. Point 8 waits for the prep's pictures, and point 9 is weighed against the brief, not the drawing.
+
+#### Not checked
+- **No journey, suite, lint, typecheck or budget was run by me;** the journeys of seat 7's report I only read the names of, and `no-signal.spec.ts` and the word table in full.
+- The question of a late step, the two new kinds of notice (seat 11 looked at both), alerts on a device, the printed guide, changing a password.
+- A real phone, its keyboard and a real screen reader. `main` with #492 is not in.
+- The test database on 54331 now holds 31 notices that I wrote and settings saved by the team lead: **make it anew before any journey or suite.** No grant and no table was changed.
