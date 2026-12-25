@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026; the fix round on seat 19 (lane 997), Opus 5.6 at high, 24-12-2026 |
-| State | the last fix round on seat 3 (lane 1128), 25-12-2026: A to K mended, `origin/join/two` taken in, the three commands ask for what their page showed; the journeys and the whole `test:security` on fresh databases are next |
-| Next step | the journeys on a fresh database, then `test:security` on another; then seat 16 looks once more at A to H; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
+| State | the last fix round on seat 3 (lane 1128), 25-12-2026: A to K mended, `origin/join/two` taken in, the three commands ask for what their page showed, the journeys run in the three projects; the whole `test:security` on a fresh database is next |
+| Next step | `test:security` on a fresh database; then seat 16 looks once more at A to H; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -563,8 +563,9 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 |---|---|---|
 | Desktop light | `7c454fc99` | 299 passed, 13 skipped, 2 failed, none flaky |
 | Desktop dark | `02dba5686`, the same build | 284 passed, 28 skipped, the same 2 failed, none flaky |
+| Phone | `335ae98e9`, the same build | 289 passed, 23 skipped, the same 2 failed, none flaky |
 
-The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. No file of that box or of the design page is touched here.
+The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. Picture and trace say the same: 50 is typed, the box is left, and 50 stands there over "From 1 to 20". No file of that box or of the design page is touched here.
 
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
