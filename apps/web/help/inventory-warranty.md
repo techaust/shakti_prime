@@ -13,9 +13,9 @@ What customers reported on our products, by who has the next move: us, the vendo
 
 ## Good to know
 
-- A claim can also be started from the customer's page and from the page of a serial number.
-- A product whose warranty has ended says so and cannot be chosen.
-- With many products, find the one with the fault by its serial number or name.
+- {inventory.warranty.write} A claim can also be started from the customer's page and from the page of a serial number.
+- {inventory.warranty.write} A product whose warranty has ended says so and cannot be chosen.
+- {inventory.warranty.write} With many products, find the one with the fault by its serial number or name.
 - After 15 days without the vendor's answer, the claim says to ask them for it.
-- When the vendor sends a new one, record its goods receipt first. It closes the claim only while it is still in your stock.
+- {procurement.grn.write} When the vendor sends a new one, record its goods receipt first. It closes the claim only while it is still in your stock.
 - Only people who see costs see what a claim cost.

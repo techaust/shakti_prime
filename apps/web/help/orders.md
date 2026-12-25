@@ -13,7 +13,9 @@ Orders made from accepted quotes, and dealers' own orders. The list opens on the
 
 ## Good to know
 
-- An order's page shows its items, dispatches, payments, papers and history, each in a view of its own.
+- An order's page shows its items and its history, each in a view of its own.
+- {inventory.stock.read:entity} Its dispatches and returns are a view of the page too.
+- {crm.lead.read} Its payments and its papers have a view each.
 - A dealer's order over the credit limit, or with an invoice unpaid past the credit days, is held until paid or released. The form says so before you make it.
 - If someone changed an order while you had it open, your step is not done. The page shows what changed and who changed it, so you can decide again.
 - A cancelled order cannot be confirmed again.
