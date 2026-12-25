@@ -337,7 +337,7 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | Typecheck, whole | `65c497f7f` | passed (web run anew; the other eleven unchanged since they passed on the merge) |
 | Unit tests | `65c497f7f` | passed: contracts 392, db 249, domain 4,743, ui 275, tokens 218 (from the cache), copy-lint 20, voice 51, voice-agent 72, field 702, tally-connector 151 (1 skipped), web 4,362 (1 skipped) |
 | `pnpm test:security`, whole, 54332 | `65c497f7f` | **green**, ended 05:18 UTC: db 4,000 passed (124 files); domain 4,257 (237); web 1,081, 3 skipped (88) |
-| `pnpm lint`, whole | `65c497f7f` | **two errors, in two tests** (`links.test.ts`, `screens/home-work.test.ts`); mended in `0896f2dbf` and both linted again, clean. The whole lint was not run a second time |
+| `pnpm lint`, whole | `65c497f7f` | **two errors, in two tests** (`links.test.ts`, `screens/home-work.test.ts`); mended in `0896f2dbf` where both were linted again, clean, and their tests passed. Neither the whole lint nor the typecheck was run a second time after it: the lock was with the other builder; they come first in the next round |
 | Build | `65c497f7f` | passed |
 | `js-budget` | `65c497f7f` | `/home` 183.9 of 185 kB. The command fails on five pages of the areas: an order 212.4 of 212, kits 195.5 of 195, `/projects` 193.0 of 192, a purchase order's edit 188.4 and its new page 188.2 of 188 |
 | `format:check`; copy lint | `65c497f7f`; `0896f2dbf` | passed |
