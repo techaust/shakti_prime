@@ -124,9 +124,10 @@ test.describe('as a tele-caller', () => {
     await account.close();
     await page.goto('/inbox?view=decided');
     const decided = rowOf(tableOrCards(page, 'What was decided'), 'Call to Kavita Saini')
-      .filter({ hasNotText: 'Added with changes' })
+      // Her other journeys decide calls to the same customer at the same time.
+      .filter({ hasText: /Added(?! with changes)/ })
       .first();
-    await expect(decided).toContainText('Added');
+    await expect(decided).toBeVisible();
     await expect(decided).toContainText('You');
     await expectNoAxeViolations(page);
     // The list also holds what the other journeys decide beside this one, so only its row is pictured.
