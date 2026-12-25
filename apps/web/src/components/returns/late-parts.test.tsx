@@ -92,7 +92,9 @@ describe('a question that is fetched when it is asked for', () => {
   });
 
   it('starts a claim', async () => {
-    await mount(<RaiseClaimButton entityId={1} on={{ kind: 'serial', serialId: 's1', serialNo: 'PC-1' }} />);
+    await mount(
+      <RaiseClaimButton entityId={1} on={{ kind: 'serial', serialId: 's1', serialNo: 'PC-1' }} />,
+    );
     await asksAndGivesBack(button(en.warranty.raise), 'PC-1');
   });
 
