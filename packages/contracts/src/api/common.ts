@@ -36,6 +36,10 @@ export const API_ERROR_REASONS = [
   'voice_command_session_only',
   'voice_command_not_allowed',
   'voice_command_time_past',
+  // A page's question, talk or live updates, once somebody else signed in or another company was
+  // chosen in another tab (docs/07-security.md §3.1).
+  'person_changed',
+  'company_changed',
   'cursor_expired',
   'file_type_not_allowed',
   'file_too_large',
