@@ -8,12 +8,13 @@ import { useRef, useState } from 'react';
 import { cancelIncentive, confirmIncentiveMonth } from '../../actions/incentives';
 import { monthName } from '../../screens/calendar-days';
 import { INCENTIVE_REASON_MAX } from '../../screens/contract-values';
-import { formatRupees } from '../../screens/format';
+import { formatCount, formatRupees } from '../../screens/format';
 import { useAsking } from '../finance/use-asking';
+import { useAsRead } from '../screens/use-as-read';
 
 /**
  * Confirm the month (`hr.incentive.confirm_month`): it asks first, saying to how many people it
- * pays out how much.
+ * pays out how much. Where that changed meanwhile it says so, and the next press agrees to that.
  */
 export function ConfirmMonth({
   entityId,
@@ -28,7 +29,11 @@ export function ConfirmMonth({
 }) {
   const t = useTranslations('incentives.confirm');
   const common = useTranslations('common');
-  const { ask, run, question } = useAsking(confirmIncentiveMonth);
+  const { ask, run, question, failure } = useAsking(confirmIncentiveMonth);
+  const { seen, changed } = useAsRead({ people, amount }, failure, {
+    people: { label: t('people'), show: formatCount },
+    amount: { label: t('amount'), show: formatRupees },
+  });
   const name = monthName(month);
   return (
     <>
@@ -36,11 +41,15 @@ export function ConfirmMonth({
       <Question
         {...question}
         title={t('question', { month: name })}
-        detail={t('detail', { people, amount: formatRupees(amount) })}
+        detail={t('detail', { people: seen.people, amount: formatRupees(seen.amount) })}
         confirmLabel={t('confirm')}
         keepLabel={common('notNow')}
+        error={changed === undefined ? question.error : undefined}
+        changed={changed}
         onConfirm={() => {
-          run({ entityId, month }, ({ released }) => t('done', { month: name, count: released }));
+          run({ entityId, month, seen }, ({ released }) =>
+            t('done', { month: name, count: released }),
+          );
         }}
       />
     </>

@@ -62,6 +62,7 @@ import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
 import * as leaveReadsQ from '../../src/queries/hr/leave-reads';
 import * as salarySheetsQ from '../../src/queries/hr/salary-sheets';
+import * as hrSettingsQ from '../../src/queries/hr/settings';
 import * as staffQ from '../../src/queries/hr/staff';
 import * as tallyQ from '../../src/queries/tally/connector';
 import * as tallyReleasesQ from '../../src/queries/tally/releases';
@@ -327,6 +328,7 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listShifts: { dto: 'ShiftListDto', run: (ctx) => hrQ.listShifts(ctx, {}) },
   listLeaveTypes: { dto: 'LeaveTypeListDto', run: (ctx) => hrQ.listLeaveTypes(ctx, {}) },
   listHolidays: { dto: 'HolidayListDto', run: (ctx) => hrQ.listHolidays(ctx, { year: 2098 }) },
+  countShiftPeople: { dto: 'ShiftPeopleDto', run: (ctx) => hrSettingsQ.countShiftPeople(ctx) },
   readLeavePreview: {
     dto: 'LeavePreviewDto',
     run: (ctx) =>
@@ -523,6 +525,7 @@ const QUERY_MODULES = {
   attendanceQ,
   attendanceToDecideQ,
   hrQ,
+  hrSettingsQ,
   incentivesQ,
   leaveReadsQ,
   salarySheetsQ,

@@ -37,6 +37,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   lead: ['opportunities'],
   leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
+  priceList: ['price_lists'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
   project: ['projects'],
@@ -63,16 +64,15 @@ const here = (who: Principal, kind: RecordKind, id: string) =>
   asPrincipal(who, (ctx) => recordIsHere(ctx, { kind, id }));
 
 /**
- * The fixture's record of a kind in a company, and in that company alone: it makes its customers at
- * one instant, one of them shared with another company, so the newest is any of them.
+ * The fixture's record of a kind in a company, and in no other: its customer shared by companies 1
+ * and 2 is made in the same transaction, so by time alone either could come first.
  */
 async function recordIn(kind: RecordKind, entityId: number): Promise<string> {
   const [table, column = 'id', made = 'created_at'] = TABLES[kind];
   const rows = await asMigrator(
-    (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)} r
+    (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)}
       where entity_id = ${entityId}
-        and not exists (select 1 from ${m(table)} o
-                         where o.${m(column)} = r.${m(column)} and o.entity_id <> ${entityId})
+        and ${m(column)} not in (select ${m(column)} from ${m(table)} where entity_id <> ${entityId})
       order by ${m(made)} desc limit 1`,
   );
   const [row] = rows;
@@ -104,6 +104,16 @@ describe('recordIsHere', () => {
       }
     },
   );
+
+  it('a customer of two companies is found in both, and in no third', async () => {
+    const shared = matrix.rows.accounts.find(
+      (row) => row.entities?.includes(1) === true && row.entities.includes(2),
+    );
+    if (shared === undefined) throw new Error('no customer of two companies');
+    const found = (entityId: number) =>
+      here(principalFor('executive', [entityId], { id: matrix.ownerId }), 'customer', shared.key);
+    expect([await found(1), await found(2), await found(3)]).toEqual([true, true, false]);
+  });
 
   it('an order: the Inventory Manager finds one of a lead in its company, which no row shows', async () => {
     const id = await recordIn('order', 2);

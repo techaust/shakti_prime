@@ -116,6 +116,37 @@ describe('action results (review 3)', () => {
     });
   });
 
+  it('name the movement a receipt could not be taken back for, and nothing else of the refusal', () => {
+    const movedOn = {
+      item: 'Pump 5 HP',
+      unit: 'nos',
+      qty: '1.000',
+      serialNo: null,
+      reason: 'transfer',
+      from: 'A1',
+      to: 'B2',
+      movedAt: '2026-12-24T05:00:00.000Z',
+      byHand: true,
+    };
+    const refusal = (reason: string, over: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'moved', {
+          reason,
+          movedOn: { ...movedOn, ...over },
+          inner: 'kept back',
+        }),
+      );
+    const plain = { ok: false, error: 'goods_receipt_moved_on' };
+    expect(refusal('goods_receipt_moved_on', {})).toEqual({ ...plain, movedOn });
+    // One with anything beside it, or of another refusal, is not answered.
+    expect(refusal('goods_receipt_moved_on', { unitCost: '40' })).toEqual(plain);
+    expect(refusal('goods_receipt_over_order', {})).toEqual({
+      ok: false,
+      error: 'goods_receipt_over_order',
+    });
+  });
+
   it('carry how many stand in the way when a refusal counted them, and no other detail', () => {
     const e = new DomainError('conflict', '2 people are still in the team', {
       reason: 'team_has_people',
@@ -132,10 +163,36 @@ describe('action results (review 3)', () => {
         new DomainError('conflict', 'moved', { reason: 'expense_month_changed', changed }),
       );
     const changed = { what: 'claims_paid', claims: 1, total: '5000.50', by: 'Lata Soni' };
-    expect(refused(changed)).toEqual({ ok: false, error: 'expense_month_changed', changed });
+    expect(refused(changed)).toEqual({
+      ok: false,
+      error: 'expense_month_changed',
+      moneyChanged: changed,
+    });
     for (const other of [{ ...changed, claimId: 'x' }, { what: 'state' }, 'approved', undefined]) {
       expect(refused(other)).toEqual({ ok: false, error: 'expense_month_changed' });
     }
+  });
+
+  it('carry who changed a setting and what, when the refusal names it as agreed', () => {
+    const changed = {
+      by: ['An Executive'],
+      self: false,
+      things: [{ how: 'added', name: 'Later' }],
+    };
+    const refusal = (details: object) =>
+      actionFailure(
+        'x',
+        new DomainError('conflict', 'changed', {
+          reason: 'dispositions_changed_meanwhile',
+          ...details,
+        }),
+      );
+    expect(refusal({ changed })).toEqual({
+      ok: false,
+      error: 'dispositions_changed_meanwhile',
+      changed,
+    });
+    expect(refusal({ changed: { ...changed, userId: 'someone' } })).not.toHaveProperty('changed');
   });
 
   it('name the first field of an input problem', () => {

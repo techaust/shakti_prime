@@ -5,12 +5,14 @@ import {
   newId,
   RecordSalarySheetFileInput,
   SALARY_SHEET_CONTENT_TYPE,
+  SalarySheetAsRead,
   SalarySheetContentDto,
   SalarySheetDownloadDto,
   SalarySheetFileDto,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { assertAsRead, markOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
 import { salarySheetMonthClosed } from '../../hr/salary-sheet';
@@ -53,7 +55,8 @@ async function sheetOf(tx: RequestTx, entityId: number, sheetId: string) {
  * in one transaction by `app.salary_sheet_issue()`. The days come from HR2's classifier through
  * `salarySheetMonth()`; the database checks that the lines name exactly the month's people, each
  * once, and that their money equals the ledgers', takes the month's reimbursement runs, and refuses
- * a version made since `seenVersion`. Answers the version in full, from which the web layer builds
+ * a version made since `seenVersion`; days or money corrected since the check was read (`seen`)
+ * are read first. Answers the version in full, from which the web layer builds
  * its workbook.
  */
 export const issueSalarySheet = defineCommand({
@@ -73,6 +76,9 @@ export const issueSalarySheet = defineCommand({
     salary_sheet_money_differs: 'salary_sheet_inputs_changed',
     salary_sheet_runs_reimbursement_unique: 'salary_sheet_inputs_changed',
   },
+  // One word of 43 letters and digits for the month's rows, compared whole.
+  unmaskedFields: ['seen.figures'],
+  auditInput: (input) => ({ ...input, seen: undefined }),
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const monthEnd = monthEndOf(input.month);
@@ -87,6 +93,13 @@ export const issueSalarySheet = defineCommand({
       });
     }
     const month = await salarySheetMonth(ctx, input.entityId, input.month, ctx.now);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { figures: markOf(month.lines) },
+      dto: SalarySheetAsRead,
+      // Days, leave, incentives and claims are changed by many people: no one of them is named.
+      by: {},
+    });
     if (month.warnings.payeesNotOnStaff.length > 0) {
       throw new DomainError('validation_failed', 'a payee of the month is not on the staff list', {
         reason: 'salary_sheet_payee_not_on_staff',

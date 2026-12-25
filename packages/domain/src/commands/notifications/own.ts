@@ -11,7 +11,7 @@ import {
   SetNotificationSettingsInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { loadNotificationSettings } from '../../queries/notifications/settings';
 
@@ -58,7 +58,13 @@ export const markNoticesRead = defineCommand({
   },
 });
 
-/** `notifications.notice.read_all`: every unread notice of the caller in the request's companies. */
+/**
+ * `notifications.notice.read_all`: every unread notice of the caller in the request's companies that
+ * the panel showed (`seenNotices`): those it drew, by id, and those older than all of them where it
+ * said that more follow. One that came since was never read, so it stays unread, and nothing is
+ * refused for it. Its time alone would not tell: a notice is dated by the start of the work that
+ * wrote it, which can be before the newest one on the panel.
+ */
 export const markAllNoticesRead = defineCommand({
   name: 'notifications.notice.read_all',
   permission: 'profile.write',
@@ -67,8 +73,21 @@ export const markAllNoticesRead = defineCommand({
   input: MarkAllNoticesReadInput,
   output: NoticesReadDto,
   auditFields: ['read'],
-  async handler(ctx) {
+  async handler(ctx, { seenNotices }) {
     const n = schema.notifications;
+    const shown =
+      seenNotices === undefined
+        ? undefined
+        : or(
+            inArray(n.id, seenNotices.ids),
+            seenNotices.more
+              ? sql`(${n.createdAt}, ${n.id}) < (select x.created_at, x.id from notifications x
+                                                  where ${inArray(sql`x.id`, seenNotices.ids)}
+                                                    and x.user_id = ${ctx.principal.id}::uuid
+                                                  order by x.created_at, x.id
+                                                  limit 1)`
+              : undefined,
+          );
     const rows = await ctx.tx
       .update(n)
       .set({ readAt: ctx.now })
@@ -77,6 +96,7 @@ export const markAllNoticesRead = defineCommand({
           eq(n.userId, ctx.principal.id),
           inArray(n.entityId, [...ctx.entityIds]),
           isNull(n.readAt),
+          shown,
         ),
       )
       .returning({ id: n.id });

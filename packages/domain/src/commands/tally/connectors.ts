@@ -7,10 +7,12 @@ import {
   RotateTallyConnectorInput,
   TallyConnectorDto,
   TallyConnectorIdInput,
+  TallyKeysAsRead,
   UnmapTallyCompanyInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { sealConnectorKey } from '../../tally/connector-key';
@@ -188,7 +190,20 @@ export const unmapTallyCompany = defineCommand({
   },
 });
 
-/** `tally.connector.rotate`: a new key, sealed, valid beside the current one until that is retired. */
+/**
+ * Whoever makes, turns off or revokes a key of a connector takes turns with the others: the keys
+ * are written by definers alone, so no row can be locked before they are read.
+ */
+async function holdConnectorKeys(ctx: CommandContext, connectorId: string): Promise<void> {
+  const turn = `tally.connector.keys:${connectorId}`;
+  await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`);
+}
+
+/**
+ * `tally.connector.rotate`: a new key, sealed, valid beside the current one until that is retired.
+ * It takes the place of a new key made earlier, so one that a colleague made since the page was
+ * read (`seen`), and may be typing in at the office, is not thrown away unread.
+ */
 export const rotateTallyConnectorKey = defineCommand({
   name: 'tally.connector.rotate',
   permission: 'admin.integrations.write',
@@ -206,7 +221,12 @@ export const rotateTallyConnectorKey = defineCommand({
   async handler(ctx, input) {
     await assertTallyGroupScope(ctx);
     const sealed = await sealConnectorKey(cipherOf(ctx), input.connectorId, input.key);
+    await holdConnectorKeys(ctx, input.connectorId);
     const before = await readTallyConnector(ctx, input.connectorId);
+    if (input.seen !== undefined) {
+      // The connector's own heartbeats write its row, so nothing there says who made the key.
+      await assertAsRead(ctx, { seen: input.seen, now: before, dto: TallyKeysAsRead, by: {} });
+    }
     const keyHint = input.key.slice(-4);
     await ctx.tx.execute(sql`
       select app.tally_connector_rotate(${input.connectorId}::uuid,
@@ -238,6 +258,7 @@ export const retireTallyConnectorKey = defineCommand({
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
     await assertTallyGroupScope(ctx);
+    await holdConnectorKeys(ctx, input.connectorId);
     const before = await readTallyConnector(ctx, input.connectorId);
     await ctx.tx.execute(sql`select app.tally_connector_retire_key(${input.connectorId}::uuid)`);
     // The definer has locked the row, so the key it put in place is the one compared: a key made or
@@ -271,6 +292,7 @@ export const revokeTallyConnector = defineCommand({
   constraintReasons: CONSTRAINT_REASONS,
   async handler(ctx, input) {
     await assertTallyGroupScope(ctx);
+    await holdConnectorKeys(ctx, input.connectorId);
     await ctx.tx.execute(sql`select app.tally_connector_revoke(${input.connectorId}::uuid)`);
     const after = await readTallyConnector(ctx, input.connectorId);
     ctx.audit({

@@ -15,6 +15,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -757,7 +758,7 @@ describe('the site survey', () => {
       (m) => m<{ after: Record<string, unknown> }[]>`select after_json as after from audit_logs
         where aggregate_id = ${surveyId} and command = 'projects.survey.save' order by created_at`,
     );
-    expect(JSON.stringify(rows)).not.toMatch(/submersible|40|35/);
+    expect(withoutIds(rows)).not.toMatch(/submersible|40|35/);
   });
 
   it('names the missing fields, then submits once; a save after it is a change of state', async () => {

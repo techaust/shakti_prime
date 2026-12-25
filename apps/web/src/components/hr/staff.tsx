@@ -19,6 +19,8 @@ interface StaffProps {
 function personColumn(
   header: string,
   companies: StaffProps['companies'],
+  /** The words for a last day still to come; none in the list of who left, which has its column. */
+  leavesOn?: (date: string) => string,
 ): PlainTableColumn<StaffRowDto> {
   return {
     id: 'person',
@@ -33,6 +35,11 @@ function personColumn(
           </Link>
           {where === '' ? null : (
             <span className="text-text-muted text-body-dense block font-normal">{where}</span>
+          )}
+          {r.leftOn === null || leavesOn === undefined ? null : (
+            <span className="mt-1 block">
+              <StatusBadge tone="warning">{leavesOn(formatDate(r.leftOn))}</StatusBadge>
+            </span>
           )}
         </>
       );
@@ -50,7 +57,7 @@ export async function StaffHere({ rows, companies, today: now }: StaffProps) {
     <PlainTable
       caption={t('caption.here')}
       columns={[
-        personColumn(t('person'), companies),
+        personColumn(t('person'), companies, (date) => t('leavesOn', { date })),
         {
           id: 'manager',
           header: t('worksUnder'),
@@ -100,7 +107,7 @@ export async function StaffMissingList({ rows, companies }: StaffProps) {
     <PlainTable
       caption={t('caption.missing')}
       columns={[
-        personColumn(t('person'), companies),
+        personColumn(t('person'), companies, (date) => t('leavesOn', { date })),
         {
           id: 'what',
           header: t('what'),

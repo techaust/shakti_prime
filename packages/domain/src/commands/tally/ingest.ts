@@ -637,6 +637,8 @@ export const confirmTallySnapshot = defineCommand({
   input: TallySnapshotConfirmInput,
   output: TallySnapshotConfirmDto,
   auditFields: ['state', 'tombstoned'],
+  // A digest of what the page showed: twelve digits in it are no identity number.
+  unmaskedFields: ['shown.mark'],
   constraintReasons: { tally_snapshot_not_held: 'tally_snapshot_not_held' },
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);

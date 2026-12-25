@@ -28,6 +28,7 @@ import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
+import { markOf } from '../../command/as-read';
 import { checkPermission } from '../../command/run-command';
 import {
   classifyAttendanceDay,
@@ -38,6 +39,7 @@ import { attendanceShifts } from '../../hr/attendance-load';
 import { holidaysBetween } from '../../hr/calendar';
 import { datesBetween } from '../../hr/leave-days';
 import { needSecondApprover } from '../../hr/leave-second-approver';
+import { isOnStaff } from '../../hr/on-staff';
 import {
   NOT_EMPLOYED_FIGURES,
   salarySheetChanges,
@@ -343,7 +345,7 @@ export async function salarySheetMonth(
           (leaveAsked.get(p.employeeId) ?? []).every((id) => secondPerson.has(id)),
       })),
       payeesNotOnStaff: payeesNotOnStaff
-        .map((payee) => ({ ...payee, employeeId: recordOf(people, payee.name) }))
+        .map((payee) => ({ ...payee, employeeId: recordOf(people, payee.name, now) }))
         .sort((a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId)),
     },
   };
@@ -364,11 +366,11 @@ async function correctionsAskedBy(
   return new Set(rows.map((row) => row.id));
 }
 
-/** The one record still on the staff in this name with no sign-in linked, or null. */
-function recordOf(people: readonly MonthPersonRow[], name: string): string | null {
+/** The one record on the staff now in this name with no sign-in linked, or null. */
+function recordOf(people: readonly MonthPersonRow[], name: string, now: Date): string | null {
   const plain = (words: string) => words.trim().replace(/\s+/g, ' ').toLowerCase();
   const found = people.filter(
-    (p) => p.user_id === null && p.left_on === null && plain(p.name) === plain(name),
+    (p) => p.user_id === null && isOnStaff(p.left_on, now) && plain(p.name) === plain(name),
   );
   return found.length === 1 ? (found[0]?.id ?? null) : null;
 }
@@ -601,6 +603,7 @@ export async function checkSalarySheetMonth(
     peopleCount: month.lines.length,
     changedCount: changed.size,
     totals: { incentives: totals.incentiveAmount, claims: totals.reimbursedAmount },
+    figures: markOf(month.lines),
     warnings: month.warnings,
     lines: page.map((x) => ({
       ...x,

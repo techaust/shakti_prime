@@ -100,8 +100,8 @@ function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
   return sql`
     with found as (
       select e.id, e.entity_id, e.name, lower(e.name) as sort_name, e.office, e.manager_id,
-             e.user_id, e.shift_id, e.joined_on, e.left_on, e.active,
-             ${settles ? sql`case when e.active then ${lackingArray} end` : sql`null::text[]`}
+             e.user_id, e.shift_id, e.joined_on, e.left_on, app.on_staff(e.left_on) as active,
+             ${settles ? sql`case when app.on_staff(e.left_on) then ${lackingArray} end` : sql`null::text[]`}
                as missing
         from employees e
        where ${search}
@@ -227,7 +227,7 @@ export async function readPersonFigures(
   const grants = ctx.principal.permissions;
   const [person] = (await ctx.tx.execute(sql`
     select e.entity_id as "entityId", e.user_id as "userId",
-           case when e.active then to_jsonb(${lackingArray}) end as missing
+           case when app.on_staff(e.left_on) then to_jsonb(${lackingArray}) end as missing
       from employees e
      where e.id = ${input.employeeId}::uuid`)) as unknown as {
     entityId: number;

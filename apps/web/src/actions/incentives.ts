@@ -11,6 +11,7 @@ import {
   PublishIncentiveRuleInput,
   ReadIncentiveMonthSummaryInput,
   ReadIncentiveStatementInput,
+  ResumeIncentiveRuleInput,
   type IncentiveAccrualMovedDto,
   type IncentiveMonthConfirmedDto,
   type IncentiveMonthPageDto,
@@ -19,6 +20,7 @@ import {
   type IncentivePayeePageDto,
   type IncentiveRuleDto,
   type IncentiveRuleListDto,
+  type IncentiveRulesResumedDto,
   type IncentiveStatementDto,
   type OwnIncentiveLinesDto,
 } from '@shakti/contracts';
@@ -36,6 +38,7 @@ import {
   readIncentiveMonthSummary as monthSummaryQuery,
   readIncentiveStatement as readStatementQuery,
   readOwnIncentiveLines as ownLinesQuery,
+  resumeIncentiveRule as resumeCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
@@ -168,6 +171,20 @@ export async function archiveIncentiveRule(
     'archiveIncentiveRule',
     ArchiveIncentiveRuleInput,
     archiveCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+/** Takes back the stop of a rule: what stood before it is published again, all of it or none. */
+export async function resumeIncentiveRule(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<IncentiveRulesResumedDto>> {
+  return companyCommand(
+    'resumeIncentiveRule',
+    ResumeIncentiveRuleInput,
+    resumeCommand,
     rawInput,
     idempotencyKey,
   );

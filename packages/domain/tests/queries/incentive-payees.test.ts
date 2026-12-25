@@ -285,7 +285,11 @@ describe('readIncentiveMonthSummary', () => {
   it('releases on confirming exactly what it said it would', async () => {
     const before = await summary(hr);
     await asPrincipal(hr, (context) =>
-      runCommand(confirmIncentiveMonth, { context, audit, outbox }, { entityId: E, month: MONTH }),
+      runCommand(
+        confirmIncentiveMonth,
+        { context, audit, outbox },
+        { entityId: E, month: MONTH, seen: before.onConfirm },
+      ),
     );
     const after = await summary(hr);
     expect(after.confirmed).toBe(true);

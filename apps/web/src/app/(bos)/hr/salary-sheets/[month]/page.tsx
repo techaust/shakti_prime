@@ -90,6 +90,7 @@ export default async function SalarySheetMonthPage({
         entityId={entityId}
         month={month}
         seenVersion={current?.version ?? 0}
+        figures={now.figures}
         takes={{
           people: now.peopleCount,
           ...now.totals,

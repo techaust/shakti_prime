@@ -382,12 +382,13 @@ export const NAV_ITEMS: readonly NavItem[] = [
     icon: PapersIcon,
     requires: [{ key: 'projects.gate.approve', scope: 'entity' }],
   },
-  // J11: the PM Surya Ghar installations' maintenance contracts by state, renewed when due.
+  // J11: the PM Surya Ghar installations' maintenance contracts, a view of Projects now: the search
+  // finds it by its own words, and its address leads there.
   {
     id: 'projects-cmc',
     href: '/projects/cmc',
     label: 'projectsCmc',
-    icon: PapersIcon,
+    icon: ProjectsIcon,
     requires: [{ key: 'projects.read', scope: 'entity' }],
   },
   {
@@ -620,7 +621,23 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/settings/pipelines',
     label: 'settingsPipelines',
     icon: SettingsIcon,
-    // crm.pipeline.update, crm.stage.*, crm.disposition.set and crm.score_rule.set
+    // crm.pipeline.save
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-call-results',
+    href: '/settings/call-results',
+    label: 'settingsCallResults',
+    icon: SettingsIcon,
+    // crm.disposition.set and crm.score_rule.set
+    requires: [{ key: 'crm.config.write', scope: 'all' }],
+  },
+  {
+    id: 'settings-referrals',
+    href: '/settings/referrals',
+    label: 'settingsReferrals',
+    icon: SettingsIcon,
+    // crm.referral_partner.create, crm.referral_partner.set and crm.commission_rule.set
     requires: [{ key: 'crm.config.write', scope: 'all' }],
   },
   {

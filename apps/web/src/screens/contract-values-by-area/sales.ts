@@ -1,5 +1,6 @@
 import type {
   CommissionAccrualState,
+  DealerStandingView,
   QuoteAcceptedVia,
   QuoteSendChannel,
   QuoteState,
@@ -43,6 +44,13 @@ export const SALES_ORDER_STATES = [
   'closed',
   'cancelled',
 ] as const satisfies readonly SalesOrderState[];
+
+/** The views of Dealer credit (`DEALER_STANDING_VIEWS`). */
+export const DEALER_STANDING_VIEWS = [
+  'attention',
+  'by_hand',
+  'all',
+] as const satisfies readonly DealerStandingView[];
 
 /** Whose a target is, what it counts and how long its period is (design §9, TEL-06). */
 export const TARGET_SCOPES = ['caller', 'team'] as const satisfies readonly TargetScope[];

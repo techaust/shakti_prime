@@ -7,6 +7,7 @@ import {
   type SalarySheetDownloadDto,
   type SalarySheetFileDto,
   type SalarySheetLineDto,
+  SALARY_SHEET_PAGE_SIZE,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -15,11 +16,14 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
+import { createEmployee } from '../../src/commands/hr/employees';
 import {
   downloadSalarySheet,
   issueSalarySheet,
@@ -39,6 +43,7 @@ import {
   readSalarySheetContent,
   readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
+import { readBefore, toldOf } from '../as-read-press';
 
 beforeEach(({ onTestFailed }) => {
   onTestFailed(() => {
@@ -307,7 +312,17 @@ async function reimbursed(
   return { run, claims: ids };
 }
 
-const issue = (
+/** What the page of a month's check showed, as the press sends it back. */
+const shown = (who: Principal, m: number, entityId = E): Promise<{ figures: string }> =>
+  asPrincipal(who, async (ctx) => {
+    const { figures } = await checkSalarySheetMonth(ctx, { entityId, month: month(m) });
+    return { figures };
+  });
+
+/** For a press refused before its month is read. */
+const UNREAD = { figures: 'x'.repeat(43) };
+
+const issue = async (
   who: Principal,
   m: number,
   seenVersion: number,
@@ -318,6 +333,7 @@ const issue = (
     entityId,
     month: month(m),
     seenVersion,
+    seen: await shown(who, m, entityId),
     ...(reason === undefined ? {} : { reason }),
   });
 
@@ -360,36 +376,57 @@ describe('hr.salary_sheet.issue: who may make a sheet', () => {
       principalFor('general_manager', [E]),
     ]) {
       expect(
-        await failure(p, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 0 }),
+        await failure(p, issueSalarySheet, {
+          entityId: E,
+          month: month(1),
+          seenVersion: 0,
+          seen: UNREAD,
+        }),
       ).toMatchObject({ code: 'forbidden', stage: 'guard' });
     }
   });
 
   it('is refused for a company outside the request', async () => {
     expect(
-      await failure(otherHr, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 0 }),
+      await failure(otherHr, issueSalarySheet, {
+        entityId: E,
+        month: month(1),
+        seenVersion: 0,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'forbidden' });
   });
 
   it('refuses a month not over in India, and a later version without its reason', async () => {
     const running = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 7);
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: running, seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: running,
+        seenVersion: 0,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_month_open' });
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(1), seenVersion: 1 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(1),
+        seenVersion: 1,
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_reason_needed' });
   });
 
   it("waits for the last day's HR2 windows: refused on the 1st of the next month, open on the 2nd", async () => {
     const onThe1st = new Date(`${dayOf(2, 1)}T23:00:00+05:30`);
     const onThe2nd = new Date(`${dayOf(2, 2)}T00:00:00+05:30`);
+    const seen = await shown(hr, 1);
     const issueAt = (now: Date) =>
       asPrincipal(hr, (context) =>
         runCommand(
           issueSalarySheet,
           { context, audit, outbox, now },
-          { entityId: E, month: month(1), seenVersion: 0 },
+          { entityId: E, month: month(1), seenVersion: 0, seen },
         ),
       ).then(
         () => undefined,
@@ -484,7 +521,7 @@ describe('each employee once (PRD HR-04)', () => {
     expect(Object.keys(rows[0]?.after_json ?? {}).sort()).toEqual(
       ['claimCount', 'monthEnd', 'peopleCount', 'runCount', 'sheetReason', 'version'].sort(),
     );
-    const text = JSON.stringify(rows);
+    const text = withoutIds(rows);
     expect(text).not.toContain('400');
     expect(text).not.toContain('hr4 paid after leaving');
     expect(text).not.toContain('9811112222');
@@ -745,7 +782,12 @@ describe('a payee not on the staff list', () => {
     });
     await incentive(user.id, '90.00', midMonth(M));
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(M), seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(M),
+        seenVersion: 0,
+        seen: await shown(hr, M),
+      }),
     ).toMatchObject({ code: 'validation_failed', reason: 'salary_sheet_payee_not_on_staff' });
     const check = await asPrincipal(accounts, (ctx) =>
       checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }),
@@ -902,7 +944,12 @@ describe('each claim once', () => {
 
   it('refuses a version made from a stale view of the month', async () => {
     expect(
-      await failure(hr, issueSalarySheet, { entityId: E, month: month(10), seenVersion: 0 }),
+      await failure(hr, issueSalarySheet, {
+        entityId: E,
+        month: month(10),
+        seenVersion: 0,
+        seen: await shown(hr, 10),
+      }),
     ).toMatchObject({ code: 'conflict', reason: 'salary_sheet_changed' });
   });
 });
@@ -1062,7 +1109,7 @@ describe("the days equal HR2's", () => {
       return { checked, versions, contents };
     });
     expect(answers.contents.length).toBeGreaterThan(0);
-    const text = JSON.stringify(answers);
+    const text = withoutIds(answers);
     for (const secret of [
       '9811112222',
       '28.0229',
@@ -1316,6 +1363,72 @@ describe('hr.salary_sheet.file.record and hr.salary_sheet.download', () => {
         version: 1,
       });
     }
+  });
+});
+
+describe('a month changed since its check was read (AGENTS.md §5)', () => {
+  const M = 12;
+
+  it('is not made into a sheet: the check is read again first', async () => {
+    await staff('hr4 read before', dayOf(1, 1));
+    const of = { entityId: E, month: month(M) };
+    const check = async (ctx: Parameters<typeof checkSalarySheetMonth>[0]) => ({
+      figures: (await checkSalarySheetMonth(ctx, of)).figures,
+    });
+    const press = (seen: { figures: string }) =>
+      executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+        ...of,
+        seenVersion: 0,
+        seen,
+      });
+    // Read while a colleague puts somebody on the staff who joined in the month.
+    const seen = await readBefore(accounts, check, {
+      by: hr,
+      command: createEmployee,
+      input: { entityId: E, name: 'hr4 added since', joinedOn: dayOf(M, 16) },
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({ changed: ['figures'], by: null, at: null });
+    const made = () =>
+      asMigrator(
+        (m) => m`select id from salary_sheets
+                  where entity_id = ${E} and month_end = ${dayOf(M, daysIn(M))}`,
+      );
+    expect(await made()).toEqual([]);
+    const now = await asPrincipal(accounts, check);
+    expect(now).toEqual(told.now);
+    const sheet = await press(now);
+    expect(sheet.lines.map((l) => l.name)).toContain('hr4 added since');
+    expect(await made()).toHaveLength(1);
+    // The trail keeps nothing of what the page showed.
+    const trail = await asMigrator(
+      (m) => m<{ input_json: object }[]>`
+        select input_json from audit_logs
+         where command = 'hr.salary_sheet.issue' and outcome = 'ok'
+           and aggregate_id = ${sheet.sheet.id}`,
+    );
+    expect(trail.map((row) => row.input_json)).toEqual([{ ...of, seenVersion: 0 }]);
+  });
+
+  it('is made for more people than one page of the check shows', async () => {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into employees (id, entity_id, name, phone, office, joined_on, active, created_by)
+               select app.uuid_v7(), ${E}, 'hr4 many ' || n, '+919811112222', 'Bikaner',
+                      ${dayOf(M, 1)}, true, ${hr.id}
+                 from generate_series(1, ${SALARY_SHEET_PAGE_SIZE}) n`,
+    );
+    const of = { entityId: E, month: month(M) };
+    const page = await asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, of));
+    expect(page.lines).toHaveLength(SALARY_SHEET_PAGE_SIZE);
+    const sheet = await executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+      ...of,
+      seenVersion: 1,
+      reason: 'More people joined',
+      seen: { figures: page.figures },
+    });
+    expect(sheet.lines.length).toBeGreaterThan(SALARY_SHEET_PAGE_SIZE);
   });
 });
 

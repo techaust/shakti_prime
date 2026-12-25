@@ -389,7 +389,14 @@ const WAITS: LeaveToDecideDto = {
 describe('Leave to decide', () => {
   const queue = async (...toDecide: LeaveToDecideDto[]) => {
     actions.hr.getLeaveScreen.mockReturnValue(
-      ok<LeaveScreenDto>({ own: [], leaveTypes: [], balances: [], requests: [], toDecide }),
+      ok<LeaveScreenDto>({
+        own: [],
+        left: false,
+        leaveTypes: [],
+        balances: [],
+        requests: [],
+        toDecide,
+      }),
     );
     return pageMarkup(await LeaveQueuePage(asked()));
   };
@@ -502,6 +509,7 @@ describe('one person’s leave', () => {
     actions.hr.getLeaveScreen.mockReturnValue(
       ok<LeaveScreenDto>({
         own: [],
+        left: false,
         leaveTypes: [],
         balances: [],
         requests: [],

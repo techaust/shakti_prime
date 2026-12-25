@@ -33,6 +33,7 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
+import { asRead, holidayReadAt } from '../fixtures/as-read';
 
 // HR1's reads (docs/03-roadmap-appendix/phase5.md §5): the directory, a person's page, the leave
 // screen and HR's settings, each read under the caller's own row security. The people, shifts and
@@ -42,7 +43,7 @@ import {
 
 const E = 3;
 const OTHER = 4;
-const TAG = testTag(6);
+const TAG = testTag(12);
 const NOW = new Date();
 
 let hr: Principal;
@@ -127,8 +128,8 @@ beforeAll(async () => {
   });
   bEmployee = await employee('Bina', { userId: callerB.id });
   helper = await employee('Chetan', { managerId: leadEmployee.id });
-  left = await employee('Dev', { managerId: leadEmployee.id });
-  await run(hr, deactivateEmployee, { id: left.id, leftOn: '2031-06-30' });
+  left = await employee('Dev', { managerId: leadEmployee.id, joinedOn: '2024-01-01' });
+  await run(hr, deactivateEmployee, { id: left.id, leftOn: '2025-06-30' });
 
   await run(hr, adjustLeave, {
     employeeId: aEmployee.id,
@@ -158,7 +159,13 @@ beforeAll(async () => {
     fromDate: '2032-06-15',
     toDate: '2032-06-15',
   });
-  await run(hr, setHoliday, { entityId: E, date: '2033-01-26', name: `Reads holiday ${TAG}` });
+  await run(hr, setHoliday, {
+    entityId: E,
+    date: '2033-01-26',
+    name: `Reads holiday ${TAG}`,
+    // An earlier run's stands where the database is not new.
+    expectedUpdatedAt: await holidayReadAt(E, '2033-01-26'),
+  });
 });
 
 afterAll(closeDb);
@@ -234,6 +241,8 @@ describe('getEmployee', () => {
     ]);
     const leadSheet = await asPrincipal(lead, (ctx) => getEmployee(ctx, { id: leadEmployee.id }));
     expect(leadSheet.shift?.name).toBe(`Reads day ${TAG}`);
+    // When the shift was last changed is for the form that changes it, not for a person's page.
+    expect(leadSheet.shift).not.toHaveProperty('updatedAt');
   });
 
   it('offers a request the leave types in use, not an archived one the person still holds days of', async () => {
@@ -251,7 +260,7 @@ describe('getEmployee', () => {
       days: 2,
       reason: 'Test grant',
     });
-    await run(hr, setLeaveType, { ...archived, archived: true });
+    await run(hr, setLeaveType, { ...asRead(archived), archived: true });
     const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: helper.id }));
     expect(sheet.employee.userId).toBeNull();
     expect(sheet.balances.find((b) => b.leaveTypeId === archived.id)).toMatchObject({
@@ -337,15 +346,7 @@ describe('getLeaveScreen', () => {
 
 describe('the settings lists and the form’s choices', () => {
   it('lists shifts and leave types in use; archived ones only when asked', async () => {
-    await run(hr, setLeaveType, {
-      id: unused.id,
-      entityId: E,
-      name: unused.name,
-      daysPerYear: 6,
-      carriesForward: false,
-      paid: false,
-      archived: true,
-    });
+    await run(hr, setLeaveType, { ...asRead(unused), archived: true });
     const types = await asPrincipal(callerA, (ctx) => listLeaveTypes(ctx, {}));
     expect(types.leaveTypes.map((t) => t.id)).toContain(casual.id);
     expect(types.leaveTypes.map((t) => t.id)).not.toContain(unused.id);

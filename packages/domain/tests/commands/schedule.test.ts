@@ -27,6 +27,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { runCommand } from '../../src/command/run-command';
 import { draftProject } from '../../src/commands/projects/create-project';
 import {
@@ -66,6 +67,9 @@ import {
 } from '../../src/queries/projects/schedule-board';
 import { decodeCursor, encodeCursor } from '../../src/sync/cursor';
 import { syncPull, type SyncPullOutcome } from '../../src/sync/pull';
+import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
 
 // J5 scheduling board (docs/03-roadmap-appendix/phase4.md §7.2, §13): the visit, crew and time
 // away commands on real Postgres. Conflicts are named by findScheduleConflicts() before every save
@@ -230,13 +234,13 @@ async function makeProject(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-4))}`}, '2097-98', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-8))}`}, '2097-98', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-4))}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-8))}`}, '2097-98', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${priceList}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -747,6 +751,235 @@ describe('projects.slot.confirm, .move and .cancel', () => {
   });
 });
 
+describe('what the board showed of a visit (AGENTS.md §5)', () => {
+  it('a visit moved to another day and engineer meanwhile is not booked unread', async () => {
+    const other = await person('project_manager');
+    const [engineer, second] = [await person('field_engineer'), await person('field_engineer')];
+    const project = await makeProject();
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(project, { engineerId: engineer.id }, '10:00', '12:00'),
+    );
+    const moved = { startsAt: at('16:00', '2097-03-12'), endsAt: at('18:00', '2097-03-12') };
+    const moveTo = (engineerId: string, times: typeof moved) => ({
+      entityId: E,
+      slotId: slot.id,
+      engineerId,
+      crewId: null,
+      ...times,
+      overrideReason: null,
+    });
+    const seen = await readBefore(
+      manager,
+      async (ctx) => {
+        const board = await scheduleBoard(ctx, {
+          entityId: E,
+          firstDay: '2097-03-10',
+          days: 1,
+        });
+        const shown = board.slots.find((v) => v.id === slot.id);
+        if (!shown) throw new Error('the visit is not on the board');
+        const { startsAt, endsAt, engineerId, crewId } = shown;
+        return { startsAt, endsAt, engineerId, crewId };
+      },
+      { by: other, command: moveSlot, input: moveTo(second.id, moved) },
+    );
+    expect(seen).toMatchObject({ startsAt: at('10:00'), engineerId: engineer.id });
+    const press = (shown: unknown) =>
+      executeCommand(manager, {}, confirmSlot, {
+        entityId: E,
+        slotId: slot.id,
+        overrideReason: null,
+        seen: shown as typeof seen,
+      });
+    const stands = () =>
+      asMigrator(async (m) => {
+        const [row] = await m`
+          select s.state, s.confirmed_by,
+                 (select count(*)::int from outbox_events o
+                   where o.aggregate_id = s.id::text and o.type = 'projects.visit.booked') as told
+            from schedule_slots s where s.id = ${slot.id}`;
+        return row;
+      });
+
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({
+      changed: ['startsAt', 'endsAt', 'engineerId'],
+      by: { kind: 'person', name: 'schedule suite project_manager' },
+      now: { ...moved, engineerId: second.id, crewId: null },
+    });
+    expect(await stands()).toEqual({ state: 'proposed', confirmed_by: null, told: 0 });
+    // Moved once more as it is pressed: the press waits, and is told again.
+    const earlier = { ...moved, startsAt: at('15:00', '2097-03-12') };
+    const moving = await heldCommand(other, moveSlot, moveTo(second.id, earlier));
+    expect(await meets(moving, () => press(told.now))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    expect(await press({ ...told.now, ...earlier })).toMatchObject({
+      state: 'confirmed',
+      engineerId: second.id,
+    });
+    expect(await stands()).toEqual({ state: 'confirmed', confirmed_by: manager.id, told: 1 });
+  });
+});
+
+describe('a visit and a crew that a colleague changed meanwhile (AGENTS.md §5)', () => {
+  /** A visit booked for 10 March, and what the board of that day shows of it. */
+  async function booked() {
+    const [engineer, second] = [await person('field_engineer'), await person('field_engineer')];
+    const slot = await run<ScheduleSlotDto>(
+      manager,
+      proposeSlot,
+      visit(await makeProject(), { engineerId: engineer.id }, '10:00', '12:00'),
+    );
+    const ref = { entityId: E, slotId: slot.id };
+    const plan = (engineerId: string, from: string, to: string) => ({
+      ...ref,
+      engineerId,
+      startsAt: at(from),
+      endsAt: at(to),
+    });
+    return {
+      engineer,
+      second,
+      ref,
+      plan,
+      page: async (ctx: Parameters<typeof scheduleBoard>[0]) => {
+        const board = await scheduleBoard(ctx, { entityId: E, firstDay: '2097-03-10', days: 1 });
+        const shown = board.slots.find((v) => v.id === slot.id);
+        if (!shown) throw new Error('the visit is not on the board');
+        const { startsAt, endsAt, engineerId, crewId, state } = shown;
+        return { startsAt, endsAt, engineerId, crewId, state };
+      },
+      record: () =>
+        asMigrator(
+          (m) => m`select s.*, (select count(*)::int from outbox_events o
+                                 where o.aggregate_id = s.id::text) as told
+                     from schedule_slots s where s.id = ${slot.id}`,
+        ),
+    };
+  }
+
+  it('an older plan does not undo where a colleague moved the visit', async () => {
+    const other = await person('project_manager');
+    const { engineer, second, plan, page, record } = await booked();
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page,
+      first: { by: other, command: moveSlot, input: plan(second.id, '14:00', '16:00') },
+      second: { by: other, command: moveSlot, input: plan(second.id, '15:00', '17:00') },
+      press: (seen) =>
+        executeCommand(manager, {}, moveSlot, { ...plan(engineer.id, '11:00', '13:00'), seen }),
+      record,
+    });
+    expect(told).toMatchObject({
+      changed: ['startsAt', 'endsAt', 'engineerId'],
+      by: { kind: 'person', name: 'schedule suite project_manager' },
+      now: { startsAt: at('14:00'), engineerId: second.id, state: 'proposed' },
+    });
+    expect(answer).toMatchObject({ startsAt: at('11:00'), engineerId: engineer.id });
+  });
+
+  it('a visit read as proposed is not cancelled unread once a colleague booked it', async () => {
+    const other = await person('project_manager');
+    const { engineer, ref, plan, page, record } = await booked();
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page,
+      first: { by: other, command: confirmSlot, input: ref },
+      second: { by: other, command: moveSlot, input: plan(engineer.id, '15:00', '17:00') },
+      press: (seen) =>
+        executeCommand(manager, {}, cancelSlot, { ...ref, reason: 'schedule suite', seen }),
+      record,
+    });
+    expect(told).toMatchObject({ changed: ['state'], now: { state: 'confirmed' } });
+    expect(answer).toMatchObject({ state: 'cancelled', startsAt: at('15:00') });
+  });
+
+  it('a crew form saves over nobody a colleague put in the crew', async () => {
+    const other = await person('project_manager');
+    const [lead, helper, third] = [
+      await person('field_engineer'),
+      await person('field_engineer'),
+      await person('field_engineer'),
+    ];
+    const crew = { entityId: E, name: 'schedule suite read crew', leadId: lead.id };
+    const { id: crewId } = await run<CrewDto>(manager, saveCrew, {
+      ...crew,
+      memberIds: [lead.id, helper.id],
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: manager,
+      page: async (ctx) => {
+        const shown = (await listCrews(ctx, { entityId: E })).crews.find((c) => c.id === crewId);
+        if (!shown) throw new Error('the crew is not listed');
+        const { name, leadId, memberIds } = shown;
+        return { name, leadId, memberIds, archived: false };
+      },
+      first: {
+        by: other,
+        command: saveCrew,
+        input: { ...crew, crewId, memberIds: [lead.id, helper.id, third.id] },
+      },
+      second: {
+        by: other,
+        command: saveCrew,
+        input: { ...crew, crewId, leadId: third.id, memberIds: [lead.id, helper.id, third.id] },
+      },
+      press: (seen) =>
+        executeCommand(manager, {}, saveCrew, {
+          ...crew,
+          crewId,
+          name: 'schedule suite renamed crew',
+          memberIds: [lead.id, helper.id],
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) => m`select c.*, (select array_agg(x.person_id order by x.person_id)
+                                  from crew_members x where x.crew_id = c.id) as members
+                     from crews c where c.id = ${crewId}`,
+        ),
+    });
+    expect(told).toMatchObject({
+      changed: ['memberIds'],
+      by: { kind: 'person', name: 'schedule suite project_manager' },
+      now: { memberIds: [lead.id, helper.id, third.id].sort() },
+    });
+    expect(answer).toMatchObject({ name: 'schedule suite renamed crew' });
+    // One that a colleague archived does not come back by a form that shows it on the board.
+    const of = { ...crew, crewId, name: answer.name, memberIds: answer.memberIds };
+    const board = {
+      name: answer.name,
+      leadId: lead.id,
+      memberIds: answer.memberIds,
+      archived: false,
+    };
+    await run(other, saveCrew, { ...of, archived: true });
+    expect(
+      await toldOf(executeCommand(manager, {}, saveCrew, { ...of, seen: board })),
+    ).toMatchObject({ changed: ['archived'], now: { archived: true } });
+    await run(other, saveCrew, of);
+    // The order of the people says nothing, and a crew that is new was never read.
+    const now = { name: answer.name, leadId: lead.id, archived: false };
+    await executeCommand(manager, {}, saveCrew, {
+      ...crew,
+      crewId,
+      memberIds: [lead.id],
+      seen: { ...now, memberIds: [...answer.memberIds].reverse() },
+    });
+    await expect(
+      executeCommand(manager, {}, saveCrew, {
+        ...crew,
+        memberIds: [lead.id],
+        seen: { ...now, memberIds: [lead.id] },
+      }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+  });
+});
+
 describe('the refusals of confirm, move, cancel and remove', () => {
   it('confirm, move and cancel are refused to an engineer and in another company', async () => {
     const engineer = await person('field_engineer');
@@ -847,7 +1080,7 @@ describe('projects.crew.save', () => {
     const helper = await person('field_engineer');
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });
@@ -891,7 +1124,7 @@ describe('projects.crew.save', () => {
     const outsider = await person('field_engineer', [OTHER]);
     const input = {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     };
@@ -973,7 +1206,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
         await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
           values (${employee}, ${entityId}, ${who.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
         await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
-          values (${type}, ${entityId}, ${`schedule suite ${inLetters(type.slice(-4))}`}, 12, false, true, ${manager.id})`;
+          values (${type}, ${entityId}, ${`schedule suite ${inLetters(type.slice(-8))}`}, 12, false, true, ${manager.id})`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
                    days, state, requested_by, decided_by, decided_at)
           values (${leave}, ${entityId}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
@@ -1795,7 +2028,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       ];
       const crew = {
         entityId: E,
-        name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+        name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
         leadId: lead.id,
         memberIds: [lead.id],
       };
@@ -2190,7 +2423,7 @@ describe('the board, the queue and the slot finder', () => {
     }
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(engineer.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(engineer.id.slice(-8))}`,
       leadId: engineer.id,
       memberIds: [engineer.id],
     });
@@ -2271,7 +2504,7 @@ describe('review fixes', () => {
     const project = await makeProject();
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });

@@ -8,7 +8,7 @@ import {
   CustomerLanguageSchema,
   SiteTypeSchema,
 } from '../../crm/enums';
-import { PhoneInputSchema } from '../../crm/phone';
+import { E164Schema, PhoneInputSchema } from '../../crm/phone';
 import { EntityIdSchema, IdSchema } from '../../ids';
 
 /**
@@ -27,6 +27,15 @@ const Gstin = z
   .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/);
 const Place = z.string().trim().min(1).max(120);
 
+/** The customer as the form of `crm.account.update` was opened on it. */
+export const AccountAsRead = z.object({
+  name: z.string(),
+  type: AccountTypeSchema,
+  gstin: z.string().nullable(),
+  billingStateCode: z.string().nullable(),
+});
+export type AccountAsRead = z.infer<typeof AccountAsRead>;
+
 /** `crm.account.update`: the customer's name, type, GSTIN and billing state; left out stays. */
 export const UpdateAccountInput = z
   .object({
@@ -35,12 +44,24 @@ export const UpdateAccountInput = z
     type: AccountTypeSchema.optional(),
     gstin: Gstin.nullable().optional(),
     billingStateCode: StateCode.nullable().optional(),
+    seen: AccountAsRead.strict().optional(),
   })
   .strict();
 export type UpdateAccountInput = z.infer<typeof UpdateAccountInput>;
 
 /** The most numbers one change adds. */
 export const CONTACT_PHONES_ADDED_MAX = 3;
+
+/** A person of the customer as their form was opened on them. Their numbers have no order. */
+export const ContactAsRead = z.object({
+  name: z.string(),
+  email: z.email().nullable(),
+  preferredLanguage: CustomerLanguageSchema,
+  phones: z
+    .array(z.object({ id: IdSchema, e164: E164Schema, isPrimary: z.boolean() }))
+    .transform((phones) => [...phones].sort((a, b) => a.id.localeCompare(b.id))),
+});
+export type ContactAsRead = z.input<typeof ContactAsRead>;
 
 /**
  * `crm.contact.update`: a contact of the customer, with its name, email and language of calls;
@@ -61,6 +82,7 @@ export const UpdateContactInput = z
     /** The number that becomes the main one: an id of a number the contact keeps. */
     primaryPhoneId: IdSchema.optional(),
     removePhoneIds: z.array(IdSchema).max(10).optional(),
+    seen: ContactAsRead.strict().optional(),
   })
   .strict();
 export type UpdateContactInput = z.infer<typeof UpdateContactInput>;
@@ -88,6 +110,19 @@ export type SiteEditField = z.infer<typeof SiteEditFieldSchema>;
  */
 export const SiteEditedAtSchema = z.partialRecord(SiteEditFieldSchema, z.iso.datetime());
 
+/** A site as its form was opened on it. */
+export const SiteAsRead = z.object({
+  type: SiteTypeSchema,
+  address: z.string().nullable(),
+  village: z.string().nullable(),
+  tehsil: z.string().nullable(),
+  district: z.string().nullable(),
+  pin: z.string().nullable(),
+  stateCode: z.string().nullable(),
+  location: z.object({ lat: z.number(), lng: z.number() }).nullable(),
+});
+export type SiteAsRead = z.infer<typeof SiteAsRead>;
+
 /** `crm.site.upsert`: a new site of the customer (no `siteId`), or a change to one. */
 export const UpsertSiteInput = z
   .object({
@@ -111,8 +146,14 @@ export const UpsertSiteInput = z
       .nullable()
       .optional(),
     editedAt: SiteEditedAtSchema.optional(),
+    /** Of a change made on the website; the field app sends `editedAt` in its place. */
+    seen: SiteAsRead.strict().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.siteId !== undefined || v.seen === undefined, {
+    error: 'a new site was never read',
+    path: ['seen'],
+  });
 export type UpsertSiteInput = z.infer<typeof UpsertSiteInput>;
 
 /** What a customer edit answers: the customer, and the contact or site it changed. */

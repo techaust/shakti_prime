@@ -119,6 +119,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
 };
 
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
+};
+
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
   // RP1a: the stock valuation's download names `finance.cost.read`.
   'reports.report.export': {
@@ -184,8 +196,10 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -193,8 +207,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     phone: '9800000000',
     code: 'AGENT124',
   },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.referral_partner.set': {
+    accountId: newId(),
+    opened: null,
+    code: 'AGENT123',
+    isActive: true,
+  },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
@@ -409,7 +428,19 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'privacy.request.answer': { entityId: 1, requestId: newId(), answer: 'Refused answer' },
   'privacy.request.refuse': { entityId: 1, requestId: newId(), refusedReason: 'Refused' },
   'privacy.request.export': { entityId: 1, requestId: newId() },
-  'privacy.request.erase': { entityId: 1, requestId: newId(), confirm: true },
+  'privacy.request.erase': {
+    entityId: 1,
+    requestId: newId(),
+    confirm: true,
+    seen: { version: 'a'.repeat(32), choices: [] },
+  },
+  'privacy.request.item.choose': {
+    entityId: 1,
+    requestId: newId(),
+    kind: 'note',
+    recordIds: [newId()],
+    choice: 'keep',
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -443,6 +474,9 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  ...PIPELINE_SAVE_INPUTS,
+  // vs-buying: an import is thrown away by a person, as one is started by a person.
+  'imports.job.discard': { entityId: 1, jobId: newId() },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -531,6 +565,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
   'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
+  'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
+  'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -847,9 +884,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -877,6 +914,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.po.close': { purchaseOrderId: newId(), reason: 'The rest is not needed' },
   'procurement.grn.post': {
     purchaseOrderId: newId(),
+    seen: { received: [] },
     lines: [{ poLineId: newId(), qty: '1', serialNos: ['SN-0001'] }],
   },
   'procurement.grn.reverse': { receiptId: newId(), reason: 'Posted against the wrong order' },
@@ -910,6 +948,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     },
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.leaving.cancel': { id: newId() },
+  'hr.employee.reinstate': { id: newId(), backFrom: '2026-01-02', reason: 'Refused return' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
@@ -919,7 +959,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     graceMinutes: 10,
     weeklyOffDays: [7],
   },
-  'hr.holiday.set': { entityId: 1, date: '2031-01-26', name: 'Republic Day' },
+  'hr.holiday.set': {
+    entityId: 1,
+    date: '2031-01-26',
+    name: 'Republic Day',
+    expectedUpdatedAt: null,
+  },
   'hr.leave_type.set': {
     entityId: 1,
     name: 'Casual',
@@ -992,10 +1037,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.project.resume': { entityId: 1, projectId: newId() },
   'projects.project.complete': { entityId: 1, projectId: newId() },
   'projects.project.cancel': { entityId: 1, projectId: newId(), reason: 'withdrawn' },
-  'projects.project.assign': { entityId: 1, projectId: newId(), ownerId: null, assigneeIds: [] },
+  'projects.project.assign': {
+    entityId: 1,
+    projectId: newId(),
+    ownerId: null,
+    assigneeIds: [],
+    shown: { ownerId: null, assigneeIds: [] },
+  },
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -1011,6 +1063,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {
@@ -1053,17 +1106,34 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     releaseOn: 'order_paid',
     effectiveFrom: '2099-01',
     slabs: [{ fromPct: '100', perUnit: '1.00' }],
+    expectedVersion: null,
   },
   'hr.incentive.rule.archive': {
     entityId: 1,
     roleKey: 'tele_caller_lc',
     metric: 'orders',
     effectiveFrom: '2099-01',
+    expectedVersion: 1,
   },
-  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.rule.resume': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    expectedVersion: 1,
+  },
+  'hr.incentive.confirm_month': {
+    entityId: 1,
+    month: '2026-01',
+    seen: { people: 0, amount: '0.00' },
+  },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // HR4: the monthly sheet for the CA is made, recorded and downloaded by people alone.
-  'hr.salary_sheet.issue': { entityId: 1, month: '2026-01', seenVersion: 0 },
+  'hr.salary_sheet.issue': {
+    entityId: 1,
+    month: '2026-01',
+    seenVersion: 0,
+    seen: { figures: 'x'.repeat(43) },
+  },
   'hr.salary_sheet.file.record': {
     entityId: 1,
     sheetId: newId(),
@@ -1157,6 +1227,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.refuse',
       'privacy.request.export',
       'privacy.request.erase',
+      'privacy.request.item.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',
@@ -1178,6 +1249,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
+    shown: {
+      portalApplicationNo: null,
+      consumerNo: null,
+      discom: null,
+      sanctionedLoadKw: null,
+      loadEnhancementRequired: false,
+      registeredOn: null,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    },
   },
   'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
   'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
@@ -1429,6 +1511,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
   'agents.autonomy.demote_check': { entityId: 1 },
+  // The sign-ins of people who left, the platform's alone.
+  'hr.sign_in.close_left': { entityId: 1 },
   // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
   'hr.incentive.close': { entityId: 1, month: '2026-01' },
   'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },

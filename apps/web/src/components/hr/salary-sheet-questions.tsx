@@ -11,23 +11,28 @@ import { SALARY_SHEET_REASON_MAX, SALARY_SHEET_REASON_MIN } from '../../screens/
 import { formatRupees } from '../../screens/format';
 import { useAsking } from '../finance/use-asking';
 import { FailureMessage } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 
 /**
  * Make a month's sheet for the CA (HR4, `hr.salary_sheet.issue`): it asks first, saying the sheet
- * is never changed afterwards, whom and what it takes and what is still open; a version after the first asks what changed, which the CA reads.
- * `seenVersion` is the version the page showed, so one somebody made meanwhile refuses this one.
+ * is never changed afterwards, whom and what it takes and what is still open; a version after the
+ * first asks what changed, which the CA reads. `seenVersion` is the version the page showed, so one
+ * somebody made meanwhile refuses this one, as days or money changed since (`figures`) do.
  */
 export function MakeSheet({
   entityId,
   month,
   seenVersion,
+  figures,
   takes,
   main,
 }: {
   entityId: number;
   month: string;
   seenVersion: number;
+  /** The page's own word for every row of the month, too many to send back. */
+  figures: string;
   /** What the sheet would take now, over the whole month, and what is still open. */
   takes: { people: number; incentives: string; claims: string; open: number };
   /** The page's main action; a sheet that still holds good is made again from a quiet button. */
@@ -35,7 +40,10 @@ export function MakeSheet({
 }) {
   const t = useTranslations('hr.salarySheets');
   const common = useTranslations('common');
-  const { ask, run, question } = useAsking(issueSalarySheet);
+  const { ask, run, question, failure } = useAsking(issueSalarySheet);
+  const { seen, changed } = useAsRead({ figures }, failure, {
+    figures: { label: t('figures') },
+  });
   const [short, setShort] = useState(false);
   const later = seenVersion > 0;
   const version = seenVersion + 1;
@@ -65,7 +73,8 @@ export function MakeSheet({
         detail={later ? t('detailVersion', { ...sums, previous: seenVersion }) : t('detail', sums)}
         confirmLabel={t('confirm')}
         keepLabel={common('notNow')}
-        error={short ? t('reasonInvalid') : question.error}
+        error={short ? t('reasonInvalid') : changed === undefined ? question.error : undefined}
+        changed={changed}
         {...(later
           ? {
               reason: {
@@ -81,7 +90,7 @@ export function MakeSheet({
           const tooShort = later && reason.length < SALARY_SHEET_REASON_MIN;
           setShort(tooShort);
           if (tooShort) return;
-          run({ entityId, month, seenVersion, ...(later ? { reason } : {}) }, (made) =>
+          run({ entityId, month, seenVersion, seen, ...(later ? { reason } : {}) }, (made) =>
             t(made.fileStored ? 'made' : 'madeNoFile', { version: made.sheet.version }),
           );
         }}

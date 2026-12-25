@@ -122,6 +122,16 @@ export const SalarySheetContentDto = z
 export type SalarySheetContentDto = z.infer<typeof SalarySheetContentDto>;
 
 /**
+ * One word for every person's row of a month as it would be made now (`markOf()`): the check
+ * answers it, and the sheet made from that check is held to it. The rows are too many to send back.
+ */
+const SheetFigures = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** The month as the check showed it to whoever makes the sheet. */
+export const SalarySheetAsRead = z.object({ figures: SheetFigures });
+export type SalarySheetAsRead = z.infer<typeof SalarySheetAsRead>;
+
+/**
  * `hr.salary_sheet.issue`: the next version of a company's sheet for a month over in India.
  * `seenVersion` is the version the person last saw (0 for none); a later version made meanwhile
  * refuses theirs. Every version after the first says why it replaces the one before.
@@ -132,6 +142,7 @@ export const IssueSalarySheetInput = z
     month: SalarySheetMonthSchema,
     seenVersion: z.number().int().min(0),
     reason: z.string().trim().min(SALARY_SHEET_REASON_MIN).max(SALARY_SHEET_REASON_MAX).optional(),
+    seen: SalarySheetAsRead.strict(),
   })
   .strict();
 export type IssueSalarySheetInput = z.input<typeof IssueSalarySheetInput>;
@@ -275,6 +286,8 @@ export const SalarySheetCheckDto = z
     changedCount: z.number().int().min(0),
     /** What the whole month comes to, over everybody and not the page alone. */
     totals: z.object({ incentives: SignedMoneySchema, claims: MoneySchema }).strict(),
+    /** Of every person's row, on whichever page: what `hr.salary_sheet.issue` is sent as read. */
+    figures: SheetFigures,
     warnings: SalarySheetWarningsDto,
     lines: z.array(SalarySheetCheckLineDto),
     nextCursor: z.string().nullable(),
