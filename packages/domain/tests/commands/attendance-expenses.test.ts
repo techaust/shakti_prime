@@ -1121,7 +1121,8 @@ describe('a check-out of somebody taken off the job', () => {
     const theirs = await inAndTakenOff(left);
     await asMigrator(
       (m) =>
-        m`update employees set active = false, left_on = '2031-01-01' where user_id = ${left.id}`,
+        m`update employees set active = false, joined_on = '2020-01-01', left_on = '2025-01-01'
+           where user_id = ${left.id}`,
     );
     expect(await failure(left, checkIn, await outAt(left, theirs.visit))).toMatchObject({
       reason: 'own_employee_missing',
