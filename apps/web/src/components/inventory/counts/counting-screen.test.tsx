@@ -31,14 +31,16 @@ vi.mock('next/navigation', () => ({
 vi.mock('./count-tasks', () => ({ CountFailure: () => null }));
 vi.mock('./load-serial-count', () => ({
   loadSerialCount: async () => {
-    await signal.until;
+    // A file that has come once is there for good.
+    if (!signal.serialsHere) await signal.until;
+    signal.serialsHere = true;
     return import('./serial-count');
   },
 }));
 vi.mock('./count-more', () => ({ CountMore: () => null }));
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 /** How the forms fetched on a press arrive: at once, when the test says so, or never. */
-const signal = vi.hoisted(() => ({ until: Promise.resolve() }));
+const signal = vi.hoisted(() => ({ until: Promise.resolve(), serialsHere: false }));
 vi.mock('@shakti/ui', async (original) => {
   const kit = await original<typeof Kit>();
   return {
@@ -109,6 +111,7 @@ const show = (...rows: Row[]) => mount(screen(sheet(...rows)));
 let record: ReturnType<typeof heldAction>;
 beforeEach(() => {
   signal.until = Promise.resolve();
+  signal.serialsHere = false;
   record = heldAction();
   actions.recordStockCount.mockImplementation(record.action);
 });
