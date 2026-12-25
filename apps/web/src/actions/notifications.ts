@@ -212,8 +212,8 @@ export async function markNoticesRead(
 }
 
 /**
- * Marks every unread notice of the caller read, in the companies the list was opened for. There is
- * nothing to send but the form's key, so the first argument, where a form's details go, is unused.
+ * Marks the caller's unread notices read, in the companies the list was opened for: those the list
+ * showed (`seenNotices`), so that one which came since stays new.
  */
 export async function markAllNoticesRead(
   seenNotices: unknown,
