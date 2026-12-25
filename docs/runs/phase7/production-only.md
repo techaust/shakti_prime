@@ -856,3 +856,11 @@ L10, low: the last two need a test each (a stand-in site that answers 307 to a p
 - Kills of the process at each step: the builder's seven points were run as part of its tests, not repeated by other means; my own cuts were of the connection.
 - The builder's *look* (`look.ts`) and the files' store were read only where a finding led there; they need a review of their own with the part that empties.
 - Anything hosted: no request was made. What Supabase allows its `postgres` login stays with the six readings of the report.
+
+### 25-12-2026, seat 18 (lane 1116): part one, what empties
+
+Reviewer: Opus 5.6 at high. The code reviewed is `199ba1e29`. Trials run on databases of my own on 127.0.0.1:54331; no request leaves the VM. **Under way: the verdict comes at the top of this part when it is done. As it stands: no, not yet, because of N1.**
+
+**N1, high. On production the tool always refuses: it does not know a schema that the app itself makes there** (`packages/db/src/clean-start/known.ts`, `strangersIn`; `packages/db/src/app-schemas.ts`).
+Migration `0411_sr1_realtime_policies.sql` makes the schema `bos_realtime`, with two functions and two rules on `realtime.messages`, but only where Supabase's `realtime.messages` exists: on a hosted project, never on a local Postgres. The schema is in neither `APP_SCHEMAS` nor `SUPABASE_SCHEMAS`, so no test here could show it. *Tried,* with stand-ins for Supabase's three schemas and the migration's own text: `look` and `empty` both stop with `stranger … (the schema bos_realtime)`. Nothing is changed. The refusal then tells the owner to find out who made it and "take it away by hand", which would cut the live screens' channels off.
+*Smallest fix:* name it in `known.ts` as the app's own schema that stays (its migration replaces everything in it when it runs again), and give the rehearsal's database the stand-ins of `realtime.messages`, `realtime.topic()` and `auth.jwt()`, so that this migration does its work there too.
