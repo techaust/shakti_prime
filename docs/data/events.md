@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-151 types, 70 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+151 types, 71 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -130,7 +130,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`inventory.surplus.logged`](#inventorysurpluslogged) | Leftover stock entered a hub's surplus bin at zero value, from a dispatch, an order or a return. | `inventory.surplus.log`, `inventory.return.dispose`, `inventory.return.receive` | none |
 | [`inventory.surplus.reused`](#inventorysurplusreused) | A draft dispatch's line took leftover stock; the same quantity of its reservation was freed. | `inventory.surplus.reuse` | none |
 | [`inventory.surplus.scrapped`](#inventorysurplusscrapped) | Leftover stock was written off out of its surplus bin. | `inventory.surplus.scrap` | none |
-| [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, or on the serial they reported. | `inventory.warranty.raise` | none |
+| [`inventory.warranty.raised`](#inventorywarrantyraised) | A warranty claim was raised on a customer, on the serial they reported, or on goods delivered on an order. | `inventory.warranty.raise` | `POST /api/v1/workers/outbox/inventory.warranty.raised` (QStash URL group `evt-inventory.warranty.raised`) |
 | [`inventory.warranty.serial_identified`](#inventorywarrantyserial_identified) | A warranty claim's failed serial was identified, in warranty. | `inventory.warranty.identify_serial` | none |
 | [`inventory.warranty.replaced`](#inventorywarrantyreplaced) | A replacement was given from stock on a warranty claim; its cost stays on the claim, restricted. | `inventory.warranty.replace` | none |
 | [`inventory.warranty.rma_raised`](#inventorywarrantyrma_raised) | A warranty claim's failed serial was sent to its supplier with their return reference. | `inventory.warranty.rma_raise` | none |
@@ -1034,6 +1034,7 @@ No fields apart from `v`.
 |---|---|
 | `accountId` | id |
 | `serialId` | id or null |
+| `salesOrderId` | id (optional) |
 
 ### inventory.warranty.serial_identified
 

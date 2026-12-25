@@ -564,6 +564,8 @@ const VISIT_START: SQL = sql`((((now() at time zone 'Asia/Kolkata')::date + 1)::
 const CLOSED: Readonly<Record<string, string>> = {
   'app.goods_of_projects(uuid[])':
     'the project screens: a part of app.projects_goods() and app.sold_projects(), which check their callers',
+  'app.sold_order_ids(text,smallint,uuid,uuid)':
+    'the orders a person sold: a part of app.sold_projects() and the two of their warranty, which check their callers, as it does',
   'app.papers_missing_of(uuid[])':
     'the project screens: a part of app.projects_missing_documents() and app.sold_projects(), which check their callers',
   'app.discom_pack_records(uuid)':
@@ -973,11 +975,11 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     args: () => ({ 1: sql`'neither'`, 2: sql`array['ownerId']` }),
   },
   'app.projects_goods(uuid[])': { of: 'the project screens' },
-  // The seller of the matrix order: its lead's owner, a person.
+  // The sweep's order is a dealer's own, its owner's alone; an Executive sells for the whole group.
   'app.sold_projects(smallint,uuid,uuid)': {
     of: "the seller's page",
     people: true,
-    control: { by: 'owner:tele_caller_lc' },
+    control: { by: 'owner:executive' },
     args: () => ({ 1: sql`null`, 2: uuid(SWEEP_RECORDS.order) }),
   },
   // The matrix project's survey has its site photo, so a project with no photo is asked about.

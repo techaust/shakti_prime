@@ -349,7 +349,7 @@ describe('the warranty_claim series', () => {
     const rows = (await draw(principalFor('inventory_manager', [1]))) as unknown as unknown[];
     expect(rows).toHaveLength(1);
     // Whoever sells may raise a claim for what they sold; the right in an agent's hands does nothing.
-    const seller = principalFor('tele_caller_lc', [1]);
+    const seller = await createTestPrincipal('tele_caller_lc', [1]);
     expect((await draw(seller)) as unknown as unknown[]).toHaveLength(1);
     const agent = { ...principalFor('agent:copilot', [1]), permissions: seller.permissions };
     expect((await failure(draw(agent))).code).toBe('42501');

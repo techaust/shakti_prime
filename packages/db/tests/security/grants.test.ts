@@ -857,10 +857,6 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Whether the goods of many projects left the hub, and the papers their steps still need.
       'app.projects_goods(uuid[])',
       'app.projects_missing_documents(uuid[])',
-      // How the projects and the warranty of the orders a person sold stand, for the seller alone.
-      'app.sold_projects(smallint,uuid,uuid)',
-      'app.sold_warranty_claims(smallint,uuid,uuid)',
-      'app.sold_warranty_goods(smallint,uuid,uuid)',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',
@@ -890,6 +886,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.scheduled_jobs()',
       // Why nobody reviewed a sizing outside its limits, for the lead's readers.
       'app.sizing_review_gap(uuid)',
+      // How the projects and the warranty of the orders a person sold stand, for the seller alone.
+      'app.sold_projects(smallint,uuid,uuid)',
+      'app.sold_warranty_claims(smallint,uuid,uuid)',
+      'app.sold_warranty_goods(smallint,uuid,uuid)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',
