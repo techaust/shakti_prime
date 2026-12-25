@@ -1,7 +1,7 @@
 'use client';
 
 import type { InboxItemDto, InboxPageDto, InboxWaitingDto } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { toast } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { BackIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { ListBeside } from '@shakti/ui/list-beside';
