@@ -37,15 +37,6 @@
    "done_when": "review: fu-chat-readers, the people",
    "note": "Tier A, the other: each person who loses a chat, on every page where they met it: is what they get in its place true, enough for their work, and does nothing of the words come through by another way (a notice, a search, a file's address, the inbox, an export, the activity log).",
    "wait_for": "report: fu-chat-readers done"
-  },
-  {
-   "lane": 1179,
-   "role": "review",
-   "branch": "fix/fu-seen-buying",
-   "run_file": "docs/runs/phase7/fu-seen-buying.md",
-   "done_when": "review: fu-seen-buying, rates and rights",
-   "note": "Tier A, one of two, at 364d311fa: app.po_lines_replace() by every role, on both pools and in two companies; can anybody learn from an answer, a sentence, the trail or the timing that a rate stands, or which; the rates after every kind of change of the lines (an item twice, another pack, the order's place meanwhile); the whole answers searched for a rate.",
-   "wait_for": "none"
   }
  ],
  "3": [
@@ -129,15 +120,6 @@
   }
  ],
  "7": [
-  {
-   "lane": 1197,
-   "role": "review",
-   "branch": "fix/fu-lead-asker",
-   "run_file": "docs/runs/phase7/fu-lead-asker.md",
-   "done_when": "review: fu-lead-asker data mends",
-   "note": "Moved from seat 11, which stands still. R1 to R4 are described in the check of lane 995 with the way each was found. Your R1 to R4 by the ways you found them, and the new tests with the mends taken out; the copies read after every kind of answer to 'Who asked?'. Only that.",
-   "wait_for": "none"
-  },
   {
    "lane": 1211,
    "role": "review",
@@ -225,15 +207,6 @@
    "run_file": "docs/runs/phase7/fu-two-tabs.md",
    "done_when": "report: fu-two-tabs joined",
    "note": "The join with join/two, all screens in it: the lead's last word at the end of the report. Start now, do not wait for seat 14's look."
-  },
-  {
-   "lane": 1180,
-   "role": "review",
-   "branch": "fix/fu-seen-buying",
-   "run_file": "docs/runs/phase7/fu-seen-buying.md",
-   "done_when": "review: fu-seen-buying, two people",
-   "note": "Tier A, the other, at 364d311fa: as the Inventory Manager, the General Manager and the Executive on the built app: a draft, an item's vendors, an import's columns and rows, the cancel question, each changed by a colleague while it is open, on a computer and a phone; is anything typed lost, is anything written that nobody read.",
-   "wait_for": "none"
   }
  ],
  "12": [
@@ -422,7 +395,7 @@
    "run_file": "docs/runs/phase7/fu-stop-kept.md",
    "wait_for": "none",
    "done_when": "report: fu-stop-kept done",
-   "note": "Beside lane 1149. The early check first ('report: fu-stop-kept early check'), then go on without waiting."
+   "note": "The early check is done; the building goes on from 'Where it stands'."
   }
  ]
 }
