@@ -5,7 +5,7 @@
 | Branch | `fix/fu-read-then-done` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, stock and rights |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026 |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026; the second half of the commands by seat 11, Opus 5.6 at high, 24-12-2026, finished by seat 9, Opus 5.6 at high, 25-12-2026 |
 | State | the shared helper is built (answer 1); the full suite of the merged code needs a fresh database; answers 2 to 5 wait for their lane |
 | Next step | CI on the branch, the pictures of `design-more`, the lead's review and the merge; then the command side of the 75 |
 
@@ -672,7 +672,7 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 
 The rows of `feat/vs-settings-people` and `fix/fu-two-tabs` were given out before and are not of this half.
 
-**Looked at again on 25-12-2026.** Each mend left to an area still stands at its head: `feat/vs-projects` 6df8b9ddd, `feat/vs-settings-work` a447dfd52, `feat/vs-settings-systems` 207ea0ca4. Only `feat/vs-visits` (f86633735) has since taken up rows of this half: the four of the schedule, with the facts and names of this branch, and a check of its own for `projects.slot.propose`. Customers (c86a9c4f0), Leads (851232fdf), Assistants (3854369b2), People and HR (78e074007) and the shell's panels (7a1983fe0) hold none of their rows. Where a refusal names somebody, every command and every function of the database that changes the row writes who did it, by reading, so the name is right.
+**Looked at again on 25-12-2026.** Each mend left to an area still stands at its head: `feat/vs-projects` 0c3e69a07, `feat/vs-settings-work` 330953ded, `feat/vs-settings-systems` cce3962e5. Only `feat/vs-visits` (d98fc955e) has since taken up rows of this half: the four of the schedule, with the facts and names of this branch, and a check of its own for `projects.slot.propose`. Customers (5d4fa0777), Leads (126e2db7e), Assistants (3aabbe7ec), People and HR (973dfbf5a) and the shell's panels (4a48fceb9) hold none of their rows. Where a refusal names somebody, every command and every function of the database that changes the row writes who did it, by reading, so the name is right.
 
 #### Who calls them
 **A person from a page alone:** all but these.
@@ -728,16 +728,16 @@ The rows mended by the areas hold their facts under other names, which `asksFor(
 
 | Branch | Where | What to keep |
 |---|---|---|
-| `fix/fu-as-read-a` (5a0161e38) | `schedule.test.ts`; this file | the import of `expectHeldToPage` and both blocks; both reports. `held-command.ts` merges by itself, with this half's cipher |
+| `fix/fu-as-read-a` (0f5ccba37) | `schedule.test.ts`; this file | the import of `expectHeldToPage` and both blocks; both reports. `held-command.ts` merges by itself, with this half's cipher |
 | `feat/vs-visits` | `schedule-slots.ts`, `schedule-crews.ts`, `schedule.test.ts`, and the five of `feat/vs-projects`, which it holds | theirs in the two commands: every line of this branch but a comment stands there |
 | `feat/vs-projects` | `subsidy.ts` of the contracts, `subsidy-gates.ts`, `documents/request.ts`, two suites | one `ApproveSubsidyGateInput` with their two fields and `seen`; both comments; in the request this check first, then their `asked` |
 | `feat/vs-settings-work` | `config.ts`, `referrals.ts`, one suite | `lastDay` in place of `effectiveTo`, beside `seen`; this branch's read of the open rule, so `lt` drops out of the imports |
 | `feat/vs-people-hr` | the salary sheet's contract, command and query, `phase5.ts`, `incentives.test.ts` | `figures` beside `totals`; their `salarySheetMonth(ctx, …)`, then this check |
 | `feat/vs-settings-systems` | `tally.test.ts` | both |
 | `feat/vs-settings` | `held-command.ts` | theirs, which takes more and fits this half's calls |
-| `feat/vs-people`, `feat/vs-settings-people`; `feat/vs-money`; `fix/fu-erase-own` | `phase5.ts` and `incentives.test.ts`; `incentives.test.ts`; `privacy.test.ts` | both |
+| `feat/vs-people`, `feat/vs-settings-people`, `fix/fu-field-server`; `feat/vs-money`; `fix/fu-erase-own` | `phase5.ts` and `incentives.test.ts`; `incentives.test.ts`; `privacy.test.ts` | both |
 
-Customers, Leads, Assistants, the shell's panels, Stock, Buying, Sales, Prices, Returns, `fix/fu-two-tabs` and `fix/fu-field-server`: nothing. `feat/vs-home-work` has what `feat/vs-projects` has, and `phase5.ts`.
+Customers, Leads, Assistants, the shell's panels, Stock, Buying, Sales, Prices, Returns and `fix/fu-two-tabs`: nothing. `feat/vs-home-work` has what `feat/vs-projects` has, and `phase5.ts`.
 
 #### Decided without the brief
 1. `calls.call.dial` takes the last four digits and not the number's id. No page holds the id, and a call by id would ring the old number in silence where a colleague had just put another first. The press is told of the new digits before the calling rules, which would speak of a number the page never showed.
@@ -750,11 +750,13 @@ Customers, Leads, Assistants, the shell's panels, Stock, Buying, Sales, Prices, 
 #### The tests
 - **`expectHeldToPage()`** (`packages/domain/tests/held-to-page.ts`) runs the whole of step 9 for one command: read while the change stands open, refused with nothing changed, told again of a second change still open, and passed with what it was told. AGENTS §5 names it.
 - **New:** 23 cases in 15 suites on Postgres, the visit's confirmation of half a beside them, and 24 in the list. Three presses do not wait for an open change, since nothing locks what they read, and do what was read: a call, a document asked for, a sheet.
-- **Seen to fail:** with the check made to pass everything, all that rest on it failed (22, and the confirmation); the notices' with its condition taken out; the three with a turn of their own with the turn taken out. For that the helper's last press now goes by what was told and not by a page read anew.
+- **Seen to fail,** again on 25-12-2026 over the 15 suites (476 green before): with the check made to pass everything 23 fail, one for each command and two for a chat; with the notices' condition and the three turns of their own taken out, those 4.
 
 #### Checks
-| Check | On | Result |
-|---|---|---|
-| `pnpm test:security`, on 54336, empty before | `8fce2ddc2` | db 3,970 passed; domain 3,702 passed; web 981 passed, 3 skipped |
+Each through the lock, on 25-12-2026. The code is that of `58bc54587`, with `main` at 23547e136; only this file changed after it.
 
-The checks on the merged code (58bc54587) are running.
+- **The full suite,** `pnpm test:security`, on this lane's database (54332), never migrated before: db 3,970 passed, domain 3,705 passed, web 1,004 passed and 3 skipped; no failure. Seat 11's own, on `8fce2ddc2` (54336): 3,970, 3,702 and 981 with 3 skipped.
+- **Green too:** `pnpm typecheck` (12 of 12); `pnpm lint` (whole); `pnpm format:check`; `pnpm copy-lint`; `pnpm test` (domain 4,572, web 3,653 with 1 skipped, field 702, contracts 392, ui 275, db 249, tokens 218, Tally 151 with 1 skipped, the voice agent 72, voice 51, copy-lint 20; ui, tokens and copy-lint from Turbo's cache); `pnpm build`; `js-budget`, all 139 pages, no limit raised.
+- **Unchanged by it:** `pnpm db:generate` (no schema change), `pnpm db:docs`, `machines:docs`. No migration.
+- **Not run:** journeys, screenshots and Lighthouse, since no screen changes; `EXPLAIN`, since no list or search is new. `main` moved to 7044118d4 (#493, Home) after the suite and is not taken in: a trial merge has no conflict, and nothing was run on the two together.
+- `check-doc-links.py` names one path, in another slice's run file (`fu-label-files.md`), none here.
