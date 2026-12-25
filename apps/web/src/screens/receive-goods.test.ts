@@ -41,6 +41,26 @@ describe('compareQty', () => {
   });
 });
 
+describe('a count typed with commas', () => {
+  const read = (qty: string) =>
+    readReceipt([{ ...cable, qty: '200000.000' }], { cable: entry({ qty }) });
+
+  it.each([
+    ['1,000', '1000'],
+    ['1,25,000', '125000'],
+    ['1,250.5', '1250.5'],
+  ])('takes %s, as numbers are written in India', (typed, qty) => {
+    expect(read(typed)).toMatchObject({ lines: [{ poLineId: 'cable', qty }], problems: [] });
+  });
+
+  it.each(['7,5', '1,2', '12,50', '125,000,000', '1,250,000'])(
+    'never reads %s as another number',
+    (typed) => {
+      expect(read(typed)).toMatchObject({ lines: [], problems: [{ id: 'cable', box: 'qty' }] });
+    },
+  );
+});
+
 describe('readReceipt', () => {
   it('sends what was counted, with nothing short when it all came', () => {
     expect(readReceipt([cable], { cable: entry({ qty: '60' }) })).toEqual({

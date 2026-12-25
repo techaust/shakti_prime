@@ -10340,7 +10340,7 @@
         "out": "{goods} left bin {from} on {date}, after this receipt was saved.",
         "in": "{goods} came into bin {to} on {date}, after this receipt was saved.",
         "byHand": "Reverse that movement under Stock first, then this receipt. If the goods moved again since, start with the newest movement.",
-        "adjust": "Correct the stock with an adjustment instead."
+        "byAdjustment": "Correct the stock with an adjustment instead."
       },
       "reasonMissing": "Say why, for the record.",
       "keep": "Keep the receipt"

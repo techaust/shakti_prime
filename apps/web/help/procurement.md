@@ -22,3 +22,4 @@ What the group buys: the orders to the vendors, the goods that come in, and whom
 
 - Only people who may see supplier rates see rates and amounts, and only they can compare the quotes of every vendor.
 - Sending goods back to the vendor, and reversing a receipt made by mistake, are under **More** on the order.
+- A receipt can only be reversed while its goods are where they were put. If something was moved since, the page names the movement: reverse that one under Stock first.

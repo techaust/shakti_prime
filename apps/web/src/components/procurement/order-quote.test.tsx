@@ -74,16 +74,22 @@ beforeEach(async () => {
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
+  await opened(quote('old', '100.0000'));
+  type('qty', '10');
+});
+/** The form with the item on it, once its lines are drawn. */
+async function opened(offered: VendorQuoteDto): Promise<void> {
   act(() => {
     root.render(
       <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
         <OrderForm
+          key={offered.id}
           title={words.createTitle}
           back={{ href: '/procurement/orders', label: 'Purchase orders' }}
           entityId={1}
           hubs={[{ id: 'north', name: 'North godown' }]}
           canRate
-          sheet={sheet(quote('old', '100.0000'))}
+          sheet={sheet(offered)}
           itemId="cable"
         />
       </NextIntlClientProvider>,
@@ -93,8 +99,7 @@ beforeEach(async () => {
     await act(() => Promise.resolve());
     expect(box('qty')).not.toBeNull();
   });
-  type('qty', '10');
-});
+}
 afterEach(() => {
   act(() => {
     root.unmount();
@@ -126,6 +131,30 @@ describe('the rate of a line', () => {
     expect(button(words.takeQuote)).toBeDefined();
     await press(words.createSubmit);
     expect(sent()).toEqual({ itemId: 'cable', qty: '10', rate: '95' });
+  });
+
+  it('says when the vendor’s quote ended, also beside a rate that was typed', async () => {
+    const ended = { ...quote('ended', '90.0000'), status: 'expired', validUntil: '2026-11-30' };
+    await opened(ended as VendorQuoteDto);
+    const says = 'The quote ended on 30-11-2026. Check the rate.';
+    expect(host.textContent).toContain(says);
+    expect(host.textContent).not.toContain(words.noQuote);
+    type('rate', '95');
+    expect(host.textContent).toContain(says);
+  });
+
+  it('is never read from a comma that groups no thousands, and says what to write', async () => {
+    server.create.mockResolvedValue({ ok: false, error: 'internal' });
+    type('qty', '7,5');
+    type('rate', '1,2');
+    await press(words.createSubmit);
+    expect(server.create).not.toHaveBeenCalled();
+    expect(host.textContent).toContain('Write 7.5, with a point.');
+    expect(host.textContent).toContain('Write 1.2, with a point.');
+    type('qty', '1,000');
+    type('rate', '1,25,000');
+    await press(words.createSubmit);
+    expect(sent()).toEqual({ itemId: 'cable', qty: '1000', rate: '125000' });
   });
 
   it('is not another quote’s when the one taken has gone: the line says so and shows the new one', async () => {

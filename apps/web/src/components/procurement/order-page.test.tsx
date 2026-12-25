@@ -200,6 +200,7 @@ describe('what a purchase order waits for', () => {
     expect(page).toContain('data-task="cancel"');
     expect(page).not.toContain('data-task="approve"');
     expect(page).not.toContain('href');
+    expect(page).toContain('Cancel this draft, and write a new order to another vendor.');
     // Its missing rates are not asked for either.
     expect(await band({ ...gone, totals: null }, ALL)).not.toContain('Add rates');
     expect(await html(await OrderBadge({ order: gone, today: TODAY }))).toContain(
@@ -208,6 +209,8 @@ describe('what a purchase order waits for', () => {
     // Whoever only reads the order is told the same, with no button.
     const read = await band(plain({ vendorArchived: true }), NONE);
     expect(read).toContain('This vendor is archived');
+    expect(read).toContain('Nothing more can be ordered from Marudhar Pumps.');
+    expect(read).not.toContain('Cancel this draft');
     expect(read).not.toContain('data-task');
     // An order that was sent before the vendor left still takes its goods.
     expect(await band(plain({ vendorArchived: true, state: 'sent' }), ALL)).toContain('/receive');
@@ -259,6 +262,7 @@ describe('what a purchase order waits for', () => {
     });
     const page = await band(partly, ALL);
     expect(page).toContain('1 piece of Pump 5 HP still to come');
+    expect(page).toContain('What came in so far is counted in.');
     expect(page).toContain('close the order under More');
     expect(page).toContain(`/procurement/orders/${ID}/receive`);
     expect(await band(partly, NONE)).toContain('The Inventory Manager receives the goods');

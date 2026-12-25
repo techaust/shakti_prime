@@ -232,7 +232,7 @@ function useMovedOnWords(): (movedOn: ReceiptMovedOnDto) => string {
       to: to ?? '',
       date: formatDate(movedAt),
     });
-    return `${what} ${t(byHand ? 'byHand' : 'adjust')}`;
+    return `${what} ${t(byHand ? 'byHand' : 'byAdjustment')}`;
   };
 }
 
