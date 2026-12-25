@@ -292,25 +292,6 @@ test.describe('on a phone', () => {
   test.describe('the filters of a list', () => {
     test.use(signedInAs('executive'));
 
-    test('show the whole ring of the keyboard’s place, which stands outside the row', async ({
-      page,
-    }) => {
-      await page.goto('/design?view=parts');
-      const row = page.getByRole('search', { name: 'Find orders' });
-      const box = await hydrated(row.getByRole('searchbox'));
-      const ringOf = async () => {
-        const at = await box.boundingBox();
-        if (at === null) throw new Error('the box is not drawn');
-        // A strip just outside the box's left edge, where only the ring is drawn.
-        const clip = { x: at.x - 4, y: at.y + 6, width: 3, height: 12 };
-        return page.screenshot({ clip, animations: 'disabled' });
-      };
-      const without = await ringOf();
-      await page.keyboard.press('Tab');
-      await box.focus();
-      expect((await ringOf()).equals(without)).toBe(false);
-    });
-
     test('say how many are chosen, with the way to clear them in sight (P14)', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(
@@ -329,6 +310,31 @@ test.describe('on a phone', () => {
       await row.getByRole('button', { name: 'My orders' }).click();
       await expect(row.getByRole('button', { name: 'Clear 1' })).toBeVisible();
     });
+  });
+});
+
+test.describe('the filters of a list, by keyboard', () => {
+  test.use(signedInAs('executive'));
+
+  test('shows the whole ring of the keyboard’s place, which stands outside the row', async ({
+    page,
+  }) => {
+    // On a phone the row has room for the ring inside itself.
+    test.skip(projectName() !== 'desktop-light', 'The row has no room of its own there.');
+    await page.goto('/design?view=parts');
+    const row = page.getByRole('search', { name: 'Find orders' });
+    const box = await hydrated(row.getByRole('searchbox'));
+    const ringOf = async () => {
+      const at = await box.boundingBox();
+      if (at === null) throw new Error('the box is not drawn');
+      // A strip just outside the box's left edge, where only the ring is drawn.
+      const clip = { x: at.x - 4, y: at.y + 6, width: 3, height: 12 };
+      return page.screenshot({ clip, animations: 'disabled' });
+    };
+    const without = await ringOf();
+    await page.keyboard.press('Tab');
+    await box.focus();
+    expect((await ringOf()).equals(without)).toBe(false);
   });
 });
 

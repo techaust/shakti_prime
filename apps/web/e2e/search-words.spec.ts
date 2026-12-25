@@ -43,10 +43,10 @@ for (const [role, words] of Object.entries(RECORD_WORDS)) {
 test.describe('a number with other signs, or none', () => {
   for (const [role, kind, word] of [
     ['executive', '/SO/', 'order'],
-    ['executive', '/Q/', 'quote'],
+    ['executive', 'ASH/Q/', 'quote'],
     ['fieldEngineer', '/PRJ/', 'project'],
     ['inventoryManager', '/SO/', 'order'],
-    ['storeManager', '/DC/', 'challan'],
+    // No seed makes a challan; its numbers are `search-records.test.ts`'s.
   ] as const) {
     test.describe(`as ${role}`, () => {
       test.use(signedInAs(role));
@@ -56,7 +56,9 @@ test.describe('a number with other signs, or none', () => {
         const input = box.getByRole('combobox');
         await input.fill(kind);
         const records = box.getByRole('group', { name: 'Orders, quotes and projects' });
-        const number = new RegExp(String.raw`[A-Z]+${kind}\d{4}-\d{2}/\d{4}`);
+        const number = new RegExp(
+          String.raw`[A-Z]+/${kind.split('/').at(-2) ?? ''}/\d{4}-\d{2}/\d{4}`,
+        );
         const first = records.getByRole('option', { name: number }).first();
         await expect(first).toBeVisible();
         const whole = number.exec(await first.innerText())?.[0] ?? '';
