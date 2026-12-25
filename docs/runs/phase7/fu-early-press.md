@@ -230,6 +230,18 @@ Seat 4 built the round in eight commits and stopped at its limit without a repor
 
 The source test, run over that merge: 46 of 46, so `main`'s newer forms and dialogs break no rule. The one new `dynamic()` is `design/asking-preview.tsx`, a gallery and no dialog.
 
+| Check of the round | On | Result |
+|---|---|---|
+| `pnpm typecheck`, whole | e85bb2ca7 | 12 of 12; `web` again on the last change of a journey: clean |
+| `pnpm lint`, whole | the same | clean; `apps/web/e2e` and `packages/ui/src` again on the last change: clean |
+| `pnpm format:check`, `pnpm copy-lint` | the same | clean |
+| Unit tests | the last code | `@shakti/ui` 286 passed; `web` 3,538 passed, 1 skipped |
+| `pnpm build`, `js-budget` | 514b5c52f, the last change of the app's code | built; all 139 pages within their unchanged limits |
+| `check-doc-links.py` | the last documents | one line, in `fu-label-files.md`, which is `main`'s |
+| The journeys, a new database seeded once | to come | waits for the new database |
+
+**Not run:** `pnpm test:security` (no schema, command, query or suite touched), Lighthouse, a real phone, Safari and Firefox.
+
 **Pictures to make:** none of this round's own. The two sentences change no page at rest; only a dialog that did not open shows the longer message, in no picture.
 
 ## Review
