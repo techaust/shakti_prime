@@ -319,9 +319,12 @@ export function Search({
                 >
                   {/* On as many lines as the words need: they say whose lead it is. */}
                   <span className="flex min-w-0 flex-col items-start">
-                    <span className="break-words">{words}</span>{' '}
+                    <span className="break-words">{words}</span>
                     {companies === undefined ? null : (
-                      <LeadCompany companies={companies} entityId={hit.entityId} />
+                      <>
+                        {' '}
+                        <LeadCompany companies={companies} entityId={hit.entityId} />
+                      </>
                     )}
                   </span>
                 </Button>
