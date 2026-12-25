@@ -71,14 +71,8 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
   /** Looks at the note. Without one nothing is known, and the page's own answers will tell. */
   const look = useEffectEvent(() => {
     const last = lastPerson();
-    if (isCovered()) covered();
-    else if (last !== undefined && last.person !== mine) personChanged();
+    if (isCovered() || (last !== undefined && last.person !== mine)) personChanged();
   });
-
-  useEffect(() => {
-    notePerson(person, drawnAt);
-    look();
-  }, [person, drawnAt]);
 
   useEffect(() => {
     const listeners = new AbortController();
@@ -128,6 +122,12 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
       listeners.abort();
     };
   }, []);
+
+  // After the listeners, which hear what it finds.
+  useEffect(() => {
+    notePerson(person, drawnAt);
+    look();
+  }, [person, drawnAt]);
 
   const on = cover !== undefined;
   useEffect(() => {

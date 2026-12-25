@@ -168,9 +168,13 @@ describe('the first load of every signed-in page', () => {
     expect(shell).not.toContain('apps/web/src/screens/menu-access.ts');
     expect(shell).not.toContain('apps/web/src/help/registry.ts');
     // The bell loads beside every page, so the table must not hide in its code either.
-    const bell = firstLoad([join(src, 'components', 'notifications', 'notification-bell.tsx')]);
-    expect(bell).toContain('apps/web/src/screens/bell.ts');
-    expect(bell).not.toContain('apps/web/src/nav.ts');
+    // What asks for its count again comes after the page (`unread-count.tsx`).
+    const notices = join(src, 'components', 'notifications');
+    const bell = firstLoad([join(notices, 'notification-bell.tsx')]);
+    const count = firstLoad([join(notices, 'unread-count.tsx')]);
+    expect(count).toContain('apps/web/src/screens/bell.ts');
+    expect(bell).not.toContain('apps/web/src/screens/bell.ts');
+    for (const part of [bell, count]) expect(part).not.toContain('apps/web/src/nav.ts');
   });
 
   it('and what names any screen gets the name from the server, once it is opened too', () => {

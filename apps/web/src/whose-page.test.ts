@@ -66,7 +66,8 @@ const CLIENT = (() => {
   const found = new Set<string>();
   const waiting = [...sources].filter(([, s]) => says(s, 'use client')).map(([file]) => file);
   for (let file = waiting.pop(); file !== undefined; file = waiting.pop()) {
-    if (found.has(file) || file.startsWith('actions/')) continue;
+    const source = sources.get(file);
+    if (source === undefined || found.has(file) || file.startsWith('actions/')) continue;
     found.add(file);
     const from = file;
     const follow = (specifier: ts.Node | undefined) => {
@@ -76,7 +77,7 @@ const CLIENT = (() => {
       const target = [`${base}.ts`, `${base}.tsx`, `${base}/index.ts`].find((f) => sources.has(f));
       if (target !== undefined) waiting.push(target);
     };
-    walk(sources.get(file) as ts.SourceFile, (node) => {
+    walk(source, (node) => {
       if (ts.isImportDeclaration(node)) {
         if (node.importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword) {
           follow(node.moduleSpecifier);
@@ -252,11 +253,11 @@ describe('an action that runs a command', () => {
 
   it('never says itself whose page it was', () => {
     const says = ACTIONS.filter(([, source]) => {
-      let found = false;
+      const said: string[] = [];
       walk(source, (node) => {
-        if (ts.isPropertyAssignment(node) && node.name.getText() === 'drawnFor') found = true;
+        if (ts.isPropertyAssignment(node)) said.push(node.name.getText());
       });
-      return found;
+      return said.includes('drawnFor');
     }).map(([file]) => file);
     // A call placed: asked by then, and the platform's own command goes with the same options.
     expect(says).toEqual(['actions/dialling.ts']);
@@ -372,11 +373,11 @@ it('an action reaches a screen by a plain import, where these tests find it', ()
       const dynamic =
         ts.isCallExpression(node) &&
         node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-        /\/actions\//.test(node.arguments[0]?.getText() ?? '');
+        (node.arguments[0]?.getText() ?? '').includes('/actions/');
       const passedOn =
         ts.isExportDeclaration(node) &&
         !node.isTypeOnly &&
-        /\/actions\//.test(node.moduleSpecifier?.getText() ?? '');
+        (node.moduleSpecifier?.getText() ?? '').includes('/actions/');
       if (dynamic || passedOn) others.push(`${file}: ${oneLine(node)}`);
     });
   }
@@ -465,7 +466,7 @@ describe('what goes by the browser’s sign-in without an action', () => {
         if (by === 'fetcher') elsewhere.add(`${file}: fetcher`);
         else if (address === undefined || !ts.isStringLiteralLike(address)) {
           elsewhere.add(`${file}: ${address?.getText() ?? ''}`);
-        } else if (!/openedForHeader\(/.test(node.getText())) {
+        } else if (!node.getText().includes('openedForHeader(')) {
           without.push(`${file}: ${address.text}`);
         }
       });
