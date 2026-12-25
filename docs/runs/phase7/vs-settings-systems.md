@@ -532,8 +532,8 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 | F | The database keeps when a limit was last raised (`agent_configs.limit_raised_at`); a refusal older than that no longer counts. Another change of the setting, or a lower limit, does not make it count less | `agent-inbox.test.ts`, db `agents.test.ts`; off: 1 fails |
 | G | `app.agent_group_limits_spent()` answers the assistants' names alone; the day and the limit are not the caller's to choose. The page says "group limit spent", since a company's own higher limit would not help | `agent-inbox.test.ts`, db `agents.test.ts`; the old sum: 1 fails |
 | H | `crm.source.archive` files the form's waiting messages under nobody (`app.ingest_source_let_go()`). A message set aside, a form connected and a form let go take one lock on the form, and `app.webhook_mark()` looks at the form once more under it | db `lead-ingest.test.ts` (5 new, three with two connections at once), web `lead-ingest.test.ts` with the reviewer's own case; without the letting go 2 and 1 fail, without a lock 3 or 2, without the reading again 2 |
-| J | No green beside records set aside, on the card, the row and in the details; the first page names the company Tally is closed for | `tally-standing.test.ts`, `page.test.tsx` |
-| K | No number of late updates; "No office computer reads this company yet"; how many of an assistant's last pieces of work the AI service left unanswered, and no green beside it | `page.test.tsx`, `assistants.test.ts`, `agent-inbox.test.ts` |
+| J | No green beside records set aside, on the card, the row and in the details; the first page names the company Tally is closed for | `tally-standing.test.ts`, `page.test.tsx`; each of the three taken out: 1 fails each time |
+| K | No number of late updates; "No office computer reads this company yet"; how many of an assistant's last pieces of work the AI service left unanswered, and no green beside it | `connections.test.ts`, `page.test.tsx`, `assistants.test.ts`, `agent-inbox.test.ts`; the number back, the old sentence back, the page's share out: 1 fails each time |
 
 **The database changes** are in this slice's own two migrations, which no database but the seats' disposable ones had. My own database took the edited functions by hand, with their recorded hash, as earlier slices did; a fresh one applies them as written.
 
@@ -543,7 +543,6 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 - Lead sources: the new form stays. Where leads had waited, saving leads to the form's own page, which says how many came in beside the questions those leads brought.
 - The words: 'Co-pilot' stays 'the assistant'. Two sides' lists of button names were joined; `systems.record.else.look` became `lookAt`.
 - 51 pictures took the joined tree's version (below).
-- **The web typecheck did not end** on the joined tree, after 9 minutes and with 9 GB: one annotation in `shadow-review-sheet.tsx` compared a translator with every message there is. Without it, under two minutes. The joined tree holds the same line.
 
 **What the page showed.** `privacy.contact.set`, `tally.connector.rotate` and `agents.config.set` require `seen` and stand on ASKS. The assistant's page does not press `agents.config.set` but `agents.settings.save`, so that one sends its whole page as `seen` too and stands beside them; no screen starts `agents.config.set` any more. Each form names what changed and by whom, keeps what was typed, and a second press agrees. Two people, both orders and at the same moment: `agent-settings-save.test.ts` (new for both commands), `privacy.test.ts`, `tally.test.ts`.
 
@@ -558,7 +557,28 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 | Format, copy lint, `db:generate`, `db:docs` | the tree of `8b58eb179` | clean |
 | Links of the documents | `efc06f8d5` | 3 bad ones, all the joined tree's |
 
+**The journeys**, on a database that was empty before: `db:migrate` applied all 497 migrations, 0495 and 0496 among them as they are written, and `db:verify` finds each applied as on disk. Then the seeds, and a build of the final code. Pictures neither compared nor written. 32 spec files: this slice's own, those of the pages whose conflicts were settled, the shell and the help.
+
+| Project | On | Result |
+|---|---|---|
+| Desktop light | `7c454fc99` | 299 passed, 13 skipped, 2 failed, none flaky |
+
+The two that fail are `design.spec.ts:104` and `:187`, on both tries, and they are the joined tree's: they expect a number past its range to jump back into it, and `33a8feed9` (vs-buying) made the number box keep what is typed. No file of that box or of the design page is touched here.
+
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
+
+**Pictures** to make anew at integration, each in the three layouts:
+- Took the joined tree's version, and this slice's words change them again: `calling`, `converting-board`, `copilot-panel`, `copilot-report`, the nine of Home (`home-accounts`, `home-caller-no-target`, `home-caller-progress`, `home-caller-with-target`, `home-executive`, `home-general-manager`, `home-team-changed`, `home-team-lead`, `inventory-home-gm-view`), `lead-sources`, `notification-settings`, `orchestrator-documents-card`, `privacy-case-copy-ready`.
+- The joined tree's, on a page this slice draws differently: `privacy-choices`, `privacy-before-erasing`, `privacy-waits-for-order`, `privacy-can-finish`.
+- This slice's, whose page changed in this round: `everything-working`, `integration-health`, `tally-computer-card`.
+- This slice's as they were, to be compared on the joined tree: `assistant-settings`, `tally-computer-key`, `activity-log`, `design`, `agent-run-trace`, `agent-runs`, `admin-agents`, `agent-inbox`, `concierge-report`, `concierge-handoffs`, `concierge-kinds`, `concierge-review`, `concierge-review-print`, `copilot-kinds`, `orchestrator-late-card`, `orchestrator-visit-card`, `orchestrator-report-kinds`, `orchestrator-review`, `sizing-report-kinds`, `sizing-review`, `sizing-suggestion-builder`, `sizing-suggestion-card`, `tally-read-again-row`, `tally-read-again-dialog`, `tally-release-form`, `triage-proposals`, and `design-parts` on the phone.
+- Gone: `sizing-report-spend`, `concierge-spend`, `copilot-spend`, `tally-connector-card`, `tally-connector-key`.
+
+**For the lead**
+- **`origin/join/two` holds a line that keeps the web typecheck from ending.** In `apps/web/src/components/agents/shadow-review-sheet.tsx`, line 285, `const shadow: Translate = await getTranslations('agents.shadow');` compares a translator of a few words with one over all 18,000 messages (`Translate`, line 57). On the merged tree the check had not ended after 9 minutes with 9 GB. The change: drop `: Translate` there and the type on line 57, which nothing else uses. The check then takes under two minutes. It is made on this branch.
+- `design.spec.ts:104` and `:187` fail on the joined tree (above): vs-buying's to settle.
+- No screen starts `agents.config.set` any more: it can go, or stay for a later one.
+- `js-budget.json` still needs the owner's `checks-ok`; this round raised no limit.
 
 ## Review
 

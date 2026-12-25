@@ -4,10 +4,11 @@ import { PassThrough } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import type { ReactNode } from 'react';
 import { renderToPipeableStream } from 'react-dom/server';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../../messages/en.json';
 import type { ActionResult } from '../../../../actions/result';
 import { HEALTHY, minutesAgo } from '../../../../observability/connections.fixture';
+import IntegrationsPage from './page';
 
 // The server's translator reads the request's catalogue; here it is the English one.
 vi.mock('next-intl/server', () => ({
@@ -51,7 +52,6 @@ vi.mock('../../../../actions/integrations', () => ({
 /** The page over one answer of the health check, as the words a person reads. */
 async function pageOver(read: ActionResult<IntegrationHealthResponse>): Promise<string> {
   health.read.mockResolvedValue(read);
-  const { default: IntegrationsPage } = await import('./page');
   const page = await IntegrationsPage();
   const out = new PassThrough();
   const html = text(out);
@@ -90,11 +90,6 @@ const provider = (
 });
 
 describe('Is everything working?', () => {
-  // The page's modules are loaded once, before the first test's own time starts.
-  beforeAll(async () => {
-    await import('./page');
-  });
-
   it('says Yes when every connection is shown to work, and lists nothing to do', async () => {
     const page = await over();
     expect(answerOf(page)).toMatch(/^Yes\. All 8 connections that are set up work\./);
