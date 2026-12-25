@@ -43,7 +43,9 @@ export function privacyExportCopy(madeOn: Date): PrivacyExportCopy & {
         '',
         t('note.intro', { date }),
         '',
-        ...(parts.length === 0 && !leftOut && !askedByOthers && !askedOnOthers ? [t('note.none')] : parts),
+        ...(parts.length === 0 && !leftOut && !askedByOthers && !askedOnOthers
+          ? [t('note.none')]
+          : parts),
         '',
         ...(leftOut ? [t('note.leftOut')] : []),
         ...(askedByOthers ? [t('note.askedByOthers')] : []),

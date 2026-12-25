@@ -110,7 +110,12 @@ describe('on Calling and Converting', () => {
       words(
         <DialNumber
           lead={
-            { customerName: 'Mahesh Privacy', contactName, phoneLast4: null, canSayWhoAsked: true } as CallLeadDto
+            {
+              customerName: 'Mahesh Privacy',
+              contactName,
+              phoneLast4: null,
+              canSayWhoAsked: true,
+            } as CallLeadDto
           }
           shown={undefined}
           failure={undefined}

@@ -88,9 +88,7 @@ export function DialNumber({
         <p className="text-text-muted">
           {/* The customer may bear somebody's name who has a number: with nobody named and nobody
               standing in, the number is found by saying who asked. */}
-          {!lead.contactName
-            ? t('nobodyNamed')
-            : t('noPhone', { name: lead.contactName })}
+          {!lead.contactName ? t('nobodyNamed') : t('noPhone', { name: lead.contactName })}
         </p>
         <SayWhoAsked
           lead={lead}

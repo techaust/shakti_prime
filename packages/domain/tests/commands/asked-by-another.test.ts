@@ -1,11 +1,5 @@
 import { newId, type Principal } from '@shakti/contracts';
-import {
-  asMigrator,
-  asPrincipal,
-  closeDb,
-  createTestPrincipal,
-  testTag,
-} from '@shakti/db/testing';
+import { asMigrator, asPrincipal, closeDb, createTestPrincipal, testTag } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTask } from '../../src/commands/crm/tasks';
 import { addNote } from '../../src/commands/crm/customer';
@@ -172,7 +166,11 @@ describe('a son who asks from his father’s phone under his own name', () => {
     const items = await itemsOf(requestId);
     expect(items.map((i) => `${i.kind}: ${i.text ?? ''}`)).toEqual(
       // Never the enquiry, which is his father's: what was answered on it since, and the words.
-      expect.arrayContaining(['answers: Farmer Pumps', `note: ${f.son}`, `note: ${f.sons.message}`]),
+      expect.arrayContaining([
+        'answers: Farmer Pumps',
+        `note: ${f.son}`,
+        `note: ${f.sons.message}`,
+      ]),
     );
     // His own name in it is told as the sign it is.
     expect(items.find((i) => i.text === f.son)?.namesAsker).toBe(true);
@@ -269,10 +267,7 @@ describe('a person who asked on another customer’s lead while the two were joi
     ]);
     const requestId = await inHand('erasure', contact(f.bhanu));
     // Hers, whoever asked on it: at his, only what stands on it since he did.
-    expect(await asked(requestId)).toEqual([
-      'answers: Farmer Pumps',
-      `note: ${f.words.message}`,
-    ]);
+    expect(await asked(requestId)).toEqual(['answers: Farmer Pumps', `note: ${f.words.message}`]);
     expect((await itemsOf(requestId)).find((i) => i.kind === 'answers')?.enquiry).toEqual({
       theirs: false,
       names: f.ashaName,

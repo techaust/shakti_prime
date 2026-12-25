@@ -21,7 +21,8 @@ export function useItemText() {
       if (kind === 'document' && oneOf(DOCUMENT_KINDS, detail)) return papers(detail);
       if (kind === 'site' && oneOf(SITE_TYPES, detail)) return sites(detail);
       if (kind === 'note') return detail === 'name_given' ? t('choices.nameGiven') : undefined;
-      if ((kind === 'lead' || kind === 'answers') && oneOf(OPPORTUNITY_STATES, detail)) return leads(detail);
+      if ((kind === 'lead' || kind === 'answers') && oneOf(OPPORTUNITY_STATES, detail))
+        return leads(detail);
       if (kind === 'customer') return detail === 'gstin' ? t('choices.hasGstin') : undefined;
       if (kind === 'call') return detail === 'inbound' ? t('choices.callIn') : t('choices.callOut');
       return undefined;

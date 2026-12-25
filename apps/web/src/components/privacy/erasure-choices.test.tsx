@@ -226,7 +226,12 @@ describe('the records an erasure asks about', () => {
           theirs: false,
           names: 'Naresh Rao',
           asked: [
-            { how: 'asked', name: 'Mahesh Rao', phoneLast4: '7112', at: '2026-11-20T05:00:00.000Z' },
+            {
+              how: 'asked',
+              name: 'Mahesh Rao',
+              phoneLast4: '7112',
+              at: '2026-11-20T05:00:00.000Z',
+            },
           ],
         },
       }),
