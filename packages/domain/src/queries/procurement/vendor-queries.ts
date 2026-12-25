@@ -198,9 +198,9 @@ function markLowest(live: { rate: string; isLowest: boolean }[]): void {
  * cell (review M6): of an active vendor's quotes for the item (the group's or the company's, not
  * withdrawn, already started), the lowest live one, else the one that ended last within
  * `COMPARE_EXPIRED_DAYS`, shown expired. A quote given for a pack the item is no longer bought in
- * comes after every other of the vendor's, since its rate is of another number of goods. Archived vendors are left out (review L1). The lowest live
- * rate of each row is marked; an expired quote or one of another pack is never marked lowest. An item shows only when it
- * has a cell.
+ * comes after every other of the vendor's, since its rate is for another number of goods. Archived
+ * vendors are left out (review L1). The lowest live rate of each row is marked, never an expired
+ * quote nor one for another pack. An item shows only when it has a cell.
  */
 export async function readQuoteComparison(
   ctx: QueryContext,
@@ -345,9 +345,8 @@ export async function listItemVendors(
 
 /**
  * Every live quote for one item that a company can use in the pack it is bought in today, lowest
- * rate first, for a holder of
- * `procurement.rate.read` (vs-stock, the item's page). Which quotes count and which is lowest are
- * the comparison's own rules (`usableQuote()`, `markLowest()`).
+ * rate first, for a holder of `procurement.rate.read` (vs-stock, the item's page). Which quotes
+ * count and which is lowest are the comparison's own rules (`usableQuote()`, `markLowest()`).
  */
 export async function listItemVendorRates(
   ctx: QueryContext,

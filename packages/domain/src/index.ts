@@ -592,6 +592,7 @@ export {
   IMPORT_BATCH_BUDGET_MS,
   ROW_BY_ROW_SLICE_MS,
   SET_BASED_MIN_MS,
+  suggestedRows,
 } from './commands/imports/commit-job';
 export { rollbackImportJob } from './commands/imports/rollback-job';
 export { discardImportJob } from './commands/imports/discard';

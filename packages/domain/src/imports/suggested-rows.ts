@@ -1,4 +1,3 @@
-import type { RequestTx } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 
 /**
@@ -11,14 +10,4 @@ export function isSuggested(state: SQL, dedupe: SQL): SQL {
     and (coalesce(jsonb_array_length(${dedupe} -> 'existing'), 0) > 0
          or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null
          or ${dedupe} -> 'enteredSince' is not null))`;
-}
-
-/** How many rows of a job that are ready to add may already be on the list. */
-export async function suggestedRows(tx: RequestTx, jobId: string): Promise<number> {
-  const [row] = (await tx.execute(sql`
-    select count(*)::int as rows from import_rows r
-     where r.job_id = ${jobId} and ${isSuggested(sql`r.state`, sql`r.dedupe_json`)}`)) as unknown as {
-    rows: number;
-  }[];
-  return row?.rows ?? 0;
 }

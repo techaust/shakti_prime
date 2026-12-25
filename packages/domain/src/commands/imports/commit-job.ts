@@ -32,7 +32,7 @@ import {
 } from '../../imports/installed-base';
 import { assertImportJobMove } from '../../imports/job-state';
 import { importRowKey } from '../../imports/row-key';
-import { suggestedRows } from '../../imports/suggested-rows';
+import { isSuggested } from '../../imports/suggested-rows';
 import { keepMappedCells, lockFileVendors } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
@@ -144,6 +144,16 @@ const LEAD_WRITE = [
   { permission: 'crm.lead.write', minScope: 'own' },
   { permission: 'crm.account.write', minScope: 'own' },
 ] as const satisfies readonly Requirement[];
+
+/** How many rows of a job that are ready to add may already be on the list. */
+export async function suggestedRows(tx: RequestTx, jobId: string): Promise<number> {
+  const [row] = (await tx.execute(sql`
+    select count(*)::int as rows from import_rows r
+     where r.job_id = ${jobId} and ${isSuggested(sql`r.state`, sql`r.dedupe_json`)}`)) as unknown as {
+    rows: number;
+  }[];
+  return row?.rows ?? 0;
+}
 
 /**
  * `imports.job.commit` (IMP-01): a previewed job with valid rows starts committing, unless a job of
