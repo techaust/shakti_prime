@@ -699,6 +699,16 @@ Seat 11's account waits for its usage limit. If its agent comes back, it stops h
 
 GitHub's run 51689633256 passed but for pictures. *Calling* stands at 198.9 of 199 kB, and Home and the stock area, which merge first, both add a little to what every page loads. No limit is raised: Calling, and Converting and a customer's page beside it (201.3 of 202, 192.5 of 193), get at least **1 kB** of room each, by loading later what nobody sees before the first press (the questions under More, the key help, the call bar's end, Everything so far), each by `useDeferredPart()`. Nothing a caller needs for the first call may come late: the outcomes, Call, the rule whether one may call. Then the unit tests, the journeys `calling`, `converting`, `lead-page` in three projects, the build and `js-budget`, and `report: vs-leads room`. The lead changed `All` to `All leads` on Converting; take that in first.
 
+### 25-12-2026, 15:05, the lead: onto the collecting branch
+
+The room on the pages is read; thank you, seat 19. The last step, for seat 8, who built the screens:
+
+1. **Take in `origin/join/two`** by one merge commit: `main` with Home, the erasure, Money and My work; prices, projects, a person who leaves, all the settings with People, purchasing, visits, both parts of what a page showed, the chance tests. The migration 0477 moves behind its last one. Its words win for what it renamed (*Call results*, *Dealers*, *Papers to collect*, *People*); the journeys of this slice follow. A chat counted before it has come is mended there too (`visits.spec.ts`): the same text.
+2. **`seen`:** the four lines of `feat/vs-leads` in `as-read-list.test.ts` (`crm.opportunity.assign`, `crm.opportunity.stage.move`, `messaging.message.send`, `calls.call.dial`): the pages send what they showed, a refusal says what changed, and the lines move to ASKS; `seen` stays optional where an assistant's draft or another command runs them.
+3. **From the walk** (`docs/runs/phase7/joined-walk.md`, there now): **W4,** after a result that hands the lead over: who has it now and the next one opens, no red "We couldn't find this lead"; **W53,** a choice left out in Add a lead and Walk-in says "Choose the kind of site", not that details are missing; W50 is `fix/fu-first-morning`'s.
+4. No limit is raised; `ci.yml`'s longer build is there already, so this branch keeps only its line of paths.
+5. The whole checks, the journeys, `report: vs-leads joined`. The lead reads the difference. `feat/vs-customers`, `fix/fu-lead-asker` and `fix/fu-two-tabs` come after this one.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
