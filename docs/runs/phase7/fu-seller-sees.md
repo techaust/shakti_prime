@@ -87,5 +87,12 @@ The Cold Caller holds no right to sell and hands a lead over once it is qualifie
 
 **Left out on purpose:** the reason of a rejected claim and of a hold (written by others for themselves; the page says whom to ask); a word to the seller when the claim moves on (the page shows it); the claims the stores raise by themselves, which name no order; a dealer's own order; the search box, which finds no project for a seller; the assistants.
 
+### 25-12-2026, 16:35, the lead: the early check is approved
+
+The table, the two definers, the two rights and what is never said stand as written; so does one sentence for "none" and "not yours". Go on.
+
+**A dealer's own order, which has no lead,** is where a claim is most likely, so it is not left out: there the reach is the one by which the person opens that order today (the dealer's owner, their team lead), read by the same function, so that nobody learns of an order they could not open. `feat/vs-sales` (seat 18) has the latest word on who may make and open a dealer's order: ask its rule, do not write a second one. If no such reach exists today, say so and leave it out.
+
+`fix/fu-goods-and-money` (seat 15, the plan alone for now) lets a credited return end a part of an order: "goods delivered and not all come back" is its question too. One function, by whichever is built first.
 
 ## Review
