@@ -108,6 +108,7 @@ describe('loadOwnPresences', () => {
       loadOwnPresences({ ...context, entityIds: [3] }),
     );
     // The row is there and says present; without the company in the request it stays unread.
-    expect(rows).toEqual([{ entityId: 3, presence: 'away', notSet: false }]);
+    // Their role is their own row, which a person may read in any company.
+    expect(rows).toEqual([{ entityId: 3, presence: 'away', notSet: true }]);
   });
 });
