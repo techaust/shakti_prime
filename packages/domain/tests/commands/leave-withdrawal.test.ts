@@ -1178,9 +1178,9 @@ describe('the schedule holds the leave only of people who go on visits', () => {
     expect(await followPerson(engineer.id)).toEqual({ recorded: 1, removed: 0 });
   });
 
-  it('a crew member’s leave is on the schedule while the crew is, whatever their role', async () => {
+  it('a crew member’s leave is on the schedule while the crew is, though their role alone puts none there', async () => {
     const { principal: engineer } = await staff('field_engineer');
-    const { principal: helper, employee } = await staff('store_manager');
+    const { principal: helper, employee } = await staff('project_manager');
     const leave = await approved(employee.id, '2035-05-09', '2035-05-10');
     await follow(leave.id);
     expect(await awayOf(leave.id)).toEqual([]);

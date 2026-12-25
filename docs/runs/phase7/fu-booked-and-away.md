@@ -186,7 +186,7 @@ Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de
 2. `projects.project.assign` takes both `seen` (the people, from `fix/fu-seen-areas`) and `visits` (what the question named). When a colleague changed the people meanwhile, the question closes and the form says it.
 3. `admin.user.role.set` sends the visits only. The roles its page showed are `fix/fu-two-tabs`'s (`rolesRead`), which will meet this input at its join.
 4. A visit's link in a question opens in a new tab, so the decision is not lost.
-5. The plan's one-off lists show at most 50 visits and count the rest.
+5. *Somebody else has to go* and each question name at most 50 visits and count the rest.
 
 **Not built, for the lead**
 - The customer's reminder may still name a person who since cannot come.
