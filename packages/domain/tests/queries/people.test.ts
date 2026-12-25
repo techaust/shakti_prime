@@ -184,6 +184,7 @@ describe('the views and filters', () => {
     working: 'working',
     invited: 'invited',
     suspended: 'suspended',
+    left: 'left',
     all: 'all',
   };
 
@@ -196,6 +197,7 @@ describe('the views and filters', () => {
     expect(await names({ view: 'working' })).toEqual(['a working', 'b both', 'c two']);
     expect(await names({ view: 'invited' })).toEqual(['d invited']);
     expect(await names({ view: 'suspended' })).toEqual(['e suspended', 'f suspended owner']);
+    expect(await names({ view: 'left' })).toEqual(['g gone', 'h gone owner']);
     expect(await names()).toHaveLength(8);
     expect(await names({ view: 'all' })).toEqual(await names());
   });
@@ -219,7 +221,16 @@ describe('the views and filters', () => {
         }
       }
     }
-    expect(await count()).toEqual({ needsYou: 3, working: 3, invited: 1, suspended: 2, all: 8 });
+    expect(await count()).toEqual({
+      needsYou: 3,
+      leftSignIns: { people: [], more: false },
+      nightClosed: [],
+      working: 3,
+      invited: 1,
+      suspended: 2,
+      left: 2,
+      all: 8,
+    });
   });
 
   it('takes a company and a role together as that role in that company', async () => {

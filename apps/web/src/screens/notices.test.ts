@@ -54,7 +54,7 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
         subjectId: subject,
       }),
     ).toBe(`/orders/2/${subject}`);
-    // A person who left and can still sign in, on Team members, or the list to who may not read them.
+    // A person who left and can still sign in, on their page, or the list to who may not read them.
     const left = {
       type: 'left_can_sign_in' as const,
       entityId: 2,
@@ -63,7 +63,7 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
       subjectId: subject,
     };
     expect(noticeHref({ ...left, left: { userId: account } })).toBe(
-      `/admin/users?person=${account}`,
+      `/admin/users/${account}`,
     );
     expect(noticeHref({ ...left, left: null })).toBe('/admin/users');
     // J1: a project kept for its cancelled order opens the project.

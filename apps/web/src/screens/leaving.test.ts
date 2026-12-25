@@ -57,7 +57,7 @@ describe('what stands in the name of a person who leaves', () => {
       { id: 'hr-leave', href: '/hr/leave' as Route },
     ];
     expect(standingLinks(menu, USER)).toEqual({
-      openLeads: `/admin/users?person=${USER}`,
+      openLeads: `/admin/users/${USER}`,
       leaveToDecide: '/hr/leave',
     });
     expect(standingLinks([], USER)).toEqual({});
@@ -106,15 +106,15 @@ describe('whether Team members lists what stands in a name', () => {
   const user = { id: USER, status: 'offboarded', left: true } as const;
 
   it('does of whoever left or is suspended, and no more once a staff list has them back', () => {
-    expect(handsOver(user, [])).toBe(true);
-    expect(handsOver({ ...user, left: false }, [])).toBe(false);
-    expect(handsOver({ ...user, status: 'suspended', left: false }, [])).toBe(true);
+    expect(handsOver(user, null)).toBe(true);
+    expect(handsOver({ ...user, left: false }, null)).toBe(false);
+    expect(handsOver({ ...user, status: 'suspended', left: false }, null)).toBe(true);
   });
 
   it('does of whoever left and can still sign in, and not of anybody at work', () => {
-    const active = { id: USER, status: 'active', left: false } as const;
-    expect(handsOver(active, [{ userId: USER }])).toBe(true);
-    expect(handsOver(active, [{ userId: RECORD }])).toBe(false);
+    const active = { status: 'active', left: false } as const;
+    expect(handsOver(active, { userId: USER })).toBe(true);
+    expect(handsOver(active, null)).toBe(false);
   });
 });
 

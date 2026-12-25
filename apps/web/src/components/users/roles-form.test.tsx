@@ -1,21 +1,27 @@
 // @vitest-environment jsdom
-import { TeamOptionsDto, UserDto } from '@shakti/contracts';
+import { TeamOptionsDto, UserDto, type PersonRowDto, type UserPageDto } from '@shakti/contracts';
+import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import en from '../../../messages/en.json';
 import { button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
+import { ReactivateQuestion } from '../leaving/reactivate-question';
+import { SuspendQuestion } from '../leaving/suspend-question';
+import { PeopleTable } from './people-table';
 import { PersonQuestion } from './person-question';
 import { RolesForm } from './roles-form';
 
 const countOpenLeads = vi.hoisted(() => vi.fn());
 const listTeamOptions = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/teams', () => ({ countOpenLeads, listTeamOptions }));
-vi.mock('../../actions/admin', () => ({
+const actions = vi.hoisted(() => ({
   setUserRoles: vi.fn(),
+  inviteUser: vi.fn(),
+  listUsers: vi.fn(),
   reactivateUser: vi.fn(),
   resetTwoFactor: vi.fn(),
   suspendUser: vi.fn(),
   clearSignInLock: vi.fn(),
 }));
+vi.mock('../../actions/admin', () => actions);
 const listCallerProfiles = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/handover', () => ({
   listCallerProfiles,
@@ -34,6 +40,7 @@ const user = UserDto.parse({
   displayName: 'Asha Devi',
   phone: null,
   status: 'active',
+  left: false,
   theme: 'system',
   twoFactorEnabled: false,
   lastLoginAt: '2026-12-21T03:42:00.000Z',
@@ -90,31 +97,130 @@ describe('taking a person’s access to a company away (M2)', () => {
   });
 });
 
-describe('letting somebody work again (M1)', () => {
-  const ask = async (lastLoginAt: string | null) => {
-    await mount(
-      <PersonQuestion
-        act="reactivate"
-        user={{ ...user, status: 'suspended', lastLoginAt }}
-        returnFocusTo={() => []}
-        onDone={vi.fn()}
-        onClose={vi.fn()}
-      />,
-    );
-    await vi.waitFor(async () => {
-      await settled();
-      expect(text()).toContain('Let Asha Devi work again?');
-    });
-  };
+/** The question in the page, once its code has come. */
+async function asked(node: ReactNode, title: string): Promise<void> {
+  await mount(node);
+  await vi.waitFor(async () => {
+    await settled();
+    expect(text()).toContain(title);
+  });
+}
+const shared = { returnFocusTo: () => [], onDone: vi.fn(), onClose: vi.fn() };
 
-  it('tells of the way in of somebody who never signed in, and never of a password they lack', async () => {
-    await ask(null);
-    expect(text()).toContain(en.users.reactivateDialog.neverSignedIn);
-    expect(text()).not.toContain(en.users.reactivateDialog.intro);
+describe('opening the sign-in of somebody again (M1)', () => {
+  it('tells of the way in of somebody who has no password, and that HR puts back who left', async () => {
+    await asked(
+      <ReactivateQuestion {...shared} userId={user.id} name="Asha Devi" left />,
+      'Reactivate Asha Devi?',
+    );
+    expect(text()).toContain('If they never set a password, send them the invitation again.');
+    expect(text()).toContain('ask HR to put them back on the staff list too');
+    actions.reactivateUser.mockResolvedValue({ ok: true, data: { ...user, status: 'invited' } });
+    await click(button('Reactivate'));
+    expect(actions.reactivateUser.mock.calls[0]?.[0]).toEqual({ userId: user.id });
+    await settled();
+    expect(shared.onDone).toHaveBeenCalled();
   });
 
-  it('tells everybody else that their own password still works', async () => {
-    await ask(user.lastLoginAt);
-    expect(text()).toContain(en.users.reactivateDialog.intro);
+  it('says nothing of leaving to anybody else', async () => {
+    await asked(
+      <ReactivateQuestion {...shared} userId={user.id} name="Asha Devi" />,
+      'Reactivate Asha Devi?',
+    );
+    expect(text()).not.toContain('ask HR');
+  });
+});
+
+describe('suspending a person', () => {
+  const suspend = async (onStaffElsewhere?: boolean) => {
+    actions.suspendUser.mockReset();
+    actions.suspendUser.mockResolvedValue({ ok: true, data: user });
+    await asked(
+      <SuspendQuestion
+        {...shared}
+        userId={user.id}
+        name="Asha Devi"
+        onStaffElsewhere={onStaffElsewhere}
+      />,
+      'Suspend Asha Devi?',
+    );
+    await click(button('Suspend'));
+    return actions.suspendUser.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('sends what the page said of somebody who left, and nothing of the kind of anybody else', async () => {
+    expect(await suspend(false)).toEqual({ userId: user.id, seen: { onStaffElsewhere: false } });
+    await unmount();
+    expect(await suspend()).toEqual({ userId: user.id });
+  });
+});
+
+describe('sending an invitation again', () => {
+  it('invites them as they were, so that no role or team of theirs is changed', async () => {
+    actions.inviteUser.mockResolvedValue({ ok: true, data: { ...user, alreadyInvited: true } });
+    await asked(
+      <PersonQuestion {...shared} act="inviteAgain" user={{ ...user, status: 'invited' }} />,
+      'Send Asha Devi the invitation again?',
+    );
+    expect(text()).toContain('A new email goes to asha@shakti.test');
+    await click(button('Send invitation'));
+    expect(actions.inviteUser.mock.calls[0]?.[0]).toEqual({
+      email: user.email,
+      displayName: 'Asha Devi',
+      entityRoles: [
+        { entityId: 1, roleKey: 'accounts' },
+        { entityId: 2, roleKey: 'accounts' },
+      ],
+    });
+  });
+});
+
+describe('the list read again', () => {
+  const row = (n: number, over: Partial<PersonRowDto> = {}): PersonRowDto => ({
+    ...user,
+    id: id(n),
+    displayName: `Person ${String(n)}`,
+    needs: [],
+    ...over,
+  });
+  /** The list, and the page read again: a colleague or an act above it changed somebody. */
+  function Page({ first, then }: { first: UserPageDto; then: UserPageDto }) {
+    const [initial, setInitial] = useState(first);
+    return (
+      <>
+        <button
+          onClick={() => {
+            setInitial(then);
+          }}
+        >
+          Read again
+        </button>
+        <PeopleTable
+          view="all"
+          filters={{}}
+          initial={initial}
+          selfId={id(99)}
+          companyNames={{ 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' }}
+          teamNames={{}}
+        />
+      </>
+    );
+  }
+
+  it('starts again after an act, so that no row added before says what is no longer so', async () => {
+    actions.listUsers.mockResolvedValue({ ok: true, data: { items: [row(2)], nextCursor: null } });
+    await mount(
+      <Page
+        first={{ items: [row(1)], nextCursor: 'more' }}
+        then={{ items: [row(1, { status: 'suspended' })], nextCursor: 'more' }}
+      />,
+    );
+    await click(button('Load more'));
+    await settled();
+    expect(text()).toContain('Person 2');
+    await click(button('Read again'));
+    expect(text()).toContain('Suspended');
+    expect(text()).not.toContain('Person 2');
+    expect(button('Load more')).toBeDefined();
   });
 });

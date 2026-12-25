@@ -3,22 +3,28 @@ import {
   PersonRowDto,
   TeamOptionsDto,
   UserPageDto,
+  type LeftSignInDto,
+  type NightClosedDto,
   type PersonNeed,
+  type PersonStandingDto,
   type SessionDto,
 } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { renderToReadableStream, renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { PeopleScreen } from './people-screen';
 import { PeopleTable } from './people-table';
 import { PersonScreen } from './person-screen';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => '/admin/users',
+  useSearchParams: () => new URLSearchParams(),
 }));
 vi.mock('../../actions/admin', () => ({ listUsers: vi.fn() }));
 vi.mock('../../actions/field', () => ({}));
+vi.mock('../../actions/handover', () => ({}));
 
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const NAMES = { 1: 'Shakti Supreme', 2: 'Shakti Motor Pumps' };
@@ -52,6 +58,21 @@ const render = (node: React.ReactNode) =>
       {node}
     </NextIntlClientProvider>,
   );
+
+const LEFT: LeftSignInDto = {
+  userId: id(1),
+  name: 'Asha Devi',
+  companies: [{ entityId: 1, roleKey: 'tele_caller_cc', employeeId: id(8), leftOn: '2026-12-01' }],
+  onStaffElsewhere: false,
+  takenOff: false,
+  canChangeAccess: true,
+};
+/** The words alone: a date is held together in a mark of its own. */
+const words = (html: string) => html.replace(/<[^>]+>/g, '');
+
+/** A button of these words, whatever of the kit stands around them. */
+const pressable = (label: string, flags = '') =>
+  new RegExp(`<button[^>]*>(?:<[^>]+>)*${label}<`, flags);
 
 describe('the list of People', () => {
   const list = (person: Partial<PersonRowDto>, view: 'all' | 'needs_you' = 'all') =>
@@ -97,10 +118,86 @@ describe('the list of People', () => {
     expect(invited).toContain('Not yet');
   });
 
+  it('says Left only while no staff list has them', () => {
+    expect(words(list({ status: 'offboarded', left: true }))).toContain('Left');
+    const back = words(list({ status: 'offboarded', left: false }));
+    expect(back).toContain('Suspended');
+    expect(back).not.toContain('Left');
+    const owner = { needs: [{ kind: 'leaves_open_leads' as const, leads: 2 }], left: false };
+    expect(words(list({ status: 'offboarded', ...owner }))).toContain('Suspended');
+  });
+
   it('offers no change of roles for a person who also works where nobody is looking', () => {
     const html = list({ needs: [gap], canChangeAccess: false });
     expect(html).toContain('Needs a team');
     expect(html).not.toContain('?change=roles');
+  });
+});
+
+describe('the page of People', () => {
+  const closed: NightClosedDto = {
+    entityId: 2,
+    userId: id(2),
+    name: 'Mohan Lal',
+    employeeId: id(8),
+    backOnStaff: false,
+    stillClosed: true,
+  };
+  const screen = async (
+    view: 'needs_you' | 'working',
+    named: { left?: LeftSignInDto[]; closed?: NightClosedDto[] },
+    needsYou = 2,
+  ) => {
+    const people = named.left ?? [];
+    const nightClosed = named.closed ?? [];
+    // The two lists are fetched only when somebody is named, so the page is drawn to its end.
+    const stream = await renderToReadableStream(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+        <PeopleScreen
+          view={view}
+          chosen
+          filters={{}}
+          counts={{
+            needsYou,
+            leftSignIns: { people, more: false },
+            nightClosed,
+            working: 4,
+            invited: 0,
+            suspended: 0,
+            left: 3,
+            all: 7,
+          }}
+          initial={{ items: [], nextCursor: null }}
+          selfId={id(7)}
+          companies={COMPANIES}
+          companyNames={NAMES}
+          roles={[]}
+          teamNames={{}}
+          canOpenRoles
+          canPutBack
+        />
+      </NextIntlClientProvider>,
+    );
+    await stream.allReady;
+    return new Response(stream).text();
+  };
+
+  it('names who left and can still sign in, and whose sign-in the night closed, before the list', async () => {
+    const html = await screen('needs_you', { left: [LEFT], closed: [closed] });
+    expect(words(html)).toContain('Asha Devi left on 01-12-2026');
+    expect(html).toContain('aria-label="Suspend Asha Devi"');
+    expect(html).toContain('Marked as left in Shakti Motor Pumps. Their sign-in is closed.');
+    expect(html).toContain(`href="/hr/people/${id(8)}"`);
+    expect(html).toContain('2 people need you');
+    // With somebody named, the empty list under them does not say that nobody is.
+    expect(html).not.toContain(en.users.none.needs_you);
+    expect(html).toContain('view=left');
+  });
+
+  it('names nobody on another view, and says so when nobody needs anything', async () => {
+    const other = await screen('working', { left: [LEFT], closed: [closed] });
+    expect(words(other)).not.toContain('left on');
+    expect(await screen('needs_you', {}, 0)).toContain(en.users.none.needs_you);
   });
 });
 
@@ -110,10 +207,17 @@ describe('a person’s own page', () => {
     selfId = id(7),
     canOpenRoles = true,
     sessions: SessionDto[] = [],
+    standing?: PersonStandingDto,
   ) =>
     render(
       <PersonScreen
-        person={PersonDto.parse({ user, needs: [], openLeads: [], ...person })}
+        person={PersonDto.parse({
+          user,
+          needs: [],
+          leftSignIn: null,
+          openLeads: [],
+          ...person,
+        })}
         selfId={selfId}
         companies={COMPANIES}
         teamOptions={TeamOptionsDto.parse({
@@ -124,6 +228,8 @@ describe('a person’s own page', () => {
         sessions={{ data: sessions, failure: undefined }}
         currentSessionId={id(50)}
         phones={undefined}
+        standing={standing === undefined ? undefined : { data: standing, failure: undefined }}
+        links={{ openLeads: '/admin/users/own', teams: '/admin/teams' }}
         now="2026-12-24T05:30:00.000Z"
         canOpenRoles={canOpenRoles}
       />,
@@ -186,6 +292,70 @@ describe('a person’s own page', () => {
     });
     expect(moved).toContain('They are at Shakti Motor Pumps (7).');
     expect(moved).not.toContain('Shakti Supreme (30)');
+  });
+
+  it('says of somebody who left that they can still sign in, and what stands in their name', () => {
+    const standing: PersonStandingDto = {
+      openLeads: [{ entityId: 1, count: 4 }],
+      visits: [],
+      leaveToDecide: [],
+      correctionsToDecide: [],
+      claimsToDecide: [],
+      teams: [{ teamId: id(9), entityId: 1, name: 'North' }],
+    };
+    const open = page({ leftSignIn: LEFT }, id(7), true, [], standing);
+    expect(words(open)).toContain('Asha Devi left on 01-12-2026');
+    expect(open).toMatch(pressable('Suspend'));
+    expect(open).toContain('Still in the name of Asha Devi');
+    expect(open).toContain('4 open leads');
+    // The leads are moved here: no link leads from the page to itself.
+    expect(open).toMatch(pressable('Move all leads'));
+    expect(open).not.toContain('/admin/users/own');
+    expect(open).toContain('href="/admin/teams"');
+
+    // Closed, the leads have their band, and are not said twice.
+    const shut = page(
+      {
+        user: { ...user, status: 'offboarded', left: true },
+        needs: [{ kind: 'leaves_open_leads', leads: 4 }],
+        openLeads: [{ entityId: 1, leads: 4 }],
+      },
+      id(7),
+      true,
+      [],
+      standing,
+    );
+    expect(words(shut)).toContain('Left');
+    expect(shut).toContain('4 open leads are still with Asha Devi');
+    expect(shut.match(pressable('Move all leads', 'g'))).toHaveLength(1);
+    expect(shut).toContain('1 team with no other team lead');
+    // They come back in the roles they are to have.
+    expect(shut).toContain('?change=roles');
+  });
+
+  it('leads to their roles where another company has them at work, and to nothing from one company', () => {
+    const elsewhere = page({ leftSignIn: { ...LEFT, onStaffElsewhere: true } });
+    expect(elsewhere).toContain('Take away their role in Shakti Supreme.');
+    expect(elsewhere).not.toMatch(pressable('Suspend'));
+    expect(elsewhere.match(/\?change=roles/g)).toHaveLength(2);
+    const alone = page({
+      user: { ...user, canChangeAccess: false },
+      leftSignIn: { ...LEFT, canChangeAccess: false },
+    });
+    expect(words(alone)).toContain('Asha Devi left on 01-12-2026');
+    expect(alone).not.toMatch(pressable('Suspend'));
+    expect(alone.match(/choose All companies/gi)).toHaveLength(1);
+  });
+
+  it('sends the invitation again to somebody still invited, from their page', () => {
+    const invited = {
+      user: { ...user, status: 'invited' as const, lastLoginAt: null },
+      needs: [{ kind: 'never_signed_in' as const, since: '2026-12-21T03:42:00.000Z' }],
+    };
+    expect(page(invited)).toMatch(pressable('Send invitation again'));
+    const alone = page({ ...invited, user: { ...invited.user, canChangeAccess: false } });
+    expect(alone).toContain('Asha Devi has not signed in yet');
+    expect(alone).not.toContain('Send invitation again');
   });
 
   it('marks the browser the page is read with, and leaves its Sign out to the menu', () => {

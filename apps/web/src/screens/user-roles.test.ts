@@ -214,7 +214,7 @@ describe('row actions', () => {
   });
 });
 
-describe('how a sign-in stands, as Team members says it', () => {
+describe('how a sign-in stands, as People says it', () => {
   it('is Left only while no staff list has the person back', () => {
     expect(shownStatus({ status: 'offboarded', left: true })).toBe('offboarded');
     expect(shownStatus({ status: 'offboarded', left: false })).toBe('suspended');

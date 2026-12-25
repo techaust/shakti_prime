@@ -9776,7 +9776,7 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day has come and their sign-in is still open. Tap to open their page, then suspend them or take away their role."
+      "body": "A person's last day has come and their sign-in is still open. Tap to open People, then suspend them or take away their role."
     },
     "feedback_received": {
       "title": "New feedback",

@@ -232,7 +232,7 @@ async function main(): Promise<void> {
     await time(`the counts, ${who}`, principal, async (ctx) =>
       JSON.stringify(await countUsers(ctx, {})),
     );
-    for (const view of ['needs_you', 'working', 'all'] as const) {
+    for (const view of ['needs_you', 'working', 'left', 'all'] as const) {
       await time(`the list, ${view}, ${who}`, principal, async (ctx) => {
         const { items } = await listUsers(ctx, { view });
         return `${String(items.length)} rows`;
