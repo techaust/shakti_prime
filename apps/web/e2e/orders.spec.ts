@@ -5,11 +5,14 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   showCompany,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
+import { openView } from './support/customers';
 import { solidPng } from './support/png';
 import {
   QUOTE_JOURNEY_COMPANY,
@@ -120,12 +123,16 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
       timeout: 30_000,
     });
-    await expect(section(page, 'Leads').getByText('Won', { exact: true })).toBeVisible();
-    await expect(section(page, 'Orders').getByRole('link', { name: orderNo })).toBeVisible();
+    // The lead that was won is among the closed ones, and the order among the quotes and orders.
+    await (await hydrated(page.getByText('Closed leads'))).click();
+    await expect(page.getByText(', Won')).toBeVisible();
+    await openView(page, 'Quotes and orders');
 
     // Cancelling the order: the question says what becomes of its project, which was drafted when
     // the order was confirmed and has no step done, and that is what happens to it.
-    await section(page, 'Orders').getByRole('link', { name: orderNo }).click();
+    await rowOf(tableOrCards(page, 'Quotes and orders'), orderNo)
+      .getByRole('link', { name: orderNo })
+      .click();
     await expect(orderTitle).toHaveText(orderNo, { timeout: 30_000 });
     const projectLink = page.getByRole('link', { name: /SMP\/PRJ\/\d{4}-\d{2}\/\d{4,}/ });
     await expect(async () => {
@@ -179,7 +186,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
       `/customers/${dealer.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
     );
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
-    await section(page, 'Orders').getByRole('link', { name: 'New dealer order' }).click();
+    await page.getByRole('link', { name: 'New dealer order' }).click();
     await expect(
       page.getByRole('heading', { name: `Order for ${dealer.name}`, level: 1 }),
     ).toBeVisible();

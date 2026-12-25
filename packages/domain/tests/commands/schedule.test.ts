@@ -2593,6 +2593,20 @@ describe('a project’s own visits', () => {
     expect(await contactOf(manager)).toEqual({
       phone: { e164: '+919876540912', mayCall: false },
     });
+    // Nor when it is another customer's record that says so.
+    const other = nextId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`update contact_phones set is_dnd = false where contact_id = ${contact}`;
+        await tx`insert into contacts (id, name, created_by)
+          values (${other}, 'schedule suite contact', ${manager.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_dnd, created_by)
+          values (${nextId()}, ${other}, '+919876540912', true, ${manager.id})`;
+      }),
+    );
+    expect(await contactOf(manager)).toEqual({
+      phone: { e164: '+919876540912', mayCall: false },
+    });
 
     // Booking visits without reading customers shows no number.
     const blind: Principal = {

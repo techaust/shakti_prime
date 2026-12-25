@@ -373,6 +373,44 @@ describe('a row', () => {
     expect(JSON.stringify(barred)).not.toContain(phone[0]?.e164.slice(3));
   });
 
+  it('offers neither Call nor Give out to who reads the leads without the right to them', async () => {
+    for (const role of ['accounts', 'project_manager'] as const) {
+      const who = await createTestPrincipal(role, [1]);
+      const seen = await all(who, 'open', { q: tag, limit: 100 });
+      expect(names(seen)).toContain('nobody');
+      expect(names(seen)).toContain('fresh');
+      expect(seen.map((row) => [row.mayCall, row.mayGiveOut])).toEqual(
+        seen.map(() => [false, false]),
+      );
+    }
+    // Who may give leads out is not offered to call one of nobody by that right alone.
+    const [nobody] = await all(lead1, 'unowned');
+    expect(nobody?.mayGiveOut).toBe(true);
+  });
+
+  it('says that the customer asked for no calls, on the list and on the board', async () => {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into consents (id, contact_id, channel, purpose, source, text_version, given_at,
+                                     withdrawn_at, created_by)
+               select ${newId()}, ac.contact_id, 'call', 'service', 'verbal', 'v1',
+                      now() - interval '2 days', now() - interval '1 day', ${caller.id}
+                 from opportunities o
+                 join account_contacts ac on ac.account_id = o.account_id and ac.role = 'owner'
+                where o.id = ${id.today ?? ''}`,
+    );
+    const listed = (await all(caller, 'open')).find((row) => row.id === id.today);
+    expect(listed).toMatchObject({ mayCall: true, callBlock: 'consent_withdrawn' });
+    const board = await listBoardLeadsAcross(
+      caller,
+      (scope, fn) => withRequestContext(caller, scope, fn),
+      { pipelineKey: 'farmer_pumps' },
+      NOW,
+    );
+    expect(board.items.find((card) => card.id === id.today)?.callBlock).toBe('consent_withdrawn');
+  });
+
   it('offers no call on the list or the board to a number another customer’s record has on the list', async () => {
     const e164 = `+91${testPhone()}`;
     const numberOf = (key: string, onDnd: boolean) =>

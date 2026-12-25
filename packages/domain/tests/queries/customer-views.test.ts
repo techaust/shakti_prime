@@ -13,11 +13,13 @@ import {
   testTag,
   tierId,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { addNote } from '../../src/commands/crm/customer';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { customerScope, type CompanyRead } from '../../src/queries/across-companies';
 import {
@@ -272,6 +274,40 @@ describe('the customers with open work', () => {
   });
 });
 
+describe('work with a customer the reader may not open', () => {
+  it('is not counted and has no place in the list', async () => {
+    // The project is this engineer's; its customer is a caller's.
+    const engineer = await createTestPrincipal('field_engineer', [1]);
+    const before = await asMigrator(
+      (m) => m<{ owner_id: string }[]>`select owner_id from projects where fy = ${FY}`,
+    );
+    const given = (ownerId: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          // Who may be given a project is asked by its own trigger, and not what is tried here.
+          await tx`set local session_replication_role = replica`;
+          await tx`update projects set owner_id = ${ownerId} where fy = ${FY}`;
+        }),
+      );
+    await given(engineer.id);
+    const seen = await asPrincipal(engineer, async ({ tx }) => ({
+      projects: (await tx.execute(sql`select 1 from projects where fy = ${FY}`)).length,
+      customers: (
+        await tx.execute(
+          sql`select 1 from account_entities where account_id = ${account.ordered ?? ''}`,
+        )
+      ).length,
+    }));
+    expect(seen).toEqual({ projects: 1, customers: 0 });
+    const read1 = read(engineer);
+    const views = await countCustomerViewsAcross(engineer, read1, {});
+    const page = await listCustomersWithWorkAcross(engineer, read1, {}, NOW);
+    expect(views.find((v) => v.view === 'with_work')?.count).toBe(0);
+    expect([page.items, page.nextCursor]).toEqual([[], null]);
+    await given(before[0]?.owner_id ?? '');
+  });
+});
+
 describe('the views’ counts', () => {
   it('are what each view lists, for each reader and under each filter', async () => {
     for (const who of [caller, colleague, lead1, leadOfTwo, abroad, gm]) {
@@ -355,6 +391,41 @@ describe('a row of the list', () => {
     );
     expect(await row(caller, 'later')).toMatchObject({ callBlock: 'on_dnd' });
     expect(JSON.stringify(await row(caller, 'later'))).not.toContain(phones.later);
+  });
+
+  it('is not there for a customer who was joined with another', async () => {
+    await customer('twice', caller, 1, { created_at: ago(2) });
+    // Without words, since a search looks at no closed record in the first place.
+    const listed = async () =>
+      names((await asPrincipal(caller, (ctx) => listCustomers(ctx, { limit: 200 }, NOW))).items);
+    const every = async () =>
+      (await countCustomerViewsAcross(caller, read(caller), {})).find((v) => v.view === 'all')
+        ?.count ?? 0;
+    const before = await every();
+    expect(await listed()).toContain('twice');
+    await asPrincipal(gm, (context) =>
+      runCommand(
+        mergeCustomers,
+        { context, audit, outbox },
+        { entityId: 1, keptAccountId: account.done, mergedAccountId: account.twice },
+      ),
+    );
+    expect(await listed()).not.toContain('twice');
+    expect(await every()).toBe(before - 1);
+    await asPrincipal(gm, async (context) => {
+      const [merge] = (await context.tx.execute(
+        sql`select id from customer_merges where merged_account_id = ${account.twice}`,
+      )) as unknown as { id: string }[];
+      return runCommand(
+        unmergeCustomers,
+        { context, audit, outbox },
+        { entityId: 1, mergeId: merge?.id },
+      );
+    });
+    // Out of the views the other cases count.
+    await asMigrator(
+      (m) => m`update opportunities set state = 'lost' where id = ${leadId.twice ?? ''}`,
+    );
   });
 
   it('carries the main number’s last four digits, and no field the screen does not show', async () => {
@@ -459,6 +530,19 @@ describe('a customer’s page by view', () => {
         );
       }
     }
+  });
+
+  it('offers a change of the price list to whoever may set it alone', async () => {
+    const roles = ['executive', 'general_manager', 'sales_team_lead', 'accounts'] as const;
+    const may = await Promise.all(
+      roles.map(async (role) => {
+        const who = await createTestPrincipal(role, role === 'executive' ? [1, 2, 3, 4] : [1], {
+          ...(role === 'sales_team_lead' ? { teamId: lead1.teamId } : {}),
+        });
+        return (await parts(who, 'called')).header.canSetTier;
+      }),
+    );
+    expect(may).toEqual([true, false, false, false]);
   });
 
   it('lists what is open as the list’s row has it, the most pressing first', async () => {

@@ -7428,7 +7428,11 @@
       "noneLater": "No calls are set for later today."
     },
     "tries": "{count, plural, one {# try without an answer} other {# tries without an answer}}",
-    "doNotCall": "Do not call",
+    "cannotCall": {
+      "no_number": "No phone number",
+      "on_dnd": "On the do not disturb list",
+      "consent_withdrawn": "Asked us not to call"
+    },
     "lead": {
       "numberLabel": "Number to dial"
     },

@@ -154,6 +154,7 @@ const queueItem = (who: Who): CallQueueItemDto => ({
   attempts: 0,
   lastCallAt: null,
   consentWithdrawn: false,
+  onDnd: false,
 });
 const queue = {
   items: WHO.map(queueItem),
