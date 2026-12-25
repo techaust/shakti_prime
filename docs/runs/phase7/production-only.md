@@ -753,7 +753,8 @@ Each was seen to fail first, or its guard was taken out and the test failed.
 | Lint of the whole repository, typecheck, format, copy-lint | clean; 12 of 12; clean; clean |
 | Unit tests: `web`, `@shakti/db`, `@shakti/contracts`, the field app | 3,509 passed and 1 skipped; 299; 382; 591 |
 | The load test's own tests, and its seed's types | 54 passed; clean |
-| `clean-start-made-up-data.test.ts` on 54332 | 8 passed. **The full security suite was not run here** |
+| `clean-start-made-up-data.test.ts` on 54332 | 8 passed |
+| The full security suite on `4dd7208d0`, each part on a fresh database, side by side, by the seat session | db 129 files, 4,113 passed, 2 skipped; domain 214 files, 3,635 passed; web 80 files, 918 passed, 3 skipped; all exit 0 |
 | Build; page budgets | built; 139 pages within theirs |
 | Journeys `error-words` and `ocr-trace`, three sizes | 49 passed, 4 skipped (`ocr-trace` reads its one build in one size) |
 | Document links | two bad, neither of this round: `fu-label-files.md`, and the lead's own note of 15:50, whose file is on another branch |
