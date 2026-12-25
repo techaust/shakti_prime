@@ -151,6 +151,44 @@ What the ways **T**, **B**, **P** and **R** do today was run, not guessed: the f
 - **10 to 15:** with them, each being a line or a test. 14, a website's lead: left out, never guessed.
 - Each seen red once. No limit is raised (`/targets` and `/inbox` stand at theirs). `report: fu-commas mends`. The customers' join goes first.
 
+### The mends of the review, 25-12-2026, seat 8's cloud VM
+**Two merges of `join/two`.** `5ecea50a1` (at `241cf5805`, clean) and `c0b88b89c` (at `cf86c7920`): the second because the customers, the returns and the shell's panels, joined meanwhile, clashed with four files here. `join/two`'s messages stand with this branch's seven sentences added; a sizing has left the customer's page, so its comma step went from `customers.spec.ts` to `converting.spec.ts`.
+
+"Red" is what failed on the code before the mend.
+
+| No. | Done | Commit | Red before |
+|---|---|---|---|
+| 1 | A filled cell past the last heading is kept as "No heading 1", "No heading 2" and makes its row one to correct (`more_than_headings`), for every kind of file, for commas, semicolons, tabs and workbooks. The matching step says how many such rows there are before they are checked; the download of rows to correct brings each out whole, and brought back uncorrected it is refused again. Empty extra cells refuse nothing. No migration. | `84a48a246` | 10 cases of `parse.test.ts`; on Postgres `…,7,5,100` and `1,200,80` were valid rows, now two to correct and nothing in `stock_movements` |
+| 2 | Not here: `feat/vs-returns` brought it, and it is in with the second merge. | | |
+| 3 | `percentTotal()` reads by `twoDecimals()`, the save's own reader. | `1d3e683ef` | "40.000" beside 60 gave 100 % |
+| 4 | A box of the terms (name, kind, figure, days) forgets its sentence as it changes; the sum's sentence goes with any share, and with a payment added or removed. Only the box of the last press is read out. | `1d3e683ef` | the old sentence stood under the share put right, the sum's under another |
+| 5 | The most leads of a converter: anything that is no whole number is told so, and the sentence goes as one types. The score rules had the same silence for "five" and "₹5" and say it too. Every other user of `commaWords()` has a sentence of its own to fall back on (read one by one). | `1d3e683ef` | nothing was said of "₹1,200" |
+| 6 | The lead's facts and the sizing stop before anything is sent when a box holds no number, and say "Write a number, such as 1200 or 7.5." or, of a depth, a bill and a roof, "Write a whole number, such as 7 or 8." A bill may carry its ₹. | `1d3e683ef` | "7.5 kW" was sent, with no sentence at the box |
+| 7 | `commaProblem()` knows 1,250,000 and 125,000: "Write 1250000, without commas.", on the phone and in files too. Of what is counted whole, "7,5" is asked for as a whole number. Both copies are equal. | `1d3e683ef` | the rule's table and the box of a dealer's days |
+| 8 | `useSentCommas()` gives the first wrong box of the last press `role="alert"`, drawn anew at each press. | `1d3e683ef` | no alert on the page |
+| 9 | Not here: put on `feat/vs-customers` by the agent of that lane, and in with the second merge. | | |
+| 10 | A line each in `comma-boxes.test.tsx`: the terms' share and amount first, a month's stock, an incentive's amount, a loan's two amounts, a price sheet's box, a vendor quote's rate and smallest order, a site check, a checklist's range, a target; on the phone a checklist's sentence. A credit note's new form (`claim-forms.test.tsx`, from the returns) tries "1,5" itself, with its own sentence. | `84c3a6b5d` | the sentences taken out: see "Where it stands" |
+| 11 | `LEAVING` is gone; a `filter` before a `join('')` is seen; the phone's `app` folder is read. Without `LEAVING` the guard found one more, in `use-say-earlier.ts`, which `join/two` had just mended. | `1d3e683ef` | the two planted filters passed, and `expenses.tsx` was not read |
+| 12 | The help says what the boxes do: most take thousands' commas, any other comma is not saved and is asked for again, and a number without commas is taken everywhere. The load on the bill and the load they allow name the number. `feat/vs-sales` does read both builders by the rule. | `84c3a6b5d`, `1d3e683ef` | "such as 3 or 5.5" of "1,5" |
+| 13 | Digits by a pattern in the facts, the days of a payment, the phone's numbers and what it reads back, and the records of a breach, where an emptied box was saved as 0. | `1d3e683ef` | "0x10" was 16, "1e3" 1000, "0x1F" 31 days |
+| 14 | A website's lead: a number followed by a space or comma and a digit, or that begins with its point (".5 HP" was 5), is left out. | `1d3e683ef` | "1, 200 ft" was 1 |
+| 15 | `comma-readers.test.ts` went into `typed-commas.test.ts`; the double line is out. | `84c3a6b5d`, `1d3e683ef` | |
+
+**Decisions the ruling did not settle**
+1. Workbooks are held to finding 1 as well: a CSV cut by its commas, opened and saved in Excel, holds the same wrong figures.
+2. "No heading 1" and its like are reserved: a file that has such a heading is read as one of these downloads.
+3. Boxes that take no comma at all (a referral's commission, a parcel's weight, a tax rate and its shares, a leave's days, a vendor's days, a shift's minutes) are as they were, and the help no longer says otherwise.
+
+**What finding 1 cannot see.** A cut row that still fits under the headings, because its last cells were left out (`H,A1,SKU,7,5,100` under six headings, the last one Notes), looks like any other row. So does one under a heading row that was itself cut (`Price, per unit` without quotes is two headings). Nothing in the file tells them apart; the check's list of rows, read before they are added, is what is left.
+
+**Where it stands** (25-12-2026, 16:20 UTC, at `25102683d`)
+- Every finding the ruling names has its mend committed and pushed; 2 and 9 came with the joins.
+- Run and green before the second merge: finding 1's domain units (156), web units (132) and Postgres suites (233); `ingest-map` (7); the web units near the mends (482 of 484, the two since mended); the phone's two files (41).
+- Run after it: typecheck of contracts, ui, domain and field clean; web had three errors, mended in `25102683d`; web units 456 passed.
+- Running: web's typecheck again, the web units near the mends, and the sentences of finding 10 taken out one by one to see their tests fail.
+- Not run: whole lint, `format:check`, `copy-lint`, the whole unit suites, build and `js-budget`, the web's Postgres suite `typed-commas`, the domain's Postgres suites after the merge, the journeys (`imports`, `converting`, `lead-sources`, `handover`, `finance`, `customers`).
+- Next: those, in that order.
+
 ## Review
 **Reviewed 25-12-2026, seat 8's cloud VM, by a seat that built none of it.** Read and run at two commits of `join/two`: `d883ece27` (this branch's own join) and `ccf86e5b8` (after `feat/vs-leads`). My probes of the readers, seven web forms, the files and the phone gave the same answers, line for line, at both, so each finding stands at both unless it says otherwise. Lines are those of `d883ece27`; where `ccf86e5b8` differs it follows after a stroke. Postgres (54333) was used at `ccf86e5b8` only.
 
