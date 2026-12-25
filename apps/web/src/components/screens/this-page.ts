@@ -1,4 +1,4 @@
-import { openedForHeader, type OpenedFor } from '../../opened-for';
+import type { OpenedFor } from '../../opened-for';
 
 /**
  * Whose page this tab shows and for which companies, for the code that is in no component: the live
@@ -12,11 +12,8 @@ export function showPage(of: OpenedFor | undefined): void {
   page = of;
 }
 
-/** What a call by `fetch` outside a component says of its page, in its header. */
-export const headerNow = (): Record<string, string> => openedForHeader(page);
-
-/** The person alone, for a plain form; empty outside the BOS's own screens. */
-export const personOfPage = (): string => page?.person ?? '';
+/** For a call or a form outside a component to say whose page it is. */
+export const thisPage = (): OpenedFor | undefined => page;
 
 /** Whether an answer was given for another person than the one whose page this is. */
 export const isForAnother = (person: string | undefined): boolean =>

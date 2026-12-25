@@ -1,5 +1,5 @@
 import { OpenedForSchema, type Principal } from '@shakti/contracts';
-import { OPENED_FOR_HEADER } from './opened-for';
+import { OPENED_FOR_HEADER } from './opened-for-said';
 
 /** Why a call's page may not act: another person signed in since, or another company is in view. */
 export type NotOpenedFor = 'person_changed' | 'company_changed';

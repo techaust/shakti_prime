@@ -2,7 +2,7 @@
 // addresses and the parts of the address they read. Pure functions, so the pages, the download
 // route and their tests share them; a month is `YYYY-MM`, as the contracts take it.
 
-import { DRAWN_FOR_FIELD } from '../opened-for';
+import { DRAWN_FOR_FIELD } from '../opened-for-said';
 import type { Route } from 'next';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;

@@ -5,7 +5,7 @@ import { useActionState } from 'react';
 import { changePassword, type SetPasswordState } from '../../actions/auth';
 import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
 import { blockWhilePending, Button, Field, FormError, useFormFeedback } from '../form';
-import { DRAWN_FOR_FIELD } from '../../opened-for';
+import { DRAWN_FOR_FIELD } from '../../opened-for-said';
 import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
 import { PasswordTextInput } from './password-text-input';
 

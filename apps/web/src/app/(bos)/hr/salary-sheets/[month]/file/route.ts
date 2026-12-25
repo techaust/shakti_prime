@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { callerOptions, requestMeta } from '../../../../../../actions/support';
 import { downloadCaller } from '../../../../../../auth/download-caller';
 import { noFile } from '../../../../../../files/no-file';
-import { DRAWN_FOR_FIELD } from '../../../../../../opened-for';
+import { DRAWN_FOR_FIELD } from '../../../../../../opened-for-said';
 import { fileStore } from '../../../../../../files/store';
 import { companyParam } from '../../../../../../screens/customers';
 import { salarySheetMonthParam } from '../../../../../../screens/salary-sheets';

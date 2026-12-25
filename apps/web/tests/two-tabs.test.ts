@@ -75,7 +75,7 @@ const { askRoute } = await import('../src/ask/route');
 const { askRouteDeps } = await import('../src/ask/route-deps');
 const { sessionRouteDeps } = await import('../src/voice/route-deps');
 
-const { openedForHeader } = await import('../src/opened-for');
+const { openedForHeader } = await import('../src/opened-for-said');
 const { startVoiceSessionRoute } = await import('../src/voice/handlers');
 const { newSigningKeyJson } = await import('../src/realtime/test-keys');
 

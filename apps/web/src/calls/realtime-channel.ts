@@ -1,4 +1,5 @@
-import { headerNow, personChanged } from '../components/screens/this-page';
+import { personChanged, thisPage } from '../components/screens/this-page';
+import { openedForHeader } from '../opened-for-said';
 import type { WakeChannel } from './pop-transport';
 
 /**
@@ -53,7 +54,7 @@ export function browserChannelHost(): ChannelHost {
       const response = await fetch('/api/v1/realtime/token', {
         method: 'POST',
         // Whose page it is: the token of whoever signed in since is not this page's.
-        headers: { 'content-type': 'application/json', ...headerNow() },
+        headers: { 'content-type': 'application/json', ...openedForHeader(thisPage()) },
         body: '{}',
         cache: 'no-store',
       });

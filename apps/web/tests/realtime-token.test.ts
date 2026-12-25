@@ -12,7 +12,7 @@ import { issueGrantThroughCommand } from '../src/realtime/issue';
 import type { Env } from '../src/realtime/keys';
 import { newSigningKeyJson } from '../src/realtime/test-keys';
 import { verifyRealtimeToken } from '../src/realtime/token';
-import { openedForHeader } from '../src/opened-for';
+import { openedForHeader } from '../src/opened-for-said';
 
 // A real session on real Postgres (auth_service and app_user), resolved the way currentPrincipal()
 // resolves it, handed to the token route. Keys are made at test time; nothing leaves the machine.

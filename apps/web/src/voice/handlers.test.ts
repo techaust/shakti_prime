@@ -13,7 +13,7 @@ import { memoryKeyValue } from '@shakti/domain';
 import { decodeJwt } from 'jose';
 import { describe, expect, it } from 'vitest';
 import type { AgentRoomOptions, LiveKitRooms } from '../integrations/voice/livekit';
-import { openedForHeader } from '../opened-for';
+import { openedForHeader } from '../opened-for-said';
 import { parseSigningKeys, type Env, type SigningKeys } from '../realtime/keys';
 import { newSigningKeyJson } from '../realtime/test-keys';
 import {

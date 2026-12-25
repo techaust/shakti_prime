@@ -14,7 +14,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useRef, useState, type SyntheticEvent } from 'react';
 import { draftDirective } from '../../actions/playbook';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
-import { openedForHeader } from '../../opened-for';
+import { openedForHeader } from '../../opened-for-said';
 import { sourceHref } from '../../screens/ask';
 import { lookIfChanged, useOpenedFor } from '../screens/opened-for';
 import { FailureMessage } from '../screens/failure';

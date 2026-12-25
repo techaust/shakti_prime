@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useState, type ReactNode } from 'react';
 import { beginTwoFactor, signOut, verifyTwoFactor } from '../../actions/auth';
 import type { FormState, TwoFactorState } from '../../actions/auth';
-import { DRAWN_FOR_FIELD } from '../../opened-for';
+import { DRAWN_FOR_FIELD } from '../../opened-for-said';
 import { useSayError } from '../../i18n/use-error-words';
 import { buttonLook } from '../button-look';
 import { blockWhilePending, Button, TextInput, useFormFeedback } from '../form';

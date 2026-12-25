@@ -1,5 +1,6 @@
 import type { AskLookup, AskStreamEvent } from '@shakti/contracts';
-import { openedForHeader, type OpenedFor } from '../../opened-for';
+import type { OpenedFor } from '../../opened-for';
+import { openedForHeader } from '../../opened-for-said';
 import { connectionDropped } from '../screens/settle';
 
 /** The longest question the route takes (`ASK_QUESTION_MAX`). */

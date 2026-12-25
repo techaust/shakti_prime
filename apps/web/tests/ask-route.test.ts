@@ -19,7 +19,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { askRoute, secondsToIstMidnight, type AskRouteDeps } from '../src/ask/route';
 import { askRouteDeps } from '../src/ask/route-deps';
-import { openedForHeader } from '../src/opened-for';
+import { openedForHeader } from '../src/opened-for-said';
 
 // `POST /api/v1/ask` on real Postgres (docs/06-api.md §3.1): everything that refuses a question
 // before the stream, the stream's lines, and a repeated key answered from its record. The model is

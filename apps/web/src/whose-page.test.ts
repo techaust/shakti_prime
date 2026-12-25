@@ -465,12 +465,12 @@ describe('what goes by the browser’s sign-in without an action', () => {
         if (by === 'fetcher') elsewhere.add(`${file}: fetcher`);
         else if (address === undefined || !ts.isStringLiteralLike(address)) {
           elsewhere.add(`${file}: ${address?.getText() ?? ''}`);
-        } else if (!/openedForHeader\(|headerNow\(/.test(node.getText())) {
+        } else if (!/openedForHeader\(/.test(node.getText())) {
           without.push(`${file}: ${address.text}`);
         }
       });
     }
-    expect(without, 'send openedForHeader() or headerNow()').toEqual([]);
+    expect(without, 'send openedForHeader()').toEqual([]);
     expect([...elsewhere].sort()).toEqual(Object.keys(ELSEWHERE).sort());
   });
 });

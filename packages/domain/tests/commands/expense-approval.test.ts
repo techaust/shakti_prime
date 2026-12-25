@@ -1077,6 +1077,7 @@ describe('a month is paid as the page showed it, or not at all', () => {
     const idempotencyKey = newId();
     const pay = () =>
       executeCommand(accounts.principal, { entityIds: [E] }, reimburseExpenses, page, {
+        drawnFor: undefined,
         idempotencyKey,
       });
     const first = await pay();

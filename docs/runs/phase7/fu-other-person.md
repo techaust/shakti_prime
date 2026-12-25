@@ -125,17 +125,20 @@ Opus 5.6 at high. Written while the work goes on: the journeys have not run yet,
 | 7: the live updates say nothing to the frame | Mended; **no test of it yet** |
 | 8: the second step's set-up | Mended as the lead ruled, both steps, with a case on Postgres: the right code from another's page confirms nobody's app |
 
-#### Checks so far, on `62fd230ad` unless it says otherwise
+#### Checks so far, on `508f331d7` (seat 11's fix round and `main` #492 taken in) unless it says otherwise
 | Check | Result |
 |---|---|
-| Typecheck, `domain` | passed |
-| Typecheck, `web` | three errors in one suite, mended since; `next build`, which checks the types of `web`, passed after it |
-| `company-of-a-write` whole, fresh database | 424 passed |
-| 13 web suites on Postgres, `whose-page` and `two-tabs` among them | 316 passed, 15 failed: seat 11's new cases of `two-tabs` compare the whole answer, which now names its person. Mended, not run again yet |
-| `js-budget` | **nine pages over, by 0.1 to 0.8 kB:** `/calling` 199.8 of 199, `/admin/teams` 210.8 of 210, `/settings/payment-terms` 188.7 of 188, `/customers/[accountId]` 193.6 of 193, `/settings/lead-sources` 190.6 of 190, `/admin/roles/[roleKey]` 186.6 of 186, `/admin/integrations/tally` 190.3 of 190, `/converting` 202.2 of 202, `/inbox` 193.1 of 193. No limit goes up; seat 11's late theme, not taken in yet, gives some back |
+| Unit tests, `web`, on `67e8e96f0` | 4,156 passed, 1 skipped, 8 failed: `main`'s new questions and the joined header were not in the tests' lists yet. Mended in `508f331d7`, not run again whole |
+| Typecheck, `web` | passed (564 s) |
+| Typecheck, `domain` | one error, in a test `main` brought; mended, not run again |
+| `next build` | passed |
+| `js-budget` | **three pages over:** `/calling` 199.3 of 199, `/customers/[accountId]` 193.1 of 193, `/settings/payment-terms` 188.2 of 188. Being mended: the asking again of the bell's count, and what a call by `fetch` says, leave the first load |
+| `company-of-a-write` whole, fresh database, on `62fd230ad` | 424 passed |
+| 13 web suites on Postgres, `whose-page` and `two-tabs` among them, on `62fd230ad` | 316 passed, 15 of `two-tabs` mended after; that suite then 28 of 28 |
 
 #### Open
-The journeys (`e2e/other-person.spec.ts`, 13 of them, on the computer and the phone, in both themes); the weight; each rule taken out once; seat 11's fixes; the whole checks and suites.
+- **The journeys** (`e2e/other-person.spec.ts`, 13). A first run on the computer passed 6 and failed 7. One failure was a fault, mended: a page the server drew for the second person took the place of the first one's, and what she typed went with it; now it is never put there, and nothing is sent from under the cover. Another was the cover's width at twice the text on 320 px. The rest were the journeys' own (a field the form asks for, the wrong address, the wrong person). Not run again yet.
+- The weight; each rule taken out once, on a copy of the sources; seat 13's probes again; the whole checks and suites; a page brought back from the browser's own memory, tried with the switch Playwright sets against it taken off.
 
 ## Review
 

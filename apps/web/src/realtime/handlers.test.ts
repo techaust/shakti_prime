@@ -18,7 +18,7 @@ import {
 import type { Env } from './keys';
 import { newSigningKeyJson } from './test-keys';
 import { verifyRealtimeToken } from './token';
-import { openedForHeader } from '../opened-for';
+import { openedForHeader } from '../opened-for-said';
 
 const ISSUER = 'https://bos.shakti.test';
 const TOKEN_URL = `${ISSUER}/api/v1/realtime/token`;

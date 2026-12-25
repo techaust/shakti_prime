@@ -21,7 +21,7 @@ import { errorKey, toDomainError } from '../auth/errors';
 import { reportUnexpected } from '../log';
 import { finishEnrolment } from '../auth/session-principal';
 import { TURNSTILE_HEADER } from '../auth/turnstile';
-import { DRAWN_FOR_FIELD } from '../opened-for';
+import { DRAWN_FOR_FIELD } from '../opened-for-said';
 import { safeReturnAddress } from '../session-gate';
 
 /**

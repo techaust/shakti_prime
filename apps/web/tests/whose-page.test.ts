@@ -283,7 +283,7 @@ describe('a page of the first person, once the second has signed in', () => {
 
   it('is told so by the routes of a question, a talk and the live updates', async () => {
     const issuer = 'http://localhost:3000';
-    const { openedForHeader } = await import('../src/opened-for');
+    const { openedForHeader } = await import('../src/opened-for-said');
     const { askRoute } = await import('../src/ask/route');
     const { askRouteDeps } = await import('../src/ask/route-deps');
     const { startVoiceSessionRoute } = await import('../src/voice/handlers');
