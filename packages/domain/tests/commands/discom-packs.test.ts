@@ -222,9 +222,6 @@ const APPLICATION = {
   inspectedOn: null,
 };
 
-/** The details of a flow just opened, as their form shows them. */
-const NOTHING_YET = { ...APPLICATION, portalApplicationNo: null, consumerNo: null, discom: null };
-
 interface Flow {
   order: Order;
   projectId: string;
@@ -245,7 +242,6 @@ async function atRegistration(): Promise<Flow> {
     projectId,
     ownerId: manager.id,
     assigneeIds: [engineer.id],
-    shown: { ownerId: null, assigneeIds: [] },
   });
   for (const [requirement, kind] of [
     ['electricity_bill', 'electricity_bill'],
@@ -256,7 +252,7 @@ async function atRegistration(): Promise<Flow> {
     await file(order, requirement, kind);
   }
   const ref = { entityId: E, projectId };
-  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION, shown: NOTHING_YET });
+  await run(engineer, updateSubsidyApplication, { ...ref, ...APPLICATION });
   const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref);
   const gateId = flow.gates.find((g) => g.gate === 'portal_registration')?.id;
   if (flow.stage !== 'portal_registration' || gateId === undefined) throw new Error('no gate');
@@ -444,7 +440,6 @@ describe('no field typed again (PRJ-03)', () => {
       projectId,
       ...APPLICATION,
       consumerNo: '210987650000',
-      shown: APPLICATION,
     });
     await asMigrator(
       (m) =>

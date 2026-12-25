@@ -3,7 +3,6 @@ import type {
   DocumentKind,
   DocumentRequirementDto,
   DocumentRequirementKey,
-  PaperGiver,
 } from '@shakti/contracts';
 
 // J3 customer documents and requirements: the contract values the browser reads, copied here, in
@@ -41,19 +40,6 @@ export const DOCUMENT_REQUIREMENT_KEYS = [
   'net_meter_certificate',
   'bank_proof',
 ] as const satisfies readonly DocumentRequirementKey[];
-
-/** Who gives each paper a step asks for; only the customer's own are asked of the customer. */
-export const PAPER_GIVERS: Readonly<Record<DocumentRequirementKey, PaperGiver>> = {
-  electricity_bill: 'customer',
-  identity_proof: 'customer',
-  property_papers: 'customer',
-  site_photos: 'team',
-  sanctioned_load_letter: 'authority',
-  agreement: 'customer',
-  commissioning_report: 'team',
-  net_meter_certificate: 'authority',
-  bank_proof: 'customer',
-};
 
 /**
  * The documents Add offers for a step: the ones the step does not list, whether in use or turned

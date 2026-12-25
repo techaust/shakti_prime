@@ -377,7 +377,13 @@ import {
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
 // HR1 people and leave.
-import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from '../commands/hr/employees';
 import {
   adjustLeave,
   approveLeave,
@@ -511,6 +517,7 @@ import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeLeftSignIns } from '../commands/hr/close-left-sign-ins';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
 import {
   cancelOrderIncentives,
@@ -865,6 +872,9 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [cancelLeaving.name]: cancelLeaving,
+  [reinstateEmployee.name]: reinstateEmployee,
+  [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,
   [setHoliday.name]: setHoliday,
   [setLeaveType.name]: setLeaveType,

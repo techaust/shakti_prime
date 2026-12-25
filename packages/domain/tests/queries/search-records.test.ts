@@ -737,8 +737,6 @@ describe('searchRecords: how many reads one search makes', () => {
 });
 
 describe('the lookups find what a plain query over the policies finds, in its order', () => {
-  /** The village of the sites the projects below stand at. */
-  const GRAM = `Gram ${testTag(20)}`;
   /** Rows whose best matched text scores as the lookups score it, read under the policies alone. */
   async function plain(tx: RequestTx, texts: ReturnType<typeof sql>, q: string, limit: number) {
     const near = matchesBySimilarity(q)
@@ -783,17 +781,13 @@ describe('the lookups find what a plain query over the policies finds, in its or
      where p.project_no ilike ${containsPattern(q)}
     union all
     select p.id, p.updated_at, c.account_name
-      from projects p cross join lateral app.project_customers(array[p.id]) c
-    union all
-    select p.id, p.updated_at, c.village
-      from projects p cross join lateral app.project_customers(array[p.id]) c
-     where c.village is not null`;
+      from projects p cross join lateral app.project_customers(array[p.id]) c`;
 
   beforeAll(async () => {
     // Enough close names in company 3 that the lookups stop at one of their narrow passes for
     // whoever reads that company, and go on to the last for everyone else.
     for (let n = 1; n <= 12; n++) {
-      const exact = await newCustomer({ entityId: 3, name: TAG, village: GRAM });
+      const exact = await newCustomer({ entityId: 3, name: TAG, village: `Gram ${testTag(20)}` });
       const near = await newCustomer({ entityId: 3, name: `${MISSPELT} ${String(n)}`, lead: true });
       await asMigrator(async (m) => {
         for (const [i, account] of [exact, near].entries()) {
@@ -804,11 +798,10 @@ describe('the lookups find what a plain query over the policies finds, in its or
                      round_off, grand_total, confirmed_at, confirmed_by, created_by)
             values (${order}, 3, ${no}, '2098-99', ${account}, 'farm', ${tierId('dealer')}, '08',
                     'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
-          await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
-                     segment, scheme, flow, owner_id, created_by)
-            values (${newId()}, 3, ${no}, '2098-99', ${order}, ${account},
-                    (select id from customer_sites where account_id = ${account} limit 1),
-                    'farmer_pumps', 'none', 'standard', ${owner}, ${owner})`;
+          await m`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                     scheme, flow, owner_id, created_by)
+            values (${newId()}, 3, ${no}, '2098-99', ${order}, ${account}, 'farmer_pumps', 'none',
+                    'standard', ${owner}, ${owner})`;
         }
       });
     }
@@ -829,10 +822,6 @@ describe('the lookups find what a plain query over the policies finds, in its or
     TAG.slice(0, 9),
     `${TAG} Dealer`,
     `Village ${MISSPELT}`,
-    // The village of a project's own site, as it is written and close to it.
-    GRAM,
-    GRAM.slice(0, 9),
-    GRAM.toLowerCase(),
     `${TAG}/PRJ`,
     DIGITS,
     // Texts many rows of other suites match, so a lookup meets more than it hands back.

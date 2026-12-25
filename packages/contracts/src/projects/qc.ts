@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { DocumentRequirementKeySchema } from '../documents/index';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectSegmentSchema, MilestoneStateSchema } from './enums';
 import { StepKeySchema } from './projects';
@@ -126,16 +125,9 @@ export const SubmitQcInput = z
   .strict();
 export type SubmitQcInput = z.input<typeof SubmitQcInput>;
 
-/**
- * `projects.qc.signoff`: an inspection waiting for a decision. `closeStep` also marks the check's
- * step done in the same change, when nothing else holds it.
- */
+/** `projects.qc.signoff`: an inspection waiting for a decision. */
 export const SignoffQcInput = z
-  .object({
-    entityId: EntityIdSchema,
-    inspectionId: IdSchema,
-    closeStep: z.boolean().optional(),
-  })
+  .object({ entityId: EntityIdSchema, inspectionId: IdSchema })
   .strict();
 export type SignoffQcInput = z.input<typeof SignoffQcInput>;
 
@@ -169,25 +161,6 @@ export const QcInspectionDto = z
   })
   .strict();
 export type QcInspectionDto = z.infer<typeof QcInspectionDto>;
-
-/**
- * Why a step stays open after its check is signed off: an earlier step is not done, papers are
- * missing, the project is not in progress, or the person may not mark its steps done.
- */
-export const QC_STEP_NEEDS = ['earlier_step', 'papers', 'project', 'permission'] as const;
-export const QcStepNeedSchema = z.enum(QC_STEP_NEEDS);
-export type QcStepNeed = z.infer<typeof QcStepNeedSchema>;
-
-/** `projects.qc.signoff` answers the inspection, and what became of its step. Strict. */
-export const SignedOffQcDto = QcInspectionDto.extend({
-  /** The step was marked done in the same change; false when nobody asked for it. */
-  stepClosed: z.boolean(),
-  /** Asked to close it, and not closed: what it still needs. */
-  stepNeeds: QcStepNeedSchema.nullable(),
-  /** The papers the step still needs, when it needs papers. */
-  missingPapers: z.array(DocumentRequirementKeySchema),
-}).strict();
-export type SignedOffQcDto = z.infer<typeof SignedOffQcDto>;
 
 /** The project page's QC tab. */
 export const ProjectQcInput = z.object({ entityId: EntityIdSchema, projectId: IdSchema }).strict();

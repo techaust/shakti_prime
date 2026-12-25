@@ -34,6 +34,8 @@ export const CLIENT_SCOPES = {
     'integrations',
     'knowledge',
     'leads',
+    // Who left and can still sign in, above the team.
+    'leaving',
     // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
     'loans',
     'messaging',
@@ -91,7 +93,8 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives'],
+  // What HR is asked before a person is marked as left, and when they are put back.
+  '/hr': ['common', 'hr', 'incentives', 'leaving'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -133,7 +136,8 @@ export const CLIENT_SCOPES = {
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
-  '/home': [],
+  // Who left and can still sign in, for the Executives; whose sign-in the night closed.
+  '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
@@ -154,23 +158,22 @@ export const CLIENT_SCOPES = {
   ],
   '/price-master': ['catalogue', 'common', 'priceMaster'],
   // J1 projects
-  // J6: the Checks tab's photo uploader; J5: the visit schedule's words beside the project
-  // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab
-  // and the papers waiting for a person. F3: a photo's place and time. J10: an approval's packs for the electricity company.
+  // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
+  // J4: the Subsidy tab's words, with the document requirements it names.
+  // J7: the Documents tab and the documents waiting for a person. F3: the Survey tab reads the
+  // sizing form's labels, and a photo's place and time. J10: the gate cards' packs for the
+  // electricity company.
   '/projects': [
     'common',
     'discomPacks',
     'documents',
     'fieldPhotos',
     'files',
-    // The project's own forms: how much is not saved, and the question before it is lost.
-    'formPage',
     'paperGaps',
-    'pictureViewer',
     'projects',
     'schedule',
+    'sizing',
     'subsidy',
-    'unsaved',
   ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by

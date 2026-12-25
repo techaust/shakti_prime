@@ -49,6 +49,7 @@ const render = (node: ReactNode): string =>
 function page(canApprove: boolean): string {
   const screen: LeaveScreenDto = {
     own: [],
+    left: false,
     leaveTypes: [],
     balances: [],
     requests: [],
@@ -58,6 +59,23 @@ function page(canApprove: boolean): string {
     <LeaveScreen initial={screen} companies={[{ id: 1, name: 'Company' }]} canDecide />,
   );
 }
+
+describe('somebody with no staff record in use', () => {
+  const none = (left: boolean) =>
+    render(
+      <LeaveScreen
+        initial={{ own: [], left, leaveTypes: [], balances: [], requests: [], toDecide: [] }}
+        companies={[]}
+        canDecide={false}
+      />,
+    );
+
+  it('is told to ask HR to be added, or, once their last day is over, that it is', () => {
+    expect(none(false)).toContain('You are not on the staff list yet');
+    expect(none(true)).toContain('Your last day is over');
+    expect(none(true)).not.toContain('yet');
+  });
+});
 
 const APPROVE = /aria-label="Approve Mohan Lal(?:'|&#x27;)s leave"/;
 const REJECT = /aria-label="Turn down Mohan Lal(?:'|&#x27;)s leave"/;
@@ -91,6 +109,7 @@ describe('your own leave', () => {
     const row = asOwn(waiting(false));
     const screen: LeaveScreenDto = {
       own: [{ id: row.employeeId, entityId: 1, name: row.employeeName }],
+      left: false,
       leaveTypes: [],
       balances: [],
       requests: [{ ...row, state: 'approved', decisionNote: 'Fine', ...over }],

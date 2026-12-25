@@ -1,4 +1,3 @@
-export * from './changed-meanwhile';
 export * from './errors';
 export * from './as-read';
 export * from './ids';
@@ -56,6 +55,7 @@ export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
+export * from './hr/leaving';
 export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).

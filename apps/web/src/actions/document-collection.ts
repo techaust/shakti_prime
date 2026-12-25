@@ -5,6 +5,7 @@ import {
   FileDocumentIntakeInput,
   ListDocumentQueueInput,
   OpenWaitingDocumentInput,
+  ProjectDocumentAsksInput,
   RejectDocumentIntakeInput,
   RequestDocumentsInput,
   SetDocumentTrialInput,
@@ -13,6 +14,7 @@ import {
   type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
+  type ProjectDocumentAsksDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -22,6 +24,7 @@ import {
   listDocumentQueue,
   waitingDocumentCounts,
   readDocumentSettings,
+  readProjectDocumentAsks,
   rejectDocumentIntake,
   requestDocuments,
   setDocumentTrial as setDocumentTrialCommand,
@@ -52,6 +55,23 @@ export async function askForDocuments(
       requestDocuments,
       input,
       commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** The Documents tab: each step's missing papers and its latest ask. */
+export async function loadProjectDocumentAsks(
+  rawInput: unknown,
+): Promise<ActionResult<ProjectDocumentAsksDto>> {
+  return toResult('loadProjectDocumentAsks', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ProjectDocumentAsksInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => readProjectDocumentAsks(ctx, input),
+      { name: 'loadProjectDocumentAsks' },
     );
   });
 }

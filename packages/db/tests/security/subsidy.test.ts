@@ -414,35 +414,6 @@ describe('writes', () => {
     expect(history).toEqual([{ event: 'submit', actor: MANAGER }]);
   });
 
-  it('the day the papers were handed in goes with a submission, is not after today in India, and stays', async () => {
-    await setFlow(1, 'portal_registration');
-    const registration = await gateId(1, 'portal_registration');
-    const handedIn = (day: SQL) => sql`update subsidy_gates set handed_in_on = ${day}
-       where id = ${registration} returning id`;
-    const submitOn = (day: SQL) => sql`update subsidy_gates
-        set state = 'submitted', submitted_at = now(), submitted_by = ${MANAGER}, handed_in_on = ${day}
-      where id = ${registration} returning id`;
-    // Never by itself, before the submission or after it.
-    expect(codeOf(await trial(manager(), [handedIn(INDIA_TODAY)]))).toBe('42501');
-    expect(constraintOf(await trial(manager(), [submitOn(sql`${INDIA_TODAY} + 1`)]))).toBe(
-      'subsidy_date_in_future',
-    );
-    expect(await act(manager(), [submitOn(sql`${INDIA_TODAY} - 2`)])).toBe(1);
-    expect(codeOf(await trial(manager(), [handedIn(INDIA_TODAY)]))).toBe('42501');
-    // The answer changes nothing of it.
-    expect(
-      codeOf(
-        await trial(gm(), [
-          sql`update subsidy_gates set state = 'approved', decided_at = now(), decided_by = ${GM},
-                handed_in_on = ${INDIA_TODAY} where id = ${registration} returning id`,
-        ]),
-      ),
-    ).toBe('42501');
-    expect(await trial(gm(), [approve(registration, GM)])).toBe(1);
-    // Another company's manager reads no gate of company 1.
-    expect(await trial(manager(2), [submitOn(INDIA_TODAY)])).toBe(0);
-  });
-
   it('a gate is approved only with projects.gate.approve, never by the person who submitted it', async () => {
     await setFlow(1, 'portal_registration', { gates: { portal_registration: 'submitted' } });
     const registration = await gateId(1, 'portal_registration');

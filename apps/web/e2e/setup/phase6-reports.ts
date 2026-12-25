@@ -98,7 +98,7 @@ export async function ensurePhase6ReportsJourney(executiveId: string): Promise<v
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
                                      scheme, flow, state, owner_id, created_at, state_changed_at,
                                      created_by)
-        values (${IDS.project}, ${ENTITY}, ${PHASE6_REPORTS.projectNo}, '2025-26', ${IDS.project}, ${first.account},
+        values (${IDS.project}, ${ENTITY}, 'G6J/PRJ/0001', '2025-26', ${IDS.project}, ${first.account},
                 'farmer_pumps', 'none', 'standard', 'active', ${executiveId}, ${at(0, '09:30')},
                 ${at(0, '09:30')}, ${executiveId})
         on conflict do nothing`;

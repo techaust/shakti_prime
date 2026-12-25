@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cmcRenewable, sendShown } from './handover';
+import { cmcRegisterHref, cmcRegisterState, cmcRenewable, sendShown } from './handover';
 
 const at = '2026-12-03T10:00:00.000Z';
 
@@ -42,5 +42,12 @@ describe('the CMC register (J11)', () => {
     expect(cmcRenewable('expired')).toBe(true);
     expect(cmcRenewable('active')).toBe(false);
     expect(cmcRenewable('renewed')).toBe(false);
+  });
+
+  it('opens on the due terms, and keeps a state the address names', () => {
+    expect(cmcRegisterState(undefined)).toBe('due');
+    expect(cmcRegisterState('nothing')).toBe('due');
+    expect(cmcRegisterState('expired')).toBe('expired');
+    expect(cmcRegisterHref(2, 'active')).toBe('/projects/cmc?company=2&state=active');
   });
 });

@@ -279,6 +279,17 @@ export type ProjectHandoverDto = z.infer<typeof ProjectHandoverDto>;
 /** The register's page size, and its largest. */
 export const CMC_REGISTER_PAGE = 50;
 
+/** `listCmcRegister`: a company's terms in one state, by end date, a page at a time. */
+export const ListCmcRegisterInput = z
+  .object({
+    entityId: EntityIdSchema,
+    state: CmcStateSchema,
+    cursor: z.string().max(200).optional(),
+    limit: z.number().int().min(1).max(CMC_REGISTER_PAGE).default(CMC_REGISTER_PAGE),
+  })
+  .strict();
+export type ListCmcRegisterInput = z.input<typeof ListCmcRegisterInput>;
+
 /** One line of the register. `nextReminderOn` is null when every year was reminded. */
 export const CmcRegisterLineDto = z
   .object({
@@ -303,7 +314,11 @@ export const CmcRegisterPageDto = z
   .strict();
 export type CmcRegisterPageDto = z.infer<typeof CmcRegisterPageDto>;
 
-/** The register's terms by state. */
+/** `cmcRegisterCounts`: one company. */
+export const CmcRegisterCountsInput = z.object({ entityId: EntityIdSchema }).strict();
+export type CmcRegisterCountsInput = z.input<typeof CmcRegisterCountsInput>;
+
+/** `cmcRegisterCounts`: a company's terms by state. */
 export const CmcRegisterCountsDto = z
   .object({
     active: z.number().int().min(0),
