@@ -28,7 +28,7 @@ import { containsPattern } from '../search-text';
 import { askSentBefore, vendorWait } from './claim-wait';
 import { assertStockReader, dispatchOrders } from './returns';
 import { companiesOf, companyArray } from './work-scope';
-import { holds, serialHolds, workSearch, type WorkSearch } from './work-search';
+import { serialHolds, workSearch, type WorkSearch } from './work-search';
 
 /**
  * The Warranty claims list and its tabs, the products a claim is started on, and what is recorded
