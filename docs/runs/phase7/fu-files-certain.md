@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stored papers that name a customer, their retention and an erasure's reach |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of fu-label-files and fu-small-ones; built on seat 15, Opus 5.6 at high |
-| State | built; the whole security suite waits for an empty database |
-| Next step | that run, then the review |
+| State | done |
+| Next step | the review |
 
 ## Brief
 An erasure, the months a file is kept and the clean start all find a file by its row. A paper in the store with no row is found by none of them, and it names a customer.
@@ -87,7 +87,7 @@ The row held while its bytes go, and the bytes proved before a row is ready: tha
 
 It also brings a **legal hold**, the flag `files.legal_hold` of a company or the whole group: your round deletes nothing under a hold. Until that branch is on `main`, ask the flag by its name and treat it as off when it does not exist.
 
-### 24-12-2026, seat 15: done
+### 25-12-2026, seat 15: done
 Every point is built but the half of point 6 that was mended already. Skills loaded: none was named by the brief; `add-command` was followed line by line.
 
 **Stands on:** `main` at `f89d5d880` (#492, vs-people), taken in by merge commits, #490, #491 and #494 (fu-erase-own) before it. The migrations are `0479_fu_files_certain` and `0480_fu_files_certain_rls`, after `main`'s 0478, with later journal times. They redefine fourteen functions of `main`, each built from its latest text by a script, and none that #494 defines: `app.attach_call_recording`, `attach_quote_pdf`, `attendance_selfies_due`, `call_recordings_due`, `document_intake_masked`, `due_privacy_exports`, `expire_privacy_exports`, `expired_privacy_export_entities`, `files_guard_update`, `pending_erased_files`, `salary_sheet_attach_file`, `stale_upload_entities`, `voice_notes_due`, `whatsapp_attach_media`. `fix/fu-phone-keeps` is not on `main`: the hold is asked by its flag's name, and is off while no one set it.
@@ -127,14 +127,14 @@ A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are at
 
 **Found on the way and mended:** three files the store keeps for good would have stood first in their list every hour, and the limit of three refusals would then have kept every other erased file, export, selfie or recording of the company waiting for ever; the import purge had this already. Those never refused come first now; the test failed before it. And a guide whose page is still being stored counted as printed, and the next person was given another of the edition's few ids (`help.guide.request`).
 
-**Evidence** (200,000 files of four companies in one bucket): `app.stored_keys_standing()` for 1,000 keys 144 ms, 5,807 pages all in memory, so ten pages of the listing take 1.4 s of the database's time; `app.stored_key_unheld()` 1.5 ms; `app.files_refused()` 1.0 ms; `app.stored_round_state()` 0.4 ms. `refusedLeftOvers()`: index scan on `files_delete_refused_idx`, 0.10 ms. The sweep's list of abandoned uploads: index scan on `files_pending_created_idx`, 0.06 ms.
+**Evidence** (`EXPLAIN (ANALYZE)` on the final functions, 200,000 files of four companies in one bucket): `app.stored_keys_standing()` for 1,000 keys 117 ms, 5,801 pages all in memory (194 ms the first time), so ten pages of the listing take 1.2 s of the database's time; `app.stored_key_unheld()` 10 ms; `app.files_refused()` 1.2 ms; `app.stored_round_state()` 0.7 ms. `refusedLeftOvers()`: index scan on `files_delete_refused_idx`, 0.1 ms. The sweep's list of abandoned uploads: index scan on `files_pending_created_idx`, 0.4 ms. The lists in their new order, on what the suites leave: erased files 4 ms, exports 8 ms, selfies 6 ms, recordings 24 ms for 166, voice notes 268 ms for 11, which asks every record that may name a file, as before.
 
 **Checks on the merged code (25-12-2026)**
 - typecheck of the four packages, `eslint --max-warnings 0` on every changed file, `format:check`, `copy-lint`, `db:generate` ("No schema changes"), `db:docs` and `machines:docs`: clean. The document links: one bad, `main`'s own (`fu-label-files.md`).
 - Unit tests: contracts 392, db 249, domain 4,593, web 4,057 and 1 skipped. Build, and `js-budget`: "Every page is within its budget (153 pages)".
-- On the used database: the whole db suite 3,999; the domain's sweeps and the changed command files 826, web's changed and sweeping files 360 and 3 skipped, those touched after that, and by `main`'s last merge, again.
+- On the used database: the whole db suite 3,999; the domain's sweeps and the changed command files 826, web's changed and sweeping files 358 passed, 3 skipped and 2 failed, both mended since (one was the fault under "Found on the way"); those touched after that, and by `main`'s last merge, again.
 - Journeys, light desktop, on a seeded database, pictures not compared: 111 passed, 1 skipped (`salary-sheet`, `labels`, `print-pdf`, `quotes`, `files`, `help`, `purchase-orders`, `privacy`, `document-collection`, `attendance`, `discom-packs`, `project-handover`, `knowledge`, `imports`). After `main`'s last merge `salary-sheet`, `attendance`, `hr`, `labels`, `quotes` and `files` again: 60 passed. This slice changes no screen.
-- `pnpm test:security` whole, on an empty database: waits for the fresh database.
+- **`pnpm test:security` whole, once and unbroken, on an empty database, on `809c16449`** (47 min 46 s, rc 0; only empty commits and this report came after it): db **3,999 passed** (125 files), domain **4,057 passed** (226 files), web **1,068 passed, 3 skipped** (88 files). The three skipped are `main`'s own, in `customer-documents` (2) and `phase4-identity` (1), which this slice does not change. The 120 random orders ran with `TWO_RUNS_SEED=744568600`.
 
 **Decisions the brief left open**
 1. The two days of point 3 run from the first refusal, or from when the checks or the sweep of abandoned uploads made the bytes due. The notice is `job.failing` with `job` `files-sweep`, so no new rule is needed in Sentry; it says company, kind and how many.
