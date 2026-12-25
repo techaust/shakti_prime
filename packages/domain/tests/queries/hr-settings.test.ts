@@ -175,7 +175,7 @@ describe('countShiftPeople', () => {
       const [staff] = await asMigrator(
         (m) => m<{ all: number; none: number }[]>`
           select count(*)::int as all, count(*) filter (where shift_id is null)::int as none
-            from employees where active and entity_id = any (${entityIds})`,
+            from employees where app.on_staff(left_on) and entity_id = any (${entityIds})`,
       );
       expect(answer.withoutShift).toBe(staff?.none);
       expect(answer.shifts.reduce((sum, s) => sum + s.people, 0) + answer.withoutShift).toBe(
