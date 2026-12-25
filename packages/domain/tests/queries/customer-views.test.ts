@@ -281,13 +281,10 @@ describe('the front of what is open', () => {
     let cursor: string | undefined;
     do {
       const page: Awaited<ReturnType<typeof listCustomersWithWorkAcross>> =
-        await listCustomersWithWorkAcross(
-          who,
-          read(who),
-          { limit: 2, cursor, ...filter },
-          NOW,
+        await listCustomersWithWorkAcross(who, read(who), { limit: 2, cursor, ...filter }, NOW, {
           front,
-        );
+          few: 0,
+        });
       seen.push(...page.items);
       cursor = page.nextCursor ?? undefined;
     } while (cursor !== undefined);

@@ -64,8 +64,11 @@ const WORK_SORT_KEYS: SortKeys<'at'> = {
 const workOrder = () =>
   keysetOrder(WORK_SORT_KEYS, sql`v.id`, undefined, { column: 'at', direction: 'asc' });
 
-/** How many things of each kind the first look for a page takes: twice a page and more. */
-const WORK_FRONT = 120;
+/**
+ * How a page of the view is looked for: `front` things of each kind first, which is twice a page and
+ * more, and a filter's customers alone when they are `few` at most.
+ */
+const WORK_LOOK = { front: 120, few: 2000 };
 
 /**
  * The customers with open work (`openWorkSql()`), the one whose work waits longest first, one row
@@ -77,11 +80,11 @@ export async function listCustomersWithWorkAcross(
   read: CompanyRead,
   rawInput: unknown = {},
   now: Date = new Date(),
-  front = WORK_FRONT,
+  look = WORK_LOOK,
 ): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersWithWorkInput, rawInput, 'crm.customers.with_work');
   const parts = await readAcrossCompanies(principal, CUSTOMER_READ, undefined, read, (ctx) =>
-    readWithWork(ctx, input, now, front),
+    readWithWork(ctx, input, now, look),
   );
   const order = workOrder();
   const { rows, more } = mergeParts(order, parts, input.limit);
@@ -96,11 +99,12 @@ export async function listCustomersWithWorkAcross(
 
 type WorkInput = z.output<typeof ListCustomersWithWorkInput>;
 
-/** The most customers of a filter whose open work is read for them alone. */
-const FEW_CUSTOMERS = 2000;
-
 /** The customers that meet a filter, when they are few; undefined without one or for more. */
-async function fewMeeting(ctx: Ctx, where: SQL | undefined): Promise<string[] | undefined> {
+async function fewMeeting(
+  ctx: Ctx,
+  where: SQL | undefined,
+  most = WORK_LOOK.few,
+): Promise<string[] | undefined> {
   if (where === undefined) return undefined;
   const ae = schema.accountEntities;
   const a = schema.accounts;
@@ -109,8 +113,8 @@ async function fewMeeting(ctx: Ctx, where: SQL | undefined): Promise<string[] | 
     .from(ae)
     .innerJoin(a, eq(a.id, ae.accountId))
     .where(and(inArray(ae.entityId, [...ctx.entityIds]), where))
-    .limit(FEW_CUSTOMERS + 1);
-  return rows.length > FEW_CUSTOMERS ? undefined : [...new Set(rows.map((row) => row.id))];
+    .limit(most + 1);
+  return rows.length > most ? undefined : [...new Set(rows.map((row) => row.id))];
 }
 
 /** A customer with open work, and its place in the view's order. */
@@ -131,18 +135,18 @@ async function findWithWork(
   ctx: Ctx,
   input: Pick<WorkInput, 'cursor' | 'limit'>,
   among: CustomersAmong,
-  front: number,
+  { front, few: most }: typeof WORK_LOOK,
 ): Promise<FoundWork[]> {
   const find = async (query: SQL) => (await ctx.tx.execute(query)) as unknown as FoundWork[];
   if (among.candidates === undefined && !seesOrdersWithoutPrices(ctx.principal)) {
     // A filter that few customers meet is the shorter way: what is open is read for those alone.
-    const few = await fewMeeting(ctx, among.where);
+    const few = await fewMeeting(ctx, among.where, most);
     if (few !== undefined) return find(withWorkQuery(ctx, input, { ...among, candidates: few }));
     const after = cursorValue(workOrder(), input.cursor);
-    for (const most of [front, front * 8]) {
+    for (const things of [front, front * 8]) {
       const look = async (part: 'leads' | 'rest', until?: string) => {
         const [found] = (await ctx.tx.execute(
-          workFrontSql(ctx, part, { most, after, until, narrow: among.where }),
+          workFrontSql(ctx, part, { most: things, after, until, narrow: among.where }),
         )) as unknown as WorkFront[];
         return found ?? { reached: null, accounts: [] };
       };
@@ -160,10 +164,10 @@ async function findWithWork(
   return find(withWorkQuery(ctx, input, among));
 }
 
-async function readWithWork(ctx: Ctx, input: WorkInput, now: Date, front: number) {
+async function readWithWork(ctx: Ctx, input: WorkInput, now: Date, look: typeof WORK_LOOK) {
   checkCustomerRead(ctx);
   const among = await customersAmong(ctx, input);
-  const found = await findWithWork(ctx, input, among, front);
+  const found = await findWithWork(ctx, input, among, look);
   const page = found.slice(0, input.limit);
   const ae = schema.accountEntities;
   const a = schema.accounts;
