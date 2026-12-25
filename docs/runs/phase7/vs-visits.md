@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the screens and the journeys are written and every branch the lane names is taken in; the seven specs pass without their pictures; the full suite waits for an empty database |
-| Next step | the full security suite on an empty database, then the journeys and pictures on another, then the report |
+| State | the review's findings are mended (seat 9, 25-12-2026); the last checks wait for a fresh database |
+| Next step | a fresh database: the suites of `packages/db`, the journeys and the measurements, then the report is closed |
 
 ## Brief
 Part two of [vs-projects](vs-projects.md), moved here word for word from that file. The sections "Two slices, not one", "What both must wait for", "Rules for both parts" and "How this slice runs" stand in both files, so that each is read alone. A choice the drafter made is marked **(lead to confirm)**; the answers are the rows "projects" of `visual-borders.md` §2. A function that is new in the drawing is marked **NEW**.
@@ -610,6 +610,83 @@ Every finding stands and is mended in this round, each high and medium one with 
 - **`approvals-queue.ts`** follows the rule of `feat/vs-projects` on who files an identity paper, with a test.
 
 Not to weaken: `/projects` stands at 191.9 of 192 kB. If a page needs more, load its part later; no limit is raised. Then the area's suites, the journeys you touched, your scores again, and `report: vs-visits fixes`.
+
+### 25-12-2026, seat 9 (lane 1080): the fixes of the review
+
+Every finding of the review is mended as the lead ruled. Two migrations of its own come after `feat/vs-projects`' last: `0480_vs_visits_notices.sql` (two kinds of notice) and `0481_vs_visits_rls.sql` (five new definers and `app.visit_offer_busy()` again).
+
+#### Finding by finding
+`S` is `packages/domain/tests/commands/schedule.test.ts`. "Taken out" means that I took the mend out, saw the named test fail, and put it back.
+
+| | The mend | Its test | Taken out |
+|---|---|---|---|
+| H1 | The crew's form names whoever left ("… no longer works here, and is taken off when you save") and sends only the others. When the lead left, a new one is asked for. An archive checks nobody but those who join. | S "a crew is saved without a member who left"; `clash-at-save.test.tsx` "a crew somebody of has left the company" | yes |
+| H2 | `seenClashes` (every clash the form showed: visits, time away, the road) in place of `seenAway`. A reason covers only those; any other is refused by name (`schedule_conflict_unseen`, the crew's too), marked *New* on the page, and what was typed stays. | S "two people at the schedule at once": a booking and a move, both orders, two connections; `clash-at-save.test.tsx` | yes |
+| H3 | The form sends the step's visits it showed (`seen`, read by `stepVisits()`), compared under the project's lock. Another one there is told as a change, with who made it, and the next press agrees to it. A move, a confirmation and a cancellation are held to the visit as it was shown. | S: one step booked by both at once, both orders; "an older plan does not undo where a colleague moved the visit"; `visit-form.test.tsx` | yes, the booking and the move |
+| M1, M6's name | The visit's own person or crew is always offered, marked "no longer works here" or "archived", and has to be changed before the form saves. `main`'s cases stand in the new `visit-form.test.tsx`. | `visit-form.test.tsx`, 7 cases | yes |
+| M2 | "Busy in another company" with its hours on the day's column, in the week and on the phone, and in *that day* beside the form. | S "the hours of a visit in another company, and nothing else of it", on `app_user` and `app_reader`, for a person of one company | yes |
+| M3 | Whoever has no role in the company or may not sign in is not offered (forms, free times, the assistant's offers) and is refused by the command. A visit they have is a clash, `cannot_go`. | S "people who no longer work for the company", suspended and without a role | yes |
+| M4 | The form, the question that confirms and the one that moves say before the save whether the customer hears of it (`app.visit_booked_check()`, the queue's own functions). When they cannot, whoever booked it is asked to call: `visit_time_not_told`, the name `fix/fu-told-whatsapp` uses. | `apps/web/tests/visit-cancelled.test.ts`: no chat, no agreement, no template, a move, a visit cancelled first; one who is told raises nothing | yes |
+| M5 | A visit taken from somebody tells them in the words of a cancelled visit (`projects.visit.people_changed`), once. | S "who a visit is taken from and given to"; `field-notices.test.ts` | yes |
+| M6 | A crew with visits still to come is not archived (`crew_has_visits`). The question counts them and leads to the week of the next one. The phone names an archived crew. | S, beside a booking at the same moment as well; `clash-at-save.test.tsx` | yes |
+| M7 | Whoever joins a crew is put on the projects of its booked visits still to come and told; whoever is taken off is told as in M5. | S "a crew: whoever joins …"; `field-notices.test.ts` | yes |
+| L1 | A kept visit that has begun says it went by without being confirmed, and nobody is asked to confirm it. | `schedule.test.tsx` | |
+| L2 | A public holiday and the weekday are named on the day, in *that day* beside the form and beside each free time. Nothing is refused. | S "what the board says besides its visits"; `visit-form.test.tsx` | |
+| L3 | Leave approved over a visit still to come tells whoever looks after the project, once a visit and leave (`visit_person_away`). It names no person, date or type. | S, the approved leave's describe; `field-notices.test.ts` | yes |
+| L4 | A short visit beside another shows its hour first, and the mouse reads the whole in the card's title. | `schedule.test.tsx` | |
+| L5 | Those with visits first, then by name. | S | |
+| L6 | "This visit is not confirmed yet", and the other visit by its customer's name where the reader may see it. | `schedule.test.tsx`, S | |
+| L7 | "Everything". | the journeys read the filter | |
+| L8 | The days stand beside the hours of a visit over midnight. | `schedule.test.ts` | |
+| L9 | On a phone the state goes under the name when there is no room beside it. | looked at | |
+| `approvals-queue.ts` | A reader without `documents.sensitive.read` files no paper of a request that asked only for sensitive kinds, as on `feat/vs-projects`. | `approvals-queue.test.ts`, 3 cases | yes |
+
+#### What I decided myself
+- **A clash is the same clash while its facts are:** kind, person, the other visit, the kind of time away, the minutes. A visit moved so that the road is shorter by five minutes more is asked about again.
+- **The customer's name in a clash** goes to the page only: it is taken out of the audit row, and a refusal's details reach no log.
+- **M7 gives a notice for each visit**, not one for the crew, since each opens its own project.
+- **L3 is raised when leave is approved.** The daily run and a changed sign-in tell nobody: they write leave that was approved before. A visit of another company than the leave's tells nobody there; its board shows the clash.
+- **A drop on a person or a crew that can no longer go** chooses nobody in the form.
+- **"People who go on visits changed" and "A site visit given to other people"** are two names in the activity log, for two events.
+- **One change outside the slice:** `components/agents/shadow-review-sheet.tsx` held its translator to the type of the whole catalogue. With this branch's words the compiler no longer came to an end on it, so it now takes the type of its own part. No word or behaviour changed.
+
+#### The merges
+- `origin/feat/vs-projects` at `1fc6ae422`, one merge commit, `42eec4d37`, before anything was migrated. Its pictures were taken where both had changed them.
+- That branch has moved since (`15fe07969`, `main` up to #493). I did not take it a second time. Against it the conflicts are five: `subsidy.spec.ts`, its picture `project-answer` in the three projects, and `documents-to-check.png`, which is deleted here.
+
+#### The join of the three `seen` branches
+- **`projects.slot.confirm`, `fix/fu-as-read-a`:** the same `SlotAsRead` and the same comparison. The conflict is in imports and comments. `seen` stays optional, since `projects.visit.book` confirms the row it has just made; that command says so with `ctx.heldToPage()`.
+- **`projects.slot.move`, `.cancel` and `projects.crew.save`, `fix/fu-as-read-b`:** the same `PlannedSlotAsRead`, `CrewAsRead` and `assertPlanAsRead()`. Take this branch's body of `schedule-slots.ts` and `schedule-crews.ts`: it holds theirs and adds `seenClashes`, the crew's lock, `people_changed` and the archive's rule. `seenAway` must be gone everywhere.
+- **`tests/held-to-page.ts` and `held-command.ts`:** take half b's, which is newer; `as-read-press.ts` is the same file.
+- **`as-read-list.test.ts` of half b:** the screens of `move`, `cancel` and `crew.save` send `seen` now, so their rows move from WAITS to ASKS, and `projects.slot.propose` joins them.
+- The other conflicts with half b (`subsidy.ts`, `request.ts`, `subsidy-gates.ts` and their suites) are `feat/vs-projects`' and not of this round.
+
+#### The join with `fix/fu-told-whatsapp`
+- **Its notice wins:** `projects.visit.time_not_told` with `peopleTold`, `app.notice_visit_call_people()`, the payload and the key. This branch's case in `notify.ts`, `app.visit_booked_by()` and `readVisitBookedBy()` go.
+- **One thing must be kept from here:** its worker asks somebody to call only where the customer was told otherwise before (`readVisitUntold`). By M4's ruling it must also ask when the customer was never told of a first booking. The three cases at the end of `visit-cancelled.test.ts` hold that.
+- **Kept from here:** `app.visit_booked_check()` and the line before the save. It calls `app.whatsapp_customer_chat()` and `app.whatsapp_milestone_template()`, whose arguments that branch keeps. `TO_BE_CALLED` there takes the place of `customerToBeCalled()` here.
+- `app.notice_visit_cancel_people()` is dropped there, so this branch's use of it must be gone first. The migrations, the list of kinds in the check of `notifications` and the words of `visit_time_not_told` clash and are joined by hand.
+
+#### The screens looked at
+Seventeen states at 1280 and 400 px in light and dark, and at 320 px in light, on made-up visits of a day in 2098: nothing slides sideways, and no page wrote an error. The look changed these words and cards:
+- A narrow card leads with its hour, whether it is short or long.
+- "Busy in another company" is said the same way on the day, in the week, on the phone and beside the form.
+- A visit whose person left says "Somebody else has to go on this visit" and offers *Choose who goes*. A person who left is named whole under the box, and the form no longer says that they are told.
+- A time of another day has its day above it on the phone, and the line above the board says the day of a visit that began the evening before.
+
+#### Two mistakes of mine on the way
+- `14cff2775` went up with no subject and with two temporary files of the look. `a39a7d3bd` takes them out and says what the commit holds. They held no secret; the history keeps them, since a branch is never forced.
+- `0480_vs_visits_notices.sql` first added its two widened checks without `NOT VALID`. The unit test of the migrations' rules found it on the last whole run, and `37ea5dfe9` mends it. A database that ran the first form refuses the second, so it has to be made afresh.
+
+#### The checks
+- **On the final code:** all unit tests in one run (9,806 passed, 2 skipped, neither of this round): contracts 394, db 249, domain 4,597, ui 275, web 3,779 and the smaller packages.
+- **On the code before the last commit, which changed one migration only:** typecheck, whole lint, format, copy-lint, `db:generate` (nothing to add), `db:docs`, `machines:docs`, the build and the page weights. No limit was raised: `/projects` 191.0 of 192, the schedule 195.8 of 213, booking 203.4 of 210, moving 199.9 of 206, a crew 193.7 of 198, the approvals 190.4 of 202.
+- **On local Postgres, before that commit too:** seven files of `packages/domain` (307 passed) and three of `apps/web` (81 passed).
+- **Four files of `packages/db`** passed earlier in this round. On the last run they could not start, since the seeded rows of the journeys stood in the way.
+- **The link check** names one path, in `fu-label-files.md`, which is not of this slice.
+- **Not run:** the full security suite, the journeys and the pictures.
+
+**Still open, on a fresh database:** the four files of `packages/db` again (the sweep, phase 5's isolation, the grants, the lists), the measurements of the lists, and the journeys. This entry is a draft until they ran.
 
 ## Review
 
