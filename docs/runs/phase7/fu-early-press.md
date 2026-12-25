@@ -284,8 +284,8 @@ For somebody who has not seen this lane. The code is in `packages/ui/src/early-p
 
 **Checks so far**
 - Typecheck of `web`: clean at 12c5bbfa2; changed since.
-- Weights at f73d91869: no limit raised, and **two pages over**: `/inbox` 193.5 of 193 kB, `/knowledge/files/[knowledgeFileId]` 189.5 of 189. c568ae21f is the next try and was not built.
-- Unit tests of `@shakti/ui`: `early-press.test.tsx`, 48 passed; the whole package 356 before the last two commits. `web`: single folders only.
+- **Build and weights at 86f6da944: all 199 pages within their limits, none raised.** The nearest are `/inbox` (192.9 of 193 kB) and `/knowledge/files/[knowledgeFileId]` (188.9 of 189). Next's build shares its own parts out in two ways, and in the other one every page weighs 0.5 kB more, so a later merge can push these two over without touching them.
+- Unit tests of `@shakti/ui`: `early-press.test.tsx`, 48 passed; the whole package 357. `web`: single folders only.
 - Journeys, desktop light, at 12c5bbfa2, `early-press`, the areas and `stock-counts`: 74 passed, 5 failed (below). At f73d91869, the first two files: 63 passed, 5 failed, 2 not run.
 
 **The five that failed in the first run**
@@ -303,7 +303,7 @@ For somebody who has not seen this lane. The code is in `packages/ui/src/early-p
 **Not run on the joined tree:** the whole lint, all unit tests, `format:check`, `copy-lint`, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, the mends taken out in the browser, web's suites, `check-doc-links.py`.
 
 **Next,** from the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
-1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, then `pnpm --filter web js-budget`. If the two pages are still over, make them lighter; no limit is raised.
+1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` (the journeys need it).
 2. `pnpm typecheck`, `pnpm lint`, `pnpm format:check`, `pnpm copy-lint`, `pnpm test`.
 3. `pnpm --filter web e2e:seed`, then in `apps/web` `pnpm exec playwright test --project=desktop-light --ignore-snapshots --retries=0 e2e/early-press.spec e2e/early-press-areas.spec e2e/stock-counts.spec`, then dark and phone, the seed before each. Write the names with `e2e/` and `.spec`: `early-press` alone also fits the folder's name, and the whole suite runs.
 4. On a second database, `pnpm exec turbo run test:security --concurrency=1 --filter=web`.
