@@ -90,11 +90,11 @@ export async function loadQuoteForm(rawInput: unknown): Promise<ActionResult<Quo
     const principal = await signedIn();
     const input = parseInput(QuoteFormInput, rawInput);
     const { requestId } = await requestMeta();
+    // Where quotes are written: a copy a moment behind would not name the one just made.
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
       (context) => loadQuoteFormQuery(context, input),
-      // Where quotes are written: a copy a moment behind would not name the one just made.
       { name: 'loadQuoteForm', pool: 'app_user' },
     );
   });

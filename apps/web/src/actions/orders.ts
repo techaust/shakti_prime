@@ -132,11 +132,11 @@ export async function loadOrderForm(
     const principal = await signedIn();
     const input = parseInput(SalesOrderBuilderInput, rawInput);
     const { requestId } = await requestMeta();
+    // Where orders are written: a copy a moment behind would not name the one just made.
     return executeQuery(
       principal,
       { entityIds: [input.entityId], requestId },
       (context) => loadSalesOrderFormQuery(context, input),
-      // Where orders are written: a copy a moment behind would not name the one just made.
       { name: 'loadOrderForm', pool: 'app_user' },
     );
   });

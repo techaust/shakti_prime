@@ -291,8 +291,11 @@ describe('the order page', () => {
     as([grant('crm.account.read'), grant('crm.lead.read')]);
     const waits = async () => find(await page(), OrderScreen)?.props;
     expect(await waits()).toHaveProperty('wait', undefined);
-    reads.orderWait.mockResolvedValue({ ok: true, data: { wait: null } });
+    reads.orderWait.mockResolvedValue({ ok: true, data: { known: true, wait: null } });
     expect(await waits()).toHaveProperty('wait', null);
+    // Who reads the order and not its customer is not told that it waits for nothing.
+    reads.orderWait.mockResolvedValue({ ok: true, data: { known: false, wait: null } });
+    expect(await waits()).toHaveProperty('wait', undefined);
   });
 
   it('counts beside its views what was counted, and names a view alone where nothing was', async () => {
