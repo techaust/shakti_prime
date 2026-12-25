@@ -1,4 +1,15 @@
-import { newId } from '@shakti/contracts';
+import {
+  LOST_FOR_DAYS,
+  newId,
+  WEBHOOK_NOTES,
+  WEBHOOK_PROVIDERS,
+  WEBHOOK_SET_ASIDE,
+  type ReachedNobodyCause,
+  type WebhookFailureCause,
+  type WebhookNote,
+  type WebhookProvider,
+  type WebhookSetAside,
+} from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { createHash } from 'node:crypto';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -569,6 +580,170 @@ describe('the worker’s definers (webhooks.process, platform-only)', () => {
   });
 });
 
+/** What `app.webhook_health()` answers of one system, and of what reached nobody. */
+interface Told {
+  provider: string;
+  received24h: number;
+  processed24h: number;
+  lastProcessedAt: string | null;
+  failures: { cause: WebhookFailureCause; count: number; oldestAt: string; again: string[] }[];
+}
+interface Health {
+  providers: Told[];
+  reachedNobody: {
+    total: number;
+    items: { provider: string; cause: ReachedNobodyCause; messages: number }[];
+  };
+}
+
+/**
+ * What the health check says over these deliveries alone, each as its handler would have left it,
+ * viewed in these companies. All of it is undone.
+ */
+async function toldOf(
+  rows: readonly {
+    provider: WebhookProvider;
+    code: string | null;
+    failed?: boolean;
+    company?: number;
+    hoursAgo?: number;
+  }[],
+  companies: readonly number[] = [1, 2, 3, 4],
+): Promise<Health> {
+  let told: Health | undefined;
+  const undo = new Error('undone');
+  await asMigrator(async (m) => {
+    await m
+      .begin(async (tx) => {
+        await tx`select set_config('app.webhook_retention', 'purge', true)`;
+        await tx`delete from webhook_inbox`;
+        for (const { provider, code, failed = false, company, hoursAgo = 0 } of rows) {
+          const id = newId();
+          const at = new Date(Date.now() - hoursAgo * 3_600_000);
+          const payload =
+            provider === 'meta_whatsapp'
+              ? { entry: [{ changes: [{ value: { messages: [{ id }] } }] }] }
+              : { form_id: 'a form nobody connected' };
+          await tx`insert into webhook_inbox (id, provider, provider_event_id, payload_json,
+                                              payload_sha256, received_at, processed_at, failed_at,
+                                              error_code, entity_id)
+                   values (${id}, ${provider}, ${id}, ${tx.json(payload)}, ${sha(id)}, ${at},
+                           ${failed ? null : at}, ${failed ? at : null}, ${code},
+                           ${company ?? null})`;
+        }
+        await tx`select set_config('app.user_id', ${executive.id}, true),
+                        set_config('app.entity_ids', ${`{${companies.join(',')}}`}, true),
+                        set_config('app.permissions', 'admin.integrations.write:all', true)`;
+        const [r] = await tx<{ h: Health }[]>`select app.webhook_health(50) as h`;
+        told = r?.h;
+        throw undo;
+      })
+      .catch((e: unknown) => {
+        if (e !== undo) throw e;
+      });
+  });
+  if (told === undefined) throw new Error('no answer');
+  return told;
+}
+const of = (health: Health, provider: WebhookProvider): Told => {
+  const own = health.providers.find((p) => p.provider === provider);
+  if (own === undefined) throw new Error(`nothing of ${provider}`);
+  return own;
+};
+
+/** Which system each code is of. A code added to `WEBHOOK_NOTES` and not here does not compile. */
+const NOTED_AT = {
+  test_lead: 'google_leadform',
+  call_of_other_company: 'exotel_incoming',
+  caller_number_unreadable: 'exotel_incoming',
+  whatsapp_number_unknown: 'meta_whatsapp',
+  call_number_unknown: 'exotel_incoming',
+  call_number_shared: 'exotel_incoming',
+  call_unreadable: 'exotel_incoming',
+  no_handler: 'livekit',
+  call_report_unmatched: 'exotel_status',
+  voice_session_unknown: 'livekit',
+} as const satisfies Record<WebhookNote, WebhookProvider>;
+const SET_ASIDE_AT = {
+  payload_unreadable: 'exotel_incoming',
+  handler_failed: 'exotel_status',
+  too_many_attempts: 'livekit',
+  form_unmapped: 'google_leadform',
+  form_map_incomplete: 'google_leadform',
+  page_token_missing: 'meta_leadgen',
+  page_token_refused: 'meta_leadgen',
+  lead_unreadable: 'meta_leadgen',
+  lead_fetch_refused: 'meta_leadgen',
+} as const satisfies Record<WebhookSetAside, WebhookProvider>;
+const entries = <K extends string, V>(all: Readonly<Record<K, V>>) =>
+  Object.entries(all) as [K, V][];
+
+describe('every reason a delivery reached nobody', () => {
+  it.each(entries(WEBHOOK_NOTES))('%s: %s', async (code, says) => {
+    const provider = NOTED_AT[code];
+    // Whatever came to a company is filed under it (`WebhookHandled`), and the rest under none.
+    const filed = says === 'reached' || says === 'caller_hidden';
+    const health = await toldOf([{ provider, code, ...(filed ? { company: 1 } : {}) }]);
+    const own = of(health, provider);
+    expect(own.received24h).toBe(1);
+    // It shows that the connection works only where a company got it.
+    expect(own.processed24h, 'handled').toBe(filed ? 1 : 0);
+    expect(own.lastProcessedAt !== null, 'the last one handled').toBe(filed);
+    const lost = says !== 'reached' && says !== 'nothing';
+    expect(health.reachedNobody).toMatchObject({
+      total: lost ? 1 : 0,
+      items: lost ? [{ provider, cause: says, messages: 1 }] : [],
+    });
+    expect(own.failures).toEqual(
+      lost && says !== 'caller_hidden'
+        ? [{ cause: says, count: 1, oldestAt: expect.any(String) as string, again: [] }]
+        : [],
+    );
+  });
+
+  it.each(entries(WEBHOOK_SET_ASIDE))('%s asks for a person as %s', async (code, cause) => {
+    const provider = SET_ASIDE_AT[code];
+    const own = of(await toldOf([{ provider, code, failed: true, hoursAgo: 2_000 }]), provider);
+    expect(own).toMatchObject({ lastProcessedAt: null, failures: [{ cause, count: 1 }] });
+  });
+
+  it('takes no code for a delivery handled that names no company, a new one either', async () => {
+    for (const provider of WEBHOOK_PROVIDERS) {
+      const noted = of(await toldOf([{ provider, code: 'a_reason_nobody_placed' }]), provider);
+      expect(noted, provider).toMatchObject({ processed24h: 0, lastProcessedAt: null });
+      const failed = await toldOf([{ provider, code: 'a_reason_nobody_placed', failed: true }]);
+      expect(of(failed, provider).failures, provider).toMatchObject([{ cause: 'other', count: 1 }]);
+    }
+  });
+
+  it('tells of nine lost calls behind one that came in, for three days, and lists them on', async () => {
+    const provider = 'exotel_incoming';
+    const lost = (hoursAgo: number) =>
+      ({ provider, code: 'call_number_unknown', hoursAgo }) as const;
+    const nine = Array.from({ length: 9 }, (_, i) => lost(40 + i));
+    const well = { provider, code: null, company: 1 } as const;
+    const saturday = await toldOf([...nine, well]);
+    expect(of(saturday, provider)).toMatchObject({
+      processed24h: 1,
+      failures: [{ cause: 'number_unknown', count: 9 }],
+    });
+    const hours = LOST_FOR_DAYS * 24;
+    const ends = await toldOf([lost(hours - 1), lost(hours + 1), well]);
+    expect(of(ends, provider).failures).toMatchObject([{ count: 1 }]);
+    expect(ends.reachedNobody.total).toBe(2);
+  });
+
+  it('tells of a hidden caller only to whoever views the company called', async () => {
+    const call = {
+      provider: 'exotel_incoming',
+      code: 'caller_number_unreadable',
+      company: 2,
+    } as const;
+    expect((await toldOf([call], [1])).reachedNobody.total).toBe(0);
+    expect((await toldOf([call], [1, 2])).reachedNobody.total).toBe(1);
+  });
+});
+
 describe('Integration Health and Process again', () => {
   it('app.webhook_health() answers every provider and the failed rows to the Executive alone', async () => {
     const id = await delivery('google_leadform');
@@ -639,7 +814,7 @@ describe('Integration Health and Process again', () => {
               lastProcessedAt: string | null;
               failures: { cause: string; count: number; oldestAt: string; again: string[] }[];
             }[];
-            unknownNumber: { total: number; items: { inboxId: string; messages: number }[] };
+            reachedNobody: { total: number; items: { inboxId: string; messages: number }[] };
           };
         }[];
         if (r === undefined) throw new Error('no answer');
@@ -701,28 +876,28 @@ describe('Integration Health and Process again', () => {
       const now = await read();
       expect(now.count - before.count).toBe(12);
       expect(now.cause?.again).toEqual([]);
-      expect(now.h.unknownNumber.total - before.h.unknownNumber.total).toBe(12);
-      expect(now.h.unknownNumber.items[0]).toMatchObject({ inboxId: lost, messages: 12 });
+      expect(now.h.reachedNobody.total - before.h.reachedNobody.total).toBe(12);
+      expect(now.h.reachedNobody.items[0]).toMatchObject({ inboxId: lost, messages: 12 });
       // Of a delivery that reached the company as well, only the messages to the other number; it
       // did go through. Reports alone, to a number out of use, are no message anybody missed.
       const mixed = await handled({ [number]: 5, [`none-${newId()}`]: 2 }, CODE, company);
       await handled({ [`none-${newId()}`]: 0 }, CODE);
       const later = await read();
       expect(later.count - now.count).toBe(2);
-      expect(later.h.unknownNumber.items[0]).toMatchObject({ inboxId: mixed, messages: 2 });
+      expect(later.h.reachedNobody.items[0]).toMatchObject({ inboxId: mixed, messages: 2 });
       expect(Date.parse(later.last ?? '')).toBeGreaterThan(Date.parse(now.last ?? ''));
-      // After a day it no longer asks for a person, and stays in the details.
+      // After three days it no longer asks for a person, and stays in the details.
       const old = newId();
       await asMigrator(
         (m) => m`insert into webhook_inbox (id, provider, provider_event_id, payload_json,
                                             payload_sha256, received_at, processed_at, error_code)
                  values (${old}, 'meta_whatsapp', ${old},
                          ${m.json({ entry: [{ changes: [{ value: { messages: [{ id: old }] } }] }] })},
-                         ${sha(old)}, now() - interval '25 hours', now(), ${CODE})`,
+                         ${sha(old)}, now() - interval '73 hours', now(), ${CODE})`,
       );
       const next = await read();
       expect(next.count).toBe(later.count);
-      expect(next.h.unknownNumber.total - later.h.unknownNumber.total).toBe(1);
+      expect(next.h.reachedNobody.total - later.h.reachedNobody.total).toBe(1);
     } finally {
       await asMigrator((m) => m`delete from entity_channels where id = ${made}`);
     }
