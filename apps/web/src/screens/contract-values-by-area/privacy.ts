@@ -81,6 +81,7 @@ export const PRIVACY_KEPT_RECORDS = [
   'chats',
   'calls',
   'enquiry_notes',
+  'answers',
 ] as const satisfies readonly PrivacyKeptRecord[];
 
 export const PRIVACY_KEPT_REASONS = [
@@ -98,6 +99,7 @@ export const PRIVACY_KEPT_REASONS = [
   'handover_proof',
   'other_people',
   'may_be_others',
+  'others_asked',
 ] as const satisfies readonly PrivacyKeptReason[];
 
 /** The parts of an access case's copy. */
@@ -142,6 +144,7 @@ export const PRIVACY_EXPORT_SECTIONS = [
 export const PRIVACY_ITEM_KINDS = [
   'customer',
   'lead',
+  'answers',
   'site',
   'note',
   'task',

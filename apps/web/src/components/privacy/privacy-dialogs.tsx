@@ -476,12 +476,14 @@ function Choices({
 }) {
   const t = useTranslations('privacy.dialogs');
   if (chosen === undefined) return null;
+  const archived = chosen.keep.reduce((n, c) => n + (c.archived ?? 0), 0);
   return (
     <>
       {chosen.erase.length === 0 ? null : <li>{t('eraseChosen', { list: list(chosen.erase) })}</li>}
       {chosen.keep.length === 0 ? null : (
         <li>{t('eraseChosenKept', { list: list(chosen.keep) })}</li>
       )}
+      {archived === 0 ? null : <li>{t('eraseArchives', { count: archived })}</li>}
     </>
   );
 }

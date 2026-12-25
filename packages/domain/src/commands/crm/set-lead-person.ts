@@ -9,7 +9,7 @@ import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { holdLeadCustomer } from '../../crm/hold-customer';
 import { leadPeople } from '../../queries/crm/lead-person';
-import { heldByColleague, lockNewNumber } from './create-lead';
+import { lockNewNumber } from './create-lead';
 import { lockOpportunity, requireEntity } from './opportunity-shared';
 
 /** What `app.set_lead_person()` answers. */
@@ -27,6 +27,7 @@ const REFUSED = {
   not_theirs: ['not_found', 'contact_missing'],
   known_name: ['conflict', 'lead_person_known'],
   has_number: ['conflict', 'lead_person_has_number'],
+  held_by_other: ['conflict', 'lead_person_number_held'],
 } as const;
 
 /**
@@ -82,7 +83,6 @@ export const setLeadPerson = defineCommand({
                    ${person.kind === 'new' ? person.role : null}::text,
                    ${person.phone ?? null}::text)`,
     )) as unknown as PersonSet[];
-    if (set?.outcome === 'held_by_other') throw heldByColleague();
     if (set?.outcome !== 'set' || set.person === null) {
       const refused = set === undefined || set.outcome === 'set' ? 'not_theirs' : set.outcome;
       const [code, reason] = REFUSED[refused];

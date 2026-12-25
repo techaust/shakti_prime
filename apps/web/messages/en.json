@@ -272,7 +272,8 @@
     "task_transition_not_allowed": "This task can't do that in its current status. Refresh the page to see where it stands.",
     "tag_name_taken": "There is already a tag with this name. Use that tag or choose another name.",
     "tag_missing": "This tag is no longer available for this lead. Refresh the page and choose another.",
-    "lead_person_known": "This customer already has a person with this name. Choose them from the list.",
+    "lead_person_known": "This customer already has a person with this name. Choose them from the list, or enter the other person's own number if it is somebody else.",
+    "lead_person_number_held": "This number belongs to a customer a colleague looks after. Leave the number out and save the name.",
     "lead_person_has_number": "This person has a phone number already. Refresh the page and try again.",
     "contact_missing": "We couldn't find this contact for this customer. Refresh the page and try again.",
     "phone_missing": "This number is no longer on this contact. Refresh the page and try again.",
@@ -5202,7 +5203,8 @@
         "upload": "Uploaded file",
         "chat": "WhatsApp chat",
         "call": "Call recording",
-        "enquiry_note": "Note on a passed enquiry"
+        "enquiry_note": "Note on a passed enquiry",
+        "answers": "Answers on an enquiry"
       },
       "privacyItemChoice": {
         "erase": "Erase",
@@ -7677,6 +7679,7 @@
       "anotherAskedNamed": "Another person asked on this number, as {name}.",
       "whoseNumber": "This is {name}'s number.",
       "noPhone": "We have no phone number for {name}.",
+      "nobodyNamed": "We don't know who asked. Choose who, to see their number.",
       "addNumber": "Add a number",
       "whoAsked": "Who asked?",
       "showNumber": "Show number",
@@ -14496,7 +14499,8 @@
       "part": "{file}: {rows, plural, one {# record} other {# records}}",
       "none": "We hold no other records about you.",
       "leftOut": "Some records are not in this copy, because they may be about another person: someone on the same customer record as you, or someone who has the same phone number. Ask us if you need to know about them.",
-      "askedByOthers": "Some enquiries on your phone number were made by somebody else, so they are not here. Ask us if you need to know about them.",
+      "askedByOthers": "Some enquiries on your phone number were made by somebody else, or we could not tell who made them, so they are not here. Ask us if you need to know about them.",
+      "askedOnOthers": "You also asked on an enquiry that is in another person's name. What you wrote then is here, and the rest of that enquiry is not. Ask us if you need to know about it.",
       "masked": "To keep your details safe in this copy, phone numbers and identity numbers show only their last four digits, and Aadhaar numbers are never shown. Prices are the ones you were quoted.",
       "questions": "If anything here is wrong, tell us and we will correct it."
     },
@@ -14893,7 +14897,8 @@
       "uploads": "Files uploaded for the customer",
       "chats": "WhatsApp chats",
       "calls": "Call recordings",
-      "enquiry_notes": "Notes on enquiries passed to a colleague"
+      "enquiry_notes": "Notes on enquiries passed to a colleague",
+      "answers": "Answers on another person's enquiry"
     },
     "keptOthers": {
       "customer": "The customer's name and GSTIN",
@@ -14914,7 +14919,8 @@
       "reconciliation": "needed to match payments with the accounts",
       "handover_proof": "proof that the work was handed over",
       "other_people": "other people are on the same customer, so it stays for them",
-      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer"
+      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer",
+      "others_asked": "someone else asked on them too, so what that person told us stays"
     },
     "parts": {
       "people": "People",
@@ -15139,6 +15145,7 @@
       "closed": "Incident closed.",
       "eraseChosen": "You chose to erase: {list}.",
       "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
+      "eraseArchives": "{count, plural, one {# enquiry you keep is archived, because nobody is left to call.} other {# enquiries you keep are archived, because nobody is left to call.}}",
       "erasedNothing": "Nothing was erased. We need to keep every record.",
       "erasedWaiting": "Their records are erased, except those that wait for an order.",
       "eraseLeftTitle": "Erase what is left",
@@ -15193,8 +15200,8 @@
     },
     "choices": {
       "title": "Choose what happens to these records",
-      "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
-      "introLeft": "These were written after this person's records were erased, while an order was open. Other people are on the same customer, and we can't tell whether these are about this person. Read each one, then choose. Nothing is erased until you press Erase what is left, and you can change a choice until then.",
+      "intro": "Other people are on the same customer or asked on the same enquiry, so these records may be theirs too. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "introLeft": "These were written after this person's records were erased, while an order was open. Other people are on the same customer or asked on the same enquiry, so these may be about them. Read each one, then choose. Nothing is erased until you press Erase what is left, and you can change a choice until then.",
       "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
       "saving": "Saving your choices. Stay on this page until they are saved.",
       "kinds": {
@@ -15207,7 +15214,8 @@
         "upload": "Uploaded files",
         "chat": "WhatsApp chats",
         "call": "Call recordings",
-        "enquiry_note": "Notes on enquiries passed to a colleague"
+        "enquiry_note": "Notes on enquiries passed to a colleague",
+        "answers": "Answers on another person's enquiry"
       },
       "one": {
         "customer": "Customer's name",
@@ -15219,7 +15227,8 @@
         "upload": "File",
         "chat": "WhatsApp chat",
         "call": "Call recording",
-        "enquiry_note": "Note on an enquiry"
+        "enquiry_note": "Note on an enquiry",
+        "answers": "Answers on an enquiry"
       },
       "takes": {
         "customer": "Erase takes the name and the GSTIN. The customer is then named after its other people.",
@@ -15231,12 +15240,20 @@
         "upload": "Erase takes the file.",
         "chat": "Erase takes the number, the customer's messages, and the files and papers sent in the chat.",
         "call": "Erase takes the recording, its written copy and the notes made from it. The time and the length of the call stay.",
-        "enquiry_note": "Erase takes the note."
+        "enquiry_note": "Erase takes the note.",
+        "answers": "The enquiry is another person's, so it stays. Erase takes only what was answered on it since this person asked: the consumer number, the electricity bill and the sizing."
       },
       "keepSays": "Keep leaves a record where it is. The answer to this person then says that it was kept, and why.",
       "choose": "Choose for: {what}",
       "named": "Mentions this person",
       "hasGstin": "Has a GSTIN, which may be this person's",
+      "nameGiven": "Name given with an enquiry",
+      "archives": "If you keep this, it is archived and leaves the lists of leads and calls, because nobody is left to call.",
+      "answered": {
+        "consumerNo": "Consumer number {number}.",
+        "monthlyBill": "Monthly electricity bill {amount}.",
+        "sizings": "{count, plural, one {# sizing.} other {# sizings.}}"
+      },
       "keepNamed": "If you keep this, the other people on this customer can get it when they ask for a copy of their records.",
       "enquiry": {
         "theirs": "Names this person.",
@@ -15277,7 +15294,8 @@
       "upload": "{count, plural, one {# file} other {# files}}",
       "chat": "{count, plural, one {# WhatsApp chat} other {# WhatsApp chats}}",
       "call": "{count, plural, one {# call recording} other {# call recordings}}",
-      "enquiry_note": "{count, plural, one {# note on an enquiry} other {# notes on enquiries}}"
+      "enquiry_note": "{count, plural, one {# note on an enquiry} other {# notes on enquiries}}",
+      "answers": "{count, plural, one {the answers on # enquiry} other {the answers on # enquiries}}"
     },
     "answerDraft": {
       "erased": "We have erased your records.",
@@ -15292,6 +15310,7 @@
       },
       "why": {
         "may_be_others": "we could not tell whether they are yours or belong to someone else on the same customer",
+        "others_asked": "someone else asked on them too, so we keep what that person told us",
         "consent_proof": "proof of what you agreed to and when you withdrew"
       }
     }

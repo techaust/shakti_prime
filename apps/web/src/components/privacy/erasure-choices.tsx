@@ -14,7 +14,7 @@ import { PlayRecording } from '../calling/play-recording';
 import { useOpenDocument } from '../documents/use-open-document';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, type CommandFailure } from '../screens/use-command';
-import { ItemAbout, ItemEnquiry, ItemWords } from './item-parts';
+import { ItemAbout, ItemAnswers, ItemEnquiry, ItemWords } from './item-parts';
 import { useItemText } from './use-item-text';
 
 /** The records of one kind shown at first; "Show more" adds as many again. */
@@ -23,7 +23,15 @@ const SHOWN_ROWS = 20;
 export const AT_ONCE = 500;
 
 /** What the caller of the page chose, by kind, for the last question before the erasure. */
-export type Chosen = Record<PrivacyItemChoice, { kind: PrivacyItemDto['kind']; count: number }[]>;
+export type Chosen = Record<
+  PrivacyItemChoice,
+  {
+    kind: PrivacyItemDto['kind'];
+    count: number;
+    /** Of those to keep, the enquiries that are archived with the customer. */
+    archived?: number;
+  }[]
+>;
 
 const rowId = (key: string) => `choose-${key.replace(':', '-')}`;
 
@@ -96,6 +104,7 @@ function Row({
         {item.closed === null ? (
           <>
             <ItemWords item={item} />
+            <ItemAnswers item={item} />
             <ItemEnquiry item={item} />
           </>
         ) : (
@@ -122,6 +131,7 @@ function Row({
         {item.order === null ? null : (
           <p className="text-sm">{t('waitsFor', { order: item.order.no })}</p>
         )}
+        {item.archives ? <p className="text-sm">{t('archives')}</p> : null}
         {/* Of their own accord the others never see it before the erasure: their copy leaves it out. */}
         {item.namesAsker && others && item.kind !== 'customer' ? (
           <p className="text-sm">{t('keepNamed')}</p>
@@ -279,8 +289,11 @@ export function ErasureChoices({
     }
     const count = (choice: PrivacyItemChoice) =>
       groups.flatMap((g) => {
-        const n = g.items.filter((i) => choiceOf(i) === choice).length;
-        return n === 0 ? [] : [{ kind: g.kind, count: n }];
+        const of = g.items.filter((i) => choiceOf(i) === choice);
+        const archived = choice === 'keep' ? of.filter((i) => i.archives).length : 0;
+        return of.length === 0
+          ? []
+          : [{ kind: g.kind, count: of.length, ...(archived === 0 ? {} : { archived }) }];
       });
     const choices = items.flatMap((i) => {
       const choice = choiceOf(i);

@@ -1,7 +1,9 @@
 'use server';
 
 import {
+  DomainError,
   LeadPeopleInput,
+  normaliseIndianPhone,
   SetLeadPersonInput,
   type LeadPeopleDto,
   type LeadPersonSetDto,
@@ -42,6 +44,14 @@ export async function setLeadPerson(
 ): Promise<ActionResult<LeadPersonSetDto>> {
   return toResult('setLeadPerson', async () => {
     const principal = await signedIn();
+    // A number that is none is said as the lead form says it, at its own field.
+    const typed = (rawInput as { person?: { phone?: unknown } } | null)?.person?.phone;
+    if (typeof typed === 'string' && normaliseIndianPhone(typed) === null) {
+      throw new DomainError('validation_failed', 'not an Indian phone number', {
+        reason: 'phone_invalid',
+        issues: [{ path: 'person.phone', message: 'phone_invalid' }],
+      });
+    }
     const input = parseInput(SetLeadPersonInput, rawInput);
     const meta = await requestMeta();
     return executeCommand(

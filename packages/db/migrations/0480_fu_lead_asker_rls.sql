@@ -3180,6 +3180,10 @@ begin
                        join public.contact_phones n on n.e164 = '+' || t.wa_id
                        join public.opportunities o on o.contact_id = n.contact_id
                       where t.id = v_thread and o.id = v_lead) then
+    -- Kept on the quote, with when and why, for whoever reads it (app.set_lead_person()).
+    update public.quotes q
+       set message_stopped_at = pg_catalog.now(), message_stopped_for = 'person_changed', updated_by = v_actor
+     where q.id = p_subject_id and q.message_stopped_at is null;
     return query select 'not_due'::text, null::uuid, null::uuid;
     return;
   end if;

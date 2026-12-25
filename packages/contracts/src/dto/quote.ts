@@ -29,6 +29,14 @@ export type QuoteState = z.infer<typeof QuoteStateSchema>;
 export const QuoteAcceptedViaSchema = z.enum(['whatsapp_reply', 'whatsapp_otp', 'signed_upload']);
 export type QuoteAcceptedVia = z.infer<typeof QuoteAcceptedViaSchema>;
 
+/** Why a quote's WhatsApp message was stopped before it went; equal to `quotes_message_stopped_check`. */
+export const QUOTE_MESSAGE_STOPS = [
+  /** Another person was said to have asked, and the message was on its way to the one before. */
+  'person_changed',
+] as const;
+export const QuoteMessageStopSchema = z.enum(QUOTE_MESSAGE_STOPS);
+export type QuoteMessageStop = z.infer<typeof QuoteMessageStopSchema>;
+
 /** One priced line as the quote keeps it: the Price Master price and the engine's tax. */
 export const QuoteLineDto = z
   .object({
@@ -133,6 +141,11 @@ export const QuoteDto = z
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     stateChangedAt: z.iso.datetime(),
+    /** That its WhatsApp message was stopped, so that nobody got it, with when and why; else null. */
+    messageStopped: z
+      .object({ at: z.iso.datetime(), why: QuoteMessageStopSchema })
+      .strict()
+      .nullable(),
     /** What the caller may do with it now (the commands check again). */
     canSend: z.boolean(),
     canRequote: z.boolean(),

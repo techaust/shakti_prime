@@ -296,13 +296,13 @@ export const PRIVACY_KEPT_RECORDS = [
   // fu-erase-own: what may be another person's of a shared customer, kept by whoever handled the
   // request (`PRIVACY_ITEM_KINDS`), told by kind.
   'leads',
-  'answers',
   'notes',
   'tasks',
   'uploads',
   'chats',
   'calls',
   'enquiry_notes',
+  'answers',
 ] as const;
 export const PrivacyKeptRecordSchema = z.enum(PRIVACY_KEPT_RECORDS);
 export type PrivacyKeptRecord = z.infer<typeof PrivacyKeptRecordSchema>;

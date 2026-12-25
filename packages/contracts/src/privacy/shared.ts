@@ -492,7 +492,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
       'withdrawn_for_id',
     ],
     holds: [],
-    codes: ['quote_no', 'fy', 'place_of_supply_state', 'withdrawn_reason'],
+    codes: ['quote_no', 'fy', 'place_of_supply_state', 'withdrawn_reason', 'message_stopped_for'],
   },
   {
     table: 'reconciliation_links',

@@ -86,9 +86,17 @@ export function DialNumber({
     return (
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-text-muted">
-          {t('noPhone', { name: lead.contactName ?? lead.customerName })}
+          {/* The customer may bear somebody's name who has a number: with nobody named and nobody
+              standing in, the number is found by saying who asked. */}
+          {!lead.contactName
+            ? t('nobodyNamed')
+            : t('noPhone', { name: lead.contactName })}
         </p>
-        <SayWhoAsked lead={lead} words="addNumber" onSet={onSet} />
+        <SayWhoAsked
+          lead={lead}
+          words={!lead.contactName ? 'whoAsked' : 'addNumber'}
+          onSet={onSet}
+        />
       </div>
     );
   }

@@ -5,7 +5,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { Route } from 'next';
 import { customerHref } from '../../screens/customers';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
 import { useItemText } from './use-item-text';
 
 // One record of an erasure as the case shows it, whether it is asked about or goes unasked.
@@ -50,7 +50,7 @@ export function ItemAbout({
                   link(
                     name,
                     `${customerHref(customer.id, item.entityId ?? entityId)}${
-                      item.kind === 'lead' ? '#account-leads' : ''
+                      item.kind === 'lead' || item.kind === 'answers' ? '#account-leads' : ''
                     }` as Route,
                   ),
               })}
@@ -80,6 +80,19 @@ export function ItemEnquiry({ item }: { item: PrivacyItemDto }) {
           when: formatDate(a.at),
         }),
       ),
+  ].filter((words) => words !== undefined);
+  return said.length === 0 ? null : <p className="break-words">{said.join(' ')}</p>;
+}
+
+/** What was answered on another person's enquiry since this one asked on it. */
+export function ItemAnswers({ item }: { item: PrivacyItemDto }) {
+  const t = useTranslations('privacy.choices.answered');
+  if (item.answers === null) return null;
+  const { consumerNo, monthlyBill, sizings } = item.answers;
+  const said = [
+    consumerNo === null ? undefined : t('consumerNo', { number: consumerNo }),
+    monthlyBill === null ? undefined : t('monthlyBill', { amount: formatRupees(monthlyBill) }),
+    sizings === 0 ? undefined : t('sizings', { count: sizings }),
   ].filter((words) => words !== undefined);
   return said.length === 0 ? null : <p className="break-words">{said.join(' ')}</p>;
 }

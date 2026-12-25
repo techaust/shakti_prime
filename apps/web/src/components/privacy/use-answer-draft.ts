@@ -6,7 +6,7 @@ import { oneOf, usePrivacyText } from './use-privacy-text';
 
 /** The records and reasons said another way to the person themselves. */
 const TO_THEM = ['shared_customer', 'privacy_requests', 'consents'] as const;
-const WHY_TO_THEM = ['may_be_others', 'consent_proof'] as const;
+const WHY_TO_THEM = ['may_be_others', 'others_asked', 'consent_proof'] as const;
 
 /**
  * What the answer to an erasure starts with, as said to the person: that their records are erased,

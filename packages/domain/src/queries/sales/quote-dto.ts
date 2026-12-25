@@ -237,6 +237,10 @@ export async function readQuote(
     createdAt: quote.createdAt.toISOString(),
     createdByName: row.createdByName,
     stateChangedAt: quote.stateChangedAt.toISOString(),
+    messageStopped:
+      quote.messageStoppedAt === null
+        ? null
+        : { at: quote.messageStoppedAt.toISOString(), why: quote.messageStoppedFor },
     canSend: may('send', 'sales.quote.send'),
     canRequote: may('requote', 'sales.quote.create'),
     canWithdraw: may('withdraw', 'sales.quote.send'),

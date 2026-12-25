@@ -72,6 +72,13 @@ export const quotes = pgTable(
      * before this was kept.
      */
     sentAt: timestamp('sent_at', { withTimezone: true }),
+    /**
+     * When and why its WhatsApp message was stopped before it went, so that nobody has the quote
+     * though it stands as sent; written by the database alone (`app.set_lead_person()`,
+     * `app.whatsapp_queue_milestone()`), and read by whoever reads the quote.
+     */
+    messageStoppedAt: timestamp('message_stopped_at', { withTimezone: true }),
+    messageStoppedFor: text('message_stopped_for'),
     subtotal: money('subtotal').notNull(),
     cgst: money('cgst').notNull(),
     sgst: money('sgst').notNull(),
@@ -125,6 +132,12 @@ export const quotes = pgTable(
     check(
       'quotes_state_check',
       sql`${t.state} in ('draft', 'sent', 'accepted', 'expired', 'superseded', 'withdrawn')`,
+    ),
+    // Its WhatsApp message was stopped at a moment and for a reason, or was not.
+    check(
+      'quotes_message_stopped_check',
+      sql`(${t.messageStoppedAt} is null) = (${t.messageStoppedFor} is null)
+       and (${t.messageStoppedFor} is null or ${t.messageStoppedFor} in ('person_changed'))`,
     ),
     check('quotes_scheme_check', sql`${t.scheme} in ('none', 'pm_surya_ghar', 'pm_kusum')`),
     check('quotes_supply_kind_check', sql`${t.supplyKind} in ('intra', 'inter')`),

@@ -1,5 +1,5 @@
 {
-  "id": "6743b12f-6c8f-4375-b8f0-60b256c7e6b3",
+  "id": "549c8166-b536-4fdc-8681-0f938e6bf018",
   "prevId": "c9e2db87-b249-4dab-ad72-2caabd3b8474",
   "version": "7",
   "dialect": "postgresql",
@@ -30768,6 +30768,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "message_stopped_at": {
+          "name": "message_stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message_stopped_for": {
+          "name": "message_stopped_for",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subtotal": {
           "name": "subtotal",
           "type": "numeric(14, 2)",
@@ -31294,6 +31306,10 @@
         "quotes_state_check": {
           "name": "quotes_state_check",
           "value": "\"quotes\".\"state\" in ('draft', 'sent', 'accepted', 'expired', 'superseded', 'withdrawn')"
+        },
+        "quotes_message_stopped_check": {
+          "name": "quotes_message_stopped_check",
+          "value": "(\"quotes\".\"message_stopped_at\" is null) = (\"quotes\".\"message_stopped_for\" is null)\n       and (\"quotes\".\"message_stopped_for\" is null or \"quotes\".\"message_stopped_for\" in ('person_changed'))"
         },
         "quotes_scheme_check": {
           "name": "quotes_scheme_check",

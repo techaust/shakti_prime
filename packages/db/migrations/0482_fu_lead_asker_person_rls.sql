@@ -113,6 +113,9 @@ begin
                    and app.person_name_key(c.name) = app.person_name_key(said.name)))
        order by x.at, x.entry_id);
     update public.opportunities o set contact_id = v_person, updated_by = v_actor where o.id = p_lead;
+    -- A quote whose message is stopped keeps when and why, for whoever reads the quote: it stands as
+    -- sent, and nobody got it.
+    with stopped as (
     update public.whatsapp_messages m
        set status = 'refused', status_at = pg_catalog.now(), refusal = 'person_changed'
       from public.whatsapp_threads t
@@ -129,8 +132,13 @@ begin
          union all select d.id from public.dispatches d
                      join public.sales_orders so on so.id = d.sales_order_id where so.opportunity_id = p_lead
          union all select p.id from public.projects p
-                     join public.sales_orders so on so.id = p.sales_order_id where so.opportunity_id = p_lead);
-    get diagnostics v_not_sent = row_count;
+                     join public.sales_orders so on so.id = p.sales_order_id where so.opportunity_id = p_lead)
+    returning s.subject_kind, s.subject_id),
+    quotes as (
+    update public.quotes q
+       set message_stopped_at = pg_catalog.now(), message_stopped_for = 'person_changed', updated_by = v_actor
+     where q.id in (select x.subject_id from stopped x where x.subject_kind = 'quote'))
+    select pg_catalog.count(*) into v_not_sent from stopped;
   end if;
   return query select 'set'::text, v_person, v_lead.contact_id, v_not_sent, v_answers;
 end
