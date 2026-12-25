@@ -81,6 +81,9 @@ const Count = z.number().int().min(0);
  *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
+ * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
+ *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
+ *   there is something to finish (fu-erase-own).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -131,6 +134,8 @@ export const NOTICE_TYPES = [
   'material_dispatched',
   // A visit cancelled whose customer WhatsApp could not tell.
   'visit_cancel_not_told',
+  // fu-erase-own: an erasure that waited for an order can be finished.
+  'erasure_ready',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -268,6 +273,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
+  // fu-erase-own: a privacy case.
+  'privacy_request',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;

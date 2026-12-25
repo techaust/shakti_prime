@@ -321,6 +321,8 @@ export {
   PRIVACY_KEPT_REASONS,
   PRIVACY_EXPORT_SECTIONS,
   PRIVACY_ERASED_RECORDS,
+  PRIVACY_ITEM_KINDS,
+  PRIVACY_WAITING_RECORDS,
 } from './contract-values-by-area/privacy';
 
 // Tally's stock figure against ours.
@@ -381,3 +383,6 @@ export {
   PURCHASE_ORDER_REPORT_VIEWS,
   INVENTORY_EXPORT_ROWS_MAX,
 } from './contract-values-by-area/stock-reports';
+
+// Home's day.
+export { HOME_LANE_MARKS_MAX, HOME_TEAM_NEXT_MAX } from './contract-values-by-area/home';
