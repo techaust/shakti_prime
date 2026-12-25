@@ -27,6 +27,8 @@ import { runCommand } from '../../src/command/run-command';
 import { approveInboxItem } from '../../src/commands/agents/inbox';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { dropVoiceNote } from '../../src/commands/messaging/voice-notes';
+import { privacyExportRecords } from '../../src/commands/privacy/export';
+import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
 import { listInbox } from '../../src/queries/agents/inbox';
@@ -635,6 +637,70 @@ describe.each(ways)('what we sent on WhatsApp goes as what they sent does, %s', 
   });
 });
 
+describe('the last digits of a photo whose bytes went before', () => {
+  it.each(ways)('go too, at once or with the next sweep, %s', async (_way, go) => {
+    const c = await customer();
+    const talk = await chat(c, { account: c.account, lead: c.lead });
+    const digits = { aadhaar: ['4321'], bankAccount: [] };
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update files set deleted_at = now(), scan_result = ${tx.json({ mime: 'image/jpeg', lastFour: digits })}
+                  where id = ${talk.file}`;
+      }),
+    );
+    await go(c);
+    await asPrincipal(workers, ({ tx }) =>
+      tx.execute(sql`select app.erased_files_gone(1::smallint, array[${talk.file}]::uuid[])`),
+    );
+    expect(await rowOf('files', talk.file)).toMatchObject({
+      name: 'Erased file',
+      scan_result: { mime: 'image/jpeg' },
+      bytes_pending: false,
+    });
+    expect(JSON.stringify(await rowOf('files', talk.file))).not.toContain('4321');
+  });
+});
+
+describe('the person’s copy', () => {
+  it('names the template of each message we sent, with what was filled in', async () => {
+    const c = await customer();
+    await chat(c, { account: c.account, lead: c.lead });
+    const label = `Quote ready ${testTag(6)}`;
+    const name = `quote_ready_${testTag(8).toLowerCase()}`;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`insert into whatsapp_templates (id, entity_id, name, label, category, created_by, updated_by)
+          values (${newId()}, 1, ${name}, ${label}, 'utility', ${exec.id}, ${exec.id})`;
+        await tx`update whatsapp_messages m set template_name = ${name}
+                   from whatsapp_threads t
+                  where t.id = m.thread_id and t.account_id = ${c.account} and m.kind = 'template'`;
+      }),
+    );
+    const requestId = await inHand('access', { kind: 'contact', id: c.person });
+    const { fileId } = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
+      entityId: 1,
+      requestId,
+    });
+    const records = await asPrincipal(workers, ({ tx }) =>
+      privacyExportRecords({ tx }, 1, requestId, fileId),
+    );
+    const sent = (records?.messages ?? []) as Record<string, unknown>[];
+    expect(sent.find((m) => m.kind === 'template')).toMatchObject({
+      direction: 'outbound',
+      text: null,
+      template: label,
+      templateValues: `${c.personName}, SQ/12, ₹1,180.00`,
+    });
+    // What the person wrote has neither.
+    expect(sent.find((m) => m.direction === 'inbound')).toMatchObject({
+      template: null,
+      templateValues: null,
+    });
+  });
+});
+
 describe('only what is the person’s own', () => {
   /** A second person on the customer, with a number of their own. */
   async function somebodyElse(account: string): Promise<Customer> {
@@ -795,6 +861,19 @@ describe('nothing is written after the person is gone', () => {
       { agentThreadId: talk.thread },
       (context) => runCommand(recordAgentRun, { context, audit, outbox }, replyRun(c, talk)),
     );
+
+  it('the audit trail never takes the words, of a reply filed or of one a person changed', async () => {
+    const c = await customer();
+    const talk = await chat(c, { account: c.account, lead: c.lead });
+    const filed = await file(c, talk);
+    const [row] = await rowsBy('audit_logs', 'aggregate_id', filed.actionId ?? '');
+    expect(row?.input_json).toMatchObject({
+      actionType: REPLY,
+      trace: { calls: 1 },
+      proposal: { subjectId: c.account, input: { threadId: talk.thread, leftOut: ['body'] } },
+    });
+    expect(JSON.stringify(row)).not.toContain(c.personName);
+  });
 
   it.each(ways)('a reply read before and filed after is refused, %s', async (_way, go) => {
     const c = await customer();

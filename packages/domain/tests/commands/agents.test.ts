@@ -503,6 +503,14 @@ describe('agents.inbox.approve, .edit and .reject', () => {
     );
     expect(task?.due_at.toISOString()).toBe(new Date(due).toISOString());
     expect(task?.title).toBe('Ask about the borewell');
+    // The words stay in the suggestion, where an erasure finds them; the Activity log names the field.
+    const rows = await asMigrator(
+      (m) => m<{ changes: unknown }[]>`
+        select input_json -> 'changes' as changes from audit_logs
+         where command = 'agents.inbox.edit' and aggregate_type = 'agent_action'
+           and aggregate_id = ${answer.actionId} and outcome = 'ok'`,
+    );
+    expect(rows.map((r) => r.changes)).toEqual([{ dueAt: due, leftOut: ['title'] }]);
   });
 
   // Audit OPS-6: an edit runs the command as the approver, so it has every refusal an approval
