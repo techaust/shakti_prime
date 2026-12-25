@@ -67,11 +67,15 @@ describe('chooseMatch (question 5 (a))', () => {
     expect(chooseMatch(receipt(), [])).toEqual({ matched: false, why: 'no_candidate' });
   });
 
-  it('leaves a closed or cancelled order, and a cancelled or optional voucher, to Accounts', () => {
-    expect(chooseMatch(receipt(), [candidate({ state: 'closed' })])).toEqual({
-      matched: false,
-      why: 'order_not_open',
-    });
+  it('leaves a sale or credit note for a closed or cancelled order, and a cancelled or optional voucher, to Accounts', () => {
+    for (const type of ['sales', 'credit_note'] as const) {
+      for (const state of ['closed', 'cancelled']) {
+        expect(chooseMatch({ ...receipt(), type }, [candidate({ state, owed: '0.00' })])).toEqual({
+          matched: false,
+          why: 'order_not_open',
+        });
+      }
+    }
     expect(chooseMatch(receipt('4000.00', false), [candidate()])).toEqual({
       matched: false,
       why: 'unusable',
@@ -90,16 +94,19 @@ describe('chooseMatch (question 5 (a))', () => {
     });
   });
 
-  it('takes what is owed of a receipt that names its order, and all of one for a cancelled order', () => {
+  it('takes what is owed of a receipt that names its order: nothing where it owes nothing, or is cancelled', () => {
     const fits = (over: Partial<ReconcileCandidate>, amount = '12000.00') =>
       chooseMatch(receipt(amount), [candidate(over)]).matched;
     expect(fits({})).toBe(true);
-    // An order that owes nothing takes nothing of it, and the GSTIN alone does not say it is its own.
-    expect(fits({ owed: '0.00' })).toBe(false);
+    // Paid twice: all of the second receipt is to give back, also once the order is closed.
+    expect(fits({ owed: '0.00' })).toBe(true);
+    expect(fits({ state: 'closed', owed: '0.00' })).toBe(true);
+    // The GSTIN alone does not say it is its own.
     expect(fits({ method: 'gstin' })).toBe(false);
+    expect(fits({ owed: '0.00', method: 'gstin' })).toBe(false);
+    expect(fits({ state: 'closed', owed: '0.00', method: 'gstin' })).toBe(false);
     expect(fits({ state: 'cancelled', owed: '0.00' })).toBe(true);
     expect(fits({ state: 'cancelled', method: 'gstin' })).toBe(false);
-    expect(fits({ state: 'closed', owed: '0.00' })).toBe(false);
     // A credit note is no money to give back.
     expect(
       chooseMatch({ type: 'credit_note', amount: '12000.00', usable: true }, [candidate()]).matched,
@@ -142,6 +149,8 @@ describe('shareReceipt', () => {
     ['receipt', '10000.00', 'confirmed', 1_000_000n, '10000.00', '0.00'],
     ['receipt', '10000.01', 'confirmed', 1_000_000n, '10000.00', '0.01'],
     ['receipt', '500.00', 'cancelled', 1_000_000n, '0.00', '500.00'],
+    ['receipt', '500.00', 'confirmed', 0n, '0.00', '500.00'],
+    ['receipt', '500.00', 'closed', 0n, '0.00', '500.00'],
     ['sales', '500.00', 'confirmed', 100n, '0.00', '0.00'],
     ['credit_note', '500.00', 'confirmed', 100n, '500.00', '0.00'],
   ] as const)(

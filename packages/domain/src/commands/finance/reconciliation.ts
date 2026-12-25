@@ -26,6 +26,7 @@ import { translateDatabaseError } from '../../command/run-command';
 import {
   chooseMatch,
   shareReceipt,
+  TAKES_NOTHING_MORE,
   OPEN_ORDER_STATES,
   spreadPayment,
   takeBack,
@@ -150,7 +151,7 @@ interface LinkTarget {
  * Links a voucher to its order and applies it: a receipt pays the order's open milestones in order,
  * a credit note from the last (each through the milestone machine), a sale pays nothing; then the
  * order moves as its vouchers now say. A receipt that is more than the order owes pays what is owed
- * and the rest is owed back; one that names a cancelled order is owed back whole. `actor` is the
+ * and the rest is owed back; one that names an order cancelled, closed or paid whole is owed back whole. `actor` is the
  * platform, which the machines give these effects to. Answers the link's id and what it paid.
  */
 async function applyLink(
@@ -167,8 +168,11 @@ async function applyLink(
       reason: 'order_missing',
     });
   }
+  // It names an order that takes no more money: all of it is owed back.
   const late =
-    order.state === 'cancelled' && voucher.type === 'receipt' && target.method === 'buyer_order_no';
+    TAKES_NOTHING_MORE.includes(order.state) &&
+    voucher.type === 'receipt' &&
+    target.method === 'buyer_order_no';
   if (!OPEN_ORDER_STATES.includes(order.state) && !late) {
     throw new DomainError('conflict', `order ${target.orderId} is not open`, {
       reason: 'reconciliation_order_not_open',
@@ -187,8 +191,14 @@ async function applyLink(
       reason: 'reconciliation_over_balance',
     });
   }
+  // A person who picks an order that owes nothing has most likely picked the wrong one.
+  if (target.method === 'manual' && voucher.type === 'receipt' && applied === '0.00') {
+    throw new DomainError('conflict', `order ${target.orderId} owes nothing`, {
+      reason: 'reconciliation_over_balance',
+    });
+  }
   const changes =
-    voucher.type === 'sales' || late
+    voucher.type === 'sales' || (voucher.type === 'receipt' && applied === '0.00')
       ? []
       : spreadPayment(order.milestones, applied, voucher.type === 'receipt' ? 'first' : 'last');
   checkChanges(changes, actor, ctx.now);
@@ -225,7 +235,8 @@ async function applyLink(
   });
   auditChanges(ctx, voucher.entityId, changes);
   const paid = await settleOrder(ctx, order.orderId, actor, voucher.id, {
-    receipt: voucher.type === 'receipt',
+    // One that paid nothing leaves the order as it was: nobody is told again that it is paid.
+    receipt: voucher.type === 'receipt' && applied !== '0.00',
     released: released === 'released',
   });
   return { linkId, applied, over, paid };

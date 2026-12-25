@@ -27,7 +27,9 @@ import { listLinkedVouchers } from '../../src/queries/finance/reconciliation';
 import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { heldCommand, meets } from '../held-command';
 import {
+  arrive,
   confirmed,
+  leave,
   customer,
   E,
   fromTally,
@@ -272,8 +274,6 @@ describe('a receipt that is more than its order owes', () => {
     )) as unknown as { gate: string }[];
     expect(gate?.gate).toBe('clear');
     await ready(w, o);
-    // Another receipt for the order, which owes nothing now, waits for a person as before.
-    expect((await tally(w, 'receipt', '100.00', o)).state).toBe('unlinked');
     // The match undone takes both places with it.
     await unlink(r.id);
     expect(await line(o)).toBeUndefined();
@@ -288,6 +288,35 @@ describe('a receipt that is more than its order owes', () => {
     });
     expect(again).toMatchObject({ applied: '20000.00', over: '5000.00' });
     await addsUp(r.id);
+  });
+
+  it('of an order that owes nothing any more is owed back whole, also once it is closed', async () => {
+    const o = await confirmed(w, '20000.00', { steps: HALVES });
+    await tally(w, 'receipt', '20000.00', o);
+    const paidTwice = () =>
+      asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from outbox_events
+           where type = 'finance.order.paid' and aggregate_id = ${o.id}`,
+      );
+    expect((await paidTwice())[0]?.n).toBe(1);
+    const again = await tally(w, 'receipt', '100.00', o);
+    expect(again.state).toBe('linked');
+    expect(await line(o)).toMatchObject({ owed: '100.00', rests: [{ left: '100.00' }] });
+    const d = await ready(w, o);
+    await leave(w, d);
+    await arrive(w, d);
+    await tally(w, 'sales', '20000.00', o);
+    expect(await stateOf(o)).toBe('closed');
+    const late = await tally(w, 'receipt', '50.00', o);
+    expect(late.state).toBe('linked');
+    expect((await line(o))?.owed).toBe('150.00');
+    for (const id of [again.id, late.id]) await addsUp(id);
+    // It paid nothing, so nobody is told once more that the order is paid.
+    expect((await paidTwice())[0]?.n).toBe(1);
+    await unlink(late.id);
+    expect((await line(o))?.owed).toBe('100.00');
+    expect(await stateOf(o)).toBe('closed');
   });
 
   it('one the database refuses waits for a person, and the others of the same batch go on', async () => {

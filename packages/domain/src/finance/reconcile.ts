@@ -61,8 +61,7 @@ export type MatchOutcome =
 /**
  * Whether a receipt or credit note of this amount fits what the order still owes. A receipt that is
  * more than an order owes fits all the same where the order is known to be its own (`named`): it
- * pays what is owed and the rest is owed back (`shareReceipt()`). Of an order that owes nothing it
- * takes nothing, so such a receipt waits for a person.
+ * pays what is owed, which may be nothing, and the rest is owed back (`shareReceipt()`).
  */
 export function fitsBalance(
   type: ReconciledVoucherType,
@@ -73,7 +72,7 @@ export function fitsBalance(
   if (type === 'sales') return { fits: true };
   if (!order.planned) return { fits: false, why: 'not_planned' };
   if (toPaise(amount) <= toPaise(order.owed)) return { fits: true };
-  return type === 'receipt' && named && toPaise(order.owed) > 0n
+  return type === 'receipt' && named
     ? { fits: true }
     : { fits: false, why: 'over_balance' };
 }
@@ -91,11 +90,12 @@ export function shareReceipt(
   const amount = toPaise(voucher.amount);
   if (voucher.type !== 'receipt') return { applied: voucher.amount, over: '0.00' };
   const owed = order.state === 'cancelled' ? 0n : order.owed;
-  if (amount <= owed || (owed === 0n && order.state !== 'cancelled')) {
-    return { applied: voucher.amount, over: '0.00' };
-  }
+  if (amount <= owed) return { applied: voucher.amount, over: '0.00' };
   return { applied: moneyFromPaise(owed), over: moneyFromPaise(amount - owed) };
 }
+
+/** The states of an order that no receipt pays any more: one that names it is owed back whole. */
+export const TAKES_NOTHING_MORE: readonly string[] = ['cancelled', 'closed'];
 
 /** The one order a step's candidates name, or how many distinct orders they name. */
 function oneOrder(candidates: readonly ReconcileCandidate[]): ReconcileCandidate | number {
@@ -117,8 +117,8 @@ function oneOrder(candidates: readonly ReconcileCandidate[]): ReconcileCandidate
  * name exactly one open order of the company's customers. (The phone step waits for the connector
  * to send a party's phone, which Tally's voucher does not carry.) The order must still be open, and
  * a receipt or credit note must be at or below what it still owes. A receipt that names its order by
- * the number may be more, and may come after the order was cancelled: what the order has no use for is
- * owed back (the owner's answer of 25-12-2026). Anything else waits for Accounts.
+ * the number may be more, and may come after the order was cancelled, or paid and closed: what the
+ * order has no use for is owed back (the owner's answer of 25-12-2026). Anything else waits for Accounts.
  */
 export function chooseMatch(
   voucher: { type: ReconciledVoucherType; amount: Money; usable: boolean },
@@ -132,7 +132,7 @@ export function chooseMatch(
     return { matched: false, why: picked === 0 ? 'no_candidate' : 'several_candidates' };
   }
   const named = picked.method === 'buyer_order_no';
-  if (voucher.type === 'receipt' && named && picked.state === 'cancelled') {
+  if (voucher.type === 'receipt' && named && TAKES_NOTHING_MORE.includes(picked.state)) {
     return { matched: true, candidate: picked };
   }
   if (!OPEN_ORDER_STATES.includes(picked.state as SalesOrderMachineState)) {

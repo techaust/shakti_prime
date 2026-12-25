@@ -116,8 +116,8 @@ $$;
 revoke execute on function app.recon_voucher_facts(uuid) from public, app_user, readonly_reporter;
 --> statement-breakpoint
 -- A receipt may leave something over (`over`), once its order owes nothing: with `applied` it is the
--- receipt. One that names a cancelled order pays nothing and is all left over. What is left over may
--- pay one more order of the same customer (`partOfId`), by a person's own match.
+-- receipt. One that names an order cancelled or closed pays nothing and is all left over. What is left
+-- over may pay other orders of the same customer (`partOfId`), by a person's own match.
 create or replace function app.recon_link(p_link jsonb) returns text
   language plpgsql volatile security definer set search_path = '' as $$
 declare
@@ -178,9 +178,10 @@ begin
   if not found then
     raise exception 'the order is not of the voucher''s company' using errcode = '42501';
   end if;
-  -- A receipt that names an order cancelled before it came pays nothing: all of it is owed back.
+  -- A receipt that names an order cancelled or closed before it came pays nothing: all of it is owed
+  -- back.
   if v_order.state not in ('confirmed', 'partially_dispatched', 'dispatched', 'invoiced')
-     and not (v_order.state = 'cancelled' and v.type = 'receipt' and v_part_of is null
+     and not (v_order.state in ('cancelled', 'closed') and v.type = 'receipt' and v_part_of is null
               and v_method = 'buyer_order_no' and v_applied = 0) then
     raise exception 'the order is not open'
       using errcode = 'check_violation', constraint = 'reconciliation_order_not_open';
@@ -283,7 +284,7 @@ begin
   update public.tally_vouchers t
      set state = 'linked', state_changed_at = pg_catalog.now(), updated_at = pg_catalog.now()
    where t.id = v.id;
-  if v.type = 'receipt' and v_order.state <> 'cancelled'
+  if v.type = 'receipt' and v_applied > 0 and v_order.state <> 'cancelled'
      and exists (select 1 from public.payment_milestones m
                   where m.sales_order_id = v_order.id and m.state = 'paid')
      and app.recon_order_balance(v_order.id) = 0 then
