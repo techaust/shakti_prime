@@ -8,7 +8,10 @@ import { useAsRead } from '../screens/use-as-read';
 import type { CommandFailure } from '../screens/use-command';
 
 /** A line of a return as its page shows it, with the name its question says it by. */
-export type ShownLine = Pick<ReturnLineDto, 'itemId' | 'itemName' | 'qty' | 'binCode' | 'serials'>;
+export type ShownLine = Pick<
+  ReturnLineDto,
+  'id' | 'itemId' | 'itemName' | 'qty' | 'binCode' | 'serials'
+>;
 
 type SeenLines = ReturnLinesAsRead['lines'];
 

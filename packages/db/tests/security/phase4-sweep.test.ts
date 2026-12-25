@@ -351,6 +351,8 @@ describe('the sweep covers every Phase 4 table, definer and view (completeness g
 const VIEWS: Readonly<Record<string, { phase: number; of: string }>> = {
   // What is owed back of an order, `security_invoker` (G5's sweep).
   order_money_back: { phase: 5, of: 'TC3' },
+  // The credit notes to write, `security_invoker` (G5's sweep).
+  order_credit_notes_due: { phase: 5, of: 'TC3' },
   // TC3's review queue of the Tally vouchers no payment links, `security_invoker` (G5's sweep).
   unlinked_vouchers: { phase: 5, of: 'TC3' },
 };

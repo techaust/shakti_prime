@@ -48,7 +48,7 @@ const INVOICED = sql`exists (
                 and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id))`;
 
 /** What a row is placed by: the credited goods, or for a cancelled order's sale the order. */
-const ROW_ID = sql`coalesce(d.credited_id, so.id)`;
+export const CREDIT_NOTE_ROW = sql`coalesce(d.credited_id, so.id)`;
 
 /** The query of one page, unexecuted, so its plan can be read. */
 export function creditNotesDueQuery(input: z.output<typeof ListCreditNotesDueInput>): SQL {
@@ -57,10 +57,10 @@ export function creditNotesDueQuery(input: z.output<typeof ListCreditNotesDueInp
     select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
            so.account_id as "accountId", a.name as "customerName", d.credited_id as "creditedId",
            d.amount::text as amount, to_json(d.since)#>>'{}' as since, ${INVOICED} as invoiced,
-           ${microsecondText(sql`d.since`)} as at, ${ROW_ID} as "rowId"
+           ${microsecondText(sql`d.since`)} as at, ${CREDIT_NOTE_ROW} as "rowId"
       ${creditNotesDue(input.entityId, input.q)}
-       ${after === undefined ? sql`` : sql`and (d.since, ${ROW_ID}) > (${cursorTime(after.at)}, ${after.id}::uuid)`}
-     order by d.since, ${ROW_ID}
+       ${after === undefined ? sql`` : sql`and (d.since, ${CREDIT_NOTE_ROW}) > (${cursorTime(after.at)}, ${after.id}::uuid)`}
+     order by d.since, ${CREDIT_NOTE_ROW}
      limit ${input.limit + 1}`;
 }
 

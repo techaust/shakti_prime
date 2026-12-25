@@ -168,6 +168,7 @@ import {
   EWAY_LINKED_REF_TYPES,
   // R2 returns and the surplus pool
   RETURN_DECISIONS,
+  RETURN_ANSWERS,
   RETURN_KINDS,
   RETURN_STATES,
   SURPLUS_SOURCE_KINDS,
@@ -623,6 +624,7 @@ const PAIRS: Record<string, readonly string[]> = {
   // (held and reused name the dispatch line; reused and scrapped the movement that took it out).
   stock_returns_kind_check: RETURN_KINDS,
   stock_returns_state_check: RETURN_STATES,
+  stock_return_lines_answer_check: RETURN_ANSWERS,
   stock_returns_source_check: [
     'customer',
     'supplier',

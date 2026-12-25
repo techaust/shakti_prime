@@ -30,7 +30,7 @@ function hasCounts(line: LineAvailability): line is LineStockDto {
  * A line's availability (H2, question 4 (a)): in stock, partly in stock, or out of stock (on order
  * with the date receipts would cover it, once purchase orders exist). The quantities show only
  * when the reader holds `inventory.stock.read`, and only then does the line carry them: free
- * stock on a quote or a draft order; held, waiting and sent on a confirmed order.
+ * stock on a quote or a draft order; held, waiting, sent and what came back and was credited on a confirmed order.
  */
 export function AvailabilityValue({ line }: { line: LineAvailability | undefined }) {
   const t = useTranslations('holds.availability');
@@ -46,6 +46,9 @@ export function AvailabilityValue({ line }: { line: LineAvailability | undefined
     }
     if (line.dispatched !== null) {
       counts.push(t('dispatched', { qty: plainQuantity(line.dispatched) }));
+    }
+    if (line.ended !== null && Number(line.ended) > 0) {
+      counts.push(t('ended', { qty: plainQuantity(line.ended) }));
     }
   }
   return (

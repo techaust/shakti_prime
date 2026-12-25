@@ -1138,6 +1138,13 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_id: () => uuid(newId()),
     p_note: () => sql`'taken back by the sweep'::text`,
   },
+  // The entity matrix's credited goods, whose order has no plan to take anything off.
+  'app.order_goods_never_invoiced(uuid,text,jsonb,numeric)': {
+    p_credited: () => uuid(matrixId(1, 0xf6)),
+    p_note: () => sql`'said by the sweep'::text`,
+    p_rows: () => json([]),
+    p_over: () => sql`0::numeric`,
+  },
   'app.orders_to_follow(smallint,uuid,integer)': { p_after: () => sql`null::uuid` },
   'app.recon_undo(jsonb)': {
     p_undo: () => json({ linkId: PHASE5_RECORDS.link, undoId: newId(), reason: 'altered' }),

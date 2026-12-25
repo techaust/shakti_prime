@@ -304,6 +304,7 @@ describe('app_user role (docs/05-database.md §3)', () => {
     reconciliation_links: { i: false, u: false },
     payments: { i: false, u: false },
     order_money_settlements: { i: false, u: false },
+    order_goods_credited: { i: false, u: false },
     // FN3: reminders are queued only by app.payment_reminder_queue(), as the table owner.
     payment_reminders: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table

@@ -12,6 +12,7 @@ import { moneyFromPaise, toPaise } from '../../money/paise';
 import { istMidnight } from '../../projects/schedule';
 import { countExpenseClaims, readClaimants } from '../finance/expense-approval';
 import { countMoneyToGiveBack, GIVE_BACK_SINCE, moneyToGiveBack } from '../finance/give-back';
+import { countCreditNotesDue, CREDIT_NOTE_ROW, creditNotesDue } from '../finance/goods-credited';
 import { listPaymentsDue } from '../finance/payments-due';
 import { requireQueue } from '../finance/reconciliation';
 import { decodeCursor, encodeCursor } from '../parse-input';
@@ -142,6 +143,37 @@ export async function homeMoneyToGiveBack(
 }
 
 /**
+ * The credit notes to write in Tally, the longest waiting first, for who sees to payments
+ * (`finance.payment.write`): the rows of *Credit notes*.
+ */
+export async function homeCreditNotesToWrite(
+  ctx: HomeCtx,
+  rawInput: unknown = {},
+): Promise<HomeWaitingDto> {
+  const page = waitingPage(rawInput, 'home.credit_notes_to_write');
+  const entityId = oneCompany(ctx);
+  checkPermission(ctx.principal, 'finance.payment.write', 'entity');
+  const set = await readSet<{
+    id: string;
+    at: Date | string;
+    number: string;
+    name: string | null;
+    amount: string;
+  }>(
+    ctx,
+    sql`select ${CREDIT_NOTE_ROW} as id, d.since as at, so.so_no as number, a.name,
+               d.amount::text as amount
+          ${creditNotesDue(entityId, undefined)}`,
+    page,
+  );
+  return waiting('credit_notes_to_write', entityId, set, ({ number, name, amount }) => ({
+    number,
+    name,
+    amount,
+  }));
+}
+
+/**
  * Who to ask first: the first five of Payments due by their oldest payment (`listPaymentsDue()`),
  * as far as they are past their date, with how many such customers there are and what of their money
  * is late. Under the viewer's own `finance.read`, as that page.
@@ -175,7 +207,8 @@ export async function homeWhoToAsk(ctx: HomeCtx, now: Date = new Date()): Promis
 
 /**
  * The day's sums for Accounts (`finance.recon.write`): the claims to check and to pay as their
- * tabs count them (`countExpenseClaims()`), the money to give back, the receipts of Tally with no order, and the reminders
+ * tabs count them (`countExpenseClaims()`), the credit notes to write, the money to give
+ * back, the receipts of Tally with no order, and the reminders
  * sent today in India. Only receipts are added up: a purchase's amount is a supplier's rate.
  */
 export async function homeMoneyWork(
@@ -185,9 +218,9 @@ export async function homeMoneyWork(
   const entityId = oneCompany(ctx);
   requireQueue(ctx, entityId);
   const claims = await countExpenseClaims(ctx, { entityId });
-  const back = hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity')
-    ? await countMoneyToGiveBack(ctx, entityId)
-    : { orders: 0, owed: '0.00' };
+  const settles = hasGrant(ctx.principal.permissions, 'finance.payment.write', 'entity');
+  const notes = settles ? await countCreditNotesDue(ctx, entityId) : { notes: 0, amount: '0.00' };
+  const back = settles ? await countMoneyToGiveBack(ctx, entityId) : { orders: 0, owed: '0.00' };
   const [row] = (await ctx.tx.execute(sql`
     select v.count, v.total, r.sent, r.first_at, r.last_at
       from (select count(*)::int as count, coalesce(sum(v.amount), 0)::numeric(14, 2)::text as total
@@ -210,6 +243,7 @@ export async function homeMoneyWork(
     entityId,
     claimsToCheck: { count: claims.waiting.claims, total: claims.waiting.total },
     claimsToPay: { count: claims.toPay.claims, total: claims.toPay.total },
+    creditNotes: { count: notes.notes, total: notes.amount },
     toGiveBack: { count: back.orders, total: back.owed },
     receiptsUnmatched: { count: row?.count ?? 0, total: row?.total ?? '0.00' },
     reminders: { count: row?.sent ?? 0, from: at(row?.first_at), to: at(row?.last_at) },

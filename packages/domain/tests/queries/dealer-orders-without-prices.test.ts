@@ -385,6 +385,8 @@ describe('what the Inventory Manager is answered for a dealer’s order', () => 
         'reconciliation_links',
         'order_money_settlements',
         'order_money_back',
+        'order_goods_credited',
+        'order_credit_notes_due',
       ]) {
         expect({
           table,

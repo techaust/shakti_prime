@@ -36,12 +36,13 @@ import {
   orderWait,
 } from '../../../../../actions/orders';
 import { orderProject } from '../../../../../actions/projects';
-import { readOrderMoney } from '../../../../../actions/reconciliation';
+import { readOrderGoodsCredited, readOrderMoney } from '../../../../../actions/reconciliation';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import type { ActionResult } from '../../../../../actions/result';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
+import { OrderGoodsCredited } from '../../../../../components/finance/order-goods-credited';
 import { OrderMoneyBack } from '../../../../../components/finance/order-money-back';
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { LoanLink } from '../../../../../components/orders/loan-link';
@@ -452,8 +453,10 @@ async function PaymentsView({
   customer: string;
   reach: Reach;
 }) {
-  const [payments, money, reminders, loans] = await Promise.all([
+  const [payments, goods, money, reminders, loans] = await Promise.all([
     reach.readsPayments ? getOrderPayments(order) : undefined,
+    // What came back and was credited, whose credit note is to come.
+    reach.readsPayments ? readOrderGoodsCredited(order) : undefined,
     // What the customer is to be given back.
     reach.readsPayments ? readOrderMoney(order) : undefined,
     // FN3: the payment reminders sent on WhatsApp.
@@ -468,6 +471,11 @@ async function PaymentsView({
         <OrderPaymentsPanel initial={payments.data} />
       ) : refused(payments) ? null : (
         <ViewFailed result={payments} />
+      )}
+      {payments?.ok !== true ? null : goods?.ok === true ? (
+        <OrderGoodsCredited goods={goods.data} entityId={order.entityId} soNo={soNo} />
+      ) : (
+        <ViewFailed result={goods} />
       )}
       {payments?.ok !== true ? null : money?.ok === true ? (
         <OrderMoneyBack

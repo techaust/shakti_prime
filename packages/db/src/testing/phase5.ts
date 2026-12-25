@@ -320,6 +320,12 @@ export const PHASE5_TABLES = {
     gate: 'finance.read over the order',
     appendOnly: true,
   },
+  // fu-goods-and-money: goods that came back and were credited, whose credit note is to come.
+  order_goods_credited: {
+    slice: 'TC3',
+    read: FINANCE_READ,
+    gate: 'finance.read over the order',
+  },
   // FN4: the month-end stock valuation checks.
   stock_valuation_checks: {
     slice: 'FN4',
@@ -504,6 +510,12 @@ export const PHASE5_VIEWS = {
     gate: 'finance.read for the company; a purchase row with procurement.rate.read as well',
   },
   order_money_back: {
+    slice: 'TC3',
+    read: FINANCE_READ,
+    restrictedRow: null,
+    gate: 'finance.read over the order',
+  },
+  order_credit_notes_due: {
     slice: 'TC3',
     read: FINANCE_READ,
     restrictedRow: null,
@@ -925,6 +937,19 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     callers: allOf(PERSON, grant('finance.payment.write', 'entity')),
   },
   'app.order_money_unsettle(uuid,uuid,text)': {
+    slice: 'TC3',
+    kind: 'definer',
+    pools: APP,
+    callers: allOf(PERSON, grant('finance.payment.write', 'entity')),
+  },
+  // Goods that came back, credited: what is left to send, what stays paid, the room for credit notes.
+  'app.order_line_left(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_paid_kept(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_note_room(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_goods_gone(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_goods_returned(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_goods_credit_keep(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_goods_never_invoiced(uuid,text,jsonb,numeric)': {
     slice: 'TC3',
     kind: 'definer',
     pools: APP,

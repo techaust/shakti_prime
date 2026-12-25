@@ -491,20 +491,29 @@ describe('what a return is started from', () => {
     }
   });
 
-  it('says that an invoiced order takes no return, to who reads the order and who only sends it', async () => {
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`update sales_orders set state = 'invoiced' where id = ${id('firstOrder')}`;
-      }),
-    );
-    for (const who of [both, principalFor('executive', [ONE, TWO], { id: exec.id })]) {
-      const { items: rows } = await allSources(who, { kind: 'customer' });
-      const takes = (name: string) => rows.find((r) => r.sourceId === ids[name])?.orderTakesReturn;
-      expect([takes('firstDelivery'), takes('secondDelivery')]).toEqual([false, true]);
+  it('says that an order takes a return after its invoice, and none once it is cancelled, to who reads the order and who only sends it', async () => {
+    const orderIs = (state: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update sales_orders set state = ${state} where id = ${id('firstOrder')}`;
+        }),
+      );
+    for (const [state, takesOne] of [
+      ['invoiced', true],
+      ['closed', true],
+      ['cancelled', false],
+    ] as const) {
+      await orderIs(state);
+      for (const who of [both, principalFor('executive', [ONE, TWO], { id: exec.id })]) {
+        const { items: rows } = await allSources(who, { kind: 'customer' });
+        const takes = (name: string) =>
+          rows.find((r) => r.sourceId === ids[name])?.orderTakesReturn;
+        expect([takes('firstDelivery'), takes('secondDelivery')], state).toEqual([takesOne, true]);
+      }
     }
     await expect(customerReturn(ONE, id('firstDelivery'), '1')).rejects.toMatchObject({
-      details: { reason: 'return_order_invoiced' },
+      details: { reason: 'return_order_state' },
     });
     await asMigrator((m) =>
       m.begin(async (tx) => {

@@ -6,12 +6,18 @@
 import {
   LinkRestInput,
   LinkVoucherInput,
+  ListCreditNotesDueInput,
   ListMoneyToGiveBackInput,
+  NeverInvoicedInput,
+  ReadOrderGoodsCreditedInput,
   ReadOrderMoneyInput,
   ReadReceiptRestInput,
   SettleOrderMoneyInput,
   UnsettleOrderMoneyInput,
+  type CreditNotesDuePageDto,
   type MoneyToGiveBackPageDto,
+  type NeverInvoicedDto,
+  type OrderGoodsCreditedDto,
   type OrderMoneyDto,
   type OrderMoneyLeftDto,
   type ReceiptRestDto,
@@ -34,7 +40,10 @@ import {
   executeQuery,
   linkRest as linkRestCommand,
   linkVoucher as linkVoucherCommand,
+  listCreditNotesDue as listCreditNotesDueQuery,
   listMoneyToGiveBack as listMoneyToGiveBackQuery,
+  neverInvoicedGoods as neverInvoicedGoodsCommand,
+  readOrderGoodsCredited as readOrderGoodsCreditedQuery,
   readOrderMoney as readOrderMoneyQuery,
   readReceiptRest as readReceiptRestQuery,
   settleOrderMoney as settleOrderMoneyCommand,
@@ -284,6 +293,59 @@ export async function linkRest(
       principal,
       { entityIds: [input.entityId], requestId: meta.requestId },
       linkRestCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** The credit notes of one company still to write in Tally, the longest waiting first. */
+export async function listCreditNotesDue(
+  rawInput: unknown,
+): Promise<ActionResult<CreditNotesDuePageDto>> {
+  return toResult('listCreditNotesDue', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListCreditNotesDueInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => listCreditNotesDueQuery(ctx, input),
+      { name: 'listCreditNotesDue' },
+    );
+  });
+}
+
+/** One order's goods that came back and were credited, and what was said of their credit notes. */
+export async function readOrderGoodsCredited(
+  rawInput: unknown,
+): Promise<ActionResult<OrderGoodsCreditedDto>> {
+  return toResult('readOrderGoodsCredited', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadOrderGoodsCreditedInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => readOrderGoodsCreditedQuery(ctx, input),
+      { name: 'readOrderGoodsCredited' },
+    );
+  });
+}
+
+/** Accounts say of credited goods that they were never invoiced, so no credit note is to come. */
+export async function neverInvoicedGoods(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<NeverInvoicedDto>> {
+  return toResult('neverInvoicedGoods', async () => {
+    const principal = await signedIn();
+    const input = parseInput(NeverInvoicedInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      neverInvoicedGoodsCommand,
       input,
       commandOptions(meta, idempotencyKey),
     );

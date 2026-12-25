@@ -1,4 +1,4 @@
-import type { ReturnLineDto, ReturnSheetDto } from '@shakti/contracts';
+import type { ReturnAnswer, ReturnLineDto, ReturnSheetDto } from '@shakti/contracts';
 import { StatusBadge, type CardField, type StatusTone } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { Fold } from '@shakti/ui/fold';
@@ -13,6 +13,7 @@ import { dispatchHref, plainQty } from '../../screens/dispatch';
 import { formatDateTime, formatRupees } from '../../screens/format';
 import { undecided, type ReturnActions } from '../../screens/returns';
 import { dayWords } from '../dispatch/dispatch-words';
+import { ChangeAnswer } from './change-answer';
 import { ReturnTaskButton } from './return-tasks';
 
 const muted = 'text-text-muted text-body-dense';
@@ -216,6 +217,76 @@ export async function ReturnDecided({ lines }: { lines: readonly ReturnLineDto[]
             ),
           },
         ]}
+      />
+    </Section>
+  );
+}
+
+/**
+ * What the customer gets for each item: it is sent again, or credited. Who takes returns in puts a
+ * wrong answer right here, while no dispatch and no credit note rests on it.
+ */
+export async function ReturnAnswers({
+  ret,
+  changes,
+}: {
+  ret: ReturnSheetDto;
+  /** The reader may put an answer right. */
+  changes: boolean;
+}) {
+  const answered = ret.lines.flatMap((line) =>
+    line.answer === null ? [] : [{ line, answer: line.answer }],
+  );
+  if (ret.kind !== 'customer' || answered.length === 0) return null;
+  const t = await getTranslations('returns.answer');
+  const words = await getTranslations('returns.record');
+  return (
+    <Section title={t('heading')} note={String(answered.length)}>
+      <PlainTable
+        caption={t('heading')}
+        rows={answered}
+        rowKey={({ line }) => line.id}
+        columns={[
+          {
+            id: 'item',
+            header: words('item'),
+            primary: true,
+            cell: ({ line }) => <ItemName line={line} serials={null} />,
+          },
+          {
+            id: 'qty',
+            header: words('qty'),
+            align: 'end',
+            numeric: true,
+            cell: ({ line }) => plainQty(line.qty),
+          },
+          {
+            id: 'answer',
+            header: t('gets'),
+            cell: ({ answer }) => (
+              <span className="flex flex-col">
+                <span className="font-medium">{t(`${answer}.name`)}</span>
+                <span className={muted}>{t(`${answer}.note`)}</span>
+              </span>
+            ),
+          },
+        ]}
+        {...(changes
+          ? {
+              actions: {
+                label: t('action'),
+                cell: ({ line, answer }: { line: ReturnLineDto; answer: ReturnAnswer }) => (
+                  <ChangeAnswer
+                    entityId={ret.entityId}
+                    returnId={ret.id}
+                    lineId={line.id}
+                    item={line.itemName}
+                    answer={answer}
+                  />
+                ),
+              },
+            }
+          : {})}
       />
     </Section>
   );

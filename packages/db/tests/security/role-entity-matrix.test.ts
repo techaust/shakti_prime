@@ -773,6 +773,7 @@ const RULES: Record<MatrixTable, TableRule> = {
   reconciliation_links: { read: FINANCE_READ, leak: otherCompany },
   payments: { read: FINANCE_READ, leak: otherCompany },
   order_money_settlements: { read: FINANCE_READ, leak: otherCompany },
+  order_goods_credited: { read: FINANCE_READ, leak: otherCompany },
   // FN4: a company's stock valuation checks with finance.cost.read for the company; no agent
   // holds it (docs/03-roadmap-appendix/phase5.md §7.3).
   stock_valuation_checks: { read: grant('finance.cost.read', 'entity'), leak: otherCompany },

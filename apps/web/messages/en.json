@@ -1093,7 +1093,11 @@
     "return_missing": "We couldn't find this return. It may belong to another company. Refresh the page and try again.",
     "return_dispatch_invalid": "Goods can come back only from a delivery or collection that has been delivered. Check the dispatch and try again.",
     "return_receipt_invalid": "Goods can go back only from a goods receipt that still stands. Check the receipt and try again.",
-    "return_order_state": "This order is not partly or fully dispatched, so nothing can come back on it. Check the order's status.",
+    "return_order_state": "Nothing of this order was delivered, or it is cancelled, so nothing can come back on it. Check the order's status.",
+    "return_answer_dispatched": "These goods are already picked for a new dispatch, so they are sent again. Take them off that dispatch first, then change the answer.",
+    "return_answer_noted": "Accounts already have the credit note of these goods, or said that none is to come, so the answer stays. Record a new order for goods that are to be sent.",
+    "credited_goods_missing": "This order has no such goods to be credited any more. Open it again to see where it stands.",
+    "credited_goods_answered": "The credit note of these goods is written already, or somebody said that none is to come. Open the list again.",
     "return_order_closed": "This purchase order is closed. Raise a warranty claim with the supplier instead.",
     "return_line_invalid": "A line of this return isn't right. Check each item, its quantity or its serial numbers and try again.",
     "return_serial_invalid": "This serial number can't be returned here. Check that it belongs to this delivery or receipt and is not on another return.",
@@ -1118,7 +1122,6 @@
     "surplus_serial_on_return": "This serial number is on a return that is still open. Receive or cancel that return first.",
     "stock_surplus_bin": "A bin for leftover stock takes stock only as leftovers, a count or an adjustment. Choose another bin.",
     "stock_surplus_only": "Leftover stock is logged and used only from its own screens. Open Leftover stock to do this.",
-    "return_order_invoiced": "This order has been invoiced, so goods can come back on it only after Accounts raises a credit note in Tally. Ask Accounts, then record the return.",
     "inventory_report_too_large": "This report has more than 10,000 rows to download. Narrow the filters, then try again.",
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
@@ -2011,6 +2014,12 @@
           "many": "{count, plural, one {# approved claim is not paid yet} other {# approved claims are not paid yet}}",
           "detail": "{amount}, approved {when}.",
           "details": "The oldest was approved {when}."
+        },
+        "credit_notes_to_write": {
+          "one": "The credit note for {who} is not written yet",
+          "many": "{count, plural, one {# credit note is to be written in Tally} other {# credit notes are to be written in Tally}}",
+          "detail": "{amount} of order {number}, waiting since {time}.",
+          "details": "The oldest has waited since {time}."
         },
         "money_to_give_back": {
           "one": "The money of {who} is not settled",
@@ -15048,7 +15057,8 @@
       "free": "{qty} free",
       "reserved": "{qty} held",
       "backordered": "{qty} waiting",
-      "dispatched": "{qty} sent"
+      "dispatched": "{qty} sent",
+      "ended": "{qty} came back and credited"
     },
     "reservations": {
       "heading": "Held for orders",
@@ -18250,7 +18260,7 @@
           "supplier": "Everything on it went back already"
         },
         "orderClosed": {
-          "customer": "Its order is billed or closed, so nothing can come back on it",
+          "customer": "Its order is cancelled, so nothing can come back on it",
           "supplier": "Its purchase order is closed, so nothing can go back on it"
         }
       },
@@ -18390,8 +18400,10 @@
       "goods": "The goods on this return",
       "fromBin": "from bin {bin}",
       "receiveTitle": "Take these goods in?",
-      "receiveNote": "They go into a bin of their own until you decide on each. The order then counts them as still to deliver.",
+      "receiveNote": "They go into a bin of their own until you decide where each one goes. Say first what the customer gets for them.",
       "receive": "Take them in",
+      "whatOf": "{item}, {qty}: what does the customer get?",
+      "answerMissing": "Say whether it is sent again or credited.",
       "received": "The goods are taken in.",
       "cancelThis": "Cancel this return",
       "cancelTitle": "Cancel return {number}?",
@@ -18412,6 +18424,38 @@
       "ewbNo": "E-way bill number",
       "ewbNoNote": "Twelve digits, from Tally or the e-way bill portal.",
       "ewbValidUntil": "Valid until"
+    },
+    "answer": {
+      "heading": "What the customer gets",
+      "gets": "The customer gets",
+      "action": "Put right",
+      "now": "What the customer gets",
+      "again": {
+        "name": "It is sent again",
+        "note": "The order waits for it, and stock is held for it when there is some."
+      },
+      "credited": {
+        "name": "It is credited",
+        "note": "The order ends without it, and Accounts write the credit note in Tally."
+      },
+      "change": {
+        "credited": {
+          "open": "Credit it instead",
+          "label": "Credit {item} instead",
+          "question": "Credit {item} instead of sending it again?",
+          "detail": "The order no longer waits for it, and stock held for it goes free. Accounts write the credit note in Tally.",
+          "confirmButton": "Credit it",
+          "done": "{item} is credited. The order no longer waits for it."
+        },
+        "again": {
+          "open": "Send it again instead",
+          "label": "Send {item} again instead",
+          "question": "Send {item} again instead of crediting it?",
+          "detail": "The order waits for it again, and Accounts need not write a credit note for it.",
+          "confirmButton": "Send it again",
+          "done": "{item} is sent again. The order waits for it."
+        }
+      }
     },
     "form": {
       "anotherDelivery": "Another delivery",
@@ -20706,6 +20750,7 @@
     "tabsLabel": "Parts of Tally work",
     "tabs": {
       "toMatch": "To match",
+      "creditNotes": "Credit notes",
       "dailyCheck": "Daily check",
       "monthEndStock": "Month-end stock",
       "matched": "Matched",
@@ -20767,6 +20812,12 @@
       "emptyNote": "Records from Tally come here once they are matched to their order.",
       "nothingNote": "Only records already matched are looked through. It may be under To match."
     },
+    "creditNotes": {
+      "caption": "Credit notes to write in Tally",
+      "empty": "No credit note waits to be written",
+      "emptyNote": "Goods that came back and were credited, and the sale of a cancelled order, wait here until their credit note is written in Tally and matched.",
+      "nothingNote": "Only orders with a credit note to write are looked through."
+    },
     "toGiveBack": {
       "caption": "Orders with money to give back",
       "empty": "No money waits to be given back",
@@ -20779,7 +20830,7 @@
       "label": "Match {record} to order {order}",
       "question": "Match this to order {order}?",
       "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is then matched to order {order} of {customer}.",
-      "effect": "{type, select, receipt {It pays what is owed on that order.} credit_note {It lowers what is owed on that order.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
+      "effect": "{type, select, receipt {It pays what is owed on that order.} credit_note {It lowers what is owed on that order. What of it was paid already then waits under To give back.} sales {If the order is dispatched, it is then marked invoiced.} other {}}",
       "confirmButton": "Match",
       "done": "Matched to order {order}."
     },
@@ -20902,6 +20953,43 @@
       "by": "{name}, {when}",
       "takenBack": "Taken back by {name}, {when}: {why}",
       "someone": "A colleague"
+    }
+  },
+  "creditNotes": {
+    "caption": "Credit notes to write in Tally",
+    "columns": {
+      "customer": "Customer",
+      "why": "Why",
+      "since": "Since",
+      "amount": "What the goods cost",
+      "action": "What to do about it"
+    },
+    "why": {
+      "cameBack": "Goods came back and are credited",
+      "cancelled": "The order was cancelled after its invoice",
+      "noInvoice": "No invoice of this order has come from Tally yet."
+    },
+    "never": {
+      "open": "Never invoiced",
+      "label": "The goods of order {order} were never invoiced",
+      "question": "Were these goods never invoiced?",
+      "detail": "Then no credit note is needed. The {amount} for them comes off what order {order} still has to pay, and what was paid of it waits under To give back. This cannot be taken back.",
+      "amount": "What the goods cost",
+      "why": "How you know",
+      "whyHelper": "In your own words, for whoever asks later",
+      "whyMissing": "Say how you know.",
+      "confirmButton": "Never invoiced",
+      "done": "No credit note is needed for these goods.",
+      "doneBack": "No credit note is needed. {owed} waits under To give back."
+    },
+    "order": {
+      "heading": "Goods that were credited",
+      "waiting": "Credit notes to write",
+      "neverInvoiced": "Never invoiced",
+      "due": "{amount} to credit, since <time>{day}</time>",
+      "dueCancelled": "{amount} to credit since the order was cancelled on <time>{day}</time>",
+      "dueNote": "Accounts write the credit note in Tally. It is matched to this order when it comes.",
+      "never": "{amount} was never invoiced: {why}"
     }
   },
   "dailyCheck": {

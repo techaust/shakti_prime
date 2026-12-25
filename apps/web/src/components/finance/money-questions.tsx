@@ -7,37 +7,14 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { linkRest, settleOrderMoney, unsettleOrderMoney } from '../../actions/reconciliation';
-import { MONEY_NOTE_MAX, MONEY_NOTE_MIN } from '../../screens/contract-values';
 import { formatRupees } from '../../screens/format';
 import { moneyFromTyped } from '../../screens/typed-money';
 import { useAsRead } from '../screens/use-as-read';
 import { useAsking } from './use-asking';
+import { useNote } from './use-note';
 
 // The questions about money to give back (docs/runs/phase7/fu-goods-and-money.md, point 4). Each
 // sends what it showed, and a sum that moved meanwhile is shown before it is agreed to again.
-
-/** The box for how money was settled, or why that is taken back, and what is said of a short one. */
-function useNote(label: string, helper: string | undefined, missingText: string) {
-  const [short, setShort] = useState(false);
-  return {
-    short: short ? missingText : undefined,
-    startAnew: () => {
-      setShort(false);
-    },
-    /** Whether the note says enough to go on. */
-    enough: (note: string) => {
-      setShort(note.length < MONEY_NOTE_MIN);
-      return note.length >= MONEY_NOTE_MIN;
-    },
-    reason: {
-      label,
-      ...(helper === undefined ? {} : { helper }),
-      required: true,
-      maxLength: MONEY_NOTE_MAX,
-      missingText,
-    },
-  };
-}
 
 /**
  * Record that money owed back of an order is settled (`finance.order.money.settle`): all of it

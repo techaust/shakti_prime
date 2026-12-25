@@ -25,6 +25,7 @@ import {
 } from '../../src/commands/inventory/dispatch';
 import { updateBin } from '../../src/commands/inventory/hubs';
 import {
+  answerReturn,
   cancelReturn,
   createReturn,
   disposeReturn,
@@ -1200,7 +1201,25 @@ function guardCases(): [AnyCommand, Record<string, unknown>][] {
         seen: { reason: 'Customer sent it back', lines: [] },
       },
     ],
-    [receiveReturn, { entityId: E, returnId: someone(), seen: { lines: [] } }],
+    [
+      receiveReturn,
+      {
+        entityId: E,
+        returnId: someone(),
+        answers: [{ lineId: someone(), answer: 'again' }],
+        seen: { lines: [] },
+      },
+    ],
+    [
+      answerReturn,
+      {
+        entityId: E,
+        returnId: someone(),
+        lineId: someone(),
+        answer: 'credited',
+        seen: { answer: 'again' },
+      },
+    ],
     [
       disposeReturn,
       { entityId: E, returnId: someone(), lineId: someone(), decision: 'surplus', qty: '1' },
@@ -1689,22 +1708,27 @@ describe('the returns and leftover stock reads (point 9)', () => {
     expect((await sheetOf(store)).value).toBeNull();
   });
 
-  it('refuses a return on an invoiced order: a credit note in Tally comes first', async () => {
+  it('takes a return of an invoiced order, which is when a credit note is written, and none of a cancelled one', async () => {
     const item = await freshItem(w);
     const { orderId, dispatchId } = await deliveredOrder(w, [
       { itemId: item, qty: '1', unitCost: '10' },
     ]);
     await asMigrator((m) => m`update sales_orders set state = 'invoiced' where id = ${orderId}`);
     const [line] = await dispatchLinesOf(dispatchId);
-    await expect(
-      run(w.manager, createReturn, {
-        entityId: E,
-        kind: 'customer',
-        dispatchId,
-        reason: 'Customer sent it back',
-        lines: [{ sourceLineId: line?.id, qty: '1' }],
-      }),
-    ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'return_order_invoiced' } });
+    const back = {
+      entityId: E,
+      kind: 'customer',
+      dispatchId,
+      reason: 'Customer sent it back',
+      lines: [{ sourceLineId: line?.id, qty: '1' }],
+    };
+    const made = await run<ReturnChangedDto>(w.manager, createReturn, back);
+    expect(made.state).toBe('draft');
+    await asMigrator((m) => m`update sales_orders set state = 'cancelled' where id = ${orderId}`);
+    await expect(run(w.manager, createReturn, back)).rejects.toMatchObject({
+      code: 'conflict',
+      details: { reason: 'return_order_state' },
+    });
   });
 });
 
@@ -1782,10 +1806,9 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
       page: returnShown(E, returnId),
       first: await makeIt('2'),
       second: () => makeIt('3'),
-      press: (seen: Shown) =>
+      press: async (seen: Shown) =>
         executeCommand(w.manager, {}, receiveReturn, {
-          entityId: E,
-          returnId,
+          ...(await returnReceived(w.manager, E, returnId)),
           seen: linesOnly(seen),
         }),
       record: () => costsOf('stock_return', returnId),

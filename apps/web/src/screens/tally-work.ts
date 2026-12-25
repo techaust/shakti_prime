@@ -4,12 +4,16 @@ import { withQuery } from './grown-list';
 // The addresses of Tally work (docs/runs/phase7/vs-money.md points 8 to 10): the four screens
 // Accounts work Tally's records on, each a tab with an address of its own.
 
-/** The lists on `/finance/reconciliation`: the records to match, those matched, the money to give back. */
-export type RecordsView = 'waiting' | 'matched' | 'give-back';
+/**
+ * The lists on `/finance/reconciliation`: the records to match, those matched, the credit notes to
+ * write and the money to give back.
+ */
+const RECORDS_VIEWS = ['waiting', 'matched', 'credit-notes', 'give-back'] as const;
+export type RecordsView = (typeof RECORDS_VIEWS)[number];
 
 /** Which of them the address asks for (`?view=matched`). */
 export function recordsView(value: string | string[] | undefined): RecordsView {
-  return value === 'matched' || value === 'give-back' ? value : 'waiting';
+  return RECORDS_VIEWS.find((view) => view === value) ?? 'waiting';
 }
 
 /** The records to match, or another of the lists, of a company (`company` undefined for the usual one). */

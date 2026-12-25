@@ -30,6 +30,7 @@ const TABLES = [
   'reconciliation_links',
   'payments',
   'order_money_settlements',
+  'order_goods_credited',
 ] as const;
 type Table = (typeof TABLES)[number];
 
@@ -178,6 +179,8 @@ async function writeOwn(): Promise<void> {
               ${id(e, s, 0x12)}, 'tally_receipt', 100, '2098-04-01', ${ME})`;
           await tx`insert into order_money_settlements (id, entity_id, sales_order_id, amount, note, created_by)
             values (${id(e, s, 0x14)}, ${e}, ${order}, 1, 'settled in the fixture', ${ME})`;
+          await tx`insert into order_goods_credited (id, entity_id, sales_order_id, return_id, amount, created_by)
+            values (${id(e, s, 0x15)}, ${e}, ${order}, ${id(e, s, 0x16)}, 1, ${ME})`;
         }
       }
     }),

@@ -265,7 +265,7 @@ export const RESTRICTED_DEFINERS = {
     checks: 'each line’s reason’s permission in X4’s registry, for the company',
     answers: 'nothing',
   },
-  'app.stock_return_receive(uuid)': {
+  'app.stock_return_receive(uuid,jsonb)': {
     of: 'R2',
     reads: ['stock_movement_costs'],
     checks:

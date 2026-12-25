@@ -188,6 +188,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   reconciliation_links: 'x.id::text',
   payments: 'x.id::text',
   order_money_settlements: 'x.id::text',
+  order_goods_credited: 'x.id::text',
   // FN4 stock valuation reconciliation.
   stock_valuation_checks: 'x.id::text',
   // FN3 collections.
@@ -358,6 +359,7 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // TC3: a voucher's link and its payment name the voucher, the order and the milestone.
       await tx`alter table payments disable trigger payments_append_only`;
       await tx`alter table reconciliation_links disable trigger reconciliation_links_append_only`;
+      await tx`delete from order_goods_credited where id::text like ${like}`;
       await tx`alter table order_money_settlements disable trigger order_money_settlements_append_only`;
       await tx`delete from order_money_settlements where id::text like ${like}`;
       await tx`alter table order_money_settlements enable trigger order_money_settlements_append_only`;
@@ -869,6 +871,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     reconciliation_links: [],
     payments: [],
     order_money_settlements: [],
+    order_goods_credited: [],
     // FN4 stock valuation reconciliation.
     stock_valuation_checks: [],
     // FN3 collections.
@@ -1879,6 +1882,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         await tx`insert into order_money_settlements (id, entity_id, sales_order_id, amount, note, created_by)
           values (${settled}, ${e}, ${leadOrder}, 1.00, 'matrix settlement', ${ownerId})`;
         rows.order_money_settlements.push({ key: settled, entities: only });
+        // What came back of it, credited.
+        const credited = per(e, 0xf6);
+        await tx`insert into order_goods_credited (id, entity_id, sales_order_id, return_id, amount, created_by)
+          values (${credited}, ${e}, ${leadOrder}, ${per(e, 0xf0)}, 1.00, ${ownerId})`;
+        rows.order_goods_credited.push({ key: credited, entities: only });
       }
 
       // FN4: per company a month's stock valuation check, of a month no suite records.

@@ -58,6 +58,7 @@ export const HOME_WAITING_KINDS = [
   'tally_records_unmatched',
   'tally_checks_held',
   'claims_to_pay',
+  'credit_notes_to_write',
   'money_to_give_back',
   'dealers_over_limit',
   'attendance_to_decide',

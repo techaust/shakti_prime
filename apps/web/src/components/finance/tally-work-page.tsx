@@ -15,7 +15,8 @@ import { momentValues } from '../date-time';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
 
-export type TallyWorkTab = 'toMatch' | 'toGiveBack' | 'dailyCheck' | 'monthEndStock' | 'matched';
+export type TallyWorkTab =
+  'toMatch' | 'creditNotes' | 'toGiveBack' | 'dailyCheck' | 'monthEndStock' | 'matched';
 
 /**
  * Tally work (docs/runs/phase7/vs-money.md point 8): the screens on Tally's records under one
@@ -36,7 +37,7 @@ export async function TallyWorkPage({
   tab: TallyWorkTab;
   /** The reader may see the month-end stock (`finance.cost.read`). */
   months: boolean;
-  /** The reader sees to money to give back (`finance.payment.write`). */
+  /** The reader sees to credit notes and to money to give back (`finance.payment.write`). */
   settles: boolean;
   /** The counts, for a page that has read them for itself. */
   counts?: ActionResult<TallyWorkCountsDto>;
@@ -65,6 +66,12 @@ export async function TallyWorkPage({
     },
     ...(settles
       ? [
+          {
+            id: 'creditNotes' as const,
+            href: recordsHref(param, 'credit-notes', { q }),
+            count: data?.creditNotes,
+            urgent: true,
+          },
           {
             id: 'toGiveBack' as const,
             href: recordsHref(param, 'give-back', { q }),

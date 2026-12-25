@@ -120,12 +120,14 @@ export interface ReturnActions {
   receive: boolean;
   send: boolean;
   dispose: boolean;
+  /** Putting right whether an item is sent again or credited. */
+  answer: boolean;
   cancel: boolean;
 }
 
 /**
  * The moves of the return machine the person may make now: a customer return is received and its
- * lines decided with `inventory.stock.adjust` and `inventory.warranty.write` (`can.customer`), a
+ * lines decided and answered with `inventory.stock.adjust` and `inventory.warranty.write` (`can.customer`), a
  * supplier return is sent with `procurement.grn.write` and `procurement.po.write` (`can.supplier`);
  * either is cancelled while a draft with its kind's grants.
  */
@@ -138,6 +140,8 @@ export function returnActions(
     receive: allowed && ret.kind === 'customer' && ret.state === 'draft',
     send: allowed && ret.kind === 'supplier' && ret.state === 'draft',
     dispose: allowed && ret.kind === 'customer' && ret.state === 'received',
+    answer:
+      allowed && ret.kind === 'customer' && (ret.state === 'received' || ret.state === 'closed'),
     cancel: allowed && ret.state === 'draft',
   };
 }

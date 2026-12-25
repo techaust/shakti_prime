@@ -6,16 +6,17 @@ import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { cancelReturn, receiveReturn } from '../../actions/returns';
+import { cancelReturn } from '../../actions/returns';
 import type { ReturnAct } from '../../screens/returns';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { AskedForm } from '../inventory/asked-form';
 import { useInBrowser } from '../inventory/use-in-browser';
 import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
-import { useReturnAsRead, type ShownLine } from './use-return-as-read';
+import type { ShownLine } from './use-return-as-read';
 
-// The form is fetched when it is first opened.
+// Each form is fetched when it is first opened.
+const loadReceive = () => import('./receive-dialog');
 const loadSend = () => import('./send-dialog');
 
 /** The return facts its questions need. */
@@ -92,7 +93,11 @@ export function ReturnTasks({
       }}
     >
       {children}
-      {task === 'receive' ? <ReceiveQuestion {...ask} /> : null}
+      {task === 'receive' ? (
+        <AskedForm load={loadReceive} coming={t('receive')} failed={t('notOpened')} onClose={close}>
+          {({ ReceiveDialog }) => <ReceiveDialog {...ask} />}
+        </AskedForm>
+      ) : null}
       {task === 'send' ? (
         <AskedForm load={loadSend} coming={t('send')} failed={t('notOpened')} onClose={close}>
           {({ SendDialog }) => <SendDialog {...ask} />}
@@ -108,32 +113,6 @@ export interface ReturnAskProps {
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onDone: (message: string) => void;
-}
-
-function ReceiveQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps) {
-  const t = useTranslations('returns.ask');
-  const receive = useCommand(receiveReturn);
-  const { seen, changed, otherFailure } = useReturnAsRead(ret.lines, receive.failure);
-  return (
-    <Question
-      open
-      onOpenChange={onClose}
-      title={t('receiveTitle')}
-      detail={t('receiveNote')}
-      confirmLabel={t('receive')}
-      keepLabel={t('notYet')}
-      pending={receive.pending}
-      error={otherFailure === undefined ? undefined : <FailureWords failure={otherFailure} />}
-      changed={changed}
-      returnFocusTo={returnFocusTo}
-      failed={t('notOpened')}
-      onConfirm={() => {
-        receive.run({ entityId: ret.entityId, returnId: ret.id, seen }, () => {
-          onDone(t('received'));
-        });
-      }}
-    />
-  );
 }
 
 function CancelQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps) {

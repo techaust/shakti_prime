@@ -416,6 +416,15 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     needs: ['finance.payment.write', 'entity'],
     list: { one: (entityId) => expenseClaimsHref(String(entityId), { tab: 'approved' }) },
   },
+  credit_notes_to_write: {
+    icon: MoneyIcon,
+    late: false,
+    screen: 'reconciliation',
+    row: (r) => recordsHref(String(r.entityId), 'credit-notes', { q: r.number ?? undefined }),
+    button: 'open',
+    needs: ['finance.payment.write', 'entity'],
+    list: { one: (entityId) => recordsHref(String(entityId), 'credit-notes') },
+  },
   money_to_give_back: {
     icon: MoneyIcon,
     late: false,
@@ -492,6 +501,7 @@ export const KINDS_OF_SECTION: Record<DaySection, readonly HomeWaitingKind[]> = 
     'tally_checks_held',
     'claims_to_check',
     'claims_to_pay',
+    'credit_notes_to_write',
     'money_to_give_back',
   ],
   // Each leave asked for is a line of its own (`LeavesAsked`).

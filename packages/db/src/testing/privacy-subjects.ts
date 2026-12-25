@@ -590,6 +590,16 @@ async function customer(
     values (${ids.dispatch}, 1, ${n}, 'delivery', ${ids.order}, ${s.hub}, 'delivered', 'privacy driver',
             ${`+91${testPhone()}`}, ${arrival}, 100.00, '2098-05-01T04:00:00Z', '2098-05-01T09:00:00Z', ${o})`;
   add(rows, 'dispatches', ids.dispatch);
+  // One piece of it came back and was credited, never invoiced, in Accounts' words.
+  const goodsBack = newId();
+  await tx`insert into stock_returns (id, entity_id, return_no, kind, dispatch_id, warehouse_id, state,
+                                      reason, created_by)
+    values (${goodsBack}, 1, ${n}, 'customer', ${ids.dispatch}, ${s.hub}, 'draft', 'privacy return', ${o})`;
+  const credited = newId();
+  await tx`insert into order_goods_credited (id, entity_id, sales_order_id, return_id, amount, note,
+                                             never_invoiced_at, never_invoiced_by, created_by)
+    values (${credited}, 1, ${ids.order}, ${goodsBack}, 1.00, ${marker}, now(), ${o}, ${o})`;
+  add(rows, 'order_goods_credited', credited);
   const challanPdf = await file(tx, rows, o, 'challan_pdf');
   // The labels of its packages, which name the customer and the place.
   await file(tx, rows, o, 'package_label_sheet');

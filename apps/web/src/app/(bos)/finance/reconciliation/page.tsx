@@ -1,6 +1,7 @@
 import {
   hasGrant,
   SEARCH_MIN_CHARS,
+  type CreditNotesDuePageDto,
   type LinkedVoucherPageDto,
   type MoneyToGiveBackPageDto,
   type ReconQueuePageDto,
@@ -11,10 +12,12 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
+  listCreditNotesDue,
   listLinkedVouchers,
   listMoneyToGiveBack,
   listReconQueue,
 } from '../../../../actions/reconciliation';
+import { CreditNotesDue } from '../../../../components/finance/credit-notes-due';
 import { ListPlace } from '../../../../components/finance/list-place';
 import { MatchedRecords } from '../../../../components/finance/matched-records';
 import { MoneyToGiveBack } from '../../../../components/finance/money-to-give-back';
@@ -32,11 +35,12 @@ import { recordsHref, recordsView, type RecordsView } from '../../../../screens/
 
 export const dynamic = 'force-dynamic';
 
-const TAB_OF: Record<RecordsView, Extract<TallyWorkTab, 'toMatch' | 'matched' | 'toGiveBack'>> = {
+const TAB_OF = {
   waiting: 'toMatch',
   matched: 'matched',
+  'credit-notes': 'creditNotes',
   'give-back': 'toGiveBack',
-};
+} as const satisfies Record<RecordsView, TallyWorkTab>;
 
 type Query = Promise<Record<string, string | string[] | undefined>>;
 
@@ -56,9 +60,9 @@ export async function generateMetadata({
 /**
  * Tally work, the records (`finance.recon.write`, docs/03-roadmap-appendix/phase5.md §7.1): those
  * one company received from Tally that found no order by themselves, for Accounts to match, and
- * under `?view=matched` those matched, to undo one matched wrongly. `?view=give-back` holds what
- * customers paid that no order has a use for, for whoever sees to payments
- * (`finance.payment.write`).
+ * under `?view=matched` those matched, to undo one matched wrongly. For whoever sees to payments
+ * (`finance.payment.write`), `?view=credit-notes` holds the credit notes to write in Tally and
+ * `?view=give-back` what customers paid that no order has a use for.
  */
 export default async function ReconciliationPage({ searchParams }: { searchParams: Query }) {
   const screen = await screenAccess(navRequires('reconciliation'));
@@ -71,9 +75,10 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const searched = q === undefined ? {} : { q };
   const { permissions } = screen.principal;
   const settles = hasGrant(permissions, 'finance.payment.write', 'entity');
-  if (view === 'give-back' && !settles) notFound();
+  const settling = view === 'give-back' || view === 'credit-notes';
+  if (settling && !settles) notFound();
   const opensOrders = visibleNav(permissions).some((item) => item.id === 'orders');
-  const [t, waiting, matched, money] = await Promise.all([
+  const [t, waiting, matched, money, notes] = await Promise.all([
     getTranslations('tallyWork'),
     view === 'waiting'
       ? readGrown<ReconQueuePageDto['items'][number], ReconQueuePageDto>(steps, (page) =>
@@ -90,15 +95,20 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
           listMoneyToGiveBack({ entityId, ...searched, ...page }),
         )
       : undefined,
+    view === 'credit-notes'
+      ? readGrown<CreditNotesDuePageDto['items'][number], CreditNotesDuePageDto>(steps, (page) =>
+          listCreditNotesDue({ entityId, ...searched, ...page }),
+        )
+      : undefined,
   ]);
-  const read = waiting ?? matched ?? money;
+  const read = waiting ?? matched ?? money ?? notes;
   const failure = read === undefined ? undefined : firstFailure(read);
   const data = read?.ok === true ? read.data : undefined;
   const tab = TAB_OF[view];
   const none =
     q !== undefined ? (
       <EmptyState
-        title={t(view === 'give-back' ? 'toGiveBack.nothing' : 'toMatch.nothing', { text: q })}
+        title={t(`${settling ? 'toGiveBack' : 'toMatch'}.nothing`, { text: q })}
         message={t(`${tab}.nothingNote`)}
         action={
           <Button asChild variant="secondary">
@@ -138,6 +148,9 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
               company={company.param}
               opensOrders={opensOrders}
             />
+          ) : null}
+          {notes?.ok === true && notes.data.items.length > 0 ? (
+            <CreditNotesDue rows={notes.data.items} entityId={entityId} opensOrders={opensOrders} />
           ) : null}
           <GrowList
             shown={data.items.length}

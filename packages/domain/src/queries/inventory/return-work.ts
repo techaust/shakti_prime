@@ -327,7 +327,7 @@ async function ordersTakingReturns(
 ): Promise<Map<string, boolean>> {
   if (orderIds.length === 0 || !seesOrdersWithoutPrices(ctx.principal)) return new Map();
   const rows = (await ctx.tx.execute(sql`
-    select o.order_id as id, o.state in ('partially_dispatched', 'dispatched') as takes
+    select o.order_id as id, o.state in ('partially_dispatched', 'dispatched', 'invoiced', 'closed') as takes
       from app.orders_without_prices(${`{${[...new Set(orderIds)].join(',')}}`}::uuid[]) o`)) as unknown as {
     id: string;
     takes: boolean;

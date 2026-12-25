@@ -9,6 +9,7 @@ import { readReturnedItemBins, readReturnWaiters } from '../../../../../actions/
 import { readReturnSheet } from '../../../../../actions/returns';
 import { DecideItems, type OpenItem } from '../../../../../components/returns/decide-item';
 import {
+  ReturnAnswers,
   ReturnBadge,
   ReturnBand,
   ReturnDecided,
@@ -193,6 +194,7 @@ export default async function ReturnPage({
                 )}
               </>
             )}
+            <ReturnAnswers ret={ret} changes={allowed.answer} />
           </div>
           <ReturnFactsAside ret={ret} orderPage={orderPage} now={new Date()} />
         </div>

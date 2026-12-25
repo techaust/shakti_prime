@@ -1,6 +1,7 @@
 'use server';
 
 import {
+  AnswerReturnInput,
   CancelReturnInput,
   CreateReturnInput,
   DisposeReturnInput,
@@ -18,6 +19,7 @@ import {
   type SurplusSuggestionsDto,
 } from '@shakti/contracts';
 import {
+  answerReturn as answerReturnCommand,
   cancelReturn as cancelReturnCommand,
   createReturn as createReturnCommand,
   disposeReturn as disposeReturnCommand,
@@ -90,6 +92,13 @@ export async function receiveReturn(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<ReturnChangedDto>> {
   return run('receiveReturn', ReceiveReturnInput, receiveReturnCommand, rawInput, idempotencyKey);
+}
+
+export async function answerReturn(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<ReturnChangedDto>> {
+  return run('answerReturn', AnswerReturnInput, answerReturnCommand, rawInput, idempotencyKey);
 }
 
 export async function disposeReturn(

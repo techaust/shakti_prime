@@ -1086,6 +1086,7 @@ describe('a split order across two hubs', () => {
     const events = await eventsOf(second.dispatchId);
     expect(events.map((e) => e.type)).toEqual([
       'print.document.requested',
+      'inventory.dispatch.readied',
       'inventory.dispatch.departed',
       'inventory.dispatch.delivered',
     ]);
@@ -1153,6 +1154,7 @@ describe('inventory.dispatch.cancel', () => {
     expect(await eventsOf(challan?.id ?? '')).toEqual([]);
     expect((await eventsOf(made.dispatchId)).map((e) => [e.type, e.payload_json.version])).toEqual([
       ['print.document.requested', 1],
+      ['inventory.dispatch.readied', undefined],
       ['inventory.dispatch.cancelled', undefined],
       ['print.document.requested', 2],
     ]);

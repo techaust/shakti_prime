@@ -391,6 +391,13 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     holds: ['note'],
   },
   {
+    table: 'order_goods_credited',
+    shownBy: ['record'],
+    unclear: ORDER,
+    links: ['sales_order_id'],
+    holds: ['note'],
+  },
+  {
     table: 'payments',
     shownBy: ['record'],
     unclear: ORDER,

@@ -610,8 +610,8 @@ const CALLS: Readonly<Record<string, DefinerCall>> = {
       ])}::jsonb`,
     ],
   },
-  'app.stock_return_receive(uuid)': {
-    args: () => [id(REC.customerReturn)],
+  'app.stock_return_receive(uuid,jsonb)': {
+    args: () => [id(REC.customerReturn), sql`'[]'::jsonb`],
     // The return's order is a draft: no order of the fixture has goods with its customer.
     refused: { code: '23514', message: /return_order_state/ },
     missing: RETURN_MISSING,

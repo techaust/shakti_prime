@@ -60,6 +60,7 @@ const NOT_COUNTED = new Set<string>([
   'identity_documents',
   'payments',
   'order_money_settlements',
+  'order_goods_credited',
   'quote_versions',
 ]);
 

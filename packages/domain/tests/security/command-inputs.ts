@@ -685,7 +685,19 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     reason: 'Refused return',
     seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
+  'inventory.return.receive': {
+    entityId: 1,
+    returnId: newId(),
+    answers: [{ lineId: newId(), answer: 'again' }],
+    seen: { lines: [] },
+  },
+  'inventory.return.answer': {
+    entityId: 1,
+    returnId: newId(),
+    lineId: newId(),
+    answer: 'credited',
+    seen: { answer: 'again' },
+  },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -1109,6 +1121,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     settlementId: newId(),
     note: 'Recorded by mistake',
+  },
+  'finance.order.never_invoiced': {
+    entityId: 1,
+    creditedId: newId(),
+    note: 'Came back before the invoice',
+    seen: { amount: '100.00' },
   },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
