@@ -72,6 +72,8 @@ export default async function PersonPage({
   if (change === 'roles' && userActions(user, principal.id).changeRoles) {
     return (
       <RolesForm
+        // Another company chosen at the top starts it afresh: what one form saved is not the next's.
+        key={principal.entityIds.join()}
         user={user}
         companies={companies}
         roleKeys={[...STAFF_ROLE_KEYS]}
