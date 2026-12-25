@@ -152,4 +152,61 @@ Several General Managers or Executives are named together ("Asha or Vikram"): an
 
 **The right to decide** stays with the role, as the answer asks: whoever the rule names always holds the right, which a test holds it to. For the notice, `fix/fu-next-person` calls `app.who_decides()` from its own definer.
 
+### 25-12-2026, seat 6 (lane 1157): what is built
+
+Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de` (taken in twice today; the slice's one migration stands last, and redefines no function another branch's migration does).
+
+**What a person now meets**
+- **Booking** (form, crew, drop on the board, one visit): leave only asked for is named, "asked to be away on this day, not decided yet", and the next press saves with no reason asked. Approved leave, a role that opens no project, a last day gone by and no sign-in stand as the table says.
+- ***Somebody else has to go*** on the schedule: every visit to come whose person cannot come, "The person on this visit cannot come", and *Choose who goes*. Three stand open and the later ones behind their number, so the board stays in sight. A project's page says it in place of the name, in *Next visit* and at its step.
+- **The questions**: *Approve* (with the days on the request's page), *Mark as left* and a changed last day, *Change roles*, and people taken off a project. Each names the visits the reader may read and counts the rest. A visit booked while a question stands open is named before anything is saved. A role or a project's people are asked about only where something stands.
+- **Who decides** (W38) and **not one check-in** (W47), as written above.
+
+**Where it is**
+- Database: one migration (13 functions new, 4 redefined), `packages/db/tests/security/booked-and-away.test.ts`.
+- Domain: `projects/{can-come,visits-in-the-way,visit-people}.ts`, `hr/who-decides.ts`, `queries/projects/visits-in-the-way.ts`, `queries/admin/role-change.ts`, and the commands of leave, staff, roles, a project's people, visits and crews.
+- Web: `components/leaving/{use-facts-asked,visits-asked}`, `components/schedule/needs-somebody.tsx`, `components/users/role-question.tsx`, `components/projects/leavers-question.tsx`, the schedule's parts, and the pages of leave, staff, roles, a project and the salary sheet.
+- Documents: DATABASE §4, SECURITY, `phase4.md` §7.2, `phase5.md` §6.4 and §9.1.
+
+**Tests added:** `commands/booked-and-away.test.ts` 19, `commands/who-decides.test.ts` 13, `security/booked-and-away.test.ts` 14, `visits-asked.test.tsx` 9, `apps/web/tests/who-reads-an-absence.test.ts` 13, and cases in the schedule's, project's, claim's and staff form's own tests. The journey `e2e/booked-and-away.spec.ts` walks story 5: asked, booked over it, approved with the visit named, given on, taken off the project, a last day, taken back, another role.
+
+**No reason of an absence reaches anybody who may not have it.** `who-reads-an-absence.test.ts` searches every answer of the schedule and of the questions, for each of the eleven roles, in the company and outside it, for the kind of the leave and its reason; the same search finds both where leave is decided. The journey searches every page, page part and action answer the Project Manager was sent.
+
+**Plans** (`tests/spike/schedule-explain.ts`, 32,760 visits to come of 30 engineers, 600 leave requests): `app.who_cannot_come()` for 30 people and a week 7 ms; `app.visits_without_their_person()` over every visit 108 ms (553 ms before its times away were paired by person); `app.visits_to_come_of()` 5 ms. Whole reads: *Somebody else has to go* 91 ms, the visits in a leave 6 ms, after a last day 25 ms, of a role 25 ms.
+
+**Weights** (kB used of the limit; none raised): schedule 194.7 of 213, a new visit 205.0 of 210, a move 201.2 of 206, one visit 188.7 of 196, a crew 193.6 of 198, a person's roles 212.7 of 220, a person 187.5 of 194, leave to decide 188.2 of 193, one request 186.5 of 191, a project's people 191.1 of 196.
+
+**For fu-next-person**
+- `app.who_cannot_come()` is as the early check gives it.
+- `app.visits_without_their_person()` keeps its name and shape. One thing is finer: a visit saved over the leave with a reason, after the leave stood, is its planner's own choice and is not in it.
+- `app.who_decides(company, person, manager's record, permission)` answers who is to be told of a request.
+
+**Decisions the brief did not settle**
+1. A crew's visit with one member who cannot go is still saved with a reason, since the others may go; a single person who cannot go is refused.
+2. `projects.project.assign` takes both `seen` (the people, from `fix/fu-seen-areas`) and `visits` (what the question named). When a colleague changed the people meanwhile, the question closes and the form says it.
+3. `admin.user.role.set` sends the visits only. The roles its page showed are `fix/fu-two-tabs`'s (`rolesRead`), which will meet this input at its join.
+4. A visit's link in a question opens in a new tab, so the decision is not lost.
+5. The plan's one-off lists show at most 50 visits and count the rest.
+
+**Not built, for the lead**
+- The customer's reminder may still name a person who since cannot come.
+- Suspending somebody, and the Executive's own way of closing a sign-in, ask nothing of the visits; the visits do then stand under *Somebody else has to go*.
+- Finance's list of claims does not say "Goes to"; a claim's page does.
+- HR keeps the right to approve all leave that it had, though the owner's answer says it "sees" all of it: no right was taken away either.
+
+**Seeds and older tests changed, and why.** A seeded visit now puts its engineer on the project, as booking does, and the rooftop crews' one member is a Project Manager in place of a Store Manager, who by the new rule can go on no visit. `answersOf()` moved from the orders journey to `e2e/support/answers.ts`, for both.
+
+**Skills loaded:** `add-command`, `vercel-react-best-practices`, `web-design-guidelines`, `writing-guidelines`. The last two fetch their rules from a site this session may not reach, so the screens and words were held to `docs/08-design-system.md` alone.
+
+**Pictures that change, for the prep:** the schedule's day and week, the clash form and one visit; leave to decide, one request, my leave and its form; my claims, a claim, its editor and Finance's claim; the staff form, a salary sheet's month, *Change roles*, *Mark as left*, and a project with its people. The journey takes none.
+
+**Checks so far, each through the lock**
+- Whole unit tests at `5c61c420d`: web 5264 passed and 1 skipped, domain 4879, contracts 403. After it only the step's row, the folded list and seeds changed, whose folders were run again (151 passed).
+- `test:security` on the used database at `5f4f4673f`: db passed, 131 files. I ended it in the domain part, since its result would not count; it is still to be run whole.
+- Typecheck of db, domain, contracts and web clean; `copy-lint` clean; lint of each folder edited clean, the whole repository's still to be run.
+- Build and `js-budget` at `5c61c420d`: every page within its budget (199 pages).
+- Journeys on the used database: `booked-and-away` passed in light, dark and phone, before the last join. Fourteen specs in light: 4 cases failed, 2 for the seeds above (`project-visits` passes since), 1 for the rows the suites leave in a used database (`salary-sheet`), and `schedule`, whose drag began under eighteen such rows and has not passed yet.
+
+**Still to do, on an empty database:** the security suite whole, the build, the seed, these journeys in light, dark and phone, and the whole lint.
+
 ## Review
