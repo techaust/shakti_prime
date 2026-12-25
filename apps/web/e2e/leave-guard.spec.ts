@@ -204,7 +204,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
     await expect(leads).toHaveValue(chosen);
     // Leave cannot go anywhere either: the page stays, still guarded, and says why.
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await backToRoles(page).click();
     await question(page).getByRole('button', { name: 'Leave' }).click();
     await expect(page.getByText('You have no signal.')).toBeVisible();
     await expect(leads).toHaveValue(chosen);

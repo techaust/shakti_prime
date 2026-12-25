@@ -174,8 +174,12 @@ test.describe('two tabs in two companies', () => {
     await other.goto('/leads');
     await showCompany(other, SECOND);
     await expect(question(page, SECOND)).toBeVisible();
-    await changeThisTab(question(page, SECOND), shows(page, SECOND));
-    await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
+    // The form guards itself, so it asks once more before what was typed is given up.
+    const leave = page.getByRole('dialog', { name: 'Leave without saving?' });
+    await changeThisTab(question(page, SECOND), leave);
+    await leave.getByRole('button', { name: 'Leave', exact: true }).click();
+    await expect(shows(page, SECOND)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
     await expect(page.getByLabel('Customer name')).toHaveValue('');
   });
 });
@@ -189,8 +193,9 @@ async function watchNames(page: Page) {
     const look = () => {
       const main = document.querySelector('main');
       const named = document.querySelector(`header [aria-label^="Showing ${first}"]`) !== null;
-      // The seed gives the second company this lead, with a number of its own on every run.
-      if (named && /Ramesh Choudhary \d{6}/.test(main?.innerText ?? '')) {
+      // These two of the seed are the second company's alone, on the board and among those that need
+      // attention.
+      if (named && /Ramesh Choudhary \d{6}|Devki Nandan Sharma/.test(main?.innerText ?? '')) {
         sessionStorage.setItem('two names', 'seen');
       }
       if (main?.querySelector('[data-company-wait]')) sessionStorage.setItem('wait', 'seen');
@@ -209,7 +214,7 @@ const LIST = /\/leads(\?.*)?$/;
 const secondLead = (page: Page) =>
   page
     .getByRole('main')
-    .getByText(/Ramesh Choudhary \d{6}/)
+    .getByText(/Ramesh Choudhary \d{6}|Devki Nandan Sharma/)
     .filter({ visible: true })
     .first();
 
@@ -336,9 +341,9 @@ test.describe('a file on its way', () => {
 
   test('is work in hand: the tab asks, and the file arrives', async ({ page, context }) => {
     test.slow();
-    await page.goto('/imports/new');
+    await page.goto('/imports/new?kind=leads');
     await showCompany(page, FIRST);
-    await page.goto('/imports/new');
+    await page.goto('/imports/new?kind=leads');
     let send: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       send = resolve;
@@ -482,6 +487,12 @@ test.describe('work a page guards itself', () => {
     await asks.getByRole('button', { name: 'Change this tab' }).click();
     await leave.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(shows(page, SECOND)).toBeVisible();
+    // A role is changed with every company in view alone, so here it is only read, as it was.
+    await expect(page.getByLabel('See leads')).toHaveCount(0);
+    await expect(
+      page.getByRole('main').getByText('To change it, choose All companies', { exact: false }),
+    ).toBeVisible();
+    await showCompany(page, 'All companies');
     await expect(page.getByLabel('See leads')).toHaveValue(before);
   });
 });
@@ -513,7 +524,7 @@ test.describe('a link with no signal', () => {
   test('leaves the page and says so, and works again with a signal', async ({ page, context }) => {
     await page.goto('/leads');
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
-    const link = page.getByRole('main').getByRole('link', { name: 'Add lead' });
+    const link = page.getByRole('main').getByRole('link', { name: 'New lead' });
     await expect(link).toBeVisible();
     // What keeps the page comes right after it.
     await page.waitForLoadState('networkidle');
@@ -524,7 +535,7 @@ test.describe('a link with no signal', () => {
     await expect(page.getByRole('heading', { name: 'Leads', level: 1 })).toBeVisible();
     // The search box goes by itself, with no link to hold.
     await context.setOffline(false);
-    const openBox = page.getByRole('button', { name: /^Search or go to/ }).first();
+    const openBox = page.getByRole('button', { name: 'Find a customer, order or screen' }).first();
     await openBox.click();
     const typed = page.getByRole('combobox');
     await typed.fill('Customers');
