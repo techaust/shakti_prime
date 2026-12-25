@@ -87,6 +87,19 @@ The reads of who left and whom the night closed (`listLeftSignIns`, `listNightCl
 
 Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, by its own smallest mends, on this branch after one merge of `origin/join/two`: SC1 and SC2 are one change (whom the night does not close is told at once; whom it closes by itself is left out); SC3's lock in both commands. The pictures and the journeys come with GitHub's run. `report: fu-sign-in-closes mends`. `fix/fu-web-types` goes first.
 
+### 25-12-2026, seat 19 (lane 1203): the mends of SC1 to SC7
+
+**Where it stands** (kept true with each push; `origin/join/two` was taken in once, `082b53011`, by `e802cebc7`)
+
+| # | State | Commit |
+|---|---|---|
+| SC1, SC2 | Built with its tests, in migration 0526: `app.night_closes()` is the one question of the closing, the lists and the notice; not yet run | `ab5dc14e1` and the one after it |
+| SC3 | Built with its tests, not yet run | the same |
+| SC4, SC6, SC7 | Built, not yet run: the row's title is true of both, the comment, the catalogue's word | the same |
+| SC5 | Not done: the sentence in `docs/runbooks/incidents.md` §11 | |
+
+**Not run yet:** every check. **Next:** the db files on the fresh database, the domain and web files, each guard taken out once, SC5, phase5 §6.4, DATABASE, SECURITY, API and the generated documents.
+
 ## Review
 
 ### 25-12-2026, seat 19 (lane 1194): the review of `01c24b681`, on the merged tree `683777d47`

@@ -292,7 +292,9 @@ describe('what waits: who left and can still sign in', () => {
     await leaves(second, day(1));
     expect(await waiting(exec, elsewhere.id, new Date())).toBeDefined();
     expect(await waiting(exec, elsewhere.id, morning(1))).toBeUndefined();
-    expect(await waiting(exec, elsewhere.id, morning(2))).toMatchObject({ onStaffElsewhere: false });
+    expect(await waiting(exec, elsewhere.id, morning(2))).toMatchObject({
+      onStaffElsewhere: false,
+    });
   });
 
   it('leaves out whoever a night still has its turn at, and names them the morning after one that did not come', async () => {
@@ -1176,11 +1178,25 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
     const two = await staff(both);
     const later = await staff(both);
     const lead = await staff([{ entityId: E, roleKey: 'executive' }]);
-    for (const p of [one, two, later, lead]) await leaves(p.employeeId, day(0));
+    // Their sign-in taken off the record: of the one they have, and of a second one alone.
+    const takenOff = await staff();
+    await linked(takenOff.employeeId, null);
+    const mixed = await staff(both);
+    const second = await onStaff(mixed.id, mixed.name, OTHER);
+    await linked(second, null);
+    await leaves(second, day(0));
+    for (const p of [one, two, later, lead, takenOff, mixed]) await leaves(p.employeeId, day(0));
     await leaves(await onStaff(two.id, two.name, OTHER), day(-2));
     await leaves(await onStaff(later.id, later.name, OTHER), day(1));
     const phone = await createTestMobileDevice(one.id);
-    const people = { one: one.id, two: two.id, later: later.id, lead: lead.id };
+    const people = {
+      one: one.id,
+      two: two.id,
+      later: later.id,
+      lead: lead.id,
+      takenOff: takenOff.id,
+      mixed: mixed.id,
+    };
     /** Whom the night would close at that moment, by the function as it stands but for its clock. */
     const nightAt = async (instant: string) => {
       const undo = new Error('rolled back');
@@ -1227,10 +1243,16 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
     });
     // An Executive is answered as left open (false); a last day still to come at the other company
     // leaves the person out.
-    expect(await nightAt(`${day(1)} 00:00:00+05:30`)).toEqual({
-      answer: { one: true, two: true, lead: false },
+    const closing = await nightAt(`${day(1)} 00:00:00+05:30`);
+    expect(closing).toEqual({
+      answer: { one: true, two: true, lead: false, mixed: true },
       after: { status: 'offboarded', phone: 'suspended' },
     });
+    // The day before, the Executives are asked about whoever that night leaves, and nobody else.
+    for (const [who, id] of Object.entries(people)) {
+      const asked = (await waiting(exec, id, morning(0))) !== undefined;
+      expect({ who, asked }).toEqual({ who, asked: closing.answer[who] !== true });
+    }
     expect((await nightAt(`${day(1)} 23:59:59.999+05:30`)).answer).toMatchObject({
       later: undefined,
     });
@@ -1331,7 +1353,9 @@ describe('hr.sign_in.close_left: the platform closes it itself', () => {
       [createEmployee, none],
       [updateEmployee, { id: p.employeeId, ...seen, office: 'Second floor', seen }],
     ] as const) {
-      expect((await meets(await heldCommand(hr, command, input), () => close())).waited).toBe(false);
+      expect((await meets(await heldCommand(hr, command, input), () => close())).waited).toBe(
+        false,
+      );
     }
   });
 

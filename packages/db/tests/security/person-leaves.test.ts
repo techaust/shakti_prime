@@ -134,14 +134,14 @@ describe('who may ask', () => {
     },
   );
 
-  it('is open to the request roles as each needs, and the two inner functions to nobody', async () => {
+  it('is open to the request roles as each needs, and the inner functions to nobody', async () => {
     const rows = await asMigrator(
       (m) => m<{ name: string; roles: string[] }[]>`
         select p.proname as name,
                array(select r from unnest(array['app_user', 'app_reader', 'readonly_reporter']) r
                       where has_function_privilege(r, p.oid, 'execute')) as roles
           from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
-         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'widest_executive', 'entities_archive_guard']})
+         where p.proname = any (${[...Object.keys(ASKED), 'left_staff', 'left_to_close', 'night_closes', 'widest_executive', 'entities_archive_guard']})
          order by p.proname`,
     );
     expect(Object.fromEntries(rows.map((r) => [r.name, r.roles]))).toEqual({
@@ -153,6 +153,8 @@ describe('who may ask', () => {
       left_person: ['app_user', 'app_reader'],
       left_sign_ins: ['app_user', 'app_reader'],
       left_staff: [],
+      left_to_close: [],
+      night_closes: [],
       night_closed_sign_ins: ['app_user', 'app_reader'],
       notice_left_sign_ins: ['app_user'],
       people_on_staff: ['app_user', 'app_reader'],
@@ -188,6 +190,19 @@ describe('for which companies', () => {
     ]) {
       await expect(ask(workers([OTHER]), statement())).rejects.toMatchObject(refused);
     }
+  });
+
+  it('leaves out whom the night closes by itself, only of the days since its last run', async () => {
+    const asked = async (since: string | null) =>
+      ask(
+        principalFor('executive', [E]),
+        sql`select user_id from app.left_sign_ins('2025-04-01'::date, ${since}::timestamptz)
+             where user_id = ${gone.id}`,
+      );
+    // Written down now: a night before it had no turn, and one after it had.
+    expect(await asked('2025-03-31T18:30:00Z')).toEqual([]);
+    expect(await asked('2999-03-31T18:30:00Z')).toHaveLength(1);
+    expect(await asked(null)).toHaveLength(1);
   });
 
   it('tells whoever keeps the staff list whether they have left themselves, whatever the company, and nothing else', async () => {
