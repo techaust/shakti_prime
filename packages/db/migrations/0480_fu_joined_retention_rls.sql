@@ -7,7 +7,8 @@
 -- Restated from their latest text: app.lead_kept_reason(), app.lead_idle(), app.lead_is_stale(),
 -- app.retention_kept_lapse_merge() and app.refuse_anonymised_customer() (the clean-up's first
 -- migration), app.customer_idle() (the WhatsApp fix), app.anonymise_stale_leads() (the Co-pilot's
--- notes) and app.erased_files_gone() (the erased files' sweep).
+-- notes), app.erased_files_gone() (the erased files' sweep), app.record_inbound_call() (the inbound
+-- calls) and app.record_missed_call() (the teams' lead work).
 
 -- The four that ask of a list of customers plan once (plan_cache_mode = force_generic_plan): with a
 -- list the planner would plan the whole question again for each lead, which costs ten times the
@@ -98,7 +99,27 @@ end
 $$;
 --> statement-breakpoint
 
--- 4. What counts as contact since a moment, with these customers or about these leads: the name of
+-- 4. The customers' chats as contact: those tied to them, and every chat on a number of theirs, in
+--    any company and whoever's it is. A chat on a number two customers have is tied to neither, and
+--    a message to a sister company opens a chat there: they wrote all the same. A person put away
+--    still has their number. What the clean-up empties is only the chats tied to the customers.
+create or replace function app.retention_chats(p_customers uuid[]) returns uuid[]
+  language sql stable set search_path = '' as $$
+  select array(
+    select t.id from public.whatsapp_threads t where t.account_id = any (p_customers)
+    union
+    select t.id
+      from public.account_contacts ac
+      join public.contact_phones p on p.contact_id = ac.contact_id
+      join public.whatsapp_threads t on t.wa_id = pg_catalog.substr(p.e164, 2)
+     where ac.account_id = any (p_customers)
+     order by 1)
+$$;
+--> statement-breakpoint
+revoke execute on function app.retention_chats(uuid[]) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
+--> statement-breakpoint
+
+--    What counts as contact since a moment, with these customers or about these leads: the name of
 --    the first source found, or null when there is none. THIS IS THE ONE LIST. It is what the
 --    customer did (a message, a call, a paper) and what somebody of ours, or an assistant, did about
 --    them (a note, a task, a paper filed or taken off, a call placed without a result, a number typed
@@ -113,6 +134,8 @@ create or replace function app.retention_contact(p_customers uuid[], p_leads uui
                                                  p_since timestamptz) returns text
   language plpgsql stable set search_path = ''
   set plan_cache_mode = force_generic_plan as $$
+declare
+  v_chats uuid[] := app.retention_chats(p_customers);
 begin
   return (
     select case
@@ -178,24 +201,25 @@ begin
                      join public.consents x on x.contact_id = ac.contact_id
                     where ac.account_id = any (p_customers) and x.updated_at >= p_since)
         then 'consents'
-      -- A call from or to the person's number that no lead was found for.
+      -- A call from or to the person's number that no lead was found for. One from a number several
+      -- people have names none of them: it moves the day of each one's number instead (step 14).
       when 0 < (select pg_catalog.count(*) from public.account_contacts ac
                      join public.contact_phones p on p.contact_id = ac.contact_id
                      join public.provider_calls x on x.contact_phone_id = p.id
                     where ac.account_id = any (p_customers)
                       and (x.started_at >= p_since or x.created_at >= p_since))
         then 'provider_calls'
-      -- Their chats: what they wrote, what went to them, and a person's hand on the chat.
+      -- Their chats, and those on a number of theirs (app.retention_chats()): what they wrote, what
+      -- went to them, and a person's hand on the chat.
       when 0 < (select pg_catalog.count(*) from public.whatsapp_threads x
-                    where x.account_id = any (p_customers)
+                    where x.id = any (v_chats)
                       and (x.last_inbound_at >= p_since
                            or (x.updated_at >= p_since
                                and exists (select 1 from public.principals p
                                             where p.id = x.updated_by and p.kind = 'user'))))
         then 'whatsapp_threads'
-      when 0 < (select pg_catalog.count(*) from public.whatsapp_threads t
-                     join public.whatsapp_messages x on x.thread_id = t.id
-                    where t.account_id = any (p_customers) and x.created_at >= p_since)
+      when 0 < (select pg_catalog.count(*) from public.whatsapp_messages x
+                    where x.thread_id = any (v_chats) and x.created_at >= p_since)
         then 'whatsapp_messages'
       -- Their papers: uploaded, filed, taken off again, sent by chat and passed on, asked for.
       when 0 < (select pg_catalog.count(*) from public.files x
@@ -227,8 +251,7 @@ begin
                       and (x.created_at >= p_since or x.decided_at >= p_since))
         or 0 < (select pg_catalog.count(*) from public.agent_actions x
                     where x.input_json ->> 'threadId'
-                          = any (array(select t.id::text from public.whatsapp_threads t
-                                        where t.account_id = any (p_customers)))
+                          = any (array(select t::text from pg_catalog.unnest(v_chats) t))
                       and (x.created_at >= p_since or x.decided_at >= p_since))
         then 'agent_actions'
       when 0 < (select pg_catalog.count(*) from public.duplicate_candidates x
@@ -508,8 +531,9 @@ select pg_catalog.set_config('app.permissions', '', true);
 -- 13. Anonymises the customers of the named leads of one company of the request, one customer at a
 --     time with every customer joined into it and all their leads in every company, and marks kept,
 --     with the reason, the named leads in p_kept that are (so the window passes them by). For each:
---     the customers are held in id order, then their leads, their people and their chats, skipping
---     them all when a write holds any one of them now (they wait for the next night); who is joined
+--     the customers are held in id order, then their leads, their people with their numbers, the
+--     chats that count as theirs (step 4) and their papers, skipping them all when a write holds any
+--     one of them now (they wait for the next night); who is joined
 --     is read again once they are held, and they wait when a join or an undoing ended in between;
 --     every lead is checked again (`app.lead_is_stale()`); then, in one block that a failure takes
 --     back whole, removed as an erasure removes it:
@@ -522,7 +546,9 @@ select pg_catalog.set_config('app.permissions', '', true);
 --       the number and the person's own words of the WhatsApp chats and, as
 --       app.retention_takes_chat_files() says, the files the person sent there. A file's name goes at
 --       once, its bytes and the last digits the checks kept at the hourly sweep (`bytes_pending`),
---       100 files of a company each hour;
+--       100 files of a company each hour; the digits of one whose bytes went before, a paper or a
+--       photo of a chat, at once;
+--     - the provider's id of a call on the leads or on their numbers;
 --     - what the import rows that made them said, and every text and number in the audit rows about
 --       them (owner, 13-10-2026).
 --     Kept, as facts without the person: the leads (state, stage, pipeline, score), the customer's
@@ -559,7 +585,9 @@ declare
   v_contacts uuid[];
   v_threads uuid[];
   v_paper_ids text[];
+  v_chats uuid[];
   v_files uuid[];
+  v_emptied uuid[];
   v_subjects uuid[];
   v_held bigint;
   v_audit record;
@@ -640,16 +668,33 @@ begin
       continue when v_held <> (select pg_catalog.count(distinct ac.contact_id)
                                  from public.account_contacts ac
                                 where ac.account_id = any (v_ids));
-      -- Hold their WhatsApp chats, in every company: a message arriving now keeps them for tonight.
-      select coalesce(pg_catalog.array_agg(t.id), '{}'), pg_catalog.count(*)
+      -- And their numbers: a call being recorded, or a number being changed, keeps them for tonight.
+      select pg_catalog.count(*) into v_held
+        from (select p.id from public.contact_phones p
+               where p.contact_id = any (v_contacts) order by p.id
+                 for update skip locked) p;
+      continue when v_held <> (select pg_catalog.count(*) from public.contact_phones p
+                                where p.contact_id = any (v_contacts));
+      -- Hold the WhatsApp chats that count as theirs, in every company: a message arriving now
+      -- keeps them for tonight. Only those tied to them are emptied below.
+      v_chats := app.retention_chats(v_ids);
+      select coalesce(pg_catalog.array_agg(t.id) filter (where t.account_id = any (v_ids)), '{}'),
+             pg_catalog.count(*)
         into v_threads, v_held
-        from (select x.id
+        from (select x.id, x.account_id
                 from public.whatsapp_threads x
-               where x.account_id = any (v_ids)
+               where x.id = any (v_chats)
                order by x.id
                  for update skip locked) t;
-      continue when v_held <> (select pg_catalog.count(*) from public.whatsapp_threads x
-                                where x.account_id = any (v_ids));
+      continue when v_held <> pg_catalog.cardinality(v_chats)
+        or app.retention_chats(v_ids) is distinct from v_chats;
+      -- And their papers: one being taken off now holds its own row alone.
+      select pg_catalog.count(*) into v_held
+        from (select d.id from public.documents d
+               where d.account_id = any (v_ids) order by d.id
+                 for update skip locked) d;
+      continue when v_held <> (select pg_catalog.count(*) from public.documents d
+                                where d.account_id = any (v_ids));
       -- Every lead is checked again, with all it asks about its customers, now that all are held.
       continue when exists (select 1 from pg_catalog.unnest(v_leads) l(id)
                              where not app.lead_is_stale(l.id, v_cutoff));
@@ -666,19 +711,19 @@ begin
                           where not exists (select 1 from public.whatsapp_messages m
                                              where m.thread_id = any (v_threads) and m.file_id = f));
       end if;
-      -- A file's name can hold the person's, so it goes at once, for one deleted before too; the
-      -- bytes are due from now, and the hourly sweep removes them from the store.
+      -- A file's name can hold the person's, so it goes at once, for a paper deleted before too. The
+      -- last digits the checks kept leave with the bytes (step 12), which are due from now and which
+      -- the hourly sweep removes from the store; a file whose bytes went before, a paper somebody
+      -- deleted or a photo of a chat the media job took, has none left to wait for. One list for both.
+      v_emptied := v_files || array(select f.id from public.files f
+                                     where f.purpose = 'customer_document'
+                                       and f.account_id = any (v_ids) and f.deleted_at is not null);
       update public.files f
          set name = 'Erased file', updated_by = v_actor
-       where (f.id = any (v_files)
-              or (f.purpose = 'customer_document' and f.account_id = any (v_ids)
-                  and f.deleted_at is not null))
-         and f.name <> 'Erased file';
-      -- The last digits the checks kept leave with the bytes (step 12); a paper deleted before has
-      -- none left to wait for.
+       where f.id = any (v_emptied) and f.name <> 'Erased file';
       update public.files f
          set scan_result = f.scan_result - 'lastFour', updated_by = v_actor
-       where f.purpose = 'customer_document' and f.account_id = any (v_ids)
+       where f.id = any (v_emptied)
          and f.deleted_at is not null and not f.bytes_pending and f.scan_result ? 'lastFour';
       update public.files f
          set deleted_at = pg_catalog.now(), bytes_pending = true, updated_by = v_actor
@@ -733,14 +778,18 @@ begin
          set inputs_json = '{}'::jsonb
        where z.opportunity_id = any (v_all_leads) and z.inputs_json <> '{}'::jsonb;
 
-      delete from public.contact_phones x where x.contact_id = any (v_contacts);
-
-      -- T3: the leads' provider calls keep no phone (the delete above cleared it) and no provider
-      -- id, by which the provider could find the numbers; their recordings are due for removal at
-      -- once (app.call_recordings_due() names the recordings of an anonymised lead).
+      -- T3: the provider calls on the leads or naming one of their numbers keep no provider id, by
+      -- which the provider could find the numbers, and no phone (the delete below clears it); the
+      -- leads' recordings are due for removal at once (app.call_recordings_due() names the
+      -- recordings of an anonymised lead).
       update public.provider_calls x
          set provider_call_sid = null
-       where x.opportunity_id = any (v_all_leads) and x.provider_call_sid is not null;
+       where (x.opportunity_id = any (v_all_leads)
+              or x.contact_phone_id = any (array(select p.id from public.contact_phones p
+                                                  where p.contact_id = any (v_contacts))))
+         and x.provider_call_sid is not null;
+
+      delete from public.contact_phones x where x.contact_id = any (v_contacts);
 
       -- The customers' WhatsApp chats lose the number and wait for no one, and the customers' own
       -- words and button replies are cleared (the guard's one exception). What we wrote to them, the
@@ -890,5 +939,171 @@ begin
     'kept', v_kept,
     'failed', v_failed,
     'error', case when v_failed = 0 then null else v_error end);
+end
+$$;
+--> statement-breakpoint
+
+-- 14. Who rang. A call names the number it came from when one person has it; when several have, or a
+--     customer of another company of the group, none of them is known to be the caller, so each may
+--     be, and the day of their number's row moves: the clean-up reads it as contact (step 4). It
+--     says nothing more of anyone, to anybody: no screen shows the day of a number's row, and the
+--     call itself never tells which other customers have the number.
+create or replace function app.number_rang(p_e164 text, p_named uuid) returns void
+  language sql volatile set search_path = '' as $$
+  update public.contact_phones p
+     set updated_at = pg_catalog.now(), updated_by = app.user_id()
+    from (select x.id from public.contact_phones x
+           where x.e164 = p_e164 and x.id is distinct from p_named
+           order by x.id
+             for no key update) h
+   where p.id = h.id
+$$;
+--> statement-breakpoint
+revoke execute on function app.number_rang(text, uuid) from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher;
+--> statement-breakpoint
+
+-- 15. calls.inbound_call.record on the IVR line: the call as ringing, with the person it rings (one
+--     of the company's people), the number of the one person of the company who has it, never the
+--     number itself, and no lead, so no person's policy reads the call. Somebody of the company put
+--     away counts as having it. Keyed on the provider's id: a repeat answers 'repeat' and writes
+--     nothing. The number is an argument it lacked, so the old one goes.
+drop function app.record_inbound_call(smallint, uuid, text, uuid, timestamptz);
+--> statement-breakpoint
+create function app.record_inbound_call(p_entity smallint, p_call uuid, p_sid text, p_caller uuid,
+                                        p_started_at timestamptz, p_from text)
+  returns table (outcome text, provider_call_id uuid)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_id uuid;
+  v_phones uuid[];
+  v_phone uuid;
+begin
+  perform app.require_calls_process(p_entity);
+  if p_sid is null or p_started_at is null or p_from is null then
+    raise exception 'an inbound call has the provider''s id, its start and the number that rang'
+      using errcode = 'check_violation';
+  end if;
+  if p_caller is not null
+     and not exists (select 1 from public.user_entity_roles uer
+                      where uer.user_id = p_caller and uer.entity_id = p_entity) then
+    raise exception 'the person rung works in the company' using errcode = 'check_violation';
+  end if;
+  -- Held first, in id order: a clean-up that has these people ends before they are looked up.
+  perform 1 from public.contact_phones p where p.e164 = p_from order by p.id for no key update;
+  v_phones := array(select distinct p.id
+                      from public.contact_phones p
+                      join public.account_contacts ac on ac.contact_id = p.contact_id
+                      join public.account_entities ae on ae.account_id = ac.account_id
+                                                     and ae.entity_id = p_entity
+                     where p.e164 = p_from);
+  v_phone := case when pg_catalog.cardinality(v_phones) = 1 then v_phones[1] end;
+  insert into public.provider_calls (id, entity_id, opportunity_id, contact_phone_id, caller_id,
+                                     direction, series, purpose, provider_call_sid, status,
+                                     started_at)
+    values (p_call, p_entity, null, v_phone, p_caller, 'inbound', 'ivr', null, p_sid, 'ringing',
+            p_started_at)
+    on conflict (provider_call_sid) do nothing
+    returning id into v_id;
+  if v_id is null then
+    return query select 'repeat'::text, pc.id from public.provider_calls pc
+                  where pc.provider_call_sid = p_sid;
+    return;
+  end if;
+  perform app.number_rang(p_from, v_phone);
+  return query select 'recorded'::text, v_id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.record_inbound_call(smallint, uuid, text, uuid, timestamptz, text) from public, app_reader, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.record_inbound_call(smallint, uuid, text, uuid, timestamptz, text) to app_user;
+--> statement-breakpoint
+
+-- 16. The same for a missed call: it is on the one lead it made or joined, and names that customer's
+--     number; whoever else has the number may have rung as well. Nothing else in it changes.
+create or replace function app.record_missed_call(p_entity smallint, p_call uuid, p_sid text,
+                                                  p_opportunity uuid, p_contact_phone uuid,
+                                                  p_started_at timestamptz, p_due timestamptz)
+  returns table (outcome text, provider_call_id uuid, owner_id uuid, task_id uuid,
+                 due_at timestamptz)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  v_account uuid;
+  v_owner uuid;
+  v_id uuid;
+  v_team uuid;
+  v_task uuid;
+  v_actor uuid := app.user_id();
+  v_minute integer;
+begin
+  perform app.require_calls_process(p_entity);
+  if p_sid is null or p_started_at is null or p_due is null then
+    raise exception 'a missed call has the provider''s id, its start and the callback''s time'
+      using errcode = 'check_violation';
+  end if;
+  v_minute := (extract(hour from p_due at time zone 'Asia/Kolkata') * 60
+               + extract(minute from p_due at time zone 'Asia/Kolkata'))::integer;
+  if v_minute < 9 * 60 or v_minute >= 21 * 60 then
+    raise exception 'a callback falls in calling hours' using errcode = 'check_violation';
+  end if;
+  select o.account_id, o.owner_id into v_account, v_owner
+    from public.opportunities o
+   where o.id = p_opportunity and o.entity_id = p_entity;
+  if not found then
+    raise exception 'the lead is not of the company' using errcode = 'check_violation';
+  end if;
+  if p_contact_phone is not null
+     and not exists (select 1 from public.contact_phones cp
+                       join public.account_contacts ac on ac.contact_id = cp.contact_id
+                      where cp.id = p_contact_phone and ac.account_id = v_account) then
+    raise exception 'the phone is the lead''s customer''s' using errcode = 'check_violation';
+  end if;
+  insert into public.provider_calls (id, entity_id, opportunity_id, contact_phone_id, caller_id,
+                                     direction, series, purpose, provider_call_sid, status,
+                                     started_at, ended_at)
+    values (p_call, p_entity, p_opportunity, p_contact_phone, null, 'inbound', 'missed_call', null,
+            p_sid, 'no_answer', p_started_at, p_started_at)
+    on conflict (provider_call_sid) do nothing
+    returning id into v_id;
+  if v_id is null then
+    return query select 'repeat'::text, pc.id, null::uuid, null::uuid, null::timestamptz
+                   from public.provider_calls pc where pc.provider_call_sid = p_sid;
+    return;
+  end if;
+  perform app.number_rang((select cp.e164 from public.contact_phones cp where cp.id = p_contact_phone),
+                          p_contact_phone);
+
+  if v_owner is not null then
+    -- The owner's team in the company, as a task names it.
+    perform pg_catalog.pg_advisory_xact_lock_shared(
+      pg_catalog.hashtextextended('team-of:' || p_entity::text || ':' || v_owner::text, 0));
+    select uer.team_id into v_team
+      from public.user_entity_roles uer
+      join public.role_permissions rp on rp.role_id = uer.role_id
+                                     and rp.permission_key = 'crm.lead.write'
+      join public.users u on u.id = uer.user_id and u.status = 'active'
+     where uer.user_id = v_owner and uer.entity_id = p_entity
+     order by uer.id
+     limit 1;
+    if found and not exists (select 1 from public.tasks t
+                              where t.opportunity_id = p_opportunity and t.entity_id = p_entity
+                                and t.assignee_id = v_owner and t.kind = 'callback'
+                                and t.state = 'open' and t.due_at <= p_due) then
+      v_task := app.new_uuid7();
+      insert into public.tasks (id, entity_id, opportunity_id, account_id, assignee_id, team_id,
+                                kind, title, due_at, created_by)
+        values (v_task, p_entity, p_opportunity, v_account, v_owner, v_team, 'callback', null,
+                p_due, v_actor);
+      insert into public.activities (id, entity_id, opportunity_id, account_id, type,
+                                     actor_principal_id, payload_json)
+        values (app.new_uuid7(), p_entity, p_opportunity, v_account, 'task_created', v_actor,
+                pg_catalog.jsonb_build_object('taskId', v_task, 'kind', 'callback', 'dueAt', p_due,
+                                              'assigneeId', v_owner));
+    end if;
+  end if;
+  return query select 'recorded'::text, v_id, v_owner, v_task,
+                      case when v_task is null then null::timestamptz else p_due end;
 end
 $$;

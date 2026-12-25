@@ -5,9 +5,9 @@
 | Branch | `fix/fu-joined-retention` on GitHub, from `main`; the build takes `main` again once both slices it needs are there |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026 |
-| State | the review's fixes done, 24-12-2026 (lane 959) |
-| Next step | seat 7 looks again; then the prep takes `main` (#489 and later), moves the two migrations after its last, and `fix/fu-erase-own` merges first |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026; the last mends by seat 16 (lane 1060), Opus 5.6 at high, 24-12-2026 |
+| State | the last mends N1 to N5 done and checked, 24-12-2026 (seat 16, lane 1060); not yet ready for `main` |
+| Next step | the same lane, once `report: fu-erase-own ready` stands: that branch, then `main`, taken in; the two migrations after the last; `report: fu-joined-retention ready` |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -362,6 +362,80 @@ What this slice changes for an erasure once both are on `main`:
 #### For fix/fu-erase-assistants
 My version of R5 stands in commit `9e060497a`: `app.agent_words_gone()`, `app.remove_agent_words()`, `app.remove_chat_words()`, the two append-only guards widened for exactly them, their tests, and `concierge.ts`, whose list of open drafts must pass over one without its text. **It was never seen green:** its two tests failed on their own made-up rows and were taken out before a green run. The indexes it reads by, `agent_actions_account_idx` and `agent_actions_thread_idx`, stay here.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+**N1 to N5 now, N2 and N3 too, though both are older:** a customer who rang or wrote today is never blanked tonight. N3: the inbound call keeps which number of whose it was (`contact_phone_id`, when one person has it; when several have it, each of them counts as in contact), and the test goes through the real command, not SQL. N2: a message on a number counts for every customer who has that number, whatever became of the duplicate card. N1 in the shared list that both ways of emptying use, so a chat photo is no special case.
+
+**Then this branch is made ready, by the same lane.** It stands on `fix/fu-erase-own`, whose last mends are being made (`report: fu-erase-own ready`): take that in when it is there, then `origin/main` (with #489 to #491) by a merge commit; migrations after its last, journal times too, `pnpm db:generate` finding nothing, `pnpm db:docs`; every function redefined compared with the text that stands after those merges. Typecheck, lint, unit tests, build; the whole suites run on GitHub. `report: fu-joined-retention ready`; no further look but the lead's. `fix/fu-erase-assistants` stands on this.
+
+### 24-12-2026, the builder: the last mends, N1 to N5
+Slice builder, Opus 5.6 at high, seat 16 (lane 1060), in the worktree on the cloud VM (Postgres 54331, new and empty at the start). I did not build this slice before. No skill loaded, no server started, nothing left running. **Part 2, ready for `main`, waits:** `report: fu-erase-own ready` does not stand on `origin/fix/fu-erase-own` yet, so neither that branch nor `main` is taken in, and this is not the `ready` report.
+
+**Not run, or not proven**
+- **0477's last text has not run from empty.** The database was migrated with the text as I found it; my text was put on it by hand, with the recorded hash. At the end every function of 0477 there equalled the file, comments aside. A fresh database is the proof, and part 2 needs one.
+- The whole domain and web suites, `pnpm build`, `js-budget`, `copy-lint` and the whole lint: with part 2. Journeys: no screen or word of the app changed. The secret scan: no docker here.
+- One whole run of `packages/db` had one failure, mended since (below); that file alone was run again, not the whole.
+
+| | What was done | The test, and that it failed before | The other way round |
+|---|---|---|---|
+| N1 | `anonymise_stale_leads()` makes one list of every file it empties, papers and chat photos, those whose bytes went before among them; the statement on the name and the one on the last digits both go by it | "the last digits of a photo in a chat, whose bytes the media job removed before", through the real `messaging.media.expire`: failed | A photo with its bytes still there keeps its digits until the sweep; the photo of a customer who stays keeps them |
+| N2 | `app.retention_chats()`: the chats tied to the customers and every chat on a number of theirs, in any company, whoever's it is. The contact list and the clean-up's hold both ask it. Only the chats tied to them are emptied, as before | Two customers with one number and a card dismissed long ago; a customer of a sister company; a sister company where nobody has the number: failed, all by the real `messaging.inbound.record`. Two people of one customer, and a person put away, passed before | A customer whose number is the same digits without the country's goes the same night; the others go once the message is old |
+| N3 | The call to the menu names the number (`contact_phone_id`) when one person of the company has it. Everyone else with the number, in any company, has the day of their number's row moved (`app.number_rang()`), which already counted. A missed call does the same for those it does not name | The same five cases for a call to the menu, and for a missed call, by the real `calls.inbound_call.record`; and what the call names in each: 9 of the 10 contact cases failed, the tenth being a missed call of two people of one customer | As N2. And the call's own provider id leaves with the customer it names, not another's |
+| N4 | The clean-up also holds the customers' `documents` rows, `skip locked` | "a paper being taken off", by the real command held open on a second connection: failed (the clean-up waited 10 s at the delete and the customer was counted as failed) | Taken back, they go the same night; a customer beside them with nothing running is not held up |
+| N5 | The two lines of DATABASE, and the others the mends touch: `stale_leads`, `anonymise_stale_leads`, the two call definers, `provider_calls`; SECURITY's `calls.process`; `phase2.md`; FIN-2 of the workshop pack; two schema comments. `import_rows` is among the list's `ignores`, and the register's search now finds a table by `created_id`, so it cannot be forgotten again | The register's own test | – |
+
+**Beyond the letter of the mends**
+- **The numbers and the chats by number are held too**, since they are sources now: a call or a message being recorded as the clean-up arrives keeps the group for the night (three cases, two connections; all failed before). A call that comes while the clean-up holds the customer waits, and is then recorded naming nobody, rather than refused by its foreign key.
+- **Each rule taken out alone, 15 of them,** and a test seen to fail each time.
+- One new case in the list's own test: a message in a chat tied to them whose number is no longer theirs.
+
+**Who sees more: nobody.** What reads a call's `contact_phone_id`: the call's policy goes by its lead, and a call to the menu has none, so no person or assistant reads it; the call bar and `accountIds` still come from `app.inbound_call_customers()`, unchanged; the dial, DND and consent checks read the number from the lead, never from a call; the person's copy takes only calls with a written result; the erasure's lists join the lead. A sister company's customer is never named on the call, only its number's day moves, and no screen shows that day.
+
+**Definers changed:** `record_inbound_call()` (one more argument, the number, so the old one is dropped; from 0196), `record_missed_call()` (one statement added; from 0457) and `anonymise_stale_leads()`. Each keeps its permission, company check, refusals, grants and empty `search_path`. `retention_chats()` and `number_rang()` are new, no definers, and run by no request role. Both call definers now stand in `shared-writes.ts`, and the clean-up in the Phase 4 sweep, since it now names `documents` itself, where every kind of caller without the permission is tried against it.
+
+**Tests touched:** five calls of `record_inbound_call()` in `packages/db/tests/security/inbound-calls.test.ts` pass the number; the case "a call with their number and no lead" lost its SQL and is the real command alone; `age()` also moves back the chats on the customers' numbers. No assertion was changed.
+
+**Plans at volume**, in a transaction taken back: 40,000 customers, 40,000 chats (4,000 of them nobody's), papers and calls, 80,000 messages, 120,000 audit rows, 2,000 live joins, while another lane worked.
+
+| Statement, for a group of three | Reads by | Time |
+|---|---|---|
+| The chats of the customers and of their numbers | `whatsapp_threads_account_idx`; `contact_phones_contact_e164_unique`, then `whatsapp_threads_wa_idx` | 0.14 ms |
+| The messages of those chats | the chat and time index of the filled partition; sequential on partitions of 0 to 29 rows | 0.08 ms |
+| The hold of the papers; of the numbers | `documents_account_idx`; `contact_phones_contact_e164_unique` | 0.06; 0.04 ms |
+| The calls' ids | `provider_calls_opportunity_started_idx` or `provider_calls_contact_phone_idx` | 1.7 ms with its triggers |
+| The last digits | the files' ids | 0.05 ms |
+| Everyone else with a number that rang | `contact_phones_e164_idx` | 0.9 ms with its triggers |
+
+| The job | Now | With the functions as I found them |
+|---|---|---|
+| The look over 250 never joined; 250 groups of three | 0.30 to 0.35 s; 0.91 s | 0.28 to 0.31 s; 0.85 to 0.88 s |
+| Their batch: 250 leads; 750 leads, 500 joined | 3.8 s; 9.4 s | 4.2 s; 10.9 s |
+
+The second column ran after the first in the same transaction, so read it as "no slower", not "faster". A step of the largest kind takes about 10.3 s of the 20 left to the last one. The batch by itself is close to the lead's 10 s, with the old text as well.
+
+**Checks**
+| Check | Result |
+|---|---|
+| Domain, 18 files: retention, erasure, privacy, calls, dial, documents, chats, media, merges | 527 passed (527) |
+| `packages/db`, whole | 3984 passed, **1 failed** (3985): the Phase 4 sweep asked for the clean-up on its list. Added; that file, 71 passed (71) |
+| Web, 9 files: inbound calls, the clean-up, sweeps, chats, privacy | 176 passed (176) |
+| Whole typecheck; lint of `packages/db` and `packages/domain`; `format:check`; `db:generate` | clean; clean; clean; no changes |
+| Unit tests: contracts, db, domain | 382; 249; 4469 |
+| `check-doc-links.py` | 1 broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s |
+
+**For the lead: left, and not mine to decide**
+- **A chat that is nobody's keeps the number and the words when its customers go.** Now that a message there keeps them, they go only once it is 24 months silent; the chat itself then stays, since nothing ties it to them. Older; the owner's decision of 24-12-2026 reads as if it should go with the last of them.
+- **The media job itself still leaves the last digits** on the photos of customers who stay and of chats that are nobody's. The brief says not to touch that job.
+- **The audit row of an inbound call keeps the provider's id of the call** (`callSid` in its input) after the customer is gone, though the call's own row loses it. Older, for the erasure as well.
+
+#### For fix/fu-erase-own, from the last mends
+- **N1:** an erasure needs the same for a chat photo or a paper whose bytes went before it: take `lastFour` from every file it empties that is deleted and not `bytes_pending`.
+- **N3:** a call to the menu may now name the erased person's number and has no lead. The erasure's lists join the lead, so they pass it by: the foreign key clears its number, and its `provider_call_sid` stays. `anonymise_stale_leads()` shows the statement. The copy of a person's records does not list such a call either.
+- Nothing of the erasure's own functions is changed here.
+
+#### For fix/fu-erase-assistants, from the last mends
+It holds this slice's two migrations as they were, renamed. 0477 was edited in place, so its database must be made new after it takes this branch in. The list of chats that count (`app.retention_chats()`) is wider than the chats that are emptied (`v_threads`): the words it clears belong to the second.
+
 ## Review
 ### Review by data (seat 7)
 24-12-2026 (UTC), lane 932, by data and not by eye. **One high finding, which blocks the merge. Four medium and three low.** The code tested is `dac653551`; `1777aeab8` above it is this lane's start.
@@ -426,3 +500,51 @@ By `EXPLAIN (ANALYZE)` the window reads `opportunities_retention_idx`, the joins
 - The generated `docs/data/`, and every line of DATABASE and SECURITY against the code: I read only what they say of the clean-up.
 
 This slot's database now holds my volume rows, some set by SQL: it needs `fresh-db.sh` before any suite or journey.
+
+### Check of the fixes (seat 10, 24-12-2026)
+Slice reviewer, Opus 5.6 at high (lane 1046), without seat 7's context, on `2ea64ee0a`. **Ready: nothing critical or high is left, and R1 to R6 are mended as the lead decided them, R4 but for one path (N1). Three medium and two low findings are new; N1 and N5 are a line or two each and best made before the merge.**
+
+**How.** This slot's own Postgres (54332), migrated from empty and seeded through the lock. My own scripts, with my own rows and my own way of moving dates back: every date column of every row that names the customer, read from the schema and not from the builder's list. "The night" is `crm.lead.anonymise` as `system:workers`, batch by batch through the four companies, as the job calls it; the route itself did not run. "Tried" means run and seen, "read" means read only.
+
+#### R1 to R6
+| # | Mended? | What I ran and saw |
+|---|---|---|
+| R1 | **Yes** | Real commands on old customers, then the night: a paper uploaded today, one uploaded long ago and filed today, one filed long ago and taken off today. Never joined and joined, all stay. A paper uploaded today in company 2 keeps the customer in company 1's turn too. The same customers with nothing new go, and no name, number or GSTIN of theirs is left in any column |
+| R2 | **Yes for what it named** | The same way: consumer number and bill, a message received, a message of ours in an old chat, a missed call: all stay. An assistant's action by lead, by customer and by chat, and a call by its number: by setting one date. Two sources R2 did not name are open: N2 and N3 |
+| R3 | **Yes** | Upload and filing by the real commands while the clean-up held the customer: both waited, then were refused with `customer_paper_anonymised`; with the clean-up taken back, both went through. With the paper first, the group waits for another night |
+| R4 | **Yes for papers, not for every chat file** | The digits leave with the bytes at the sweep, for a customer's paper (company 2's too, by its own sweep only) and for a photo in a chat. Left: N1 |
+| R5 | **Yes, as the lead cut it** | The comment is true now. The drafts and the sent texts still hold the marks, which is `fix/fu-erase-assistants`' work |
+| R6 | **Yes** | Read: the tests write `scan_result.lastFour` and look for it, and papers are among the sources. The suites passed (below) |
+
+R7 stands in DATABASE as decided. R8 is in the W1 row of the exit-gate checklist.
+
+#### New findings
+| # | Severity | Where | What is wrong, and how to see it | Smallest mend |
+|---|---|---|---|---|
+| N1 | Medium | `0477_fu_joined_retention_rls.sql:679-682`; the same gap in `app.whatsapp_expire_media()` (0222) | **The last four digits stay on a chat photo whose bytes went before the clean-up.** A chat file keeps `lastFour` as a paper does (`check-file.ts:44`). The three-year media job removes the bytes without `app.erased_files_gone()`, and the clean-up's own statement asks for `purpose = 'customer_document'`. Tried: a photo in a message 40 months old, the real `messaging.media.expire`, then the night: the customer is blank, the file is "Erased file", and `lastFour` still holds both numbers. A second photo of the same chat, taken by the clean-up and swept, lost them. The migration clears only those gone before the release | In that statement, `(f.id = any (v_files) or (f.purpose = 'customer_document' and f.account_id = any (v_ids)))`, as the statement on the name above it has. An erasure needs the same, for `fix/fu-erase-own` |
+| N2 | Medium, older | `0477_fu_joined_retention_rls.sql:189-199` | **A message in a chat that is nobody's does not count, though it came from the customer's own number.** When two customers of a company have one number, the chat is tied to neither (0225). Their open duplicate card holds them both, but once dismissed more than 24 months ago nothing does. Tried with the real `messaging.inbound.record` today: both customers are blanked that night, while the chat keeps the number and today's words. A message to a sister company is near this: the intake makes a new customer there, and the old one goes. `provider_calls` has a condition by the number alone, chats have none | One more condition under `whatsapp_threads`: a chat with no customer whose `wa_id` is a number of their people (`e164` without its plus) and whose `last_inbound_at` is in the period. `whatsapp_threads_wa_idx` serves it (by `EXPLAIN`). Plus a case in the test |
+| N3 | Medium, older: a follow-up | `app.record_inbound_call()` (0196:136-140); `retention-contact.ts`, `provider_calls`; DATABASE:332 | **A call to the IVR does not count.** The command finds the customers of the number, and writes the call with neither lead nor number. Tried: an old customer rings the IVR today and is blanked tonight, joined or not, unless whoever answered logs the call. The list and DATABASE say that a call placed or missed counts, by the number too; no command writes such a row, so the test sets the number by SQL | Write `contact_phone_id` when one person has the number; the condition here then finds it. Until then, say in the list and in DATABASE that an IVR call counts once its result is logged |
+| N4 | Low | `documents.document.unfile`; `app.anonymise_stale_leads()` | A paper being taken off holds only its own row. When that has not ended as the clean-up reaches the customer, the clean-up reads the old date, waits at the delete, and the customer goes though the contact was today. Tried, with the command held open. In life it is a matter of milliseconds. Upload, filing, the consumer number and our message hold the customer or lead, and the group is passed by | Hold the customers' `documents` rows too, `skip locked`, as the chats are |
+| N5 | Low | `docs/05-database.md:754`, `:1006` | Untrue now: that only a privacy erasure clears a sizing's `inputs_json`, and that `bytes_pending` is a file "a privacy erasure deleted", set by `app.erase_privacy_subject()`. The clean-up does both | Name `app.anonymise_stale_leads()` in both lines |
+
+#### The search of every column again
+- **What is left.** A joined pair with a row in 34 tables and a mark in 72 text and JSON columns, checks and keys lifted, all taken back. After the clean-up, before the sweep, what remained was: the assistants' actions and what we wrote in chats (R5's slice); a file's store key and checks, which wait for the sweep; the person's request with its answer and the consent's text version, kept on purpose; codes and ids (notices, events, a card's signals, a sizing's result, an import row's error codes); and rows of mine that no command writes.
+- **A doubt of the builder's is answered:** `whatsapp_messages.media_summary` holds no name a person gave. A chat file is named by its own id (`platform.ts:540`).
+- **Who is wrongly cleaned.** On the same pair, each date column alone set to today: 40 hold the customers. Every one that does not is on the list's `ignores`, with a reason that holds, but for `import_rows`, which the list does not name: it finds its customer by `created_id`, a column the test's search does not look for. Nobody is lost by it, since a row that makes a customer or ties one to a company changes rows that count.
+- **The list against the schema.** 212 tables; 49 on the list. I followed every foreign key to a customer, person, number, site, lead or chat, at any depth: the 59 tables reached and not listed hang on an order, a project, a product or a file, or name no customer, `import_rows` aside. What the list cannot see is a contact written with no tie to them: N2 and N3.
+
+#### Checked and found sound
+- **Rights.** The new functions are run by no request role, have an empty `search_path` and are no definers of their own; the two definers of the job and the sweep's refuse as before. Company 1's worker may not sweep company 2's file.
+- **The guard's effect on lawful work.** A customer that waits for an order, or keeps one, is not marked anonymised (0475:1777-1792), so its next paper is accepted. Each of the three definers that file a chat paper writes one at a time, so a refusal stops no other customer's. The journeys' set-up files papers for new customers only.
+- **Jobs that write by themselves.** None touches a date that counts on a timer; the register of numbers not to be called is asked only as somebody dials.
+- **Time.** 12,250 customers, 4,000 live joins, a chat, a paper and three audit rows each, while another lane's journeys ran, taken back: the look over 250 groups of three 1.4 s and their batch (750 leads, 500 joined) 8.9 s; for 250 never joined 0.3 and 2.5 s. A step of 10 s is inside the 20 left to the last one, and between the two figures DATABASE gives.
+- **Migrations.** 0476 and 0477 apply from empty. `main`'s 0474 to 0476 redefine nothing of this slice. `fix/fu-erase-own` has moved to 0477 and 0478 with the same SQL as here, so this slice's two go after those.
+- **Suites**, through the lock: `joined-retention`, `retention-contact`, `lead-anonymise-complete`, `joined-erasure` 113 passed (113); in `packages/db` `retention-contact`, `lead-anonymise`, `grants`, `shared-writes` 572 passed (572).
+
+#### Not checked
+- The whole security suite, `apps/web`'s suites, the unit tests, typecheck, lint and the build: the builder's table has them, and I did not repeat it.
+- **The journeys, none run:** I cannot sign in here. I read the set-up and the test names of `privacy`, and the test names of `documents`, `duplicates` and `customers`; no screen changed in this slice.
+- The mends above: suggested, not tried. The worker's route and its hand-over through the queue; a real store, WhatsApp or telephone account; about 20,000 live joins, which R7 leaves as it is.
+- The erasure's own changes, but where the two meet.
+
+This slot's database holds this lane's rows: it needs `fresh-db.sh` before any suite or journey.

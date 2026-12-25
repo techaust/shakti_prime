@@ -61,7 +61,7 @@ const ENTRIES = {
   contact_phones: {
     counts: ['updated_at'],
     ignores: ['created_at', 'dnd_checked_at'],
-    why: 'A number added or changed.',
+    why: 'A number added or changed, or rung from when several people have it (`app.number_rang()`): the call then names none of them.',
   },
   contacts: {
     counts: ['updated_at'],
@@ -154,7 +154,7 @@ const ENTRIES = {
       'transcript_requested_at',
       'updated_at',
     ],
-    why: 'A call placed or missed, with or without a result, by the lead or by the person’s number. The recording and its text arrive later by themselves.',
+    why: 'A call placed, missed or to the menu, with or without a result, by the lead or by the person’s number, which the call names when one person has it. The recording and its text arrive later by themselves.',
   },
   sizings: {
     counts: ['created_at'],
@@ -174,12 +174,12 @@ const ENTRIES = {
   whatsapp_messages: {
     counts: ['created_at'],
     ignores: ['send_attempted_at', 'status_at'],
-    why: 'A message received or sent.',
+    why: 'A message received or sent, in a chat of theirs or in any chat on a number of theirs.',
   },
   whatsapp_threads: {
     counts: ['last_inbound_at', 'updated_at'],
     ignores: ['created_at', 'handed_off_at', 'opted_out_at', 'welcomed_at', 'window_open_until'],
-    why: 'The person’s last message; a change of the chat counts when a person made it (took it over, gave it back or said whose it is), not when the platform did.',
+    why: 'The person’s last message, in a chat of theirs or in any chat on a number of theirs, whoever’s it is (`app.retention_chats()`); a change of the chat counts when a person made it (took it over, gave it back or said whose it is), not when the platform did.',
   },
 
   // Kept whatever the date: `app.lead_kept_reason()` keeps a customer who has one.
@@ -237,6 +237,11 @@ const ENTRIES = {
     counts: [],
     ignores: ['created_at', 'undone_at', 'updated_at'],
     why: 'A join and its undoing change the customers’ own rows and their timeline.',
+  },
+  import_rows: {
+    counts: [],
+    ignores: ['created_at', 'updated_at'],
+    why: 'What a file said of the customer it made or tied to a company, whose own rows change with it and count.',
   },
   identity_documents: {
     counts: [],

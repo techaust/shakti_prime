@@ -1,4 +1,4 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, type InboundCallRecordDto, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -16,10 +16,14 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
+import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
-import { fileDocument } from '../../src/commands/documents/documents';
+import { recordInboundCall } from '../../src/commands/calls/inbound-calls';
+import { fileDocument, unfileDocument } from '../../src/commands/documents/documents';
 import { beginUpload } from '../../src/commands/files/begin-upload';
 import { anonymiseStaleLeads } from '../../src/commands/crm/anonymise-stale-leads';
+import { expireWhatsAppMedia } from '../../src/commands/messaging/media-retention';
+import { recordInboundWhatsApp } from '../../src/commands/messaging/platform';
 import { answerPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countStaleLeads } from '../../src/queries/crm/stale-leads';
@@ -969,6 +973,53 @@ describe('what goes with them, as in an erasure', () => {
     ]);
   });
 
+  it('the last digits of a photo in a chat, whose bytes the media job removed before', async () => {
+    const [mine, others] = [await customer(), await customer()];
+    const [old, theirs] = [await chatOf(mine), await chatOf(others)];
+    // A second photo in the same chat, still in its three years.
+    const recent = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
+                                    status, created_by)
+          values (${recent}, 1, 'whatsapp_media', 'memory', ${`1/whatsapp_media/${recent}.jpg`},
+                  ${`${recent}.jpg`}, 'image/jpeg', 10, ${'c'.repeat(64)}, 'ready', ${exec.id})`;
+        await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind,
+                                                provider_message_id, file_id)
+          values (${newId()}, 1, ${old.thread}, 'inbound', 'media', ${`wamid.recent.${recent}`}, ${recent})`;
+      }),
+    );
+    const photos = [old.photo, recent, theirs.photo];
+    for (const photo of photos) await checks(photo, { ...CHECKED, lastFour: LAST_FOUR });
+    // The first photo of each chat is 40 months old, and the media job takes it.
+    const messages = await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        return tx<{ id: string }[]>`
+          update whatsapp_messages set created_at = now() - interval '40 months'
+           where file_id = any (${[old.photo, theirs.photo]}::uuid[]) returning id::text as id`;
+      }),
+    );
+    const expired = await run<{ removed: unknown[] }>(workers, expireWhatsAppMedia, {
+      entityId: 1,
+      messageIds: messages.map((x) => x.id),
+    });
+    expect(expired.removed).toHaveLength(2);
+    await age(mine.account);
+    expect(await clean(mine.lead)).toEqual([mine.lead]);
+    // Gone from the one whose bytes are gone; the other's leave with its bytes, at the sweep; and
+    // the photo of a customer who stays is not touched.
+    const kept = { ...CHECKED, lastFour: LAST_FOUR };
+    expect(await checksOf(...photos)).toEqual([CHECKED, kept, kept]);
+    expect(await fileRows(...photos)).toEqual([
+      { ...GONE_FILE, pending: false },
+      GONE_FILE,
+      { name: `${others.name}.jpg`, deleted: true, pending: false },
+    ]);
+    await swept(recent);
+    expect(await checksOf(...photos)).toEqual([CHECKED, CHECKED, kept]);
+  });
+
   it('the same papers and files an erasure of the person takes, no more and no less', async () => {
     const left = async (c: Customer, files: string[]) => [
       await fileRows(...files),
@@ -1112,6 +1163,136 @@ describe('a join, an undo or a write that is running at the same time', () => {
     },
   );
 
+  /** A command that did its work and is not over until it is released, or taken back. */
+  async function running(
+    who: Principal,
+    command: AnyCommand,
+    input: unknown,
+  ): Promise<{ end: (how: 'commit' | 'rollback') => Promise<void> }> {
+    const undone = new Error('taken back');
+    let held: () => void = () => undefined;
+    let open: (how: 'commit' | 'rollback') => void = () => undefined;
+    const ready = new Promise<void>((done) => {
+      held = done;
+    });
+    const gate = new Promise<'commit' | 'rollback'>((done) => {
+      open = done;
+    });
+    const session = asPrincipal(who, async (context) => {
+      await runCommand(command, { context, audit, outbox }, input);
+      held();
+      if ((await gate) === 'rollback') throw undone;
+    }).catch((e: unknown) => {
+      if (e !== undone) throw e;
+    });
+    await Promise.race([ready, session]);
+    return {
+      end: async (how) => {
+        open(how);
+        await session;
+      },
+    };
+  }
+
+  /** What each does today for the joined customer, and the source the clean-up then finds. */
+  const RUNNING: Record<
+    string,
+    {
+      source: string;
+      ready?: (c: Customer) => Promise<unknown>;
+      start: (c: Customer, made: unknown) => ReturnType<typeof running>;
+    }
+  > = {
+    'a paper being taken off': {
+      source: 'documents',
+      ready: (c) => paper(c.account, 'Bill.jpg', true),
+      // The join moved the paper to the customer who stays, so it is found by its file.
+      start: async (_c, file) => {
+        const [document] = await asMigrator(
+          (m) => m<{ id: string }[]>`select id from documents where file_id = ${String(file)}`,
+        );
+        return running(exec, unfileDocument, {
+          entityId: 1,
+          documentId: document?.id,
+          reason: 'Another customer’s paper',
+        });
+      },
+    },
+    'a call to the menu being recorded': {
+      source: 'provider_calls',
+      start: (c) =>
+        running(workers, recordInboundCall, {
+          entityId: 1,
+          series: 'ivr',
+          callSid: `retention${newId().replaceAll('-', '')}`,
+          from: c.phone,
+        }),
+    },
+    'a call to the menu being recorded, on a number somebody else has too': {
+      source: 'contact_phones',
+      ready: (c) => customer({ phone: c.phone }),
+      start: (c) =>
+        running(workers, recordInboundCall, {
+          entityId: 1,
+          series: 'ivr',
+          callSid: `retention${newId().replaceAll('-', '')}`,
+          from: c.phone,
+        }),
+    },
+    'a message being recorded, in a chat of their number that is nobody’s': {
+      source: 'whatsapp_threads',
+      ready: async (c) => {
+        const { thread } = await chatOf(c);
+        await asMigrator(
+          (m) => m`update whatsapp_threads set account_id = null, contact_phone_id = null,
+                                               opportunity_id = null where id = ${thread}`,
+        );
+        await customer({ phone: c.phone });
+      },
+      start: async (c) => {
+        const { phoneNumberId } = await whatsappChannel(1);
+        return running(workers, recordInboundWhatsApp, {
+          phoneNumberId,
+          waId: c.phone.slice(1),
+          providerMessageId: `wamid.running.${newId()}`,
+          kind: 'text',
+          body: 'Is the pump in stock?',
+          buttonPayload: null,
+          sentAt: new Date().toISOString(),
+          handledBy: 'assistant',
+        });
+      },
+    },
+  };
+
+  it.each(Object.entries(RUNNING))(
+    '%s: nobody goes that night; had it ended they are kept by it, taken back they go',
+    async (_what, { source, ready, start }) => {
+      for (const how of ['commit', 'rollback'] as const) {
+        const [kept, joined, beside] = [await customer(), await customer(), await customer()];
+        const made = await ready?.(joined);
+        await join(kept.account, joined.account);
+        await age(kept.account, joined.account, beside.account);
+        const session = await start(joined, made);
+        try {
+          // The customer beside them, with nothing running, goes the same night.
+          expect(await clean(kept.lead, joined.lead, beside.lead)).toEqual([beside.lead]);
+        } finally {
+          await session.end(how);
+        }
+        const [found] = await asMigrator(
+          (m) => m<{ source: string | null }[]>`
+            select app.retention_contact(${[kept.account, joined.account]}::uuid[], '{}',
+                                         now() - make_interval(months => ${MONTHS})) as source`,
+        );
+        expect(found?.source ?? null).toBe(how === 'commit' ? source : null);
+        expect(await clean(kept.lead)).toEqual(
+          how === 'commit' ? [] : byId(kept.lead, joined.lead),
+        );
+      }
+    },
+  );
+
   /** What a command on a paper answers: the reason it was refused for, or that it went through. */
   const answerTo = (command: Promise<unknown>): Promise<string> =>
     command.then(
@@ -1201,6 +1382,50 @@ describe('a join, an undo or a write that is running at the same time', () => {
       }
     },
   );
+
+  it('a call to the menu while the clean-up holds them waits; it names nobody after it, and taken back, them', async () => {
+    for (const end of ['commit', 'rollback'] as const) {
+      const [kept, joined] = [await customer(), await customer()];
+      await join(kept.account, joined.account);
+      await age(kept.account, joined.account);
+      const undone = new Error('taken back');
+      let call: Promise<InboundCallRecordDto> | undefined;
+      const night = asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select set_config('app.user_id', ${workers.id}, true),
+                          set_config('app.entity_ids', '{1}', true),
+                          set_config('app.permissions', 'crm.retention.run:entity', true)`;
+          const [row] = await tx<{ result: CleanUp }[]>`
+            select app.anonymise_stale_leads(1::smallint, ${MONTHS}, array[${kept.lead}]::uuid[],
+                                             array[]::uuid[]) as result`;
+          expect(row?.result).toMatchObject({ failed: 0, leads: [{}, {}] });
+          call = run<InboundCallRecordDto>(workers, recordInboundCall, {
+            entityId: 1,
+            series: 'ivr',
+            callSid: `retention${newId().replaceAll('-', '')}`,
+            from: joined.phone,
+          });
+          expect(
+            await Promise.race([
+              call.then(() => 'answered'),
+              new Promise<string>((done) => setTimeout(done, 700, 'waits')),
+            ]),
+          ).toBe('waits');
+          if (end === 'rollback') throw undone;
+        }),
+      );
+      if (end === 'commit') await night;
+      else await expect(night).rejects.toBe(undone);
+      const recorded = await call;
+      expect(recorded?.outcome).toBe('recorded');
+      const [row] = await asMigrator(
+        (m) => m<{ person: string | null }[]>`
+          select (select p.contact_id::text from contact_phones p where p.id = pc.contact_phone_id) as person
+            from provider_calls pc where pc.id = ${recorded?.providerCallId ?? ''}`,
+      );
+      expect(row?.person).toBe(end === 'commit' ? null : joined.person);
+    }
+  });
 
   it('and once they are gone no paper is uploaded or filed for either of them', async () => {
     const [kept, joined] = [await customer(), await customer()];

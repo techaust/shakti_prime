@@ -49,7 +49,7 @@ const tablesWithCustomerAndDate = (sql: Sql) =>
                           and to_table.relname::text in (select o.name from own o))
             or exists (select 1 from pg_attribute a
                         where a.attrelid = d.oid and a.attnum > 0 and not a.attisdropped
-                          and (a.attname ~ '(^|_)(account|customer|contact|opportunity|lead|thread|subject|aggregate)_id$'
+                          and (a.attname ~ '(^|_)(account|customer|contact|opportunity|lead|thread|subject|aggregate|created)_id$'
                                or (a.attname = 'input_json' and a.atttypid = 'jsonb'::regtype)))
             or exists (select 1 from pg_index i
                         where i.indrelid = d.oid
