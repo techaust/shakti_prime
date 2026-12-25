@@ -13880,6 +13880,18 @@
     "saveDraft": "Save for later",
     "savedDraft": "Claim saved. You can finish it later.",
     "sent": "Claim sent for approval.",
+    "changed": {
+      "spends": "The spends of this claim",
+      "spend": "{category}, {amount} on {day}: {what}. {job}, {receipt}.",
+      "receipt": "with a receipt",
+      "otherReceipt": "with another receipt",
+      "noReceipt": "no receipt yet",
+      "same": "{count, plural, one {# spend is the same} other {# spends are the same}}",
+      "total": "{total} in all",
+      "detail": "This page's claim then takes the place of the other. To go on with the claim as it is now, use that one: what you changed here goes.",
+      "apply": "Use what is there now",
+      "applied": "This page now shows the claim as it is."
+    },
     "problems": {
       "amount": "Type the amount in rupees, like 640 or 640.50.",
       "description": "Say what you bought or paid for.",
@@ -15775,6 +15787,7 @@
       "awaySite": "{when}, {metres, number} metres from the site",
       "near": "{when}, {place}",
       "nearSite": "{when}, at the site",
+      "atJob": "{when}, at a job",
       "askIn": "Asks to count {time} as the time they came in",
       "askOut": "Asks to count {time} as the time they left",
       "askBoth": "Asks to count {in} to {out}",
@@ -15784,10 +15797,12 @@
     },
     "cause": {
       "no_place": "The phone sent no place.",
+      "no_job_site": "No place is set for this job.",
       "nothing_to_measure": "There is no office or site to measure from.",
       "outside": "That is farther than counts by itself.",
       "imprecise": "The phone was not sure where it was.",
-      "clock_ahead": "The phone's clock ran ahead."
+      "clock_ahead": "The phone's clock ran ahead.",
+      "time_or_site": "Its time does not fit the visit, or the phone did not know the job's site."
     },
     "accept": {
       "open": "Accept",
@@ -15822,6 +15837,7 @@
       "failed": "This did not load",
       "where": "Where the phone was",
       "noPlace": "The phone sent no place, so there is no distance to show. The photo and the person can tell you more.",
+      "noJobSite": "No place is set for this job, so there is no distance to show.",
       "nothingToMeasure": "There is no office or site to measure from.",
       "place": "{place}, counts within {allowed, number} metres",
       "placeUnnamed": "The place, counts within {allowed, number} metres",

@@ -42,6 +42,7 @@ import { notifyEvent } from '../../src/commands/notifications/notify';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listCheckInsToReview, readMyAttendanceMonth } from '../../src/queries/hr/attendance';
+import { readAttendanceDecision } from '../../src/queries/hr/attendance-to-decide';
 import { SYNC_REGISTRY } from '../../src/sync/collections';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
@@ -160,6 +161,14 @@ async function projectAt(
   );
   return { project, site };
 }
+
+/** Why a check-in waits, as HR reads it. */
+const causeOf = async (id: string) => {
+  const row = await asPrincipal(hr, (ctx) =>
+    readAttendanceDecision(ctx, { entityId: E, kind: 'check_in', id }),
+  );
+  return row.kind === 'check_in' ? row.cause : undefined;
+};
 
 const checkInput = (
   selfieFileId: string,
@@ -779,6 +788,31 @@ describe('a check-in at a job whose site is not entered', () => {
     expect(await storedPlace(out.id)).toMatchObject({ customer_site_id: site });
   });
 
+  it('tells its decider so, and of a time that does not fit, never that the phone was unsure', async () => {
+    const { project, site } = await projectAt(OFFICE, engineer.id);
+    const visit = { siteId: site };
+    const sent: string[] = [];
+    // The site the phone did not know; out dated before the check-in; out more than a day after it.
+    for (const [type, hours, extra] of [
+      ['site_in', 60, {}],
+      ['site_out', 61, visit],
+      ['site_in', 50, visit],
+      ['site_out', 20, visit],
+    ] as const) {
+      const { id, needsReview } = await run<AttendanceEventDto>(
+        engineer,
+        checkIn,
+        await siteInput(engineer, type, project, { ...extra, at: hoursAgo(hours) }),
+      );
+      if (needsReview) sent.push(id);
+    }
+    expect(await Promise.all(sent.map(causeOf))).toEqual([
+      'time_or_site',
+      'time_or_site',
+      'time_or_site',
+    ]);
+  });
+
   it('is refused when it names a site the job does not have', async () => {
     const { project, site } = await noSite();
     for (const siteId of [site, newId()]) {
@@ -854,6 +888,8 @@ describe('a check-in at a job whose site is not entered', () => {
       accuracyM: 12,
     });
     expect(rows.find((r) => r.id === far)).toMatchObject({ noJobSite: false, distanceM: 1112 });
+    expect(await causeOf(siteless)).toBe('no_job_site');
+    expect(await causeOf(far)).toBe('outside');
 
     const today = istCalendarDate(new Date());
     const mine = await asPrincipal(walker, (ctx) =>
@@ -1705,9 +1741,22 @@ describe('a claim made again under its id', () => {
       DIFFER,
     );
     // And so does a change that began from the other wording, and one that only words it anew.
-    expect(
-      await failure(office, updateExpenseClaim, { ...input, lines: [], seen: { lines: other } }),
-    ).toMatchObject({ code: 'conflict', reason: 'changed_since_read' });
+    const error: unknown = await run(office, updateExpenseClaim, {
+      ...input,
+      lines: [],
+      seen: { lines: other },
+    }).then(
+      () => undefined,
+      (e: unknown) => e,
+    );
+    const details = (error as { details: { reason: string; asRead: unknown } }).details;
+    expect(details.reason).toBe('changed_since_read');
+    // It says what stands, so that the next press can be right.
+    expect(AsReadChange.parse(details.asRead)).toMatchObject({
+      changed: ['lines'],
+      by: { kind: 'self' },
+      now: { lines: [{ id: pipe.id, description: '100.50' }] },
+    });
     await run(office, updateExpenseClaim, { ...input, lines: other, seen: { lines: [pipe] } });
     expect(await linesOf(input.id)).toMatchObject([{ description: '100.5' }]);
   });

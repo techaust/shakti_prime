@@ -1,4 +1,5 @@
 import {
+  AsReadChange,
   CreateExpenseClaimInput,
   DomainError,
   ExpenseClaimDto,
@@ -209,7 +210,7 @@ const sameSpends = (a: Spends, b: Spends): boolean =>
 
 /**
  * Holds a press to the spends its person saw (`assertAsRead()`), which reads a description of
- * digits as a number, so one worded anew is refused here.
+ * digits as a number, so one worded anew is refused here, told in the same way.
  */
 async function assertSpendsAsSeen(
   ctx: CommandContext,
@@ -218,15 +219,23 @@ async function assertSpendsAsSeen(
   seen: Spends,
 ): Promise<void> {
   const now = { lines: toClaimDto(claim, lines).lines };
+  const by = lastChangeOf([claim, ...lines]);
   await assertAsRead(ctx, {
     seen: { lines: [...seen.lines] },
     now,
     dto: ExpenseClaimFacts,
-    by: lastChangeOf([claim, ...lines]),
+    by,
   });
   if (sameSpends(now, seen)) return;
   throw new DomainError('conflict', `claim ${claim.id} is worded otherwise since`, {
     reason: 'changed_since_read',
+    // A draft is changed by its own person alone.
+    asRead: AsReadChange.parse({
+      changed: ['lines'],
+      by: by.id === ctx.principal.id ? { kind: 'self' } : null,
+      at: new Date(by.at ?? claim.updatedAt).toISOString(),
+      now: ExpenseClaimFacts.parse(now),
+    }),
   });
 }
 

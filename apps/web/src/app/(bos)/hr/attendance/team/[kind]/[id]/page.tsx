@@ -135,7 +135,13 @@ async function CheckIn({
       <Section title={t('where')}>
         {distanceM === null || allowedM === null ? (
           <p className="text-text-muted">
-            {t(row.cause === 'no_place' ? 'noPlace' : 'nothingToMeasure')}
+            {t(
+              row.cause === 'no_place'
+                ? 'noPlace'
+                : row.cause === 'no_job_site'
+                  ? 'noJobSite'
+                  : 'nothingToMeasure',
+            )}
           </p>
         ) : (
           <WherePhoneWas

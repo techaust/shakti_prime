@@ -80,7 +80,11 @@ export const ExpenseClaimFacts = z.object({
     .transform((lines) => [...lines].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))),
 });
 
-/** The spends of a claim as its person saw them: every fact of each, or it is another claim. */
+/**
+ * The spends of a claim as its person saw them: every fact of each, or it is another claim. A phone
+ * sends the facts its version knows, and an older one lost its changes if another were asked of it:
+ * a fact added to `SpendFacts` is optional here.
+ */
 const SeenClaim = z
   .object({ lines: z.array(SpendFacts.strict()).max(EXPENSE_CLAIM_MAX_LINES) })
   .strict();
@@ -88,8 +92,8 @@ const SeenClaim = z
 /**
  * `finance.expense.claim.update`: the draft's lines as the person now has them; a line left out
  * is removed. Only a draft changes. `seen` is the claim as they began their change from it: one the
- * office has with other spends since is not written over. An app that does not send it yet writes
- * over whatever is there.
+ * office has with other spends since is not written over. The website and the field app send it; a
+ * field app older than that writes over whatever is there.
  */
 export const UpdateExpenseClaimInput = z
   .object({
