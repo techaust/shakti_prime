@@ -455,24 +455,6 @@ const withoutValues = (data: ChallanForPrint): ChallanForPrint => ({
   ...data,
   lines: data.lines.map((l) => ({ ...l, value: null })),
 });
-/** Two kits that go in part: the first's parts had prices, one of the second's had none. */
-function kitsInPart(): ChallanForPrint {
-  const [kit] = challan({}, 1).lines;
-  if (kit === undefined) throw new Error('no kit');
-  const pump = kit.components.slice(0, 1);
-  return challan({
-    lines: [
-      { ...kit, qty: '0', value: '112000.00', components: pump },
-      {
-        ...kit,
-        qty: '0',
-        value: null,
-        partOfValue: '130200.00',
-        components: pump.map((part) => ({ ...part, value: null, serials: ['VK5-26-01184'] })),
-      },
-    ],
-  });
-}
 
 function purchaseOrder(
   over: Partial<PurchaseOrderWithRatesDto> = {},
@@ -812,7 +794,6 @@ export function papers(images: PaperImages): Record<string, () => Promise<PrintD
     'challan-transfer': delivery(withoutValues(challan(TRANSFER))),
     'challan-many': delivery(challan({}, 40)),
     'challan-cancelled': delivery(challan(CANCELLED)),
-    'challan-kits-in-part': delivery(kitsInPart()),
     'challan-longest': delivery(
       challan({
         customerName: long(120, 'Ramesh Kumar Meena and Sons, '),

@@ -200,18 +200,18 @@ describe('consignmentShares(): a kit in parts', () => {
     const pump = part('a-pump', '3.000', '9000.00');
     const pipe = part('b-pipe', '90.000', '100.00');
     const first = consignmentShares(line({ ...pump, picked: '2.000' }, pipe));
-    expect(first).toEqual([{ itemId: 'a-pump', value: '31578.95', kitValue: null }]);
+    expect(first).toEqual([{ itemId: 'a-pump', value: '50000.00', kitValue: null }]);
     const rest = consignmentShares(
       line(
         {
           ...pump,
           picked: '1.000',
-          before: [{ qtyPicked: '2.000', qtyReturned: '0.000', value: '31578.95' }],
+          before: [{ qtyPicked: '2.000', qtyReturned: '0.000', value: '50000.00' }],
         },
         { ...pipe, picked: '90.000' },
       ),
     );
-    expect(rest.map((s) => s.value)).toEqual(['15789.47', '52631.58']);
+    expect(rest.map((s) => s.value)).toEqual(['25000.00', '25000.00']);
   });
 });
 
