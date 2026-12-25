@@ -29,3 +29,6 @@ export const UNAVAILABILITY_KINDS = [
   'training',
   'other',
 ] as const satisfies readonly UnavailabilityKind[];
+
+/** The longest reason for putting a person back on the staff list (`hr.employee.reinstate`). */
+export const REINSTATE_REASON_MAX = 300;

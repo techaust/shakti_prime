@@ -17,15 +17,10 @@ import {
 } from '../procurement/order-queries';
 import { countInState } from './counts';
 import { dispatchSection, lapsingDispatchWhere } from './dispatch';
-import {
-  balanceShown,
-  belowReorder,
-  heldItem,
-  noMovementCutoff,
-  noMovementSince,
-  receivedToday,
-} from './reports';
+import { receivedToday } from './reports';
+import { listedInStock } from './stock-lists';
 import { claimInState } from './warranty';
+import { blindCompanies } from './work-scope';
 
 /**
  * The Inventory home (H4, docs/03-roadmap-appendix/phase3.md §8.2, PRD RPT-01, brief points 1 to
@@ -39,7 +34,12 @@ import { claimInState } from './warranty';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** Each figure's count, for one company, as a scalar select. */
-function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQL {
+function figureSql(
+  blind: readonly number[],
+  figure: InventoryHomeFigure,
+  entityId: number,
+  now: Date,
+): SQL {
   const count = (from: SQL, where: SQL) => sql`(select count(*)::int from ${from} where ${where})`;
   switch (figure) {
     case 'toPick':
@@ -83,19 +83,13 @@ function figureSql(figure: InventoryHomeFigure, entityId: number, now: Date): SQ
         sql`warranty_claims c`,
         sql`c.entity_id = ${entityId} and ${claimInState(CLAIM_FIGURE_STATES[figure])}`,
       );
+    // The lists of Stock: what runs low, and the items of All items it is narrowed to.
     case 'belowReorder':
-      return count(sql`reorder_rules rr`, sql`rr.entity_id = ${entityId} and ${belowReorder}`);
+      return listedInStock(blind, 'running_low', entityId, now);
     case 'noMovement':
-      return count(
-        sql`items i`,
-        sql`${heldItem(entityId)} and ${noMovementSince(entityId, noMovementCutoff(now))}`,
-      );
+      return listedInStock(blind, 'no_movement', entityId, now);
     case 'inQuarantine':
-      // Report 1's rows at the quarantine bins: an item at a hub.
-      return sql`(select count(*)::int from (
-        select 1 from stock_balances b join bins bn on bn.id = b.bin_id
-         where b.entity_id = ${entityId} and ${balanceShown({ binKind: 'quarantine' })}
-         group by b.item_id, b.warehouse_id) q)`;
+      return listedInStock(blind, 'in_quarantine', entityId, now);
   }
 }
 
@@ -109,8 +103,9 @@ export async function readInventoryHome(
   assertEntityInScope(ctx.entityIds, input.entityId);
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   const figures = [...new Set(input.figures)];
+  const blind = figures.includes('belowReorder') ? await blindCompanies(ctx) : [];
   const columns = sql.join(
-    figures.map((f) => sql`${figureSql(f, input.entityId, now)} as ${sql.identifier(f)}`),
+    figures.map((f) => sql`${figureSql(blind, f, input.entityId, now)} as ${sql.identifier(f)}`),
     sql`, `,
   );
   const [row] = (await ctx.tx.execute(sql`

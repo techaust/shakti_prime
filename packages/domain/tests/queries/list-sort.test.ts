@@ -250,7 +250,10 @@ describe('listPrices sort', () => {
   // read over the whole catalogue and checked among this run's items.
   const item = { x: newId(), y: newId(), z: newId(), bare: newId() };
 
+  let accounts: Principal;
+
   beforeAll(async () => {
+    accounts = await createTestPrincipal('accounts', [1]);
     await asMigrator((m) =>
       m.begin(async (tx) => {
         const rows = [
@@ -285,7 +288,7 @@ describe('listPrices sort', () => {
   const read =
     (column: 'item' | 'code' | 'category' | 'price' | 'updated', direction: Direction) =>
     (cursor: string | undefined) =>
-      asPrincipal(principalFor('accounts', [1]), (ctx) =>
+      asPrincipal(accounts, (ctx) =>
         listPrices(ctx, { priceListId: list, limit: 2, cursor, sort: { column, direction } }),
       );
   const ids = (rows: { itemId: string }[]) => rows.slice(0, 3).map((r) => r.itemId);
@@ -296,7 +299,7 @@ describe('listPrices sort', () => {
       const rows: { itemId: string }[] = [];
       let cursor: string | undefined;
       for (let pages = 0; pages < 100; pages++) {
-        const page = await asPrincipal(principalFor('accounts', [1]), (ctx) =>
+        const page = await asPrincipal(accounts, (ctx) =>
           listPrices(ctx, {
             priceListId: list,
             limit: 200,

@@ -15,7 +15,7 @@ import { actionTypeOf, applyEdits, wasEdited } from '../../ai/action-types';
 import { loadAgentConfig, lockAgentSettings } from '../../ai/config';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { decidable } from '../../queries/agents/inbox-rights';
+import { decidable, handedToCaller } from '../../queries/agents/inbox-rights';
 import { transition } from '../../state-machines/define-machine';
 import { agentActionMachine } from '../../state-machines/machines/agent-action';
 import { inboxItemMachine } from '../../state-machines/machines/inbox-item';
@@ -314,8 +314,8 @@ export const dismissInboxItem = defineCommand({
 
 /**
  * `agents.inbox.complete`: routed work (an enquiry passed on because the person looks after the
- * customer, docs/03-roadmap-appendix/phase1.md §8.1) leaves the inbox once its person, or whoever acts on their
- * inbox, has dealt with it. A suggestion is decided with the commands above instead.
+ * customer, docs/03-roadmap-appendix/phase1.md §8.1) leaves the inbox once its person has dealt with it, or whoever
+ * may give its lead to somebody; nobody else finds it. A suggestion is decided with the commands above instead.
  */
 export const completeInboxItem = defineCommand({
   name: 'agents.inbox.complete',
@@ -344,6 +344,15 @@ export const completeInboxItem = defineCommand({
       now: ctx.now,
       params: {},
     });
+    // The row's own policy says it too: nobody else finds the item.
+    const [theirs] = await ctx.tx
+      .select({ id: i.id })
+      .from(i)
+      .where(and(eq(i.id, item.id), handedToCaller(ctx)))
+      .limit(1);
+    if (theirs === undefined) {
+      throw new DomainError('forbidden', `inbox item ${item.id} was handed to somebody else`);
+    }
     await ctx.tx
       .update(i)
       .set({

@@ -1,5 +1,6 @@
 import type {
   EmployeeDto,
+  HolidayDto,
   LeaveMovementDto,
   LeaveMovementKind,
   LeaveRequestDto,
@@ -8,11 +9,13 @@ import type {
   ShiftDto,
 } from '@shakti/contracts';
 import type { schema } from '@shakti/db';
+import { isOnStaff } from './on-staff';
 
 // HR1: the rows of the HR tables as the commands and queries answer them.
 
 export type EmployeeRow = typeof schema.employees.$inferSelect;
 export type ShiftRow = typeof schema.shifts.$inferSelect;
+export type HolidayRow = typeof schema.holidays.$inferSelect;
 export type LeaveTypeRow = typeof schema.leaveTypes.$inferSelect;
 export type LeaveRequestRow = typeof schema.leaveRequests.$inferSelect;
 export type LeaveMovementRow = typeof schema.leaveBalances.$inferSelect;
@@ -22,7 +25,8 @@ export function clockTime(value: string): string {
   return value.slice(0, 5);
 }
 
-export function toEmployeeDto(row: EmployeeRow): EmployeeDto {
+/** `active` is whether they are on the staff list now, a last day still to come or not. */
+export function toEmployeeDto(row: EmployeeRow, now?: Date): EmployeeDto {
   return {
     id: row.id,
     entityId: row.entityId,
@@ -33,12 +37,13 @@ export function toEmployeeDto(row: EmployeeRow): EmployeeDto {
     shiftId: row.shiftId,
     office: row.office,
     joinedOn: row.joinedOn,
-    active: row.active,
+    active: isOnStaff(row.leftOn, now),
     leftOn: row.leftOn,
   };
 }
 
-export function toShiftDto(row: ShiftRow): ShiftDto {
+/** A shift as a person's page shows it, without what only the form that changes it needs. */
+export function toShownShift(row: ShiftRow): Omit<ShiftDto, 'updatedAt'> {
   return {
     id: row.id,
     entityId: row.entityId,
@@ -52,6 +57,20 @@ export function toShiftDto(row: ShiftRow): ShiftDto {
   };
 }
 
+export function toShiftDto(row: ShiftRow): ShiftDto {
+  return { ...toShownShift(row), updatedAt: row.updatedAt.toISOString() };
+}
+
+export function toHolidayDto(row: HolidayRow): HolidayDto {
+  return {
+    id: row.id,
+    entityId: row.entityId,
+    date: row.onDate,
+    name: row.name,
+    updatedAt: row.updatedAt.toISOString(),
+  };
+}
+
 export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {
   return {
     id: row.id,
@@ -61,6 +80,7 @@ export function toLeaveTypeDto(row: LeaveTypeRow): LeaveTypeDto {
     carriesForward: row.carriesForward,
     paid: row.isPaid,
     archived: row.archivedAt !== null,
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 

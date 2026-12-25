@@ -121,8 +121,8 @@ export interface AttendanceSpan {
 
 export interface LoadOptions {
   /**
-   * A request as if approved, in place of the day's approved ones (the regularisation request
-   * checks the day it would make).
+   * A request as if approved just now, on top of the day's approved ones (the regularisation
+   * request checks the day it would make, and its decider sees it).
    */
   proposed?: AttendanceRegularisation;
 }
@@ -171,6 +171,7 @@ export async function loadAttendanceDays(
       lat: ev.lat,
       attendanceSiteId: ev.attendanceSiteId,
       projectId: ev.projectId,
+      customerSiteId: ev.customerSiteId,
       distanceM: ev.distanceM,
       review: rv.decision,
     })
@@ -193,6 +194,7 @@ export async function loadAttendanceDays(
       needsReview: r.needsReview,
       withinGeofence: r.withinGeofence,
       noPlace: r.lat === null,
+      noJobSite: r.projectId !== null && r.customerSiteId === null,
       review: (r.review ?? null) as CheckInReviewDecision | null,
       attendanceSiteId: r.attendanceSiteId,
       projectId: r.projectId,
@@ -231,7 +233,8 @@ export async function loadAttendanceDays(
   }
   if (options.proposed !== undefined) {
     const p = options.proposed;
-    regularisationsOf.set(`${p.employeeId}/${p.onDate}`, [p]);
+    const key = `${p.employeeId}/${p.onDate}`;
+    regularisationsOf.set(key, [...(regularisationsOf.get(key) ?? []), p]);
   }
 
   // app.attendance_leave_days() answers at most LEAVE_DAYS_BLOCK people a call (and nothing for

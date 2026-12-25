@@ -1,6 +1,12 @@
-import { AssignOpportunityInput, DomainError, OpportunityDto } from '@shakti/contracts';
+import {
+  AssignOpportunityInput,
+  DomainError,
+  LeadOwnerAsRead,
+  OpportunityDto,
+} from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { holdPersonsTeam } from '../../crm/hold-team';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
@@ -8,7 +14,9 @@ import { recordReversal } from '../agents/demotion';
 import { moveCallTasks } from './call-tasks';
 import {
   auditOpportunity,
+  closeRoutedWork,
   fire,
+  lastLeadChange,
   recordLeadActivity,
   lockOpportunity,
   opportunityRecord,
@@ -37,6 +45,11 @@ const HOUR_MS = 3_600_000;
  *
  * The lead's open callbacks and nurture calls move to the new owner (`moveCallTasks`), so the time
  * the customer asked for travels with the lead and the old owner keeps no call on it.
+ *
+ * What was handed to a person about the lead in the Agent Inbox is dealt with by this, and leaves it.
+ *
+ * A lead that somebody else gave away since the page was read (`seen`) is refused, so nobody takes
+ * it from a person they did not know had it.
  */
 export const assignOpportunity = defineCommand({
   name: 'crm.opportunity.assign',
@@ -45,11 +58,19 @@ export const assignOpportunity = defineCommand({
   alsoRequires: [{ permission: 'crm.lead.write', minScope: 'own' }],
   input: AssignOpportunityInput,
   output: OpportunityDto,
-  auditFields: ['lockedUntil'],
+  auditFields: ['lockedUntil', 'state'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     await holdPersonsTeam(ctx, input.entityId, input.ownerId);
     const row = await lockOpportunity(ctx, input);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ownerId: row.ownerId },
+        dto: LeadOwnerAsRead,
+        by: await lastLeadChange(ctx, row, 'assigned'),
+      });
+    }
     fire(ctx, await opportunityRecord(ctx, row), 'assign');
 
     const uer = schema.userEntityRoles;
@@ -95,6 +116,7 @@ export const assignOpportunity = defineCommand({
       teamId: assignee.teamId,
       lockedUntil,
     });
+    await closeRoutedWork(ctx, row, { permission: 'crm.lead.assign', minScope: 'own' });
     const handover = await handOverCustomer(ctx.tx, row.id, row.ownerId);
     if (handover.status === 'moved' && handover.relationshipId !== null) {
       ctx.audit({

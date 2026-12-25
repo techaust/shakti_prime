@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
+import { askBeforeLeaving, leaving, unsavedParts, type UnsavedPart } from './unsaved';
 
 // What the shell relies on when it switches the company, signs out or goes to a screen.
 
@@ -39,8 +39,10 @@ describe('askBeforeLeaving', () => {
     askBeforeLeaving(go);
     expect(held.ask).toHaveBeenCalledTimes(1);
     expect(go).not.toHaveBeenCalled();
+    expect(leaving()).toBe(false);
     press();
     expect(go).toHaveBeenCalledTimes(1);
+    expect(leaving()).toBe(true);
   });
 
   it('asks one question for two parts, and then about neither again', () => {

@@ -42,6 +42,23 @@ import {
 // --- People -------------------------------------------------------------------------------------
 
 /**
+ * The chat as its composer showed it: the message that arrived last of all it had read, whoever
+ * wrote it, null in one without any. That is the one with the greatest id (as text), and not the
+ * last on the list: the list goes by `createdAt`, which for a customer's message is the time
+ * WhatsApp gives it, so one that arrives late stands above a reply written before it came.
+ * Only the command that a person sends from a chat is held to it.
+ */
+export const ChatAsRead = z.object({ newestMessageId: IdSchema.nullable() });
+export type ChatAsRead = z.infer<typeof ChatAsRead>;
+
+/** With a template, how the composer named it and what it asked for each of its values. */
+export const TemplateChatAsRead = ChatAsRead.extend({
+  templateLabel: z.string(),
+  templateValues: z.array(z.string()),
+});
+export type TemplateChatAsRead = z.infer<typeof TemplateChatAsRead>;
+
+/**
  * `messaging.message.send`: a person queues a message on a thread they may message: free text
  * inside the customer's 24-hour window (masked before it is stored), or a registered template
  * with its body values. The messaging worker sends it after its checks.
@@ -53,6 +70,7 @@ export const SendWhatsAppMessageInput = z.discriminatedUnion('kind', [
       threadId: IdSchema,
       kind: z.literal('text'),
       body: WhatsAppBodySchema,
+      seen: ChatAsRead.strict().optional(),
     })
     .strict(),
   z
@@ -62,6 +80,7 @@ export const SendWhatsAppMessageInput = z.discriminatedUnion('kind', [
       kind: z.literal('template'),
       templateName: WhatsAppTemplateNameSchema,
       params: z.array(WhatsAppTemplateValueSchema).max(20).default([]),
+      seen: TemplateChatAsRead.strict().optional(),
     })
     .strict(),
 ]);
@@ -82,6 +101,20 @@ export const ReturnWhatsAppThreadInput = z
   .object({ entityId: EntityIdSchema, threadId: IdSchema })
   .strict();
 export type ReturnWhatsAppThreadInput = z.input<typeof ReturnWhatsAppThreadInput>;
+
+/**
+ * A registered template as its form showed it, or the question to change it. What Meta says of it is
+ * not the form's, so its status is no part of it.
+ */
+export const WhatsAppTemplateAsRead = z.object({
+  label: z.string(),
+  category: WhatsAppTemplateCategorySchema,
+  params: z.array(WhatsAppTemplateParamSchema),
+  buttons: z.array(WhatsAppTemplateButtonSchema),
+  header: WhatsAppTemplateHeaderSchema,
+  purpose: WhatsAppTemplatePurposeSchema.nullable(),
+});
+export type WhatsAppTemplateAsRead = z.infer<typeof WhatsAppTemplateAsRead>;
 
 /**
  * `messaging.template.register`: an Executive records a template as it was submitted to Meta for
@@ -106,6 +139,8 @@ export const RegisterWhatsAppTemplateInput = z
      * screen says false until then, and one it did not know of is refused, never changed.
      */
     change: z.boolean().default(true),
+    /** The template registered under this name, as the form or its question showed it. */
+    seen: WhatsAppTemplateAsRead.strict().optional(),
   })
   .strict();
 export type RegisterWhatsAppTemplateInput = z.input<typeof RegisterWhatsAppTemplateInput>;
@@ -366,17 +401,33 @@ export type WhatsAppMediaAttached = z.infer<typeof WhatsAppMediaAttached>;
 // --- Milestones (docs/03-roadmap-appendix/phase2.md §7.1, PRD WA-01) --------------------------------
 
 /**
+ * What the platform sends at a milestone as its form showed it; no template, and stopped, where none
+ * was chosen yet.
+ */
+export const WhatsAppMilestoneAsRead = z.object({
+  templateId: IdSchema.nullable(),
+  isActive: z.boolean(),
+});
+export type WhatsAppMilestoneAsRead = z.infer<typeof WhatsAppMilestoneAsRead>;
+
+/**
  * `messaging.milestone.set`: an Executive maps a milestone of the company to one of its registered
- * templates (`templateId`), or stops it (`isActive` false), in Settings › WhatsApp templates.
+ * templates (`templateId`), or stops it (`isActive` false), in Settings › Message templates. A
+ * milestone can be stopped with no template, as in a new company; one that goes out has one.
  */
 export const SetWhatsAppMilestoneInput = z
   .object({
     entityId: EntityIdSchema,
     milestone: z.enum(WHATSAPP_LIVE_MILESTONES),
-    templateId: IdSchema,
+    templateId: IdSchema.nullable(),
     isActive: z.boolean().default(true),
+    seen: WhatsAppMilestoneAsRead.strict().optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.templateId !== null || !v.isActive, {
+    error: 'whatsapp_milestone_needs_template',
+    path: ['templateId'],
+  });
 export type SetWhatsAppMilestoneInput = z.input<typeof SetWhatsAppMilestoneInput>;
 
 /**

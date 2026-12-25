@@ -157,6 +157,8 @@ export const SHARED_WRITE_TABLES: Record<string, SharedWrite> = {
 export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // The group's records.
   recheck_site_pins: { rule: 'group', reason: 'Every site, after the one PIN code list changed.' },
+  take_back_composite_rule: { rule: 'group', reason: TAX },
+  take_back_tax_rate: { rule: 'group', reason: TAX },
   tally_connector_register: { rule: 'group', reason: TALLY },
   tally_connector_retire_key: { rule: 'group', reason: TALLY },
   tally_connector_revoke: { rule: 'group', reason: TALLY },
@@ -183,6 +185,16 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   // Suppliers.
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
+  close_left_sign_ins: {
+    rule: 'platform',
+    reason:
+      'One sign-in serves every company, so it is closed only once no company in use has the person on its staff list.',
+  },
+  settle_left_statuses: {
+    rule: 'platform',
+    reason:
+      'Closed already: only the word for why changes, for somebody no company has on its staff list.',
+  },
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
   anonymise_stale_chats: {
     rule: 'platform',

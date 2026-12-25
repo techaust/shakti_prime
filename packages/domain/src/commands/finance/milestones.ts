@@ -4,6 +4,9 @@ import {
   newId,
   PaymentMilestoneDto,
   PlanConfirmedOutcome,
+  MilestoneAsRead,
+  PaymentTermsAsRead,
+  PlanMilestonesByHandInput,
   PlanMilestonesInput,
   PlannedMilestonesDto,
   WaiveMilestoneInput,
@@ -13,6 +16,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
@@ -223,14 +227,15 @@ function planFailureOf(error: unknown): PaymentPlanFailure | undefined {
 /**
  * `finance.milestone.plan`: Accounts plan a confirmed order's milestones by hand, where the
  * platform has not (an order confirmed before the terms existed, or a planning that failed).
- * `milestones_already_planned` once it has them. People only.
+ * `milestones_already_planned` once it has them. The page sends the terms it showed (`seen`), since a
+ * version published by then would plan other payments. People only.
  */
 export const planMilestonesByHand = defineCommand({
   name: 'finance.milestone.plan',
   permission: 'finance.payment.write',
   minScope: 'entity',
   peopleOnly: true,
-  input: PlanMilestonesInput,
+  input: PlanMilestonesByHandInput,
   output: PlannedMilestonesDto,
   auditFields: PLAN_AUDIT_FIELDS,
   constraintReasons: {
@@ -253,6 +258,17 @@ export const planMilestonesByHand = defineCommand({
     if (facts.planned) {
       throw new DomainError('conflict', `order ${input.orderId} has its milestones`, {
         reason: 'milestones_already_planned',
+      });
+    }
+    // The plan is made from the terms read here, so nothing published after this moves it.
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          steps: facts.template === null ? null : MilestoneStepsSchema.parse(facts.template.steps),
+        },
+        dto: PaymentTermsAsRead,
+        by: {},
       });
     }
     const result = await planOrder(ctx, facts, {
@@ -339,7 +355,8 @@ export const planConfirmedMilestones = defineCommand({
 
 /**
  * `finance.milestone.waive` (docs/03-roadmap-appendix/phase5.md §6.1): the Executive lets a
- * milestone still waiting for money go, with a reason; a dispatch no longer waits for it. People
+ * milestone still waiting for money go, with a reason; a dispatch no longer waits for it. The page
+ * sends what it showed as owed (`seen`), since a part paid meanwhile makes it another sum. People
  * only.
  */
 export const waiveMilestone = defineCommand({
@@ -362,6 +379,15 @@ export const waiveMilestone = defineCommand({
     if (!row) {
       throw new DomainError('not_found', `milestone ${input.milestoneId} is not visible`, {
         reason: 'payment_milestone_missing',
+      });
+    }
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: row.state, amount: row.amount, paidAmount: row.paidAmount },
+        dto: MilestoneAsRead,
+        // The match of a payment writes the row too, and leaves `updated_by` as it was.
+        by: {},
       });
     }
     const waived = transition(

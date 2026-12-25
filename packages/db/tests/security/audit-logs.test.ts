@@ -8,6 +8,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  partitionsOfEarlierMonths,
   principalFor,
   testTag,
 } from '../../src/testing/index';
@@ -40,6 +41,7 @@ async function failure(promise: Promise<unknown>): Promise<string> {
 let actor: Principal;
 
 beforeAll(async () => {
+  await partitionsOfEarlierMonths();
   actor = await createTestPrincipal('executive');
   await asMigrator(
     (m) => m`

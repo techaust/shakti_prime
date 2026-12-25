@@ -49,6 +49,7 @@ function event(type: AttendanceEventType, at: Date): DayCheckIn {
     needsReview: false,
     withinGeofence: true,
     noPlace: false,
+    noJobSite: false,
     review: null,
   };
 }
@@ -186,6 +187,20 @@ describe('extraMinutesOfDay', () => {
     );
     expect(day.status).toBe('holiday');
     expect(extraMinutesOfDay(day, DAY_SHIFT)).toBe(510);
+  });
+
+  it('counts a check-in that waits on a day off as the day off alone', () => {
+    const of = (checkIns: DayCheckIn[]) =>
+      month({
+        shift: DAY_SHIFT,
+        holidays: ['2026-11-11'],
+        leave: { '2026-11-12': true },
+        checkIns,
+      }).figures;
+    const waiting = ['2026-11-08', '2026-11-11', '2026-11-12'].flatMap((date) =>
+      worked(date, '09:30', '18:00').map((c) => ({ ...c, needsReview: true })),
+    );
+    expect(of(waiting)).toEqual(of([]));
   });
 
   it('counts none on a day of leave the person worked, which still counts as a day off worked', () => {

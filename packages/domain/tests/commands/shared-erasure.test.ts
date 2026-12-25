@@ -9,9 +9,11 @@ import {
 import {
   asMigrator,
   asPrincipal,
+  clearOf,
   closeDb,
   createTestPrincipal,
   createTestUser,
+  INDIA_MIDNIGHT,
   PIPELINE_SEED,
   principalFor,
   stageId,
@@ -19,8 +21,9 @@ import {
   testTag,
   tierId,
   whatsappChannel,
+  withoutIds,
 } from '@shakti/db/testing';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { approveInboxItem } from '../../src/commands/agents/inbox';
 import { addNote, updateAccount, upsertSite } from '../../src/commands/crm/customer';
 import { scanNotices } from '../../src/commands/notifications/notify';
@@ -391,6 +394,16 @@ async function copyOf(subject: { kind: string; id: string }) {
   );
   return records ?? {};
 }
+
+/**
+ * A copy's text to look through for the last four digits of a paper: without its random ids, and
+ * without the phone and the GSTIN drawn for the person, which may hold any four digits.
+ */
+const figuresOf = (copy: unknown, who: { phone: string; gstin?: string }): string =>
+  [who.phone.slice(-10), who.gstin ?? who.phone].reduce(
+    (text, drawn) => text.replaceAll(drawn, '<drawn>'),
+    withoutIds(copy),
+  );
 
 /** The case's page as the Executive reads it. */
 const caseOf = (requestId: string) =>
@@ -1837,9 +1850,10 @@ describe('the asker’s own copy on a customer others share', () => {
     expect((copy.tasks ?? []).map((t) => t.title)).toEqual([`Call back ${f.mark}`]);
     expect((copy.messages ?? []).map((m) => m.text)).toEqual([`My roof ${f.mark}`]);
     // What nothing shows to be anyone's: the note, the task, the bill, the claim and the later place.
-    for (const words of [f.words, 'Send the brochure', '4321', 'Shared well', 'No water flow']) {
+    for (const words of [f.words, 'Send the brochure', 'Shared well', 'No water flow']) {
       expect(text, words).not.toContain(words);
     }
+    expect(figuresOf(copy, f.asks)).not.toContain('4321');
     expect(copy.documents ?? []).toEqual([]);
     expect(copy.warranty_claims ?? []).toEqual([]);
     // The customer itself is the family's, and the other person's name, number and words are theirs.
@@ -1872,9 +1886,10 @@ describe('the asker’s own copy on a customer others share', () => {
     expect(copy.leads).toHaveLength(1);
     expect(copy.sites).toHaveLength(1);
     const text = JSON.stringify(copy);
-    for (const words of ['Has two fields', 'Monday', '1111', top.personName, top.gstin, top.name]) {
+    for (const words of ['Has two fields', 'Monday', top.personName, top.gstin, top.name]) {
       expect(text, words).not.toContain(words);
     }
+    expect(figuresOf(copy, own)).not.toContain('1111');
   });
 
   it('holds no chat or call on a number the family shares, whoever it was typed for', async () => {
@@ -1920,7 +1935,10 @@ describe('the asker’s own copy on a customer others share', () => {
       const copy = await copyOf(subject);
       const text = JSON.stringify(copy);
       expect(text.includes(words), subject.kind).toBe(!shared);
-      expect(text.includes('6422'), subject.kind).toBe(!shared);
+      expect(
+        figuresOf(copy, { phone: asks.phone, gstin: mine.gstin }).includes('6422'),
+        subject.kind,
+      ).toBe(!shared);
       expect(copy.messages, subject.kind).toHaveLength(n);
       expect(copy.calls, subject.kind).toHaveLength(n);
       expect(copy.leads, subject.kind).toHaveLength(1);
@@ -1970,7 +1988,7 @@ describe('the asker’s own copy on a customer others share', () => {
     const copy = await copyOf(contact(first.person));
     expect((copy.signatures ?? []).map((s) => s.signer)).toEqual([first.personName]);
     expect(copy.projects).toHaveLength(1);
-    expect(JSON.stringify(copy)).not.toContain('2468');
+    expect(figuresOf(copy, first)).not.toContain('2468');
     expect(JSON.stringify(copy)).not.toContain(other.name);
   });
 
@@ -2863,6 +2881,9 @@ describe('a chat taken in late', () => {
 });
 
 describe('when an order an erasure waited for has closed', () => {
+  // The day an erasure is due is counted from today in India, here and in the database.
+  beforeEach(() => clearOf(INDIA_MIDNIGHT));
+
   /** A case long past its day, erased as far as its customer's open orders let it be. */
   async function waiting(orders = 1) {
     const own = await customer();

@@ -18,7 +18,7 @@ import { WhatsAppTemplateValueSchema } from '../whatsapp';
 export const UpiIdSchema = z
   .string()
   .trim()
-  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}$/);
+  .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{1,255}@[A-Za-z]{2,64}$/, { error: 'upi_id_invalid' });
 export type UpiId = z.infer<typeof UpiIdSchema>;
 
 /**

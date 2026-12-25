@@ -27,8 +27,10 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { classifyDocument } from '../../src/commands/documents/classify';
+import { unfileDocument } from '../../src/commands/documents/documents';
 import {
   maskDocumentIntake,
   receiveDocumentIntake,
@@ -48,11 +50,10 @@ import { fakeModelTransport, fakeReply, ModelCallError } from '../../src/ai/tran
 import { memoryFileStore, sha256Hex } from '../../src/ports/file-store';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
-import {
-  listDocumentQueue,
-  readProjectDocumentAsks,
-  waitingDocumentCounts,
-} from '../../src/queries/documents/queue';
+import { readApprovalsQueue, readPaperToCheck } from '../../src/queries/projects/approvals-queue';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { stageMissingDocuments } from '../../src/queries/projects/subsidy';
+import { readBefore, toldOf } from '../as-read-press';
 
 const E = 3;
 const OTHER = 4;
@@ -340,7 +341,9 @@ describe('documents.request.create', () => {
       projectId: customer.projectId,
       accountId: customer.accountId,
       stepKey: 'survey',
-      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+      requirementKeys: ['electricity_bill', 'identity_proof'],
+      // The photos are taken by our own team, so the customer is not asked for them.
+      leftOut: ['site_photos'],
       sendOutcome: null,
       closedAt: null,
     });
@@ -353,7 +356,7 @@ describe('documents.request.create', () => {
         type: 'documents.request.created',
         payload_json: expect.objectContaining({
           projectId: customer.projectId,
-          requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
+          requirementKeys: ['electricity_bill', 'identity_proof'],
         }) as unknown,
       },
     ]);
@@ -377,13 +380,62 @@ describe('documents.request.create', () => {
         stepKey: 'survey',
       });
     await filePaper(customer, 'electricity_bill');
-    await filePaper(customer, 'site_photo', 'site_photos');
-    expect((await ask()).requirementKeys).toEqual(['identity_proof']);
+    expect(await ask()).toMatchObject({
+      requirementKeys: ['identity_proof'],
+      leftOut: ['site_photos'],
+    });
     await filePaper(customer, 'identity_proof');
+    // Only the photos are missing, which are not the customer's to give.
+    expect(await refusal(ask())).toMatchObject({
+      code: 'conflict',
+      reason: 'document_request_not_customers',
+    });
+    await filePaper(customer, 'site_photo', 'site_photos');
     expect(await refusal(ask())).toMatchObject({
       code: 'conflict',
       reason: 'document_request_nothing_missing',
     });
+  });
+
+  it('asks for the papers the page showed, not for one taken off since (AGENTS.md §5)', async () => {
+    const customer = await customerProject();
+    await filePaper(customer, 'electricity_bill');
+    await filePaper(customer, 'site_photo', 'site_photos');
+    // What the page names as needed for the step, by the read it takes it from.
+    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => ({
+      requirementKeys: await stageMissingDocuments(ctx.tx, customer.projectId, 'survey'),
+    });
+    const [bill] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from documents
+                where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
+    );
+    const seen = await readBefore(manager, missing, {
+      by: executive,
+      command: unfileDocument,
+      input: { entityId: E, documentId: bill?.id, reason: 'Another customer’s bill' },
+    });
+    expect(seen).toEqual({ requirementKeys: ['identity_proof'] });
+    const press = (shown: typeof seen) =>
+      executeCommand(manager, { entityIds: [E] }, requestDocuments, {
+        entityId: E,
+        projectId: customer.projectId,
+        stepKey: 'survey',
+        seen: shown,
+      });
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['requirementKeys'],
+      by: null,
+      at: null,
+      now: { requirementKeys: ['electricity_bill', 'identity_proof'] },
+    });
+    const asked = await asMigrator(
+      (m) => m`select id from document_requests where project_id = ${customer.projectId}`,
+    );
+    expect(asked).toEqual([]);
+    expect(
+      (await press({ requirementKeys: ['identity_proof', 'electricity_bill'] })).requirementKeys,
+    ).toEqual(['electricity_bill', 'identity_proof']);
   });
 
   it('refuses a customer it cannot reach on WhatsApp, before recording anything', async () => {
@@ -564,7 +616,7 @@ describe('a customer’s WhatsApp document', () => {
       document_id: null,
     });
     const at = await takeIn(await mediaOn(customer.threadId ?? ''));
-    expect(await classify(at, { kind: 'site_photo', confidence: 0.85 })).toMatchObject({
+    expect(await classify(at, { kind: 'electricity_bill', confidence: 0.85 })).toMatchObject({
       state: 'ready',
     });
     expect(await documentsOf(customer.accountId)).toHaveLength(1);
@@ -843,44 +895,67 @@ describe('documents waiting for a person', () => {
     return { customer, intakeId };
   }
 
-  /** The company's queue read to its end: earlier runs' documents wait before this one's. */
+  /** The papers to check of the company, as Papers and approvals lists them. */
+  const papers = (who: Principal, input: { entityId?: number; cursor?: string } = {}) =>
+    asPrincipal(who, (ctx) =>
+      readApprovalsQueue(ctx, { side: 'todo', group: 'paper', entityId: E, ...input }),
+    );
+
+  /** The same list read to its end: earlier runs' papers wait before this one's. */
   const wholeQueue = async (who: Principal) => {
-    const items = [];
-    let after: string | null = null;
+    const rows = [];
+    let cursor: string | null = null;
     do {
-      const page = await asPrincipal(who, (ctx) => listDocumentQueue(ctx, { entityId: E, after }));
-      items.push(...page.items);
-      after = page.next;
-    } while (after !== null);
-    return items;
+      const page: Awaited<ReturnType<typeof papers>> = await papers(
+        who,
+        cursor === null ? {} : { cursor },
+      );
+      rows.push(...page.rows);
+      cursor = page.nextCursor;
+    } while (cursor !== null);
+    return rows;
   };
 
   it('are listed oldest first for whoever writes their project, with why each waits', async () => {
     const { customer, intakeId } = await waiting({ kind: 'site_photo', confidence: 0.4 });
     const queue = await wholeQueue(manager);
-    expect(queue.find((i) => i.intakeId === intakeId)).toMatchObject({
+    expect(queue.find((row) => row.id === intakeId)).toMatchObject({
+      kind: 'paper_to_check',
+      action: 'file_papers',
       projectId: customer.projectId,
-      stepKey: 'survey',
-      requirementKeys: ['electricity_bill', 'identity_proof', 'site_photos'],
       suggestedKind: 'site_photo',
-      confidence: 0.4,
       reviewReason: 'low_confidence',
-      canOpen: true,
     });
-    const times = queue.map((i) => i.receivedAt);
+    const times = queue.map((row) => row.since);
     expect([...times].sort()).toEqual(times);
+    expect(
+      await asPrincipal(manager, (ctx) => readPaperToCheck(ctx, { entityId: E, intakeId })),
+    ).toMatchObject({
+      stepKey: 'survey',
+      // Site photos are the engineer's to add, so the customer was not asked for them.
+      askedFor: ['electricity_bill', 'identity_proof'],
+      confidence: 0.4,
+      mayFile: true,
+    });
     // An engineer on none of the projects sees none of them.
     const theirs = await wholeQueue(engineer);
-    expect(theirs.find((i) => i.intakeId === intakeId)).toBeUndefined();
-    // The project's tab counts it and shows the step's ask.
-    const asks = await asPrincipal(manager, (ctx) =>
-      readProjectDocumentAsks(ctx, { entityId: E, projectId: customer.projectId }),
+    expect(theirs.find((row) => row.id === intakeId)).toBeUndefined();
+    // The project's papers count it, name what the step still lacks and say it was asked for today.
+    await asMigrator(
+      (m) => m`insert into project_milestones (id, entity_id, project_id, position, key, state)
+               values (${newId()}, ${E}, ${customer.projectId}, 1, 'survey', 'open')`,
     );
-    expect(asks.waiting).toBe(1);
-    expect(asks.steps.find((s) => s.stepKey === 'survey')).toMatchObject({
-      missing: ['electricity_bill', 'identity_proof', 'site_photos'],
-      lastAsk: { sendOutcome: 'queued' },
-    });
+    const tab = await asPrincipal(manager, (ctx) =>
+      readProjectPapers(ctx, { entityId: E, projectId: customer.projectId }),
+    );
+    expect(tab.toFile).toBe(1);
+    expect(tab.stepKey).toBe('survey');
+    expect(tab.neededNow.map((n) => n.requirementKey).sort()).toEqual([
+      'electricity_bill',
+      'identity_proof',
+      'site_photos',
+    ]);
+    expect(tab.asks).toMatchObject({ survey: { askedToday: true, outcome: 'queued' } });
   });
 
   it('page documents taken in the same microsecond across a page boundary, each once', async () => {
@@ -918,14 +993,12 @@ describe('documents waiting for a person', () => {
     );
     try {
       const seen: string[] = [];
-      let after: string | null = null;
+      let cursor: string | undefined;
       for (let page = 0; page < 4; page++) {
-        const queue = await asPrincipal(manager, (ctx) =>
-          listDocumentQueue(ctx, { entityId: E, after }),
-        );
-        seen.push(...queue.items.map((i) => i.intakeId).filter((id) => made.includes(id)));
-        after = queue.next;
-        if (after === null || seen.length >= made.length) break;
+        const queue = await papers(manager, cursor === undefined ? {} : { cursor });
+        seen.push(...queue.rows.map((row) => row.id).filter((id) => made.includes(id)));
+        cursor = queue.nextCursor ?? undefined;
+        if (cursor === undefined || seen.length >= made.length) break;
       }
       expect(new Set(seen).size).toBe(seen.length);
       expect(seen).toHaveLength(made.length);
@@ -995,17 +1068,16 @@ describe('documents waiting for a person', () => {
 
   it('are counted for each company of the request, as the caller reads them', async () => {
     await waiting(null);
-    const counts = (who: Principal, entityIds = who.entityIds) =>
-      asPrincipal({ ...who, entityIds }, (ctx) => waitingDocumentCounts(ctx));
-    const [mine] = await counts(manager);
-    expect(mine).toMatchObject({ entityId: E });
+    const counts = async (who: Principal, entityId: number, entityIds = who.entityIds) =>
+      (await papers({ ...who, entityIds }, { entityId })).counts.todo;
+    const mine = await counts(manager, E);
+    expect(mine).toBeGreaterThan(0);
+    expect(await counts(executive, E)).toBe(mine);
     // No other company's papers, for a person of company 3 or a request of another company.
-    expect((await counts(manager)).map((c) => c.entityId)).toEqual([E]);
-    const all = await counts(executive);
-    expect(all.find((c) => c.entityId === E)).toEqual(mine);
-    expect((await counts(executive, [OTHER])).map((c) => c.entityId)).not.toContain(E);
+    await expect(counts(manager, OTHER)).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(counts(executive, E, [OTHER])).rejects.toMatchObject({ code: 'forbidden' });
     // An engineer on none of the projects counts none of their papers.
-    expect(await counts(engineer)).toEqual([]);
+    expect(await counts(engineer, E)).toBe(0);
   });
 
   it('file a stranger’s file only by a person', async () => {

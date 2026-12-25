@@ -9,6 +9,7 @@ import { orderHref } from './orders';
 import { privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -22,6 +23,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
   feedback?: { href: Route } | null;
+  /** The person who left, when the reader may read them. */
+  left?: { userId: string } | null;
 }
 
 /**
@@ -50,9 +53,10 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'reorder_drafted':
     case 'po_mail_not_sent':
       return `/procurement/orders/${notice.subjectId}` as Route;
-    // J1's cancelled order; J11: the project whose maintenance contract has a year starting, or
+    // J1's cancelled order; a project whose site is not entered; J11: the project whose maintenance contract has a year starting, or
     // ends; F5: the project of a visit, a turned-down quality check or dispatched material.
     case 'project_order_cancelled':
+    case 'project_site_missing':
     case 'cmc_year_due':
     case 'cmc_ending':
     case 'visit_assigned':
@@ -60,6 +64,8 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'qc_rejected':
     case 'material_dispatched':
     case 'visit_cancel_not_told':
+    case 'visit_time_not_told':
+    case 'visit_person_away':
       return projectHref(notice.entityId, notice.subjectId);
     // AG2: the project whose step is late, and the project an agent acted on.
     case 'agent_acted':
@@ -89,6 +95,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';
+    // The person who left, on their page in People, where their sign-in is closed.
+    case 'left_can_sign_in':
+      return notice.left == null ? '/admin/users' : personHref(notice.left.userId);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

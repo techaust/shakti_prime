@@ -1,6 +1,7 @@
 import { DomainError, newId, PriceListItemDto, SetPriceInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 
@@ -8,7 +9,8 @@ import { istCalendarDate } from '../../numbering/financial-year';
  * `pricing.price.set`: the one way a price changes (SAL-01). Sets the price of an item or kit on a
  * price list the caller can see. The database appends the change to `price_change_log` from the
  * write itself (AUDIT M18), with the reason this command passes in `app.price_reason`. Scheduled
- * changes are a new price-list version, not an edit here.
+ * changes are a new price-list version, not an edit here. With `draftOnly` the list must still be a
+ * draft when the price is written.
  */
 export const setPrice = defineCommand({
   name: 'pricing.price.set',
@@ -55,6 +57,7 @@ export const setPrice = defineCommand({
         });
       }
     }
+    await holdList(ctx, list.id, input.draftOnly === true);
     const eventEntityId = list.entityId ?? ctx.entityIds[0];
     if (eventEntityId === undefined) {
       throw new DomainError('forbidden', 'no entity in the request scope');
@@ -168,3 +171,31 @@ export const setPrice = defineCommand({
     };
   },
 });
+
+/**
+ * Reads the list again under a lock that `pricing.list.approve` and `pricing.list.archive` wait
+ * for, and that waits for them, so the list stays as it is until the price is written, and an
+ * approval counts it or is told of it. Prices typed on one draft at once do not wait for one
+ * another.
+ */
+async function holdList(
+  ctx: CommandContext,
+  priceListId: string,
+  draftOnly: boolean,
+): Promise<void> {
+  const pl = schema.priceLists;
+  const [list] = await ctx.tx
+    .select({ approvedAt: pl.approvedAt, archivedAt: pl.archivedAt })
+    .from(pl)
+    .where(eq(pl.id, priceListId))
+    .limit(1)
+    .for('share');
+  if (list?.archivedAt !== null) {
+    throw new DomainError('conflict', 'price list is closed', { reason: 'price_list_closed' });
+  }
+  if (draftOnly && list.approvedAt !== null) {
+    throw new DomainError('conflict', 'price list is no longer a draft', {
+      reason: 'price_list_not_draft',
+    });
+  }
+}

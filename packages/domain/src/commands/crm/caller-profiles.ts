@@ -1,4 +1,5 @@
 import {
+  CallerProfileAsRead,
   CallerProfileDto,
   CustomerLanguageSchema,
   DialPhoneDto,
@@ -11,6 +12,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { dialPhoneTaken } from '../../queries/calls/provider-calls';
@@ -58,7 +60,8 @@ async function ownProfile(ctx: Pick<CommandContext, 'tx'>, userId: string, entit
  * the languages and business lines they take (a blank list takes all). For whoever holds
  * `crm.lead.assign`: a Sales Team Lead for their team, a General Manager for the company, an
  * Executive for any. The person must work on leads in the company (`app.caller_profile_people()`
- * lists them under the caller's scope). Their presence is theirs alone and is not changed here.
+ * lists them under the caller's scope). Their presence is theirs alone and is not changed here. The
+ * form saves the four together, so it sends the ones it opened with (`seen`).
  */
 export const setCallerProfile = defineCommand({
   name: 'crm.caller_profile.set',
@@ -79,7 +82,26 @@ export const setCallerProfile = defineCommand({
         reason: 'profile_person_missing',
       });
     }
+    // A person may have no profile yet, so two managers take turns by name.
+    await ctx.tx.execute(
+      sql`select pg_advisory_xact_lock(pg_catalog.hashtextextended(
+            'caller-profile:' || ${input.entityId}::text || ':' || ${input.userId}::text, 0))`,
+    );
     const before = await ownProfile(ctx, input.userId, input.entityId);
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          isConverter: before?.isConverter ?? false,
+          maxOpen: before?.maxOpen ?? null,
+          languages: before?.languages ?? [],
+          segments: before?.segments ?? [],
+        },
+        dto: CallerProfileAsRead,
+        // The person writes the same row when they say they are present or away.
+        by: {},
+      });
+    }
     const cp = schema.callerProfiles;
     const settings = {
       isConverter: input.isConverter,
