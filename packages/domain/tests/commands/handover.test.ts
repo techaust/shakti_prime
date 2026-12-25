@@ -765,7 +765,7 @@ describe('what the Team Lead was handed leaves their inbox with the lead', () =>
       (m) => m<{ command: string; actor: string; before: unknown; after: unknown }[]>`
         select command, actor_principal_id as actor, before_json as before, after_json as after
           from audit_logs where aggregate_type = 'inbox_item' and aggregate_id = ${item}
-         order by sequence desc limit 1`,
+         order by created_at desc, id desc limit 1`,
     );
     expect(trail).toMatchObject({
       command: 'crm.opportunity.assign',

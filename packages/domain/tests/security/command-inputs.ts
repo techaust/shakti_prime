@@ -368,6 +368,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     audience: 'staff',
     title: 'Refused rule',
     text: 'Refused rule text',
+    seen: { type: 'faq', audience: 'staff', title: 'Refused', text: 'Refused edit' },
   },
   // Ask the Business (docs/03-roadmap-appendix/phase2.md §4): a person's own conversation.
   'knowledge.ask.record': {
@@ -387,12 +388,34 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     directiveId: newId(),
     seen: { type: 'policy', audience: 'staff', title: 'Refused', text: 'Refused approve' },
   },
-  'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
+  'knowledge.playbook.retire': {
+    entityId: 1,
+    directiveId: newId(),
+    reason: 'Refused retire',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused retire',
+      state: 'approved',
+    },
+  },
   'knowledge.playbook.resolve_conflict': {
     entityId: 1,
     checkId: newId(),
     resolution: 'not_a_conflict',
     note: 'Refused note',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused draft',
+      otherType: 'policy',
+      otherAudience: 'staff',
+      otherTitle: 'Refused other',
+      otherText: 'Refused other text',
+      otherState: 'approved',
+    },
   },
   'knowledge.playbook.draft_from_file': {
     entityId: 1,
@@ -633,8 +656,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     returnId: newId(),
     kind: 'supplier',
     reason: 'Refused return',
+    seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -643,7 +667,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     qty: '1',
     note: 'Refused write-off',
   },
-  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.send': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.cancel': {
     entityId: 1,
     returnId: newId(),
@@ -662,7 +686,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     lineId: newId(),
     lots: [{ lotId: newId(), qty: '1' }],
   },
-  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId(), seen: { qty: '0.000' } },
   'inventory.surplus.scrap': {
     entityId: 1,
     lotId: newId(),
@@ -803,6 +827,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     knowledgeFileId: newId(),
     transcript: 'Refused correction',
+    seen: { transcriptCorrectedAt: null },
   },
   // Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): a person's decisions.
   'sales.quote.accept': { entityId: 1, quoteId: newId(), signedFileId: newId() },
