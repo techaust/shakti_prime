@@ -206,9 +206,7 @@ describe('an enquiry passed on', () => {
     // Who may give a lead to somebody goes from here to the board where it is done.
     const lead = passedOn(1, 'Asha', { subjectType: 'opportunity' });
     expect(render(lead)).not.toContain('/leads/board');
-    expect(render(lead, { givesLeads: true })).toContain(
-      'href="/leads/board?company=1&amp;pipeline=farmer_pumps"',
-    );
+    expect(render(lead, { givesLeads: true })).toContain('href="/leads/board?kind=farmer_pumps"');
     // One whose lead the reader may not read is told as neither.
     expect(render(passedOn(1, 'Asha', { subjectType: 'opportunity' }))).toContain(says.other);
   });
