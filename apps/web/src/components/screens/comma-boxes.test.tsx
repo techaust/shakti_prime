@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type {
+  AgentSettingDto,
   DealerStandingRowDto,
   ItemDetailDto,
   KitDetailDto,
@@ -11,6 +12,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { boxOf, button, click, mount, settled, typeIn, unmount } from '../../testing/mount';
+import { AssistantForm } from '../agents/assistant-form';
 import { CurveFormDialog } from '../catalogue/curve-form';
 import { ItemForm } from '../catalogue/item-form';
 import { KitForm } from '../catalogue/kit-form';
@@ -20,11 +22,15 @@ import { AnswerForm } from '../projects/answer-form';
 import { ChargeForm } from '../projects/charge-form';
 import { DetailsForm } from '../projects/details-form';
 
-// In every box of prices, items, dealers and projects a comma that groups no thousands is refused in
+// In every box of prices, items, dealers, assistants and projects a comma that groups no thousands is refused in
 // the box's own words, with nothing sent, and one that does is taken (`screens/typed-commas.test.ts`
 // holds the readers themselves).
 
 const sent = vi.hoisted(() => vi.fn<(input: unknown, key: unknown) => Promise<unknown>>());
+vi.mock('../../actions/agents', () => ({
+  saveAgentSettings: sent,
+  signOffPromotion: sent,
+}));
 vi.mock('../../actions/pricing', () => ({ setPrice: sent, readPriceSheet: vi.fn() }));
 vi.mock('../../actions/dealer-credit', () => ({ readDealerStanding: vi.fn() }));
 vi.mock('../../actions/orders', () => ({ setDealerTerms: sent, recordDealerOutstanding: sent }));
@@ -129,6 +135,22 @@ const DEALER = {
   creditDays: null,
 } as unknown as DealerStandingRowDto;
 
+const ASKS = { autonomy: 'needs_approval', source: 'default', automaticHeld: false } as const;
+const ASSISTANT: AgentSettingDto = {
+  agent: 'agent:copilot',
+  enabled: true,
+  stopped: false,
+  autonomy: null,
+  effective: ASKS,
+  inherited: ASKS,
+  dailySpendCapPaise: null,
+  groupCapPaise: null,
+  companies: [],
+  spentTodayPaise: 0,
+  runsToday: 0,
+  actionTypes: [],
+};
+
 /** What the boxes say of `1,5`; one that counts whole things asks for no point. */
 const WITH_POINT = en.common.number.withPoint.replace('{number}', '1.5');
 
@@ -224,6 +246,31 @@ const BOXES: Record<string, Box> = {
     others: { 'dealer-outstanding-as-of': '24-12-2026' },
     says: WITH_POINT,
     takes: ['45,000', { outstanding: '45000.00' }],
+  },
+  'the daily limit of an assistant': {
+    form: (
+      <AssistantForm
+        title="Call notes"
+        setting={ASSISTANT}
+        settings={{
+          entityId: 1,
+          promotionRule: { windowDays: 30, minDecided: 50, minUneditedShare: 0.95 },
+          demotionRule: { windowDays: 7, minUneditedShare: 0.85 },
+        }}
+        company="Shakti Supreme"
+        before={null}
+        canSignOff={false}
+      />
+    ),
+    box: () => {
+      const label = [...document.querySelectorAll('label')].find(
+        (l) => l.textContent === en.systems.assistant.limitLabel,
+      );
+      return boxOf(label?.htmlFor ?? '');
+    },
+    save: en.systems.assistant.save,
+    says: WITH_POINT,
+    takes: ['1,250.50', { dailySpendCapPaise: 125050 }],
   },
   'the load on the bill': {
     form: <DetailsForm project={project} flow={FLOW} back={back} />,
