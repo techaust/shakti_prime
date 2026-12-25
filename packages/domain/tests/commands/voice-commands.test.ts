@@ -469,7 +469,7 @@ describe('voice.command.confirm and discard', () => {
       { entityIds: [1], requestId },
       confirmVoiceCommand,
       { commandId: chosen.id },
-      { idempotencyKey: chosen.id },
+      { drawnFor: undefined, idempotencyKey: chosen.id },
     );
     expect(decided).toEqual({ groupId: filed.groupId, confirmedId: chosen.id, discarded: 1 });
     const made = await tasksOn(chosenLead);
@@ -506,7 +506,7 @@ describe('voice.command.confirm and discard', () => {
         { entityIds: [1] },
         confirmVoiceCommand,
         { commandId: chosen.id },
-        { idempotencyKey: chosen.id },
+        { drawnFor: undefined, idempotencyKey: chosen.id },
       ),
     ).toEqual(decided);
     await expect(
@@ -627,7 +627,7 @@ describe('voice.command.confirm and discard', () => {
         { entityIds: [1] },
         confirmVoiceCommand,
         { commandId: lateRow?.id ?? '' },
-        { now: later },
+        { drawnFor: undefined, now: later },
       ),
     ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'voice_command_expired' } });
     await expect(
@@ -636,7 +636,7 @@ describe('voice.command.confirm and discard', () => {
         { entityIds: [1] },
         discardVoiceCommand,
         { groupId: late.groupId },
-        { now: later },
+        { drawnFor: undefined, now: later },
       ),
     ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'voice_command_expired' } });
 

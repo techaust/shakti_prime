@@ -234,7 +234,7 @@ export async function checkPlaybook(
         embedding,
         pairs,
       },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
     if (!result.skipped) checked += 1;
   }

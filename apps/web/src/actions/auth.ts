@@ -57,8 +57,9 @@ const field = (formData: FormData, name: string): string => {
 };
 
 /**
- * Refuses a form of a staff page that was drawn for another person than the one now signed in
- * (`DRAWN_FOR_FIELD`), before a password of the first is tried for the second or a cookie is set.
+ * Refuses a form of a page that was drawn for another person than the one now signed in
+ * (`DRAWN_FOR_FIELD`), before a password of the first is tried for the second, their authenticator
+ * app is set up or a cookie is set.
  */
 function assertOwnForm(userId: string, formData: FormData): void {
   assertDrawnFor({ id: userId }, field(formData, DRAWN_FOR_FIELD));
@@ -202,6 +203,8 @@ export async function beginTwoFactor(
   formData: FormData,
 ): Promise<TwoFactorState> {
   try {
+    const session = await currentSession();
+    if (session !== undefined) assertOwnForm(session.session.userId, formData);
     const result = await auth.api.enableTwoFactor({
       body: { password: field(formData, 'password'), method: 'totp' },
       headers: await headers(),
@@ -225,6 +228,9 @@ export async function verifyTwoFactor(_prev: FormState, formData: FormData): Pro
   // production. Only `redirect` stays outside, because it works by throwing.
   try {
     const before = await currentSession();
+    // With somebody signed in this is the last step of setting the app up, and only its own page may
+    // take it. A code asked for at sign-in finds nobody signed in yet.
+    if (before !== undefined) assertOwnForm(before.session.userId, formData);
     const result = await auth.api.verifyTOTP({
       body: { code: field(formData, 'code').replaceAll(/\s+/g, '') },
       headers: await headers(),

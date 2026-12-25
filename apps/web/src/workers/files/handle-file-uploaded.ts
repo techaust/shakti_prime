@@ -149,7 +149,10 @@ export async function handleFileUploaded(
       name: 'files.check.read',
     });
   const run = (command: AnyCommand, input: unknown) =>
-    executeCommand(deps.principal, scope, command, input, { hosted: deps.hosted });
+    executeCommand(deps.principal, scope, command, input, {
+      drawnFor: undefined,
+      hosted: deps.hosted,
+    });
 
   const reject = async (file: StoredFile, reason: FileRejectReason, scanStatus?: string) => {
     // The refusal records the key first, so a deletion that fails is tried on the next delivery.

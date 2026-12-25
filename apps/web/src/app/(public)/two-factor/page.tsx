@@ -48,7 +48,7 @@ export default async function TwoFactorPage({ searchParams }: { searchParams: Se
       <Column>
         <LightOnPaper />
         <FormWords groups={['twoFactor', 'check']}>
-          <EnrolForm returnTo={returning} />
+          <EnrolForm person={session.session.userId} returnTo={returning} />
         </FormWords>
       </Column>
     );

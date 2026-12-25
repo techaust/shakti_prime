@@ -27,7 +27,7 @@ beforeAll(async () => {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC2 alerts ${testTag(8)}`, key: newConnectorKey().key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   connectorId = made.id;
 });

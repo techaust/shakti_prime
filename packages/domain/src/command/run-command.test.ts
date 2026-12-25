@@ -925,7 +925,7 @@ describe('inImportBatch is set only by an import batch through ctx.run', () => {
 
   it('cannot be set through the options of runCommand or executeCommand', async () => {
     // @ts-expect-error: executeCommand's options have no inImportBatch.
-    const refused: ExecuteOptions = { inImportBatch: true };
+    const refused: ExecuteOptions = { drawnFor: undefined, inImportBatch: true };
     const smuggled = { context: context(principal()), ...sinks(), ...refused } as RunOptions;
     await expect(runCommand(probe, smuggled, {})).resolves.toEqual({ inBatch: false });
   });

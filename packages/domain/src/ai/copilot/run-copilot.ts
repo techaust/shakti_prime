@@ -417,7 +417,7 @@ export async function runCopilot(
         ...(suggestedDispositionId === null ? {} : { suggestedDispositionId }),
         ...(factsAction === null ? {} : { agentActionId: factsAction }),
       },
-      { idempotencyKey: noteKey(input.eventId, input.kind) },
+      { drawnFor: undefined, idempotencyKey: noteKey(input.eventId, input.kind) },
     );
     return { outcome: 'ran', runs, note };
   } catch (error) {

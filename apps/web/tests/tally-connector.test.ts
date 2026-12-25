@@ -142,7 +142,7 @@ beforeAll(async () => {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC2 web ${RUN}`, key: key.key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   connectorId = registered.id;
   await executeCommand(exec, { entityIds: [1] }, mapTallyCompany, {
@@ -235,7 +235,7 @@ describe('the connector’s signature', () => {
       { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
       { connectorId, key: next.key },
-      { fieldCipher: cipher },
+      { drawnFor: undefined, fieldCipher: cipher },
     );
     // The Admin action forgets the connector on its own instance; another reads it again within
     // the minute, or at once after a refused signature once its reading is ten seconds old.

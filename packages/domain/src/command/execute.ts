@@ -50,10 +50,11 @@ export interface ExecuteOptions extends Omit<RunOptions, 'context' | 'audit' | '
   openedFor?: readonly number[];
   /**
    * The person the page was drawn for, as the browser sent it; null when a page did not say. Only
-   * compared with the caller (`assertDrawnFor()`), never taken as them. Left out by what is no page
-   * of the BOS: a worker, a webhook, the field app, the voice worker, the Tally connector.
+   * compared with the caller (`assertDrawnFor()`), never taken as them. `undefined` for what is no
+   * page of the BOS (a worker, a webhook, the field app, the voice worker, the Tally connector), and
+   * it has to be said, so that a page's command cannot leave it out unseen.
    */
-  drawnFor?: string | null;
+  drawnFor: string | null | undefined;
 }
 
 export interface QueryOptions {
@@ -103,7 +104,7 @@ export async function executeCommand<I extends z.ZodType, O extends z.ZodType>(
   scope: RequestScope,
   command: Command<I, O>,
   input: unknown,
-  options: ExecuteOptions = {},
+  options: ExecuteOptions = { drawnFor: undefined },
 ): Promise<z.output<O>> {
   if (!isRegistered(command)) {
     throw new DomainError('internal', `${command.name} is not a command of the registry`, {

@@ -244,6 +244,7 @@ export async function runAgentStep(step: AgentStep, deps: AgentStepDeps): Promis
   const record = async (input: object, requestScope: typeof scope): Promise<AgentRunDto> => {
     try {
       return await executeCommand(principal, requestScope, recordAgentRun, input, {
+        drawnFor: undefined,
         idempotencyKey: key,
       });
     } catch (error) {

@@ -188,7 +188,10 @@ describe('reports.report.export for the incentive statements', () => {
                where principal_id = ${who.id} and key = ${key}`,
       );
     const send = (who: Principal, key: string) =>
-      executeCommand(who, { entityIds: [E] }, exportReport, input, { idempotencyKey: key }).then(
+      executeCommand(who, { entityIds: [E] }, exportReport, input, {
+        drawnFor: undefined,
+        idempotencyKey: key,
+      }).then(
         () => undefined,
         (e: unknown) => e as { code?: string; details?: { permission?: string } },
       );

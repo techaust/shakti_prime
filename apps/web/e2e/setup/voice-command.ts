@@ -99,7 +99,7 @@ async function fileAs(
         { entityIds: voice.entityIds },
         proposeVoiceCommand,
         spoken,
-        { idempotencyKey: newId() },
+        { drawnFor: undefined, idempotencyKey: newId() },
       );
       if (filed.outcome !== 'filed' || filed.groupId === undefined || filed.choices !== choices) {
         throw new Error(

@@ -64,6 +64,7 @@ describe('events of a command (ADR 0005, docs/03-roadmap-appendix/backend-weeks-
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const onCommitted = vi.fn();
     const created = await executeCommand(caller, { entityIds: [1] }, createLead, lead, {
+      drawnFor: undefined,
       onCommitted,
     });
     expect(await eventsOf(created.id)).toEqual([
@@ -96,7 +97,7 @@ describe('events of a command (ADR 0005, docs/03-roadmap-appendix/backend-weeks-
         { entityIds: [1] },
         emitThenMaybeFail,
         { aggregateId, fail: true },
-        { onCommitted, logger: memoryLogger() },
+        { drawnFor: undefined, onCommitted, logger: memoryLogger() },
       ),
     ).rejects.toMatchObject({ code: 'conflict' });
     expect(await eventsOf(aggregateId)).toEqual([]);
@@ -112,9 +113,7 @@ describe('events of a command (ADR 0005, docs/03-roadmap-appendix/backend-weeks-
         { entityIds: [1] },
         emitThenMaybeFail,
         { aggregateId, fail: false },
-        {
-          logger: memoryLogger(),
-        },
+        { drawnFor: undefined, logger: memoryLogger() },
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(await eventsOf(aggregateId)).toEqual([]);
@@ -130,7 +129,7 @@ describe('events of a command (ADR 0005, docs/03-roadmap-appendix/backend-weeks-
         { entityIds: [1] },
         emitThenMaybeFail,
         { aggregateId, fail: false },
-        { onCommitted: () => Promise.reject(new Error('queue down')), logger },
+        { drawnFor: undefined, onCommitted: () => Promise.reject(new Error('queue down')), logger },
       ),
     ).resolves.toEqual({});
     expect(await eventsOf(aggregateId)).toHaveLength(1);
@@ -155,7 +154,13 @@ describe('events of a command (ADR 0005, docs/03-roadmap-appendix/backend-weeks-
     });
     allowTestCommand(quiet);
     const onCommitted = vi.fn();
-    await executeCommand(caller, { entityIds: [1] }, quiet, {}, { onCommitted });
+    await executeCommand(
+      caller,
+      { entityIds: [1] },
+      quiet,
+      {},
+      { drawnFor: undefined, onCommitted },
+    );
     expect(onCommitted).not.toHaveBeenCalled();
   });
 });

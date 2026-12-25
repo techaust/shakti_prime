@@ -486,7 +486,10 @@ export async function runConcierge(
         ...binding,
         actionId: replyAction,
       },
-      { idempotencyKey: agentStepKey(input.eventId, 'agent:concierge', 'projects.visit.bind') },
+      {
+        drawnFor: undefined,
+        idempotencyKey: agentStepKey(input.eventId, 'agent:concierge', 'projects.visit.bind'),
+      },
     );
   }
 

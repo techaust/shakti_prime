@@ -724,7 +724,10 @@ describe('leave: a person asks, the manager approves, the balance falls', () => 
     // As a press sends it, with a key: the answer is kept for the same press sent again.
     const press = async (who: Principal, command: AnyCommand, input: unknown) => {
       const send = async (idempotencyKey: string): Promise<unknown> =>
-        executeCommand(who, { entityIds: [E] }, command, input, { idempotencyKey });
+        executeCommand(who, { entityIds: [E] }, command, input, {
+          drawnFor: undefined,
+          idempotencyKey,
+        });
       const key = newId();
       const first = await send(key);
       expect(await send(key)).toEqual(first);

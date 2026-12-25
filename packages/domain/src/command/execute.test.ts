@@ -141,7 +141,7 @@ describe('executeCommand timing', () => {
         { requestId: 'req-ok' },
         echo,
         { phone: '+919812345678' },
-        { logger, clock: fakeClock(10, 27.5) },
+        { drawnFor: undefined, logger, clock: fakeClock(10, 27.5) },
       ),
     ).resolves.toEqual({ ok: true });
     expect(logger.entries).toEqual([
@@ -163,7 +163,7 @@ describe('executeCommand timing', () => {
         { requestId: 'req-denied' },
         echo,
         { phone: '+919812345678' },
-        { logger, clock: fakeClock(0, 512) },
+        { drawnFor: undefined, logger, clock: fakeClock(0, 512) },
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(audited.rows.length).toBe(before + 1);
@@ -185,7 +185,13 @@ describe('executeCommand timing', () => {
   it('input that does not parse is logged as failed, with a request id made for the call', async () => {
     const logger = memoryLogger();
     await expect(
-      executeCommand(principal(), {}, echo, { phone: 42 }, { logger, clock: fakeClock(0, 1) }),
+      executeCommand(
+        principal(),
+        {},
+        echo,
+        { phone: 42 },
+        { drawnFor: undefined, logger, clock: fakeClock(0, 1) },
+      ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     const [entry] = logger.entries;
     expect(entry?.fields).toMatchObject({
@@ -277,10 +283,7 @@ describe('executeQuery timing', () => {
       { requestId: 'c' },
       echo,
       { phone: '1' },
-      {
-        logger: memoryLogger(),
-        clock: fakeClock(0),
-      },
+      { drawnFor: undefined, logger: memoryLogger(), clock: fakeClock(0) },
     );
     // A query reads on the reader pool when asked (or when DATABASE_URL_READER is set), else on
     // app_user; both are read-only.

@@ -301,7 +301,7 @@ export async function renderPdfJob(job: PdfRenderJob, deps: RenderDeps): Promise
         ...(plan.documentVersion === undefined ? {} : { documentVersion: plan.documentVersion }),
         ...(awaitingBytes === undefined ? {} : { awaitingBytes }),
       },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
   // Package labels name the customer, so their bytes are never stored without a row to find them by.
   const rowFirst = plan.purpose === 'package_label_sheet';

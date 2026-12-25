@@ -144,13 +144,25 @@ describe('profile.view.save and profile.view.delete (docs/08-design-system.md §
       save(owner, { id: view.id, screen: 'imports', name: view.name, settings }),
     ).rejects.toMatchObject(gone);
     await expect(
-      executeCommand(other, { requestId: newId() }, deleteView, { id: view.id }, { logger }),
+      executeCommand(
+        other,
+        { requestId: newId() },
+        deleteView,
+        { id: view.id },
+        { drawnFor: undefined, logger },
+      ),
     ).rejects.toMatchObject(gone);
     expect((await list(owner, 'leads')).map((v) => v.name)).toContain(view.name);
 
     const removed = newId();
     await expect(
-      executeCommand(owner, { requestId: removed }, deleteView, { id: view.id }, { logger }),
+      executeCommand(
+        owner,
+        { requestId: removed },
+        deleteView,
+        { id: view.id },
+        { drawnFor: undefined, logger },
+      ),
     ).resolves.toEqual({ id: view.id });
     expect((await list(owner, 'leads')).map((v) => v.id)).not.toContain(view.id);
     expect(await auditRows(removed)).toMatchObject([

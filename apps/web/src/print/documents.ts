@@ -246,7 +246,7 @@ async function retireEarlier(
     { entityIds: [ctx.entityId], requestId: ctx.requestId },
     retireRenderedFiles,
     { entityId: ctx.entityId, keepFileId, ...kind },
-    { hosted: ctx.hosted },
+    { drawnFor: undefined, hosted: ctx.hosted },
   );
   for (const key of keys) {
     try {
@@ -434,7 +434,7 @@ const quoteDocument: DocumentType<QuotePrint> = {
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachQuotePdf,
       { entityId: ctx.entityId, quoteId: target.documentId, fileId },
-      { hosted: ctx.hosted },
+      { drawnFor: undefined, hosted: ctx.hosted },
     );
   },
 };
@@ -587,7 +587,7 @@ const proformaDocument: DocumentType<ProformaPrint> = {
         fileId,
         version: proformaVersion(target),
       },
-      { hosted: ctx.hosted },
+      { drawnFor: undefined, hosted: ctx.hosted },
     );
     // Cancelled while it was printing, or delivered again after the cancel: the job is done, and
     // the proforma opens the one marked cancelled.
@@ -739,7 +739,7 @@ const challanDocument: DocumentType<ChallanPrint> = {
         fileId,
         version: challanVersion(target),
       },
-      { hosted: ctx.hosted },
+      { drawnFor: undefined, hosted: ctx.hosted },
     );
   },
 };
@@ -778,7 +778,7 @@ const discomPackDocument: DocumentType<DiscomPackPrint> = {
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachDiscomPack,
       { entityId: ctx.entityId, packId: target.documentId, fileId },
-      { hosted: ctx.hosted },
+      { drawnFor: undefined, hosted: ctx.hosted },
     );
   },
 };
@@ -850,7 +850,7 @@ const handoverKitDocument: DocumentType<HandoverKitDocumentPrint> = {
       { entityIds: [ctx.entityId], requestId: ctx.requestId },
       attachHandoverKit,
       { entityId: ctx.entityId, handoverId: target.documentId, fileId },
-      { hosted: ctx.hosted },
+      { drawnFor: undefined, hosted: ctx.hosted },
     );
   },
 };

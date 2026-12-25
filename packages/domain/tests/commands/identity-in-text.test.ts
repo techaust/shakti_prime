@@ -69,7 +69,7 @@ async function newCustomer(contactName = 'Identity customer') {
       account: { type: 'farm' },
       site: { type: 'borewell', village: `Ward 2345 6789 0124 Kheda` },
     },
-    { onCommitted: (stored) => void events.push(...stored) },
+    { drawnFor: undefined, onCommitted: (stored) => void events.push(...stored) },
   );
   return { lead, requestId, events };
 }
@@ -96,7 +96,7 @@ describe('an Aadhaar number typed into a note (crm.note.add)', () => {
         accountId: lead.account.id,
         body: `Customer read out Aadhaar 2345 6789 0124 for the subsidy form`,
       },
-      { onCommitted: (stored) => void events.push(...stored) },
+      { drawnFor: undefined, onCommitted: (stored) => void events.push(...stored) },
     );
     expect(await notesOf(lead.account.id)).toEqual([
       { body: 'Customer read out Aadhaar XXXX XXXX 0124 for the subsidy form' },
@@ -155,17 +155,22 @@ describe('an Aadhaar number typed into a note (crm.note.add)', () => {
     const idempotencyKey = newId();
     const input = { entityId: 1, accountId: lead.account.id, body: `Aadhaar no ${AADHAAR}` };
     const first = await executeCommand(caller, { entityIds: [1] }, addNote, input, {
+      drawnFor: undefined,
       idempotencyKey,
     });
     const requestId = newId();
     const again = await executeCommand(caller, { entityIds: [1], requestId }, addNote, input, {
+      drawnFor: undefined,
       idempotencyKey,
     });
     expect(again).toEqual(first);
     // The masked text hashes alike, so it is the same call too; other text is refused.
     const masked = { ...input, body: 'Aadhaar no XXXXXXXX0124' };
     expect(
-      await executeCommand(caller, { entityIds: [1] }, addNote, masked, { idempotencyKey }),
+      await executeCommand(caller, { entityIds: [1] }, addNote, masked, {
+        drawnFor: undefined,
+        idempotencyKey,
+      }),
     ).toEqual(first);
     await expect(
       executeCommand(
@@ -173,7 +178,7 @@ describe('an Aadhaar number typed into a note (crm.note.add)', () => {
         { entityIds: [1] },
         addNote,
         { ...input, body: 'Another note' },
-        { idempotencyKey },
+        { drawnFor: undefined, idempotencyKey },
       ),
     ).rejects.toMatchObject({ code: 'conflict', details: { reason: 'idempotency_mismatch' } });
     expect(await notesOf(lead.account.id)).toEqual([{ body: 'Aadhaar no XXXXXXXX0124' }]);
@@ -252,7 +257,7 @@ describe('a field left whole by design (org.entity.update)', () => {
       { entityIds: [ENTITY], requestId },
       updateEntity,
       { entityId: ENTITY, bankDetails: account, upiId },
-      { fieldCipher: cipher },
+      { drawnFor: undefined, fieldCipher: cipher },
     );
     const [stored] = await asMigrator(
       (m) => m<{ bank: unknown; upi: string }[]>`

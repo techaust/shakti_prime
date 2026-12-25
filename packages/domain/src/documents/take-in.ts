@@ -139,7 +139,10 @@ export async function takeInWhatsAppDocument(
   const log = deps.logger ?? jsonLogger();
   const scope = { entityIds: [entityId], requestId: deps.requestId };
   const run = <T>(command: Parameters<typeof executeCommand>[2], input: unknown): Promise<T> =>
-    executeCommand(deps.principal, scope, command, input, { hosted: deps.hosted }) as Promise<T>;
+    executeCommand(deps.principal, scope, command, input, {
+      drawnFor: undefined,
+      hosted: deps.hosted,
+    }) as Promise<T>;
   const facts = (intakeId: string) =>
     executeQuery(deps.principal, scope, (ctx) => readIntakeFacts(ctx, entityId, intakeId), {
       name: 'documents.intake.facts',

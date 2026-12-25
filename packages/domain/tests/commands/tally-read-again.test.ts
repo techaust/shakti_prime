@@ -159,7 +159,7 @@ beforeAll(async () => {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `G5 read again ${RUN}`, key: newConnectorKey().key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   for (const tallyCompany of [COMPANY, UNREAD]) {
     connector = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, mapTallyCompany, {

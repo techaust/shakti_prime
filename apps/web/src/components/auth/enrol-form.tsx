@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useState, type ReactNode } from 'react';
 import { beginTwoFactor, signOut, verifyTwoFactor } from '../../actions/auth';
 import type { FormState, TwoFactorState } from '../../actions/auth';
+import { DRAWN_FOR_FIELD } from '../../opened-for';
 import { useSayError } from '../../i18n/use-error-words';
 import { buttonLook } from '../button-look';
 import { blockWhilePending, Button, TextInput, useFormFeedback } from '../form';
@@ -29,9 +30,14 @@ type StepNumber = (typeof STEPS)[number];
  *
  * The app's link, the key and the codes live in the first step's answer and this page's memory
  * alone: never in the page's address, a log, an error report or the browser's storage.
+ *
+ * Every step says whose set-up it is (`person`), and stays theirs when the page is drawn again for
+ * somebody who signed in since: nobody confirms another's app (docs/07-security.md §3.1).
  */
-export function EnrolForm({ returnTo }: { returnTo?: string | undefined }) {
+export function EnrolForm({ person, returnTo }: { person: string; returnTo?: string | undefined }) {
   const t = useTranslations('auth.twoFactor');
+  const [mine] = useState(person);
+  const whose = <input type="hidden" name={DRAWN_FOR_FIELD} value={mine} />;
   const [begun, begin, beginning] = useActionState<TwoFactorState, FormData>(
     (previous, form) => settleForm(() => beginTwoFactor(previous, form)),
     {},
@@ -49,7 +55,7 @@ export function EnrolForm({ returnTo }: { returnTo?: string | undefined }) {
     return (
       <>
         {top(t('enrolTitle'), t('enrolIntro'))}
-        <PasswordStep state={begun} action={begin} pending={beginning} />
+        <PasswordStep whose={whose} state={begun} action={begin} pending={beginning} />
       </>
     );
   }
@@ -70,6 +76,7 @@ export function EnrolForm({ returnTo }: { returnTo?: string | undefined }) {
     <>
       {top(t('keepTitle'), t('keepIntro'))}
       <KeepStep
+        whose={whose}
         codes={begun.backupCodes ?? []}
         returnTo={returnTo}
         onBack={() => {
@@ -111,10 +118,12 @@ function SignOut() {
 }
 
 function PasswordStep({
+  whose,
   state,
   action,
   pending,
 }: {
+  whose: ReactNode;
   state: TwoFactorState;
   action: (form: FormData) => void;
   pending: boolean;
@@ -131,6 +140,7 @@ function PasswordStep({
         onSubmit={blockWhilePending(pending)}
         className="flex flex-col gap-4"
       >
+        {whose}
         {wrong ? null : (
           <FormNotice
             id={errorId}
@@ -249,10 +259,12 @@ function ConnectStep({ begun, onContinue }: { begun: TwoFactorState; onContinue:
 }
 
 function KeepStep({
+  whose,
   codes,
   returnTo,
   onBack,
 }: {
+  whose: ReactNode;
   codes: readonly string[];
   returnTo: string | undefined;
   onBack: () => void;
@@ -320,6 +332,7 @@ function KeepStep({
           onSubmit={blockWhilePending(pending)}
           className="flex flex-col gap-4"
         >
+          {whose}
           <ReturnTo path={returnTo} />
           {wrong ? null : (
             <FormNotice

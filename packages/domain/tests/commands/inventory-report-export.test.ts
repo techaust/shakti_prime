@@ -169,7 +169,7 @@ describe('inventory.report.export', () => {
       { entityIds: [E] },
       exportInventoryReport,
       { report: 'ageing', entityId: E, filters: {} },
-      { logger },
+      { drawnFor: undefined, logger },
     );
     expect('withValues' in ageing && ageing.withValues).toBe(false);
     expect(JSON.stringify(ageing)).not.toContain('"value"');

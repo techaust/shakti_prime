@@ -41,9 +41,11 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
     const input = newLead();
     const key = newId();
     const first = await executeCommand(caller, { entityIds: [1] }, createLead, input, {
+      drawnFor: undefined,
       idempotencyKey: key,
     });
     const repeat = await executeCommand(caller, { entityIds: [1] }, createLead, input, {
+      drawnFor: undefined,
       idempotencyKey: key,
     });
     expect(repeat).toEqual(first);
@@ -54,11 +56,13 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
     const caller = await createTestPrincipal('tele_caller_cc', [1]);
     const key = newId();
     await executeCommand(caller, { entityIds: [1] }, createLead, newLead(), {
+      drawnFor: undefined,
       idempotencyKey: key,
     });
     const other = newLead();
     await expect(
       executeCommand(caller, { entityIds: [1] }, createLead, other, {
+        drawnFor: undefined,
         idempotencyKey: key,
         logger: memoryLogger(),
       }),
@@ -72,8 +76,14 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
     const b = await createTestPrincipal('tele_caller_cc', [1]);
     const leadA = newLead();
     const leadB = newLead();
-    await executeCommand(a, { entityIds: [1] }, createLead, leadA, { idempotencyKey: key });
-    await executeCommand(b, { entityIds: [1] }, createLead, leadB, { idempotencyKey: key });
+    await executeCommand(a, { entityIds: [1] }, createLead, leadA, {
+      drawnFor: undefined,
+      idempotencyKey: key,
+    });
+    await executeCommand(b, { entityIds: [1] }, createLead, leadB, {
+      drawnFor: undefined,
+      idempotencyKey: key,
+    });
     expect(await contactsNamed(leadA.contact.name)).toBe(1);
     expect(await contactsNamed(leadB.contact.name)).toBe(1);
   });
@@ -83,6 +93,7 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
     const inventory = await createTestPrincipal('inventory_manager', [1]);
     await expect(
       executeCommand(inventory, { entityIds: [1] }, createLead, newLead(), {
+        drawnFor: undefined,
         idempotencyKey: key,
         logger: memoryLogger(),
       }),
@@ -96,13 +107,16 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
         { entityIds: [1] },
         createLead,
         { ...newLead(), pipelineKey: 'no_such_pipeline' },
-        { idempotencyKey: key, logger: memoryLogger() },
+        { drawnFor: undefined, idempotencyKey: key, logger: memoryLogger() },
       ),
     ).rejects.toMatchObject({ code: 'validation_failed' });
     expect(await keyStored(caller.id, key)).toBe(false);
 
     const retry = newLead();
-    await executeCommand(caller, { entityIds: [1] }, createLead, retry, { idempotencyKey: key });
+    await executeCommand(caller, { entityIds: [1] }, createLead, retry, {
+      drawnFor: undefined,
+      idempotencyKey: key,
+    });
     expect(await contactsNamed(retry.contact.name)).toBe(1);
     expect(await keyStored(caller.id, key)).toBe(true);
   });
@@ -114,6 +128,7 @@ describe('a command sent twice with one key acts once (docs/03-roadmap-appendix/
     const results = await Promise.allSettled(
       [0, 1].map(() =>
         executeCommand(caller, { entityIds: [1] }, createLead, input, {
+          drawnFor: undefined,
           idempotencyKey: key,
           logger: memoryLogger(),
         }),

@@ -513,7 +513,11 @@ describe('calls.ringing.signal: the Realtime wake-up of a ringing call', () => {
     input: Record<string, unknown>,
     entityIds = [ENTITY],
     requestId = newId(),
-  ) => executeCommand(principal, { entityIds, requestId }, signalRinging, input, { hosted: false });
+  ) =>
+    executeCommand(principal, { entityIds, requestId }, signalRinging, input, {
+      drawnFor: undefined,
+      hosted: false,
+    });
 
   it('is a command the platform runs for the person a call rings; nothing is sent without Realtime', async () => {
     const providerCallId = await ringing();

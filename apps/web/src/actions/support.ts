@@ -115,6 +115,7 @@ export function callerOptions(
   return {
     client: meta.client,
     onCommitted: nudgeOutbox,
+    drawnFor: undefined,
     ...(idempotencyKey === undefined ? {} : { idempotencyKey }),
   };
 }

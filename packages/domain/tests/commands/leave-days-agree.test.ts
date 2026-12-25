@@ -513,7 +513,7 @@ describe('why HR cancelled leave', () => {
           seenDaysKept: 2,
           reason: words,
         },
-        { idempotencyKey: pressId },
+        { drawnFor: undefined, idempotencyKey: pressId },
       );
     const first = await press(reason);
     expect(first).toMatchObject({

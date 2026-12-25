@@ -55,7 +55,7 @@ async function setup(file: string, bosUrl: string): Promise<void> {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `Outage rehearsal ${testTag(6)}`, key: made.key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   const company = `Outage ${testTag(8)} Shakti Supreme`;
   await executeCommand(exec, { entityIds: [1] }, mapTallyCompany, {

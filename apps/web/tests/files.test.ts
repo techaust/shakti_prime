@@ -426,7 +426,7 @@ describe('an upload from a screen, end to end on the development store', () => {
         kind: 'identity_proof',
         requirementKey: 'identity_proof',
       },
-      { hosted: false },
+      { drawnFor: undefined, hosted: false },
     );
     const openings = async () => {
       const [found] = await asMigrator(

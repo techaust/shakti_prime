@@ -147,7 +147,7 @@ describe('the connector’s routes answer 401 to any call but the connector’s,
       { entityIds: [1, 2, 3, 4] },
       registerTallyConnector,
       { name: `G5 sweep ${RUN}`, key: newConnectorKey().key },
-      { fieldCipher: cipher },
+      { drawnFor: undefined, fieldCipher: cipher },
     );
     connectorId = registered.id;
     await executeCommand(exec, { entityIds: [1] }, mapTallyCompany, {

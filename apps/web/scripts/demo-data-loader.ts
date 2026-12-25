@@ -507,6 +507,7 @@ function runner(deps: DemoDeps) {
     ): Promise<unknown> {
       writes += 1;
       return executeCommand(deps.operator, scope(entityIds), command, input, {
+        drawnFor: undefined,
         client: DEMO_CLIENT,
       });
     },

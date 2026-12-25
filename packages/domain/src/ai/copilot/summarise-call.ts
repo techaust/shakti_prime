@@ -194,7 +194,7 @@ async function discardTranscript(
       { entityIds: [entityId] },
       deleteCallRecording,
       { entityId, fileId },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
   } catch (error) {
     deps.logger?.log('warn', 'agent.copilot_transcript_not_discarded', { entityId, fileId, error });
@@ -285,7 +285,7 @@ async function noteFailure(
       { entityIds: [entityId] },
       recordTranscriptFailure,
       { entityId, providerCallId, failure },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
   } catch (error) {
     deps.logger?.log('warn', 'agent.copilot_transcript_failure_not_recorded', {
@@ -344,7 +344,7 @@ async function holdingCall(
       { entityIds: [entityId] },
       holdCallSummary,
       { entityId, providerCallId, claimId, hold: on },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
   const { outcome } = await hold(true);
   if (outcome === 'busy') {
@@ -557,6 +557,7 @@ async function summariseHeld(
     // The file's row first, `pending`, so bytes in the store always have one: a run that stops
     // before the attach leaves a pending row, which the sweep of abandoned uploads removes.
     const reserved = await executeCommand(deps.platform, scope, reserveCallTranscript, file, {
+      drawnFor: undefined,
       hosted: deps.hosted,
     });
     let attached: AttachCallTranscriptDto | undefined;
@@ -564,6 +565,7 @@ async function summariseHeld(
       await deps.store.put(key, text, 'text/plain');
       try {
         attached = await executeCommand(deps.platform, scope, attachCallTranscript, file, {
+          drawnFor: undefined,
           hosted: deps.hosted,
         });
       } finally {

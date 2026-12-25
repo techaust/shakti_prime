@@ -269,7 +269,7 @@ async function readVaultFile(
       scope,
       recordKnowledgeIndex,
       { entityId: job.fileEntityId, knowledgeFileId: facts.knowledgeFileId, ...input },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
     return {
       knowledgeFileId: result.knowledgeFileId,
@@ -370,7 +370,7 @@ async function readVaultFile(
           scope,
           recordKnowledgeTranscript,
           { entityId: job.fileEntityId, knowledgeFileId: facts.knowledgeFileId, transcript: heard },
-          { hosted: deps.hosted },
+          { drawnFor: undefined, hosted: deps.hosted },
         );
         const stored = result.stored
           ? heard

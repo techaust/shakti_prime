@@ -117,7 +117,7 @@ async function ingestAnswers(
       { entityIds: [source.entityId], requestId },
       ingestLead,
       input,
-      { idempotencyKey: ingestIdempotencyKey(args.channel, args.externalId) },
+      { drawnFor: undefined, idempotencyKey: ingestIdempotencyKey(args.channel, args.externalId) },
     );
   } catch (error) {
     // The lead of this provider id was made before, from answers the field map has read

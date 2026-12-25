@@ -138,7 +138,7 @@ export async function buildPrivacyExportJob(
       sha256: sha256Hex(stored),
       counts: archive.counts,
     },
-    { hosted: deps.hosted },
+    { drawnFor: undefined, hosted: deps.hosted },
   );
   log.log('info', 'privacy.export.built', {
     requestId: deps.requestId,

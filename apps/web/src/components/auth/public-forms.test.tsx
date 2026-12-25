@@ -100,7 +100,7 @@ describe('the other pages, one heading for each state', () => {
     ],
     ['the code', <CodeForm key="5" use="app" />, {}, en.auth.twoFactor.verifyTitle],
     ['a backup code', <CodeForm key="6" use="backup" />, {}, en.auth.twoFactor.backupTitle],
-    ['the set-up', <EnrolForm key="7" />, {}, en.auth.twoFactor.enrolTitle],
+    ['the set-up', <EnrolForm key="7" person="asha" />, {}, en.auth.twoFactor.enrolTitle],
   ])('%s', (_state, element, state, heading) => {
     expect(shown(element, state).headings).toEqual([heading.replaceAll("'", '&#x27;')]);
   });
@@ -125,7 +125,7 @@ describe('the set-up', () => {
   };
 
   it('hands the app its link on a phone, and asks for no code before the codes are kept', () => {
-    const { html, headings } = shown(<EnrolForm />, begun);
+    const { html, headings } = shown(<EnrolForm person="asha" />, begun);
     expect(headings).toEqual([en.auth.twoFactor.connectTitle]);
     expect(html).toContain('href="otpauth://totp/');
     expect(html).toContain('ABCD EFGH');

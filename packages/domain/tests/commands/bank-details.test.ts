@@ -128,7 +128,7 @@ describe('org.entity.update: the bank account (docs/07-security.md §5)', () => 
       { entityIds: [ENTITY], requestId },
       updateEntity,
       { entityId: ENTITY, bankDetails: ACCOUNT },
-      { fieldCipher: cipher, logger },
+      { drawnFor: undefined, fieldCipher: cipher, logger },
     );
     expect(dto).toMatchObject({ id: ENTITY, bankDetailsSet: true });
     expect(dto).not.toHaveProperty('bankDetails');

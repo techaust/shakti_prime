@@ -144,7 +144,7 @@ function runner(operator: Principal) {
         { requestId: newId(), ...(entityIds === undefined ? {} : { entityIds }) },
         command,
         input,
-        { client: REHEARSAL_CLIENT },
+        { drawnFor: undefined, client: REHEARSAL_CLIENT },
       ) as Promise<T>;
     },
     read<T>(

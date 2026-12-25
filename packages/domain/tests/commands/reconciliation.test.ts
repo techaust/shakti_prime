@@ -396,7 +396,7 @@ beforeAll(async () => {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `TC3 test ${RUN}`, key: key.key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   connector = await executeCommand(exec, { entityIds: [1, 2, 3, 4] }, mapTallyCompany, {
     connectorId: connector.id,

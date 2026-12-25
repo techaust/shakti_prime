@@ -116,7 +116,7 @@ export async function runChiefBriefing(
         facts: briefingFacts(kept.facts),
         agentRunId: run.runId,
       },
-      { idempotencyKey: chiefBriefingKey(input.entityId, input.briefingDate) },
+      { drawnFor: undefined, idempotencyKey: chiefBriefingKey(input.entityId, input.briefingDate) },
     );
     return { run, briefing };
   } catch (error) {

@@ -256,7 +256,7 @@ describe('crm.caller_profile.set_dial_phone', () => {
       { entityIds: [ENTITY], requestId },
       setDialPhone,
       { entityId: ENTITY, phone: '+919800000402' },
-      { hosted: false },
+      { drawnFor: undefined, hosted: false },
     );
     expect(answer).toEqual({ entityId: ENTITY, dialPhone: '+919800000402' });
     const rows = await asMigrator(
@@ -273,7 +273,7 @@ describe('crm.caller_profile.set_dial_phone', () => {
       { entityIds: [ENTITY], requestId: again },
       setDialPhone,
       { entityId: ENTITY, phone: '+919800000402' },
-      { hosted: false },
+      { drawnFor: undefined, hosted: false },
     );
     const saved = await asMigrator(
       (m) => m<{ n: number }[]>`
@@ -608,7 +608,7 @@ describe('click-to-dial turned off for a company', () => {
         { entityIds: [ENTITY], requestId },
         setFeatureFlag,
         { key: CLICK_TO_DIAL_FLAG, entityId: ENTITY, enabled: false },
-        { hosted: false },
+        { drawnFor: undefined, hosted: false },
       );
       const [audited] = await asMigrator(
         (m) => m<{ command: string; after: unknown; actor: string }[]>`
@@ -872,7 +872,7 @@ describe('call recordings: kept, removed after the retention period, played only
         { entityIds: [ENTITY], requestId },
         playCallRecording,
         input,
-        { hosted: false },
+        { drawnFor: undefined, hosted: false },
       );
       expect(answer).toEqual({
         providerCallId: call.id,

@@ -485,10 +485,11 @@ describe('the authenticator app and backup codes', () => {
     });
     const user = await personWithPassword('accounts');
     setRequest(await sessionCookie(user.email));
-    await expect(beginTwoFactor({}, form({ password: 'not the password' }))).resolves.toMatchObject(
-      { error: 'password_incorrect' },
-    );
-    await expect(verifyTwoFactor({}, form({ code: '000000' }))).resolves.toEqual({
+    const drawnFor = user.id;
+    await expect(
+      beginTwoFactor({}, form({ password: 'not the password', drawnFor })),
+    ).resolves.toMatchObject({ error: 'password_incorrect' });
+    await expect(verifyTwoFactor({}, form({ code: '000000', drawnFor }))).resolves.toEqual({
       error: 'authenticator_missing',
     });
   });
@@ -497,7 +498,8 @@ describe('the authenticator app and backup codes', () => {
     const user = await personWithPassword('accounts');
     const cookie = await sessionCookie(user.email);
     setRequest(cookie);
-    const begun = await beginTwoFactor({}, form({ password: GOOD_PASSWORD }));
+    const drawnFor = user.id;
+    const begun = await beginTwoFactor({}, form({ password: GOOD_PASSWORD, drawnFor }));
     expect(begun.error).toBeUndefined();
     expect(begun.qrDataUrl).toMatch(/^data:image\/png;base64,/);
     expect(begun.backupCodes).toHaveLength(10);
@@ -509,12 +511,30 @@ describe('the authenticator app and backup codes', () => {
     expect(link.searchParams.get('secret')).toBe(secret);
 
     setRequest(cookie);
-    await expect(verifyTwoFactor({}, form({ code: '000000' }))).resolves.toEqual({
+    await expect(verifyTwoFactor({}, form({ code: '000000', drawnFor }))).resolves.toEqual({
       error: 'code_incorrect',
     });
+    // The right code, from the page of somebody who was signed in before, or that does not say
+    // whose it is: nobody's app is confirmed, and no password is tried.
+    const code = totpCode(secret, new Date());
+    for (const other of [newId(), '']) {
+      setRequest(cookie);
+      await expect(verifyTwoFactor({}, form({ code, drawnFor: other }))).resolves.toEqual({
+        error: 'person_changed',
+      });
+      await expect(
+        beginTwoFactor({}, form({ password: GOOD_PASSWORD, drawnFor: other })),
+      ).resolves.toEqual({ error: 'person_changed' });
+    }
+    await expect(
+      asMigrator((m) => m`select two_factor_enabled as is_on from users where id = ${user.id}`),
+    ).resolves.toEqual([{ is_on: false }]);
     // Typed with a space, as people copy it from the app; the enrolment then opens Home.
     await expect(
-      verifyTwoFactor({}, form({ code: totpCode(secret, new Date()).replace(/^(\d{3})/, '$1 ') })),
+      verifyTwoFactor(
+        {},
+        form({ code: totpCode(secret, new Date()).replace(/^(\d{3})/, '$1 '), drawnFor }),
+      ),
     ).rejects.toThrow('redirect /home');
 
     // The next sign-in asks for the second step; a backup code answers it once.

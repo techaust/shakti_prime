@@ -574,6 +574,7 @@ describe('imports: commit and rollback', () => {
       commitImportBatch,
       { entityId: 1, jobId: job.id, batchSize: 2 },
       {
+        drawnFor: undefined,
         onCommitted: (events) => {
           committed.push(...events.map((e) => e.type));
           imported.push(...events.map((e) => (e.payload as { imported?: unknown }).imported));
@@ -671,6 +672,7 @@ describe('imports: commit and rollback', () => {
       commitImportBatch,
       { entityId: 1, jobId: job.id, batchSize: 3 },
       {
+        drawnFor: undefined,
         onCommitted: (events) => {
           reported.push(...events.map((e) => e.type));
         },
@@ -795,6 +797,7 @@ describe('imports: commit and rollback', () => {
       commitImportBatch,
       { entityId: 1, jobId: job.id },
       {
+        drawnFor: undefined,
         onCommitted: (events) => {
           committed.push(...events.map((e) => e.type));
         },

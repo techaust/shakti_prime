@@ -1785,7 +1785,7 @@ describe('a Concierge run with the visit tool, on the agent’s own path', () =>
       { entityIds: [E], agentThreadId: customer.threadId },
       proposeVisit,
       { entityId: E, threadId: customer.threadId, offerId },
-      { idempotencyKey: conciergeVisitKey(eventId) },
+      { drawnFor: undefined, idempotencyKey: conciergeVisitKey(eventId) },
     );
 
   it.each([

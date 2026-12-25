@@ -20,7 +20,7 @@ export const ingestThroughCommand: IngestLeadPort = async ({ input, idempotencyK
       { entityIds: [input.entityId], requestId: newId() },
       ingestLead,
       input,
-      { idempotencyKey },
+      { drawnFor: undefined, idempotencyKey },
     );
     return { accountId: out.accountId };
   } catch (error) {

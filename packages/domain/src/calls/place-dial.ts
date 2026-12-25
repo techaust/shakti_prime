@@ -71,7 +71,7 @@ export async function placeDial(
         scope,
         recordPhoneDnd,
         dndRecordInput(facts, facts.contactPhoneId, answer),
-        { hosted: deps.hosted },
+        { drawnFor: undefined, hosted: deps.hosted },
       );
     },
   });
@@ -108,7 +108,7 @@ export async function placeDial(
         ...(callSid === undefined ? {} : { callSid }),
         ...(status === 'failed' ? { endedAt: now.toISOString() } : {}),
       },
-      { hosted: deps.hosted },
+      { drawnFor: undefined, hosted: deps.hosted },
     );
 
   let sid: string;

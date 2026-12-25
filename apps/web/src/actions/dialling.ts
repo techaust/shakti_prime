@@ -100,9 +100,8 @@ export async function dialCall(
     const input = parseInput(DialCallInput, rawInput);
     const meta = await requestMeta();
     const now = (await testNow()) ?? new Date();
-    const options = unkeyedOptions(meta, sentWith);
-    // `placeDial` also runs a command of the platform's own, which is of no page.
-    delete options.drawnFor;
+    // Asked above. `placeDial` also runs a command of the platform's own, which is of no page.
+    const options = { ...unkeyedOptions(meta, sentWith), drawnFor: undefined };
     const provider = await dialler();
     try {
       const call = await asItsCommandSays(principal, options, () =>

@@ -91,7 +91,7 @@ export async function runImportCommit(
       requestId === undefined ? { entityIds } : { entityIds, requestId },
       commitImportBatch,
       { entityId: body.entityId, jobId: body.jobId },
-      { onCommitted: nudgeOutbox },
+      { drawnFor: undefined, onCommitted: nudgeOutbox },
     );
     const answer = () =>
       ImportCommitWorkerResponse.parse({
@@ -136,7 +136,7 @@ export async function giveUpImportCommit(
     { entityIds: [body.entityId], requestId },
     failImportJob,
     { entityId: body.entityId, jobId: body.jobId },
-    { onCommitted: nudgeOutbox },
+    { drawnFor: undefined, onCommitted: nudgeOutbox },
   );
   logger.log('warn', 'imports.commit_gave_up', { requestId, jobId: job.id, state: job.state });
   return ImportCommitWorkerResponse.parse({

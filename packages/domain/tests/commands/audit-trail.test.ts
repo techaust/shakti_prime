@@ -69,7 +69,7 @@ describe('the audit row of a command that commits (docs/03-roadmap-appendix/back
         { entityIds: [1], requestId },
         updateEntity,
         { entityId: 1, brandName: `${before.brand_name} Pumps` },
-        { client },
+        { drawnFor: undefined, client },
       );
       expect(await rowsOf(requestId)).toEqual([
         {
@@ -173,7 +173,7 @@ describe('the audit row of a call that does not commit', () => {
         { entityIds: [1], requestId },
         updateEntity,
         { entityId: 1, brandName: 'Not allowed' },
-        { client },
+        { drawnFor: undefined, client },
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(await rowsOf(requestId)).toEqual([
@@ -247,7 +247,7 @@ describe('the audit row of a call that does not commit', () => {
         { entityIds: [1], requestId },
         updateEntity,
         { entityId: 1, brandName: 'Ghost' },
-        { logger },
+        { drawnFor: undefined, logger },
       ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(logger.entries).toEqual([

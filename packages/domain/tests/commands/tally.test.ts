@@ -530,7 +530,7 @@ describe('tally.batch.ingest', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       batch(0, 10, [voucher(1, 3), voucher(2, 5, 'purchase'), voucher(3, 9, 'receipt')]),
-      { idempotencyKey: firstKey },
+      { drawnFor: undefined, idempotencyKey: firstKey },
     );
     expect(first).toEqual({
       company: COMPANY,
@@ -553,7 +553,7 @@ describe('tally.batch.ingest', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       batch(0, 10, [voucher(1, 3), voucher(2, 5, 'purchase'), voucher(3, 9, 'receipt')]),
-      { idempotencyKey: firstKey },
+      { drawnFor: undefined, idempotencyKey: firstKey },
     );
     expect(again).toEqual(first);
     const [audits] = await asMigrator(
@@ -573,7 +573,7 @@ describe('tally.batch.ingest', () => {
             { entityIds: [1] },
             ingestTallyBatch,
             batch(from, 20, [voucher(4, 20)]),
-            { idempotencyKey: newId() },
+            { drawnFor: undefined, idempotencyKey: newId() },
           ),
         ),
       ).toMatchObject({ code: 'conflict', reason: 'cursor_mismatch' });
@@ -602,7 +602,7 @@ describe('tally.batch.ingest', () => {
           },
         ],
       ),
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     expect(out.accepted).toEqual({
       vouchersNew: 0,
@@ -680,9 +680,7 @@ describe('tally.snapshot.record and tally.snapshot.confirm', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       batch(20, 60, many),
-      {
-        idempotencyKey: newId(),
-      },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     const held = await executeCommand(
       connectorPrincipal(),
@@ -800,7 +798,7 @@ describe('refused rows on a batch', () => {
           refused: [{ kind: 'voucher', guid: guid(1), alterId: from + 3, field: 'partyGstin' }],
         },
       },
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     const read = () =>
       asMigrator(
@@ -816,7 +814,7 @@ describe('refused rows on a batch', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       batch(from + 5, from + 6, [{ ...voucher(1, from + 6), voucherNo: 'TC2/1 again' }]),
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     expect((await read())[0]).toEqual({ refused: false, open: 0 });
   });
@@ -868,7 +866,7 @@ describe('rows held back from a batch', () => {
         [voucher(1, 4), voucher(400, 5)],
         [ledger(100, 6), ledger(102, 7, 'Sundry Creditors')],
       ),
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     expect(out).toEqual({
       company: NEXT_YEAR,
@@ -887,7 +885,7 @@ describe('rows held back from a batch', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       nextYear(10, 12, [voucher(401, 11)], []),
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     expect(next).toMatchObject({ lastAlterId: 12, held: [] });
     expect(next.accepted.vouchersNew).toBe(1);
@@ -903,7 +901,7 @@ describe('rows held back from a batch', () => {
       { entityIds: [1] },
       ingestTallyBatch,
       batch(from, from + 2, [voucher(3, from + 1, 'purchase')]),
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     expect(out.lastAlterId).toBe(from + 2);
     expect(out.held).toEqual([
@@ -1079,7 +1077,7 @@ describe('a snapshot in parts', () => {
           ledgers: [],
         },
       },
-      { idempotencyKey: newId() },
+      { drawnFor: undefined, idempotencyKey: newId() },
     );
     const snapshotId = newId();
     const at = new Date(Date.now() + 60_000).toISOString();

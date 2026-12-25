@@ -399,6 +399,7 @@ describe('a form opened for company 1, sent while company 2 is in view', () => {
       : { requestId };
     const send = () =>
       executeCommand(viewing(2, command), scope, command, input, {
+        drawnFor: undefined,
         openedFor: [1],
         onCommitted: (stored) => {
           events.push(...stored);
@@ -456,6 +457,7 @@ describe('a form opened for company 1, whose page was drawn again with a record 
     for (const inView of [viewing(2, command), viewing(2, command, [1, 2])]) {
       const requestId = newId();
       const answer = await executeCommand(inView, { requestId }, command, input, {
+        drawnFor: undefined,
         openedFor: [1],
       }).then(
         () => 'saved',

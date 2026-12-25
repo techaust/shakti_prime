@@ -101,6 +101,7 @@ export async function postIntegrationReplay(
     const input = parseReplay(text);
     if (input === undefined) throw new DomainError('validation_failed', 'invalid replay body');
     const result = await executeCommand(principal, { requestId }, replayDeadLetter, input, {
+      drawnFor: undefined,
       client: clientMeta(request.headers),
       onCommitted: nudgeOutbox,
     });

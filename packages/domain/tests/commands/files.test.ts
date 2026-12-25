@@ -188,7 +188,10 @@ describe('files.upload.begin', () => {
   it('acts once for a repeated idempotency key', async () => {
     const key = newId();
     const call = () =>
-      executeCommand(executive, { entityIds: [1] }, beginUpload, logo(), { idempotencyKey: key });
+      executeCommand(executive, { entityIds: [1] }, beginUpload, logo(), {
+        drawnFor: undefined,
+        idempotencyKey: key,
+      });
     const first = await call();
     const second = await call();
     expect(second).toEqual(first);

@@ -77,7 +77,7 @@ describe('realtime.token.issue', () => {
       { entityIds: [2, 1], requestId },
       issueRealtimeToken,
       {},
-      { client: { ip: '10.0.7.1', device: 'field tablet' } },
+      { drawnFor: undefined, client: { ip: '10.0.7.1', device: 'field tablet' } },
     );
     expect(RealtimeTokenGrant.parse(grant)).toEqual({
       jti: grant.jti,

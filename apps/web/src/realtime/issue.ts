@@ -15,6 +15,6 @@ export function issueGrantThroughCommand(
     { entityIds: principal.entityIds, requestId: meta.requestId },
     issueRealtimeToken,
     {},
-    { client: meta.client },
+    { drawnFor: undefined, client: meta.client },
   );
 }

@@ -82,6 +82,7 @@ describe('the Redis front of idempotency_keys', () => {
     const input = newLead();
     const key = newId();
     await executeCommand(caller, { entityIds: [1] }, createLead, input, {
+      drawnFor: undefined,
       idempotencyKey: key,
       idempotencyFront: front,
     });
@@ -89,6 +90,7 @@ describe('the Redis front of idempotency_keys', () => {
     const colleague = await createTestPrincipal('tele_caller_cc', [1]);
     const theirs = newLead();
     await executeCommand(colleague, { entityIds: [1] }, createLead, theirs, {
+      drawnFor: undefined,
       idempotencyKey: key,
       idempotencyFront: front,
     });
@@ -97,6 +99,7 @@ describe('the Redis front of idempotency_keys', () => {
     const demoted = { ...caller, permissions: [] };
     await expect(
       executeCommand(demoted, { entityIds: [1] }, createLead, input, {
+        drawnFor: undefined,
         idempotencyKey: key,
         idempotencyFront: front,
         logger: memoryLogger(),
@@ -115,6 +118,7 @@ describe('the Redis front of idempotency_keys', () => {
         createLead,
         { ...newLead(), pipelineKey: 'none' },
         {
+          drawnFor: undefined,
           idempotencyKey: key,
           idempotencyFront: front,
           logger: memoryLogger(),

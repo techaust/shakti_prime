@@ -128,7 +128,7 @@ async function main(): Promise<void> {
     { entityIds: [1, 2, 3, 4] },
     registerTallyConnector,
     { name: `G5 measure ${testTag(6)}`, key: made.key },
-    { fieldCipher: cipher },
+    { drawnFor: undefined, fieldCipher: cipher },
   );
   try {
     await executeCommand(exec, { entityIds: [1] }, mapTallyCompany, {
