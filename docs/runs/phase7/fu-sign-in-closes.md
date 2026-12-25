@@ -89,16 +89,7 @@ Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, 
 
 ### 25-12-2026, seat 19 (lane 1203): the mends of SC1 to SC7
 
-**Where it stands** (kept true with each push; `origin/join/two` was taken in once, `082b53011`, by `e802cebc7`)
-
-| # | State | Commit |
-|---|---|---|
-| SC1, SC2 | Built with its tests, in migration 0526: `app.night_closes()` is the one question of the closing, the lists and the notice; not yet run | `ab5dc14e1` and the one after it |
-| SC3 | Built with its tests, not yet run | the same |
-| SC4, SC6, SC7 | Built, not yet run: the row's title is true of both, the comment, the catalogue's word | the same |
-| SC5 | Done, and phase5 §6.4, DATABASE, SECURITY and the generated documents | `5fb0979fe` |
-
-**Run:** 18 files of `packages/db` on the fresh database, 1,542 passed. **Not run yet:** the domain and web files, each guard taken out once, typecheck, lint and the unit tests, which are the next step in that order.
+**Where it stands** (`origin/join/two` was taken in once, `082b53011`, by `e802cebc7`): SC1 to SC7 are built and pushed, in migration 0526. **Run on `6c78de708`:** the domain files (29, 792 passed) and the web files (10, 272 passed); before them, on the fresh database, 18 files of `packages/db` (1,542 passed); each guard taken out once and red. **Not run yet:** the unit tests, typecheck, lint, copy-lint, `format:check` and `db:generate`, which are the next step.
 
 ## Review
 
