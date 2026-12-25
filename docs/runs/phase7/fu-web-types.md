@@ -149,4 +149,18 @@ No page is over its limit, and none is nearer to it than before. No page has und
 - Next: the journeys `access` and `shell` on this build (`apps/web/.next` of this worktree), which the seat runs, as the frame and its "not found" screen are drawn there; no picture should change; then `fix/fu-two-tabs`, and measure again.
 - How to measure: `pnpm build`, then `pnpm --filter web js-budget`. For what a page carries: `apps/web/.next/diagnostics/route-bundle-stats.json` names each page's `firstLoadChunkPaths`; a module's number (`,747231,`) found in two files of one page is loaded twice.
 
+### 25-12-2026, seat 19 (the seat session): two journeys on the build with the mend
+
+`access.spec.ts` and `shell.spec.ts` in the Linux image, on the build of `eaeebb1a2`, each project on a fresh database: 95, 95 and 106 passed (desktop light, desktop dark, phone). The only failures are seven comparisons of pictures:
+
+| Picture | Projects | What differs |
+|---|---|---|
+| `access.spec.ts/not-found-tele-caller` | all three | the staff frame's not-found screen has its newer look: in the middle, near the top |
+| `shell.spec.ts/settings` | all three | the list has *Call results and scores* and *Referral partners* |
+| `shell.spec.ts/phone-bar` | phone | the five places stand a few pixels apart from before |
+
+**None comes from the mend:** it changes `app/error.tsx` and `app/not-found.tsx` alone, and none of the three pictures shows either. The baselines are older than the joined screens. They are the same files on `join/two` at `b80598ef2`, so its run on GitHub is expected to fail on them until they are drawn again there. They were not drawn again here, since `join/two` has moved on past this tree.
+
+Not tried in a browser: the link home on the two root screens.
+
 ## Review
