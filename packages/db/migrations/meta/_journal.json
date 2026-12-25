@@ -3578,6 +3578,20 @@
       "when": 1798188485754,
       "tag": "0510_vs_stock_blind_by_company",
       "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1798198049245,
+      "tag": "0511_dispatch_kit_value",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1798198068026,
+      "tag": "0512_dispatch_kit_value_rls",
+      "breakpoints": true
     }
   ]
 }

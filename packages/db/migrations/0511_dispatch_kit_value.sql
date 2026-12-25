@@ -1,0 +1,2 @@
+ALTER TABLE "dispatch_lines" ADD COLUMN "kit_value" numeric(14, 2);--> statement-breakpoint
+ALTER TABLE "dispatch_lines" ADD CONSTRAINT "dispatch_lines_kit_value_check" CHECK ("dispatch_lines"."kit_value" is null or ("dispatch_lines"."kit_value" >= 0 and "dispatch_lines"."value" is null));
