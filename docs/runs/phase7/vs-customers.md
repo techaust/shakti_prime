@@ -526,3 +526,37 @@ Beside these 27: a chat's STOP, a tag, a customer's and a person's details, a de
 | N5 | **high; not made by this slice, so it does not hold this merge, but no promotional call should go out before it is mended** | `app.dial_facts()`, `queries/calls/dial-plan.ts`, `telecom/dial-plan.ts` `prepareDial()` (`dndIsFresh`, 7 days) | **The dial does not ask the register again when the record's own check is under seven days old.** So of two records with one number, one checked clean five days ago and one found on the do-not-disturb list yesterday, the first is dialled: **the promotional call is placed to a number we know is on the list.** D2 and the ruling on it rest on "the dial asks the register again", which is true only of an old check. After a join the same holds, with both people on one customer | in `app.dial_facts()` too, not in the lists alone: the number is on the list when the newest check of any holder of it says so, in one statement as consent is asked there (`withdrawn_contacts`). It is a migration, and `calls.call.dial` needs the test: two holders, one answer | run: two customers of one caller, `prepareDial()` allowed it without asking the register, and `calls.call.dial` answered with a placement, `promotional`; from the other record `recipient_on_dnd` |
 
 So D2 itself I came to by the same way, and would put it higher than medium for this reason: the lists are only where it shows.
+
+**What else asks do-not-disturb by the row alone, for one mend** (every use of `is_dnd` in the code, searched)
+
+| Where | What it does with it | How I know |
+|---|---|---|
+| `app.dial_facts()`: the dial (`calls.call.dial`), the plan the screens show (`prepareDial()`), and **the number shown to call by hand** (`dialNumber()`, `queries/calls/call-queue.ts:478`) | all three take this one row's mark; by hand too the whole number is given on the clean record and refused on the other | run, all three |
+| `queries/crm/list-leads.ts:230` `customersOf()`: the leads and customers lists, a customer's header and Open now | the button, D2 | run on the lists; the rest read |
+| `queries/crm/customer-parts.ts:200` | the mark beside each number under People | read |
+| `queries/projects/project-visits.ts:262` | whether a visit's customer may be rung | read |
+| `queries/calls/call-queue.ts:343` | the Calling queue does not ask it at all: a row shows a withdrawn consent, never the list; the number is refused when it is asked for | read |
+| Messages, templates, payment reminders, a document asked for, the voice agent | none of them asks it. They go by the chat's STOP and by consent; the voice agent rings nobody of its own accord. There is no campaign | read |
+
+**One mend for all:** let `app.record_phone_dnd()` write the answer to every row that has the number, whichever company it is in, and let a row made later with the number take the newest answer (the guard `contact_phones_dnd_guard` refuses a person's mark at an insert, so it belongs in that trigger). Then no reader changes, the lists cost nothing more, and a join has nothing to settle. Rows that differ today need one update in the migration.
+
+#### 3. Both pools, null settings, forged input
+
+**How (run).** 35 people made by the session's own functions: each of the eleven roles in company 1 alone and in companies 1 and 2, and thirteen pairs of different roles, under All companies and in each company alone. Beside a customer of their own and a colleague's, they asked 57 reads of the area on `app_user` and on `app_reader`, and the two answers were compared letter by letter: 5,063 comparisons.
+
+- **The pools:** 5,047 were the same. The 16 that differ are counts, first rows and cards of whole-company readers between which my own race runs had added customers; it is asked again on a quiet database before the verdict.
+- **Who opens a colleague's customer:** an Executive, a General Manager, a Project Manager, Accounts and an Inventory Manager, and no other role. With two roles, only what both allow under All companies, and what the one role allows in its own company: a caller who is General Manager elsewhere opens it there alone.
+- **A loan's amount** comes empty for the Inventory Manager, and HR is refused.
+- **Null settings:** no table of the area gives a row, and `customer_search_ids`, `lead_search_ids`, `account_orders_without_prices`, `orders_without_prices`, `call_opt_out`, `contact_phone_status`, `lead_phone_status` and `dial_facts` refuse (42501).
+- **26 commands on a colleague's customer**, by each role and by five pairs of roles, with the customer's own company and with the other one named: done only by a role that covers the customer in the company named. An own-scope role gets "not found", but for an enquiry and a new lead, which are answered that a colleague looks after them, as designed.
+- **A search tells nothing hidden:** its lookup keeps to customers the reader may open before it counts, cuts or says that there are more, and every number it finds by, the reader may read in full on the customer's page.
+
+| # | Severity | Where | What is wrong, and the case | The fix | How I know |
+|---|---|---|---|---|---|
+| N6 | low, a pattern of the whole app | `queries/keyset-sort.ts` `VALUE_FORMS`; the history's and the pairs' cursors; `SearchTextSchema`, `campaign`, `stageKey` | A cursor made by hand with a day that is none, a score over the integer or a certainty over 32,767, and a search or a filter with a zero byte (`?q=ab%00cd` in the address), reach the database and come back as an error of ours instead of "check the details". Nothing is told or changed; the log is filled | refuse a zero byte in the shared text schema; bound the numbers and read the time in the cursor's check | run: 37 made-up inputs on 11 reads by four people; all others are refused in words or answer as they should |
+
+#### 4. Which rules have a test
+
+**How (run).** In a copy outside the branch 31 rules were taken out one at a time and the slice's tests of that read or command run (`customer-views`, `customers`, `lead-views`, `lead-board`, `duplicate-pair`, `add-contact`, and where it fits `customers-two-roles`, `duplicates`, `agent-refusals`). **Caught, 15:** a whole number in a lead's row and in Open now, Call on a board's card, an agent on either list and on the page, the pairs offered to all, the papers counted in a pair, a customer opened in a company not asked for, the companies of a team lead read as one, the cut search said, the history's words, and of the new command a colleague's number, a number already there, people only and the hold beside a join.
+
+**Not caught by those tests, 16.** The whole of the domain's reads and the join's tests run now with these taken out together; only what stays unseen there is a finding, and it is named here when that run is over: `mayCall` and `mayGiveOut` in the list; the lead a call goes on, for whom calls nobody or does not cover it; a withdrawn consent as a reason; an order or a project of a hidden customer; a joined-away customer in the list and on the page; the price list's name and the right to change it; the orders with prices; the quotes; a company outside the request (two); a pair without `crm.lead.merge`; a second owner. Some have a second guard behind them (row security, the command's own check, a unique index), so this is about tests, not about a leak.
