@@ -39,7 +39,8 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') {
       event.preventDefault();
-      // Leaving the box saves it; the last one is not left.
+      // Leaving the box saves it, unless it asks for a press; the last one is not left.
+      if (box?.asks === true) void prices.save(row);
       if (!toNextBox(event.currentTarget)) void prices.save(row);
     } else if (event.key === 'Escape' && box !== undefined) {
       event.preventDefault();
@@ -72,7 +73,7 @@ export function PriceBox({ row, prices }: { row: PriceSheetRowDto; prices: Typed
             }}
             onKeyDown={onKeyDown}
             onBlur={() => {
-              void prices.save(row);
+              void prices.leave(row);
             }}
           />
         </span>

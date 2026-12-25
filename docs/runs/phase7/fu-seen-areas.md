@@ -51,6 +51,8 @@ The answer to an approval is read again behind the notice, so the load, the pape
 
 `packages/domain/src/command/changed-meanwhile.ts` and its contract are used by no command of the projects' people or details now. They stay: the settings use them, and the lead counts what those send under `opened` or `shown` as `seen`.
 
+**A typed price goes over another only on a press.** The journey found that leaving the box saved it, so whoever was told of a colleague's price and then went elsewhere wrote over it. Now only Enter, Try again or another price typed does. And a price set while the person typed over the one being saved is asked about at the next save, since the box had said nothing of it. Both have a test that fails without the mend. The journey's accessibility check also found that Try again was announced by other words than those on it; the words are mended.
+
 **A paper two steps ask for.** The Papers tab lists it once, under the first of them, while an ask for the later step names it too. The question there left it out, and with `seen` the first press would have been refused for a change nobody made. The tab now has each step's own papers (`missingOf` of `ProjectPapersDto`, from the read it made already), so the question names what is asked for. No company has such a paper as seeded; an Executive can set one.
 
 ### The merges

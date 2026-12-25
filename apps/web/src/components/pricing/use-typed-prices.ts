@@ -24,6 +24,8 @@ export interface TypedBox {
   state: 'typing' | 'saving' | 'checking' | 'saved' | 'wrong' | 'failed' | 'emptied';
   /** Why it is not saved, from the catalogue. */
   why?: string;
+  /** It would go over a price the person was just told of: only their next press sends it. */
+  asks?: boolean;
 }
 
 /** Who took the draft from under the typing, and when: approved, or withdrawn with neither. */
@@ -178,9 +180,9 @@ export function useTypedPrices({
     async (row: PriceSheetRowDto, typed: string, price: string) => {
       // Something else was typed in the box meanwhile: that is what it holds now.
       const overtaken = () => latest.current[row.id]?.typed !== typed;
-      const say = (state: 'saved' | 'failed', why?: string) => {
+      const say = (state: 'saved' | 'failed', why?: string, asks = false) => {
         if (!overtaken()) {
-          const box: TypedBox = { typed, state, ...(why === undefined ? {} : { why }) };
+          const box: TypedBox = { typed, state, asks, ...(why === undefined ? {} : { why }) };
           change(row.id, box);
           if (state === 'saved') {
             setTimeout(() => {
@@ -191,15 +193,16 @@ export function useTypedPrices({
         if (state === 'saved') announce();
       };
 
-      const notSaved = (why: string) => {
-        if (here.current) say('failed', why);
+      const notSaved = (why: string, asks = false) => {
+        if (here.current) say('failed', why, asks);
         else toast.error(t('lost', { name: row.name, why }));
       };
       /** Another price stands there: it is said, and the next press is held to it. */
       const another = (was: string | null, now: string, by?: AsReadChange['by']) => {
-        known.current.set(row.id, now);
+        // Typed over meanwhile, the box tells nothing of it: its next save is asked about anew.
+        if (!overtaken()) known.current.set(row.id, now);
         const words = meanwhile(was, now, by);
-        notSaved(here.current ? `${words} ${t('meanwhile.yours')}` : words);
+        notSaved(here.current ? `${words} ${t('meanwhile.yours')}` : words, true);
       };
 
       const before = unknown.current.get(row.id);
@@ -329,6 +332,14 @@ export function useTypedPrices({
     [change, inTurn, putBack, send],
   );
 
+  /** Leaving a box saves it, but never over a price its person was just told of. */
+  const leave = useCallback(
+    async (row: PriceSheetRowDto) => {
+      if (latest.current[row.id]?.asks !== true) await save(row);
+    },
+    [save],
+  );
+
   /** The rows as another view of the list reads them now, but for those still being typed on. */
   const forgetRows = useCallback(() => {
     setRows((all) => {
@@ -365,6 +376,7 @@ export function useTypedPrices({
     onlyOnTheWay: unsaved.every((id) => isOnTheWay(boxes[id])),
     type,
     save,
+    leave,
     putBack,
     forgetRows,
     allSaved,

@@ -451,6 +451,48 @@ describe('against what the database holds', () => {
     expect(rowOf(2)).toContain(words.saved);
   });
 
+  it('writes over a price it was told of on Enter alone, never by leaving the box', async () => {
+    await type(2, '777');
+    stored[rows[1].id] = '950.00';
+    await press('Enter');
+    await settled();
+    await acted(() => {
+      box(2).focus();
+    });
+    await acted(() => {
+      box(1).focus();
+    });
+    await settled();
+    expect([inDatabase(2), box(2).value, failed(2)]).toEqual(['950.00', '777', true]);
+    await acted(() => {
+      box(2).focus();
+    });
+    await press('Enter');
+    await settled();
+    expect(inDatabase(2)).toBe('777.00');
+  });
+
+  it('asks anew of a price set while another was typed over the one being saved', async () => {
+    const real = actions.setPrice;
+    actions.setPrice = save.action;
+    await type(2, '777');
+    await press('Enter');
+    await type(2, '778');
+    stored[rows[1].id] = '950.00';
+    const now = { state: 'draft', price: '950.00' };
+    await save.answer(0, {
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: ['price'], by, at: null, now },
+    });
+    actions.setPrice = real;
+    await settled();
+    await press('Enter');
+    await settled();
+    expect(inDatabase(2)).toBe('950.00');
+    expect(rowOf(2)).toContain('Asha Rao changed it from ₹200.00 to ₹950.00');
+  });
+
   it('says it of a first price, of one’s own on another page, and shows it on Escape', async () => {
     stored[rows[0].id] = '50.00';
     await enter(1, '10');
