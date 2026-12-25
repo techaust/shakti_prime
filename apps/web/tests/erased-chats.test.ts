@@ -26,6 +26,7 @@ import {
   sendWhatsAppMessage,
   startPrivacyRequest,
 } from '@shakti/domain';
+import { redactText } from '@shakti/domain/redaction';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { WhatsAppClient } from '../src/integrations/whatsapp/client';
@@ -348,7 +349,9 @@ describe('the ids WhatsApp gave the messages of an erased person', () => {
 
   it('never reach the audit trail whole, when a command on them fails', async () => {
     const waId = `91${testPhone()}`;
-    const id = wamid(waId);
+    // One whose digest the trail leaves whole: it covers any long run of figures, as some have.
+    let id = wamid(waId);
+    while (redactText(providerIdDigest(id)) !== providerIdDigest(id)) id = wamid(waId);
     const inbound = {
       phoneNumberId: newId(),
       waId,
@@ -382,8 +385,7 @@ describe('the ids WhatsApp gave the messages of an erased person', () => {
       ingestThroughCommand({ input: lead as never, idempotencyKey: newId() }),
     ).rejects.toThrow();
     expect(await placesOf(id)).toEqual([]);
-    // By its first letters: the trail covers any long run of figures in it.
-    expect(await placesOf(providerIdDigest(id).slice(0, 14))).toEqual(['audit_logs.input_json']);
+    expect(await placesOf(providerIdDigest(id))).toEqual(['audit_logs.input_json']);
   });
 });
 
