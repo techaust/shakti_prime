@@ -136,13 +136,23 @@ test.describe('as a tele-caller', () => {
     });
   });
 
-  test('changes the words where they stand; leaving the page sends the answer', async ({
+  test('changes the words where they stand, also with no signal; leaving the page sends the answer', async ({
     page,
   }) => {
     const note = INBOX_SUGGESTIONS[projectName()].edit;
     await openInbox(page);
     const item = await openSuggestion(page, note, 'Call to Kavita Saini');
     await item.getByLabel('What to do').fill(EDITED_NOTE);
+    // With no signal the answer comes back, on the same page and with her words.
+    await page.context().setOffline(true);
+    await item.getByRole('button', { name: 'Add task' }).click();
+    await tenSeconds(page);
+    const refused = page.getByText('This did not go through: Call to Kavita Saini');
+    await expect(refused.filter({ visible: true })).toBeVisible();
+    await page.context().setOffline(false);
+    await page.getByRole('button', { name: 'Open it' }).click();
+    await expect(item.getByLabel('What to do')).toHaveValue(EDITED_NOTE);
+    // Pressed again it is the same answer, so nothing is added twice.
     await item.getByRole('button', { name: 'Add task' }).click();
     // Another suggestion has taken its place; what she typed goes with the answer.
     await expect(inboxRow(page, note)).toHaveCount(0);
