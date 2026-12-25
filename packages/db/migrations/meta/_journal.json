@@ -3354,6 +3354,27 @@
       "when": 1798112187813,
       "tag": "0478_fu_erase_own_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 479,
+      "version": "7",
+      "when": 1798133697265,
+      "tag": "0479_fu_person_leaves",
+      "breakpoints": true
+    },
+    {
+      "idx": 480,
+      "version": "7",
+      "when": 1798133708996,
+      "tag": "0480_fu_person_leaves_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 481,
+      "version": "7",
+      "when": 1798156698088,
+      "tag": "0481_fu_person_leaves_check",
+      "breakpoints": true
     }
   ]
 }

@@ -21,11 +21,12 @@ import {
 import { Ellipsis } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { listUsers } from '../../actions/admin';
 import { USER_SORT_COLUMNS } from '../../screens/contract-values';
 import { DateTime } from '../date-time';
-import { needsEveryCompany, roleNeed, userActions } from '../../screens/user-roles';
+import { needsEveryCompany, roleNeed, shownStatus, userActions } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { sortInput, toListSort } from '../screens/list-sort';
 import { useQuery } from '../screens/use-command';
@@ -34,6 +35,7 @@ import { ViewsMenu } from '../screens/views-menu';
 import { PhonesSheet } from './phones-sheet';
 import { SessionsSheet } from './sessions-sheet';
 import {
+  InviteAgainForm,
   InviteForm,
   LiftLockForm,
   MoveLeadsForm,
@@ -64,6 +66,7 @@ type Open =
         | 'roles'
         | 'suspend'
         | 'reactivate'
+        | 'inviteAgain'
         | 'reset'
         | 'liftLock'
         | 'sessions'
@@ -104,8 +107,15 @@ export function UsersScreen({
   const t = useTranslations('users');
   const common = useTranslations('common');
   const roles = useTranslations('roles');
+  const router = useRouter();
   const moveNotice = useMoveLeadsNotice();
   const [rows, setRows] = useState(initial.items);
+  // The page read again after a change made above the list: its rows are as they are now.
+  const [read, setRead] = useState(initial);
+  if (read !== initial) {
+    setRead(initial);
+    setRows((all) => all.map((u) => initial.items.find((now) => now.id === u.id) ?? u));
+  }
   const [nextCursor, setNextCursor] = useState(initial.nextCursor);
   const [open, setOpen] = useState<Open | undefined>(
     startInviting ? { kind: 'invite' } : undefined,
@@ -145,6 +155,8 @@ export function UsersScreen({
   ];
   const replace = (user: UserDto) => {
     setRows((all) => all.map((u) => (u.id === user.id ? user : u)));
+    // What the page says above the list of whoever left goes with it.
+    router.refresh();
   };
 
   function loadMore() {
@@ -180,7 +192,9 @@ export function UsersScreen({
       id: 'status',
       header: t('columns.status'),
       cell: (u) => (
-        <StatusBadge tone={STATUS_TONE[u.status]}>{t(`status.${u.status}`)}</StatusBadge>
+        <StatusBadge tone={STATUS_TONE[shownStatus(u)]}>
+          {t(`status.${shownStatus(u)}`)}
+        </StatusBadge>
       ),
     },
     {
@@ -344,7 +358,26 @@ export function UsersScreen({
                 onDone={(user) => {
                   replace(user);
                   close();
-                  toast.success(t('reactivateDialog.done', { name: user.displayName }));
+                  toast.success(
+                    t(
+                      user.status === 'invited'
+                        ? 'reactivateDialog.doneInvited'
+                        : 'reactivateDialog.done',
+                      {
+                        name: user.displayName,
+                      },
+                    ),
+                  );
+                }}
+              />
+            ) : dialog.kind === 'inviteAgain' ? (
+              <InviteAgainForm
+                user={dialog.user}
+                onCancel={close}
+                onDone={(user) => {
+                  replace(user);
+                  close();
+                  toast.success(t('inviteDialog.done', { email: user.email }));
                 }}
               />
             ) : dialog.kind === 'moveLeads' ? (
@@ -485,6 +518,7 @@ function RowMenu({
           {canRevokePhones ? item(menu, 'phones', t('phones')) : null}
           {can.liftLock ? item(menu, 'liftLock', t('liftLock')) : null}
           {can.moveLeads ? item(menu, 'moveLeads', t('moveLeads')) : null}
+          {can.inviteAgain ? item(menu, 'inviteAgain', t('inviteAgain')) : null}
           {can.resetAuthenticator || can.suspend || can.reactivate ? (
             <menu.DropdownMenuSeparator />
           ) : null}

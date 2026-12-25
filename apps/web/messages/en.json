@@ -128,7 +128,6 @@
     "team_name_taken": "This company already has a team with this name. Choose another name.",
     "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
     "user_missing": "We couldn't find this team member. The list may have changed.",
-    "user_offboarded": "This person has left. Invite them again to give access.",
     "self_suspend": "You can't suspend your own access. Ask another Executive.",
     "self_two_factor_reset": "You can't reset your own authenticator app. Use one of your backup codes, or ask another Executive.",
     "self_lock_clear": "You can't lift the sign-in lock on your own account. Ask another Executive.",
@@ -136,6 +135,7 @@
     "session_missing": "This sign-in has already ended.",
     "account_missing": "We couldn't find this customer. Check the customer and try again.",
     "self_role_change": "You can't change your own roles. Ask another Executive.",
+    "own_access_changed": "Your own access changed while you were doing this, so nothing was saved. Sign in again to carry on.",
     "user_roles_outside_scope": "This person also works in a company you are not viewing. Switch to all companies and try again.",
     "last_executive": "This would leave no one who can manage the whole group. Make another person an Executive first.",
     "price_list_group_scope": "This price list is shared by all companies. Switch to all companies to change it.",
@@ -623,6 +623,11 @@
     "employee_manager_missing": "The chosen manager is not on this company's staff. Choose another manager.",
     "employee_manager_cycle": "This manager reports to the person, so they cannot be their manager. Choose another manager.",
     "employee_left_before_joining": "The leaving date is before the joining date. Check both dates.",
+    "employee_on_staff": "This person is on the staff list already. Reload the page to see them.",
+    "employee_own_return": "Your last day is set, so you can't change it or put yourself back on a staff list. Ask another person in HR.",
+    "employee_leaving_over": "Their last day is over. Reload the page, then put them back on the staff list.",
+    "employee_back_before_leaving": "The day they come back must be after their last day. Check the date.",
+    "employee_back_ahead": "The day they come back is still to come. Put them back on that day.",
     "shift_missing": "This shift is no longer on the list. Refresh the page to see the current shifts.",
     "shift_name_taken": "A shift with this name already exists. Choose another name.",
     "hr_setting_company_fixed": "The company of this setting cannot be changed. Add a new one for the other company instead.",
@@ -832,7 +837,7 @@
     "autonomy_automatic_by_signoff": "An agent acts on its own only after an Executive signs off its record for that kind of action. Choose Shadow, Suggest or Needs approval here.",
     "promotion_rule_not_met": "This agent has not earned the right to act on its own here yet. It needs at least 200 decisions on this kind of action in the last 90 days, with 95 in 100 approved without changes.",
     "agent_action_not_automatic": "This kind of action always waits for a person, so the agent cannot do it on its own.",
-    "own_employee_missing": "You are not on this company's staff list yet, so this can't be recorded. Ask HR to add you.",
+    "own_employee_missing": "You are not on this company's staff list, so this can't be recorded. If you work here, ask HR to add you.",
     "record_id_taken": "This was already saved by someone else. Refresh the page and start again.",
     "attendance_selfie_missing": "We couldn't find your photo for this check-in. Take the photo again and check in.",
     "attendance_selfie_used": "This photo is already on another check-in. Take a new photo and check in.",
@@ -2029,6 +2034,7 @@
         "money": "the money to come in",
         "stuck": "the late projects",
         "briefing": "this morning’s summary",
+        "leaving": "who has left",
         "list": "this list"
       }
     },
@@ -3677,7 +3683,8 @@
       "resetAuthenticator": "Reset authenticator app",
       "liftLock": "Lift sign-in lock",
       "moveLeads": "Move all leads",
-      "phones": "Phones"
+      "phones": "Phones",
+      "inviteAgain": "Send invitation again"
     },
     "rolesField": {
       "legend": "Role and team in each company",
@@ -3731,9 +3738,16 @@
     },
     "reactivateDialog": {
       "title": "Reactivate {name}",
-      "intro": "They can sign in again with their own password.",
+      "intro": "They can sign in again with their own password. If they never set one, send them the invitation again.",
       "submit": "Reactivate",
+      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
+      "doneInvited": "{name} is invited again. Send them the invitation again.",
       "done": "{name} can sign in again."
+    },
+    "inviteAgainDialog": {
+      "title": "Send {name} the invitation again",
+      "intro": "A new email goes to {email} with a link to choose their password. The link works for one day, and an earlier one stops working.",
+      "submit": "Send invitation"
     },
     "resetDialog": {
       "title": "Reset the authenticator app for {name}",
@@ -4122,6 +4136,8 @@
       "employeeCreate": "Person added to the staff",
       "employeeUpdate": "Staff details changed",
       "employeeDeactivate": "Person marked as left",
+      "employeeReinstate": "Person put back on the staff list",
+      "employeeLeavingCancel": "Last day on the staff taken back",
       "shiftSet": "Shift saved",
       "holidaySet": "Holiday list changed",
       "leaveTypeSet": "Leave type saved",
@@ -4328,7 +4344,8 @@
       "whatsappVoiceNotePlay": "WhatsApp voice note played",
       "whatsappVoiceNoteDelete": "Old WhatsApp voice note removed",
       "mobileSecondFactor": "Authenticator code given again on the field app",
-      "unavailabilityRecordLeave": "Time away updated for leave"
+      "unavailabilityRecordLeave": "Time away updated for leave",
+      "signInCloseLeft": "Sign-in closed because the person left"
     },
     "events": {
       "entityUpdated": "Company details changed",
@@ -4419,6 +4436,8 @@
       "leaveApproved": "Leave approved",
       "leaveChanged": "Approved leave cancelled or shortened",
       "staffSignInChanged": "Sign-in changed on a staff record",
+      "staffLeft": "Person marked as left",
+      "staffBack": "Person put back on the staff list",
       "visitPeopleChanged": "People who go on visits changed",
       "reservationFilled": "Stock set aside for waiting orders",
       "reservationExtended": "Stock hold extended",
@@ -4504,6 +4523,8 @@
       "entityRoles": "Roles",
       "bosRole": "Role",
       "revokedSessions": "Devices signed out",
+      "leftTeams": "Archived teams taken off",
+      "personLeft": "Closed because they left",
       "twoFactorEnabled": "Authenticator app set up",
       "theme": "Appearance",
       "contrast": "Contrast",
@@ -4870,7 +4891,8 @@
       "office": "Office",
       "joinedOn": "Joined on",
       "active": "On the staff",
-      "leftOn": "Left on",
+      "backFrom": "Back on the staff list from",
+      "leftOn": "Last day on the staff",
       "shiftName": "Shift name",
       "startTime": "Starts at",
       "endTime": "Ends at",
@@ -7689,7 +7711,8 @@
       "inventory_dispatch_arrive": "Record the arrival of material at the site of a job",
       "help_feedback_read": "Read the feedback people send from the help panel",
       "agents_briefing_write": "Write the morning briefing",
-      "projects_unavailability_process": "Show approved leave as time away on the visit schedule"
+      "projects_unavailability_process": "Show approved leave as time away on the visit schedule",
+      "hr_signins_close": "Close the sign-in of a person who has left"
     },
     "empty": "There are no roles to show.",
     "locked": {
@@ -9110,6 +9133,11 @@
     "openSettings": "Settings",
     "close": "Close",
     "quoteLine": "Quote {quoteNo}",
+    "leftLine": "{name} left on {date}.",
+    "leftNoDay": "{name} has left.",
+    "leftTakenOff": "{name} may have left. Their sign-in was taken off a staff record that has ended.",
+    "leftOpen": "They can still sign in.",
+    "leftClosed": "Their sign-in is closed now.",
     "orderLine": "Order {orderNo}",
     "companyLine": "In {company}",
     "types": {
@@ -9146,7 +9174,8 @@
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready",
-      "erasure_ready": "An erasure can be finished now"
+      "erasure_ready": "An erasure can be finished now",
+      "left_can_sign_in": "Someone who left can still sign in"
     },
     "settings": {
       "title": "Notification settings",
@@ -9428,6 +9457,10 @@
     "cmc_ending": {
       "title": "A maintenance contract ends soon",
       "body": "The maintenance contract of a PM Surya Ghar installation ends soon. Renew it with the customer or let it end. Tap to open the project."
+    },
+    "left_can_sign_in": {
+      "title": "Someone who left can still sign in",
+      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members, then suspend them or take away their role."
     },
     "feedback_received": {
       "title": "New feedback",
@@ -12090,6 +12123,7 @@
   },
   "hr": {
     "none": "None",
+    "leavesOn": "Leaves on {date}",
     "onStaff": "On the staff",
     "left": "Left",
     "yes": "Yes",
@@ -12190,6 +12224,8 @@
       "askLeave": "Ask for leave",
       "changeBalance": "Change leave balance",
       "markLeft": "Mark as left",
+      "changeLastDay": "Change last day",
+      "putBack": "Put back on the list",
       "balances": "Leave balance",
       "balancesCaption": "Days of each leave type",
       "noLeaveTypes": "No leave types are set up yet. HR adds them under Leave types.",
@@ -12209,15 +12245,6 @@
         "change": "Change",
         "reason": "Why",
         "actions": "Actions"
-      },
-      "leftForm": {
-        "title": "Mark {name} as left",
-        "intro": "Their record and leave history stay. They can no longer ask for leave.",
-        "leftOn": "Last day on the staff",
-        "dateHelper": "As DD-MM-YYYY.",
-        "leftOnMissing": "Type the day the person left.",
-        "submit": "Mark as left",
-        "saved": "Marked as left."
       },
       "askForm": {
         "title": "Ask for leave for {name}",
@@ -12297,6 +12324,7 @@
       "reject": "Turn down",
       "askTitle": "Ask for leave",
       "noRecord": "You are not on the staff list yet, so you cannot ask for leave here. Ask HR to add you.",
+      "hasLeft": "Your last day is over, so you cannot ask for leave here. If you still work here, ask HR to put you back on the staff list.",
       "noLeaveTypes": "No leave types are set up yet. Ask HR to add them.",
       "mineTitle": "Your leave",
       "balances": "Your balance",
@@ -12748,7 +12776,7 @@
       "peopleCaption": "Each person's figures for {month}",
       "noPeople": "Nobody was on the staff list or paid in this month.",
       "joinedOn": "Joined on {date}",
-      "leftOn": "Left on {date}",
+      "leftOn": "Last day {date}",
       "notEmployed": "Paid this month, not employed in it",
       "noShiftSet": "No shift set",
       "changedSince": "Changed since version {version}",
@@ -14623,7 +14651,7 @@
     "mineTitle": "Your claims",
     "mineCaption": "Your expense claims, newest first",
     "newClaim": "New claim",
-    "notOnStaff": "You are not on the staff list of these companies yet, so you cannot claim expenses here. Ask HR to add you.",
+    "notOnStaff": "You are not on the staff list of these companies, so you cannot claim expenses here. If you work here, ask HR to add you.",
     "noClaims": "You have not made a claim yet.",
     "columns": {
       "started": "Started",
@@ -15745,7 +15773,7 @@
       "title": "Statement for {name}",
       "own": "Your statement for {month}",
       "of": "{month}",
-      "leftOn": "Left on {date}",
+      "leftOn": "Last day {date}",
       "phone": "Phone {phone}",
       "phoneEnding": "Phone ending {digits}",
       "totals": "Earned {earned}. Released {released}. Waiting {waiting}. Taken back {withdrawn}.",
@@ -16380,5 +16408,120 @@
       "documents": "In the project's documents: {names}."
     },
     "next": "Record what you can first, or go on without it."
+  },
+  "leaving": {
+    "cancel": "Cancel",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "signIns": {
+      "heading": "Left, and can still sign in",
+      "title": "{name} left on {date}",
+      "titleNoDay": "{name} has left",
+      "takenOffTitle": "{name} may have left",
+      "hasRole": "They still have a role in {where}. Suspend them so that they can't sign in.",
+      "elsewhere": "They still work in another company, so they keep their sign-in. Take away their role in {where}.",
+      "takenOff": "Their sign-in was taken off a staff record that ended on {date}. Suspend them if they no longer work here.",
+      "takenOffNoDay": "Their sign-in was taken off a staff record that has ended. Suspend them if they no longer work here.",
+      "everyCompany": "Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+      "suspend": "Suspend",
+      "suspendLabel": "Suspend {name}",
+      "changeRoles": "Change roles",
+      "changeRolesLabel": "Change roles of {name}",
+      "more": "The first {count} people."
+    },
+    "closed": {
+      "heading": "Sign-ins closed because they left",
+      "note": "In the last 7 days. If one still works here, put them back.",
+      "left": "Marked as left in {company}. Their sign-in is closed.",
+      "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
+      "returned": "Back on the staff list. Their sign-in is still closed.",
+      "returnedAsk": "Back on the staff list. Ask an Executive to open their sign-in.",
+      "putBack": "Put back",
+      "putBackLabel": "Put back {name} on the staff list",
+      "open": "Reactivate",
+      "openLabel": "Reactivate {name}"
+    },
+    "suspend": {
+      "title": "Suspend {name}",
+      "intro": "They are signed out on every device and can't sign in until someone reactivates them. Their work stays in their name until you hand it over.",
+      "reason": "Reason",
+      "reasonHelper": "Optional. Kept in the activity log.",
+      "submit": "Suspend",
+      "done": "{name} is suspended.",
+      "staffList": "The staff list",
+      "offStaffList": "They are not on it",
+      "onStaffList": "They are on it again"
+    },
+    "reactivate": {
+      "title": "Reactivate {name}",
+      "intro": "They can sign in again with their own password and the roles they have now.",
+      "submit": "Reactivate",
+      "done": "{name} can sign in again.",
+      "doneInvited": "{name} is invited again. Send them the invitation from Team members."
+    },
+    "standing": {
+      "heading": "Still in the name of {name}",
+      "unread": "An Executive also sees what is not shown here, such as open leads and teams.",
+      "line": {
+        "openLeads": "{count, plural, one {# open lead} other {# open leads}}",
+        "visits": "{count, plural, one {# visit to come} other {# visits to come}}",
+        "leaveToDecide": "{count, plural, one {# leave decision to make} other {# leave decisions to make}}",
+        "correctionsToDecide": "{count, plural, one {# attendance correction to decide} other {# attendance corrections to decide}}",
+        "claimsToDecide": "{count, plural, one {# expense claim to decide} other {# expense claims to decide}}",
+        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}"
+      },
+      "link": {
+        "openLeads": "Move their leads",
+        "visits": "Open the schedule",
+        "leaveToDecide": "Open leave",
+        "correctionsToDecide": "Open attendance",
+        "claimsToDecide": "Open expenses",
+        "teams": "Open teams"
+      }
+    },
+    "question": {
+      "title": "Mark {name} as left?",
+      "titleChange": "Change the last day of {name}?",
+      "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
+      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but not undo the days between: those stay without check-ins.",
+      "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
+      "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
+      "signInClosed": "Their sign-in is closed already.",
+      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or no one is told to close it.",
+      "signInUnread": "Their sign-in could not be checked. If they can sign in, ask an Executive to suspend them.",
+      "linkSignIn": "Link their sign-in",
+      "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
+      "standing": "Still in their name:",
+      "standingLine": "{what}: {where}",
+      "standingUnread": "An Executive also sees what is not shown here, such as open leads and teams.",
+      "leftOn": "Last day on the staff",
+      "dateHelper": "As DD-MM-YYYY.",
+      "leftOnMissing": "Type their last day.",
+      "submit": "Mark as left",
+      "submitChange": "Change last day",
+      "saved": "The last day of {name} is {date}."
+    },
+    "leavesOn": {
+      "title": "The last day of {name} is {date}",
+      "detail": "Until that day is over they work as before.",
+      "takeBack": "Take it back",
+      "done": "{name} stays on the staff list."
+    },
+    "reinstate": {
+      "title": "Put {name} back on the staff list?",
+      "sameRecord": "The same record goes on, with their leave and joining date.",
+      "daysBetween": "The days since they left count as days on the staff list, so check them in attendance and in the salary sheet.",
+      "leaveNotBack": "This leave was cancelled and does not come back: {days}. Ask for it again if they still take it.",
+      "leaveSpan": "{from} to {to}",
+      "signIn": "If their sign-in was closed, an Executive reactivates it on Team members.",
+      "backFrom": "Back on the staff list from",
+      "dateHelper": "As DD-MM-YYYY.",
+      "dateHelperAfter": "As DD-MM-YYYY, after their last day on {date}.",
+      "backFromMissing": "Type the day they are back from.",
+      "reason": "Reason",
+      "reasonHelper": "Kept in the activity log.",
+      "reasonMissing": "Say why they are back on the staff list.",
+      "submit": "Put back",
+      "done": "{name} is back on the staff list."
+    }
   }
 }

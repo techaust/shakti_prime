@@ -397,6 +397,19 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   },
   {
     word: 'no team rule',
+    reason:
+      'Who left, and what still stands in their name, is read only with grants over whole companies.',
+    calls: {
+      'apps/web/src/actions/hr.ts': [
+        'listLeftSignIns listLeftSignIns',
+        'listNightClosed listNightClosed',
+        'readEmployeeLeaving readEmployeeLeaving',
+        'readPersonStanding readPersonStanding',
+      ],
+    },
+  },
+  {
+    word: 'no team rule',
     reason: 'Projects and their papers are read by company or by who works on the project.',
     calls: {
       'apps/web/src/actions/document-collection.ts': [
@@ -453,6 +466,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
+      'apps/web/src/workers/hr/left-sign-ins.ts': ['runCloseLeftSignIns.standing companyStanding'],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',

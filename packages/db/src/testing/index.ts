@@ -308,7 +308,13 @@ export interface TestUser {
 
 export async function createTestUser(
   entityRoles: TestUser['entityRoles'],
-  options: { status?: string; twoFactorEnabled?: boolean; name?: string } = {},
+  options: {
+    status?: string;
+    twoFactorEnabled?: boolean;
+    name?: string;
+    /** Whether the person has set a password, as anybody who ever signed in has. */
+    password?: boolean;
+  } = {},
 ): Promise<TestUser> {
   const id = newId();
   const email = `user-${inLetters(id.slice(-12))}@shakti.test`;
@@ -321,9 +327,29 @@ export async function createTestUser(
         await tx`insert into user_entity_roles (id, user_id, entity_id, role_id, team_id)
           values (${newId()}, ${id}, ${r.entityId}, ${roleId(r.roleKey)}, ${r.teamId ?? null})`;
       }
+      if (options.password === true) {
+        await tx`insert into auth_accounts (id, user_id, account_id, provider_id, password)
+          values (${newId()}, ${id}, ${id}, 'credential', 'no password opens this')`;
+      }
     }),
   );
   return { id, email, entityRoles };
+}
+
+/**
+ * An Executive with a sign-in of their own: a `users` row, a password and the role in each company,
+ * which a command that closes or opens a sign-in, or changes a role, reads again under its lock
+ * (`app.still_manages_people()`). `createTestPrincipal('executive')` has the grants alone.
+ */
+export async function createTestExecutive(
+  entityIds: readonly number[] = ALL_ENTITY_IDS,
+  options: { name?: string } = {},
+): Promise<Principal> {
+  const user = await createTestUser(
+    entityIds.map((entityId) => ({ entityId, roleKey: 'executive' as const })),
+    { name: options.name ?? 'test executive', password: true },
+  );
+  return principalFor('executive', entityIds, { id: user.id });
 }
 
 /**

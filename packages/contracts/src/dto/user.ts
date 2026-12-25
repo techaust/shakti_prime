@@ -21,6 +21,11 @@ export const UserDto = z
     displayName: z.string(),
     phone: z.string().nullable(),
     status: UserStatusSchema,
+    /**
+     * Whether they have left: their sign-in was closed for that (`offboarded`), and no company in
+     * use has them back on its staff list since.
+     */
+    left: z.boolean(),
     theme: ThemeSchema,
     twoFactorEnabled: z.boolean(),
     lastLoginAt: z.iso.datetime().nullable(),

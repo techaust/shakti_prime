@@ -29,6 +29,7 @@ import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights';
 import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
+import { onStaffSql } from '../../hr/on-staff';
 import {
   toEmployeeDto,
   toLeaveMovementDto,
@@ -71,7 +72,8 @@ export async function listEmployees(
       sortName,
       office: e.office,
       joinedOn: e.joinedOn,
-      active: e.active,
+      active: onStaffSql(e.leftOn),
+      leftOn: e.leftOn,
       // The caller's own row: their manager's record is not theirs to read (managerNameOf).
       managerName: sql<string | null>`coalesce(${m.name}, case when ${e.userId} = app.user_id()
         then app.hr_own_manager_name(${e.id}) end)`,
@@ -83,7 +85,7 @@ export async function listEmployees(
     .leftJoin(s, eq(s.id, e.shiftId))
     .where(
       and(
-        input.includeLeft ? undefined : eq(e.active, true),
+        input.includeLeft ? undefined : onStaffSql(e.leftOn),
         input.q === undefined ? undefined : ilike(e.name, containsPattern(input.q)),
         after === undefined
           ? undefined
@@ -102,6 +104,7 @@ export async function listEmployees(
       office: r.office,
       joinedOn: r.joinedOn,
       active: r.active,
+      leftOn: r.leftOn,
       managerName: r.managerName,
       shiftName: r.shiftName,
       signsIn: r.signsIn,
@@ -336,7 +339,7 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
   const managers = await ctx.tx
     .select({ id: e.id, name: e.name })
     .from(e)
-    .where(and(eq(e.entityId, input.entityId), eq(e.active, true)))
+    .where(and(eq(e.entityId, input.entityId), onStaffSql(e.leftOn)))
     .orderBy(sql`lower(${e.name})`, asc(e.id));
   // Other people's users rows are an admin's to read, so names come from `principals`. Everyone
   // holding a role in the company is offered, as the command accepts them; a person whose roles
@@ -367,7 +370,7 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const e = schema.employees;
   const r = schema.leaveRequests;
   const own = await ctx.tx
-    .select({ id: e.id, entityId: e.entityId, name: e.name, active: e.active })
+    .select({ id: e.id, entityId: e.entityId, name: e.name, active: onStaffSql(e.leftOn) })
     .from(e)
     .where(eq(e.userId, ctx.principal.id))
     .orderBy(asc(e.entityId));
@@ -403,6 +406,7 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
   const waitingBalances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   return LeaveScreenDto.parse({
     own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
+    left: own.length > 0 && entities.length === 0,
     leaveTypes,
     balances,
     requests,

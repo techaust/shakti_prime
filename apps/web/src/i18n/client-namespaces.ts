@@ -34,6 +34,8 @@ export const CLIENT_SCOPES = {
     'integrations',
     'knowledge',
     'leads',
+    // Who left and can still sign in, above the team.
+    'leaving',
     // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
     'loans',
     'messaging',
@@ -91,7 +93,8 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  '/hr': ['common', 'hr', 'incentives'],
+  // What HR is asked before a person is marked as left, and when they are put back.
+  '/hr': ['common', 'hr', 'incentives', 'leaving'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
@@ -133,7 +136,8 @@ export const CLIENT_SCOPES = {
   '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
-  '/home': [],
+  // Who left and can still sign in, for the Executives; whose sign-in the night closed.
+  '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.

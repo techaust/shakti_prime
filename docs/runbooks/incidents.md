@@ -62,6 +62,7 @@ Never send a password, key or secret value; a screenshot of a settings page is c
 38. [A Tally connector's key leaked](#38-a-tally-connectors-key-leaked)
 39. [The month-end stock check differs from Tally](#39-the-month-end-stock-check-differs-from-tally)
 40. [Tally was restored from a backup](#40-tally-was-restored-from-a-backup)
+41. [No Executive can manage a company's people](#41-no-executive-can-manage-a-companys-people)
 
 ## 1. The site is down
 1. Open `<site>/api/v1/health`. A 200 means the app is running; no answer means the deployment itself is down (go to step 3).
@@ -526,3 +527,15 @@ When Tally's data is restored from a backup, or its data folder copied from anot
 4. The next daily check (after 02:00 India time) marks removed what the restore lost. When many are lost, it waits under **Tally checks**: follow §36 and confirm only after checking those records are not in Tally.
 - **Meanwhile:** no new record of that company arrives until step 2, dealer outstanding reads as of the last sync, and receipts entered after the restore do not yet pay their orders; the daily reminders may chase them, and Accounts tell the customer the payment is recorded.
 - **When it is recovered:** **Reading** reads **Reading normally**, **Changes still to arrive** is 0, the alert is not told again, and the next daily check reads **Checked** or has been confirmed on **Tally checks**.
+
+## 41. No Executive can manage a company's people
+Shakti Prime never lets the widest Executive's companies become fewer, but a company can be left with no Executive of its own while others remain elsewhere: its only Executive left, or lost the role before another had it ([SECURITY §2](../07-security.md#2-identity-and-authentication)).
+- **What it looks like:** nobody can invite, suspend or change the roles of the people of that company; Team members says to ask an Executive who works in every company, and there is none.
+- **Who acts:** the owner decides who becomes an Executive; the developer does it, since no screen can.
+1. If an Executive of every company is left, no developer is needed: they choose **All companies**, open **Admin › Team members** and use **Change roles** to make somebody Executive of that company.
+2. Otherwise the developer adds a new person: `pnpm --filter web invite-executive -- --email <their address> --name "<their name>" --force`, with that environment's `DATABASE_URL_MIGRATOR`. It makes somebody not yet in Shakti Prime an Executive of the four companies it was set up with, and prints a link to choose a password. An address that is there already is refused: use another address of the person's.
+3. The person opens the link, chooses a password and sets up the authenticator app; then they do step 1 for whoever is to stay the company's Executive.
+4. When nobody but the added person was meant to keep every company, an Executive of every company takes their roles down to the ones they need.
+- **A company added after the four, or one taken back from the archive:** step 2 does not reach a company added later, and no screen archives a company or takes one back. Whoever writes that change first names who holds the Executive role there.
+- **Meanwhile:** the company's people work as usual with the roles they have; a person who left it and can still sign in is closed by an Executive of all their companies, so step 2 comes first when one waits.
+- **When it is recovered:** **Admin › Team members**, with that company chosen, shows an active Executive.

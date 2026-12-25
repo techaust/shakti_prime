@@ -529,6 +529,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
   'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
+  'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
+  'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -895,6 +898,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     joinedOn: '2030-01-01',
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.leaving.cancel': { id: newId() },
+  'hr.employee.reinstate': { id: newId(), backFrom: '2026-01-02', reason: 'Refused return' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
@@ -1414,6 +1419,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
   'agents.autonomy.demote_check': { entityId: 1 },
+  // The sign-ins of people who left, the platform's alone.
+  'hr.sign_in.close_left': { entityId: 1 },
   // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
   'hr.incentive.close': { entityId: 1, month: '2026-01' },
   'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },

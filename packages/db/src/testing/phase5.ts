@@ -1102,6 +1102,14 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: grant('projects.unavailability.process', 'all'),
   },
+  // What HR is told of a person's sign-in before it marks them as left.
+  'app.employee_leaving(uuid)': {
+    slice: 'HR1',
+    kind: 'definer',
+    pools: BOTH,
+    callers: grant('hr.employee.write', 'all'),
+    with: { p_employee: 'managedEmployee' },
+  },
   // ---- HR2 -----------------------------------------------------------------------------------
   'app.attendance_covers(smallint,uuid,uuid)': { slice: 'HR2', kind: 'helper' },
   'app.attendance_leave_days(uuid[],date,date)': {
@@ -1409,6 +1417,8 @@ export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?
   'hr.leave.approved': { slice: 'HR1' },
   'hr.leave.changed': { slice: 'HR1' },
   'hr.employee.sign_in_changed': { slice: 'HR1' },
+  'hr.employee.left': { slice: 'HR1' },
+  'hr.employee.reinstated': { slice: 'HR1' },
   'finance.proforma.issued': { slice: 'FN1' },
   'finance.proforma.cancelled': { slice: 'FN1' },
   'finance.milestones.planned': { slice: 'FN1' },
@@ -1659,6 +1669,7 @@ export const PHASE5_SERVICE_COMMANDS: Readonly<Record<string, readonly string[]>
   'finance.recon.match': ['system:workers'],
   'finance.proforma.pdf.attach': ['system:workers'],
   'finance.reminder.send': ['system:workers'],
+  'hr.sign_in.close_left': ['system:workers'],
   'hr.incentive.close': ['system:workers'],
   'hr.incentive.release': ['system:workers'],
   'hr.incentive.withdraw': ['system:workers'],
@@ -1839,7 +1850,8 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   EmployeePageDto: {
     slice: 'HR1',
-    fields: words(`active entityId id items joinedOn managerName name nextCursor office shiftName
+    fields:
+      words(`active entityId id items joinedOn leftOn managerName name nextCursor office shiftName
       signsIn`),
   },
   EmployeeSheetDto: {
@@ -1855,7 +1867,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack days decidedAt
       decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName leaveTypes
-      name note own requests state toDate toDecide withdrawReason withdrawnAt`),
+      left name note own requests state toDate toDecide withdrawReason withdrawnAt`),
   },
   LeaveWithdrawalDto: {
     slice: 'HR1',
