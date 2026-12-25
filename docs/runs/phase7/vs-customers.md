@@ -411,11 +411,11 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 - New lead: a colleague's number and a colleague's customer go to the colleague by name; the same name and number is added to the open lead; a joined and an erased customer are not found; a double press makes one lead; two people with one new number at once make one lead and one passed enquiry.
 - A join of a customer of two companies moves both companies' leads, quotes, orders, loans, projects, papers and people, needs both companies in view, and is undone whole; two undoing at once, one is told that it is done. Join and Not the same at once: one wins, the other is told. **The stricter consent stands after a join**: the kept customer may not be called, and the dial is refused.
 
-#### 3. The caller's job and the screens (so far)
+#### 3. The caller's job and the screens
 
-**How.** The production build of `d619a77fc`'s code on port 3032, 23 addresses under seven roles at 1440, 400 and 320 px, light and dark (138 pictures, each measured for width, cut words, target size, the console and axe with WCAG 2.2 AA), the drawing photographed from `origin/docs/design-proposal` and laid beside them, and flows driven by hand-written scripts.
+**How.** The production build of `d619a77fc`'s code on port 3032, 23 addresses under seven people of seven roles at 1440, 400 and 320 px, light and dark (138 pictures, each measured for width, cut words, target size, the console and axe with WCAG 2.2 AA), the drawing photographed from `origin/docs/design-proposal` and laid beside them, and flows driven by hand-written scripts.
 
-**Speed, at 400 px:** open the list, type, press Call: **two presses and the typing**. About 0.4 s from the last key to the answer, for a whole number, its last four digits, a part of a name and a village, in Leads and in Customers. A joined customer's old number finds the kept one; a colleague's number finds nothing.
+**Speed, at 400 px:** the search box, the typing, Call in the row, then Call on the lead's page, which stands ready: **three presses**. About 0.4 s from the last key to the answer, for a whole number, its last four digits, a part of a name and a village, in Leads and in Customers. A joined customer's old number finds the kept one; a colleague's number finds nothing.
 
 | # | Severity | Where | What is wrong, and the case | The fix | How I know |
 |---|---|---|---|---|---|
@@ -426,11 +426,58 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 | S5 | low | `open-view.tsx` `Work()` | Two open leads of one kind read the same, "Farmer Pumps. New, with ...", which is the rule after a join | add the village or the day of the enquiry | seen |
 | S6 | low | `list-foot.tsx` with the lists | With more to show, the foot has the button alone; the drawing says "6 of 84 shown". Not among the differences | say how many are shown | seen |
 | S7 | low | `sales-view.tsx` | On a phone the number that opens an order or a quote is 22 px high | give the link the height of the other lists | measured |
+| S9 | medium | the header's buttons on a phone (kit and shell) | At twice the text **Call is cut to "Ca"** beside Make a quote at 400 px, and at 320 px New lead and At the counter run past their boxes. The report names it for New lead alone, not for a customer's main button | the kit's: one button a line when two do not fit | seen, 33 pictures at 200 % |
 | S8 | low | New lead at 320 px | Cancel and Save and call stand under the phone's bar until one scrolls; at 400 px they are in sight | the bar at the foot the other pages have | seen |
 
 **What holds**
+- On the lead's page a customer who withdrew consent or is on the do-not-disturb list has no Call and the reason in words, from every path. Back keeps the search. A team lead of two companies sees a shared customer once for each, named, and New lead asks for the company before anything is saved.
 - axe: nothing, on all 138. No error in the console, no page wider than its window, no word cut but a made-up long name in the shell.
 - The keyboard alone reaches everything on Leads, Customers and a customer in the order it stands, always in sight and with a ring.
 - New lead: every wrong box at once with the focus on the first; a double press makes one lead; with no signal it says so, keeps what was typed and saves on the next press. A link, Cancel and Escape ask before typed words go, in the dialogs too.
 - Show more with no signal says it, and reads on by itself when the signal is back.
 - Two people on one pair: the second is told that it has been dealt with.
+- Beside the drawing the lists, the customer, the pair and New lead are the drawn screens. At twice the text nothing else is cut, and what does not fit wraps.
+- On a slow line (400 ms, 50 kB a second) the first page, with nothing kept, shows its heading after 3.3 s, the next ones after 1.3 to 1.8 s.
+
+**Scores,** computer and phone, the builder's in brackets; light and dark alike
+
+| Screen | Computer | Phone | What keeps it from 10 |
+|---|---|---|---|
+| Leads, list | 8.5 (9) | 8.5 (9) | S2, S6; the switch's own line |
+| Leads, board | 8 (9) | 8 (8.5) | D1 |
+| New lead, the counter | 9.5 (9.5) | 9 (9.5) | S8 |
+| Customers, list | 8.5 (9.5) | 8.5 (9) | S2, S6 |
+| A customer | 8 (9) | 8 (9) | S1, S3, S4, S5; S9 on a phone |
+| A pair | 9 (9) | 9 (9) | D4; the menu marks Leads |
+| Lead converters | 9 (9) | 9 (9) | no drawing; the tab Duplicates |
+
+#### 4. The report's claims
+
+| # | Severity | What the report says | What I found |
+|---|---|---|---|
+| R1 | medium, **before the pull request** | The journeys from the side passed on a build of `e988c9ab2`; the last run left them out | On the final code 88 of 89 passed (the own ones but `documents`, with error-words and team-lead-across, on a used database). **`team-lead-across.spec.ts:146` failed, and then 8 times of 8.** It presses Compare and looks at once for the customer's link, which two links of the list it is leaving also match. With one line that waits for the pair's heading first it passed 5 of 5 (tried, and put back). CI would stop on it |
+| R2 | medium | "Nothing lost" | Not so for: a tag on a lead of choice (S1), the wording's version of a consent (S4), the chats for a reader of no leads (D5). The rest of the table I followed in the old page's actions and the catalogue's 190 removed words is where it says |
+| R3 | holds | Page weights | Measured on my build, each figure as reported, every page inside |
+| R4 | holds | "No more on any list" for two roles, and the several-company list | See part 1, with fourteen pairs of roles for its nine |
+| R5 | holds | "... ran again in desktop-light on `1700477da`:" | The pushed text goes on: 87 passed, and 70 on the phone. No result is missing |
+| R6 | low | The board is in `components/leads/lead-board.tsx` | It is `lead-board-screen.tsx` |
+
+#### 5. Trial merges (`git merge-tree`, nothing merged)
+
+**`origin/main` at `dc077ccf3`: 14 conflicts.**
+- **The one that is lost without a word:** main tells whoever opens a customer that an erasure waits for an order (`ErasureWaitsLine`, `Account360Dto.erasureWaits`). It hangs on `account-screen.tsx`, which this slice deletes; keeping the deletion drops the notice and nothing fails but main's own test of the old page. It must be built into `loadCustomerHeader()` and the new page, with that test (`customers/account-page.test.tsx`, new on main, imports the deleted file and stops the typecheck).
+- `queries/crm/customers.ts`: the split `loadAccount360()` must also answer `erasureWaits`, or its strict DTO refuses every dialog of a customer.
+- Two migrations are numbered 0477, vs-leads's and main's: vs-leads's moves after 0478.
+- The rest is plain: `en.json` (no key changed by both), `targets.spec.ts`, `home/sections.tsx`, the generated data documents, the copy-lint list, `09-testing.md`.
+
+**`origin/feat/vs-shell-panels` at `b44eb7171`: 12 conflicts**, in words, help, New lead's page (its comment alone), the client words, the style list, Calling and the co-pilot; most of them are vs-leads's. In `client-namespaces.ts` its `PAGE_WORDS` names the parts `leads.new` and `leads.walkIn`: drop those two if the forms' words stand under `leadNew` alone.
+
+**Weight after it:** it adds 0.3 to 0.4 kB to a common page. **New lead and the counter (187.7 of 188) would stand at 188.0 to 188.1, so on or over**; `/customers` at about 192.6 of 193. It also lowers `/calling` to 196 and an order's page to 208, where this branch has 198.6 and 211.3: what its own work took off must survive the join.
+
+`fix/fu-lead-asker` is not on main yet; S3 belongs to that join.
+
+#### Verdict
+
+**No critical and no high finding: nothing in the data, the rights or the writes that I tried stops the merge** (seat 5 looks at data and rights again, in its own section). **One fix round first:** R1, since CI would stop on it; then S1, S2, D1 and S4, which are small and are what "nothing lost" and the caller's job promise. S9 is the kit's. D2, D3, D4, S5 to S8 can follow. D5, D6 and S3 are the lead's to decide.
+
+**Not checked:** the security suite whole, `documents.spec.ts` and the reading model, the journeys in dark and on the phone, the plans at 50,000 rows (read, not run), Lighthouse, the pictures in Linux, a real phone or screen reader, high contrast, a Field Engineer's and a Store Manager's own customers (they had none here), and pairs of leads on their page.
