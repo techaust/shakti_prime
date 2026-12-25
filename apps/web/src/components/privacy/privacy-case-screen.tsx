@@ -21,7 +21,7 @@ import {
 } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { useReadAgain } from '../integrations/use-read-again';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 import { useCommand, useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
 import { ErasureSection, type EraseQuestion } from './erasure-section';
@@ -159,7 +159,7 @@ export function PrivacyCaseScreen({
         )
       }
     >
-      <FailureMessage failure={start.failure} />
+      <FailureLater failure={start.failure} />
       {wait === undefined ? null : (
         <WaitBand
           tone={canWrite && wait !== 'copyComing' ? 'you' : 'others'}
@@ -203,7 +203,7 @@ export function PrivacyCaseScreen({
               </ul>
             </>
           )}
-          <FailureMessage failure={copy.failure ?? download.failure} />
+          <FailureLater failure={copy.failure ?? download.failure} />
           <div className="flex flex-wrap gap-2">
             {exported?.fileId === null || exported?.fileId === undefined ? null : (
               <Button

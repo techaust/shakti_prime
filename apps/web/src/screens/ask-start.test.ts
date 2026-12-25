@@ -15,9 +15,9 @@ describe('the questions Ask offers to begin with', () => {
     expect(withLeads).not.toContain('dealerCredit');
   });
 
-  it('are at most six, the files’ own two among them', () => {
+  it('are at most four, the files’ own two among them', () => {
     const all = startQuestions(() => true);
-    expect(all).toHaveLength(6);
+    expect(all).toHaveLength(4);
     expect(all[0]).toBe('dealerCredit');
     expect(all.slice(-2)).toEqual(['rule', 'file']);
   });

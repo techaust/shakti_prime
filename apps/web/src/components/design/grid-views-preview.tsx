@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import type en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { useGridView } from '../screens/use-grid-view';
 import { ViewsMenu, type ViewStore } from '../screens/views-menu';
 

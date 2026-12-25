@@ -6,6 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { handOverPhone } from '../../calls/new-lead-phone';
 import type { leadProblems } from '../../screens/lead-check';
 import { NewLeadForm } from './new-lead-form';
 
@@ -162,5 +163,22 @@ describe('a press on Save', () => {
     await wait();
     const alerts = [...host.querySelectorAll('[role="alert"]')].map((one) => one.textContent);
     expect(alerts).toEqual([en.errors.not_saved]);
+  });
+});
+
+describe('the number of a call the screen-pop opened the form for', () => {
+  it('stands in its box, and never over one that was typed', async () => {
+    handOverPhone('+919876543210');
+    await show();
+    await wait();
+    expect(box('phone').value).toBe('98765 43210');
+    act(() => {
+      root.render(null);
+    });
+    handOverPhone('+919812345678');
+    await show();
+    box('phone').value = '90000 00001';
+    await wait();
+    expect(box('phone').value).toBe('90000 00001');
   });
 });

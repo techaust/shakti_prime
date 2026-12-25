@@ -2,7 +2,7 @@ import { Fold } from '@shakti/ui/fold';
 import { OpenIcon, ICON_SIZE } from '@shakti/ui/icons';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /** One figure of the overview: how many there are, what they are, and the list that holds them. */
 export interface HomeFigure {

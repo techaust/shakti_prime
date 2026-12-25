@@ -58,6 +58,7 @@ export const CLIENT_SCOPES = {
     'roles',
     // What the pages of a setting share: a read that failed, their tabs.
     'settingsParts',
+    'signal',
     'sizing',
     // What runs by itself: connections, Tally and the assistants.
     'systems',
@@ -199,7 +200,7 @@ export const CLIENT_SCOPES = {
     'soldOrders.warranty',
     'unsaved',
     // R3: Start a warranty claim.
-    'warranty',
+    'warranty.begin',
   ],
   '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.

@@ -59,4 +59,94 @@ No split in two that was measured comes under 3.4 GB, since the tests import nea
 
 By the build of `c86718c39`: `/admin/privacy/[id]` 189.8 of 189, `/inbox` 193.3 of 193, `/leads/board` 193.1 of 193, `/leads/new` and `/leads/walk-in` 188.7 of 188, `/reports/[report]` 195.1 of 195, `/targets` 190.5 of 189. `/targets` and `/inbox` grew without a change of their own, so something shared did: that is the place to look first. No limit is raised.
 
+### 25-12-2026, 21:08, the lead: two passes, before the weight
+
+A finding measured to the last expression, and the honest word that it is not well inside: thank you. **Of your choices: two passes** (the app with its journeys, scripts and `apps/web/tests`; then every test), run one after the other by `web`'s `typecheck` script, so that CI and everybody's `pnpm typecheck` do both. Its terms:
+- **every file that one pass checks today is checked by at least one of the two,** held by a test or a script that compares the file lists with the one `tsconfig` of now, so that a new folder cannot fall between them; the options are the same.
+- `turbo.json`'s inputs and the script's cache stay right; the editor keeps one project.
+- a change of a `scripts` key waits for the owner's `checks-ok`: say in the report what a reader of the pull request has to look at.
+Push it first, as a commit of its own: `feat/vs-shell-panels` is about to come. The weight of the seven pages (above) after it, then SC1 to SC7. The core type everywhere is a good follow-up and stays one.
+
+### 25-12-2026, 21:33, the lead: the panels are in; eleven pages, by the build of `cf86c7920`
+
+Take `origin/join/two` first. This list replaces the one of 21:08.
+
+| Page | Now | Limit |
+|---|---|---|
+| `/calling` | 198.4 | 196 |
+| `/leads/board` | 194.1 | 193 |
+| `/leads/new`, `/leads/walk-in` | 189.0 | 188 |
+| `/admin/privacy/[id]`, `/targets` | 189.7 | 189 |
+| `/inbox` | 193.5 | 193 |
+| `/converting` | 200.4 | 200 |
+| `/admin/agents/runs` | 183.3 | 183 |
+| `/inventory/returns` | 184.1 | 184 |
+| `/settings/notifications` | 188.0 | 188 |
+
+Where to look first: `list-filters.tsx` with `no-signal-hold.ts` (every list); `screens/format.ts` and what comes with it now that the device names and the count have files of their own; the co-pilot's panel, which Calling loads later on both sides; and what `FormPage` drags into a page that has no form. Mend what helps every page before a single one. `fix/fu-two-tabs` adds 0.2 to 0.6 kB to every staff page soon: **leave a page at least 0.6 kB of room where you can,** and say where not. No limit is raised.
+
+### 25-12-2026, seat 19 (cloud), lane 1207: the two passes
+
+`f7bc47c58`, four files, all in `apps/web`: `package.json`, `tsconfig.app.json`, `tsconfig.tests.json` and `src/typecheck-passes.test.ts`. Measured on this tree, which holds `join/two` at `9cb4d7ba6`.
+
+| Project | Files it names | Files it reads | Live memory | Time, alone |
+|---|---|---|---|---|
+| `tsconfig.json`, the one pass of before | 3,124 | 8,632 | 4,009 MiB | 134 s |
+| `tsconfig.app.json`: the app, journeys, scripts, `apps/web/tests` | 2,566 | 7,932 | 3,605 MiB | 117 s |
+| `tsconfig.tests.json`: the tests beside the code and `apps/web/tests` | 676 | 7,609 | 3,619 MiB | 117 s |
+
+Both end at `NODE_OPTIONS=--max-old-space-size=4096` through `pnpm --filter web typecheck`, in 4 min 18 s together. The one pass had 87 MiB left on this tree; each of the two has about 480. The tests of the scripts and of the journeys' helpers stand in the first pass, with their folders.
+
+**No file between them.** `tsc --listFilesOnly` of the two, put together, is the list of the one, file for file. The unit test compares what each project names itself, since what they import follows from that and the options: it takes a second instead of three programs. It takes the projects from the `typecheck` script itself, and holds each to the same options and to the declarations that no import brings. Seen to fail with a folder left out of the first pass, with the second pass taken out of the script, and with `strict` off in one.
+
+**A planted error** in `e2e/support` failed the first pass and one in a `src/*.test.ts` the second, each named with its file; both are taken out. When the first pass fails the second does not run, and the output names `tsconfig.app.json` as the pass that failed; `pnpm run --no-bail` would run both but ends with 0, so it is not used.
+
+**What stays:** `tsconfig.json`, so the editor, ESLint and Next.js keep one project, and what `next build` writes there is taken over by the first pass; `turbo.json` and `.github`. Turbo already counts all three `tsconfig` files among the task's inputs (`--dry=json`). It does not count the root's `tsconfig.base.json`, for any workspace; that was so before.
+
+**For `checks-ok`,** what a reader of the pull request looks at:
+1. `apps/web/package.json`: `typecheck` runs `typecheck:app` and then `typecheck:tests`, joined by `&&`; each is `tsc --noEmit -p` and its own file, and nothing after it swallows a failure.
+2. `apps/web/tsconfig.app.json`: only `exclude` is its own, and beyond `tsconfig.json`'s it names the tests in `src` alone.
+3. `apps/web/tsconfig.tests.json`: only `include` is its own, and it names those same tests.
+4. Neither has `compilerOptions`; `src/typecheck-passes.test.ts` compares the files and the options, and is an ordinary test, which the label does not guard.
+
+**Left as ruled:** `apps/web/tests` is checked in both passes. Without it the second took about 260 MiB less on the tree of lane 1202, and no file would be lost. Not run: the whole unit suite of `web`, `next build`.
+
+### 25-12-2026, seat 19 (cloud): the weight of the pages
+
+**One shared cause, one mend: `eaeebb1a2`.** The root error screen and the root "not found" screen stand in the first load of all 201 pages, and each brought a copy of Next.js's own link there, beside the one the frame has. Both go home by a plain link now, as the last-resort error screen does. Every staff page is 6.5 kB lighter, every public page 3.2 kB. The words, the look and the address are the same; the way home loads the home screen afresh.
+
+In bytes: `f8fc46d0b` is `join/two` (`082b53011`) in this branch without the mend, `eaeebb1a2` is the same with it.
+
+| Page | `f8fc46d0b` | `eaeebb1a2` | Limit | Room |
+|---|---|---|---|---|
+| `/calling` | 198,429 | 191,910 | 196,000 | 4,090 |
+| `/leads/board` | 194,120 | 187,588 | 193,000 | 5,412 |
+| `/leads/new` | 189,047 | 182,513 | 188,000 | 5,487 |
+| `/leads/walk-in` | 189,047 | 182,513 | 188,000 | 5,487 |
+| `/admin/privacy/[id]` | 189,737 | 183,208 | 189,000 | 5,792 |
+| `/targets` | 189,690 | 183,157 | 189,000 | 5,843 |
+| `/inbox` | 193,544 | 187,013 | 193,000 | 5,987 |
+| `/converting` | 200,380 | 193,855 | 200,000 | 6,145 |
+| `/admin/agents/runs` | 183,358 | 176,826 | 183,000 | 6,174 |
+| `/inventory/returns` | 184,092 | 177,559 | 184,000 | 6,441 |
+| `/settings/notifications` | 188,015 | 181,478 | 188,000 | 6,522 |
+
+No page is over its limit, and none is nearer to it than before. No page has under 500 bytes of room: the least is Calling's, so the 0.2 to 0.6 kB of `fix/fu-two-tabs` fit everywhere. No limit is raised.
+
+**What made the pages grow.** The copies are old: the build of 23-12-2026 (`fu-hr-leave`) has them already. The joins only used up what room was left. From `vs-returns` to `c86718c39` with one commit the frame grew by 348 bytes (the tab's name kept while the next page comes, more words for errors), and by 319 more with the panels; the rest is each page's own: the groups of choices and the changes' foot on Targets (4.6 kB), one call sent at a time and the last one held on the Agent Inbox (0.4 kB). `/inbox` and `/targets` had little room to begin with.
+
+**So that it does not come back:** `app/error.test.tsx` holds both screens to a plain link.
+
+**Where to look when a page is short again** (measured, not mended, since no page needs it now): the merging of class names with the buttons is 6.2 kB of the frame, the shell itself 6 kB, the messages' formatter 4.3 kB.
+
+**Checks on `eaeebb1a2`:** the build; `js-budget`, all 201 pages inside; `format:check`; ESLint on the changed folder; the unit tests of `src/app`, `src/components` and `src/i18n`, 2,419 passed in 270 files, two of them new; both passes of `web`'s typecheck. A production server of the same change, made before the panels came in, answered three unknown addresses with status 404 and the plain link home.
+
+**Not checked:** no journey ran and no picture was compared. No journey opens the two root screens: those that look for "We couldn't find this screen" are signed in, and see the frame's own, which is not changed. So the click home was not tried in a browser, and the root error screen was not seen there. The other unit tests of `web` did not run, nor did the suites on a real Postgres.
+
+**Where it stands**
+- Done and pushed: the merge `f8fc46d0b` and the mend `eaeebb1a2`. The mend needs `join/two` with the panels under it.
+- Half done: nothing.
+- Next: the journeys `access` and `shell` on this build (`apps/web/.next` of this worktree), which the seat runs, as the frame and its "not found" screen are drawn there; no picture should change; then `fix/fu-two-tabs`, and measure again.
+- How to measure: `pnpm build`, then `pnpm --filter web js-budget`. For what a page carries: `apps/web/.next/diagnostics/route-bundle-stats.json` names each page's `firstLoadChunkPaths`; a module's number (`,747231,`) found in two files of one page is loaded twice.
+
 ## Review

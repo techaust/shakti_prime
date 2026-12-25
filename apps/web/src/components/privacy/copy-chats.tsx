@@ -2,7 +2,7 @@ import type { PrivacyCopyChatDto, PrivacyRequestDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { formatDate } from '../../screens/format';
-import { CopyChatChoice } from './copy-chat-choice';
+import { CopyChatChoice } from './copy-chat-choice-later';
 import { ItemAbout, ItemWords } from './item-parts';
 import { useItemText } from './use-item-text';
 

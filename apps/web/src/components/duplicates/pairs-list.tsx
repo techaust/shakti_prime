@@ -6,7 +6,7 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { listDuplicates } from '../../actions/duplicates';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { pairHref, sureness } from '../../screens/pairs';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';

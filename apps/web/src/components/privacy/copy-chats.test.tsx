@@ -42,17 +42,23 @@ const CHAT: PrivacyCopyChatDto = {
   choice: null,
 };
 
-const shown = (
+const shown = async (
   chats: readonly PrivacyCopyChatDto[],
   state: PrivacyRequestDto['state'] = 'in_progress',
-) =>
-  mount(
+) => {
+  await mount(
     <CopyChats
       request={{ ...REQUEST, state } as unknown as PrivacyRequestDto}
       chats={chats}
       companies={{}}
     />,
   );
+  // The choice's own code comes a moment after the page.
+  await vi.waitFor(async () => {
+    await settled();
+    expect(document.querySelector('.animate-pulse')).toBeNull();
+  });
+};
 const radio = (value: string) =>
   document.querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`);
 const text = () => document.body.textContent;
@@ -103,7 +109,13 @@ describe('the chats a copy leaves out', () => {
     answers[0]?.({ ok: false, error: 'internal' });
     await settled();
     expect(radio('not_theirs')?.checked).toBe(true);
-    expect(document.querySelector('li [role="alert"]')?.textContent).toContain(en.errors.internal);
+    // Why it was not saved is said in words that come when they are first needed.
+    await vi.waitFor(async () => {
+      await settled();
+      expect(document.querySelector('li [role="alert"]')?.textContent ?? '').toContain(
+        en.errors.internal,
+      );
+    });
     expect(read.times).toBe(0);
     await acted(() => radio('theirs')?.click());
     answers[1]?.({ ok: false, error: 'privacy_item_missing' });
