@@ -370,6 +370,13 @@ In the run of the finance journeys the second time, *issues a proforma* failed t
 
 What keeps them from 10: the pictures (8); P6, what to do in a notice, which was not asked for; the settings' 4.1 kB over `main`; the reload after a false "online"; and that I looked at the panels themselves through their journeys more than by eye.
 
+### 25-12-2026, the lead: both checks are in; the last mends and the way onto the collecting branch
+
+1. **N1 first,** then N2 to N6, C1 and C2 of seat 11, and *W5* and the points the round's table still calls missing, each seen before and after at the width where it was found. N7 is accepted. Of the new words: `rate`, `stok`, `mobile no`, `cash book`, `kharcha`, `bakaya`, `naksha`, `gadi`, `diesel`, and "ka", "ki", "ke", "hai" left aside; the table of words is a test, so each is a line in it. (Words the search understands are not copy: nothing on a screen becomes Hinglish.)
+2. **Take in `origin/join/two`** by one merge commit: `main` with #492, prices, projects, a person who leaves, the settings, purchasing, both parts of what a page showed, the chance tests. The filters' row is used there by Projects (`list-filters.tsx` gained `ofPeople`): N2 has its real page now. A closing dialog leaves the focus with whoever already types (`return-focus.ts`): keep it.
+3. **Page limits:** the four that come down stay down; whatever goes over after the join gives weight back, nothing is raised. `/calling` meets `feat/vs-leads` and `fix/fu-two-tabs` later: leave at least 0.5 kB.
+4. `pnpm test:security` whole on a fresh database, the unit tests, the build, `js-budget`, the journeys, and `report: vs-shell-panels ready`. The lead reads the difference; no further review.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
