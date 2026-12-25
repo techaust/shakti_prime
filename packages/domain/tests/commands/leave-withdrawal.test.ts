@@ -51,6 +51,7 @@ import {
 import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getEmployee, getLeaveScreen, getLeaveWithdrawal } from '../../src/queries/hr/hr';
+import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
 import { listUnavailability, scheduleBoard } from '../../src/queries/projects/schedule-board';
 
 // Cancelling approved leave, taking back a waiting request, the second approver, and the time away
@@ -845,8 +846,18 @@ describe('hr.leave.approve: leave HR asked for needs a second person', () => {
     const alone = await ask(exec, free.employee.id, '2035-11-19');
     const withLead = await ask(exec, managed.employee.id, '2035-11-19');
     const byHr = await ask(hr, free.employee.id, '2035-11-20');
+    // The month's salary sheet says of such leave what Leave to decide does.
+    const third = await staff('tele_caller_lc');
+    await ask(exec, third.employee.id, '2035-11-21');
+    const forOthersOnSheet = async () => {
+      const { warnings } = await asPrincipal(exec, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month: '2035-11' }),
+      );
+      return warnings.leaveAsked.find((p) => p.employeeId === third.employee.id)?.forOthers;
+    };
     // One other approver is enough to be asked.
     await withOnlyApprovers([exec, gm], async () => {
+      expect(await forOthersOnSheet()).toBe(true);
       expect((await failure(exec, approveLeave, { id: alone.id })).reason).toBe(
         'leave_second_approver',
       );
@@ -858,6 +869,7 @@ describe('hr.leave.approve: leave HR asked for needs a second person', () => {
       );
       const { toDecide } = await asPrincipal(exec, (ctx) => getLeaveScreen(ctx));
       expect(toDecide.find((r) => r.id === alone.id)?.canApprove).toBe(true);
+      expect(await forOthersOnSheet()).toBe(false);
       await expect(run(exec, approveLeave, { id: alone.id })).resolves.toMatchObject({
         state: 'approved',
       });
