@@ -5,9 +5,9 @@
 | Branch | `fix/fu-early-press` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6, Opus 5.6 at high, from 24-12-2026 |
-| State | built, and the fix round done; `main` at 63a819c69 taken in |
-| Next step | seat 20 looks again, then the prep takes `main` in |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6 (lanes 1008, 1084, 1124), Opus 5.6 at high, from 24-12-2026 |
+| State | the fix round is done; `main` at f89d5d880 (Home #493, the people area #492) taken in |
+| Next step | the lead's whole check on GitHub and seat 20's second look; one question for the lead, under *Password* in the fix round |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -178,9 +178,9 @@ A press held for somebody must never do what they no longer want, nor save what 
 
 `report: fu-early-press fixes`; seat 20 looks again.
 
-### 25-12-2026, the fix round: seat 4 (lane 1008), then seat 6 (lane 1084), Opus 5.6 at high
+### 25-12-2026, the fix round: seat 4 (lane 1008), seat 6 (lane 1084), then seat 4 (lane 1124), Opus 5.6 at high
 
-Seat 4 built the round in eight commits and stopped at its limit without a report. Seat 6 read its diff against the ruling, ran it, mended what did not hold and proved each test by taking its mend out again. No finding was missing. Partly there: L5 (its journey could not fail), L7 (one of its two cases), the phone number of H1 (its journey failed on two of three projects, since two people cannot have one number).
+Seat 4 built the round in eight commits and stopped at its limit without a report. Seat 6 read its diff against the ruling, ran it, mended what did not hold and proved each test by taking its mend out again. Lane 1124 took `main` in, ran the journeys that waited, and found the change of password still broken. No finding was missing. Partly there: L5 (its journey could not fail), L7 (one of its two cases), the phone number of H1 (its journey failed on two of three projects, since two people cannot have one number).
 
 | Finding | How it stands | Its test, and what it said with the mend taken out |
 |---|---|---|
@@ -197,7 +197,7 @@ Seat 4 built the round in eight commits and stopped at its limit without a repor
 | **L6** | Both sentences corrected | read |
 | **L7** | Cases for each of a set of choices, with and without a press, and for the words while another press waits | Both fail with their line out. Without a press the first had no case |
 | **Focus** | `asked()` gives it back to what opened the dialog, for every dialog, so Knowledge, the playbook and Lenders have it without a line of their own; Lenders is `asked()` now and off the list | Journeys on the three, closed by Escape and by Cancel, fetched and already here. Fail without it |
-| **Password** | The form is held like any other and goes once, by the page's own code: the message, and the person stays signed in | Journey, two presses, one post, then *Home*. Fails when a post is let go |
+| **Password** | Mended by lane 1124; it did not work before. The form is held like any other and goes once, by the page's own code. The second press is told nothing by itself: it stays in the page and joins the first, so the server sees one change, with every check of the old password and of the session as it was, and nothing about either is given away. **One half of the ruling is not met:** the person stays signed in and on their profile, but reads no "Your password is changed." See the question below | Journey: two presses, one post answered 200, back on the profile, then *Home*; the new password signs in from another browser. With the post let go it is answered 307, and the person stands on "Server Action unavailable."; with the form's former button no post goes |
 
 **Mended by seat 6 in the script,** each with a unit test that fails without it:
 - **A box the browser filled in by itself** (a password manager, a page brought back) told nobody, so the page saved it as empty while it showed it. What the boxes hold at the press now counts as typed. Also a journey on Walk-in.
@@ -205,44 +205,55 @@ Seat 4 built the round in eight commits and stopped at its limit without a repor
 - **A button the page itself had dimmed** stays dimmed after a press that was dropped.
 - **When React draws the whole page anew** the sentence comes back; it stood on the thrown-away page before.
 
+**Found by lane 1124, when the journeys first ran: the change of password**
+- Its form had the public pages' button (`components/form-button.tsx`), which never says that the page is ready. Since the post was held, an early press there was held for 20 seconds and then given up: no password was changed. The form has the kit's button now, of the same size and colours.
+- `form-rules.test.ts` names a staff form with that button, and fails if a staff page takes one of the five public forms. It named this form before the mend, and no other.
+
+**A question for the lead, on `main` too: nobody who changes their password reads that it is changed.** Seen on this build with the page ready and one press. The change ends the old sign-in and gives a new one, and Next draws the page again in the same answer. `resolveSession()` (`auth/current-principal.ts`) reads the cookie the browser had sent, finds that sign-in ended and leads to the sign-in page, which knows the new one and leads back. The person ends on their profile, signed in, with the boxes empty and no word; the email about the change does go. Likely mend, not tried: read the cookie through `cookies()`, which holds the new one within that answer. That is signing in, where I was to change nothing, so it is not built, and the journey does not ask for the sentence. Built here, or in a slice of its own?
+
 **What was looked at besides**
 - **Colours changed while a press waits:** pressing the menu ends the press, and says so; the sentence stands in the new colours. A journey. There is one language, so no change of it. The person's menu does not open before the page's part has come, with or without a held press: the shell's own way, not touched.
 - **Escape in a search box** empties the box, ends the press and keeps its sentence. **Escape with nothing waiting** goes to the menu or dialog as before.
 - **The policy:** the script is one text with the request's nonce, however the script files come. No style is written into the HTML.
-- **The page's weight:** no limit raised, 139 pages within; the nearest is Calling, 198.6 of 199 kB. Lighthouse was not run.
+- **The script's own weight,** in the served page with its sentences: 4.8 kB, 2.3 kB packed; it was 2.1 and 1.0. A key costs 0.04 ms on a processor slowed six times; it was 0.03.
+- **The page's weight:** no limit raised, 153 pages within; the nearest is Calling, 198.8 of 199 kB. Lighthouse was not run.
 
-**For `feat/vs-leads`, to stand at the end of `docs/runs/phase7/vs-leads.md`** (the branch is not this lane's to push to; it is not there yet):
+**For `feat/vs-leads`, to stand at the end of its run file** (`main` does not hold that branch at f89d5d880, so its merge does this; the branch is not this lane's to push to):
 
 > **From `fix/fu-early-press` (its finding L3), at the merge.** On Calling and Converting, Enter in the search before the page is ready was held and never sent on, since the old search has no button. `lead-search.tsx` has a submit `Button` of the kit, which mends it: take the line `components/calling/calling-parts.tsx` out of `NO_BUTTON` in `apps/web/src/form-rules.test.ts`. That test will also name:
 > - four forms with `{...guard.boxes}` spread on them (`leads/new-lead-form`, `leads/qualification-card`, `leads/walk-in-form`, `sizing/sizing-panel`): write `onFocus={guard.boxes.onFocus} onInput={guard.boxes.onInput}` instead;
 > - `method="post"` on New lead and Walk-in: take it out, with `useTypedEarly`, which the page's script now does;
 > - three dialogs, `calling/exit-checks`, `calling/outcomes` and `leads/lead-actions`: `asked()` in place of `dynamic()`; and take `calling/calling-screen` and `converting/lead-workspace` off `STILL_DYNAMIC` once theirs are.
 
-**For the prep: `main` was not taken in** (not ordered). `git merge-tree` with it as of 25-12-2026, 00:45 UTC names five files; both sides stay in each:
+**`main` is taken in** at f89d5d880, by a merge commit; it had not moved when this was written. Six files clashed, and both sides stand in each:
 
 | File | How |
 |---|---|
-| `en.json` | in `common`: keep `questionComing` and this branch's longer `questionNotOpened`, and `main`'s `changed` after them |
-| `form-page.tsx` | this branch's fragment with `FormReady`, and `main`'s `note` in `form={{ … }}` |
-| `docs/08-design-system.md` | two rows of one table: keep both |
-| `question.tsx` | the imports: `useEffect`, `ReactElement`, `ReactNode`, `AskedComing`, `useAskedPart` and `main`'s type `ChangedFactsProps`; without `LoaderCircle`, `useState` and `ComponentType`, which `asked.tsx` took over |
-| `styles.css` | two blocks at one place: keep both, each closed by its own brace |
+| `en.json` | in `common`: `questionComing`, this branch's longer `questionNotOpened`, one `notNow`, then `main`'s `changed`, `openFailed`, `tryAgain`, `shown` and `firstShown` |
+| `form-page.tsx` | this branch's fragment with `FormReady`, and `main`'s `note` |
+| `docs/08-design-system.md` | two rows of one table, both kept |
+| `question.tsx` | the imports; `main`'s `ChangedFactsProps` beside this branch's `asked` |
+| `styles.css` | two blocks at one place, each closed by its own brace |
+| `copy-lint.config.json` | `main`'s eleven new button keys and `doNotSend` |
 
-The source test, run over that merge: 46 of 46, so `main`'s newer forms and dialogs break no rule. The one new `dynamic()` is `design/asking-preview.tsx`, a gallery and no dialog.
+The source test over the merged tree: `main`'s new forms and dialogs break no rule. Six lines of `STILL_DYNAMIC` are gone, since `main` drew those screens anew without `dynamic()`: the person's own claims, the claim, its repayments, reconciliation, the privacy case and Tally's checks. Nothing was added to a list to pass it.
 
-| Check of the round | On | Result |
-|---|---|---|
-| `pnpm typecheck`, whole | e85bb2ca7 | 12 of 12; `web` again on the last change of a journey: clean |
-| `pnpm lint`, whole | the same | clean; `apps/web/e2e` and `packages/ui/src` again on the last change: clean |
-| `pnpm format:check`, `pnpm copy-lint` | the same | clean |
-| Unit tests | the last code | `@shakti/ui` 286 passed; `web` 3,538 passed, 1 skipped |
-| `pnpm build`, `js-budget` | 514b5c52f, the last change of the app's code | built; all 139 pages within their unchanged limits |
-| `check-doc-links.py` | the last documents | one line, in `fu-label-files.md`, which is `main`'s |
-| The journeys, a new database seeded once | to come | waits for the new database |
+| Check of the round, on the merged tree | Result |
+|---|---|
+| `pnpm typecheck`, `pnpm lint`, whole | clean |
+| `pnpm format:check`, `pnpm copy-lint` | clean |
+| Unit tests | `@shakti/ui` 308 passed; `web` 4,098 passed, 1 skipped |
+| `pnpm build`, `js-budget` | built at 2133798d3, the last change of the app's code; all 153 pages within their unchanged limits |
+| `early-press.spec.ts`, no pictures, no retries | 59 passed in each of the three projects |
+| The pages touched: `knowledge`, `knowledge-audio`, `playbook`, `loans`, `leads`, `walk-in`, `public`, `sign-ins`, `session`, `profile`, `handover`, `click-to-dial`, `mail`, `deferred-menus`, `leave-guard`, `content-policy` | light 155 passed, 1 skipped; dark 127 passed, 29 skipped; phone 127 passed, 29 skipped (the skips are the files' own) |
+| `main`'s newest pages, light only: `hr`, `home`, `expenses`, `expense-approval`, `finance`, `privacy`, `my-work` | 84 passed |
+| `check-doc-links.py` | one line, in `fu-label-files.md`, which is `main`'s |
+
+The database was new at the start; `e2e:seed` ran on it four times, since the journey of the password changes the password of a person whom the others of that file sign in as, and the seed sets it back. So a second local run of `early-press.spec.ts` needs the seed first.
 
 **Not run:** `pnpm test:security` (no schema, command, query or suite touched), Lighthouse, a real phone, Safari and Firefox.
 
-**Pictures to make:** none of this round's own. The two sentences change no page at rest; only a dialog that did not open shows the longer message, in no picture.
+**Pictures to make:** none of this round's own, but look at *My profile*: the button *Change password* is the kit's now, of the same size and colours at rest, and I did not compare it with the baseline. The two sentences change no page at rest; only a dialog that did not open shows the longer message, in no picture.
 
 ### 25-12-2026, the lead: the fresh database
 
