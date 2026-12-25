@@ -17,4 +17,12 @@ The owner decided on 25-12-2026: a leaver's sign-in closes by itself the day aft
 
 ## Report
 
+### 25-12-2026, 16:20, the lead: to seat 9, with four small points of the settings' join
+
+Seat 4 is silent, so seat 9 builds this. Its own findings of the join (`docs/runs/phase7/vs-settings.md`, lane 1155) belong here, since the setting makes the first one matter:
+
+5. **J1:** whom the night closed is answered with whether the reader may change their access, and where they work in a company that is not viewed, "Choose All companies" stands in place of *Reactivate*, on Home and in People.
+6. **J2:** an Executive who left has no *Suspend* on their own line: "Ask another Executive".
+7. **J3, J4:** the page's *Suspend* sends what it showed, and the page reads what still stands in the name: a test each, seen red once.
+
 ## Review
