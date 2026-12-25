@@ -193,7 +193,21 @@ In none of them was a row left `ready` with no bytes or with others than it name
 
 The pages of a PDF, 116 cases, and a quote, 54, the same way: none wrong. 516 pairs in all.
 
-*Running now: rules taken out one at a time in a copy outside this branch, to see which test falls. Of the first eleven six are seen and five fall unseen: `assertBytesStored()` compares the size alone; the round takes its own clock and not the earlier of two; the hourly route's round deletes WhatsApp files with their switch off; that round has no time limit; `app.stored_key_unheld()` does not hold the row of the key's id. The volume of 200,000 rows and the plans come after it and have not run yet, since they share its database.*
+**8. Low, ran it: rules no test holds.** 25 rules were taken out one at a time in a copy outside this branch, with this slice's five suites run on each; 17 fell, eight stood. Two of the eight are a second guard of what another line guards too (the row held by its id, the bytes an erasure has still to delete asked by key). The six that want a case:
+| Rule taken out | Where |
+|---|---|
+| WhatsApp files are only counted while their switch is off: `roundStep()` may delete them and every suite is green | `stored-round.ts`, `countOnly` |
+| the round's ten seconds, by which it leaves the notice after it its time | `stored-round.ts`, `budgetMs` in `roundStep()` |
+| the age by the earlier of two clocks | `stored-round.ts`, `before` |
+| the record compares the SHA-256, not the size alone | `row-first.ts`, `assertBytesStored()` |
+| an export only being made is no export to remove | `app.due_privacy_exports()`, `status = 'ready'` |
+| a file's day counts from its latest try | `app.stale_upload_entities()`, `reservedAt` |
+
+The first is the owner's switch and the one to write before the merge. That the recording takes the customer before the call is seen by no test either (taken out too, it stood; it is there against a deadlock).
+
+**The plans, ran on 200,000 rows of one year in one bucket** (11 kinds, four companies at 40, 30, 20 and 10 %, 1.5 % refused, 0.5 % waiting, 3 % deleted, some with bytes due), `EXPLAIN (ANALYZE, BUFFERS)`, times with another suite running beside: `app.stored_keys_standing()` for 1,000 keys 220 ms and 4,628 pages, all from memory; `app.stored_key_unheld()` 6 ms; `app.stored_round_state()` 8 ms over 4,827 runs kept; `app.files_refused()` 8 ms; `app.stale_upload_entities()` 7 ms; `app.expired_privacy_export_entities()` 40 ms; `app.due_privacy_exports()` 4 ms; `app.pending_erased_files()` 4 ms; `app.attendance_selfies_due()` 89 ms; `app.call_recordings_due()` 118 ms and 70,000 pages for 500 of 22,000; `app.voice_notes_due()` 40 ms; `app.retired_files_due()` 3 ms; `app.package_labels_due()` 26 ms. A whole round over 194,862 keys with 300 ms for each page of the store: 20 runs, the longest 5.8 s, as the builder says. No live key went.
+
+*Running now: the round that deletes 3,000 files with no row at 100 ms each, and a stop in the middle of it.*
 
 ### 25-12-2026, seat 1 (lane 1154)
 *Under way; the verdict comes first here when it is done. What is proved so far:*
