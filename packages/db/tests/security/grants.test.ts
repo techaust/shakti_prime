@@ -806,6 +806,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
       'app.person_leave_companies(uuid)',
+      // fu-phone-empty: which of a person's phones were emptied under a colleague's sign-in, for the
+      // person's list of phones: ids alone, by the phones' own read rule.
+      'app.phones_emptied_with_another(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
