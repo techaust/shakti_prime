@@ -5,17 +5,16 @@ import {
   type OpenLeadsDto,
   type UserDto,
 } from '@shakti/contracts';
-import { Dialog } from '@shakti/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import { peopleHref } from '../../screens/people';
 import type { RoleChoices } from '../../screens/user-roles';
 import { CallersTable } from '../calling/team-queues';
 import { TargetsScreen } from '../targets/targets-screen';
 import { RolesField } from '../users/roles-field';
-import { moveLeadsCompanies } from '../users/user-dialogs';
-import { NewTeamForm } from './team-dialogs';
+import { moveLeadsCompanies } from '../users/move-leads';
 import { LeadsLeft } from './team-people-sheet';
 import { TeamsScreen } from './teams-screen';
 
@@ -48,15 +47,20 @@ const render = (node: React.ReactNode) =>
     </NextIntlClientProvider>,
   );
 
+const [FIRST, SECOND] = COMPANIES as [(typeof COMPANIES)[0], (typeof COMPANIES)[0]];
+const teamsPage = (
+  data: Partial<TeamsScreenDto>,
+  { company = FIRST, companies = COMPANIES } = {},
+) =>
+  render(
+    <TeamsScreen
+      data={TeamsScreenDto.parse({ teams: [], withoutTeam: [], ...data })}
+      company={company}
+      companies={companies}
+    />,
+  );
+
 describe('Admin › Teams', () => {
-  const screen = (data: Partial<TeamsScreenDto>) =>
-    render(
-      <TeamsScreen
-        initial={TeamsScreenDto.parse({ teams: [], withoutTeam: [], ...data })}
-        companies={COMPANIES}
-        companyNames={NAMES}
-      />,
-    );
   const team = {
     entityId: 1,
     archivedAt: null,
@@ -66,38 +70,63 @@ describe('Admin › Teams', () => {
   };
 
   it('says what a team does when there is none yet', () => {
-    const html = screen({});
+    const html = teamsPage({});
     expect(html).toContain('A team lets its team lead see the team');
     expect(html).not.toContain('need a team');
   });
 
-  it('names who has no team, by what it costs them, each a link to their row', () => {
-    const html = screen({
-      withoutTeam: [
-        {
-          userId: id(1),
-          displayName: 'Lead without',
-          entityId: 1,
-          roleKey: 'sales_team_lead',
-          gap: 'sees_own_work',
-        },
-        {
-          userId: id(2),
-          displayName: 'Caller without',
-          entityId: 2,
-          roleKey: 'tele_caller_cc',
-          gap: 'no_target',
-        },
-      ],
-    });
-    expect(html).toContain('2 people need a team');
-    expect(html).toContain(`href="/admin/users?person=${id(1)}"`);
+  it('names who has no team in the company shown, by what it costs them, each a link to their page', () => {
+    const lead = {
+      userId: id(1),
+      displayName: 'Lead without',
+      entityId: 1,
+      roleKey: 'sales_team_lead',
+      gap: 'sees_own_work',
+    } as const;
+    const caller = {
+      userId: id(2),
+      displayName: 'Caller without',
+      entityId: 1,
+      roleKey: 'tele_caller_cc',
+      gap: 'no_target',
+    } as const;
+    const data = {
+      withoutTeam: [lead, caller, { ...caller, userId: id(9), displayName: 'Other', entityId: 2 }],
+    };
+    const html = teamsPage(data);
+    expect(html).toContain('>2 people need a team<');
+    expect(html).toContain(`href="/admin/users/${id(1)}"`);
     expect(html.indexOf('see only their own work')).toBeLessThan(html.indexOf('Lead without'));
     expect(html.indexOf('No target can be set')).toBeLessThan(html.indexOf('Caller without'));
+    // The other company's tab says how many need one there; the person stands on its own page.
+    expect(html).not.toContain('Other<');
+    expect(html).toContain('href="/admin/teams?company=2"');
+    expect(html).toContain('1 person needs a team');
+    expect(teamsPage(data, { company: SECOND })).toContain('Other<');
   });
 
-  it('offers a change of a live team only, and says that an archived one is archived', () => {
-    const html = screen({
+  it('has a button at the head of them that leads to who needs somebody in that company', () => {
+    const caller = {
+      userId: id(2),
+      displayName: 'Caller without',
+      entityId: 2,
+      roleKey: 'tele_caller_cc',
+      gap: 'no_target',
+    } as const;
+    const html = teamsPage({ withoutTeam: [caller] }, { company: SECOND });
+    const button = /href="([^"]*)"[^>]*>See them in People</.exec(html);
+    expect(button?.[1]?.replace('&amp;', '&')).toBe(
+      peopleHref('needs_you', { entityId: SECOND.id }),
+    );
+    expect(teamsPage({}, { company: SECOND })).not.toContain('See them in People');
+  });
+
+  it('shows no tabs to a person of one company', () => {
+    expect(teamsPage({}, { companies: [FIRST] })).not.toContain('/admin/teams?company=');
+  });
+
+  it('offers a change of a live team only, and folds the archived ones under their name', () => {
+    const html = teamsPage({
       teams: [
         { ...team, id: id(3), name: 'North' },
         {
@@ -108,13 +137,15 @@ describe('Admin › Teams', () => {
           leads: [],
           people: 0,
         },
+        { ...team, id: id(5), name: 'Elsewhere', entityId: 2, leads: [] },
       ],
     });
-    expect(html).toContain('Actions for North');
-    expect(html).not.toContain('Actions for Old');
-    expect(html).toContain('3 people in North');
-    expect(html).toContain('No team lead');
-    expect(html).toContain('Archived');
+    expect(html).toContain('More actions for North');
+    expect(html).not.toContain('More actions for Old');
+    expect(html).toContain('Open the people of North');
+    expect(html).toContain('3 people');
+    expect(html.indexOf('Archived teams')).toBeLessThan(html.indexOf('Old'));
+    expect(html).not.toContain('Elsewhere');
   });
 });
 
@@ -136,16 +167,7 @@ describe('Admin › Teams on the first day', () => {
     leadsLeft: 0,
   };
   const page = (teams: TeamsScreenDto['teams'], people: number) =>
-    render(
-      <TeamsScreen
-        initial={TeamsScreenDto.parse({
-          teams,
-          withoutTeam: Array.from({ length: people }, (_, n) => without(n)),
-        })}
-        companies={COMPANIES}
-        companyNames={NAMES}
-      />,
-    );
+    teamsPage({ teams, withoutTeam: Array.from({ length: people }, (_, n) => without(n)) });
 
   it('puts Add a team first, whatever the lists hold', () => {
     for (const teams of [[], [live]]) {
@@ -155,12 +177,12 @@ describe('Admin › Teams on the first day', () => {
     }
   });
 
-  it('starts a company with no team by the button that adds one, before any name', () => {
+  it('says that a company with no team starts with one, before any name', () => {
     const html = page([], 2);
-    expect(html).toContain('Add a team in Shakti Supreme');
-    expect(html.indexOf('Add a team in Shakti Supreme')).toBeLessThan(html.indexOf('Caller 0'));
-    expect(html.split('Add a team in Shakti Supreme')).toHaveLength(2);
-    expect(page([live], 2)).not.toContain('Add a team in');
+    const first = 'Add a team first, then choose it for each of them.';
+    expect(html.indexOf(first)).toBeGreaterThan(-1);
+    expect(html.indexOf(first)).toBeLessThan(html.indexOf('Caller 0'));
+    expect(page([live], 2)).not.toContain(first);
   });
 
   it('shows ten names of a long list, and the rest when they are asked for', () => {
@@ -173,16 +195,10 @@ describe('Admin › Teams on the first day', () => {
   });
 
   it('never says that a Store Manager needs a team, and says when none is right', () => {
-    const html = render(
-      <TeamsScreen
-        initial={TeamsScreenDto.parse({
-          teams: [live],
-          withoutTeam: [{ ...without(1), roleKey: 'store_manager', gap: 'may_do_without' }],
-        })}
-        companies={COMPANIES}
-        companyNames={NAMES}
-      />,
-    );
+    const html = teamsPage({
+      teams: [live],
+      withoutTeam: [{ ...without(1), roleKey: 'store_manager', gap: 'may_do_without' }],
+    });
     expect(html).not.toContain('needs a team');
     expect(html).toContain('1 person works without a team');
     expect(html).toContain('This is as it should be when the shop is not part of a sales team.');
@@ -196,7 +212,8 @@ describe('Admin › Teams on the first day', () => {
     expect(html).toContain('New lead (invited)');
     expect(html).toContain('2 open leads left behind');
     // The people of a team with nobody in it are opened all the same: the leads are moved there.
-    expect(html).toContain('No one in North');
+    expect(html).toContain('No one');
+    expect(html).toContain('Open the people of North');
     expect(html).not.toContain('see every lead');
   });
 
@@ -205,7 +222,7 @@ describe('Admin › Teams on the first day', () => {
     expect(html).toContain('this page can&#x27;t say if open leads were left behind on a team.');
     expect(html).not.toContain('left behind</');
     // The people of the team still open, where it says whom to ask.
-    expect(html).toContain('No one in North');
+    expect(html).toContain('Open the people of North');
     const sheet = render(<LeadsLeft left={null} onMoveLeads={vi.fn()} />);
     expect(sheet).toContain('open leads that people left behind on this team are not listed.');
     expect(sheet).toContain('Ask a General Manager');
@@ -213,17 +230,6 @@ describe('Admin › Teams on the first day', () => {
 });
 
 describe('the dialogs of a team', () => {
-  it('names the company the team will belong to when only one is viewed', () => {
-    const form = (companies: { id: number; name: string }[]) =>
-      render(
-        <Dialog open>
-          <NewTeamForm companies={companies} onDone={vi.fn()} onCancel={vi.fn()} />
-        </Dialog>,
-      );
-    expect(form(COMPANIES.slice(0, 1))).toContain('The team will belong to Shakti Supreme.');
-    expect(form(COMPANIES)).toContain('Choose a company');
-  });
-
   it('offers Move all leads for whoever left open leads on the team, and Leads for nobody’s', () => {
     const html = render(
       <LeadsLeft
@@ -379,6 +385,17 @@ describe('the team in the invitation and Change roles', () => {
     expect(back).toContain('say if they still have open leads in this company.');
     expect(field(lead(TEAM.id), { openLeads: [] })).not.toContain('still have open leads');
     expect(field(lead(TEAM.id))).not.toContain('still have open leads');
+  });
+
+  it('says that nobody can say which leads stay where the access goes, to whoever does not see them', () => {
+    const current: EntityRoleDto[] = [{ entityId: 1, roleKey: 'sales_team_lead', teamId: TEAM.id }];
+    const gone = field({}, { current, openLeads: null });
+    expect(gone).toContain(
+      'say if they have open leads in this company. If they do, the leads stay',
+    );
+    // Not of a company they never worked in, nor to whoever is given the number.
+    expect(gone.match(/the leads stay with them/g)).toHaveLength(1);
+    expect(field({}, { current, openLeads: [] })).not.toContain('the leads stay with them');
   });
 
   it('never says a team lead sees the work where the team has none', () => {

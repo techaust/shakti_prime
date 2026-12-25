@@ -469,28 +469,35 @@ export const WhatsAppTemplateDto = z
   .strict();
 export type WhatsAppTemplateDto = z.infer<typeof WhatsAppTemplateDto>;
 
-/** A company's map of one milestone to its template, as Settings › WhatsApp templates shows it. */
+/** A company's map of one milestone to its template, as Settings › Message templates shows it. */
 export const WhatsAppMilestoneDto = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
     milestone: WhatsAppMilestoneSchema,
-    templateId: IdSchema,
+    /** Null only for a milestone that was switched off before it had a template. */
+    templateId: IdSchema.nullable(),
     isActive: z.boolean(),
   })
   .strict();
 export type WhatsAppMilestoneDto = z.infer<typeof WhatsAppMilestoneDto>;
 
-/** The most templates Settings › WhatsApp templates lists for the companies it shows. */
+/** A template as Settings › Message templates lists it, with the day its review last changed. */
+export const RegisteredTemplateDto = WhatsAppTemplateDto.extend({
+  statusAt: z.iso.datetime().nullable(),
+}).strict();
+export type RegisteredTemplateDto = z.infer<typeof RegisteredTemplateDto>;
+
+/** The most templates Settings › Message templates lists for the companies it shows. */
 export const WHATSAPP_TEMPLATE_LIST_MAX = 500;
 
 /**
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): the templates each
  * company of the request registered, by company and name, and each company's milestone map.
  */
 export const WhatsAppTemplateSettingsDto = z
   .object({
-    templates: z.array(WhatsAppTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
+    templates: z.array(RegisteredTemplateDto).max(WHATSAPP_TEMPLATE_LIST_MAX),
     milestones: z.array(WhatsAppMilestoneDto),
     /** The templates each live milestone may be mapped to (`messaging.milestone.set`'s rule). */
     fits: z.array(z.object({ templateId: IdSchema, milestone: WhatsAppMilestoneSchema }).strict()),

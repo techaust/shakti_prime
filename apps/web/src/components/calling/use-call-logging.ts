@@ -99,6 +99,8 @@ export function heldInput(press: HeldAction<HeldCall>) {
  * a dialog, whose button is the consent. While another lead is on its way (`leaving`) nothing is
  * dialled or picked: the person has already turned to that one. A save that failed is kept for its
  * lead until a call on it is saved, so the screen can say so while another lead is open (`unsaved`).
+ * A result an Executive took off the list since the lead was opened is refused: `readAgain` then
+ * brings the new list, and nothing is saved until the person chooses from it.
  */
 export function useCallLogging(
   lead: CallableLead | null,
@@ -106,12 +108,15 @@ export function useCallLogging(
   {
     onSaved,
     onHeld,
+    readAgain,
     ahead,
   }: {
     /** A call is saved, on whichever lead: the screen reads the lead and its list again. */
     onSaved: (call: SavedCall) => void;
     /** An outcome is held: Calling opens the next lead at once. */
     onHeld?: (call: { opportunityId: string }) => void;
+    /** Reads the open lead again, with the call results that are on the list now. */
+    readAgain: () => void;
     /** How far the server's clock is ahead of this browser's, in milliseconds. */
     ahead: number;
   },
@@ -164,9 +169,16 @@ export function useCallLogging(
   const settled = useCallback((opportunityId: string) => {
     setFailures((all) => all.filter((call) => call.opportunityId !== opportunityId));
   }, []);
-  const failed = useCallback((call: UnsavedCall) => {
-    setFailures((all) => [...all.filter((c) => c.opportunityId !== call.opportunityId), call]);
-  }, []);
+  const failed = useCallback(
+    (call: UnsavedCall) => {
+      setFailures((all) => [...all.filter((c) => c.opportunityId !== call.opportunityId), call]);
+      if (call.failure.error !== 'disposition_not_offered' || call.opportunityId !== openId) return;
+      // The dialog asks for the detail of a result that is no longer there.
+      setPicked(undefined);
+      readAgain();
+    },
+    [openId, readAgain],
+  );
 
   const hold = useHeld<HeldCall, LogCallResultDto>({
     send: (press) => logCall(heldInput(press), press.key),

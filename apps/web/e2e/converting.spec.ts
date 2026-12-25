@@ -8,6 +8,7 @@ import {
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   rowOf,
   signedInAs,
@@ -96,7 +97,7 @@ test.describe('converting as a Lead Converter', () => {
 
     if (projectName() !== 'phone') {
       // ? shows the keys.
-      const keys = page.getByText('Go to the call outcomes', { exact: true });
+      const keys = page.getByText('Go to the call results', { exact: true });
       await press(page, '?', async () => {
         await expect(keys).toBeVisible({ timeout: 1_000 });
       });
@@ -274,7 +275,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       .getByRole('status')
       .filter({ has: page.getByLabel('Time on the call') });
   const ended = (page: Page) =>
-    area(page).getByText('The call has ended. Choose its outcome to save it.');
+    area(page).getByText('The call has ended. Choose its result to save it.');
   /** The calls of the open lead, on its Calls. */
   const calls = (page: Page) =>
     page.getByRole('list', { name: 'Calls so far' }).getByText('Not reachable');
@@ -373,7 +374,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       await own.goto(customer ?? '/customers');
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
       await own.goto(otherCustomer ?? '/customers');
-      await expect(own.getByText('Outcome: Not reachable')).toHaveCount(1);
+      await expect(own.getByText('Call result: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
       await executive.close();

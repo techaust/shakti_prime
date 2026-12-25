@@ -145,6 +145,10 @@ export const SYSTEM_MATRIX: Record<SystemRoleKey, readonly PermissionGrant[]> = 
     // time away of one approved leave through one definer, which reads the person and the days from
     // the request, and reads no leave, employee or schedule by a person's rule.
     { key: 'projects.unavailability.process', scope: 'all' },
+    // The sign-in of a person who left, closed the day after their last day where the setting says
+    // so (`hr.sign_in.close_left`): one definer finds the people from the staff lists itself, never
+    // closes the last Executive's, and takes no person's name from the caller.
+    { key: 'hr.signins.close', scope: 'all' },
   ],
   // TC2: a Tally connector reads its cursor and writes its vouchers, ledgers, snapshots and
   // heartbeats through definers, for the companies mapped to it only (the principal's companies);

@@ -9,6 +9,7 @@ const on = (entityId: number | null, date = day): HolidayDto => ({
   entityId,
   date,
   name: 'Diwali',
+  updatedAt: '2026-06-01T04:00:00.000Z',
 });
 
 describe('whose day off stays when a holiday is removed', () => {

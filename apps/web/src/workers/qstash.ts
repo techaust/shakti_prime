@@ -133,6 +133,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
   // HP1 help feedback.
   'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
+  // A person marked as left who can still sign in.
+  'hr.employee.left': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },
   // AG2: a late step's notice.
@@ -146,6 +148,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
   // stay on their own event routes.
   'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.people_changed': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.person_away': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

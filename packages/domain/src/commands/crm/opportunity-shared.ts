@@ -5,9 +5,10 @@ import {
   type StageKind,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, asc, eq, isNull, notInArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, notInArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { ActivityValue } from '../../activities/activity';
+import type { ChangedBy } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { holdPersonsTeam } from '../../crm/hold-team';
 import { leadSoldSql } from '../../queries/crm/lead-sold';
@@ -248,6 +249,28 @@ export function recordLeadActivity(
     entityId: row.entityId,
     payload,
   });
+}
+
+/**
+ * Who gave the lead its owner, or moved it to its stage, and when: from its timeline, since its own
+ * row is saved for other reasons too. Nobody where the newest such row tells of another value.
+ */
+export async function lastLeadChange(
+  ctx: Pick<CommandContext, 'tx'>,
+  row: OpportunityRow,
+  type: 'stage_moved' | 'assigned',
+): Promise<ChangedBy> {
+  const a = schema.activities;
+  const [last] = await ctx.tx
+    .select({ id: a.actorPrincipalId, at: a.createdAt, payload: a.payloadJson })
+    .from(a)
+    .where(and(eq(a.opportunityId, row.id), eq(a.type, type)))
+    .orderBy(desc(a.createdAt), desc(a.id))
+    .limit(1);
+  const payload = (last?.payload ?? {}) as { ownerId?: unknown; toStageId?: unknown };
+  const stands =
+    type === 'assigned' ? payload.ownerId === row.ownerId : payload.toStageId === row.stageId;
+  return last !== undefined && stands ? { id: last.id, at: last.at } : {};
 }
 
 /** Records the change of one lead: the fields it had and the fields it has now. */

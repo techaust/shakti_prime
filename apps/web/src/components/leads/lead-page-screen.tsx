@@ -71,7 +71,7 @@ export function LeadPageScreen({
   }, []);
 
   const callable = useMemo(() => callableOf(lead), [lead]);
-  const call = useLeadCall(callable, false, { onSaved: reread });
+  const call = useLeadCall(callable, false, { onSaved: reread, readAgain: reread });
   useReadAgain(call.logging, {
     lead: () => {
       load(() => recheckLeadPage({ entityId, opportunityId }), setLead);

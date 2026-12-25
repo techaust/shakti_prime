@@ -151,7 +151,7 @@ export function ConvertingScreen({
   }, [refreshBoard, reread]);
 
   const callable = useMemo(() => (lead === null ? null : callableOf(lead)), [lead]);
-  const call = useLeadCall(callable, leaving, { onSaved: changed });
+  const call = useLeadCall(callable, leaving, { onSaved: changed, readAgain: reread });
   const { logging, press } = call;
   const { pick, picked } = logging;
   useReadAgain(logging, {

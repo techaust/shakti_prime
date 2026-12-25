@@ -159,6 +159,7 @@ export function CallingScreen({
     onHeld: ({ opportunityId }) => {
       leave(opportunityId);
     },
+    readAgain: reread,
   });
   const { logging, press } = call;
   const { pick, picked, held, sending } = logging;

@@ -1,16 +1,22 @@
+import type { IncentiveRuleDto } from '@shakti/contracts';
+import { incentiveMonthAt, incentiveRulesToRead } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
 import { listIncentiveRules } from '../../../../actions/incentives';
-import { IncentiveRulesScreen } from '../../../../components/hr/incentive-rules-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
+import {
+  IncentiveRulesScreen,
+  RuleTabs,
+  type RulesOfRole,
+} from '../../../../components/hr/incentive-rules-screen';
+import { ReadFailed } from '../../../../components/screens/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
-import { INCENTIVE_ROLE_KEYS } from '../../../../screens/contract-values';
+import { screenAccess, screenTitle } from '../../../../screens/access';
+import { INCENTIVE_ROLE_KEYS, TARGET_METRICS } from '../../../../screens/contract-values';
+import { monthsToChoose } from '../../../../screens/incentive-rules';
 import { firstFailure } from '../../../../screens/result';
-import { istMonth, MONTH_KEYS } from '../../../../screens/stock-valuation';
+import { ruleEffects } from '../../../../screens/rule-effects';
+import { settingCompany } from '../../../../screens/setting-company';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,43 +28,63 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * HR › Incentive rules (HR3, docs/03-roadmap-appendix/phase5.md §8.3): a company's rules per role
- * and measure with their slabs, every version newest first; HR publishes a version from a month and
- * stops a rule (`hr.incentive.manage`). No rule is set until the company's incentive policy is
- * given. `?company=` chooses the company.
+ * HR › Incentive rules (HR3, docs/03-roadmap-appendix/phase5.md §8.3): a company's rules by role
+ * and by what is counted (`?company=`), the one each month goes by worked out here as the month's
+ * close does it. HR publishes and stops them (`hr.incentive.manage`). No rule is set until the
+ * company's incentive policy is given.
  */
 export default async function IncentiveRulesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const guard = screenAccess(navRequires('hr-incentive-rules'));
-  const { principal, access, activeEntityId } = await guard;
-  const query = await searchParams;
-  const asked = companyParam(query.company);
-  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
-  if (entityId === undefined) notFound();
-  const t = await getTranslations('incentives.rules');
-  const roles = await getTranslations('roles');
-  const months = await getTranslations('stockValuation');
-  const names = companyNames(access);
-  const rules = await listIncentiveRules({ entityId });
+  const screen = await screenAccess(navRequires('hr-incentive-rules'));
+  const { entityId, name, companies } = settingCompany(screen, (await searchParams).company);
+  const company = { id: entityId, name };
+  const [t, roleName, rules] = await Promise.all([
+    getTranslations('incentives.rules'),
+    getTranslations('roles'),
+    listIncentiveRules({ entityId: company.id }),
+  ]);
+  const failure = firstFailure(rules);
+  if (!rules.ok || failure !== undefined) {
+    return (
+      <Page
+        title={t('title')}
+        description={t('intro')}
+        width="detail"
+        tabs={<RuleTabs companies={companies} current={company.id} />}
+      >
+        {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
+      </Page>
+    );
+  }
+  const month = incentiveMonthAt(new Date());
+  const months = monthsToChoose(month);
   return (
-    <Page title={t('title')} description={t('intro')}>
-      {rules.ok ? (
-        <IncentiveRulesScreen
-          key={entityId}
-          entityId={entityId}
-          companies={principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }))}
-          rules={rules.data.rules}
-          roleNames={Object.fromEntries(INCENTIVE_ROLE_KEYS.map((key) => [key, roles(key)]))}
-          monthNames={MONTH_KEYS.map((key) => months(`months.${key}`))}
-          currentMonth={istMonth(new Date())}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(rules)} />
-      )}
-    </Page>
+    <IncentiveRulesScreen
+      key={company.id}
+      company={company}
+      companies={companies}
+      roles={rolesOf(rules.data.rules, month, roleName)}
+      effects={ruleEffects(rules.data.rules, months)}
+      months={months}
+      opensTargets={navRequires('targets').some(({ key, scope }) => screen.can(key, scope))}
+    />
   );
+}
+
+/** The rules under their roles, both in the order the product lists them. */
+function rolesOf(
+  rules: readonly IncentiveRuleDto[],
+  month: string,
+  nameOf: (role: (typeof INCENTIVE_ROLE_KEYS)[number]) => string,
+): RulesOfRole[] {
+  const standings = incentiveRulesToRead(rules, month);
+  return INCENTIVE_ROLE_KEYS.flatMap((roleKey) => {
+    const measures = TARGET_METRICS.flatMap((metric) =>
+      standings.filter((s) => s.roleKey === roleKey && s.metric === metric),
+    );
+    return measures.length === 0 ? [] : [{ roleKey, name: nameOf(roleKey), measures }];
+  });
 }

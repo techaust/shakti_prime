@@ -71,7 +71,7 @@ function definers(): Record<Definer, SQL> {
     bySid: sql`select * from app.inbound_call_by_sid(${sid()})`,
     customers: sql`select * from app.inbound_call_customers(1::smallint, ${phoneA.e164})`,
     answerer: sql`select * from app.inbound_call_answerer(1::smallint, '+919800000999')`,
-    ivr: sql`select * from app.record_inbound_call(1::smallint, ${newId()}::uuid, ${sid()}, null, now())`,
+    ivr: sql`select * from app.record_inbound_call(1::smallint, ${newId()}::uuid, ${sid()}, null, now(), ${phoneA.e164})`,
     missed: sql`select * from app.record_missed_call(1::smallint, ${newId()}::uuid, ${sid()},
                   ${leadOf('a')}::uuid, null, now(), ${IN_HOURS})`,
     signal: sql`select app.signal_ringing(1::smallint, ${fx.principals.a.id}::uuid, ${newId()}::uuid)`,
@@ -172,11 +172,11 @@ describe('provider_calls for inbound calls', () => {
     const person = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
     const record = sql`select outcome, provider_call_id
                          from app.record_inbound_call(1::smallint, ${id}::uuid, ${callSid},
-                                                      ${person.id}::uuid, now())`;
+                                                      ${person.id}::uuid, now(), ${phoneA.e164})`;
     expect(await rows(workers(1), record)).toEqual([{ outcome: 'recorded', provider_call_id: id }]);
     const again = sql`select outcome, provider_call_id
                         from app.record_inbound_call(1::smallint, ${newId()}::uuid, ${callSid},
-                                                     null, now())`;
+                                                     null, now(), ${phoneA.e164})`;
     expect(await rows(workers(1), again)).toEqual([{ outcome: 'repeat', provider_call_id: id }]);
     const read = sql`select id from provider_calls where id = ${id}`;
     for (const who of [fx.principals.a, fx.principals.gm, exec, workers(1)]) {
@@ -191,7 +191,7 @@ describe('provider_calls for inbound calls', () => {
         rows(
           workers(1),
           sql`select * from app.record_inbound_call(1::smallint, ${newId()}::uuid, ${sid()},
-                                                   ${elsewhere.id}::uuid, now())`,
+                                                   ${elsewhere.id}::uuid, now(), ${phoneA.e164})`,
         ),
       ),
     ).toBe('the person rung works in the company');
@@ -372,7 +372,8 @@ describe('the Realtime wake-up of a ringing call (app.signal_ringing)', () => {
     call = newId();
     await rows(
       workers(1),
-      sql`select * from app.record_inbound_call(1::smallint, ${call}::uuid, ${sid()}, ${person.id}::uuid, now())`,
+      sql`select * from app.record_inbound_call(1::smallint, ${call}::uuid, ${sid()}, ${person.id}::uuid, now(),
+                                                 ${phoneA.e164})`,
     );
     await standInRealtime();
   });

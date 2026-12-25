@@ -2,6 +2,7 @@ import {
   AgentRoleKeySchema,
   DomainError,
   NotifyJob,
+  VisitPeopleChangedPayload,
   type DeliveredEvent,
   type NotifyEventInput,
   type NotifyResult,
@@ -150,6 +151,26 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
         slotId: event.aggregateId,
         projectId: String(p.projectId),
       };
+    case 'projects.visit.people_changed': {
+      const { projectId, startsAt, left, joined } = VisitPeopleChangedPayload.strip().parse(p);
+      return {
+        ...base,
+        event: 'projects.visit.people_changed',
+        slotId: event.aggregateId,
+        projectId,
+        startsAt,
+        left,
+        joined,
+      };
+    }
+    case 'projects.visit.person_away':
+      return {
+        ...base,
+        event: 'projects.visit.person_away',
+        slotId: event.aggregateId,
+        projectId: String(p.projectId),
+        awayId: String(p.awayId),
+      };
     case 'projects.qc.rejected':
       return { ...base, event: 'projects.qc.rejected', inspectionId: event.aggregateId };
     case 'inventory.dispatch.departed':
@@ -164,6 +185,9 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
     // HP1: feedback from the help panel.
     case 'help.feedback.submitted':
       return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
+    // A person marked as left, told while they can still sign in.
+    case 'hr.employee.left':
+      return { ...base, event: 'hr.employee.left', employeeId: event.aggregateId };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,

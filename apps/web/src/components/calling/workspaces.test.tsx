@@ -1149,3 +1149,60 @@ describe('Converting, a lead on its way', () => {
     expect(heading()).toContain(NAMES.a);
   });
 });
+
+// An Executive changed the call results while the caller had the lead open: the result that was
+// pressed is no longer there. Its key may now stand for another one, which is never saved for it.
+describe.each(screens)('$name, call results changed meanwhile', ({ start }) => {
+  it('brings the new list by itself, and saves nothing until the caller chooses again', async () => {
+    await start();
+    const read = calls('loadCallLead').length;
+    await press('3');
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e003') });
+    await last('logCall').refuse('disposition_not_offered');
+    expect(text()).toContain(en.errors.disposition_not_offered);
+    expect(calls('loadCallLead')).toHaveLength(read + 1);
+
+    const [old] = lead('a').dispositions;
+    if (old === undefined) throw new Error('no call result');
+    await last('loadCallLead').ok({
+      ...lead('a'),
+      dispositions: [{ ...old, id: id('e009'), code: 'switched_off', label: 'Phone switched off' }],
+    });
+    expect(button('Phone switched off').disabled).toBe(false);
+    expect(buttons().some((b) => b.textContent.includes('Not reachable'))).toBe(false);
+    expect(text()).toContain(en.errors.disposition_not_offered);
+    expect(calls('logCall')).toHaveLength(1);
+
+    await press('3');
+    expect(last('logCall').input).toMatchObject({ dispositionId: id('e009') });
+    expect(calls('logCall')).toHaveLength(2);
+  });
+
+  it('closes the detail asked for a result that is gone', async () => {
+    const [old] = lead('a').dispositions;
+    if (old === undefined) throw new Error('no call result');
+    await start();
+    await click(button(NAMES.c));
+    await last('loadCallLead').ok({
+      ...lead('c'),
+      dispositions: [{ ...old, nextAction: 'not_interested', label: 'Not interested' }],
+    });
+    await press('3');
+    const dialog = () => document.querySelector('[role="dialog"]');
+    // Its code is fetched when it is first asked.
+    await act(async () => {
+      await vi.waitFor(() => {
+        expect(dialog()).not.toBeNull();
+      });
+    });
+    const form = dialog()?.querySelector('form');
+    if (form == null) throw new Error('no question for the reason');
+    await act(async () => {
+      form.requestSubmit();
+      await settled();
+    });
+    await last('logCall').refuse('disposition_not_offered');
+    expect(dialog()).toBeNull();
+    expect(text()).toContain(en.errors.disposition_not_offered);
+  });
+});

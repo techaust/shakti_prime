@@ -33,6 +33,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { callBackIn } from '../fixtures/call-back-time';
+import { age } from './retention-support';
 
 // Nothing of an anonymised person is left anywhere (BLUEPRINT §7.9; the owner's decision of
 // 13-10-2026 on the audit trail): a lead made through the real commands, so its audit rows,
@@ -68,17 +69,6 @@ function run<T>(principal: Principal, command: AnyCommand, input: unknown): Prom
     runCommand(command, { context, audit, outbox }, input),
   ) as Promise<T>;
 }
-
-/** The tables whose rows the commands made, each with its moments moved back to 2001. */
-const AGED = [
-  ['accounts', ['created_at', 'updated_at']],
-  ['contacts', ['created_at', 'updated_at']],
-  ['contact_phones', ['created_at', 'updated_at']],
-  ['consents', ['created_at', 'updated_at', 'given_at']],
-  ['customer_sites', ['created_at', 'updated_at']],
-  ['account_entities', ['created_at', 'updated_at', 'first_seen_at']],
-  ['account_contacts', ['created_at', 'updated_at']],
-] as const;
 
 /** The Triage agent's answer for the lead: its pipeline, with the marker in the agent's note. */
 const TRIAGE_ANSWER = JSON.stringify({
@@ -206,54 +196,8 @@ beforeAll(async () => {
     body: `${MARK} wants a 5 HP pump before sowing.`,
   });
 
-  // Thirty months on: every moment of the customer and its lead moved back, the triggers that
-  // stamp or guard those moments set aside for the move alone.
-  await asMigrator((m) =>
-    m.begin(async (tx) => {
-      const at = '2001-04-01T00:00:00Z';
-      for (const [table, columns] of AGED) {
-        await tx.unsafe(`alter table public.${table} disable trigger user`);
-        const sets = columns.map((c) => `${c} = '${at}'`).join(', ');
-        await tx.unsafe(
-          `update public.${table} set ${sets}
-            where ${
-              table === 'accounts'
-                ? 'id'
-                : table === 'contacts'
-                  ? 'id'
-                  : table === 'contact_phones' || table === 'consents'
-                    ? 'contact_id'
-                    : 'account_id'
-            } = $1`,
-          [
-            table === 'contacts' || table === 'contact_phones' || table === 'consents'
-              ? contactId
-              : accountId,
-          ],
-        );
-        await tx.unsafe(`alter table public.${table} enable trigger user`);
-      }
-      await tx`alter table opportunities disable trigger user`;
-      await tx`update opportunities set created_at = ${at}, updated_at = ${at}, state_changed_at = ${at}
-               where id = ${lead.id}`;
-      await tx`alter table opportunities enable trigger user`;
-      await tx`alter table tasks disable trigger user`;
-      await tx`update tasks set created_at = ${at}, updated_at = ${at}, due_at = ${at}
-               where opportunity_id = ${lead.id}`;
-      await tx`alter table tasks enable trigger user`;
-      await tx`alter table activities disable trigger user`;
-      await tx`update activities set created_at = ${at} where account_id = ${accountId}`;
-      await tx`alter table activities enable trigger user`;
-      await tx`alter table inbox_items disable trigger user`;
-      await tx`update inbox_items set created_at = ${at}, updated_at = ${at}
-               where subject_id in (${lead.id}, ${accountId})`;
-      await tx`alter table inbox_items enable trigger user`;
-      await tx`alter table agent_actions disable trigger user`;
-      await tx`update agent_actions set created_at = ${at}
-               where input_json ->> 'opportunityId' = ${lead.id}`;
-      await tx`alter table agent_actions enable trigger user`;
-    }),
-  );
+  // Years on: every moment of the customer, its lead and whatever counts as contact moved back.
+  await age(accountId);
 });
 
 describe('an anonymised customer made through the commands', () => {

@@ -3,7 +3,7 @@
 import { useTranslations } from 'next-intl';
 import { describeDevice } from '../../screens/format';
 
-// In a module of its own, so a screen that names devices (Settings › Profile) loads none of the
+// In a module of its own, so a screen that names devices (Password and devices) loads none of the
 // administrators' sessions sheet.
 
 /** The device of a sign-in in words, such as "Chrome on Android". */

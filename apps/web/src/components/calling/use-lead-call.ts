@@ -22,7 +22,11 @@ export type CallWay = 'line' | 'hand' | 'none';
 export function useLeadCall(
   lead: CallableLead | null,
   leaving: boolean,
-  told: { onSaved: (call: SavedCall) => void; onHeld?: (call: { opportunityId: string }) => void },
+  told: {
+    onSaved: (call: SavedCall) => void;
+    onHeld?: (call: { opportunityId: string }) => void;
+    readAgain: () => void;
+  },
 ) {
   const plan = useCallPlan(lead);
   const logging = useCallLogging(lead, leaving, { ...told, ahead: plan.ahead });

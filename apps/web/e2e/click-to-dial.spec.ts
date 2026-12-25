@@ -43,7 +43,7 @@ const status = (page: Page) =>
     .getByRole('status')
     .filter({ has: page.getByLabel('Time on the call') });
 const ended = (page: Page) =>
-  area(page).getByText('The call has ended. Choose its outcome to save it.');
+  area(page).getByText('The call has ended. Choose its result to save it.');
 /** The calls among the last things that happened on the open lead. */
 const calls = (page: Page) =>
   page.getByRole('list', { name: 'Last contact' }).getByText('Not reachable');
@@ -115,7 +115,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     const section = page.locator('#dial-phone');
     const field = await hydrated(section.getByLabel('Your phone number'));
     await field.fill('12345');
-    await section.getByRole('button', { name: 'Save' }).click();
+    await section.getByRole('button', { name: 'Save numbers' }).click();
     await expect(
       section.getByText('Please check the phone number. Enter the 10-digit mobile number.'),
     ).toBeVisible();

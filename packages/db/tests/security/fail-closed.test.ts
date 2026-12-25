@@ -103,13 +103,15 @@ describe('entity scope on entities', () => {
         select (select count(*) from roles)::int as roles,
                (select count(*) from permissions)::int as permissions,
                (select count(*) from role_permissions)::int as role_permissions,
-               (select count(*) from principals where kind = 'agent')::int as principals
+               (select count(*) from principals where kind = 'agent'
+                   and display_name not like 'test %')::int as principals
       `)) as unknown as Record<string, number>[];
         return r[0];
       },
     );
     expect(counts?.roles).toBe(ROLE_KEYS.length);
     expect(counts?.permissions).toBe(PERMISSION_KEYS.length);
+    // The seeded ones: another suite's `createTestPrincipal()` leaves its own, named "test …".
     expect(counts?.principals).toBe(AGENT_ROLE_KEYS.length);
     expect(counts?.role_permissions).toBeGreaterThan(100);
   });

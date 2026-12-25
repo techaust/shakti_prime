@@ -235,6 +235,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     privacy_requests: { i: true, u: false },
     privacy_incidents: { i: true, u: false },
     privacy_contacts: { i: true, u: false },
+    // fu-erase-own: written only by the erasure's definers (privacy-items.test.ts).
+    privacy_request_items: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -693,6 +695,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
+      // Yes or no: whether an erasure of one of a customer's people waits for an open order.
+      'app.customer_erasure_waits(uuid)',
       // R2: what of an item stays with a customer of an order or dispatch, the one bound of a
       // return and a leftover, read by the return source's screen.
       'app.customer_item_left(uuid,uuid,uuid)',
@@ -701,6 +705,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.customer_search_ranked(text,real,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
+      // The same for every dealer of the companies at once, for the dealers' list and Accounts' home.
+      'app.dealer_credit_positions(integer[],uuid[])',
+      // The limit and dues of a dealer, for the person who may make the dealer's order.
+      'app.dealer_order_credit(smallint,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
@@ -723,6 +731,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // DP1: a company's privacy exports to remove, with their keys, the worker principal's only.
       'app.due_privacy_exports(smallint,integer)',
       // An Executive's bank account form and the print loader.
+      // What HR is told of a person's sign-in before it marks them as left.
+      'app.employee_leaving(uuid)',
       'app.entity_bank_envelope(smallint)',
       // DP1: the companies holding a file an erasure deleted whose bytes are due, the worker's only.
       'app.erased_file_entities()',
@@ -776,9 +786,14 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.leave_sole_approver(uuid)',
       // The leave a company's schedulers list as time away, from today on.
       'app.leave_under_way(smallint)',
+      // Who left and can still sign in, for whoever manages people; one of them for a notice.
+      'app.left_person(uuid,date)',
+      'app.left_sign_ins(date,timestamp with time zone)',
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
+      // Whose sign-in the last night closed, for the Executives and HR.
+      'app.night_closed_sign_ins(timestamp with time zone)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
       // delivered still with the customer), the order page's Cancel order.
       'app.order_dispatch_active(uuid)',
@@ -805,15 +820,23 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
+      // Which of a company's people can go on no visit any more, for the schedule and its forms.
+      'app.people_not_going(smallint,uuid[])',
+      // Whom a staff list has back, for People and the question about who left.
+      'app.people_on_staff(uuid[],date)',
       'app.person_leave_companies(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
+      // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
+      // Yes or no: whether an erasure about a lead must name the person instead.
+      'app.privacy_lead_has_several(smallint,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
@@ -831,6 +854,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // J6: whether a step's quality check lets it be marked done (the QC tab and the step's guard).
       'app.project_qc_signed_off(uuid,text)',
       'app.project_search_ids(text,real,integer)',
+      // Whether the goods of many projects left the hub, and the papers their steps still need.
+      'app.projects_goods(uuid[])',
+      'app.projects_missing_documents(uuid[])',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',
@@ -899,11 +925,17 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_ok(uuid,smallint,uuid)',
       // A team's figures: the work done while a person was in it (team-membership.test.ts).
       'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
+      // The GST rates and splits no paper carries, which Prices and tax offers to take back.
+      'app.unused_tax_rows()',
       'app.user_is_active(uuid)',
-      // Whether every company of a person is being viewed, for Team members (ADR 0016).
+      // Whether every company of a person is being viewed, for People (ADR 0016).
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Who booked a confirmed visit last, whom the visit worker asks to call a customer not told.
+      'app.visit_booked_by(smallint,uuid,timestamp with time zone)',
+      // Whether a customer would hear of a visit booked now, asked before a person books one.
+      'app.visit_booked_check(smallint,uuid)',
       // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
       'app.visit_cancel_check(smallint,uuid,uuid)',
       // What the customer was told of cancelled visits, read before the visit worker writes to them.

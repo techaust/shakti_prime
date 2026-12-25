@@ -258,6 +258,7 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
+    const gstin = orNull(data, 'gstin');
     run(
       {
         entityId: view.entityId,
@@ -265,7 +266,8 @@ function AccountForm({ view, onDone, onCancel }: FormProps) {
         name: formText(data, 'name'),
         // A dealer's type is not offered to a caller who may not change it: it stays as it is.
         type: typeLocked ? undefined : formText(data, 'type'),
-        gstin: orNull(data, 'gstin'),
+        // Checked when it is changed: an older mistyped one stops no other change.
+        gstin: gstin === view.account.gstin ? undefined : gstin,
         billingStateCode: orNull(data, 'billingStateCode'),
       },
       onDone,

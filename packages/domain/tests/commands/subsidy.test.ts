@@ -4,6 +4,7 @@ import {
   type Principal,
   type ProjectDto,
   type ScheduleSlotDto,
+  type SubsidyDetailsShown,
   type SubsidyFlowDto,
 } from '@shakti/contracts';
 import {
@@ -26,6 +27,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { assignProject } from '../../src/commands/projects/assign-project';
 import { createProject, draftProject } from '../../src/commands/projects/create-project';
@@ -61,14 +63,13 @@ import {
   submitSubsidyGate,
 } from '../../src/commands/projects/subsidy-gates';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { heldCommand, meets } from '../held-command';
 import { readProject } from '../../src/queries/projects/project-dto';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
-import {
-  getSubsidyFlow,
-  listSubsidyQueue,
-  readSubsidyFlow,
-} from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import { expectHeldToPage } from '../held-to-page';
+import { asShownNow } from '../schedule-shown';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -198,13 +199,13 @@ async function makeOrder(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'pm_surya_ghar'}, '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -259,22 +260,39 @@ async function fileSurvey(order: Order): Promise<void> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 async function failure(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-): Promise<{ code?: string | undefined; reason?: unknown; stage?: string | undefined }> {
+): Promise<{
+  code?: string | undefined;
+  reason?: unknown;
+  changed?: unknown;
+  stage?: string | undefined;
+}> {
   const error: unknown = await run(principal, command, input).then(
     () => undefined,
     (e: unknown) => e,
   );
-  const e = error as { code?: string; details?: { reason?: unknown } } | undefined;
-  return { code: e?.code, reason: e?.details?.reason, stage: failureOf(error)?.stage };
+  const e = error as
+    { code?: string; details?: { reason?: unknown; changed?: unknown } } | undefined;
+  return {
+    code: e?.code,
+    reason: e?.details?.reason,
+    changed: e?.details?.changed,
+    stage: failureOf(error)?.stage,
+  };
 }
 
 /** The platform drafts the order's project; its id. */
@@ -285,6 +303,22 @@ async function drafted(order: Order): Promise<string> {
   });
   if (result.outcome !== 'drafted') throw new Error(`not drafted: ${result.because}`);
   return result.projectId;
+}
+
+/** What the details' form is opened on: the details as they stand. */
+async function openedOn(projectId: string): Promise<SubsidyDetailsShown> {
+  const f = await flowOf(manager, projectId);
+  return {
+    portalApplicationNo: f.portalApplicationNo,
+    consumerNo: f.consumerNo,
+    discom: f.discom,
+    sanctionedLoadKw: f.sanctionedLoadKw,
+    loadEnhancementRequired: f.loadEnhancementRequired,
+    registeredOn: f.registeredOn,
+    feasibilityApprovedOn: f.feasibilityApprovedOn,
+    netMeterInstalledOn: f.netMeterInstalledOn,
+    inspectedOn: f.inspectedOn,
+  };
 }
 
 const flowOf = (who: Principal, projectId: string) =>
@@ -408,6 +442,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       projectId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
+      shown: { ownerId: null, assigneeIds: [] },
     });
   });
 
@@ -422,7 +457,11 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
     });
     await fileSurvey(order);
     // The engineer on the project records the bill's facts and finishes the survey.
-    await run(engineer, updateSubsidyApplication, { ...ref(), ...APPLICATION });
+    await run(engineer, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      shown: await openedOn(projectId),
+    });
     const flow = await run<SubsidyFlowDto>(engineer, completeSubsidySurvey, ref());
     expect(flow).toMatchObject({
       stage: 'portal_registration',
@@ -509,6 +548,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...ref(),
         ...APPLICATION,
         sanctionedLoadKw: '4',
+        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_under_review' });
     // A return opens it again; the gate then goes with the load recorded.
@@ -517,6 +557,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...ref(),
       ...APPLICATION,
       sanctionedLoadKw: '4',
+      shown: await openedOn(projectId),
     });
     // No portal date after today in India.
     expect(
@@ -525,6 +566,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...APPLICATION,
         sanctionedLoadKw: '5.5',
         registeredOn: '2099-04-02',
+        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_in_future' });
     await run(manager, updateSubsidyApplication, {
@@ -532,6 +574,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...APPLICATION,
       sanctionedLoadKw: '5.5',
       registeredOn: '2026-04-02',
+      shown: await openedOn(projectId),
     });
     await run(manager, resubmitSubsidyGate, feasibility);
     expect(
@@ -539,6 +582,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...ref(),
         ...APPLICATION,
         sanctionedLoadKw: '50',
+        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ reason: 'sanctioned_load_under_review' });
     flow = await run<SubsidyFlowDto>(gm, approveSubsidyGate, feasibility);
@@ -550,6 +594,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
           ...ref(),
           ...APPLICATION,
           sanctionedLoadKw: load,
+          shown: await openedOn(projectId),
         }),
       ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_locked' });
     }
@@ -559,6 +604,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       ...APPLICATION,
       sanctionedLoadKw: '5.50',
       feasibilityApprovedOn: '2026-04-20',
+      shown: await openedOn(projectId),
     });
     expect(flow).toMatchObject({ sanctionedLoadKw: '5.50', feasibilityApprovedOn: '2026-04-20' });
     // The load increase was decided at the survey.
@@ -568,6 +614,7 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
         ...APPLICATION,
         sanctionedLoadKw: '5.50',
         loadEnhancementRequired: true,
+        shown: await openedOn(projectId),
       }),
     ).toMatchObject({ reason: 'subsidy_load_decided' });
   });
@@ -672,7 +719,11 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
       after: expect.objectContaining({ projectState: 'completed' }) as unknown,
     });
     expect(
-      await failure(manager, updateSubsidyApplication, { ...ref(), ...APPLICATION }),
+      await failure(manager, updateSubsidyApplication, {
+        ...ref(),
+        ...APPLICATION,
+        shown: await openedOn(projectId),
+      }),
     ).toMatchObject({ reason: 'subsidy_flow_closed' });
     const moves = (await eventsOf(projectId)).filter((t) => t.startsWith('projects.subsidy.'));
     // An approval's stage move is its inner command's, whose events are stored first.
@@ -701,6 +752,444 @@ describe('the PM Surya Ghar flow, gate by gate (PRJ-02)', () => {
   });
 });
 
+describe('the day the papers went in, and the answer in one change', () => {
+  let order: Order;
+  let projectId: string;
+  const ref = () => ({ entityId: E, projectId });
+  const today = () =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+  const tomorrow = () =>
+    new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(
+      new Date(Date.now() + 86_400_000),
+    );
+  const gateNow = async (key: string) => {
+    const flow = await flowOf(manager, projectId);
+    const gate = flow.gates.find((g) => g.gate === key);
+    if (!gate) throw new Error(`no ${key} gate`);
+    return { flow, gate, ref: { entityId: E, gateId: gate.id } };
+  };
+  const auditOf = (aggregateId: string) =>
+    asMigrator(
+      (m) => m<{ command: string; after: Record<string, unknown> }[]>`
+        select command, after_json as after from audit_logs
+         where aggregate_id = ${aggregateId} order by created_at`,
+    );
+
+  beforeAll(async () => {
+    order = await makeOrder();
+    projectId = await drafted(order);
+    await fileSurvey(order);
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      shown: await openedOn(projectId),
+    });
+    await run(manager, completeSubsidySurvey, ref());
+  });
+
+  it('keeps the day a gate’s papers were handed in, asks it again after an answer', async () => {
+    const { gate, ref: registration } = await gateNow('portal_registration');
+    expect(gate.handedInOn).toBeNull();
+    // Not tomorrow, by the command and by the database.
+    expect(
+      await failure(manager, submitSubsidyGate, { ...registration, handedInOn: tomorrow() }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_in_future' });
+    expect(
+      await failure(manager, submitSubsidyGate, { ...registration, handedInOn: '23-12-2026' }),
+    ).toMatchObject({ code: 'validation_failed' });
+    // Nor before the scheme began, a year mistyped.
+    for (const handedInOn of ['0001-01-01', '2024-02-12']) {
+      expect(
+        await failure(manager, submitSubsidyGate, { ...registration, handedInOn }),
+      ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
+    }
+    expect((await gateNow('portal_registration')).gate.state).toBe('pending');
+
+    await run(manager, submitSubsidyGate, { ...registration, handedInOn: today() });
+    expect((await gateNow('portal_registration')).gate).toMatchObject({
+      state: 'submitted',
+      handedInOn: today(),
+    });
+    expect((await auditOf(gate.id)).at(-1)).toMatchObject({
+      command: 'projects.subsidy.gate.submit',
+      after: { subsidyGateState: 'submitted', handedInOn: today() },
+    });
+    // The answer keeps the day; sending again without one leaves none, as the old input does.
+    await run(gm, rejectSubsidyGate, { ...registration, reason: 'The bill is not readable' });
+    expect((await gateNow('portal_registration')).gate.handedInOn).toBe(today());
+    await run(manager, resubmitSubsidyGate, registration);
+    expect((await gateNow('portal_registration')).gate.handedInOn).toBeNull();
+    await run(gm, rejectSubsidyGate, { ...registration, reason: 'The bill is not readable' });
+    await run(manager, resubmitSubsidyGate, { ...registration, handedInOn: '2026-04-01' });
+    expect((await gateNow('portal_registration')).gate.handedInOn).toBe('2026-04-01');
+  });
+
+  it('an approval takes its day: the gate, the application and the stage, or none of them', async () => {
+    const { flow, ref: registration } = await gateNow('portal_registration');
+    // Never by whoever sent it, whatever else it carries.
+    expect(
+      await failure(manager, approveSubsidyGate, { ...registration, answeredOn: today() }),
+    ).toMatchObject({ code: 'forbidden', reason: 'subsidy_gate_own_submission' });
+    expect(
+      await failure(engineer, approveSubsidyGate, { ...registration, answeredOn: today() }),
+    ).toMatchObject({ code: 'forbidden', stage: 'guard' });
+    expect(
+      await failure(otherManager, approveSubsidyGate, { ...registration, answeredOn: today() }),
+    ).toMatchObject({ code: 'forbidden' });
+    for (const extra of [{ answeredOn: tomorrow() }, { sanctionedLoadKw: '5' }]) {
+      expect(await failure(gm, approveSubsidyGate, { ...registration, ...extra })).toMatchObject({
+        code: 'validation_failed',
+      });
+    }
+    // An answer never comes before the papers were handed in, on 01-04-2026.
+    expect(
+      await failure(gm, approveSubsidyGate, { ...registration, answeredOn: '2026-03-31' }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_answer_before_sent' });
+    expect(
+      await failure(gm, approveSubsidyGate, { ...registration, answeredOn: '0001-01-01' }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
+    // A refused second half leaves the first undone.
+    expect((await gateNow('portal_registration')).gate.state).toBe('submitted');
+    expect((await flowOf(manager, projectId)).registeredOn).toBeNull();
+
+    const approved = await run<SubsidyFlowDto>(gm, approveSubsidyGate, {
+      ...registration,
+      answeredOn: '2026-04-05',
+    });
+    expect(approved).toMatchObject({
+      stage: 'feasibility',
+      registeredOn: '2026-04-05',
+      // Everything else on the application as it stood.
+      portalApplicationNo: APPLICATION.portalApplicationNo,
+      consumerNo: APPLICATION.consumerNo,
+      discom: APPLICATION.discom,
+      feasibilityApprovedOn: null,
+    });
+    expect(approved.gates[0]).toMatchObject({ state: 'approved', handedInOn: '2026-04-01' });
+    expect((await auditOf(registration.gateId)).at(-1)).toMatchObject({
+      command: 'projects.subsidy.gate.approve',
+      after: { subsidyGateState: 'approved' },
+    });
+    expect((await auditOf(flow.id)).map((a) => [a.command, a.after])).toEqual(
+      expect.arrayContaining([
+        [
+          // Its own field alone, by the approval itself.
+          'projects.subsidy.gate.approve',
+          { registeredOn: '2026-04-05' },
+        ],
+      ]),
+    );
+  });
+
+  it('an approval waits for a save of the details at the same moment and puts nothing back', async () => {
+    const other = await makeOrder();
+    const id = await drafted(other);
+    const here = { entityId: E, projectId: id };
+    await fileSurvey(other);
+    await run(manager, updateSubsidyApplication, {
+      ...here,
+      ...APPLICATION,
+      shown: await openedOn(id),
+    });
+    await run(manager, completeSubsidySurvey, here);
+    const gate = (await flowOf(manager, id)).gates.find((g) => g.gate === 'portal_registration');
+    const registration = { entityId: E, gateId: gate?.id ?? '' };
+    await run(manager, submitSubsidyGate, registration);
+    const save = await heldCommand<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...here,
+      ...APPLICATION,
+      consumerNo: 'C/NEW',
+      shown: await openedOn(id),
+    });
+    // The approval starts while the save is not finished, and has to wait for it.
+    const met = await meets(save, () =>
+      run<SubsidyFlowDto>(gm, approveSubsidyGate, { ...registration, answeredOn: '2026-04-05' }),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect(met.other).toMatchObject({
+      stage: 'feasibility',
+      registeredOn: '2026-04-05',
+      consumerNo: 'C/NEW',
+    });
+  });
+
+  it('refuses details whose form shows something else by now, with who changed what', async () => {
+    const shown = await openedOn(projectId);
+    await run(gm, updateSubsidyApplication, {
+      ...ref(),
+      ...shown,
+      consumerNo: 'C/99',
+      discom: 'AVVNL',
+      shown,
+    });
+    const late = await failure(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...shown,
+      portalApplicationNo: 'NP-77',
+      shown,
+    });
+    expect(late).toMatchObject({
+      code: 'conflict',
+      reason: 'subsidy_details_changed',
+      changed: {
+        by: ['subsidy general_manager'],
+        self: false,
+        things: [
+          { how: 'changed', field: 'consumerNo' },
+          { how: 'changed', field: 'discom' },
+        ],
+      },
+    });
+    // The person's own save on another page is said to be theirs.
+    expect(
+      await failure(gm, updateSubsidyApplication, { ...ref(), ...shown, shown }),
+    ).toMatchObject({ changed: { by: [], self: true } });
+    const now = await openedOn(projectId);
+    expect(now).toEqual({ ...shown, consumerNo: 'C/99', discom: 'AVVNL' });
+    // Opened again it saves; the same load written another way is no change.
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...now,
+      consumerNo: APPLICATION.consumerNo,
+      discom: APPLICATION.discom,
+      shown: { ...now, sanctionedLoadKw: now.sanctionedLoadKw === null ? null : '5' },
+    });
+    expect((await flowOf(manager, projectId)).consumerNo).toBe(APPLICATION.consumerNo);
+  });
+
+  it('a feasibility answer carries the load the gate was sent with, and no other', async () => {
+    await file(order, 'sanctioned_load_letter');
+    const { flow, ref: feasibility } = await gateNow('feasibility');
+    const { registeredOn } = flow;
+    await run(manager, updateSubsidyApplication, {
+      ...ref(),
+      ...APPLICATION,
+      registeredOn,
+      sanctionedLoadKw: '5',
+      shown: await openedOn(projectId),
+    });
+    await run(manager, submitSubsidyGate, feasibility);
+    expect(
+      await failure(gm, approveSubsidyGate, {
+        ...feasibility,
+        answeredOn: '2026-04-20',
+        sanctionedLoadKw: '6',
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'sanctioned_load_under_review' });
+    expect(await gateNow('feasibility')).toMatchObject({
+      flow: { stage: 'feasibility', feasibilityApprovedOn: null, sanctionedLoadKw: '5.00' },
+      gate: { state: 'submitted', decidedBy: null },
+    });
+    const approved = await run<SubsidyFlowDto>(gm, approveSubsidyGate, {
+      ...feasibility,
+      answeredOn: '2026-04-20',
+      sanctionedLoadKw: '5.00',
+    });
+    expect(approved).toMatchObject({
+      stage: 'agreement',
+      registeredOn,
+      feasibilityApprovedOn: '2026-04-20',
+      sanctionedLoadKw: '5.00',
+    });
+    expect(approved.sanctionedLoadLockedAt).not.toBeNull();
+  });
+});
+
+describe('the last mends of the details and the answers (the check of the fix round)', () => {
+  /** A rooftop at its feasibility, the letter filed, with a load; nothing sent. */
+  async function atFeasibility(load: string | null = '5') {
+    const order = await makeOrder();
+    const id = await drafted(order);
+    const here = { entityId: E, projectId: id };
+    await fileSurvey(order);
+    await file(order, 'sanctioned_load_letter');
+    await run(manager, updateSubsidyApplication, {
+      ...here,
+      ...APPLICATION,
+      sanctionedLoadKw: load,
+      shown: await openedOn(id),
+    });
+    await run(manager, completeSubsidySurvey, here);
+    const gateId = async (gate: 'portal_registration' | 'feasibility') => ({
+      entityId: E,
+      gateId: gateOf(await flowOf(manager, id), gate),
+    });
+    const registration = await gateId('portal_registration');
+    await run(manager, submitSubsidyGate, { ...registration, handedInOn: '2026-04-01' });
+    await run(gm, approveSubsidyGate, { ...registration, answeredOn: '2026-04-05' });
+    return { id, here, feasibility: await gateId('feasibility') };
+  }
+
+  /** A consumer number that reads as an identity number, which the runner masks elsewhere. */
+  const LONG = '234567890124';
+
+  it('a day stored before a rule of it stops no other change, and is not taken anew', async () => {
+    const { id, here } = await atFeasibility();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update subsidy_applications set registered_on = '2023-12-01' where project_id = ${id}`;
+      }),
+    );
+    const now = await openedOn(id);
+    const saved = await run<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...here,
+      ...now,
+      consumerNo: LONG,
+      shown: now,
+    });
+    expect(saved).toMatchObject({ consumerNo: LONG, registeredOn: '2023-12-01' });
+    // The form opened on such a number is held against it whole, so it saves again.
+    const again = await openedOn(id);
+    await run(manager, updateSubsidyApplication, { ...here, ...again, shown: again });
+    expect(
+      await failure(manager, updateSubsidyApplication, {
+        ...here,
+        ...again,
+        registeredOn: '2023-12-02',
+        shown: again,
+      }),
+    ).toMatchObject({ code: 'validation_failed', reason: 'subsidy_date_too_early' });
+  });
+
+  it('the details take no answer dated before its papers were handed in', async () => {
+    const { id, here } = await atFeasibility();
+    const now = await openedOn(id);
+    const refused = await failure(manager, updateSubsidyApplication, {
+      ...here,
+      ...now,
+      registeredOn: '2026-03-31',
+      shown: now,
+    });
+    expect(refused).toMatchObject({
+      code: 'validation_failed',
+      reason: 'subsidy_answer_before_sent',
+    });
+    const saved = await run<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...here,
+      ...now,
+      registeredOn: '2026-04-01',
+      shown: now,
+    });
+    expect(saved.registeredOn).toBe('2026-04-01');
+  });
+
+  it('whoever records an approval gives its day, though they do not write the project', async () => {
+    const { id, here, feasibility } = await atFeasibility();
+    await run(manager, submitSubsidyGate, { ...feasibility, handedInOn: '2026-04-10' });
+    const approver: Principal = {
+      ...gm,
+      permissions: gm.permissions.filter((g) => g.key !== 'projects.write'),
+    };
+    const now = await openedOn(id);
+    expect(
+      await failure(approver, updateSubsidyApplication, { ...here, ...now, shown: now }),
+    ).toMatchObject({ code: 'forbidden' });
+    // Only the day of the approval being recorded, and only with it: never by itself.
+    for (const change of [
+      sql`feasibility_approved_on = '2026-04-20'`,
+      sql`registered_on = '2026-04-20'`,
+      sql`consumer_no = 'C/1'`,
+    ]) {
+      await expect(
+        asPrincipal(approver, (ctx) =>
+          ctx.tx.execute(
+            sql`update subsidy_applications set ${change} where project_id = ${id}::uuid`,
+          ),
+        ),
+      ).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+    const approved = await run<SubsidyFlowDto>(approver, approveSubsidyGate, {
+      ...feasibility,
+      answeredOn: '2026-04-20',
+      sanctionedLoadKw: '5',
+    });
+    expect(approved).toMatchObject({ stage: 'agreement', feasibilityApprovedOn: '2026-04-20' });
+  });
+
+  it('the load stands still while its papers are sent, whichever comes first', async () => {
+    const first = await atFeasibility();
+    const opened = await openedOn(first.id);
+    const sending = await heldCommand<SubsidyFlowDto>(
+      manager,
+      submitSubsidyGate,
+      first.feasibility,
+    );
+    expect(
+      await meets(sending, () =>
+        run(gm, updateSubsidyApplication, {
+          ...first.here,
+          ...opened,
+          sanctionedLoadKw: null,
+          shown: opened,
+        }),
+      ),
+    ).toMatchObject({ waited: true, refused: 'sanctioned_load_under_review' });
+    expect((await flowOf(manager, first.id)).sanctionedLoadKw).toBe('5.00');
+
+    const second = await atFeasibility();
+    const now = await openedOn(second.id);
+    const saving = await heldCommand<SubsidyFlowDto>(manager, updateSubsidyApplication, {
+      ...second.here,
+      ...now,
+      sanctionedLoadKw: '7',
+      shown: now,
+    });
+    const met = await meets(saving, () =>
+      run<SubsidyFlowDto>(manager, submitSubsidyGate, second.feasibility),
+    );
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect(met.other).toMatchObject({ sanctionedLoadKw: '7.00' });
+  });
+});
+
+describe('papers sent again since they were read (AGENTS.md §5)', () => {
+  it('are not approved unread: the approval is of the sending the page showed', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    await run(manager, assignProject, {
+      entityId: E,
+      projectId,
+      ownerId: manager.id,
+      assigneeIds: [engineer.id],
+      shown: { ownerId: null, assigneeIds: [] },
+    });
+    await fileSurvey(order);
+    await run(engineer, updateSubsidyApplication, {
+      entityId: E,
+      projectId,
+      ...APPLICATION,
+      shown: await openedOn(projectId),
+    });
+    await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
+    const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
+    const gate = { entityId: E, gateId };
+    const returned = () =>
+      run(gm, rejectSubsidyGate, { ...gate, reason: 'The bill is of another meter' });
+    const again = { by: manager, command: resubmitSubsidyGate, input: gate };
+    await run(manager, submitSubsidyGate, gate);
+    await returned();
+
+    const { told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => {
+        const flow = await readSubsidyFlow(ctx.tx, E, projectId);
+        const shown = flow.gates.find((g) => g.id === gateId);
+        return { submittedAt: shown?.submittedAt ?? null };
+      },
+      first: again,
+      second: async () => {
+        await returned();
+        return again;
+      },
+      press: (seen) => executeCommand(gm, {}, approveSubsidyGate, { ...gate, seen }),
+      record: () => asMigrator((m) => m`select * from subsidy_gates where id = ${gateId}`),
+    });
+    expect(told).toMatchObject({ changed: ['submittedAt'], by: { kind: 'person' } });
+    expect(answer.stage).toBe('feasibility');
+  });
+});
+
 describe('the load increase and cancellation', () => {
   it('a survey that finds the load too low goes through the load increase, then the portal', async () => {
     const order = await makeOrder();
@@ -711,6 +1200,7 @@ describe('the load increase and cancellation', () => {
       ...ref,
       ...APPLICATION,
       loadEnhancementRequired: true,
+      shown: await openedOn(projectId),
     });
     expect(await failure(manager, completeSubsidySurvey, ref)).toMatchObject({
       code: 'conflict',
@@ -772,7 +1262,12 @@ describe('every subsidy command is refused without its grant, and for another co
     const cases: [AnyCommand, unknown, Principal, Principal][] = [
       // [command, input, a role without its grant, a role holding it]
       [openSubsidy, ref, engineer, manager],
-      [updateSubsidyApplication, { ...ref, ...APPLICATION }, accounts, manager],
+      [
+        updateSubsidyApplication,
+        { ...ref, ...APPLICATION, shown: await openedOn(projectId) },
+        accounts,
+        manager,
+      ],
       [enhanceSubsidyLoad, ref, accounts, manager],
       [completeSubsidySurvey, ref, accounts, manager],
       [sanctionSubsidyLoad, ref, accounts, manager],
@@ -860,35 +1355,6 @@ describe('the Subsidy tab and the approvals waiting', () => {
       getSubsidyFlow(context, { entityId: E, projectId }),
     );
     expect(view.flow).toBeNull();
-  });
-
-  it('lists the gates waiting at their stage per company, for its readers only', async () => {
-    const order = await makeOrder();
-    const projectId = await drafted(order);
-    await fileSurvey(order);
-    await run(manager, completeSubsidySurvey, { entityId: E, projectId });
-    const flow = await flowOf(manager, projectId);
-    const gateId = gateOf(flow, 'portal_registration');
-    const queue = await asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: E }));
-    expect(queue.gates).toContainEqual(
-      expect.objectContaining({ gateId, gate: 'portal_registration', state: 'pending', projectId }),
-    );
-    // The feasibility and net meter gates wait for their own stages and are not listed.
-    expect(queue.gates.filter((g) => g.projectId === projectId)).toHaveLength(1);
-    expect(queue.stages.find((s) => s.stage === 'portal_registration')?.count).toBeGreaterThan(0);
-    // An engineer on no project of company 2 sees none of its gates; another company is refused.
-    const engineers = await asPrincipal(strangerEngineer, (context) =>
-      listSubsidyQueue(context, { entityId: E }),
-    );
-    expect(engineers.gates.filter((g) => g.projectId === projectId)).toEqual([]);
-    await expect(
-      asPrincipal(gm, (context) => listSubsidyQueue(context, { entityId: OTHER })),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      asPrincipal(principalFor('tele_caller_cc', [E]), (context) =>
-        listSubsidyQueue(context, { entityId: E }),
-      ),
-    ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });
 

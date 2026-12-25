@@ -156,6 +156,66 @@ export const SIGNED_IN_ROLES = [
     entityIds: [1],
     twoFactor: false,
   },
+  // Home (home.spec.ts, HOME_JOURNEY): a person of each role whose Home opens on the day, one for
+  // whom little waits, and one a part of whose Home cannot be read.
+  {
+    key: 'homeCaller',
+    name: 'Meera Sharma',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeConverter',
+    name: 'Kiran Joshi',
+    roleKey: 'tele_caller_lc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeLead',
+    name: 'Vijay Tanwar',
+    roleKey: 'sales_team_lead',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeManager',
+    name: 'Nirmala Joshi',
+    roleKey: 'general_manager',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeExecutive',
+    name: 'Mohan Lal Gupta',
+    roleKey: 'executive',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeQuiet',
+    name: 'Suman Kanwar',
+    roleKey: 'tele_caller_lc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeFailing',
+    name: 'Dilip Verma',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  // A General Manager who looks after a few leads as a Lead Converter of the journeys' company
+  // (OTHER_ROLES): with both companies in view, much of the first opens nothing (home.spec.ts).
+  {
+    key: 'homeTwoRoles',
+    name: 'Rekha Solanki',
+    roleKey: 'general_manager',
+    entityIds: [4],
+    twoFactor: true,
+  },
   // The team lead of the journeys' company whose team people joined and left this month
   // (TEAM_DAY_JOURNEY, targets.spec.ts).
   {
@@ -167,6 +227,11 @@ export const SIGNED_IN_ROLES = [
   },
 ] as const;
 export type SignedInRole = (typeof SIGNED_IN_ROLES)[number]['key'];
+
+/** The role somebody of `SIGNED_IN_ROLES` has in a further company, beside their own. */
+export const OTHER_ROLES = {
+  homeTwoRoles: { 2: 'tele_caller_lc' },
+} as const satisfies Partial<Record<SignedInRole, Record<number, string>>>;
 
 /**
  * H1's stock journeys (inventory.spec.ts), written by the seed (`e2e/setup/stock.ts`): a hub with
@@ -755,7 +820,15 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+    {
+      voucherId: string;
+      voucherNo: string;
+      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
+      partNo: string;
+      orderId: string;
+      soNo: string;
+      dealer: string;
+    }
   >;
 }
 /**
@@ -841,6 +914,8 @@ export const HR_JOURNEY = {
 } as const;
 
 export interface SeededUsers {
+  /** The moment Home's journeys move their clocks to: 11:00 of the day the seed made. */
+  homeAt: string;
   /** Authenticator secrets (base32) of the enrolled roles, keyed by role key. */
   totpSecrets: Record<string, string>;
   /** Per project: a set-password link for an invited person. */
@@ -1141,7 +1216,7 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
- * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
  * company 1 whose phone the Executive signs out, signed in again by every seed run.
@@ -1242,8 +1317,8 @@ export const DISPATCH_IDS = {
 /**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
- * and none has a visit (so it waits in the queue), and a second project with a visit booked for
- * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * and none has a visit (so it waits for one, longer than any other journey's), and a second project
+ * with a visit booked for the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
  * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
  * own, far ahead. Every name here is a test value for these journeys alone.
  */
@@ -1265,6 +1340,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
     phone: '01990000-0000-7000-8000-0000e2e50221',
   },
+  /** The waiting projects, by which their Book is found: all of them are the same customer's. */
+  waitingIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50210',
+    phone: '01990000-0000-7000-8000-0000e2e50220',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1276,11 +1357,11 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
   },
-  /** The journey's day as the day view says it. */
+  /** The journey's day as the schedule says it. */
   dayInWords: {
-    'desktop-light': 'Monday, 2 June 2098',
-    'desktop-dark': 'Tuesday, 3 June 2098',
-    phone: 'Wednesday, 4 June 2098',
+    'desktop-light': 'Monday 02-06-2098',
+    'desktop-dark': 'Tuesday 03-06-2098',
+    phone: 'Wednesday 04-06-2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1294,6 +1375,7 @@ export const SCHEDULE_JOURNEY = {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
   bookedIds: Record<ProjectName, string>;
+  waitingIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1304,8 +1386,9 @@ export const SCHEDULE_JOURNEY = {
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
  * logs, a second whose records the Executive erases, and a third the Executive erases with the
- * customer merged into it, both made again once a run has erased them;
- * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * customer merged into it, both made again once a run has erased them; so are one of two people of
+ * a customer, with two notes nothing shows to be hers, and one with an order under way;
+ * a case of company 1 the General Manager reads, and one of a person on a shared customer to erase. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
  * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
@@ -1319,6 +1402,10 @@ export const PRIVACY_JOURNEY = {
     email: 'grievance@rcref.example',
     phone: '+919876543210',
   },
+  /** On a customer with another person, with a case to erase in hand that no journey finishes. */
+  readFarm: 'Journey read-only farm',
+  readPerson: 'Journey read-only person',
+  readNote: 'Journey note about the well behind the house',
   noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
@@ -1327,7 +1414,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The three people of one project's privacy journey. */
+/** The people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1337,36 +1424,54 @@ export function privacyJourneyOf(project: ProjectName) {
     erasePerson: `Journey erase person ${tag}`,
     joinedFarm: `Journey joined farm ${tag}`,
     joinedPerson: `Journey joined person ${tag}`,
+    // fu-erase-own: one of two people of a customer, whose records nothing shows to be hers.
+    sharedFarm: `Journey shared farm ${tag}`,
+    sharedPerson: `Journey asking person ${tag}`,
+    sharedOther: `Journey staying person ${tag}`,
+    // One with an order under way, which her erasure waits for.
+    orderFarm: `Journey order farm ${tag}`,
+    orderPerson: `Journey order person ${tag}`,
+    // One whose order was cancelled since, so that the case can be finished.
+    readyFarm: `Journey ready farm ${tag}`,
   };
 }
+
+/** The notes of the customer two people share; the second names the one who asks. */
+export const privacySharedNotes = (person: string) =>
+  ['Journey note about the gate on the left', `Journey note: ${person} will call back`] as const;
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
- * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
- * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with three
+ * papers the customer sent back waiting for a person: two the journey files, one it rejects. The
  * company has an approved template for asking. Every name and number is a test value.
  */
 export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
     },
   },
   template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+  /** The Field Engineer on each of the three projects, as `emailFor` names them. */
+  engineer: { key: 'papersEngineer', name: 'Journey papers engineer' },
 } as const;
 
 /**
@@ -1520,6 +1625,15 @@ export const JOB_COST_JOURNEY = {
     revenue: '₹45,000.00',
     margin: '₹9,950.00',
     share: '22.11%',
+  },
+  /** A second job of the same day, whose pump cost more than its budget; it is not billed. */
+  over: {
+    orderId: '01990000-0000-7000-8000-0000e2f60110',
+    soNo: 'JRN/SO/2098-99/0911',
+    dispatchNo: 9711,
+    material: '₹34,500.00',
+    budget: '₹30,000.00',
+    by: '₹4,500.00',
   },
 } as const;
 
@@ -1821,4 +1935,25 @@ export const PROJECT_VISIT_JOURNEY = {
   },
   customer: 'Journey rooftop visit customer',
   village: 'Journey rooftop visit village',
+} as const;
+
+/**
+ * Home (home.spec.ts): one working day of a company, written by the seed (`e2e/setup/home.ts`) for
+ * the people of SIGNED_IN_ROLES whose keys begin with `home`, and two callers of their team who do
+ * not sign in. The narrative stands for what the Chief of Staff wrote that morning.
+ */
+export const HOME_JOURNEY = {
+  entityId: 4,
+  company: 'RCREF',
+  team: 'Home journey team',
+  quietTeam: 'Home journey quiet team',
+  people: {
+    lead: 'Vijay Tanwar',
+    caller: 'Meera Sharma',
+    converter: 'Kiran Joshi',
+    second: 'Rohit Yadav',
+    third: 'Priya Nair',
+  },
+  briefing:
+    'One dealer order is held for credit and two leads came in without an owner. The cable for two orders is late.',
 } as const;

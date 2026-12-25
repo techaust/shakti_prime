@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { executeCommand } from '../../src/command/execute';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { commitImportBatch, commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
@@ -22,6 +23,7 @@ import { matchKey } from '../../src/imports/leads';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
+import { toldOf } from '../as-read-press';
 
 // Names an import compares, on real Postgres: `matchKey()` in the code and `app.match_key()` in the
 // database keep the same of every name, in any script; a name in Hindi script is put beside its
@@ -427,6 +429,17 @@ describe('a file added while another goes in', () => {
     ]);
     expect(matchesOf(rows[2])).toEqual([shared]);
     expect(await countsOf(theirs)).toMatchObject({ created: 4, waiting: 1, suggested: 1 });
+
+    // The page offers the one row that waits, not the four added before: a press that read another
+    // number is told so.
+    const told = await toldOf(
+      executeCommand(colleague, {}, commitImportJob, {
+        entityId: 1,
+        jobId: theirs.id,
+        seen: { readyRows: 5, mapping: job.mapping },
+      }),
+    );
+    expect(told).toMatchObject({ changed: ['readyRows'], now: { readyRows: 1 } });
 
     // They have seen it now: Add adds it, once.
     const done = await add(colleague, theirs);
