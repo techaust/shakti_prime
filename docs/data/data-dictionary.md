@@ -2775,7 +2775,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_stopped_phones
 
-**Catalogue entry** (05-database.md §6.2; created in fu-stop-kept): `contact_phone_id` (primary key, `on delete cascade`), `stopped_at`: the phones that stand as stopped with no STOP in a chat to say so, read by `app.whatsapp_number_opted_out()` alone; no request role holds a privilege on it and it has no policy
+**Catalogue entry** (05-database.md §6.2; created in 0526, 0527): `contact_phone_id` (primary key, `on delete cascade`), `stopped_at`: the phones that stand as stopped with no STOP in a chat to say so, read by `app.whatsapp_number_opted_out()` alone; no request role holds a privilege on it and it has no policy
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -2794,7 +2794,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### whatsapp_stops
 
-**Catalogue entry** (05-database.md §6.2; created in fu-stop-kept): `key_id` and `sign` (primary key together), `stopped_on` (the day in India): the STOPs of numbers that stand on no phone and no chat any more. The sign is an HMAC the app makes under a secret this database never holds; `key_id` names that secret and says nothing of it. Of no company, since a STOP holds in all. No request role holds a privilege on it and it has no policy; a sign goes in as the last row of a number goes (`app.keep_whatsapp_stops()`) and out as the number comes back or says START
+**Catalogue entry** (05-database.md §6.2; created in 0526, 0527): `key_id` and `sign` (primary key together), `stopped_on` (the day in India): the STOPs of numbers that stand on no phone and no chat any more. The sign is an HMAC the app makes under a secret this database never holds; `key_id` names that secret and says nothing of it. Of no company, since a STOP holds in all. No request role holds a privilege on it and it has no policy; a sign goes in as the last row of a number goes (`app.keep_whatsapp_stops()`) and out as the number comes back or says START
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
