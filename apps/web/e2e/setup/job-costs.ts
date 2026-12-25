@@ -9,6 +9,7 @@
 // field engineer has a visit on the project. A second order, whose pump was issued at more than its
 // budget, is the job over budget; it has no project and no bill. Fixed ids, so a run replaces the last. Every name and
 // figure is a test value for these journeys alone.
+import { newId } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { JOB_COST_JOURNEY as J } from '../support/users';
 
@@ -90,6 +91,7 @@ export async function ensureJobCostJourneys(people: {
       await tx`delete from expense_claims where id = ${EXPENSE_CLAIM}`;
       await tx`delete from employees where id = ${EMPLOYEE}`;
       await tx`delete from schedule_slots where id = ${SLOT}`;
+      await tx`delete from project_assignments where project_id = ${J.projectId}`;
       await tx`delete from project_milestones where project_id = ${J.projectId}`;
       await tx`delete from projects where id = ${J.projectId}`;
       await tx`delete from sales_order_lines where sales_order_id in (${J.orderId}, ${J.over.orderId})`;
@@ -142,6 +144,8 @@ export async function ensureJobCostJourneys(people: {
                 'commercial_epc', 'none', 'standard', ${people.projectManager}, ${people.projectManager})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key)
         values (${STEP}, ${e}, ${J.projectId}, 1, 'installation')`;
+      await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+        values (${newId()}, ${e}, ${J.projectId}, ${people.fieldEngineer}, ${by})`;
       await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
                  starts_at, ends_at, state, confirmed_at, confirmed_by, proposed_by, created_by)
         values (${SLOT}, ${e}, ${J.projectId}, ${STEP}, ${people.fieldEngineer},

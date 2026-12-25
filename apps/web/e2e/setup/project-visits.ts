@@ -69,6 +69,8 @@ export async function ensureProjectVisitJourneys(people: {
           await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state)
             values (${id(0x0300 + i * 0x10 + k)}, ${e}, ${application}, ${projectId}, ${gate}, ${k + 1}, 'pending')`;
         }
+        // Signed in before: whoever was only invited cannot go on a visit yet.
+        await tx`update users set status = 'active' where id = ${lead}`;
         await tx`insert into crews (id, entity_id, name, lead_id, created_by)
           values (${crew}, ${e}, ${PROJECT_VISIT_JOURNEY.crews[project]}, ${lead}, ${people.projectManager})`;
         await tx`insert into crew_members (id, entity_id, crew_id, person_id, created_by)
@@ -92,6 +94,8 @@ export async function ensureProjectVisitJourneys(people: {
             values (${id(0x0400 + i * 0x10 + k)}, ${e}, ${second.project}, ${k + 1}, ${key})`;
         }
         const day = noChat.day[project];
+        await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+          values (${id(0x0600 + i)}, ${e}, ${second.project}, ${lead}, ${people.projectManager})`;
         await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, crew_id, starts_at,
                    ends_at, state, confirmed_at, confirmed_by, proposed_by, created_by)
           values (${id(0x0500 + i)}, ${e}, ${second.project}, ${id(0x0400 + i * 0x10)}, ${crew},

@@ -226,5 +226,6 @@ test.describe('somebody booked who is away', () => {
     await openPerson(first);
     const given = await hr.content();
     expect(given).toContain(J.leaveType);
+    await Promise.all([hr.context().close(), planner.context().close()]);
   });
 });

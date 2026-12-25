@@ -29,6 +29,7 @@ export async function ensureScheduleJourneys(people: {
       const projects = tx`select id from projects where id::text like ${like}`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
       await tx`delete from unavailability where person_id = ${people.fieldEngineer}`;
+      await tx`delete from project_assignments where project_id in (${projects})`;
       await tx`delete from project_milestones where project_id in (${projects})`;
       await tx`delete from projects where id::text like ${like}`;
       await tx`delete from sales_orders where id::text like ${like}`;
@@ -67,6 +68,9 @@ export async function ensureScheduleJourneys(people: {
           }
           if (k === 1) {
             const day = SCHEDULE_JOURNEY.day[project];
+            // On the project, as booking the visit puts them.
+            await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
+              values (${id(n + 0x0380)}, ${e}, ${projectId}, ${people.fieldEngineer}, ${people.projectManager})`;
             await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id,
                        starts_at, ends_at, state, confirmed_at, confirmed_by, proposed_by, created_by)
               values (${id(n + 0x0300)}, ${e}, ${projectId}, ${id(n + 0x0200)}, ${people.fieldEngineer},
