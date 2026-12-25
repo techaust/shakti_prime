@@ -11,6 +11,7 @@ import { screenAccess, screenTitle } from '../../../../../../screens/access';
 import { addressId } from '../../../../../../screens/buying-list';
 import { savedDraft } from '../../../../../../screens/order-moved';
 import { purchaseHref } from '../../../../../../screens/buying-links';
+import { hasRates } from '../../../../../../screens/purchase-orders';
 import { firstFailure } from '../../../../../../screens/result';
 import { orderFormHubs, orderFormVendor } from '../../order-form-data';
 
@@ -74,7 +75,9 @@ export default async function EditPurchaseOrderPage({
       entityId={order.entityId}
       sheet={sheet}
       hubs={hubs}
-      canRate={hasGrant(grants, 'procurement.rate.read', 'entity')}
+      // As the order was read, which is with the rights held in every company looked at: a box with no
+      // rate where one stands would ask for a rate that the save then refuses.
+      canRate={hasRates(order)}
       draft={savedDraft(order)}
     />
   );

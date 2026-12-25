@@ -114,8 +114,13 @@ export function QuoteFormDialog({
     FIELDS,
   );
   const { unit, factor } = seen;
-  // Boxes written for another pack are made anew, so that nothing of it is saved for this one.
-  const packKey = `${unit ?? ''} ${factor ?? ''}`;
+  // Boxes written for another pack are made anew, so that nothing of it is saved for this one. What
+  // was typed while the item's pack was still being read stays: it had none beside it before.
+  const pack = unit === null ? undefined : `${unit} ${factor ?? ''}`;
+  const [written, setWritten] = useState({ pack, anew: 0 });
+  if (pack !== undefined && pack !== written.pack) {
+    setWritten({ pack, anew: written.anew + Number(written.pack !== undefined) });
+  }
   const readPack = (item: FoundItem) => {
     look.load(
       () => getItem({ itemId: item.id }),
@@ -263,6 +268,7 @@ export function QuoteFormDialog({
           item={picked}
           onItemChange={(item) => {
             setPicked(item);
+            setWritten(({ anew }) => ({ pack: undefined, anew }));
             if (item !== undefined) readPack(item);
           }}
           error={problem === 'item' && picked === undefined ? t('itemMissing') : undefined}
@@ -299,7 +305,7 @@ export function QuoteFormDialog({
           error={problem === 'rate' ? t('rateWrong') : fieldError('rate')}
         >
           <Input
-            key={packKey}
+            key={written.anew}
             name="rate"
             inputMode="decimal"
             maxLength={20}
@@ -317,7 +323,7 @@ export function QuoteFormDialog({
           error={problem === 'moq' ? t('moqWrong') : fieldError('moq')}
         >
           <Input
-            key={packKey}
+            key={written.anew}
             name="moq"
             inputMode="decimal"
             maxLength={14}

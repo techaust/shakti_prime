@@ -141,8 +141,9 @@ describe('a vendor’s quote', () => {
     });
     await save();
     expect(actions.recordVendorQuote).not.toHaveBeenCalled();
+    // The unit stands beside what was typed, which is not taken away.
     expect(document.body.textContent).toContain('per set');
-    await write('4100');
+    expect([field('quote-rate').value, field('quote-moq').value]).toEqual(['4100', '10']);
     actions.recordVendorQuote.mockResolvedValue({ ok: true, data: { itemName: 'Cable' } });
     await save();
     expect(sent()).toMatchObject({
