@@ -29,6 +29,8 @@ declare global {
     voiceWeak?: () => void;
     voiceSoundStarted?: number;
     voiceLeft?: number;
+    /** The name of the browser's error when it gives no microphone; undefined when it gives one. */
+    voiceNoMicrophone?: string;
   }
 }
 
@@ -68,7 +70,9 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: (reason: string) => v
         },
         setMicrophone: (on: boolean) => {
           window.voiceMicrophone?.push(on);
-          return Promise.resolve();
+          return window.voiceNoMicrophone === undefined
+            ? Promise.resolve()
+            : Promise.reject(new DOMException('no microphone', window.voiceNoMicrophone));
         },
         leave: () => {
           window.voiceLeft = (window.voiceLeft ?? 0) + 1;
@@ -330,6 +334,51 @@ test.describe('as an Executive', () => {
 
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
+
+  test('a talk with no microphone, or with no signal, says what to do and leaves nothing open', async ({
+    page,
+  }) => {
+    await fakeRoom(page);
+    const start = await openVoice(page);
+    const typed = page.getByRole('region', { name: 'Ask in writing instead' });
+    const cases = [
+      [
+        'NotAllowedError',
+        'The browser did not let Shakti use the microphone',
+        'Microphone to Allow',
+      ],
+      ['NotFoundError', 'No microphone was found', 'Connect a headset'],
+      ['NotReadableError', 'The microphone is in use', 'Close the other call'],
+    ] as const;
+    for (const [at, [name, says, helps]] of cases.entries()) {
+      await page.evaluate((n) => {
+        window.voiceNoMicrophone = n;
+      }, name);
+      await answerRecording(page, 'No recording');
+      await start.click();
+      await expect(page.getByText(says, { exact: true })).toBeVisible();
+      await expect(page.getByText(helps, { exact: false })).toBeVisible();
+      // The room is left, the question is asked again, and the person can go on in writing.
+      expect(await page.evaluate(() => window.voiceLeft)).toBe(at + 1);
+      await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
+      await expect(start).toBeDisabled();
+      await expect(typed).toBeVisible();
+      await expectNoAxeViolations(page);
+    }
+
+    // No signal: the page says so, whichever of its parts it could not fetch.
+    await page.context().setOffline(true);
+    try {
+      await answerRecording(page, 'No recording');
+      await start.click();
+      await expect(
+        page.getByText('Shakti could not join the talk. Check your network, then start again.'),
+      ).toBeVisible();
+      await expect(start).toBeDisabled();
+    } finally {
+      await page.context().setOffline(false);
+    }
+  });
 
   test('a talk that cannot start, a Command one too, offers a typed question that Ask answers', async ({
     page,
