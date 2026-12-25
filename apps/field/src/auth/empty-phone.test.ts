@@ -790,7 +790,7 @@ describe('work under way as the phone empties itself', () => {
     await nothing(database);
   });
 
-  /** A claim of one spend the office refused, with its receipt; its spend's id is the claim's. */
+  /** A claim of one spend the office refused, with its receipt. */
   async function refusedClaimOn({ database, engine }: Awaited<ReturnType<typeof working>>) {
     const claimId = officeId();
     const receipt = await engine.addPhoto({ ...PHOTO, purpose: 'expense_receipt' });
@@ -803,12 +803,11 @@ describe('work under way as the phone empties itself', () => {
       receiptFileId: receipt,
       projectId: null,
     };
-    const { spentOn: _typed, ...rest } = line;
     await engine.enqueue({
       recordId: claimId,
       collection: 'expense_claims',
       name: 'finance.expense.claim.create',
-      input: { id: claimId, entityId: ENTITY, lines: [{ ...rest, spentOn: '2026-11-27' }] },
+      input: { id: claimId, entityId: ENTITY, lines: [{ ...line, spentOn: '2026-11-27' }] },
       photos: [receipt],
     });
     const [command] = await database.get(SYNC_TABLES.outbox).query().fetch();
