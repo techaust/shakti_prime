@@ -259,13 +259,13 @@ async function projectOf(customer: WhatsAppCustomerFixture): Promise<ProjectFact
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${E}, ${`SS/Q/2097-98/${quote.slice(-4)}`}, '2097-98', ${lead}, ${customer.accountId},
+        values (${quote}, ${E}, ${`SS/Q/2097-98/${quote.slice(-8)}`}, '2097-98', ${lead}, ${customer.accountId},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`SS/SO/2097-98/${order.slice(-4)}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${E}, ${`SS/SO/2097-98/${order.slice(-8)}`}, '2097-98', ${quote}, ${lead},
                 ${customer.accountId}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),

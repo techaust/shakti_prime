@@ -6,8 +6,10 @@ import type { Route } from 'next';
 import { customerHref } from './customers';
 import { messagesHref } from './messaging/links';
 import { orderHref } from './orders';
+import { privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { personHref } from './user-roles';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -21,6 +23,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
   feedback?: { href: Route } | null;
+  /** The person who left, when the reader may read them. */
+  left?: { userId: string } | null;
 }
 
 /**
@@ -84,9 +88,15 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/inventory/dispatch/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
+    // fu-erase-own: the case, where the rest of the erasure is done.
+    case 'erasure_ready':
+      return privacyCaseHref(notice.entityId, notice.subjectId);
     // HP1: the screen the feedback is about; Home when it cannot be read (a push).
     case 'feedback_received':
       return notice.feedback?.href ?? '/home';
+    // The person who left, on Team members, where their sign-in is closed.
+    case 'left_can_sign_in':
+      return notice.left == null ? '/admin/users' : personHref(notice.left.userId);
     case 'quote_expiring':
     case 'quote_accepted':
     case 'whatsapp_quote_expired':

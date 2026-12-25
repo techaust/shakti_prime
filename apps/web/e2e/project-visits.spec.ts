@@ -130,15 +130,16 @@ test.describe('as the Project Manager', () => {
       visitCard.getByText(`Survey: the last visit was on ${start.day}, ${start.time} to `),
     ).toContainText(`with ${crew}.`);
     await expectNoAxeViolations(page);
-    // Tomorrow, with the same crew.
-    const tomorrow = indiaNow(1);
+    // The day after tomorrow, with the same crew. Not tomorrow: a visit booked in the last half hour
+    // of a day in India ends on the next, whose board shows it too.
+    const later = indiaNow(2);
     await (await hydrated(bookLink(page))).click();
-    await bookAt(page, crew, tomorrow.day, '20:00');
-    await page.goto(scheduleOf(company, tomorrow.iso));
+    await bookAt(page, crew, later.day, '20:00');
+    await page.goto(scheduleOf(company, later.iso));
     const booked = visitAt(page, customer, '20:00', '21:00');
     await expect(booked).toHaveCount(1);
     await page.goto(projectPage);
-    await expect(visitCard.getByText(`${tomorrow.day}, 20:00`)).toBeVisible();
+    await expect(visitCard.getByText(`${later.day}, 20:00`)).toBeVisible();
 
     // The project is cancelled. Its question names the visit still to come and who is told.
     await (await moreOf(page)).getByRole('menuitem', { name: 'Cancel the project' }).click();
@@ -178,7 +179,7 @@ test.describe('as the Project Manager', () => {
     await expect(nextVisit(page)).toHaveCount(0);
     await expect(bookLink(page)).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.goto(scheduleOf(company, tomorrow.iso));
+    await page.goto(scheduleOf(company, later.iso));
     await expect(page.getByRole('heading', { name: 'Visit schedule', level: 1 })).toBeVisible();
     await expect(page.getByText('The schedule is loading.')).toHaveCount(0);
     await expect(booked).toHaveCount(0);

@@ -308,11 +308,6 @@ export const LeadAnonymiseWorkerBody = z
 export type LeadAnonymiseWorkerBody = z.infer<typeof LeadAnonymiseWorkerBody>;
 
 /**
- * What one run did: the batches it ran, the leads it looked at, those it anonymised (or, in a dry
- * run, would anonymise), those found kept for good, the customers that failed and were recorded,
- * and whether it finished (when not, the rest went to the next call).
- */
-/**
  * W2: what the WhatsApp media retention job did in the same night's call, once the leads were
  * done (docs/03-roadmap-appendix/phase2.md §11): media messages looked at, files removed (or, in
  * a dry run, that would be), kept as in use or in another store, refused by the store, keys no
@@ -336,12 +331,19 @@ export const WhatsAppMediaRetentionResponse = z
   .strict();
 export type WhatsAppMediaRetentionResponse = z.infer<typeof WhatsAppMediaRetentionResponse>;
 
+/**
+ * What one run did: the batches it ran, the leads it looked at, those it anonymised (or, in a dry
+ * run, would anonymise), the customers joined into theirs that went with them (a dry run counts
+ * leads alone, so none), those found kept for good, the customers that failed and were recorded,
+ * and whether it finished (when not, the rest went to the next call).
+ */
 export const LeadAnonymiseWorkerResponse = z
   .object({
     dryRun: z.boolean(),
     batches: Count,
     examined: Count,
     anonymised: Count,
+    joinedCustomers: Count,
     kept: Count,
     failedCustomers: Count,
     done: z.boolean(),

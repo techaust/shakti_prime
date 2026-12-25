@@ -4,6 +4,8 @@ import { IdSchema } from '../ids';
 /** The kinds of record that open on a page of their own and belong to a company. */
 export const RECORD_KINDS = [
   'agentRun',
+  'attendanceCheckIn',
+  'attendanceCorrection',
   'crew',
   'customer',
   'dispatch',
@@ -12,8 +14,10 @@ export const RECORD_KINDS = [
   'import',
   'knowledgeFile',
   'lead',
+  'leaveRequest',
   'order',
   'paper',
+  'priceList',
   'privacyCase',
   'privacyIncident',
   'project',
@@ -22,6 +26,8 @@ export const RECORD_KINDS = [
   'serial',
   'stockCount',
   'stockReturn',
+  'tallyCheck',
+  'tallyRecord',
   'visit',
   'warrantyClaim',
 ] as const;

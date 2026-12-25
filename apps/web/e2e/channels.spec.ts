@@ -168,7 +168,7 @@ test.describe('company numbers as an Executive', () => {
     await openInWorkspace(page, lead);
     await expect(
       page.getByText(
-        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the outcome to save the call.',
+        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the call result to save the call.',
       ),
     ).toBeVisible();
     await expect(page.getByRole('region', { name: 'Call from the screen' })).toHaveCount(0);

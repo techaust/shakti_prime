@@ -38,6 +38,8 @@ export type ListFilter = {
       /** What the list shows while none is chosen: "All companies". */
       all: string;
       options: readonly { value: string; label: string }[];
+      /** The choices are people: the box keeps one width, whatever the longest name is. */
+      ofPeople?: boolean;
     }
 );
 
@@ -169,7 +171,11 @@ export function ListFilters({
           ) : (
             <span
               key={filter.param}
-              className={cn('flex w-auto max-w-52', wraps && 'max-md:max-w-full max-md:grow')}
+              className={cn(
+                'flex',
+                filter.ofPeople === true ? 'w-52' : 'w-auto max-w-52',
+                wraps && 'max-md:max-w-full max-md:grow',
+              )}
             >
               <Select
                 aria-label={filter.label}

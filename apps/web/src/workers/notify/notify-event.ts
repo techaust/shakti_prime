@@ -185,6 +185,9 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
     // HP1: feedback from the help panel.
     case 'help.feedback.submitted':
       return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
+    // A person marked as left, told while they can still sign in.
+    case 'hr.employee.left':
+      return { ...base, event: 'hr.employee.left', employeeId: event.aggregateId };
     default:
       throw new DomainError('validation_failed', `${event.type} does not notify`, {
         type: event.type,

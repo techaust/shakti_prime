@@ -227,8 +227,8 @@ test.describe('made-in-India panels received with their certificate number', () 
     const certificate = g.receivedCertificate[projectName()];
     const order = g.purchaseOrders[projectName()];
     await page.goto(`/procurement/orders/${order}/receive`);
-    const serials = await hydrated(page.getByLabel('Serial numbers'));
-    await page.getByLabel('Received now (Piece)').fill('1');
+    await (await hydrated(page.getByLabel('How many came'))).fill('1');
+    const serials = page.getByLabel('Serial numbers', { exact: true });
     await serials.fill(serial);
     await serials.press('Enter');
     const number = page.getByLabel('DCR certificate number');
@@ -242,7 +242,11 @@ test.describe('made-in-India panels received with their certificate number', () 
     await number.press('Enter');
     await expect(page.getByText(`${certificate} added`)).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await page.getByRole('button', { name: 'Save the receipt' }).filter({ visible: true }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Save this receipt?' })
+      .getByRole('button', { name: 'Save the receipt' })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/procurement/orders/${order}$`));
 
     await page.goto(`/inventory/stock/${String(g.entityId)}/${g.panel.id}`);

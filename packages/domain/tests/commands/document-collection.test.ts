@@ -27,8 +27,10 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { classifyDocument } from '../../src/commands/documents/classify';
+import { unfileDocument } from '../../src/commands/documents/documents';
 import {
   maskDocumentIntake,
   receiveDocumentIntake,
@@ -50,6 +52,7 @@ import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { readApprovalsQueue, readPaperToCheck } from '../../src/queries/projects/approvals-queue';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { readBefore, toldOf } from '../as-read-press';
 
 const E = 3;
 const OTHER = 4;
@@ -391,6 +394,50 @@ describe('documents.request.create', () => {
       code: 'conflict',
       reason: 'document_request_nothing_missing',
     });
+  });
+
+  it('asks for the papers the page showed, not for one taken off since (AGENTS.md §5)', async () => {
+    const customer = await customerProject();
+    await filePaper(customer, 'electricity_bill');
+    await filePaper(customer, 'site_photo', 'site_photos');
+    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => {
+      const papers = await readProjectPapers(ctx, {
+        entityId: E,
+        projectId: customer.projectId,
+      });
+      return { requirementKeys: papers.neededNow.map((n) => n.requirementKey) };
+    };
+    const [bill] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from documents
+                where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
+    );
+    const seen = await readBefore(manager, missing, {
+      by: executive,
+      command: unfileDocument,
+      input: { entityId: E, documentId: bill?.id, reason: 'Another customer’s bill' },
+    });
+    expect(seen).toEqual({ requirementKeys: ['identity_proof'] });
+    const press = (shown: typeof seen) =>
+      executeCommand(manager, { entityIds: [E] }, requestDocuments, {
+        entityId: E,
+        projectId: customer.projectId,
+        stepKey: 'survey',
+        seen: shown,
+      });
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['requirementKeys'],
+      by: null,
+      at: null,
+      now: { requirementKeys: ['electricity_bill', 'identity_proof'] },
+    });
+    const asked = await asMigrator(
+      (m) => m`select id from document_requests where project_id = ${customer.projectId}`,
+    );
+    expect(asked).toEqual([]);
+    expect(
+      (await press({ requirementKeys: ['identity_proof', 'electricity_bill'] })).requirementKeys,
+    ).toEqual(['electricity_bill', 'identity_proof']);
   });
 
   it('refuses a customer it cannot reach on WhatsApp, before recording anything', async () => {

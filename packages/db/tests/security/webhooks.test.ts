@@ -430,20 +430,27 @@ describe('the worker’s definers (webhooks.process, platform-only)', () => {
       newId(),
       newId(),
     ];
+    // The function answers the oldest 500, so these arrived before all that other files left.
+    const [first] = await asMigrator(
+      (m) => m<{ at: string }[]>`
+        select (coalesce(min(received_at), now()) - interval '5 minutes')::text as at
+          from webhook_inbox`,
+    );
+    const arrived = first?.at ?? null;
     await asMigrator(
       (m) => m`insert into webhook_inbox (id, provider, provider_event_id, payload_json,
                                           payload_sha256, received_at, attempts, claimed_until,
                                           retry_at)
                values (${unclaimed}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(unclaimed)},
-                       now() - interval '5 minutes', 0, null, null),
+                       ${arrived}::timestamptz, 0, null, null),
                       (${live}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(live)},
-                       now() - interval '5 minutes', 1, now() + interval '30 seconds', null),
+                       ${arrived}::timestamptz, 1, now() + interval '30 seconds', null),
                       (${lapsed}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(lapsed)},
-                       now() - interval '5 minutes', 1, now() - interval '2 minutes', null),
+                       ${arrived}::timestamptz, 1, now() - interval '2 minutes', null),
                       (${inBackoff}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(inBackoff)},
-                       now() - interval '5 minutes', 2, null, now() + interval '3 minutes'),
+                       ${arrived}::timestamptz, 2, null, now() + interval '3 minutes'),
                       (${backoffOver}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(backoffOver)},
-                       now() - interval '20 minutes', 4, null, now() - interval '2 minutes'),
+                       ${arrived}::timestamptz, 4, null, now() - interval '2 minutes'),
                       (${justArrived}, 'livekit', ${newId()}, '{}'::jsonb, ${sha(justArrived)},
                        now(), 0, null, null)`,
     );

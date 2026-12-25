@@ -251,13 +251,13 @@ async function makeProject(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-4))}`}, '2097-98', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2097-98/${inLetters(quote.slice(-8))}`}, '2097-98', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${priceList}, 'none', '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-4))}`}, '2097-98', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2097-98/${inLetters(order.slice(-8))}`}, '2097-98', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${priceList}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -999,6 +999,19 @@ describe('a visit and a crew that a colleague changed meanwhile (AGENTS.md §5)'
       now: { memberIds: [lead.id, helper.id, third.id].sort() },
     });
     expect(answer).toMatchObject({ name: 'schedule suite renamed crew' });
+    // One that a colleague archived does not come back by a form that shows it on the board.
+    const of = { ...crew, crewId, name: answer.name, memberIds: answer.memberIds };
+    const board = {
+      name: answer.name,
+      leadId: lead.id,
+      memberIds: answer.memberIds,
+      archived: false,
+    };
+    await run(other, saveCrew, { ...of, archived: true });
+    expect(
+      await toldOf(executeCommand(manager, {}, saveCrew, { ...of, seen: board })),
+    ).toMatchObject({ changed: ['archived'], now: { archived: true } });
+    await run(other, saveCrew, of);
     // The order of the people says nothing, and a crew that is new was never read.
     const now = { name: answer.name, leadId: lead.id, archived: false };
     await executeCommand(manager, {}, saveCrew, {
@@ -1117,7 +1130,7 @@ describe('projects.crew.save', () => {
     const helper = await person('field_engineer');
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });
@@ -1161,7 +1174,7 @@ describe('projects.crew.save', () => {
     const outsider = await person('field_engineer', [OTHER]);
     const input = {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     };
@@ -1243,7 +1256,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
         await tx`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
           values (${employee}, ${entityId}, ${who.id}, 'schedule suite engineer', '2090-01-01', ${manager.id})`;
         await tx`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid, created_by)
-          values (${type}, ${entityId}, ${`schedule suite ${inLetters(type.slice(-4))}`}, 12, false, true, ${manager.id})`;
+          values (${type}, ${entityId}, ${`schedule suite ${inLetters(type.slice(-8))}`}, 12, false, true, ${manager.id})`;
         await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date, to_date,
                    days, state, requested_by, decided_by, decided_at)
           values (${leave}, ${entityId}, ${employee}, ${type}, ${from}, ${to}, 2, 'approved', ${who.id},
@@ -2145,7 +2158,7 @@ describe('approved leave on the board (projects.unavailability.record_leave)', (
       ];
       const crew = {
         entityId: E,
-        name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+        name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
         leadId: lead.id,
         memberIds: [lead.id],
       };
@@ -2563,7 +2576,7 @@ describe('the board, the queue and the slot finder', () => {
     }
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(engineer.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(engineer.id.slice(-8))}`,
       leadId: engineer.id,
       memberIds: [engineer.id],
     });
@@ -3150,7 +3163,7 @@ describe('review fixes', () => {
     const project = await makeProject();
     const crew = await run<CrewDto>(manager, saveCrew, {
       entityId: E,
-      name: `schedule suite crew ${inLetters(lead.id.slice(-4))}`,
+      name: `schedule suite crew ${inLetters(lead.id.slice(-8))}`,
       leadId: lead.id,
       memberIds: [lead.id],
     });

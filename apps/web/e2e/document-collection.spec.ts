@@ -241,16 +241,29 @@ test.describe('the trial, for the Executive', () => {
 
   test('switches every document waiting for a person off and on again', async ({ page }) => {
     await page.goto('/settings/document-requirements');
-    await expect(page).toHaveTitle(/^Document requirements · /);
-    const trial = page.getByRole('region', { name: 'Documents sent on WhatsApp' });
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await expect(page).toHaveTitle(/^Papers to collect · /);
+    const trial = page.getByRole('region', { name: 'Papers sent on WhatsApp' });
+    const look = trial.getByRole('switch', {
+      name: 'A person looks at every paper before it is filed',
+    });
+    await expect(await hydrated(look)).toBeChecked();
     await expectNoAxeViolations(page);
-    await (await hydrated(trial.getByRole('button', { name: 'Switch off' }))).click();
+    // Off asks first, since papers are then filed by themselves; saying no changes nothing.
+    const question = page.getByRole('alertdialog', { name: 'File clear papers without a person?' });
+    await trial.getByText('A person looks at every paper').click();
+    await expect(question).toContainText('Identity papers');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep it on' }).click();
+    await expect(look).toBeChecked();
+    await trial.getByText('A person looks at every paper').click();
+    await question.getByRole('button', { name: 'Switch it off' }).click();
+    await expect(look).not.toBeChecked();
     await expect(
-      trial.getByText("Off: clear papers from the customer's own number are filed on their own."),
+      trial.getByText("Off: clear papers from the customer's own number are filed by themselves."),
     ).toBeVisible();
     // Back on, as the seed leaves it, so every run starts in the trial.
-    await trial.getByRole('button', { name: 'Switch on' }).click();
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await trial.getByText('A person looks at every paper').click();
+    await expect(look).toBeChecked();
+    await expect(page.getByText('A person now looks at every paper.')).toBeVisible();
   });
 });

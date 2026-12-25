@@ -27,6 +27,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand } from '../../src/command/execute';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { assignProject } from '../../src/commands/projects/assign-project';
 import { createProject, draftProject } from '../../src/commands/projects/create-project';
@@ -67,6 +68,7 @@ import { readProject } from '../../src/queries/projects/project-dto';
 import { projectVisits } from '../../src/queries/projects/project-visits';
 import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
 import { getSubsidyFlow, readSubsidyFlow } from '../../src/queries/projects/subsidy';
+import { expectHeldToPage } from '../held-to-page';
 
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1, PRD PRJ-02): the
 // flow opened with its project, every stage and gate through its command, rejection and
@@ -196,13 +198,13 @@ async function makeOrder(
       await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                  price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                  sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+        values (${quote}, ${entityId}, ${`SS/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                 ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'pm_surya_ghar'}, '08', 'intra',
                 now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`SS/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed',
                 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
     }),
@@ -1131,6 +1133,53 @@ describe('the last mends of the details and the answers (the check of the fix ro
     );
     expect(met).toMatchObject({ waited: true, refused: undefined });
     expect(met.other).toMatchObject({ sanctionedLoadKw: '7.00' });
+  });
+});
+
+describe('papers sent again since they were read (AGENTS.md §5)', () => {
+  it('are not approved unread: the approval is of the sending the page showed', async () => {
+    const order = await makeOrder();
+    const projectId = await drafted(order);
+    await run(manager, assignProject, {
+      entityId: E,
+      projectId,
+      ownerId: manager.id,
+      assigneeIds: [engineer.id],
+      shown: { ownerId: null, assigneeIds: [] },
+    });
+    await fileSurvey(order);
+    await run(engineer, updateSubsidyApplication, {
+      entityId: E,
+      projectId,
+      ...APPLICATION,
+      shown: await openedOn(projectId),
+    });
+    await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
+    const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
+    const gate = { entityId: E, gateId };
+    const returned = () =>
+      run(gm, rejectSubsidyGate, { ...gate, reason: 'The bill is of another meter' });
+    const again = { by: manager, command: resubmitSubsidyGate, input: gate };
+    await run(manager, submitSubsidyGate, gate);
+    await returned();
+
+    const { told, answer } = await expectHeldToPage({
+      reader: gm,
+      page: async (ctx) => {
+        const flow = await readSubsidyFlow(ctx.tx, E, projectId);
+        const shown = flow.gates.find((g) => g.id === gateId);
+        return { submittedAt: shown?.submittedAt ?? null };
+      },
+      first: again,
+      second: async () => {
+        await returned();
+        return again;
+      },
+      press: (seen) => executeCommand(gm, {}, approveSubsidyGate, { ...gate, seen }),
+      record: () => asMigrator((m) => m`select * from subsidy_gates where id = ${gateId}`),
+    });
+    expect(told).toMatchObject({ changed: ['submittedAt'], by: { kind: 'person' } });
+    expect(answer.stage).toBe('feasibility');
   });
 });
 
