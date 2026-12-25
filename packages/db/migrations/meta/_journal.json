@@ -3410,6 +3410,13 @@
       "when": 1798112195813,
       "tag": "0486_vs_stock_list_indexes",
       "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1798189983721,
+      "tag": "0487_vs_stock_accounts_hold",
+      "breakpoints": true
     }
   ]
 }

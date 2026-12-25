@@ -110,6 +110,16 @@ describe('DispatchWorkList', () => {
     expect(await listed([road], SENDS, 'on_the_road')).toContain('?act=deliver"');
   });
 
+  it('tells who may not know what holds it that Accounts sees to it, with no Send off', async () => {
+    const held = row({ state: 'ready', linesPicked: 3, holds: ['accounts_to_clear'] });
+    for (const rights of [NOTHING, SENDS]) {
+      const text = await listed([held], rights);
+      expect(text).toContain('Cannot leave yet');
+      expect(text).toContain('Accounts sees to it');
+      expect(text).not.toMatch(/loan|payment|in place|\?act=depart/i);
+    }
+  });
+
   it('has words for every hold, and says who moves it on', async () => {
     for (const hold of DISPATCH_HOLDS) {
       const text = await listed([row({ state: 'ready', holds: [hold] })], NOTHING);
@@ -160,6 +170,21 @@ describe('DispatchBand', () => {
     expect(text).toContain('One more thing holds it.');
     expect(text).toContain('data-task="eway"');
     expect(text).not.toContain('data-task="depart"');
+  });
+
+  it('says that it cannot leave yet and who sees to it, never that nothing holds it', async () => {
+    const text = html(
+      await DispatchBand({
+        dispatch: sheet({}),
+        holds: ['accounts_to_clear'],
+        allowed: NONE,
+        billEnds: false,
+        now: NOW,
+      }),
+    );
+    expect(text).toContain('This dispatch cannot leave yet');
+    expect(text).toContain('Accounts sees to it.');
+    expect(text).not.toMatch(/loan|payment|in place|Nothing holds|sends it off/i);
   });
 
   it('says who does it to a person who may not', async () => {

@@ -443,7 +443,7 @@ export type ReadDispatchInput = z.input<typeof ReadDispatchInput>;
  * without the vehicle, not valid yet, lapsed), a payment due before dispatch, the customer's loan,
  * the made-in-India panels. Each is the reason the gate itself refuses with.
  */
-export const DISPATCH_HOLDS = [
+export const DISPATCH_GATE_HOLDS = [
   'eway_bill_required',
   'vehicle_required',
   'eway_bill_not_yet_valid',
@@ -453,6 +453,14 @@ export const DISPATCH_HOLDS = [
   'loan_rejected',
   'dcr_serials_unvalidated',
 ] as const satisfies readonly (DispatchRefusal | DispatchGateRefusal)[];
+export const DispatchGateHoldSchema = z.enum(DISPATCH_GATE_HOLDS);
+export type DispatchGateHold = z.infer<typeof DispatchGateHoldSchema>;
+
+/**
+ * What a reader is told that a dispatch waits for: the gate's own reasons, or, to who may read
+ * neither the payment nor the loan that holds it, only that Accounts sees to it.
+ */
+export const DISPATCH_HOLDS = [...DISPATCH_GATE_HOLDS, 'accounts_to_clear'] as const;
 export const DispatchHoldSchema = z.enum(DISPATCH_HOLDS);
 export type DispatchHold = z.infer<typeof DispatchHoldSchema>;
 

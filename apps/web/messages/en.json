@@ -15412,6 +15412,10 @@
       "payment": {
         "waiting": "Waits for a payment due before dispatch",
         "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+      },
+      "accounts": {
+        "title": "Something to settle first",
+        "detail": "Accounts sees to it."
       }
     },
     "about": "A dispatch is made from its order, once the stock is held.",
@@ -15491,7 +15495,8 @@
         "payment_milestone_open": "Payment before dispatch",
         "loan_gate_pending": "Customer's loan",
         "loan_rejected": "Loan turned down",
-        "dcr_serials_unvalidated": "Panel check"
+        "dcr_serials_unvalidated": "Panel check",
+        "accounts_to_clear": "Cannot leave yet"
       },
       "movedOnBy": {
         "eway_bill_required": "Accounts or the store records it",
@@ -15501,7 +15506,8 @@
         "payment_milestone_open": "Accounts records it",
         "loan_gate_pending": "The salesperson records its progress",
         "loan_rejected": "The salesperson records a new loan",
-        "dcr_serials_unvalidated": "The Inventory Manager puts it in order"
+        "dcr_serials_unvalidated": "The Inventory Manager puts it in order",
+        "accounts_to_clear": "Accounts sees to it"
       }
     },
     "trip": {
@@ -15623,6 +15629,11 @@
           "title": "The made-in-India (DCR) panels are not in order",
           "detail": "The list under Before it leaves names each panel.",
           "who": "The Inventory Manager records a missing certificate number."
+        },
+        "accounts_to_clear": {
+          "title": "This dispatch cannot leave yet",
+          "detail": "Something has to be settled first.",
+          "who": "Accounts sees to it."
         }
       }
     }

@@ -286,7 +286,19 @@ describe('To do', () => {
       expect(all.includes('payment_milestone_open'), role).toBe(
         sends || hasGrant(who.permissions, 'finance.read', 'entity'),
       );
-      if (role === 'store_manager') expect(all).toEqual(['eway_bill_required']);
+      // The Store Manager is told that Accounts sees to something, and never what it is.
+      if (role === 'store_manager') {
+        expect(items.map((r) => [names([r])[0], r.holds])).toEqual([
+          ['toPick', []],
+          ['all', ['eway_bill_required', 'accounts_to_clear']],
+          ['noBill', ['eway_bill_required']],
+          ['noVehicle', ['vehicle_required']],
+          ['future', ['eway_bill_not_yet_valid']],
+          ['payment', ['accounts_to_clear']],
+          ['free', []],
+          ['transfer', []],
+        ]);
+      }
       if (role === 'inventory_manager') {
         expect(items.map((r) => [names([r])[0], r.holds])).toEqual([
           ['toPick', []],
@@ -301,6 +313,7 @@ describe('To do', () => {
       }
     }
     expect([...seen].sort()).toEqual([
+      'accounts_to_clear',
       'eway_bill_not_yet_valid',
       'eway_bill_required',
       'loan_gate_pending',
@@ -562,9 +575,10 @@ describe('the holds that take a loan turned down, panels not checked or a day go
         [panels]: ['dcr_serials_unvalidated'],
         [lapsed]: ['eway_bill_expired'],
       },
-      // He reads no loan; the bill and the panels are the store's own work.
+      // He reads no loan, and is told who sees to it; the bill and the panels are the store's own
+      // work.
       store_manager: {
-        [refused]: [],
+        [refused]: ['accounts_to_clear'],
         [panels]: ['dcr_serials_unvalidated'],
         [lapsed]: ['eway_bill_expired'],
       },

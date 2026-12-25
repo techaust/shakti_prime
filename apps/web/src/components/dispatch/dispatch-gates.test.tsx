@@ -53,6 +53,7 @@ const clear: DispatchGatesDto = {
   payment: 'clear',
   loan: none,
   dcr: { required: false, problems: [] },
+  accounts: false,
 };
 const sheet = (gates: Partial<DispatchGatesDto>, of = dispatch) => {
   read.mockResolvedValue({ ok: true, data: { ...clear, ...gates } });
@@ -69,6 +70,13 @@ describe('the dispatch sheet', () => {
     expect(html).toContain('once the payment is in');
     expect(html).toContain('Waits: the e-way bill has lapsed');
     expect(html).not.toMatch(/₹|\d{3,}\.\d{2}/);
+  });
+
+  it('says that Accounts sees to something, and not what, to who may not know it', async () => {
+    const html = await sheet({ eway: null, payment: null, loan: null, accounts: true });
+    expect(html).toContain('Before it leaves');
+    expect(html).toContain('Accounts sees to it');
+    expect(html).not.toMatch(/loan|payment/i);
   });
 
   it('says nothing while nothing holds it', async () => {
