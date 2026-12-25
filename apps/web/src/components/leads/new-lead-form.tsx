@@ -447,7 +447,7 @@ export function NewLeadForm({
           />
         )}
         <FailureMessage failure={formFailure} />
-        <div className="flex gap-2 max-md:[&>*]:flex-1 md:justify-end">
+        <div className="flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end">
           <Button variant="secondary" asChild>
             <Link href={cancelHref}>{t('cancel')}</Link>
           </Button>
