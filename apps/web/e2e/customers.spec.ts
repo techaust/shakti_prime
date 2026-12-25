@@ -4,6 +4,7 @@ import {
   expect,
   expectNoAxeViolations,
   hydrated,
+  projectName,
   rowOf,
   signedInAs,
   snap,
@@ -12,7 +13,13 @@ import {
 import { solidPng } from './support/png';
 import { chooseMore, findCustomer, openCustomer, openView } from './support/customers';
 import { chooseWants, freshMobile, openMore, saveButton, saveNewLead } from './support/new-lead';
-import { DOCUMENTS_JOURNEY, SNAPSHOT_LEADS, storageStatePath } from './support/users';
+import {
+  DOCUMENTS_JOURNEY,
+  seededUsers,
+  SNAPSHOT_COMPANY,
+  SNAPSHOT_LEADS,
+  storageStatePath,
+} from './support/users';
 
 /**
  * Axe checks the page as it stands before a dialog opens. With the dialog open Radix hides the rest
@@ -146,6 +153,22 @@ test.describe('customers as an Executive', () => {
       tops.push((await button.boundingBox())?.y ?? NaN);
     }
     expect(tops[1]).toBeGreaterThan(tops[0] ?? NaN);
+  });
+
+  test('a number that opens an order is as high as a finger needs, on a phone on its side too', async ({
+    page,
+  }) => {
+    test.skip(projectName() !== 'phone', 'A wide screen has a pointer.');
+    const { snapshotDealerId, snapshotOrderNo } = seededUsers().orders;
+    for (const width of [400, 700]) {
+      await page.setViewportSize({ width, height: 860 });
+      await page.goto(
+        `/customers/${snapshotDealerId}?company=${String(SNAPSHOT_COMPANY.entityId)}&view=orders`,
+      );
+      const link = page.getByRole('link', { name: snapshotOrderNo, exact: true });
+      await expect(link).toBeVisible();
+      expect((await link.boundingBox())?.height, `${String(width)} px`).toBeGreaterThanOrEqual(44);
+    }
   });
 
   test('adds a second person, and refuses a number that is no number', async ({ page }) => {
