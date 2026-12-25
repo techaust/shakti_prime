@@ -358,12 +358,14 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     if (failure === undefined) throw new Error(`the office never refuses ${name} for ${why}`);
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
     const record = recordOf(command);
-    const answer = answerSyncFailure(failure, syncAnswerRule(name), record !== null);
+    const answer = answerSyncFailure(failure, syncAnswerRule(name), record);
     return answer.status === 'conflict'
       ? {
           ...base,
-          ...answer,
+          status: 'conflict',
+          reason: answer.reason,
           server: answer.reason === 'record_removed' ? null : record,
+          ...(answer.fields === undefined ? {} : { fields: [...answer.fields] }),
         }
       : {
           ...base,
@@ -398,6 +400,38 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       : undefined;
   }
 
+  /**
+   * Why a site check-in is not taken: the job is not the person's, or has another site. Their
+   * check-out of a job they are in at is taken whatever became of it.
+   */
+  function notAtJob(input: Record<string, unknown>) {
+    const { projectId } = input;
+    if (typeof projectId !== 'string') return undefined;
+    const job = records.get(projectId)?.record;
+    const known = (site: unknown) => input.siteId === undefined || input.siteId === site;
+    if (job !== undefined && known(job.siteId)) return undefined;
+    const out = input.type === 'site_out';
+    const last = [...checkIns.values()].filter((c) => c.projectId === projectId).at(-1);
+    if (out && last?.type === 'site_in' && known(last.siteId)) return undefined;
+    return out ? 'attendance_not_checked_in' : 'attendance_visit_missing';
+  }
+
+  /** What two claims' spends say, to tell whether they are the same. */
+  const spendsOf = (lines: unknown) =>
+    JSON.stringify(
+      [...((lines ?? []) as Record<string, unknown>[])]
+        .map((l) => [
+          l.id,
+          l.category,
+          l.spentOn,
+          Number(l.amount),
+          l.description,
+          l.receiptFileId ?? null,
+          l.projectId ?? null,
+        ])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
+
   /** F4: a check-in and an expense claim's commands, as the office plays them. */
   function runCapture(command: SyncCommand): SyncCommandResult | undefined {
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
@@ -410,6 +444,8 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           if (!fileIds().has(String(input.selfieFileId))) {
             return refuse(command, 'attendance_selfie_missing');
           }
+          const place = notAtJob(input);
+          if (place !== undefined) return refuse(command, place);
           if ([...checkIns.values()].some((c) => c.selfieFileId === input.selfieFileId)) {
             return refuse(command, 'attendance_selfie_used');
           }
@@ -431,11 +467,18 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         const lines = (input.lines ?? []) as Record<string, unknown>[];
         const stored = records.get(command.id);
         if (command.name === 'finance.expense.claim.create' && stored !== undefined) {
-          return { ...base, status: 'applied', output: { id: command.id } };
+          return spendsOf(stored.record.lines) === spendsOf(lines)
+            ? { ...base, status: 'applied', output: { id: command.id } }
+            : refuse(command, 'expense_claim_lines_differ');
         }
         if (command.name === 'finance.expense.claim.update') {
           if (stored === undefined) return refuse(command, 'expense_claim_missing');
           if (stored.record.state !== 'draft') return refuse(command, 'expense_claim_not_draft');
+          const seen = input.seen as { lines: unknown } | undefined;
+          const has = spendsOf(stored.record.lines);
+          if (seen !== undefined && has !== spendsOf(seen.lines) && has !== spendsOf(lines)) {
+            return refuse(command, 'changed_since_read');
+          }
         }
         const refusal = spendRefusal(command.id, lines);
         if (refusal !== undefined) return refuse(command, refusal);
@@ -461,6 +504,10 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           return refuse(command, 'expense_claim_transition_not_allowed');
         }
         const lines = stored.record.lines as Record<string, unknown>[];
+        const seen = input.seen as { lines: unknown } | undefined;
+        if (seen !== undefined && spendsOf(lines) !== spendsOf(seen.lines)) {
+          return refuse(command, 'changed_since_read');
+        }
         if (lines.length === 0 || lines.some((l) => l.receiptFileId === null)) {
           return refuse(command, 'expense_receipts_missing');
         }
@@ -775,8 +822,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
             : earlier;
       // A key is used once its command ran. One refused ran nothing, and is tried anew.
       const ran =
-        result.status === 'applied' ||
-        (result.status === 'conflict' && result.reason === 'field_newer_on_server');
+        effects.some((e) => e.key === command.idempotencyKey) || result.status === 'applied';
       if (ran) answers.set(command.idempotencyKey, result);
       if (result.status === 'conflict' || result.status === 'rejected') {
         failed.set(command.id, command.idempotencyKey);

@@ -71,10 +71,22 @@ html:has([data-shell]) {
     padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);
   }
 
+  /* The last line of a page ends above its bar of actions. */
+  [data-bar-page] {
+    padding-bottom: calc(4.5rem + var(--page-bar-lines, 0px));
+  }
+
+  /* Where the bar is under 15rem wide inside, as with text at twice its size, its buttons stand one
+     under another (`Page`): two more lines of them, and nothing in a wider window. */
+  html:has([data-action]:not(:empty) ~ [data-action]:not(:empty)) {
+    --page-bar-lines: clamp(0px, (17rem - 100vw) * 99, 2 * var(--control-phone) + 1.5rem);
+  }
+
   /* A page with its own bar of actions (`Page`) has it above the shell's; a form's says its height. */
   html:has([data-action-bar]) {
     scroll-padding-bottom: calc(
-      var(--spacing-phone-bar) + var(--page-bar-room, calc(var(--control-phone) + 1.25rem)) +
+      var(--spacing-phone-bar) +
+        var(--page-bar-room, calc(var(--control-phone) + 1.25rem + var(--page-bar-lines, 0px))) +
         0.75rem
     );
   }

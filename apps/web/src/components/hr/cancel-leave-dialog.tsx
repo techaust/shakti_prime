@@ -25,6 +25,7 @@ import { istToday } from '../../screens/ist';
 import { salarySheetMonthHref } from '../../screens/salary-sheets';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { FormFailure } from '../screens/form-failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { CancelLeaveEffect, isSameLeave, openingChoice, useMonthName } from './cancel-leave-effect';
 import { isoDayBefore } from './iso-day';
@@ -139,9 +140,7 @@ export function CancelLeaveDialog({
             {(done.sheetMonths ?? []).map((monthEnd) => (
               <li key={monthEnd}>
                 <Link
-                  href={salarySheetMonthHref(request.entityId, monthEnd.slice(0, 7), {
-                    check: true,
-                  })}
+                  href={salarySheetMonthHref(request.entityId, monthEnd.slice(0, 7))}
                   className="text-accent-text hover:underline"
                 >
                   {monthName(monthEnd)}
@@ -255,7 +254,7 @@ export function CancelLeaveDialog({
               <p className="text-text-muted">{t('working')}</p>
             )}
           </section>
-          <FailureMessage failure={formFailure} />
+          <FormFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" disabled={pending} onClick={onClose}>
               {t('keep')}

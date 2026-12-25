@@ -143,6 +143,8 @@ export const purchaseOrders = pgTable(
     ),
     // The orders list pages by state, newest first, per company.
     index('purchase_orders_entity_state_idx').on(t.entityId, t.state, t.createdAt, t.id),
+    // The orders that came in or were closed, the last first (`listPurchaseWork()`).
+    index('purchase_orders_entity_ended_idx').on(t.entityId, t.state, t.stateChangedAt, t.id),
     index('purchase_orders_vendor_idx').on(t.vendorId),
     index('purchase_orders_warehouse_idx').on(t.deliverToWarehouseId),
     // ⌘K finds an order by any part of its number, through `app.purchase_order_search_ids()`.
@@ -199,6 +201,7 @@ export const poLines = pgTable(
           and (${t.taxRatePct} is null or ${t.taxRatePct} between 0 and 100)`,
     ),
     index('po_lines_item_idx').on(t.itemId),
+    index('po_lines_tax_rate_idx').on(t.taxRateId),
   ],
 );
 

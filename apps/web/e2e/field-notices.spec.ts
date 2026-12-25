@@ -7,6 +7,8 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { onProject } from './support/projects';
+import { scheduleOf, visitAt } from './support/schedule';
 import { FIELD_NOTICES_JOURNEY, storageStatePath } from './support/users';
 
 // F5 (docs/03-roadmap-appendix/phase4.md §9.2, PRD RPT-04): a visit the Project Manager confirms
@@ -15,11 +17,6 @@ import { FIELD_NOTICES_JOURNEY, storageStatePath } from './support/users';
 // (Ravi Meena) on the journey's own day from 09:00 to 10:00 (`e2e/setup/field-notices.ts`).
 // Without a queue the app delivers each update to the notify worker in its own process right after
 // the change is saved; no phone gets an alert here (no FCM settings), and none is needed to see it.
-
-function boardOf(day: string): string {
-  const company = String(FIELD_NOTICES_JOURNEY.entityId);
-  return `/projects/schedule?company=${company}&tab=board&day=${day}&range=day&view=engineer`;
-}
 
 test.describe('a visit confirmed for a Field Engineer', () => {
   test.use(signedInAs('projectManager'));
@@ -30,16 +27,16 @@ test.describe('a visit confirmed for a Field Engineer', () => {
     const projectNo = FIELD_NOTICES_JOURNEY.projectNo[project];
     const projectId = FIELD_NOTICES_JOURNEY.projectId[project];
 
-    // The Project Manager confirms the proposed visit on the board.
-    await page.goto(boardOf(FIELD_NOTICES_JOURNEY.day[project]));
-    const board = page
-      .getByRole('region', { name: 'Visit board' })
-      .or(page.getByRole('list', { name: 'Visit board' }));
-    const visit = board.getByRole('button', { name: new RegExp(`09:00 to 10:00 ${projectNo} `) });
-    await (await hydrated(visit)).click();
-    const details = page.getByRole('dialog', { name: new RegExp(`^${projectNo}`) });
-    await details.getByRole('button', { name: 'Confirm visit' }).click();
-    await expect(page.getByText('Visit booked.')).toBeVisible();
+    // The Project Manager confirms the proposed visit on its page.
+    const { entityId, customer } = FIELD_NOTICES_JOURNEY;
+    await page.goto(scheduleOf(entityId, FIELD_NOTICES_JOURNEY.day[project]));
+    await (await hydrated(visitAt(page, customer, '09:00', '10:00'))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Confirm the visit' }))).click();
+    await page
+      .getByRole('alertdialog', { name: /^Confirm the visit to / })
+      .getByRole('button', { name: 'Confirm it' })
+      .click();
+    await expect(page.getByText('The visit is confirmed.')).toBeVisible();
 
     // The engineer finds the notice in the notification centre; it links to the project.
     const context = await browser.newContext({ storageState: storageStatePath('fieldEngineer') });
@@ -68,7 +65,7 @@ test.describe('a visit confirmed for a Field Engineer', () => {
 
     await notice.getByRole('link', { name: 'A visit was booked for you' }).click();
     await expect(engineer).toHaveURL(new RegExp(`/projects/1/${projectId}`));
-    await expect(engineer.getByRole('heading', { name: projectNo, level: 1 })).toBeVisible();
+    await onProject(engineer, FIELD_NOTICES_JOURNEY.customer, projectNo);
     await context.close();
   });
 });

@@ -438,7 +438,9 @@ const attendanceEvents: SyncCollectionSpec = {
 /**
  * The person's own claims, each with its lines: every draft, and the rest made within
  * `syncCursorDays`. A submitted claim is the server's (rule `state`): a change or a second submit
- * the claim's state no longer allows is `state_changed`, with the claim as it stands.
+ * the claim's state no longer allows is `state_changed`, with the claim as it stands. A draft
+ * changed since the person began their change (on the website, or on another phone) is
+ * `field_newer_on_server` for its spends, whole.
  */
 const expenseClaims: SyncCollectionSpec = {
   collection: 'expense_claims',

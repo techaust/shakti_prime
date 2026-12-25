@@ -12,13 +12,14 @@ import {
   Input,
   Textarea,
   toast,
+  type ReturnFocusTo,
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { setSerialDcrCertificate } from '../../actions/dispatch-gates';
 import { DCR_CERTIFICATE_NO_MAX } from '../../screens/contract-values';
-import { FailureMessage } from '../screens/failure';
+import { SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
@@ -30,58 +31,20 @@ export interface CertificateSerial {
 
 /**
  * Record a DCR certificate number (J8, `inventory.serial.dcr_certificate.set`): one number, with
- * a reason, for the serials chosen, every listed one chosen at first. The button opens the form;
- * the page reloads with what the serials now carry.
+ * a reason, for the serials chosen, every listed one chosen at first. The page reloads with what
+ * the serials now carry.
  */
-export function RecordCertificateButton({
-  entityId,
-  serials,
-  label,
-  current = null,
-}: {
-  entityId: number;
-  serials: readonly CertificateSerial[];
-  label: string;
-  /** The number one serial already carries, offered to change. */
-  current?: string | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button
-        ref={button}
-        variant="secondary"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {label}
-      </Button>
-      {open ? (
-        <CertificateDialog
-          entityId={entityId}
-          serials={serials}
-          current={current}
-          onClose={() => {
-            setOpen(false);
-            button.current?.focus();
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
-function CertificateDialog({
+export function CertificateDialog({
   entityId,
   serials,
   current,
+  returnFocusTo,
   onClose,
 }: {
   entityId: number;
   serials: readonly CertificateSerial[];
   current: string | null;
+  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('dispatch.gates.certificate');
@@ -116,7 +79,7 @@ function CertificateDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
         <form id="dcr-certificate" onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>
@@ -159,7 +122,7 @@ function CertificateDialog({
           <Field id="dcr-certificate-reason" label={t('reason')} helper={t('reasonHelper')}>
             <Textarea name="reason" required maxLength={300} rows={2} />
           </Field>
-          {record.failure === undefined ? null : <FailureMessage failure={record.failure} />}
+          {record.failure === undefined ? null : <SaveFailure failure={record.failure} />}
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
               {common('notNow')}

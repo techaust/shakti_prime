@@ -93,7 +93,7 @@ function phone() {
 const outbox = (database: Database) =>
   database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
 /** Everything the last run would still have done, if it had not been closed. */
-const pass = () => new Promise((resolve) => setTimeout(resolve, 15));
+const pass = () => new Promise((resolve) => setTimeout(resolve, 40));
 
 /** Far more writes than either takes: the last ones leave the app open. */
 const MOST_WRITES = 14;

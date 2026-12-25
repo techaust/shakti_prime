@@ -37,6 +37,12 @@ interface Refusal {
    * as `record_removed` of a record that the refusal itself kept from being made.
    */
   own?: true;
+  /**
+   * The command replaces this field of its record whole, or sends it as it stands, and the office's
+   * is no longer the one the person began from: while the record is a draft it is answered
+   * `field_newer_on_server` with the record as it stands, so the phone shows the two side by side.
+   */
+  replaces?: string;
 }
 const own = (code: ErrorCode): Refusal => ({ code, own: true });
 const plain = (code: ErrorCode): Refusal => ({ code });
@@ -55,6 +61,8 @@ const CLAIM_SPENDS = {
   expense_receipt_used: own('conflict'),
   expense_project_missing: own('not_found'),
 };
+/** A claim's spends are changed whole, while it is a draft. */
+const OTHER_SPENDS: Refusal = { code: 'conflict', replaces: 'lines' };
 /** On hold or closed since. */
 const SURVEY = {
   survey_project_not_active: own('conflict'),
@@ -71,11 +79,18 @@ export const SYNC_REFUSALS = {
       attendance_selfie_missing: own('not_found'),
       attendance_selfie_used: own('conflict'),
       attendance_visit_missing: own('not_found'),
+      attendance_not_checked_in: own('not_found'),
     },
   },
   'finance.expense.claim.create': {
     rule: 'state',
-    reasons: { ...STAFF, ...TAKEN, ...PHOTO, ...CLAIM_SPENDS },
+    reasons: {
+      ...STAFF,
+      ...TAKEN,
+      ...PHOTO,
+      ...CLAIM_SPENDS,
+      expense_claim_lines_differ: OTHER_SPENDS,
+    },
   },
   'finance.expense.claim.update': {
     rule: 'state',
@@ -86,6 +101,7 @@ export const SYNC_REFUSALS = {
       ...CLAIM_SPENDS,
       expense_claim_missing: own('not_found'),
       expense_claim_not_draft: plain('conflict'),
+      changed_since_read: OTHER_SPENDS,
     },
   },
   'finance.expense.claim.submit': {
@@ -95,6 +111,7 @@ export const SYNC_REFUSALS = {
       expense_claim_missing: own('not_found'),
       expense_receipts_missing: own('validation_failed'),
       expense_claim_transition_not_allowed: plain('conflict'),
+      changed_since_read: OTHER_SPENDS,
     },
   },
   'projects.milestone.complete': {
@@ -103,6 +120,7 @@ export const SYNC_REFUSALS = {
       ...JOB,
       milestone_missing: plain('not_found'),
       milestone_out_of_order: plain('conflict'),
+      milestone_already_done: plain('conflict'),
       project_subsidy_flow: plain('conflict'),
       documents_missing: plain('validation_failed'),
       qc_not_signed_off: plain('validation_failed'),
@@ -124,6 +142,7 @@ export const SYNC_REFUSALS = {
     reasons: {
       slot_missing: plain('not_found'),
       slot_not_started: own('conflict'),
+      slot_ended_with_project: own('conflict'),
       schedule_slot_transition_not_allowed: plain('conflict'),
     },
   },
@@ -269,34 +288,51 @@ export const isSyncRecordRemoved = ({ code }: SyncFailure, recordStillReadable: 
 
 /** How a push answers a command that failed. */
 export type SyncFailureAnswer =
-  | { status: 'conflict'; reason: SyncConflictReason }
+  | { status: 'conflict'; reason: SyncConflictReason; fields?: readonly string[] }
   | { status: 'rejected'; code: ErrorCode; reason?: string };
 
 /** What a command's refusals are read by: its rule, and the reasons that are its own. */
 export interface SyncAnswerRule {
   rule: SyncConflictRule;
   own: readonly string[];
+  /** The field a command replaces whole, by the reasons it is refused for another there. */
+  replaces?: ReadonlyMap<string, string>;
 }
 
 export function syncAnswerRule(name: SyncCommandName): SyncAnswerRule {
   const { rule, reasons } = SYNC_REFUSALS[name];
   const listed: [string, Refusal][] = Object.entries(reasons);
-  return { rule, own: listed.filter(([, refusal]) => refusal.own).map(([reason]) => reason) };
+  return {
+    rule,
+    own: listed.filter(([, refusal]) => refusal.own).map(([reason]) => reason),
+    replaces: new Map(
+      listed.flatMap(([reason, { replaces }]): [string, string][] =>
+        replaces === undefined ? [] : [[reason, replaces]],
+      ),
+    ),
+  };
 }
 
+/** The office's record of a command as the person holds it now, or null when they hold none. */
+export type SyncServerRecord = Readonly<Record<string, unknown>> | null;
+
 /**
- * The answer to a command that failed: a refusal of its own with its reason, whatever is left of
- * its record; then a removed record; then the rule's conflict; else a rejection with the code and
- * the reason.
+ * The answer to a command that failed: another version of a draft it replaces, to choose between; a
+ * refusal of its own with its reason, whatever is left of its record; then a removed record; then the
+ * rule's conflict; else a rejection with the code and the reason.
  */
 export function answerSyncFailure(
   failure: SyncFailure,
-  { rule, own }: SyncAnswerRule,
-  recordStillReadable: boolean,
+  { rule, own, replaces }: SyncAnswerRule,
+  server: SyncServerRecord,
 ): SyncFailureAnswer {
   const { code, reason } = failure;
+  const field = replaces?.get(reason ?? '');
+  if (field !== undefined && server?.state === 'draft') {
+    return { status: 'conflict', reason: 'field_newer_on_server', fields: [field] };
+  }
   if (!own.includes(reason ?? '')) {
-    if (isSyncRecordRemoved(failure, recordStillReadable)) {
+    if (isSyncRecordRemoved(failure, server !== null)) {
       return { status: 'conflict', reason: 'record_removed' };
     }
     if ((rule === 'state' || rule === 'fields') && isSyncStateChanged(failure)) {

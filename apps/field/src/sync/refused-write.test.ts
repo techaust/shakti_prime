@@ -142,7 +142,7 @@ describe('a phone that is full at one write', () => {
       await p.engine.syncOnce();
       const before = await question(p);
       const shown = JSON.stringify([before.input, before.server, before.status, before.reason]);
-      p.full(/^update outbox$/);
+      p.full(/^(update|delete) outbox/);
       await expect(chooseVersion(p.engine, before, side)).rejects.toThrow('full');
       const after = await question(p);
       expect(JSON.stringify([after.input, after.server, after.status, after.reason])).toBe(shown);
@@ -158,7 +158,7 @@ describe('a phone that is full at one write', () => {
   it('sends the person’s own when theirs could not be kept and they then choose their own', async () => {
     const { p, id } = await crossed(true);
     await p.engine.syncOnce();
-    p.full(/^update outbox$/);
+    p.full(/^(update|delete) outbox/);
     await expect(chooseVersion(p.engine, await question(p), 'theirs')).rejects.toThrow('full');
     await chooseVersion(p.engine, await question(p), 'mine');
     await p.engine.syncOnce();

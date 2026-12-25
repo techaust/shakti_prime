@@ -58,6 +58,26 @@ const world = vi.hoisted(() => ({
   count: 2,
 }));
 const held = () => world.held as Held[];
+/** Where a page sends its reader on. */
+const Sent = vi.hoisted(
+  () =>
+    class extends Error {
+      constructor(readonly to: string) {
+        super(to);
+      }
+    },
+);
+/** What the list of dispatches asks for. */
+const dispatches = vi.hoisted(() => {
+  const none = (data: object) =>
+    vi.fn<(input: unknown) => Promise<unknown>>(() => Promise.resolve({ ok: true, data }));
+  return {
+    listDispatchWork: none({ items: [], nextCursor: null }),
+    readDispatchTabs: none({ toDo: 2, onTheRoad: 0, delivered: 0 }),
+    listHubNames: none({ hubs: [] }),
+    findDispatches: none({ items: [], more: false }),
+  };
+});
 
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: string) =>
@@ -69,7 +89,11 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/home',
   useSearchParams: () => new URLSearchParams(),
+  redirect: (to: string) => {
+    throw new Sent(to);
+  },
 }));
+vi.mock('../../../actions/stock-work', () => dispatches);
 vi.mock('../../../screens/access', async (original) => ({
   ...(await original<object>()),
   screenAccess: () =>
@@ -158,6 +182,41 @@ const queue = (entityId: number) => ({
   callsToday: 1,
 });
 
+// Somebody whose roles go, one to suspend and one the night closed, in each company viewed.
+vi.mock('../../../actions/hr', () => ({
+  listLeftSignIns: () =>
+    Promise.resolve({
+      ok: true,
+      data: {
+        more: false,
+        people: [true, false].map((onStaffElsewhere, n) => ({
+          userId: id(60 + n),
+          name: `Somebody who left ${String(n)}`,
+          companies: held().map((e) => ({
+            entityId: e.entityId,
+            roleKey: 'field_engineer',
+            employeeId: id(e.entityId * 1000 + 61 + n),
+            leftOn: '2026-12-20',
+          })),
+          onStaffElsewhere,
+          takenOff: false,
+          canChangeAccess: true,
+        })),
+      },
+    }),
+  listNightClosed: () =>
+    Promise.resolve({
+      ok: true,
+      data: held().map((e) => ({
+        entityId: e.entityId,
+        userId: id(63),
+        name: 'Closed at night',
+        employeeId: id(e.entityId * 1000 + 63),
+        backOnStaff: false,
+        stillClosed: true,
+      })),
+    }),
+}));
 vi.mock('../../../actions/support', () => ({ testNow: () => Promise.resolve(new Date(NOW)) }));
 vi.mock('../../../actions/agents', () => ({
   // As the action does: refused without the grant in every company viewed.
@@ -291,11 +350,13 @@ const group = {
   costs: { material: '1.00' },
   totalCost: '1.00',
   budget: '1.00',
+  budgetedMaterial: '1.00',
   variance: '0.00',
   revenue: '2.00',
   margin: '1.00',
   marginShareBp: 5000,
   noRevenueJobs: 0,
+  creditedJobs: 0,
   budgetIncompleteJobs: 0,
 };
 const sum = <T extends object>(of: T) => ({
@@ -385,6 +446,7 @@ vi.mock('../../../actions/inventory-reports', () => ({
 
 // Read once the answers above are there to stand in for the actions.
 const { default: HomePage } = await import('./page');
+const { default: DispatchesPage } = await import('../inventory/dispatch/page');
 
 /** Signs in a person of these roles, one a company, who views them all. */
 function as(...roles: readonly (readonly [number, StaffRoleKey])[]) {
@@ -470,6 +532,7 @@ const SENTENCE = en.home.day.oneAtATime;
 
 beforeEach(() => {
   world.count = 2;
+  dispatches.listDispatchWork.mockClear();
 });
 
 describe('every address on Home answers a page', () => {
@@ -533,6 +596,29 @@ describe('every address on Home answers a page', () => {
   });
 });
 
+describe('who left, on Home', () => {
+  it('is named to an Executive of every company viewed, with a way to each', async () => {
+    as([ONE, 'executive']);
+    const page = await html();
+    expect(page).toContain('Somebody who left 1');
+    expect(addresses(page)).toContain(`/hr/people/${id(ONE * 1000 + 63)}`);
+  });
+
+  it('is named to nobody who manages people in one company alone, nor to a General Manager', async () => {
+    as([ONE, 'executive'], [TWO, 'tele_caller_cc']);
+    expect(await html()).not.toContain('Somebody who left');
+    as([ONE, 'general_manager']);
+    expect(await html()).not.toContain('Closed at night');
+  });
+
+  it('is told to HR on the page of cards', async () => {
+    as([ONE, 'hr_admin']);
+    const page = await html();
+    expect(page).toContain('Closed at night');
+    expect(page).not.toContain('Somebody who left');
+  });
+});
+
 describe('what Home opens', () => {
   const reach = () =>
     homeReach(
@@ -552,6 +638,40 @@ describe('what Home opens', () => {
     as([ONE, 'general_manager']);
     expect(reach().opens(ONE, 'projects')).toBe(true);
     expect(reach().oneAtATime).toBe(false);
+  });
+});
+
+describe('and n more of the goods to leave', () => {
+  const READY = `/inventory/dispatch?company=${String(ONE)}&view=ready`;
+
+  it.each(['general_manager', 'executive'] as const)(
+    'opens for a %s the list of what is marked ready in that company',
+    async (role) => {
+      as([ONE, role]);
+      expect(addresses(await html())).toContain(READY);
+
+      // The list is read as its own address of today says.
+      let address = READY;
+      for (let hops = 0; hops < 2; hops += 1) {
+        const { searchParams } = new URL(address, 'https://x.test');
+        const query = Promise.resolve(Object.fromEntries(searchParams));
+        try {
+          await DispatchesPage({ searchParams: query });
+          break;
+        } catch (e) {
+          if (!(e instanceof Sent)) throw e;
+          address = e.to;
+        }
+      }
+      expect(dispatches.listDispatchWork).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ entityId: ONE, view: 'to_do', kind: 'ready' }),
+      );
+    },
+  );
+
+  it('has no link where two companies have goods to leave', async () => {
+    as([ONE, 'executive'], [TWO, 'executive']);
+    expect(addresses(await html()).filter((href) => href.includes('view=ready'))).toEqual([]);
   });
 });
 

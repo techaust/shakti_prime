@@ -1,11 +1,12 @@
 import { newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { createHash } from 'node:crypto';
 import { sql } from 'drizzle-orm';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestVoicePrincipal,
   principalFor,
   sweepPrincipals,
@@ -22,6 +23,11 @@ import {
 
 afterAll(async () => {
   await closeDb();
+});
+
+// Companies 1 and 3 are archived here (rolled back), which the last Executive's only one may not be.
+beforeAll(async () => {
+  await createTestExecutive([2]);
 });
 
 async function failure(promise: Promise<unknown>): Promise<string> {

@@ -122,9 +122,14 @@ type Phone = ReturnType<typeof phone>;
 const sentClaims = ({ office }: Phone) =>
   [...office.records.values()].filter((r) => r.collection === 'expense_claims');
 
-/** Every refusal of a first sending the office gives (`SYNC_REFUSALS`), and two by its code alone. */
+/**
+ * Every refusal of a first sending the office gives (`SYNC_REFUSALS`), and two by its code alone; not
+ * the one that sets two versions of a claim side by side (`claim-versions.test.ts`).
+ */
 const REASONS = [
-  ...Object.keys(SYNC_REFUSALS['finance.expense.claim.create'].reasons),
+  ...Object.keys(SYNC_REFUSALS['finance.expense.claim.create'].reasons).filter(
+    (reason) => reason !== 'expense_claim_lines_differ',
+  ),
   'forbidden',
   'validation_failed',
 ];

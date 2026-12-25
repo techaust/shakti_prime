@@ -92,6 +92,14 @@ export async function currentPrincipalIn(entityId: number): Promise<Principal | 
   return principalForEntity(principal, session.access, entityId);
 }
 
+/**
+ * Which of a person's sign-ins this request came with, for a list of them to mark "This browser".
+ * It answers no question of rights: a page asks those of `screenAccess()`.
+ */
+export async function currentSignInId(): Promise<string | undefined> {
+  return (await currentSession())?.session.sessionId;
+}
+
 /** After a role, status or session change of a user, their cached principal is dropped. */
 export function forgetPrincipal(userId: string): Promise<void> {
   return invalidatePrincipal(defaultAuthDeps().keyValue, userId);

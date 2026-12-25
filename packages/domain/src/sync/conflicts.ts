@@ -118,4 +118,5 @@ export const answerFailure = (
   rule: SyncConflictRule,
   recordStillReadable: boolean,
   own: readonly string[] = [],
-): SyncFailureAnswer => answerSyncFailure(syncFailureOf(error), { rule, own }, recordStillReadable);
+): SyncFailureAnswer =>
+  answerSyncFailure(syncFailureOf(error), { rule, own }, recordStillReadable ? {} : null);

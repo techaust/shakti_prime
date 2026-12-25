@@ -1,6 +1,6 @@
 import type { PermissionKey, Scope, SessionRevokeReason, UserStatus } from '@shakti/contracts';
 
-// Team members, sessions and what a role may see: the contract values browser code reads (see `contract-values.ts`).
+// People, sessions and what a role may see: the contract values browser code reads (see `contract-values.ts`).
 
 /** Lifecycle of a staff user. */
 export const USER_STATUSES = [

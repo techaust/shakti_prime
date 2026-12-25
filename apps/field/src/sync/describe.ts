@@ -121,9 +121,11 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   qc_project_not_active: 'conflicts.refused.qc_project_not_active',
   qc_no_checklist: 'conflicts.refused.qc_no_checklist',
   slot_not_started: 'conflicts.refused.slot_not_started',
+  slot_ended_with_project: 'conflicts.refused.slot_ended_with_project',
   // F4: a check-in or a claim refused.
   own_employee_missing: 'conflicts.refused.own_employee_missing',
   attendance_visit_missing: 'conflicts.refused.attendance_visit_missing',
+  attendance_not_checked_in: 'conflicts.refused.attendance_not_checked_in',
   attendance_selfie_missing: 'conflicts.refused.attendance_selfie_missing',
   attendance_selfie_used: 'conflicts.refused.attendance_selfie_used',
   expense_receipt_missing: 'conflicts.refused.expense_receipt_missing',
@@ -132,6 +134,8 @@ const REFUSALS: Readonly<Record<string, MessageKey>> = {
   expense_receipts_missing: 'conflicts.refused.expense_receipts_missing',
   expense_claim_missing: 'conflicts.refused.expense_claim_missing',
   expense_claim_not_draft: 'conflicts.refused.expense_claim_not_draft',
+  expense_claim_lines_differ: 'conflicts.refused.expense_claim_lines_differ',
+  changed_since_read: 'conflicts.refused.changed_since_read',
 };
 
 /** What a claim's refusal says in the claim's own words: it opens again, to be put right there. */

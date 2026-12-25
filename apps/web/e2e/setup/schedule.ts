@@ -1,6 +1,6 @@
 // J5's scheduling journey fixtures (`e2e/schedule.spec.ts`), written by the seed on the host as
 // the table owner, afresh each run: per journey project, in company 1, a project with its five
-// standard steps open and no visit (it waits in the queue), and a project with a visit booked for
+// standard steps open and no visit (it waits for one), and a project with a visit booked for
 // the Field Engineer on the journey's day from 10:00 to 11:00 IST. The visits a journey made on
 // these projects and the Field Engineer's time away are removed first. Fixed ids, so a run
 // replaces the last. Every name here is a test value for these journeys alone.
@@ -12,6 +12,8 @@ const id = (n: number): string => `${P}${n.toString(16).padStart(4, '0')}`;
 const ACCOUNT = id(0x0001);
 const SITE = id(0x0002);
 const LINK = id(0x0003);
+/** Before every other journey's projects, so these stand first among those that wait for a visit. */
+const SEEDED_AT = '2026-03-02T04:30:00Z';
 const STEPS = ['survey', 'dispatch', 'install', 'commission', 'handover'];
 
 /** Makes the scheduling fixtures again. */
@@ -54,9 +56,11 @@ export async function ensureScheduleJourneys(people: {
                     ${SITE}, ${tierId('retail')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
                     now(), ${people.executive}, ${people.executive})`;
           await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
-                     segment, scheme, flow, owner_id, created_by)
+                     segment, scheme, flow, owner_id, created_by, created_at, state_changed_at,
+                     updated_at)
             values (${projectId}, ${e}, ${projectNo}, '2098-99', ${order}, ${ACCOUNT}, ${SITE},
-                    'farmer_pumps', 'none', 'standard', ${people.projectManager}, ${people.projectManager})`;
+                    'farmer_pumps', 'none', 'standard', ${people.projectManager}, ${people.projectManager},
+                    ${SEEDED_AT}, ${SEEDED_AT}, ${SEEDED_AT})`;
           for (const [position, key] of STEPS.entries()) {
             await tx`insert into project_milestones (id, entity_id, project_id, position, key)
               values (${id(n + 0x0200 + position * 0x0400)}, ${e}, ${projectId}, ${position + 1}, ${key})`;

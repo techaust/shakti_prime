@@ -115,6 +115,75 @@ export type StageSettingsListDto = z.infer<typeof StageSettingsListDto>;
 export const ArchiveStageInput = z.object({ stageId: IdSchema }).strict();
 export type ArchiveStageInput = z.infer<typeof ArchiveStageInput>;
 
+/** Rows of a pipeline's form at most: its live stages, the new ones and the ones being removed. */
+export const PIPELINE_FORM_ROWS_MAX = 60;
+
+/**
+ * One stage of a pipeline's form: kept (or new, with no id yet) as the person left it, or marked as
+ * removed, which changes nothing else of it.
+ */
+export const SavedStageInput = z.discriminatedUnion('removed', [
+  z
+    .object({
+      removed: z.literal(false),
+      id: IdSchema.nullable(),
+      name: Name,
+      /** The details a lead must have before it leaves the stage; none for Won and Lost. */
+      requiredFields: RequiredFields,
+    })
+    .strict(),
+  z.object({ removed: z.literal(true), id: IdSchema }).strict(),
+]);
+export type SavedStageInput = z.infer<typeof SavedStageInput>;
+
+/** What a pipeline's form showed when it was opened, as `PipelineSettingsViewDto` gave it. */
+const OpenedPipeline = z
+  .object({
+    name: z.string().max(200),
+    lockHours: z.number().int(),
+    firstContactSlaMinutes: z.number().int().nullable(),
+    stages: z
+      .array(
+        z
+          .object({
+            id: IdSchema,
+            name: z.string().max(200),
+            requiredFields: z.array(StageExitFieldSchema).max(20),
+          })
+          .strict(),
+      )
+      .max(PIPELINE_FORM_ROWS_MAX),
+  })
+  .strict();
+
+/**
+ * `crm.pipeline.save`: a pipeline and all its stages as the person left the form, saved at once.
+ * `stages` holds every stage of `opened` once, in the order of the form: the open stages, the new
+ * and the removed ones among them, then Won and Lost. `opened` is what the person was looking at,
+ * so a pipeline somebody else changed meanwhile is refused and never overwritten.
+ */
+export const SavePipelineInput = z
+  .object({
+    pipelineId: IdSchema,
+    opened: OpenedPipeline,
+    name: Name,
+    lockHours: LockHoursSchema,
+    firstContactSlaMinutes: FirstContactSlaSchema.nullable(),
+    stages: z
+      .array(SavedStageInput)
+      .min(1)
+      .max(PIPELINE_FORM_ROWS_MAX)
+      .refine(
+        (v) => {
+          const ids = v.flatMap((s) => (s.id === null ? [] : [s.id]));
+          return new Set(ids).size === ids.length;
+        },
+        { error: 'each stage once' },
+      ),
+  })
+  .strict();
+export type SavePipelineInput = z.infer<typeof SavePipelineInput>;
+
 // --- Call outcomes ----------------------------------------------------------------------------
 
 /** A scope of set-up rows: the group (`entityId` null) or one company, one segment or all. */
@@ -134,10 +203,22 @@ export const DispositionInput = z
   .strict();
 export type DispositionInput = z.infer<typeof DispositionInput>;
 
-/** `crm.disposition.set`: the scope's list, replaced as a set. An empty list clears the scope. */
+/** The rows of a list as its form showed them when it was opened, in their order. */
+const OpenedRows = (max: number) =>
+  z
+    .array(IdSchema)
+    .max(max)
+    .refine((v) => new Set(v).size === v.length, { error: 'each row once' });
+
+/**
+ * `crm.disposition.set`: the scope's list, replaced as a set. An empty list clears the scope.
+ * `opened` is the list the person was looking at (none where the scope had none), so one that
+ * somebody else changed meanwhile is refused and never overwritten.
+ */
 export const SetDispositionsInput = z
   .object({
     ...ScopeFields,
+    opened: OpenedRows(9),
     dispositions: z
       .array(DispositionInput)
       .max(9)
@@ -231,9 +312,12 @@ export const ScoreRuleInput = z.discriminatedUnion('factor', [
 ]);
 export type ScoreRuleInput = z.infer<typeof ScoreRuleInput>;
 
-/** `crm.score_rule.set`: the scope's rules, replaced as a set; the scope's open leads rescored. */
+/**
+ * `crm.score_rule.set`: the scope's rules, replaced as a set; the scope's open leads rescored.
+ * `opened` holds the rules the person was looking at, as in `SetDispositionsInput`.
+ */
 export const SetScoreRulesInput = z
-  .object({ ...ScopeFields, rules: z.array(ScoreRuleInput).max(50) })
+  .object({ ...ScopeFields, opened: OpenedRows(50), rules: z.array(ScoreRuleInput).max(50) })
   .strict();
 export type SetScoreRulesInput = z.infer<typeof SetScoreRulesInput>;
 
@@ -306,9 +390,21 @@ export type LeadScoreDto = z.infer<typeof LeadScoreDto>;
 
 // --- Referral partners and commission ---------------------------------------------------------
 
-/** `crm.referral_partner.set`: gives a referral-partner customer its code, or changes it. */
+/**
+ * `crm.referral_partner.set`: gives a referral-partner customer its code, or changes it. `opened`
+ * is the code the person was looking at, null where the partner had none, so a code that somebody
+ * else stopped or changed meanwhile is never put back.
+ */
 export const SetReferralPartnerInput = z
-  .object({ accountId: IdSchema, code: ReferralCodeSchema, isActive: z.boolean() })
+  .object({
+    accountId: IdSchema,
+    opened: z
+      .object({ code: z.string().max(40), isActive: z.boolean() })
+      .strict()
+      .nullable(),
+    code: ReferralCodeSchema,
+    isActive: z.boolean(),
+  })
   .strict();
 export type SetReferralPartnerInput = z.infer<typeof SetReferralPartnerInput>;
 
@@ -342,10 +438,29 @@ const Amount = z
 
 const EffectiveDate = z.iso.date();
 
+/** The last day a rule counts, itself included. A day must follow it, so the last of all is out. */
+const LastDay = EffectiveDate.refine((v) => v < '9999-12-31', { error: 'a day must follow it' });
+
+/**
+ * The rule that counts for the partner until another is set, as the page showed it to whoever sets
+ * a new one: the live rule with no end. Null when the page showed none.
+ */
+export const OpenCommissionRuleAsRead = z.object({
+  openRule: z
+    .object({
+      basis: CommissionBasisSchema,
+      amount: z.string(),
+      effectiveFrom: z.string(),
+    })
+    .nullable(),
+});
+export type OpenCommissionRuleAsRead = z.infer<typeof OpenCommissionRuleAsRead>;
+
 /**
  * `crm.commission_rule.set` (workshop CRM-5): a partner's rule, or the group default when
- * `partnerId` is null, from a date. The rule that was open-ended until then ends where the new one
- * starts; an overlap with any other period is refused.
+ * `partnerId` is null, from a date, to its last day or until another rule starts. The rule that was
+ * open-ended until then counts for the last time on the day before; an overlap with any other
+ * period is refused, so no day has two rules.
  */
 export const SetCommissionRuleInput = z
   .object({
@@ -353,16 +468,17 @@ export const SetCommissionRuleInput = z
     basis: CommissionBasisSchema,
     amount: Amount,
     effectiveFrom: EffectiveDate,
-    effectiveTo: EffectiveDate.optional(),
+    lastDay: LastDay.optional(),
+    seen: OpenCommissionRuleAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {
     error: 'a percentage is at most 100',
     path: ['amount'],
   })
-  .refine((v) => v.effectiveTo === undefined || v.effectiveTo > v.effectiveFrom, {
-    error: 'the end date must be after the start',
-    path: ['effectiveTo'],
+  .refine((v) => v.lastDay === undefined || v.lastDay >= v.effectiveFrom, {
+    error: 'the last day must not be before the start',
+    path: ['lastDay'],
   });
 export type SetCommissionRuleInput = z.infer<typeof SetCommissionRuleInput>;
 
@@ -374,7 +490,8 @@ export const CommissionRuleDto = z
     amount: z.string(),
     trigger: CommissionTriggerSchema,
     effectiveFrom: z.string(),
-    effectiveTo: z.string().nullable(),
+    /** The last day it counts, itself included; null until another rule starts. */
+    lastDay: z.string().nullable(),
   })
   .strict();
 export type CommissionRuleDto = z.infer<typeof CommissionRuleDto>;

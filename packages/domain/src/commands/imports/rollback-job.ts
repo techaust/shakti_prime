@@ -12,7 +12,7 @@ import { defineCommand } from '../../command/define-command';
 import { assertImportJobMove, notAtThisStep } from '../../imports/job-state';
 import { rollbackChunks } from '../../imports/row-key';
 import { restoreVendorUpdates } from '../../imports/vendor-restore';
-import { undoVendorRows } from '../../imports/vendor-rows';
+import { lockVendors, undoVendorRows } from '../../imports/vendor-rows';
 import { recheckSitePins } from '../../imports/commit-pin-codes';
 import { reverseOpeningStock } from '../../imports/opening-stock';
 import { undoInstalledBase } from '../../imports/installed-base';
@@ -32,7 +32,7 @@ import {
 
 /** A record of the job the caller can no longer change stops the whole rollback. */
 function blocked(): DomainError {
-  return new DomainError('forbidden', 'a record of this import is out of reach', {
+  return new DomainError('conflict', 'a record of this import is out of reach', {
     reason: 'import_rollback_blocked',
   });
 }
@@ -149,7 +149,8 @@ async function undo(
  * companies; a customer a row was
  * linked to keeps the companies the row added. The request must act for every company the rows name. The offices a PIN code file
  * added are removed and the sites with their PINs checked again; an office it corrected keeps the
- * correction. The items an items file added are taken out of sale, except one a kit still sold
+ * correction. The vendors a vendor list added are removed, or archived when something names one or
+ * somebody wrote in it since, which is counted as kept. The items an items file added are taken out of sale, except one a kit still sold
  * holds; the items it changed keep the change. Every row whose record, or whose change to one, is
  * kept because it is in use is marked (`import_rows.kept_in_use`), so the counts and the rows say
  * it stayed. A record the caller can no longer change stops the whole rollback, so nothing is half
@@ -213,6 +214,10 @@ export const rollbackImportJob = defineCommand({
     let removed = 0;
     let restored = 0;
     if (kind === 'vendors') {
+      await lockVendors(
+        ctx.tx,
+        committed.flatMap((row) => (row.createdId === null ? [] : [row.createdId])),
+      );
       const done = await restoreVendorUpdates(ctx, ctx.tx, job.id);
       restored = done.restored;
       for (const rowNo of done.keptRows) kept.add(rowNo);
@@ -238,7 +243,8 @@ export const rollbackImportJob = defineCommand({
       if (kind === 'vendors') {
         const done = await undoVendorRows(ctx.tx, job.entityId, job.id, ids);
         removed += done.removed;
-        archived += done.archived;
+        archived += done.kept.size;
+        inUse = done.kept;
       } else if (kind === 'items') {
         const items = await undoItems(ctx, ctx.tx, job.id, ids);
         archived += items.archived;

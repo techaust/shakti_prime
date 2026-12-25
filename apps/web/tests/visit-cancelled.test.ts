@@ -30,6 +30,7 @@ import {
   executeQuery,
   holdProject,
   istDay,
+  listPrivacyItems,
   logPrivacyRequest,
   memoryFileStore,
   memoryKeyValue,
@@ -53,6 +54,7 @@ import { EVENT_WORKERS, type EventHandlerContext } from '../src/workers/events/r
 import { systemWorkersPrincipal } from '../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../src/workers/messaging/send';
 import { whatsappHandler } from '../src/workers/webhooks/whatsapp';
+import { visitShown } from './support/visit-shown';
 
 // A customer hears that their visit is cancelled (docs/runs/phase7/fu-visit-cancelled.md), on real
 // Postgres: each event of a cancelled visit as the outbox wrote it, through the worker the registry
@@ -217,8 +219,13 @@ async function visitOf(
   return { id, startsAt, engineerId: engineer.id };
 }
 
-const cancelByHand = (visit: Visit) =>
-  run(manager, cancelSlot, { entityId: E, slotId: visit.id, reason: 'The engineer is unwell' });
+const cancelByHand = async (visit: Visit) =>
+  run(manager, cancelSlot, {
+    entityId: E,
+    slotId: visit.id,
+    reason: 'The engineer is unwell',
+    seen: await visitShown(visit.id),
+  });
 
 const confirmVisit = (visit: Visit) =>
   run(manager, confirmSlot, {
@@ -228,7 +235,7 @@ const confirmVisit = (visit: Visit) =>
   });
 
 /** The visit moved by the office, with its engineer. */
-const moveVisit = (visit: Visit, startsAt: Date) =>
+const moveVisit = async (visit: Visit, startsAt: Date) =>
   run(manager, moveSlot, {
     entityId: E,
     slotId: visit.id,
@@ -236,6 +243,7 @@ const moveVisit = (visit: Visit, startsAt: Date) =>
     startsAt: startsAt.toISOString(),
     endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
     overrideReason: 'The customer asked for it',
+    seen: await visitShown(visit.id),
   });
 
 const endProject = (project: Project) =>
@@ -329,6 +337,7 @@ async function noticesOf(project: Project, type: string): Promise<string[]> {
   return rows.map((r) => r.user_id).sort();
 }
 const notTold = (project: Project) => noticesOf(project, 'visit_cancel_not_told');
+const timeNotTold = (project: Project) => noticesOf(project, 'visit_time_not_told');
 const crewsTold = (project: Project) => noticesOf(project, 'visit_cancelled');
 
 /**
@@ -686,6 +695,7 @@ describe('a message that is no longer true is not sent', () => {
       startsAt: startsAt.toISOString(),
       endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
       overrideReason: 'The customer asked for it',
+      seen: await visitShown(visit.id),
     });
     await deliver(await eventsOf([visit], 'projects.visit.booked'));
     const [first, second, ...more] = await messagesOf(project);
@@ -1220,6 +1230,7 @@ describe('who is told to call', () => {
       entityId: E,
       slotId: visit.id,
       reason: 'The engineer is unwell',
+      seen: await visitShown(visit.id),
     });
     await asMigrator((m) => m`update users set status = 'offboarded' where id = ${leaver.id}`);
     await deliver(await eventsOf([visit]), 2);
@@ -1241,12 +1252,70 @@ describe('who is told to call', () => {
       details: 'Asked by letter',
     });
     await run(exec, startPrivacyRequest, { entityId: E, requestId: asked.id });
-    await run(exec, erasePrivacyRequest, { entityId: E, requestId: asked.id, confirm: true });
+    // The customer is theirs alone, so the erasure asks about nothing.
+    const { version } = await executeQuery(exec, { entityIds: [E], requestId: newId() }, (ctx) =>
+      listPrivacyItems(ctx, { entityId: E, requestId: asked.id }),
+    );
+    await run(exec, erasePrivacyRequest, {
+      entityId: E,
+      requestId: asked.id,
+      confirm: true,
+      seen: { version, choices: [] },
+    });
     const [message] = await cancellations(project);
     expect(await sender().send(message?.id)).not.toMatchObject({ status: 'sent' });
     await cancelByHand(visit);
     await deliver(await eventsOf([visit]));
     expect(await cancellations(project)).toHaveLength(1);
     expect(await notTold(project)).toEqual([]);
+  });
+});
+
+// The visits' fix round (docs/runs/phase7/vs-visits.md, M4): a booking or a move that WhatsApp
+// cannot tell asks somebody to call, as a cancellation does.
+describe('a visit booked or moved that the customer is not told of', () => {
+  it('asks whoever booked it to call, once for each time it is given', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    expect(await timeNotTold(project)).toEqual([]);
+    await deliver(await bookings(visit), 3);
+    expect(await messagesOf(project)).toEqual([]);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    // The first booking again tells nothing of the time the visit left; the move's own event does.
+    await deliver(await bookings(visit), 2);
+    expect(await timeNotTold(project)).toEqual([manager.id, manager.id]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it.each([
+    { of: 'who has not agreed to messages', options: { consent: false }, template: true },
+    { of: 'where no template is chosen', options: {}, template: false },
+  ])('nor one $of; one who is told raises nothing', async ({ options, template: mapped }) => {
+    if (!mapped)
+      await asMigrator(
+        (m) => m`delete from whatsapp_milestones
+      where milestone = 'visit_booked' and entity_id = ${E}`,
+      );
+    const project = await projectOf(await customer(options));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    await deliver(await bookings(visit));
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    if (!mapped) await mapTo('visit_booked', approved.booked);
+    const told = await projectOf(await customer());
+    await toldVisit(told, 4 * DAY_MS);
+    expect(await timeNotTold(told)).toEqual([]);
+  });
+
+  it('asks nobody about a visit cancelled before its booking was handled: the cancellation does', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    const booked = await bookings(visit);
+    await cancelByHand(visit);
+    await deliver(booked);
+    expect(await timeNotTold(project)).toEqual([]);
   });
 });

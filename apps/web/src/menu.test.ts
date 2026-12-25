@@ -83,7 +83,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
   projects: [
     ['projects', 'E G LC PM FE AC'],
     ['visitSchedule', 'E G PM'],
-    ['papersAndApprovals', 'E G PM FE AC'],
+    ['papersAndApprovals', 'E G PM FE'],
   ],
   money: [
     ['paymentsDue', 'E G TL LC AC'],
@@ -110,7 +110,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
 const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines: number }> = {
   executive: { entries: 32, pins: ['orders', 'paymentsDue', 'leads'], lines: 14 },
   general_manager: { entries: 27, pins: ['leads', 'orders', 'visitSchedule'], lines: 14 },
-  accounts: { entries: 22, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
+  accounts: { entries: 21, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
   project_manager: {
     entries: 19,
     pins: ['visitSchedule', 'projects', 'papersAndApprovals'],
@@ -134,7 +134,9 @@ const SETTINGS_SHOWN: [SettingsLineKey, string][] = [
   ['paymentTerms', 'E'],
   ['lenders', 'E'],
   ['pipelinesAndStages', 'E'],
+  ['callResults', 'E'],
   ['leadSources', 'E'],
+  ['referralPartners', 'E'],
   ['projectSteps', 'E'],
   ['checklists', 'E'],
   ['papersToCollect', 'E'],
@@ -163,8 +165,8 @@ describe('where every screen belongs (menu.ts)', () => {
     ...SETTINGS_GROUPS.flatMap((group) => group.lines.flatMap((line) => line.screens)),
   ];
 
-  it('gives each screen one place, but for the three pages that serve two', () => {
-    const twice = ['hr-incentives', 'hr-leave', 'procurement'];
+  it('gives each screen one place, but for the one page that serves two', () => {
+    const twice = ['procurement'];
     expect([...places].sort()).toEqual([...NAV_ITEMS.map((i) => i.id), ...twice].sort());
   });
 
@@ -180,7 +182,7 @@ describe('where every screen belongs (menu.ts)', () => {
 
   it("opens an entry's own address, and those under it, on the grants of its screen", () => {
     const addressed = ENTRIES.filter((entry: MenuEntry) => entry.href !== undefined);
-    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders']);
+    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders', 'vendors']);
     for (const entry of addressed) {
       expect(entry.screens).toHaveLength(1);
       for (const href of [entry.href ?? '', ...(entry.under ?? [])]) {
@@ -319,9 +321,9 @@ describe('the menu follows the grants, not the role', () => {
   });
 
   it('keeps Leave to decide from someone who cannot open its page', () => {
-    const menu = staffMenu(without('hr_admin', 'hr.leave.request'), 'hr_admin');
+    const menu = staffMenu(without('hr_admin', 'hr.leave.approve'), 'hr_admin');
     expect(everyEntry(menu).map((entry) => entry.key)).not.toContain('leaveToDecide');
-    expect(menu.myWork?.href).toBe('/hr/attendance');
+    expect(menu.myWork?.href).toBe('/my-work');
   });
 
   it('gives someone with no grants Home alone', () => {
@@ -347,10 +349,10 @@ describe('the settings of each role', () => {
     expect(found).toEqual(SETTINGS_SHOWN.map(([key, letters]) => [key, roles(letters).sort()]));
   });
 
-  it('opens 24 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
+  it('opens 26 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
     const count = (role: StaffRoleKey) =>
       staffSettings(grantsForRole(role)).flatMap((g) => g.lines.flatMap((l) => l.screens)).length;
-    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([24, 5, 4]);
+    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([26, 5, 4]);
     expect(count('accounts')).toBe(2);
     expect(staffSettings(grantsForRole('tele_caller_cc'))).toEqual([]);
   });
@@ -395,6 +397,7 @@ describe('the line of the open page (markedEntry)', () => {
     ['/orders/1/0199', 'orders'],
     ['/inventory/reports/stock-age', 'stock'],
     ['/inventory/dispatch/0199/pick', 'dispatch'],
+    ['/procurement', 'purchaseOrders'],
     ['/procurement/orders/new', 'purchaseOrders'],
     ['/procurement/receipts', 'purchaseOrders'],
     ['/procurement/compare', 'vendors'],
@@ -402,11 +405,14 @@ describe('the line of the open page (markedEntry)', () => {
     ['/settings', 'settings'],
     ['/admin/agents/runs/0199', 'settings'],
     ['/admin/integrations/tally', 'settings'],
-    ['/hr/attendance', 'myWork'],
+    ['/my-work', 'myWork'],
+    ['/my-work/attendance', 'myWork'],
+    ['/my-work/leave/new', 'myWork'],
+    ['/my-work/claims/0199', 'myWork'],
+    ['/my-work/incentives', 'myWork'],
     ['/hr/attendance/team', 'attendance'],
     ['/hr/leave', 'leaveToDecide'],
     ['/hr/incentives', 'incentives'],
-    ['/expenses', 'myWork'],
     // The top bar's pages, a person's own settings, and an address that only begins alike.
     ['/inbox', undefined],
     ['/voice', undefined],
@@ -419,8 +425,11 @@ describe('the line of the open page (markedEntry)', () => {
 
   it('is My work for a person whose leave and incentives are only their own', () => {
     const caller = menuOf('tele_caller_cc');
-    expect(markedEntry('/hr/leave', caller)).toBe('myWork');
-    expect(markedEntry('/hr/incentives', caller)).toBe('myWork');
+    expect(markedEntry('/my-work/leave', caller)).toBe('myWork');
+    expect(markedEntry('/my-work/incentives', caller)).toBe('myWork');
+    // The company's leave and incentives are no line of theirs.
+    expect(everyEntry(caller).map((entry) => entry.key)).not.toContain('leaveToDecide');
+    expect(everyEntry(caller).map((entry) => entry.key)).not.toContain('incentives');
     expect(navAnyOf('hr-incentives')).toHaveLength(2);
   });
 });

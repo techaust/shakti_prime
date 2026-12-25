@@ -1,25 +1,40 @@
-import { DomainError, newId, SetTaxRateInput, TaxRateRowSchema } from '@shakti/contracts';
+import {
+  DomainError,
+  newId,
+  SetTaxRateInput,
+  TaxRateAsRead,
+  TaxRateDto,
+  TaxRateRowSchema,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull, lt } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
+import { istCalendarDate } from '../../numbering/financial-year';
+import { endAfterLastDay, lastDayBefore } from '../../tax/last-day';
+import { planPeriod } from '../../tax/periods';
+import { effectiveOn } from '../../tax/resolve-rate';
 import { assertTaxGroupScope } from './group-scope';
+import { lockTaxPeriods, withLastDay } from './tax-rows';
 
 /**
- * `tax.rate.set` (design §6, SAL-02): the one way a GST rate is recorded. The rate of an HSN code
- * or an item that was open-ended ends where the new one starts; when the new one has an end date,
- * the old rate carries on from that date, open-ended, so no day is left without a rate (DOM-7).
- * Any other overlap is refused by
- * the table's exclusion constraints, which answer `tax_rate_overlap`. Rates are shared by every
- * company, so the audit rows belong to no one company, and only a request acting for every company
- * may record one (`tax_group_scope`). Quotes keep the rate they were made with.
+ * `tax.rate.set` (design §6, SAL-02): the one way a GST rate is recorded, from its first day to its
+ * last or until changed. The rate of the HSN code or item that applies on the first day ends the
+ * day before; when the new one has a last day, the old rate goes on after it (DOM-7). A rate that is
+ * still to come stays, and the new one ends where it starts, so no day is left without a rate and
+ * none has two (`planPeriod()`). Any other overlap is refused with `tax_rate_overlap`, which the
+ * table's exclusion constraints answer too. Rates are shared by every company, so the audit rows
+ * belong to no one company, and only a request acting for every company may record one
+ * (`tax_group_scope`). Quotes keep the rate they were made with. The form sends the
+ * rate it showed as the one to end (`seen`).
  */
 export const setTaxRate = defineCommand({
   name: 'tax.rate.set',
   permission: 'tax.rates.write',
   minScope: 'entity',
   input: SetTaxRateInput,
-  output: TaxRateRowSchema,
-  auditFields: ['hsn', 'ratePct', 'effectiveFrom', 'effectiveTo', 'sourceRef'],
+  output: TaxRateDto,
+  auditFields: ['hsn', 'ratePct', 'effectiveFrom', 'lastDay', 'sourceRef'],
   constraintReasons: {
     tax_rates_hsn_period_excl: 'tax_rate_overlap',
     tax_rates_item_period_excl: 'tax_rate_overlap',
@@ -40,27 +55,44 @@ export const setTaxRate = defineCommand({
     }
 
     const tr = schema.taxRates;
-    const target =
-      input.hsn !== undefined ? eq(tr.hsn, input.hsn) : eq(tr.itemId, input.itemId ?? '');
+    const target = { hsn: input.hsn ?? null, itemId: input.itemId ?? null };
     const actor = ctx.principal.id;
-    const [open] = await ctx.tx
-      .select({ id: tr.id, ratePct: tr.ratePct, sourceRef: tr.sourceRef })
+    await lockTaxPeriods(ctx, target.hsn ?? target.itemId ?? '');
+    const periods = await ctx.tx
+      .select()
       .from(tr)
-      .where(and(target, isNull(tr.effectiveTo), lt(tr.effectiveFrom, input.effectiveFrom)))
-      .limit(1)
-      // a concurrent change of the same code waits here and then finds nothing open
-      .for('update');
-    if (open) {
+      .where(target.hsn === null ? eq(tr.itemId, target.itemId ?? '') : eq(tr.hsn, target.hsn));
+    const current = periods.find((p) => effectiveOn(p, input.effectiveFrom));
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { ratePct: current?.ratePct ?? null, effectiveFrom: current?.effectiveFrom ?? null },
+        dto: TaxRateAsRead,
+        by: lastChangeOf(current === undefined ? [] : [current]),
+      });
+    }
+    const plan = planPeriod(
+      periods,
+      { from: input.effectiveFrom, to: endAfterLastDay(input.lastDay) },
+      istCalendarDate(ctx.now),
+    );
+    if (plan === null) {
+      throw new DomainError('validation_failed', 'the period overlaps another rate', {
+        reason: 'tax_rate_overlap',
+      });
+    }
+    const { cut } = plan;
+    if (cut !== null) {
       await ctx.tx
         .update(tr)
         .set({ effectiveTo: input.effectiveFrom, updatedBy: actor })
-        .where(eq(tr.id, open.id));
+        .where(eq(tr.id, cut.id));
       ctx.audit({
         aggregateType: 'tax_rate',
-        aggregateId: open.id,
+        aggregateId: cut.id,
         entityId: null,
-        before: { effectiveTo: null },
-        after: { effectiveTo: input.effectiveFrom },
+        before: { lastDay: lastDayBefore(cut.effectiveTo) },
+        after: { lastDay: lastDayBefore(input.effectiveFrom) },
       });
     }
 
@@ -68,30 +100,30 @@ export const setTaxRate = defineCommand({
       .insert(tr)
       .values({
         id: newId(),
-        hsn: input.hsn ?? null,
-        itemId: input.itemId ?? null,
+        ...target,
         ratePct: input.ratePct,
         effectiveFrom: input.effectiveFrom,
-        effectiveTo: input.effectiveTo ?? null,
+        effectiveTo: plan.effectiveTo,
+        plannedTo: plan.plannedTo,
         sourceRef: input.sourceRef ?? null,
         createdBy: actor,
       })
       .returning();
     if (!row) throw new DomainError('internal', 'tax rate insert returned no row');
 
-    // The rate the new one cut carries on after it ends.
+    // The rate the new one cut goes on after it ends.
     let continuedRateId: string | null = null;
-    if (open && row.effectiveTo !== null) {
+    if (cut !== null && plan.goesOnTo !== undefined && plan.effectiveTo !== null) {
       const [continued] = await ctx.tx
         .insert(tr)
         .values({
           id: newId(),
-          hsn: input.hsn ?? null,
-          itemId: input.itemId ?? null,
-          ratePct: open.ratePct,
-          effectiveFrom: row.effectiveTo,
-          effectiveTo: null,
-          sourceRef: open.sourceRef,
+          ...target,
+          ratePct: cut.ratePct,
+          effectiveFrom: plan.effectiveTo,
+          effectiveTo: plan.goesOnTo,
+          plannedTo: cut.plannedTo,
+          sourceRef: cut.sourceRef,
           createdBy: actor,
         })
         .returning();
@@ -107,27 +139,29 @@ export const setTaxRate = defineCommand({
           itemId: continued.itemId,
           ratePct: continued.ratePct,
           effectiveFrom: continued.effectiveFrom,
-          effectiveTo: null,
+          lastDay: lastDayBefore(continued.effectiveTo),
           sourceRef: continued.sourceRef,
-          continuesRateId: open.id,
+          continuesRateId: cut.id,
         },
       });
     }
 
-    const dto = TaxRateRowSchema.parse({
-      id: row.id,
-      hsn: row.hsn,
-      itemId: row.itemId,
-      ratePct: row.ratePct,
-      effectiveFrom: row.effectiveFrom,
-      effectiveTo: row.effectiveTo,
-    });
+    const dto = withLastDay(
+      TaxRateRowSchema.parse({
+        id: row.id,
+        hsn: row.hsn,
+        itemId: row.itemId,
+        ratePct: row.ratePct,
+        effectiveFrom: row.effectiveFrom,
+        effectiveTo: row.effectiveTo,
+      }),
+    );
     ctx.audit({
       aggregateType: 'tax_rate',
       aggregateId: row.id,
       entityId: null,
       before: null,
-      after: { ...dto, sourceRef: row.sourceRef, closedRateId: open?.id ?? null, continuedRateId },
+      after: { ...dto, sourceRef: row.sourceRef, closedRateId: cut?.id ?? null, continuedRateId },
     });
     return dto;
   },

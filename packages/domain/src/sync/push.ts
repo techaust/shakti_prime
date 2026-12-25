@@ -152,7 +152,7 @@ export async function syncPush(
     } catch (error) {
       failure = error;
     }
-    const newerOnServer =
+    let newerOnServer: readonly string[] =
       failure === undefined && spec.merge !== undefined ? spec.merge.newerOnServer(output) : [];
 
     if (failure === undefined && newerOnServer.length === 0) {
@@ -171,11 +171,10 @@ export async function syncPush(
       server = await serverRecord(collection, command.id, entityIds);
     } else {
       server = await serverRecord(collection, command.id, entityIds);
-      answer = answerSyncFailure(
-        syncFailureOf(failure),
-        syncAnswerRule(command.name),
-        server !== null,
-      );
+      answer = answerSyncFailure(syncFailureOf(failure), syncAnswerRule(command.name), server);
+      if (answer.status === 'conflict' && answer.fields !== undefined) {
+        newerOnServer = answer.fields;
+      }
       if (answer.status === 'rejected' && answer.code === 'internal' && !isDomainError(failure)) {
         options.execute.logger?.log('error', 'sync.push_command_failed', {
           requestId,

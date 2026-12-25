@@ -35,6 +35,8 @@ export interface PurchaseOrderRecord {
    * holds `procurement.rate.read`.
    */
   grandTotalPaise: bigint | null;
+  /** Whether its vendor is one orders go to, not one archived since. */
+  vendorActive: boolean;
   /** Who last wrote the draft (the platform for a reorder draft no person has edited). */
   draftedBy: string;
 }
@@ -51,6 +53,14 @@ const hasLines: G = {
   description: 'the order has at least one line',
   check: (record) =>
     record.lineCount > 0 ? undefined : { code: 'validation_failed', reason: 'po_lines_missing' },
+};
+
+const vendorActive: G = {
+  description: 'the vendor is not archived',
+  check: (record) =>
+    record.vendorActive
+      ? undefined
+      : { code: 'conflict', reason: 'purchase_order_vendor_inactive' },
 };
 
 const linesComplete: G = {
@@ -153,7 +163,7 @@ export const purchaseOrderMachine = defineMachine<
       permission: 'procurement.po.approve',
       scope: 'entity',
       emits: 'procurement.po.approved',
-      guard: allOf(linesComplete, notOwnDraft, withinLimit),
+      guard: allOf(vendorActive, linesComplete, notOwnDraft, withinLimit),
     },
     {
       from: ['approved'],

@@ -20,7 +20,7 @@ export function DateTime({ value }: { value: Date | string }) {
  * The values of a message that holds a moment inside its sentence (`"Held since
  * <time>{when}</time>"`), so the words around the date stay one message in the catalogue
  * (docs/08-design-system.md §9): `t.rich('heldSince', momentValues(order.heldAt))`. The moment is
- * marked up as `DateTime` marks it.
+ * marked up as `DateTime` marks it, and never broken over two lines.
  */
 export function momentValues(value: Date | string): {
   when: string;

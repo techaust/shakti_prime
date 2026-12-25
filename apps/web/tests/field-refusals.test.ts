@@ -1,6 +1,7 @@
 import {
   answerSyncFailure,
   newId,
+  PROJECT_ENDED_VISIT_REASONS,
   SYNC_REFUSALS,
   syncAnswerRule,
   syncRefusal,
@@ -247,10 +248,29 @@ async function sentClaim(): Promise<string> {
   return take(SUBMIT, id, { id, entityId: E });
 }
 
+/** The same claim with another spend, as another phone or the website left it. */
+const OTHER = { lines: [spend({ description: 'Something else' })] };
+
 const CASES: { [N in SyncCommandName]?: Cases<N> } = {
-  [CREATE]: claimCases(CREATE),
+  [CREATE]: {
+    ...claimCases(CREATE),
+    expense_claim_lines_differ: {
+      refused: async () => {
+        const id = await newClaim();
+        return send(CREATE, id, claim(id));
+      },
+      readable: true,
+    },
+  },
   [UPDATE]: {
     ...claimCases(UPDATE),
+    changed_since_read: {
+      refused: async () => {
+        const id = await newClaim();
+        return send(UPDATE, id, { ...claim(id), seen: OTHER });
+      },
+      readable: true,
+    },
     expense_claim_missing: { refused: () => newId1((id) => send(UPDATE, id, claim(id))) },
     expense_claim_not_draft: {
       refused: async () => {
@@ -266,6 +286,13 @@ const CASES: { [N in SyncCommandName]?: Cases<N> } = {
     },
     expense_claim_missing: {
       refused: () => newId1((id) => send(SUBMIT, id, { id, entityId: E })),
+    },
+    changed_since_read: {
+      refused: async () => {
+        const id = await newClaim();
+        return send(SUBMIT, id, { id, entityId: E, seen: OTHER });
+      },
+      readable: true,
     },
     expense_receipts_missing: {
       refused: async () => {
@@ -312,6 +339,16 @@ const CASES: { [N in SyncCommandName]?: Cases<N> } = {
         await take('hr.attendance.check_in', first, await checkIn(first, { selfieFileId }));
         return send('hr.attendance.check_in', second, await checkIn(second, { selfieFileId }));
       },
+    },
+    attendance_not_checked_in: {
+      refused: () =>
+        newId1(async (id) =>
+          send(
+            'hr.attendance.check_in',
+            id,
+            await checkIn(id, { type: 'site_out', projectId: theirs.id }),
+          ),
+        ),
     },
     attendance_visit_missing: {
       refused: () =>
@@ -370,6 +407,19 @@ const CASES: { [N in SyncCommandName]?: Cases<N> } = {
     slot_missing: {
       refused: async () => {
         const slot = await fx.visit(theirs, 'survey', colleague.phone.userId, 'confirmed', -1);
+        return send('projects.slot.done', slot, done(slot));
+      },
+    },
+    slot_ended_with_project: {
+      refused: async () => {
+        const slot = await fx.visit(mine, 'survey', me.phone.userId, 'confirmed', 6);
+        await asMigrator((m) =>
+          m.begin(async (tx) => {
+            await tx`set local session_replication_role = replica`;
+            await tx`update schedule_slots set state = 'cancelled',
+                       cancel_reason = ${PROJECT_ENDED_VISIT_REASONS.cancelled} where id = ${slot}`;
+          }),
+        );
         return send('projects.slot.done', slot, done(slot));
       },
     },
@@ -450,11 +500,16 @@ describe.each(Object.entries(CASES) as [SyncCommandName, Record<string, Case>][]
       const answer = answerSyncFailure(
         { code: refusal.code, reason },
         syncAnswerRule(name),
-        readable === true,
+        // Of a claim, a draft: what it answers of one already sent has a case below.
+        readable === true ? { state: 'draft' } : null,
       );
       expect(answered).toMatchObject(
         answer.status === 'conflict'
-          ? { status: 'conflict', reason: answer.reason }
+          ? {
+              status: 'conflict',
+              reason: answer.reason,
+              ...(answer.fields && { fields: answer.fields }),
+            }
           : { status: 'rejected', error: { code: answer.code, reason: answer.reason } },
       );
       // One of its own is told with its reason, whether or not the office has its record.
@@ -463,3 +518,18 @@ describe.each(Object.entries(CASES) as [SyncCommandName, Record<string, Case>][]
     });
   },
 );
+
+it('sets no other version beside a claim that is already sent for approval', async () => {
+  const id = await sentClaim();
+  for (const [name, input] of [
+    [CREATE, claim(id)],
+    [UPDATE, { ...claim(id), seen: OTHER }],
+    [SUBMIT, { id, entityId: E, seen: OTHER }],
+  ] as const) {
+    expect(await send(name, id, input)).toMatchObject({
+      status: 'conflict',
+      reason: 'state_changed',
+      server: { state: 'submitted' },
+    });
+  }
+});

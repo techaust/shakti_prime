@@ -15,6 +15,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -47,6 +48,7 @@ import {
 import { stockMove } from '../../src/stock/move';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../schedule-shown';
 
 afterAll(closeDb);
 
@@ -83,13 +85,15 @@ function run<T = DispatchChangedDto>(
   input: unknown,
   idempotencyKey?: string,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(
-      command,
-      { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
-      input,
-    ),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /** A definer called directly, as a person's own transaction would, its refusal as a domain error. */
@@ -757,7 +761,7 @@ describe('the site survey', () => {
       (m) => m<{ after: Record<string, unknown> }[]>`select after_json as after from audit_logs
         where aggregate_id = ${surveyId} and command = 'projects.survey.save' order by created_at`,
     );
-    expect(JSON.stringify(rows)).not.toMatch(/submersible|40|35/);
+    expect(withoutIds(rows)).not.toMatch(/submersible|40|35/);
   });
 
   it('takes an answer the person emptied, and merges it by its time as any other', async () => {

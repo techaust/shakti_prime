@@ -17,7 +17,9 @@ export function createDatabase(adapter: DatabaseAdapter): Database {
   const database = new Database({ adapter, modelClasses: MODEL_CLASSES });
   const batch = database.batch.bind(database);
   database.batch = async (...records: Parameters<typeof batch>) => {
-    const changed = records.flat().filter((row) => isModel(row) && row._preparedState === 'update');
+    const changed = records
+      .flat()
+      .filter((row) => isModel(row) && CHANGES_A_ROW.has(row._preparedState ?? ''));
     try {
       await batch(...records);
     } catch (error) {
@@ -31,6 +33,9 @@ export function createDatabase(adapter: DatabaseAdapter): Database {
   };
   return database;
 }
+
+/** A row taken away is marked as gone in memory too, and nothing may change it from then on. */
+const CHANGES_A_ROW: ReadonlySet<string> = new Set(['update', 'destroyPermanently']);
 
 const isModel = (row: unknown): row is Model => typeof row === 'object' && row !== null;
 
