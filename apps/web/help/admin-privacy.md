@@ -18,4 +18,7 @@ What people ask about their own records, leaks or losses of personal details, an
 - For a correction, make each change on the person's own record, then mark the case answered with what you changed.
 - A copy can be downloaded for a limited time. Phone and identity numbers show only their last four digits.
 - Erasing cannot be undone. Records the law requires us to keep stay, such as orders that were dispatched or invoiced, payments and the record of consent.
+- When other people are on the same customer, the case shows the records we can't tell apart. Choose Erase or Keep for each. The answer to the person says what was kept.
+- When the person has an open order, what the order needs stays until it is closed. You are told when that happens, the list then says **Can be finished now**, and the due date counts from that day. Open the case again and erase what is left. Anything written about them since goes too, or is asked about. Until then, the customer's page asks everyone to write nothing new about them.
+- Before you erase, check the customer and the phone's last digits on the case, and write down where to send the answer.
 - A closed incident cannot change.

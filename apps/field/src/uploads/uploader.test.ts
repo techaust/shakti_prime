@@ -1,6 +1,6 @@
 import logger from '@nozbe/watermelondb/utils/common/logger';
 import type { ApiResult } from '../auth/api';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { keepFieldPhoto } from '../jobs/job-actions';
 import type { PhotoFiles } from '../jobs/photo-files';
 import { createSyncEngine, type PhotoTransport, type SyncEngine } from '../sync/engine';

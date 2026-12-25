@@ -106,9 +106,29 @@ export const CreditSubsidyInput = z
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 
 /**
+ * What the portal and bill details said when their form was opened: the save is refused when any of
+ * them is another by now (`subsidy_details_changed`).
+ */
+export const SubsidyDetailsShown = z
+  .object({
+    portalApplicationNo: ReferenceSchema(40).nullable(),
+    consumerNo: ReferenceSchema(30).nullable(),
+    discom: z.string().nullable(),
+    sanctionedLoadKw: z.string().nullable(),
+    loadEnhancementRequired: z.boolean(),
+    registeredOn: z.iso.date().nullable(),
+    feasibilityApprovedOn: z.iso.date().nullable(),
+    netMeterInstalledOn: z.iso.date().nullable(),
+    inspectedOn: z.iso.date().nullable(),
+  })
+  .strict();
+export type SubsidyDetailsShown = z.infer<typeof SubsidyDetailsShown>;
+
+/**
  * `projects.subsidy.application.update`: what the portal, the bill and the DISCOM say, as typed
  * by hand; every field is written as given (null clears it). The load increase is decided at the
- * survey; the sanctioned load cannot change once feasibility is approved.
+ * survey; the sanctioned load cannot change once feasibility is approved. `shown` is what the form
+ * was opened on, so what another person saved meanwhile is never put back.
  */
 export const UpdateSubsidyApplicationInput = z
   .object({
@@ -123,13 +143,40 @@ export const UpdateSubsidyApplicationInput = z
     feasibilityApprovedOn: z.iso.date().nullable(),
     netMeterInstalledOn: z.iso.date().nullable(),
     inspectedOn: z.iso.date().nullable(),
+    shown: SubsidyDetailsShown,
   })
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
 
-/** A gate of a company: submit, resubmit or approve it. */
-export const SubsidyGateInput = z.object({ entityId: EntityIdSchema, gateId: IdSchema }).strict();
+/**
+ * `projects.subsidy.gate.submit`, `.resubmit`: a gate of a company goes to the portal or the
+ * DISCOM, with the day its papers were handed in when it is given (not after today in India).
+ */
+export const SubsidyGateInput = z
+  .object({ entityId: EntityIdSchema, gateId: IdSchema, handedInOn: z.iso.date().optional() })
+  .strict();
 export type SubsidyGateInput = z.input<typeof SubsidyGateInput>;
+
+/** Which sending of a gate's papers the page showed: they can be returned, changed and sent again. */
+export const SubsidyGateAsRead = z.object({ submittedAt: z.iso.datetime().nullable() });
+export type SubsidyGateAsRead = z.infer<typeof SubsidyGateAsRead>;
+
+/**
+ * `projects.subsidy.gate.approve`: the portal's or the DISCOM's approval, with the day it was given
+ * and, for feasibility, the load it allows, both kept on the application in the same change. The
+ * load must be the one the gate was sent with: it is frozen while the answer is awaited. `seen` is
+ * the sending whose papers were read.
+ */
+export const ApproveSubsidyGateInput = z
+  .object({
+    entityId: EntityIdSchema,
+    gateId: IdSchema,
+    answeredOn: z.iso.date().optional(),
+    sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
+    seen: SubsidyGateAsRead.strict().optional(),
+  })
+  .strict();
+export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
 
 /** `projects.subsidy_gate.reject`: the portal or the DISCOM returned the gate, with its reason. */
 export const RejectSubsidyGateInput = z
@@ -163,6 +210,8 @@ export const SubsidyGateDto = z
     stateChangedAt: z.iso.datetime(),
     submittedAt: z.iso.datetime().nullable(),
     submittedBy: IdSchema.nullable(),
+    /** The day the last submission's papers were handed in, when it was given. */
+    handedInOn: z.iso.date().nullable(),
     decidedAt: z.iso.datetime().nullable(),
     decidedBy: IdSchema.nullable(),
     rejectionReason: z.string().nullable(),

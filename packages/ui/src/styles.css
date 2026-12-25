@@ -42,6 +42,10 @@
   /* One with the line to itself stands apart from what is over it. */
   &.w-full {
     @apply mt-1 mr-0;
+    /* A bar measures itself by the room it is given, and has none of its own. */
+    & > dd:has(.\@container) {
+      @apply grow basis-32;
+    }
   }
   &:has(dd:empty, dd > span:only-child:empty:not([class])) {
     @apply hidden;

@@ -14,10 +14,7 @@ const STILL_IN_ONE_LUMP = [
   'admin/roles/[roleKey]/page.tsx',
   'calling/page.tsx',
   'converting/page.tsx',
-  'finance/job-costs/[orderId]/page.tsx',
   'hr/incentives/page.tsx',
-  'imports/[entityId]/[jobId]/page.tsx',
-  'imports/page.tsx',
   'inventory/dispatch/[id]/page.tsx',
   'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',
@@ -29,9 +26,6 @@ const STILL_IN_ONE_LUMP = [
   'leads/page.tsx',
   'orders/[entityId]/[orderId]/page.tsx',
   'orders/new/page.tsx',
-  'procurement/orders/[id]/page.tsx',
-  'procurement/orders/page.tsx',
-  'projects/[entityId]/[projectId]/page.tsx',
   'quotes/[entityId]/[quoteId]/page.tsx',
   'quotes/new/page.tsx',
   'reports/[report]/page.tsx',
@@ -49,7 +43,6 @@ const pages = (dir: string): string[] =>
 /** And the screens that draw their own `Page` from `components/`. */
 const SCREENS_IN_ONE_LUMP = [
   'customers/account-screen.tsx',
-  'finance/expense-claim-screen.tsx',
   'inventory/serial-screen.tsx',
   'inventory/warranty-claim-screen.tsx',
   'orders/order-screen.tsx',

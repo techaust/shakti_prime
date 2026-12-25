@@ -1,50 +1,65 @@
 'use client';
 
-import type { PrivacyRequestDto } from '@shakti/contracts';
+import type { PrivacyItemsDto, PrivacyRequestDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast, type ReturnFocusTo } from '@shakti/ui';
-import { Facts } from '@shakti/ui/facts';
 import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { openFile } from '../../actions/files';
 import { exportPrivacyRequest, startPrivacyRequest } from '../../actions/privacy';
-import { PRIVACY_ERASED_RECORDS, PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
+import { PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
 import {
   daysUntilDue,
   isClosed,
   PRIVACY_STATE_TONE,
+  PRIVACY_WAITS_TONE,
   privacyCaseWait,
   privacyListHref,
-  privacySubjectHref,
 } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { useReadAgain } from '../integrations/use-read-again';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
+import { ErasureSection, type EraseQuestion } from './erasure-section';
 import { usePrivacyDialogs } from './use-privacy-dialogs';
 import { usePrivacyText } from './use-privacy-text';
 
-type Open = { kind: 'answer' | 'refuse' | 'erase'; returnFocusTo: ReturnFocusTo } | undefined;
+type Open =
+  | { kind: 'answer' | 'refuse'; returnFocusTo: ReturnFocusTo }
+  | { kind: 'erase'; question: EraseQuestion; returnFocusTo: ReturnFocusTo }
+  | undefined;
 
 /**
  * A privacy case's page (DP1): what the person asked and when, the day it is due, where it
- * stands, what it waits for and who handles it; an access case's copy of the person's records (asked for, being
- * prepared, ready to download until it expires); an erasure case's erasure, with its confirmation
- * and what a law kept with why; and, for the Executive, the case's next steps.
+ * stands, what it waits for and who handles it; an access case's copy of the person's records
+ * (asked for, being prepared, ready to download until it expires); an erasure case's erasure
+ * (`ErasureSection`); and, for the Executive, the case's next steps.
  */
 export function PrivacyCaseScreen({
   request,
-  company,
+  facts,
+  before,
+  waits,
+  told,
+  companies,
   canWrite,
   today,
 }: {
   request: PrivacyRequestDto;
-  company: string;
+  /** What the case says of itself (`CaseFacts`), drawn on the server. */
+  facts: ReactNode;
+  /** What an erasure in hand shows first; undefined for any other case, or when it could not be read. */
+  before: PrivacyItemsDto | undefined;
+  /** What waits for an order and what was written since, drawn on the server. */
+  waits: ReactNode;
+  /** What the case tells of its erasure, drawn on the server. */
+  told: ReactNode;
+  /** The viewer's companies by name. */
+  companies: Readonly<Record<number, string>>;
   /** Today in India, as the server read it. */
   today: string;
   canWrite: boolean;
@@ -56,23 +71,19 @@ export function PrivacyCaseScreen({
   const [open, setOpen] = useState<Open>();
   const answerButton = useRef<HTMLButtonElement>(null);
   const refuseButton = useRef<HTMLButtonElement>(null);
-  const eraseButton = useRef<HTMLButtonElement>(null);
-  const { dialogs, opening, ask } = usePrivacyDialogs();
   const start = useCommand(startPrivacyRequest);
   const copy = useCommand(exportPrivacyRequest);
   const download = useQuery<{ url: string }>();
   const ref = { entityId: request.entityId, requestId: request.id };
   const inHand = request.state === 'in_progress';
   const closed = isClosed(request.state);
+  // Fetched once the page is there, so that a press with no signal still opens the question.
+  const { dialogs, opening, ask } = usePrivacyDialogs({ early: canWrite && !closed });
+  // What an open order holds back keeps the case open; an erasure case is answered once erased.
+  const held = (request.erasure?.waiting.length ?? 0) > 0;
+  const answerable = !held && (request.kind !== 'erasure' || request.erasedAt !== null);
   const wait = privacyCaseWait(request);
   const days = daysUntilDue(request, today);
-  const subjectHref = privacySubjectHref(request.subject, request.entityId);
-  const person =
-    request.subject.name === null
-      ? t('personHidden')
-      : request.subject.name === ''
-        ? t('personErased')
-        : request.subject.name;
   const exported = request.export;
 
   function saved() {
@@ -86,13 +97,22 @@ export function PrivacyCaseScreen({
       back={{ href: privacyListHref(request.entityId), label: t('back') }}
       title={text.kind(request.kind)}
       badge={
-        <StatusBadge tone={PRIVACY_STATE_TONE[request.state]}>
-          {text.state(request.state)}
-        </StatusBadge>
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge tone={PRIVACY_STATE_TONE[request.state]}>
+            {text.state(request.state)}
+          </StatusBadge>
+          {request.waits === null ? null : (
+            <StatusBadge tone={PRIVACY_WAITS_TONE[request.waits]}>
+              {t(`waits.${request.waits}`)}
+            </StatusBadge>
+          )}
+        </span>
       }
-      description={t('case.receivedBy', { date: formatDate(request.receivedOn), company })}
+      description={t('case.receivedBy', { date: formatDate(request.receivedOn),
+        company: companies[request.entityId] ?? '',
+      })}
       primary={
-        !canWrite || closed ? undefined : inHand ? (
+        !canWrite || closed || (inHand && !answerable) ? undefined : inHand ? (
           <Button
             ref={answerButton}
             pending={opening}
@@ -119,7 +139,7 @@ export function PrivacyCaseScreen({
         )
       }
       secondary={
-        !canWrite || closed ? undefined : (
+        !canWrite || closed || request.erasedAt !== null ? undefined : (
           <Button
             ref={refuseButton}
             pending={opening}
@@ -150,54 +170,7 @@ export function PrivacyCaseScreen({
           }
         />
       )}
-      <div className="max-w-form">
-        <Facts
-          items={[
-            {
-              id: 'person',
-              label: t('case.person'),
-              value: (
-                <>
-                  {subjectHref === null ? person : <Link href={subjectHref}>{person}</Link>}
-                  <span className="text-text-muted block">
-                    {text.subject(request.subject.kind)}
-                  </span>
-                </>
-              ),
-            },
-            { id: 'due', label: t('case.due'), value: formatDate(request.dueOn) },
-            {
-              id: 'details',
-              label: t('case.details'),
-              value: <span className="whitespace-pre-line">{request.details}</span>,
-            },
-            {
-              id: 'handledBy',
-              label: t('case.handledBy'),
-              value: request.handledBy ?? t('case.notTaken'),
-            },
-            ...(request.answer === null
-              ? []
-              : [
-                  {
-                    id: 'answer',
-                    label: t('case.answerShown'),
-                    value: <span className="whitespace-pre-line">{request.answer}</span>,
-                  },
-                ]),
-            ...(request.refusedReason === null
-              ? []
-              : [
-                  {
-                    id: 'refused',
-                    label: t('case.refusedReason'),
-                    value: <span className="whitespace-pre-line">{request.refusedReason}</span>,
-                  },
-                ]),
-          ]}
-        />
-      </div>
-      <p className="text-text-muted">{t('case.dueNote')}</p>
+      {facts}
       {request.kind === 'access' ? (
         <Section title={t('copy.title')}>
           {exported === null ? (
@@ -271,64 +244,24 @@ export function PrivacyCaseScreen({
         </Section>
       ) : null}
       {request.kind === 'erasure' ? (
-        <Section title={t('erasure.title')}>
-          {request.erasure === null || request.erasedAt === null ? (
-            <>
-              <p>{inHand ? t('erasure.notYet') : t('erasure.startFirst')}</p>
-              {canWrite && inHand ? (
-                <Button
-                  ref={eraseButton}
-                  pending={opening}
-                  variant="danger"
-                  className="self-start"
-                  onClick={(event) => {
-                    ask(event.currentTarget, () => {
-                      setOpen({ kind: 'erase', returnFocusTo: () => [eraseButton.current] });
-                    });
-                  }}
-                >
-                  {t('erasure.eraseRecords')}
-                </Button>
-              ) : null}
-            </>
-          ) : (
-            <>
-              <p>{t('erasure.done', { at: formatDateTime(request.erasedAt) })}</p>
-              <h3 className="font-medium">{t('erasure.erasedTitle')}</h3>
-              {PRIVACY_ERASED_RECORDS.some((r) => (request.erasure?.erased[r] ?? 0) > 0) ? (
-                <ul className="flex list-disc flex-col gap-1 ps-6">
-                  {PRIVACY_ERASED_RECORDS.filter((r) => (request.erasure?.erased[r] ?? 0) > 0).map(
-                    (r) => (
-                      <li key={r}>
-                        {t(`erased.${r}`, {
-                          count: request.erasure?.erased[r] ?? 0,
-                          shown: formatCount(request.erasure?.erased[r] ?? 0),
-                        })}
-                      </li>
-                    ),
-                  )}
-                </ul>
-              ) : (
-                <p>{t('erasure.nothingErased')}</p>
-              )}
-              <h3 className="font-medium">{t('erasure.keptTitle')}</h3>
-              <ul className="flex list-disc flex-col gap-1 ps-6">
-                {request.erasure.kept.map((k) => (
-                  <li key={`${k.record}:${k.reason}`}>
-                    {t('erasure.keptLine', {
-                      record: text.kept(k.record),
-                      why: text.why(k.reason),
-                    })}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-        </Section>
+        <ErasureSection
+          request={request}
+          before={before}
+          waits={waits}
+          told={told}
+          companies={companies}
+          canWrite={canWrite}
+          onErase={(question) => {
+            ask(question.button, () => {
+              setOpen({ kind: 'erase', question, returnFocusTo: () => [question.button] });
+            });
+          }}
+        />
       ) : null}
       {open?.kind === 'answer' && dialogs !== undefined ? (
         <dialogs.AnswerDialog
           {...ref}
+          erasure={request.erasure}
           returnFocusTo={open.returnFocusTo}
           onClose={() => {
             setOpen(undefined);
@@ -348,10 +281,12 @@ export function PrivacyCaseScreen({
       ) : null}
       {open?.kind === 'erase' && dialogs !== undefined ? (
         <dialogs.EraseDialog
-          {...ref}
-          person={person}
-          joined={request.joinedCustomers}
+          request={request}
+          question={open.question}
           returnFocusTo={open.returnFocusTo}
+          onChanged={() => {
+            router.refresh();
+          }}
           onClose={() => {
             setOpen(undefined);
           }}

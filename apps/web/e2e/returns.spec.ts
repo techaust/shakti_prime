@@ -8,7 +8,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
+import { RETURNS_IDS, RETURNS_JOURNEY, SNAPSHOT_VENDORS } from './support/users';
 
 // R2 returns and the surplus pool (docs/03-roadmap-appendix/phase3.md §9.1). The Inventory Manager
 // of company 1 records a customer return from a delivered dispatch, receives it into quarantine,
@@ -30,6 +30,7 @@ let supplierReturn = '';
 async function dialogDo(page: Page, opener: string, confirm: string): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: opener }).first())).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.getByRole('button', { name: confirm }).click();
   await expect(dialog).toBeHidden();
@@ -143,14 +144,20 @@ test.describe('returns and leftover stock', () => {
 
     test('sends goods back to the supplier from a receipt', async ({ page }) => {
       const project = projectName();
-      await page.goto('/procurement/receipts?company=1');
+      // The order the goods came on is among the received ones, found by its item.
+      const item = encodeURIComponent(RETURNS_JOURNEY.cable[project].name);
+      await page.goto(`/procurement/receipts?company=1&q=${item}`);
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: SNAPSHOT_VENDORS.cables })
+        .filter({ visible: true })
+        .click();
       await (
-        await hydrated(
-          page.getByRole('link', {
-            name: `Return to supplier, receipt ${RETURNS_JOURNEY.grnNo[project]}`,
-          }),
-        )
+        await hydrated(page.getByRole('button', { name: /^More actions for /, exact: false }))
       ).click();
+      await page
+        .getByRole('menuitem', { name: `Return goods of ${RETURNS_JOURNEY.grnNo[project]}` })
+        .click();
       await expect(
         page.getByRole('heading', { level: 1, name: /^Return to the supplier from receipt / }),
       ).toBeVisible();

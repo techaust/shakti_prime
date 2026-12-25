@@ -224,11 +224,14 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await role.click();
     const leads = await hydrated(page.getByLabel('See leads'));
     const chosen = await change(page);
-    // The browser code of Next.js tries each piece twice before it gives up.
-    await expect.poll(() => stopped).toBe(2);
+    // The browser code of Next.js tries a piece twice before it gives up, and the page may have asked
+    // for it once more by now.
+    await expect.poll(() => stopped).toBeGreaterThanOrEqual(2);
+    await page.waitForLoadState('networkidle');
+    const before = stopped;
     await page.getByRole('link', { name: 'All roles' }).click();
     // The press asked for it again, and both tries were stopped again.
-    await expect.poll(() => stopped).toBe(4);
+    await expect.poll(() => stopped).toBeGreaterThanOrEqual(before + 2);
     await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
     expect(new URL(page.url()).pathname).toBe(ROLE);
@@ -259,22 +262,24 @@ test.describe("leaving a role's changes, for the Executive", () => {
   });
 });
 
-test.describe('leaving call outcomes and score rules not saved, for the Executive', () => {
+test.describe('leaving call results and scores not saved, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  for (const part of ['Call outcomes', 'Lead score'] as const) {
-    test(`${part} ask before a link, Back or a reload loses them`, async ({ page }) => {
+  for (const { part, open } of [
+    { part: 'Call results', open: 'Change call results' },
+    { part: 'Lead score', open: /^(Change|Set) the score$/ },
+  ]) {
+    test(`${part}: a link, Back or a reload asks before they are lost`, async ({ page }) => {
       await page.goto('/admin/users');
-      await goToSetting(page, 'Pipelines and stages');
-      const region = page.getByRole('region', { name: part });
-      const box =
-        part === 'Call outcomes'
-          ? region.getByLabel('Call outcome', { exact: true }).last()
-          : region.getByLabel('Points', { exact: true }).last();
-      if (part === 'Lead score') {
-        await (await hydrated(region.getByRole('button', { name: 'Add rule' }))).click();
+      await goToSetting(page, 'Call results and scores');
+      await (await hydrated(page.getByRole('link', { name: open }))).click();
+      await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
+      const results = part === 'Call results';
+      const box = page.getByLabel(results ? 'Call result' : 'Points', { exact: true }).last();
+      if (!results) {
+        await (await hydrated(page.getByRole('button', { name: 'Add a line' }))).click();
       }
-      const typed = part === 'Call outcomes' ? 'Spoke to the family' : '7';
+      const typed = results ? 'Spoke to the family' : '7';
       await (await hydrated(box)).fill(typed);
       const history = await browserHistory(page);
 
@@ -297,19 +302,12 @@ test.describe('leaving call outcomes and score rules not saved, for the Executiv
       await expect.poll(() => asked).toBe(1);
       await expect(box).toHaveValue(typed);
 
-      // One question, though both lists hold changes, and Leave gives both up and saves nothing.
-      if (part === 'Lead score') {
-        await page
-          .getByRole('region', { name: 'Call outcomes' })
-          .getByLabel('Call outcome', { exact: true })
-          .last()
-          .fill('Spoke to the family');
-      }
+      // Leave gives them up and saves nothing.
       const saves: string[] = [];
       page.on('request', (request) => {
         if (request.headers()['next-action'] !== undefined) saves.push(request.url());
       });
-      const next = onPhone() ? 'Settings' : 'Roles';
+      const next = onPhone() ? 'Call results and scores' : 'Roles';
       await page.getByRole('main').getByRole('link', { name: next, exact: true }).click();
       await expect(question(page)).toHaveCount(1);
       await question(page).getByRole('button', { name: 'Leave' }).click();

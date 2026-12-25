@@ -319,11 +319,7 @@ test.describe('UAT: a customers file and its row counts, as the cutover checks t
     test.setTimeout(180_000);
     const repeated = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
     const other = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-    await page.goto('/imports/new');
-    // A choice or a file given before React takes the form over is lost (imports.spec.ts).
-    await (
-      await hydrated(page.getByLabel('What the file holds'))
-    ).selectOption({ label: 'Customers' });
+    await page.goto('/imports/new?kind=accounts');
     const file = `cutover-${String(Date.now()).slice(-6)}.csv`;
     await (
       await hydrated(page.locator('input[type="file"]'))
@@ -340,28 +336,33 @@ test.describe('UAT: a customers file and its row counts, as the cutover checks t
         ].join('\n')}\n`,
       ),
     });
-    await expect(page.getByRole('heading', { name: `Import of ${file}`, level: 1 })).toBeVisible({
-      timeout: 45_000,
-    });
-    await page
-      .getByRole('listitem')
-      .filter({ has: page.getByRole('heading', { name: 'Site type', level: 3 }) })
-      .getByLabel('For rows with this empty')
-      .selectOption({ index: 1 });
+    await expect(page.getByRole('heading', { name: 'Match the columns of customers' })).toBeVisible(
+      {
+        timeout: 45_000,
+      },
+    );
+    await page.getByLabel('Site type').selectOption({ index: 1 });
     await page.getByRole('button', { name: 'Check the rows' }).click();
     await page.getByRole('button', { name: 'Add 2 customers' }).click({ timeout: 60_000 });
-    await expect(page.getByRole('heading', { name: 'Customers added' })).toBeVisible({
+    await page
+      .getByRole('alertdialog', { name: 'Add 2 customers?' })
+      .getByRole('button', { name: 'Add 2 customers' })
+      .click();
+    await expect(page.getByRole('heading', { name: '2 customers are added' })).toBeVisible({
       timeout: 90_000,
     });
 
     // Four rows in the file: two customers added, one row repeated, one refused for its number.
-    const counts = page.getByRole('region', { name: 'What happened to each row' });
-    const line = (label: string) => counts.getByRole('row', { name: new RegExp(`^${label}`) });
-    await expect(line('Rows in the file')).toContainText('4');
-    await expect(line('Added as new records')).toContainText('2');
-    await expect(line('Repeated in the file')).toContainText('1');
-    await expect(line('Not added')).toContainText('1');
-    await expect(line('The phone number was wrong')).toContainText('1');
+    await expect(page.getByText(`${file}, 4 rows.`, { exact: false })).toBeVisible();
+    const figure = (name: string) =>
+      page.locator('dl > div').filter({ has: page.getByText(name, { exact: true }) });
+    await expect(figure('New')).toContainText('2');
+    await expect(figure('Left out')).toContainText('2');
+    const why = page.getByRole('region', { name: 'Why rows were left out' });
+    await expect(why.locator('div', { hasText: 'Repeated in the file' }).last()).toContainText('1');
+    await expect(
+      why.locator('div', { hasText: 'The phone number was wrong' }).last(),
+    ).toContainText('1');
     await expectNoAxeViolations(page);
     // The floating notice of the adding fades on its own; the picture waits for it to close, so
     // whether it still shows never depends on the runner's speed.
@@ -376,16 +377,15 @@ test.describe('UAT: a customers file and its row counts, as the cutover checks t
     await snap(page, 'imports-row-counts', {
       fullPage: false,
       mask: [
-        page.getByRole('heading', { level: 1 }),
-        page.getByText(/, started /),
-        page.getByText(file),
+        page.getByText(file, { exact: false }),
         page.getByText(repeated),
         page.getByText(other),
       ],
     });
 
     const download = page.waitForEvent('download');
-    await counts.getByRole('button', { name: 'Download as CSV' }).click();
+    await page.getByRole('button', { name: 'More for this import' }).click();
+    await page.getByRole('menuitem', { name: 'Get the counts as a file' }).click();
     const saved = await download;
     expect(saved.suggestedFilename()).toBe(`${file.replace(/\.csv$/, '')} row counts.csv`);
     const stream = await saved.createReadStream();
@@ -412,15 +412,15 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
 
     // Accounts sets a small limit with 30 credit days.
     const accounts = await asRole(browser, 'journeyAccounts');
-    await accounts.goto('/dealer-credit');
-    await expect(accounts.getByRole('heading', { name: 'Dealer credit', level: 1 })).toBeVisible();
-    await accounts.getByRole('button', { name: `Actions for ${dealer.name}` }).click();
-    await accounts.getByRole('menuitem', { name: 'Enter limit and days' }).click();
+    const credit = `/dealer-credit/${company}/${dealer.accountId}`;
+    await accounts.goto(credit);
+    await expect(accounts.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
+    await (await hydrated(accounts.getByRole('button', { name: 'Set limit and days' }))).click();
     const terms = accounts.getByRole('dialog');
     await terms.getByLabel('Credit limit in rupees').fill('1,000');
     await terms.getByLabel('Credit days').fill('30');
     await expectNoAxeViolations(accounts);
-    await terms.getByRole('button', { name: 'Save the terms' }).click();
+    await terms.getByRole('button', { name: 'Save limit and days' }).click();
     await expect(accounts.getByText('Credit limit and days saved.')).toBeVisible();
 
     // The Executive makes the dealer's order; confirming it is held, naming the limit.
@@ -471,8 +471,10 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await expect(page.getByText('Order confirmed.')).toBeVisible();
 
     // Accounts sees the confirmed order counted against the dealer.
-    await accounts.goto('/dealer-credit');
-    await expect(dataGrid(accounts, 'Dealers').getByText('₹13,440.00').first()).toBeVisible();
+    await accounts.goto(credit);
+    await expect(accounts.getByRole('region', { name: 'How the limit is used' })).toContainText(
+      'Orders confirmed since ₹13,440.00',
+    );
     await expectNoAxeViolations(accounts);
     await accounts.context().close();
   });

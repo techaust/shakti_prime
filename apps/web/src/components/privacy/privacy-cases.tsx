@@ -12,7 +12,12 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { listPrivacyRequests } from '../../actions/privacy';
 import { formatDate } from '../../screens/format';
-import { daysUntilDue, PRIVACY_STATE_TONE, privacyCaseHref } from '../../screens/privacy';
+import {
+  daysUntilDue,
+  PRIVACY_STATE_TONE,
+  PRIVACY_WAITS_TONE,
+  privacyCaseHref,
+} from '../../screens/privacy';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
@@ -132,7 +137,12 @@ export function PrivacyCases({
       id: 'state',
       header: t('columns.state'),
       cell: (r) => (
-        <StatusBadge tone={PRIVACY_STATE_TONE[r.state]}>{text.state(r.state)}</StatusBadge>
+        <span className="flex flex-wrap items-center gap-2">
+          <StatusBadge tone={PRIVACY_STATE_TONE[r.state]}>{text.state(r.state)}</StatusBadge>
+          {r.waits === null ? null : (
+            <StatusBadge tone={PRIVACY_WAITS_TONE[r.waits]}>{t(`waits.${r.waits}`)}</StatusBadge>
+          )}
+        </span>
       ),
     },
   ];

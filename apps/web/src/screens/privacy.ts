@@ -1,14 +1,17 @@
 // Addresses and display rules of Admin › Privacy (DP1, docs/runs/phase7/dp1-privacy-rights.md).
 // Browser code: types only from the contracts.
 import type {
+  PrivacyItemDto,
   PrivacyRequestDto,
   PrivacyRequestRowDto,
   PrivacyRequestState,
   PrivacyRequestView,
   PrivacySubjectDto,
+  PrivacyWaits,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { PRIVACY_ITEM_KINDS } from './contract-values';
 import { customerHref } from './customers';
 
 /** A company's privacy cases, open or all. */
@@ -18,9 +21,9 @@ export function privacyListHref(entityId: number, view?: PrivacyRequestView): Ro
   return `/admin/privacy?${query.toString()}` as Route;
 }
 
-/** One case's page. */
-export function privacyCaseHref(entityId: number, requestId: string): Route {
-  return `/admin/privacy/${requestId}?company=${String(entityId)}` as Route;
+/** One case's page, with what an erasure takes unasked listed when `theirs`. */
+export function privacyCaseHref(entityId: number, requestId: string, theirs = false): Route {
+  return `/admin/privacy/${requestId}?company=${String(entityId)}${theirs ? '&theirs=all' : ''}` as Route;
 }
 
 /** A company's privacy incidents. */
@@ -59,13 +62,14 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * The days until a case is due while that is near or past: 0 today, below it for each day late.
- * Undefined for a day further off, and for a case that is answered or refused.
+ * Undefined for a day further off, for a case that is answered or refused, and for one that waits
+ * for an order: nobody can finish it, and its day is counted anew once they can.
  */
 export function daysUntilDue(
-  { dueOn, state }: Pick<PrivacyRequestRowDto, 'dueOn' | 'state'>,
+  { dueOn, state, waits }: Pick<PrivacyRequestRowDto, 'dueOn' | 'state' | 'waits'>,
   today: string,
 ): number | undefined {
-  if (isClosed(state)) return undefined;
+  if (isClosed(state) || waits === 'order') return undefined;
   const days = Math.round((Date.parse(dueOn) - Date.parse(today)) / DAY_MS);
   return days <= NEAR_DAYS ? days : undefined;
 }
@@ -75,7 +79,11 @@ export function isClosed(state: PrivacyRequestState): boolean {
   return state === 'answered' || state === 'refused';
 }
 
-/** What an open case waits for, in the order its work goes; none once it is closed. */
+/**
+ * What an open case waits for, in the order its work goes; none once it is closed, and none where
+ * the erasure's own part of the page says it: a case that must name the person who asked, and one
+ * of whose records some wait for an order.
+ */
 export type PrivacyCaseWait =
   | 'start'
   | 'prepareCopy'
@@ -87,7 +95,10 @@ export type PrivacyCaseWait =
   | 'answer';
 
 export function privacyCaseWait(
-  c: Pick<PrivacyRequestDto, 'kind' | 'state' | 'export' | 'erasedAt'>,
+  c: Pick<
+    PrivacyRequestDto,
+    'kind' | 'state' | 'export' | 'erasedAt' | 'leadOfSeveral' | 'waits'
+  >,
 ): PrivacyCaseWait | undefined {
   if (isClosed(c.state)) return undefined;
   if (c.state === 'received') return 'start';
@@ -96,12 +107,32 @@ export function privacyCaseWait(
       if (c.export === null || c.export.expired) return 'prepareCopy';
       return c.export.fileId === null ? 'copyComing' : 'sendCopy';
     case 'erasure':
+      if (c.leadOfSeveral || c.waits !== null) return undefined;
       return c.erasedAt === null ? 'erase' : 'tellErased';
     case 'correction':
       return 'correct';
     default:
       return 'answer';
   }
+}
+
+export const PRIVACY_WAITS_TONE: Record<PrivacyWaits, StatusTone> = {
+  order: 'neutral',
+  ready: 'accent',
+};
+
+/** One record an erasure asks about, told apart from every other. */
+export const privacyItemKey = (item: Pick<PrivacyItemDto, 'kind' | 'recordId'>): string =>
+  `${item.kind}:${item.recordId}`;
+
+/** The records of each kind in the order the page shows the kinds, without the empty ones. */
+export function privacyItemGroups<T extends Pick<PrivacyItemDto, 'kind'>>(
+  items: readonly T[],
+): { kind: T['kind']; items: T[] }[] {
+  return PRIVACY_ITEM_KINDS.map((kind) => ({
+    kind,
+    items: items.filter((i) => i.kind === kind),
+  })).filter((g) => g.items.length > 0);
 }
 
 /**

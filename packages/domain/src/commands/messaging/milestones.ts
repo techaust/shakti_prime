@@ -3,6 +3,7 @@ import {
   newId,
   SendWhatsAppMilestoneInput,
   SetWhatsAppMilestoneInput,
+  WhatsAppMilestoneAsRead,
   WhatsAppMilestoneDto,
   WhatsAppMilestoneSchema,
   WhatsAppMilestoneSent,
@@ -11,6 +12,7 @@ import {
 import { z } from 'zod';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { milestoneMisfit } from '../../messaging/template-shape';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -42,7 +44,8 @@ function toMilestoneDto(row: MilestoneRow): WhatsAppMilestoneDto {
  * UPI link. The template is read under a share lock, so it cannot be
  * registered again differently while it is mapped (`messaging.template.register` then refuses).
  * One map per company and milestone, updated in place. A template not yet approved may be mapped:
- * the milestone is then held, not sent, until Meta approves it (WA-01). People only;
+ * the milestone is then held, not sent, until Meta approves it (WA-01). The form sends what it
+ * showed as chosen (`seen`). People only;
  * `messaging.templates.write` for the whole group, which the policies check.
  */
 export const setWhatsAppMilestone = defineCommand({
@@ -116,13 +119,27 @@ export const setWhatsAppMilestone = defineCommand({
     }
 
     const m = schema.whatsappMilestones;
+    const chosen = and(eq(m.entityId, input.entityId), eq(m.milestone, input.milestone));
+    // Locked alone first: joined to its template, a choice changed while this waited would drop out.
+    await ctx.tx.select({ id: m.id }).from(m).where(chosen).for('update');
     const [current] = await ctx.tx
       .select({ row: m, templateName: w.name })
       .from(m)
       .innerJoin(w, eq(w.id, m.templateId))
-      .where(and(eq(m.entityId, input.entityId), eq(m.milestone, input.milestone)))
+      .where(chosen)
       .limit(1)
       .for('update', { of: m });
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          templateId: current?.row.templateId ?? null,
+          isActive: current?.row.isActive ?? false,
+        },
+        dto: WhatsAppMilestoneAsRead,
+        by: lastChangeOf(current === undefined ? [] : [current.row]),
+      });
+    }
     const after = {
       milestone: input.milestone,
       templateName: template.name,

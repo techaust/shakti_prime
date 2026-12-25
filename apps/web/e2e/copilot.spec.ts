@@ -76,12 +76,12 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     // Heard on the call, in the summary and in the suggestion to record it.
     await expect(copilot.getByText('Pump depth (feet)')).toHaveCount(2);
     await expect(
-      copilot.getByText(/^Suggested outcome: .+\. It is marked in the outcomes/),
+      copilot.getByText(/^Suggested call result: .+\. It is marked in the list/),
     ).toBeVisible();
 
     // The suggested outcome is marked among the outcomes, and nothing is saved.
     const marked = page.getByText(
-      'The highlighted outcome is the one the assistant suggests. You choose.',
+      'The highlighted call result is the one the assistant suggests. You choose.',
     );
     await expect(marked).toBeVisible();
     const noteId = await marked.getAttribute('id');

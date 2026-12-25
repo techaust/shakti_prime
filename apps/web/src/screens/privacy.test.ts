@@ -6,7 +6,7 @@ const TODAY = '2026-12-24';
 
 describe('how near a privacy case is', () => {
   it('counts the days from a week before, today, and each day late', () => {
-    const at = (dueOn: string) => daysUntilDue({ dueOn, state: 'received' }, TODAY);
+    const at = (dueOn: string) => daysUntilDue({ dueOn, state: 'received', waits: null }, TODAY);
     expect(at('2027-01-01')).toBeUndefined();
     expect(at('2026-12-31')).toBe(7);
     expect(at('2026-12-24')).toBe(0);
@@ -15,7 +15,7 @@ describe('how near a privacy case is', () => {
 
   it('says nothing of a case that is closed, however late it was', () => {
     for (const state of ['answered', 'refused'] as const) {
-      expect(daysUntilDue({ dueOn: '2026-11-01', state }, TODAY)).toBeUndefined();
+      expect(daysUntilDue({ dueOn: '2026-11-01', state, waits: null }, TODAY)).toBeUndefined();
     }
   });
 });
@@ -30,13 +30,15 @@ describe('what a privacy case waits for', () => {
     ...given,
   });
   const waits = (
-    given: Partial<Pick<PrivacyRequestDto, 'kind' | 'state' | 'export' | 'erasedAt'>>,
+    given: Partial<Parameters<typeof privacyCaseWait>[0]>,
   ) =>
     privacyCaseWait({
       kind: 'access',
       state: 'in_progress',
       export: null,
       erasedAt: null,
+      leadOfSeveral: false,
+      waits: null,
       ...given,
     });
 
@@ -61,6 +63,13 @@ describe('what a privacy case waits for', () => {
   it('waits for an erasure, then for the person to be told of it', () => {
     expect(waits({ kind: 'erasure' })).toBe('erase');
     expect(waits({ kind: 'erasure', erasedAt: '2026-12-24T04:00:00.000Z' })).toBe('tellErased');
+    // What an order holds back, and a case that names nobody, the erasure's own part says.
+    expect(waits({ kind: 'erasure', leadOfSeveral: true })).toBeUndefined();
+    for (const open of ['order', 'ready'] as const) {
+      expect(
+        waits({ kind: 'erasure', erasedAt: '2026-12-24T04:00:00.000Z', waits: open }),
+      ).toBeUndefined();
+    }
     expect(waits({ kind: 'correction' })).toBe('correct');
     expect(waits({ kind: 'consent_withdrawal' })).toBe('answer');
   });

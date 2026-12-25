@@ -12,7 +12,7 @@ import { Field } from './field';
 import { FilterToggle } from './filter-toggle';
 import { MoreMenu, type MoreItem } from './more-menu';
 import { NumberStepper } from './number-stepper';
-import { settled, stepped, typedNumber } from './number-value';
+import { boxText, numberProblem, stepped, typedNumber, typedValue } from './number-value';
 import { PhoneSort } from './phone-sort';
 import { Question, type QuestionProps } from './question';
 import { QuestionDialog } from './question-dialog';
@@ -265,17 +265,48 @@ describe('NumberStepper', () => {
     expect(stepped(null, -1, { step: 1 })).toBe(0);
   });
 
-  it('settles on the nearest number that is allowed: in the range, and on a step', () => {
-    const pumps = { min: 1, max: 20, step: 1 };
-    expect(settled(50, pumps)).toBe(20);
-    expect(settled(-4, pumps)).toBe(1);
-    expect(settled(2.5, pumps)).toBe(3);
-    expect(settled(7, pumps)).toBe(7);
-    expect(settled(0.37, { min: 0, step: 0.1 })).toBe(0.4);
+  it('steps from a number between two steps to the next one, and always reaches both ends', () => {
+    const metres = { min: 0, max: 12.5, step: 1 };
+    expect(stepped(7.5, 1, metres)).toBe(8);
+    expect(stepped(7.5, -1, metres)).toBe(7);
+    expect(stepped(12, 1, metres)).toBe(12.5);
+    expect(stepped(12.5, -1, metres)).toBe(12);
+    expect(stepped(0.5, -1, metres)).toBe(0);
     // The steps are counted from the least number, and the greatest need not be on one.
-    expect(settled(6, { min: 1, max: 10, step: 4 })).toBe(5);
-    expect(settled(12, { min: 1, max: 10, step: 4 })).toBe(9);
-    expect(settled(-0.2, { step: 1 })).toBe(0);
+    expect(stepped(9, 1, { min: 1, max: 10, step: 4 })).toBe(10);
+    expect(stepped(10, -1, { min: 1, max: 10, step: 4 })).toBe(9);
+    // One typed outside the range comes back to its nearest end.
+    expect(stepped(20, -1, metres)).toBe(12.5);
+    expect(stepped(-4, 1, metres)).toBe(0);
+  });
+
+  it('says why a typed number cannot be, and changes none', () => {
+    const metres = { min: 0, max: 12.5, decimals: 3 };
+    for (const value of [0, 7.5, 0.125, 12.5]) expect(numberProblem(value, metres)).toBeUndefined();
+    expect(numberProblem(20, metres)).toBe('more');
+    expect(numberProblem(-1, metres)).toBe('less');
+    expect(numberProblem(1.2345, metres)).toBe('decimals');
+    expect(numberProblem(4.5, { min: 1, max: 20, decimals: 0 })).toBe('decimals');
+    expect(numberProblem(4, {})).toBeUndefined();
+  });
+
+  it('keeps in its box what was typed, whatever it is, until another number comes from outside', () => {
+    // What the person sees is what the caller has: 7.5 is never 8, and 20 is never 12.5.
+    for (const [text, value] of [
+      ['7.5', 7.5],
+      ['20', 20],
+      ['1.2345', 1.2345],
+      ['7.', 7],
+      ['', null],
+      ['5 m', null],
+    ] as const) {
+      expect(typedValue(text), text).toBe(value);
+      expect(boxText(text, value), text).toBe(text);
+    }
+    // A button, or the page, gave another number: that one stands in the box.
+    expect(boxText('7.5', 8)).toBe('8');
+    expect(boxText('7.5', null)).toBe('');
+    expect(boxText(undefined, 12.5)).toBe('12.5');
   });
 
   it('reads what is typed, and waits while it is no number yet', () => {
@@ -404,6 +435,59 @@ describe('Question', () => {
     expect(asked).toMatch(/<p role="alert"[^>]*>.*Someone has dispatched it\./);
     expect(asked).not.toContain('Say why');
     expect(asked).toMatch(/type="submit"[^>]*aria-busy="true"/);
+  });
+});
+
+describe('a question whose facts changed since it was opened', () => {
+  const asked = html(
+    <QuestionDialog
+      open
+      onOpenChange={nothing}
+      title="Send the pumps?"
+      detail="The store is told."
+      confirmLabel="Send the pumps"
+      keepLabel="Not yet"
+      changed={{
+        attempt: 1,
+        title: 'This changed',
+        detail: 'Last changed by Meera.',
+        wasLabel: 'What you read',
+        nowLabel: 'Now',
+        facts: [
+          { id: 'pumps', label: 'Pumps', values: { was: '10', now: '60' } },
+          { id: 'prices', label: 'Prices' },
+        ],
+        openAgain: { label: 'Open this page again', onPress: nothing },
+      }}
+      error="No answer came."
+      reason={{ label: 'Why', required: false, maxLength: 50, missingText: 'Say why' }}
+      onConfirm={nothing}
+      failed="It did not open."
+    />,
+  );
+
+  it('is a group named by what happened and described by who and what', () => {
+    const [, name = '-', words = '-'] =
+      /role="group" tabindex="-1" aria-labelledby="([^"]+)" aria-describedby="([^"]+)"/.exec(
+        asked,
+      ) ?? [];
+    expect(asked).toMatch(new RegExp(`id="${name}"[^>]*>This changed<`));
+    expect(asked).toMatch(new RegExp(`id="${words}"[^>]*><p[^>]*>Last changed by Meera.<`));
+    // The focus reads it out, so it is no alert as well; a press after it that failed is one.
+    expect(asked.match(/role="alert"/g)).toHaveLength(1);
+    expect(asked).toMatch(/<p role="alert"[^>]*>.*No answer came\./);
+  });
+
+  it('shows each fact as it was and as it is, or names it alone, above the box of the reason', () => {
+    expect(asked).toMatch(/>Pumps<.*What you read<.*>10<.*>Now<.*>60</);
+    expect(asked.match(/<dl/g)).toHaveLength(1);
+    expect(asked.indexOf('Prices')).toBeGreaterThan(asked.indexOf('60'));
+    expect(asked.indexOf('Prices')).toBeLessThan(asked.indexOf('<textarea'));
+  });
+
+  it('has a button of its own to read what is only named, which sends nothing', () => {
+    expect(asked).toMatch(/<button type="button"[^>]*>(<[^>]*>)*Open this page again</);
+    expect(asked.indexOf('Open this page again')).toBeLessThan(asked.indexOf('<textarea'));
   });
 });
 

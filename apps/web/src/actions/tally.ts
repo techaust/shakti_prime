@@ -106,7 +106,7 @@ export async function rotateTallyConnectorKey(
         principal,
         { entityIds: principal.entityIds, requestId: meta.requestId },
         rotateTallyConnectorKeyCommand,
-        { connectorId: input.connectorId, key: made.key },
+        { ...input, key: made.key },
         {
           ...commandOptions(meta, idempotencyKey),
           ...(cipher === undefined ? {} : { fieldCipher: cipher }),

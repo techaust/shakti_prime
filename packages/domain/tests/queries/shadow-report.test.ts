@@ -10,6 +10,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  databaseNow,
   inLetters,
   principalFor,
   testPhone,
@@ -24,6 +25,7 @@ import { runCommand } from '../../src/command/run-command';
 import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { loseOpportunity } from '../../src/commands/crm/lose-opportunity';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
@@ -53,7 +55,9 @@ afterAll(async () => {
   await closeDb();
 });
 
-const today = new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+/** The database's time when the file began: its proposals lie on that day, or after its midnight. */
+let begun: Date;
+const dayOf = (at: number) => istCalendarDate(new Date(at));
 
 async function newLead(): Promise<string> {
   const made = (await asPrincipal(caller, (context) =>
@@ -76,7 +80,13 @@ async function newLead(): Promise<string> {
 
 const report = (who: Principal, input: Record<string, unknown>, entityIds = [ENTITY]) =>
   asPrincipal({ ...who, entityIds }, (context) =>
-    loadShadowReport(context, { entityId: ENTITY, from: today, to: today, limit: 100, ...input }),
+    loadShadowReport(context, {
+      entityId: ENTITY,
+      from: dayOf(begun.getTime()),
+      to: dayOf(begun.getTime() + 86_400_000),
+      limit: 100,
+      ...input,
+    }),
   );
 
 async function allItems(who: Principal): Promise<ShadowReportDto['items']> {
@@ -91,6 +101,7 @@ async function allItems(who: Principal): Promise<ShadowReportDto['items']> {
 }
 
 beforeAll(async () => {
+  begun = await databaseNow();
   const user = await createTestUser([{ entityId: ENTITY, roleKey: 'tele_caller_cc' }]);
   caller = await createTestPrincipal('tele_caller_cc', [ENTITY], { id: user.id });
   executive = await createTestPrincipal('executive', [1, 2, 3, 4]);
@@ -178,7 +189,7 @@ describe('shadowReport', () => {
   it('names a company pipeline by its own name, whatever its key', async () => {
     const id = newId();
     const key = `own_pipeline_${inLetters(id.slice(-8))}`;
-    const name = `Borewell service ${inLetters(id.slice(-4))}`;
+    const name = `Borewell service ${inLetters(id.slice(-8))}`;
     await asMigrator(
       (m) => m`insert into pipelines (id, entity_id, key, name, segment)
                values (${id}, ${ENTITY}, ${key}, ${name}, 'farmer_pumps')`,
@@ -250,15 +261,21 @@ describe('shadowReport', () => {
     const { summary } = await report(executive, {});
     const total = (of: (s: (typeof summary)[number]) => number) =>
       summary.reduce((n, s) => n + of(s), 0);
+    // The report's own two days, which may lie in two weeks.
     const { weeks } = await asPrincipal({ ...executive, entityIds: [ENTITY] }, (context) =>
-      loadAgentWeeks(context, { agent: 'agent:triage', entityId: ENTITY, from: today, to: today }),
+      loadAgentWeeks(context, {
+        agent: 'agent:triage',
+        entityId: ENTITY,
+        from: dayOf(begun.getTime()),
+        to: dayOf(begun.getTime() + 86_400_000),
+      }),
     );
-    expect(weeks).toHaveLength(1);
-    expect(weeks[0]?.practice).toMatchObject({
+    const practice = (key: 'compared' | 'same') => weeks.reduce((n, w) => n + w.practice[key], 0);
+    expect({ compared: practice('compared'), same: practice('same') }).toEqual({
       compared: total((s) => s.agreed + s.disagreed),
       same: total((s) => s.agreed),
     });
-    expect(weeks[0]?.practice.compared).toBeGreaterThan(0);
+    expect(practice('compared')).toBeGreaterThan(0);
   });
 
   it('is read by an Executive and a General Manager, in a request for the company only', async () => {
@@ -291,7 +308,7 @@ describe('shadowReport', () => {
 
 describe('readAgentSpend', () => {
   it('gives the Triage agent’s spend and runs in the company beside its limit', async () => {
-    const spend = await asPrincipal(executive, (context) => readAgentSpend(context));
+    const spend = await asPrincipal(executive, (context) => readAgentSpend(context, begun));
     const triage = spend.byAgent.find((s) => s.agent === 'triage' && s.entityId === ENTITY);
     expect(triage).toMatchObject({ dailyCap: '1000.00' });
     expect(triage?.runsToday).toBeGreaterThanOrEqual(12);
@@ -308,14 +325,14 @@ describe('readAgentSpend', () => {
                values (${newId()}, ${ENTITY}, 'agent:sizing', ${AGENT_PRINCIPAL_IDS['agent:sizing']},
                        'spend_check', 'sales.quote.create', 'cap_reached', 'spend-check')`;
     });
-    const spend = await asPrincipal(executive, (context) => readAgentSpend(context));
+    const spend = await asPrincipal(executive, (context) => readAgentSpend(context, begun));
     const sizing = spend.byAgent.find((s) => s.agent === 'sizing' && s.entityId === ENTITY);
     expect(sizing).toMatchObject({ dailyCap: null, groupDailyCap: null, stoppedByCap: false });
     expect(sizing?.runsToday).toBeGreaterThanOrEqual(1);
   });
 
   it('shows nothing of the runs to a person without the agent controls', async () => {
-    const spend = await asPrincipal(caller, (context) => readAgentSpend(context));
+    const spend = await asPrincipal(caller, (context) => readAgentSpend(context, begun));
     expect(spend.byAgent.filter((s) => s.runsToday > 0)).toEqual([]);
   });
 });

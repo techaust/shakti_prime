@@ -187,18 +187,21 @@ test.describe('the Inventory home', () => {
   test.describe('as the General Manager', () => {
     test.use(signedInAs('gm'));
 
-    test('opens the Inventory view and the reports, with no value anywhere', async ({ page }) => {
+    test('opens the Stock view and the reports, with no value anywhere', async ({ page }) => {
       await page.goto('/home');
-      const views = page.getByRole('navigation', { name: 'Home views' });
-      await (await hydrated(views.getByRole('link', { name: 'Inventory' }))).click();
+      const views = page.getByRole('navigation', { name: 'Views of Home' });
+      await (await hydrated(views.getByRole('link', { name: 'Stock' }))).click();
       await expect(page).toHaveURL(/view=inventory/);
-      await expect(views.getByRole('link', { name: 'Inventory' })).toHaveAttribute(
+      await expect(views.getByRole('link', { name: 'Stock' })).toHaveAttribute(
         'aria-current',
         'page',
       );
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main')).not.toContainText('₹');
-      await snap(page, 'inventory-home-gm-view', { mask: [counts(page)] });
+      await snap(page, 'inventory-home-gm-view', {
+        // The day stands under the page's name.
+        mask: [counts(page), page.getByText(/\b20\d\d\b/)],
+      });
       await expectNoAxeViolations(page);
 
       for (const slug of ['ageing', 'movements', 'purchase-orders']) {

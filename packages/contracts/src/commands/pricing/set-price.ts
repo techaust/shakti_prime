@@ -13,6 +13,11 @@ export const SetPriceInput = z
     kitId: IdSchema.optional(),
     price: MoneySchema.refine((p) => Number(p) > 0, { error: 'price must be above zero' }),
     reason: z.string().trim().min(1).max(200).optional(),
+    /**
+     * Sent where the price is typed on a draft: refused once the list is approved, so a price meant
+     * for a draft never reaches a list in use.
+     */
+    draftOnly: z.boolean().optional(),
   })
   .strict()
   .refine((v) => (v.itemId === undefined) !== (v.kitId === undefined), {

@@ -95,7 +95,7 @@ export function ConvertingScreen({
     reread();
   }, [refreshBoard, reread]);
 
-  const calling = useCallLogging(lead, leaving, changed);
+  const calling = useCallLogging(lead, leaving, changed, reread);
   const { pick, showNumber, picked } = calling;
 
   const facts: ConvertingLeadDto | undefined =

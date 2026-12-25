@@ -418,7 +418,7 @@ jobs:
         timeout-minutes: 5
       - name: Build
         run: pnpm exec turbo run build --filter=web --log-order=stream --output-logs=full
-        timeout-minutes: 8
+        timeout-minutes: 12
       - name: Reach the database as localhost
         working-directory: apps/web
         run: nohup node e2e/setup/forward.mjs 5432 postgres > /dev/null 2>&1 &
@@ -593,7 +593,7 @@ jobs:
         timeout-minutes: 3
       - name: Build
         run: pnpm exec turbo run build --filter=web --log-order=stream --output-logs=full
-        timeout-minutes: 8
+        timeout-minutes: 12
       - name: Reach the database as localhost
         working-directory: apps/web
         run: nohup node e2e/setup/forward.mjs 5432 postgres > /dev/null 2>&1 &

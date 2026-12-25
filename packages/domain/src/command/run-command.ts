@@ -145,6 +145,15 @@ export function undeclaredAuditFields(
  */
 const STRICT_AUDIT_FIELDS = process.env.NODE_ENV !== 'production';
 
+/**
+ * Outside production a command that was sent what its page showed (`seen`) and answers without
+ * holding the press to it (`assertAsRead()`) fails, so that forgetting it is not silent.
+ */
+const STRICT_AS_READ = process.env.NODE_ENV !== 'production';
+
+const wasSentItsPage = (input: unknown): boolean =>
+  typeof input === 'object' && input !== null && 'seen' in input && input.seen != null;
+
 /** An agent service principal, by its kind or its role key (the test of 0057 in the database). */
 export function isAgent(principal: Pick<Principal, 'kind' | 'roleKey'>): boolean {
   return principal.kind === 'agent' || principal.roleKey.startsWith('agent:');
@@ -263,10 +272,12 @@ export const RUNNER_REASONS = [
 
 /**
  * Constraints any command may meet, with their catalogue reason: a write to a customer the
- * retention job has anonymised (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9).
+ * retention job has anonymised, a paper uploaded or filed for them among those
+ * (`app.refuse_anonymised_customer()`, BLUEPRINT §7.9).
  */
 export const SHARED_CONSTRAINT_REASONS: Readonly<Record<string, string>> = {
   customer_anonymised: 'customer_anonymised',
+  customer_paper_anonymised: 'customer_paper_anonymised',
 };
 
 /** A PostgreSQL SQLSTATE: five digits or capitals. Driver codes such as ECONNREFUSED are not. */
@@ -327,6 +338,17 @@ export function checkedInput<I extends z.ZodType, O extends z.ZodType>(
 ): z.output<I> {
   const parsed = command.input.safeParse(rawInput);
   if (!parsed.success) {
+    // Nothing typed is wrong: the page is of an older version of the app, or of a person who may read
+    // more or less by now. The sentence of `conflict` asks to refresh, as `assertAsRead()` does.
+    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
+      throw tag(
+        new DomainError('conflict', `${command.name} was sent facts of another form`, {
+          reason: 'conflict',
+        }),
+        'input',
+        undefined,
+      );
+    }
     throw tag(
       new DomainError('validation_failed', `invalid input for ${command.name}`, {
         issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
@@ -469,6 +491,7 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
   const innerAudit: AuditRecord[] = [];
   const innerEvents: OutboxRecord[] = [];
   const activeEntityId = context.entityIds.length === 1 ? context.entityIds[0] : undefined;
+  const page = { held: false };
   const ctx: CommandContext = {
     principal: context.principal,
     entityIds: context.entityIds,
@@ -506,6 +529,9 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     },
     activity: (record) =>
       writeActivities(context.tx, [activityRow(context.principal, activeEntityId, record)]),
+    heldToPage: () => {
+      page.held = true;
+    },
     now,
     requestId: context.requestId,
     run: async (inner, innerInput, nested = {}) => {
@@ -554,6 +580,13 @@ async function runWithin<I extends z.ZodType, O extends z.ZodType>(
     result = await command.handler(ctx, data);
   } catch (e) {
     throw tag(translateDatabaseError(e, command.name, command.constraintReasons), 'handler', data);
+  }
+  if (STRICT_AS_READ && !page.held && wasSentItsPage(data)) {
+    throw tag(
+      new DomainError('internal', `${command.name} took what its page showed and never checked it`),
+      'handler',
+      data,
+    );
   }
   const output = command.output.safeParse(result);
   if (!output.success) {
