@@ -61,6 +61,18 @@ async function halfFilled(page: Page): Promise<string> {
   return typed;
 }
 
+/** A mobile number no other lead has. */
+const freshMobile = () => `9${String(Date.now()).slice(-9)}`;
+
+/** The rest of the form, and Save: it is hers again. */
+async function savesIt(page: Page): Promise<void> {
+  await page.getByLabel('Mobile number').fill(freshMobile());
+  await page.getByLabel('Line of business').selectOption({ index: 1 });
+  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
+  await page.getByRole('button', { name: 'Save lead' }).click();
+  await expect(page).not.toHaveURL(/\/leads\/new$/);
+}
+
 test.describe('a tele-caller’s tab, once the team lead has signed in', () => {
   test.use(signedInAs('teleCaller'));
 
@@ -89,8 +101,7 @@ test.describe('a tele-caller’s tab, once the team lead has signed in', () => {
     await expect(page.getByLabel('Mobile number')).toBeFocused();
     await expect.poll(() => page.title()).toBe(title);
     // And it is hers to save.
-    await page.getByRole('button', { name: 'Save lead' }).click();
-    await expect(page).not.toHaveURL(/\/leads\/new$/);
+    await savesIt(page);
   });
 
   test('is handed over empty: the page opens afresh as the other person', async ({
@@ -202,9 +213,7 @@ test.describe('a tele-caller’s tab, once the team lead has signed in', () => {
     });
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByLabel('Customer name')).toHaveValue(typed);
-    await page.getByLabel('Mobile number').fill('98765 43210');
-    await page.getByRole('button', { name: 'Save lead' }).click();
-    await expect(page).not.toHaveURL(/\/leads\/new$/);
+    await savesIt(page);
   });
 
   test('waits for her while nobody is signed in, with the way to sign in beside it', async ({
@@ -318,9 +327,7 @@ test.describe('two people at one desk, through the screens alone', () => {
     await signInThroughScreens(other, emailFor('teleCaller'));
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByLabel('Customer name')).toHaveValue(typed);
-    await page.getByLabel('Mobile number').fill('98765 43210');
-    await page.getByRole('button', { name: 'Save lead' }).click();
-    await expect(page).not.toHaveURL(/\/leads\/new$/);
+    await savesIt(page);
   });
 });
 
@@ -332,7 +339,7 @@ test.describe('an Executive’s tab, once the General Manager has signed in', ()
     context,
   }) => {
     await page.goto('/admin/users');
-    const actions = page.getByRole('button', { name: 'Actions for Neha Saini' });
+    const actions = page.getByRole('button', { name: 'Actions for Kavita Rawat' });
     await (await hydrated(actions)).click();
     await page.getByRole('menuitem', { name: 'Suspend' }).click();
     const question = page.locator('[role="dialog"], [role="alertdialog"]');
@@ -416,7 +423,7 @@ test.describe('an Executive’s tab, once the General Manager has signed in', ()
     expect((await page.locator('main').innerText()).slice(0, 400)).toBe(rows.slice(0, 400));
 
     // A file on its way: its bytes go, and nothing is finished in the other's name.
-    await page.goto('/imports');
+    await page.goto('/imports/new');
     await hydrated(page.locator('input[type="file"]'));
     await page.waitForLoadState('networkidle');
     let release: () => void = () => undefined;

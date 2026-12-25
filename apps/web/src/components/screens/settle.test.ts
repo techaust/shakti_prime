@@ -102,11 +102,21 @@ describe('settle, on the page of one person', () => {
     const signedOut: ActionResult<string> = { ok: false, error: 'unauthorized' };
     await page(async () => {
       await expect(settle(() => Promise.resolve(signedOut))).resolves.toEqual(signedOut);
+      // Covered while the call was on its way.
+      const late = () => {
+        coverPage(true);
+        return Promise.resolve(signedOut);
+      };
+      await expect(settle(late)).resolves.toEqual({ ok: false, error: 'person_changed' });
+    });
+  });
+
+  it('sends nothing from under the cover', async () => {
+    await page(async () => {
       coverPage(true);
-      await expect(settle(() => Promise.resolve(signedOut))).resolves.toEqual({
-        ok: false,
-        error: 'person_changed',
-      });
+      const call = vi.fn(() => Promise.resolve(read('asha')));
+      await expect(settle(call)).resolves.toEqual({ ok: false, error: 'person_changed' });
+      expect(call).not.toHaveBeenCalled();
     });
   });
 });

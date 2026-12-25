@@ -194,6 +194,8 @@ export function useQuery<T>(form?: string) {
           onDone(result.data);
           return;
         }
+        // Nothing to say to the page's own person, who finds the list as it was.
+        if (result.error === 'person_changed') return;
         leaveIfSignedOut(result.error);
         lookIfChanged(result.error);
         setFailed((previous) => ({

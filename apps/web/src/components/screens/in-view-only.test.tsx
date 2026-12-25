@@ -86,7 +86,8 @@ describe('a page inside the frame', () => {
     window.addEventListener(PERSON_LOOK, () => {
       covered += 1;
     });
-    await tab.render({ person: 'birju', companies: [2], children: 'Page' });
+    await tab.render({ person: 'birju', companies: [2], children: 'His page' });
+    // Nor is it put in the place of the page kept here, with what is typed in it.
     expect(box?.()?.props).toEqual({ className: 'hidden', children: 'Page' });
     expect(drawnForOthers()).toBeUndefined();
     expect(covered).toBeGreaterThan(0);

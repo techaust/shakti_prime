@@ -29,6 +29,10 @@ export function InViewOnly({
   const own = (frame?.person ?? '') === person;
   const same = own && (frame?.companies ?? []).join() === drawnFor;
   const [shown, setShown] = useState(same);
+  // What was drawn for this person last. Another's page is not put in its place, not even hidden:
+  // what they typed in theirs would go with it.
+  const [kept, setKept] = useState(children);
+  if (own && kept !== children) setKept(children);
   if (same && !shown) setShown(true);
   // Before the page is painted, as the cover has to be.
   useLayoutEffect(() => {
@@ -46,7 +50,7 @@ export function InViewOnly({
           <div className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none" />
         </div>
       )}
-      <div className={same ? 'contents' : 'hidden'}>{shown ? children : null}</div>
+      <div className={same ? 'contents' : 'hidden'}>{shown ? (own ? children : kept) : null}</div>
     </>
   );
 }

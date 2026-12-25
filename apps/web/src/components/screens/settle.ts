@@ -48,6 +48,9 @@ export function mayBeSaved(failure: { error: string }): boolean {
  * this page's to show. The frame is told, and covers the page (`shell/other-person.tsx`).
  */
 export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
+  // Under the cover nothing is sent: it would be asked as the second person, and an answer can bring
+  // their page with it, in place of the one kept here.
+  if (isCovered()) return { ok: false, error: 'person_changed' };
   let result: ActionResult<T>;
   try {
     result = await call();
@@ -59,7 +62,8 @@ export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<A
     personChanged();
     result = { ok: false, error: 'person_changed' };
   } else if (!result.ok && result.error === 'unauthorized' && isCovered()) {
-    // The second person has signed out. The page waits for the first, and does not go to sign-in.
+    // Covered while it was on its way, and nobody is signed in now. The page waits for its own
+    // person, and does not go to sign-in.
     result = { ok: false, error: 'person_changed' };
   }
   if (!result.ok) await errorWords.ready(result.error);
