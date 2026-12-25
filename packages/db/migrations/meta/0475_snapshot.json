@@ -1,6 +1,6 @@
 {
-  "id": "87fdd39b-04df-4613-8cbc-02ba5d22b456",
-  "prevId": "83eece23-3a3c-408c-9e16-0fa1efe71c21",
+  "id": "233986a9-d5ad-4dba-aa1a-6d31783215a9",
+  "prevId": "e02ccd1d-d5ec-4952-912e-0f919b258db2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13808,56 +13808,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_field_ready_idx": {
-          "name": "files_field_ready_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and \"files\".\"status\" = 'ready' and \"files\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_unused_kept_idx": {
-          "name": "files_unused_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_unused'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -14059,10 +14009,6 @@
         "files_package_label_never_replaced_check": {
           "name": "files_package_label_never_replaced_check",
           "value": "\"files\".\"purpose\" <> 'package_label_sheet' or (\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_replaced'"
-        },
-        "files_unused_purpose_check": {
-          "name": "files_unused_purpose_check",
-          "value": "(\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_unused' or \"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt')"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",
@@ -29916,21 +29862,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "qc_inspections_photos_idx": {
-          "name": "qc_inspections_photos_idx",
-          "columns": [
-            {
-              "expression": "photo_file_ids",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },

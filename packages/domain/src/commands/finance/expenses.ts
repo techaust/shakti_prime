@@ -145,13 +145,14 @@ async function checkLineRefs(
   lines: readonly ExpenseClaimLineInput[],
 ): Promise<void> {
   const { entityId } = claim;
-  const today = istDay(ctx.now);
   const used = await receiptsHeldElsewhere(ctx, claim.id, lines);
+  const today = istDay(ctx.now);
   for (const [position, line] of lines.entries()) {
     // A day still to come is a slip, in the year or the month: nobody has paid it yet.
     if (line.spentOn > today) {
       throw new DomainError('validation_failed', `a spend of ${line.spentOn} is still to come`, {
         reason: 'expense_day_to_come',
+        field: `lines.${String(position)}.spentOn`,
       });
     }
     if (line.receiptFileId === null) continue;

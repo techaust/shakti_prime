@@ -232,11 +232,6 @@ const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[
     value: uploadKey(1, 'quote_pdf', `0190a1b2-c3d4-7e5f-8a9b-${AADHAAR}`, 'application/pdf'),
   },
   {
-    command: 'files.printed_keys.record',
-    path: 'resumeKey',
-    value: uploadKey(1, 'quote_pdf', `0190a1b2-c3d4-7e5f-8a9b-${AADHAAR}`, 'application/pdf'),
-  },
-  {
     command: 'crm.task.create',
     path: 'dueAt',
     value: '2026-11-09T15:45:30.123+05:30',

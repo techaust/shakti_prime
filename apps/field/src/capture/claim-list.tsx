@@ -15,13 +15,15 @@ import {
 import { useTextSize } from '../components/text-size';
 import { dayOf } from '../dates';
 import { t, type MessageKey } from '../i18n';
-import { rupees, toBePaidBack } from './capture';
+import { describeConflict } from '../sync/describe';
+import { rupees, toBePaidBack, type RefusedClaim } from './capture';
 import type { ClaimRow, ClaimStanding, OfficeClaim } from './claims';
 
 /** Where a claim stands: its word, its colour and its icon. */
 const STANDINGS: Record<ClaimStanding, { key: MessageKey; tone: StateTone; icon: IconName }> = {
   onPhone: { key: 'expenses.unsent.onPhone', tone: 'warning', icon: 'needsYou' },
   toChoose: { key: 'expenses.unsent.toChoose', tone: 'warning', icon: 'needsYou' },
+  refused: { key: 'expenses.unsent.refused', tone: 'warning', icon: 'needsYou' },
   draft: { key: 'expenses.states.draft', tone: 'warning', icon: 'needsYou' },
   toSend: { key: 'expenses.unsent.toSend', tone: 'info', icon: 'waits' },
   submitted: { key: 'expenses.states.submitted', tone: 'info', icon: 'waits' },
@@ -40,8 +42,13 @@ export function StandingLabel({ standing }: { standing: ClaimStanding }) {
   );
 }
 
+/** Why the office refused a change of a claim, and what to do in it. */
+export const refusedWhy = (refused: Pick<RefusedClaim, 'name' | 'reason'>): MessageKey =>
+  describeConflict({ ...refused, status: 'rejected', input: {}, server: null }).why;
+
 /** Whether the person can still change it: the others are only read. */
-export const isOpen = (standing: ClaimStanding) => standing === 'onPhone' || standing === 'draft';
+export const isOpen = (standing: ClaimStanding) =>
+  standing === 'onPhone' || standing === 'draft' || standing === 'refused';
 
 /** What is still to come back to the person, then each of their claims with where it stands. */
 export function ClaimList({
@@ -50,6 +57,7 @@ export function ClaimList({
   companies,
   sent,
   empty,
+  notDone,
   onNew,
   onOpen,
   onChoose,
@@ -61,6 +69,8 @@ export function ClaimList({
   sent: boolean;
   /** What stands in place of a list with nothing in it. */
   empty: { title: string; detail: string };
+  /** The phone could not open a refused claim again. */
+  notDone: boolean;
   /** Undefined where the person has no company to claim from yet. */
   onNew: (() => void) | undefined;
   onOpen: (id: string) => void;
@@ -77,6 +87,7 @@ export function ClaimList({
             actions: <Actions main={<Button label={t('expenses.newClaim')} onPress={onNew} />} />,
           })}
     >
+      {notDone ? <Notice>{t('drafts.notDone')}</Notice> : null}
       {sent ? <Notice tone="info">{t('expenses.sent')}</Notice> : null}
       {rows.length === 0 ? (
         <EmptyState {...empty} />
@@ -146,11 +157,13 @@ function Row({
     .join(', ');
   const total = t('expenses.rupees', { amount: rupees(row.total) });
   const why =
-    row.standing !== 'rejected'
-      ? undefined
-      : row.reason === null
-        ? t('expenses.askWhy')
-        : t('expenses.turnedDownWhy', { reason: row.reason });
+    row.standing === 'refused' && row.refused !== null
+      ? t(refusedWhy(row.refused))
+      : row.standing !== 'rejected'
+        ? undefined
+        : row.reason === null
+          ? t('expenses.askWhy')
+          : t('expenses.turnedDownWhy', { reason: row.reason });
   const choose = row.standing === 'toChoose';
   const crossed = choose
     ? t('expenses.twoVersions')

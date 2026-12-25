@@ -1,12 +1,11 @@
 // The plans of the sweep of what nothing names (docs/05-database.md §7):
 // `pnpm --filter @shakti/domain exec tsx tests/spike/unnamed-files-explain.ts`.
 // Fills the local database with 200,000 made-up photos of company 1 and 20,000 of company 2, 90 to
-// 1,000 days old, each quality check of one checklist naming five of nine in ten of them, and 100,000
-// recorded prints; then prints `EXPLAIN (ANALYZE, BUFFERS)` of the reads inside the definers as the
+// 1,000 days old, each quality check of one checklist naming five of nine in ten of them; then prints `EXPLAIN (ANALYZE, BUFFERS)` of the reads inside the definers as the
 // table owner, and the time of the definers themselves as the worker: the first step of the pass, one
-// in the middle, the refused files due and a page of a thousand keys. Removes what it made at the
+// in the middle, and the refused files due. Removes what it made at the
 // end. Local database only (prepareDatabase refuses any other host). Not part of CI.
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import { SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -21,7 +20,6 @@ import { sql, type SQL } from 'drizzle-orm';
 
 const BUCKET = 'unnamed-explain';
 const PHOTOS = { 1: 200_000, 2: 20_000 } as const;
-const PRINTS = 100_000;
 const worker = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
 const out = (text: string) => process.stdout.write(`${text}\n`);
 
@@ -75,11 +73,6 @@ async function seed(): Promise<void> {
            where q.id = (select min(id::text)::uuid from qc_inspections
                           where entity_id = ${Number(company)} and reject_reason is distinct from 'volume')`;
       }
-      await tx`
-        insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status, created_by)
-        select n.id, 1, 'quote_pdf', ${BUCKET}, '1/quote_pdf/' || n.id || '.pdf', 'quote.pdf', 'application/pdf',
-               1, repeat('b', 64), 'ready', ${owner?.id ?? ''}
-          from (select app.uuid_v7() as id from generate_series(1, ${PRINTS}::int)) n`;
     }),
   );
   await asMigrator((m) => m`analyze files, qc_inspections`);
@@ -140,18 +133,6 @@ try {
     sql`select file_id from app.unused_files_due(${BUCKET}, now() + interval '1 minute', 100)`,
   );
   out(`due: ${String(due.length)}`);
-  const keys = (
-    await asMigrator(
-      (m) => m<{ key: string }[]>`select key from files
-        where bucket = ${BUCKET} and purpose = 'quote_pdf' order by key limit 999`,
-    )
-  ).map((r) => r.key);
-  const unnamed = await timed(
-    'app.printed_keys_unnamed(), a page of 1,000 keys',
-    sql`select k from app.printed_keys_unnamed(1::smallint, ${BUCKET},
-          array(select jsonb_array_elements_text(${JSON.stringify([...keys, `1/quote_pdf/${newId()}.pdf`])}::jsonb))) k`,
-  );
-  out(`unnamed: ${String(unnamed.length)}`);
 } finally {
   await remove();
   await closeDb();

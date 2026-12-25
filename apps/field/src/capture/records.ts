@@ -9,7 +9,8 @@ import type { SyncEngine } from '../sync/engine';
 import { SYNC_TABLES } from '../sync/schema';
 import { useSyncStatus } from '../sync/sync-context';
 import type { ClaimWork, Place } from './capture';
-import { waitingClaims, type OfficeClaim, type WaitingClaim } from './claims';
+import type { OutboxModel } from '../sync/models';
+import { refusedChanges, waitingClaims, type OfficeClaim, type WaitingClaim } from './claims';
 import type { CheckInDraft } from './draft-kinds';
 import { keptDrafts, useDraftsOf } from './drafts';
 
@@ -27,6 +28,7 @@ export interface CaptureRecords {
    */
   claims: OfficeClaim[];
   waitingClaims: WaitingClaim[];
+  refusedClaims: OutboxModel[];
   claimDrafts: ClaimWork[];
   /** The person's check-ins of today and yesterday, held in the same three places. */
   events: (SyncAttendanceEventRecord & { id: string })[];
@@ -40,6 +42,7 @@ const EMPTY: CaptureRecords = {
   places: [],
   claims: [],
   waitingClaims: [],
+  refusedClaims: [],
   claimDrafts: [],
   events: [],
   waitingCheckIns: [],
@@ -65,6 +68,7 @@ async function readAll(
   // Before the office's records: a command leaves only once its record is there.
   const waiting = await engine.unseenCommands();
   const claims = await waitingClaims(engine);
+  const refused = await refusedChanges(engine);
   return {
     read: true,
     companies: companies
@@ -82,6 +86,7 @@ async function readAll(
       })),
     claims: await rows<SyncExpenseClaimRecord>(SYNC_TABLES.expenseClaims),
     waitingClaims: claims,
+    refusedClaims: refused,
     events: await rows<SyncAttendanceEventRecord>(SYNC_TABLES.attendanceEvents),
     waitingCheckIns: waiting.filter((c) => c.name === 'hr.attendance.check_in').map((c) => c.input),
   };

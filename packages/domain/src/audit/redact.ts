@@ -143,14 +143,18 @@ const PERSONAL_KEYS = new Set([
  * A refused command's input as its audit row keeps it (BLUEPRINT §7.9; the owner's decision of
  * 13-10-2026): the value of every personal field, at any depth, is "removed", so a refusal keeps
  * its reason, its company and its codes and nothing that would identify the person, even when it
- * names no customer the retention job could later find it by. Migration 0131 does the same to
- * the rows written before (`app.audit_without_personal()`); the two must stay in step.
+ * names no customer the retention job could later find it by. What the page showed (`seen`,
+ * AGENTS.md §5) is left out whole: it is the record as it was, with people's words and rates in
+ * it, and nothing that was asked for. Migration 0131 removes the
+ * personal fields of the rows written before (`app.audit_without_personal()`); the two lists must
+ * stay in step.
  */
 export function withoutPersonalDetails(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(withoutPersonalDetails);
   if (value === null || typeof value !== 'object') return value;
   const out: Record<string, unknown> = {};
   for (const [key, v] of Object.entries(value)) {
+    if (key === 'seen') continue;
     out[key] =
       PERSONAL_KEYS.has(normaliseKey(key)) && v !== null && v !== undefined
         ? 'removed'

@@ -570,6 +570,94 @@ describe('a claim the office has', () => {
     TEST_MS,
   );
 
+  /** The office refuses the next first sending of a claim, and holds what comes behind it. */
+  const refuseNext = (reason: string) => {
+    const push = mockPhone.api.syncPush;
+    mockPhone.api.syncPush = (token, key, commands) => {
+      const refused = commands.find((c) => c.name === 'finance.expense.claim.create');
+      if (refused === undefined) return push(token, key, commands);
+      mockPhone.api.syncPush = push;
+      const results = commands.map((c) => {
+        const base = { id: c.id, idempotencyKey: c.idempotencyKey };
+        return c === refused
+          ? {
+              ...base,
+              status: 'rejected' as const,
+              error: { code: 'not_found' as const, reason },
+            }
+          : { ...base, status: 'held' as const, blockedBy: refused.idempotencyKey };
+      });
+      return Promise.resolve({
+        ok: true,
+        data: { serverTime: new Date().toISOString(), results },
+      });
+    };
+  };
+
+  it(
+    'whose first sending was refused stays in My claims, and is sent once put right',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      refuseNext('expense_project_missing');
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(screen.getByRole('tab', { name: /^To check, 1/ })).toBeTruthy();
+      });
+      await tab('expenses');
+      expect(await screen.findByText(t('expenses.unsent.refused'))).toBeTruthy();
+      expect(screen.getByText(t('conflicts.refused.expense_project_missing'))).toBeTruthy();
+      await press(/₹640\.00/);
+      expect(await screen.findByText(t('expenses.refusedTitle'))).toBeTruthy();
+      await press(/^Fuel.*₹640\.00/);
+      await type(t('expenses.amount'), '600');
+      await saveSpend();
+      await press(t('expenses.send'));
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(claimsAt(at)[0]?.record.state).toBe('submitted');
+      });
+      expect(spendsAt(at)).toEqual([['Diesel for the van 600.00']]);
+      expect(screen.getByRole('tab', { name: 'To check' })).toBeTruthy();
+    },
+    TEST_MS,
+  );
+
+  it(
+    'refused with its page open says so there, and goes only when the person gives it up',
+    async () => {
+      const at = await opened();
+      await beginClaim();
+      await fill('640', 'Diesel for the van');
+      await saveSpend();
+      refuseNext('expense_project_missing');
+      await waitFor(async () => {
+        await at.phone.wake();
+        expect(screen.getByText(t('expenses.refusedTitle'))).toBeTruthy();
+      });
+      await press(t('expenses.backToAll'));
+      expect(await screen.findByText(t('expenses.unsent.refused'))).toBeTruthy();
+      for (let i = 0; i < 3; i += 1) await at.phone.wake();
+      expect(claimsAt(at)).toEqual([]);
+      await press(/₹640\.00/);
+      await press(t('expenses.moreForClaim'));
+      await press(t('expenses.giveUpClaim'));
+      expect(await screen.findByText(t('expenses.askGiveUpClaim'))).toBeTruthy();
+      await press(t('expenses.removeNo'));
+      expect(screen.getByRole('button', { name: /^Fuel.*₹640\.00/ })).toBeTruthy();
+      await press(t('expenses.moreForClaim'));
+      await press(t('expenses.giveUpClaim'));
+      await press(t('expenses.giveUpClaimYes'));
+      expect(await screen.findByText(t('expenses.emptyTitle'))).toBeTruthy();
+      expect(await outbox()).toEqual([]);
+      expect(await keptDrafts(engineLike())).toEqual([]);
+    },
+    TEST_MS,
+  );
+
   it.each([['newClaim'], ['giveUp']])(
     'sent from the website while more is typed here, shows both, and %s loses neither unseen',
     async (what) => {

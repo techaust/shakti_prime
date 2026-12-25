@@ -22,6 +22,8 @@ import {
   giveUpTyped,
   handOverClaim,
   onlyTyped,
+  openRefusedClaim,
+  refusalOf,
   reviseClaim,
   sendClaim,
 } from '../capture/claims';
@@ -78,6 +80,7 @@ export function ExpensesScreen({
   const sources = {
     office: records.claims,
     waiting: records.waitingClaims,
+    refused: records.refusedClaims,
     drafts: values as ClaimWork[],
     before: records.claimDrafts,
   };
@@ -126,6 +129,16 @@ export function ExpensesScreen({
     },
     [engine],
   );
+
+  // Refused while it is open here, by the office's answer: it is put right where it stands.
+  const refusal = claimId === undefined ? undefined : refusalOf(claimId, sources);
+  const { office, waiting } = sources;
+  useEffect(() => {
+    if (!shown || sending || refusal === undefined) return;
+    // A full phone: it stays in Changes to check, and opens at the next reading.
+    void openRefusedClaim(engine, refusal.item, { office, waiting }).catch(() => undefined);
+    // Found anew at each showing, the refusal is another only when its row is.
+  }, [engine, shown, sending, refusal?.item.id]);
 
   // A refused claim opened again takes the place of what this screen showed: a claim left open here
   // was handed over, or stays typed, as the person went.
@@ -216,6 +229,7 @@ export function ExpensesScreen({
         office={records.claims}
         companies={records.companies}
         sent={sent}
+        notDone={failed}
         empty={
           records.companies.length === 0
             ? { title: t('today.notReachedTitle'), detail: t('expenses.noCompany') }
@@ -247,7 +261,20 @@ export function ExpensesScreen({
         }
         onOpen={(id) => {
           setSent(false);
-          setClaimId(id);
+          setFailed(false);
+          const back = refusalOf(id, sources);
+          if (back === undefined) {
+            setClaimId(id);
+            return;
+          }
+          openRefusedClaim(engine, back.item, sources).then(
+            () => {
+              setClaimId(id);
+            },
+            () => {
+              setFailed(true);
+            },
+          );
         }}
         onChoose={onChoose}
       />
@@ -386,6 +413,10 @@ export function ExpensesScreen({
       at={began}
       standing={standing ?? 'onPhone'}
       refused={work?.refused}
+      onGiveUp={() => {
+        if (work !== undefined) void giveUpTyped(engine, work);
+        leaveClaim();
+      }}
       today={dayKey(now)}
       companies={records.companies}
       placeName={(projectId) => {

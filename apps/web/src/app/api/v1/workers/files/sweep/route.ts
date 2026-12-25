@@ -44,9 +44,9 @@ const CALLS_SWEEP_BUDGET_MS = 10_000;
 const SELFIES_BUDGET_MS = 5_000;
 
 /**
- * How long the sweep of what no record or file row names keeps starting work, last of all: this
- * much, or what is left of `RUN_WORK_MS` when the steps before it took long. An hour it is passed by
- * costs nothing, since it goes on where it stopped.
+ * How long the sweep of the photos no record names keeps starting work, last of all: this much, or
+ * what is left of `RUN_WORK_MS` when the steps before it took long. An hour it is passed by costs
+ * nothing, since it goes on where it stopped.
  */
 const UNNAMED_BUDGET_MS = 6_000;
 /** The part of `maxDuration` after which a run starts nothing more. */
@@ -58,9 +58,8 @@ const RUN_WORK_MS = 52_000;
  * (`sweepRetiredFiles`, for both), then the abandoned uploads, the
  * import purge (audit SEC-1: import files deleted once their job ends or after a week, rows cleared
  * after the reconciliation period; `purgeImports`), the calls' upkeep, the privacy exports and
- * erased files (DP1), the selfies' retention (F4), and last what nothing names (`sweepUnnamed`): the
- * photos and signatures taken for a record that never came, 60 days on, and the bytes of printed
- * papers whose file was never recorded. The replaced files go first because a proof
+ * erased files (DP1), the selfies' retention (F4), and last the photos and signatures taken for a
+ * record that never came, 60 days on (`sweepUnnamed`). The replaced files go first because a proof
  * page prints a bank account in full and their time is short and fixed: a later step that fails or
  * runs to the route's limit then never costs them their hour. A company whose list or record fails
  * there costs neither the other companies nor the later steps theirs, and the run still answers a
@@ -111,25 +110,19 @@ export async function POST(request: Request): Promise<Response> {
     const erasedFiles = await sweepErasedFiles({ store, requestId });
     // F4: check-in selfies past their days removed (phase 4 design §8.5).
     const selfies = await expireSelfies({ store, requestId, budgetMs: SELFIES_BUDGET_MS });
-    const unnamed = await sweepUnnamed({
+    const unusedFiles = await sweepUnnamed({
       store,
       requestId,
       budgetMs: Math.min(UNNAMED_BUDGET_MS, RUN_WORK_MS - (Date.now() - started)),
     });
     // Every step had its turn, but a company's files were not listed or recorded: the hour counts as
     // failed, so one that keeps failing reaches the owner.
-    if (
-      retired.failed +
-        packageLabels.failed +
-        unnamed.unusedFiles.failed +
-        unnamed.printedKeys.failed >
-      0
-    ) {
+    if (retired.failed + packageLabels.failed + unusedFiles.failed > 0) {
       logger.log('error', 'files.sweep_incomplete', {
         requestId,
         retired,
         packageLabels,
-        ...unnamed,
+        unusedFiles,
       });
       await recordJobOutcome('files-sweep', 'failed', { requestId, scheduled });
       return workerFailure('internal', requestId, headers);
@@ -145,7 +138,7 @@ export async function POST(request: Request): Promise<Response> {
         selfies,
         retired,
         packageLabels,
-        ...unnamed,
+        unusedFiles,
       },
       { headers },
     );
