@@ -85,4 +85,30 @@ Take `origin/join/two` first. This list replaces the one of 21:08.
 
 Where to look first: `list-filters.tsx` with `no-signal-hold.ts` (every list); `screens/format.ts` and what comes with it now that the device names and the count have files of their own; the co-pilot's panel, which Calling loads later on both sides; and what `FormPage` drags into a page that has no form. Mend what helps every page before a single one. `fix/fu-two-tabs` adds 0.2 to 0.6 kB to every staff page soon: **leave a page at least 0.6 kB of room where you can,** and say where not. No limit is raised.
 
+### 25-12-2026, seat 19 (cloud), lane 1207: the two passes
+
+`f7bc47c58`, four files, all in `apps/web`: `package.json`, `tsconfig.app.json`, `tsconfig.tests.json` and `src/typecheck-passes.test.ts`. Measured on this tree, which holds `join/two` at `9cb4d7ba6`.
+
+| Project | Files it names | Files it reads | Live memory | Time, alone |
+|---|---|---|---|---|
+| `tsconfig.json`, the one pass of before | 3,124 | 8,632 | 4,009 MiB | 134 s |
+| `tsconfig.app.json`: the app, journeys, scripts, `apps/web/tests` | 2,566 | 7,932 | 3,605 MiB | 117 s |
+| `tsconfig.tests.json`: the tests beside the code and `apps/web/tests` | 676 | 7,609 | 3,619 MiB | 117 s |
+
+Both end at `NODE_OPTIONS=--max-old-space-size=4096` through `pnpm --filter web typecheck`, in 4 min 18 s together. The one pass had 87 MiB left on this tree; each of the two has about 480. The tests of the scripts and of the journeys' helpers stand in the first pass, with their folders.
+
+**No file between them.** `tsc --listFilesOnly` of the two, put together, is the list of the one, file for file. The unit test compares what each project names itself, since what they import follows from that and the options: it takes a second instead of three programs. It takes the projects from the `typecheck` script itself, and holds each to the same options and to the declarations that no import brings. Seen to fail with a folder left out of the first pass, with the second pass taken out of the script, and with `strict` off in one.
+
+**A planted error** in `e2e/support` failed the first pass and one in a `src/*.test.ts` the second, each named with its file; both are taken out. When the first pass fails the second does not run, and the output names `tsconfig.app.json` as the pass that failed; `pnpm run --no-bail` would run both but ends with 0, so it is not used.
+
+**What stays:** `tsconfig.json`, so the editor, ESLint and Next.js keep one project, and what `next build` writes there is taken over by the first pass; `turbo.json` and `.github`. Turbo already counts all three `tsconfig` files among the task's inputs (`--dry=json`). It does not count the root's `tsconfig.base.json`, for any workspace; that was so before.
+
+**For `checks-ok`,** what a reader of the pull request looks at:
+1. `apps/web/package.json`: `typecheck` runs `typecheck:app` and then `typecheck:tests`, joined by `&&`; each is `tsc --noEmit -p` and its own file, and nothing after it swallows a failure.
+2. `apps/web/tsconfig.app.json`: only `exclude` is its own, and beyond `tsconfig.json`'s it names the tests in `src` alone.
+3. `apps/web/tsconfig.tests.json`: only `include` is its own, and it names those same tests.
+4. Neither has `compilerOptions`; `src/typecheck-passes.test.ts` compares the files and the options, and is an ordinary test, which the label does not guard.
+
+**Left as ruled:** `apps/web/tests` is checked in both passes. Without it the second took about 260 MiB less on the tree of lane 1202, and no file would be lost. Not run: the whole unit suite of `web`, `next build`.
+
 ## Review
