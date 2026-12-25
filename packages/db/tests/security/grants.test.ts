@@ -711,6 +711,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.dealer_order_credit(smallint,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
       'app.dealer_outstanding_from_tally(smallint,uuid)',
+      // Who decides a person's leave or claims now, by name; for HR, who does in a company where a
+      // manager may not.
+      'app.deciders_of(text,uuid[])',
+      'app.decides_in_place(smallint)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).
       'app.dial_facts(uuid,uuid)',
       // J10: a pack for the electricity company, the render worker's print loader.
@@ -792,6 +796,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A quote's or an order's availability per line, status only without inventory.stock.read
       // (H2).
       'app.line_availability(text,uuid)',
+      // Which of a company's staff may decide leave and claims, for HR.
+      'app.managers_who_decide(smallint)',
       // Whose sign-in the last night closed, for the Executives and HR.
       'app.night_closed_sign_ins(timestamp with time zone)',
       // R2: whether an order still has goods out (a dispatch not yet delivered, or anything
@@ -881,6 +887,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.salary_sheet_people(smallint,date)',
       // J5: when the people on a visit are busy, and where the board's projects are.
       'app.schedule_busy(uuid[],timestamp with time zone,timestamp with time zone)',
+      // Who of the people named cannot go on a visit of the company, in one word.
+      'app.schedule_people(smallint,uuid[],timestamp with time zone,timestamp with time zone)',
       'app.schedule_site_points(uuid[])',
       // Integration Health and the hourly check read each scheduled job's last run (audit 2026-10).
       'app.scheduled_jobs()',
@@ -944,6 +952,12 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).
       'app.visit_replies_of_ended_projects(uuid[])',
+      // The visits a last day, leave or another role leaves without their person, ids only, and those
+      // that have none now.
+      'app.visits_after_last_day(uuid,date)',
+      'app.visits_in_leave(uuid)',
+      'app.visits_needing_somebody(smallint)',
+      'app.visits_of_role(uuid,smallint[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
       // Integration Health's webhook counts and failed rows (P5).

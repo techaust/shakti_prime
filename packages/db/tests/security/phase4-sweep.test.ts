@@ -873,6 +873,20 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({ 1: uuid(SWEEP_RECORDS.visit) }),
   },
+  'app.schedule_people(smallint,uuid[],timestamp with time zone,timestamp with time zone)': {
+    of: 'fu-booked-and-away, who cannot go on a visit, in one word',
+    control: { by: 'owner:project_manager' },
+    // An id of nobody: whoever it names goes on no visit.
+    args: () => ({
+      1: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
+      2: sql`now()`,
+      3: sql`now() + interval '1 day'`,
+    }),
+  },
+  'app.visits_needing_somebody(smallint)': {
+    of: 'fu-booked-and-away, the visits whose person cannot come',
+    control: { by: 'owner:project_manager' },
+  },
   'app.people_not_going(smallint,uuid[])': {
     of: 'vs-visits, who can go on no visit any more, or not yet',
     control: { by: 'owner:project_manager' },

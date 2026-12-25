@@ -1035,6 +1035,10 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_bucket: () => sql`'matrix'::text`,
   },
   'app.cancel_order_finance(uuid)': { p_order: () => uuid(SWEEP_RECORDS.cancelledOrder) },
+  'app.deciders_of(text,uuid[])': {
+    p_permission: () => sql`'hr.leave.approve'::text`,
+    p_employees: () => sql`array[${uuid(PHASE5_RECORDS.managedEmployee)}]`,
+  },
   'app.drop_attendance_selfie(smallint,uuid,timestamp with time zone)': {
     p_file: () => uuid(matrixId(1, 0xc0)),
   },
@@ -1339,6 +1343,8 @@ const isPastGuard = (fn: string, outcome: SweepOutcome): boolean =>
 const NO_ANSWER: Readonly<Record<string, string>> = {
   'app.leave_sole_approver(uuid)':
     'answers false while anybody else in the company may approve, as the fixture’s people may; its yes is proved in packages/domain (leave-withdrawal.test.ts)',
+  'app.managers_who_decide(smallint)':
+    'answers nobody where nobody on the staff may decide, as on the fixture’s; its yes is proved in booked-and-away.test.ts',
   'app.tally_require_admin()':
     'returns void: the check the connector’s and releases’ definers make before their own work',
   'app.tally_require_connector(smallint,text)':
