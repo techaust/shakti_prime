@@ -525,7 +525,7 @@ The database was migrated from empty by the first suite, with 0480's text as it 
 **The plans** are those of part 1. The new step reads the calls by `provider_calls_contact_phone_idx`, once for each erasure.
 
 #### What other branches need
-- **The erasure (on `main` since #494): N1 is not in it.** a chat photo or a paper whose bytes went before the erasure keeps `lastFour`. `messaging.media.expire` still leaves the digits, so this comes back after the release, when 0480 has cleared the old ones. It is the clean-up's statement of a few lines, and `erase_privacy_people()` is handed the customers and the chats it needs: a small slice of its own.
+- **The erasure (on `main` since #494): N1 is not in it.** A chat photo or a paper whose bytes went before the erasure keeps `lastFour`. `messaging.media.expire` still leaves the digits, so this comes back after the release, when 0480 has cleared the old ones. It is the clean-up's statement of a few lines, and `erase_privacy_people()` is handed the customers and the chats it needs: a small slice of its own.
 - **`fix/fu-erase-assistants`:** this slice's migrations have moved again (0479, 0480) and 0480 was edited in place, so its database must be made new after it takes this branch in. If it redefines `erase_privacy_people()`, it starts from 0480's text.
 - **Whoever redefines `erase_privacy_people()` or `record_inbound_call()`** starts from 0480.
 
