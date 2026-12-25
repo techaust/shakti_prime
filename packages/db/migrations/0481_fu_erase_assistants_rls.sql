@@ -14,6 +14,19 @@ $$;
 revoke execute on function app.assistant_word_keys() from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
 
+-- The guards ask for each row whether its subject is named in this transaction. Asked of the id as an
+-- id, the answer comes from the index; as text it read every name of the transaction for every row,
+-- which is what a chat of sixty messages and its audit rows cost most of.
+create or replace function app.in_lead_anonymise_scope(p_subject text) returns boolean
+  language sql stable security definer set search_path = '' as $$
+  select p_subject is not null
+     and exists (select 1 from app.lead_anonymise_scope s
+                  where s.tx = pg_catalog.pg_current_xact_id()
+                    and s.subject_id = case when pg_catalog.pg_input_is_valid(p_subject, 'uuid')
+                                            then p_subject::uuid end)
+$$;
+--> statement-breakpoint
+
 -- 2. A suggestion changes only its decision, once, except that it loses those keys, all of them and
 --    nothing else, when its own id is named in this transaction.
 create or replace function app.agent_actions_append_only() returns trigger
@@ -318,16 +331,15 @@ declare
 begin
   select coalesce(pg_catalog.array_agg(a.id), '{}'), coalesce(pg_catalog.array_agg(distinct a.run_id), '{}')
     into v_actions, v_runs
-    from public.agent_actions a
-   where a.id in (
-     select x.id from public.agent_actions x
+    from (
+     select x.id, x.run_id from public.agent_actions x
       where x.input_json ->> 'opportunityId'
             = any (array(select l::text from pg_catalog.unnest(p_leads) l))
      union
-     select x.id from public.agent_actions x
+     select x.id, x.run_id from public.agent_actions x
       where x.input_json ->> 'threadId' is not null
         and x.input_json ->> 'threadId'
-            = any (array(select t::text from pg_catalog.unnest(p_threads) t)));
+            = any (array(select t::text from pg_catalog.unnest(p_threads) t))) a;
   v_items := array(select i.id from public.inbox_items i where i.agent_action_id = any (v_actions));
 
   insert into app.lead_anonymise_scope (tx, subject_id)

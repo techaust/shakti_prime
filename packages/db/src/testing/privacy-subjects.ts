@@ -363,7 +363,7 @@ async function customer(
   await tx`insert into whatsapp_messages (id, entity_id, thread_id, direction, kind, template_name,
                                           template_params, status, sent_by)
     values (${told}, 1, ${ids.thread}, 'outbound', 'template', 'privacy_fixture',
-            ${tx.json([marker])}, 'sent', ${o})`;
+            ${tx.json([marker])}, 'queued', ${o})`;
   add(rows, 'whatsapp_messages', ids.message, pressed, unkept, told);
   const disposition = await tx<{ id: string }[]>`
     select d.id from call_dispositions d

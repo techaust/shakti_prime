@@ -297,8 +297,11 @@ interface Row {
 }
 const rowOf = async (table: string, id: string): Promise<Record<string, unknown>> =>
   ((await rowsOf(table, 'id', id)) as Row[])[0]?.row ?? {};
+/** In one order, whatever became of them in between. */
 const rowsBy = async (table: string, column: string, id: string) =>
-  ((await rowsOf(table, column, id)) as Row[]).map((r) => r.row);
+  ((await rowsOf(table, column, id)) as Row[])
+    .map((r) => r.row)
+    .sort((a, b) => String(a.id).localeCompare(String(b.id)));
 
 /** A row without some of its columns, to compare what must stay. */
 const without = (row: Record<string, unknown>, ...columns: string[]) =>
@@ -811,13 +814,14 @@ describe('only what is the person’s own', () => {
     expect((await everything(shared, made)).slice(1)).toEqual(before);
   });
 
-  it('a chat with no customer, found by the person’s number, goes with its trace', async () => {
-    const c = await customer();
-    const talk = await chat(c, { account: null });
-    const [s] = await drafts(c.account, talk, c.personName);
+  it('a chat of their number that hangs on another customer goes with its trace, and leaves them theirs', async () => {
+    const [c, elsewhere] = [await customer(), await customer()];
+    const talk = await chat(c, { account: elsewhere.account });
+    const [s] = await drafts(elsewhere.account, talk, c.personName);
     await erase({ kind: 'contact', id: c.person }, 'erase');
     expect(await placesOf(allOf(c))).toEqual([]);
     expect(await rowsBy('agent_run_traces', 'id', s?.trace ?? '')).toEqual([]);
+    expect((await placesOf(allOf(elsewhere))).length).toBeGreaterThan(0);
   });
 
   it('erasing or cleaning a second time changes nothing more', async () => {

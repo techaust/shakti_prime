@@ -106,6 +106,7 @@ export const ONE_WAY_ONLY: Readonly<Record<Way, Readonly<Record<string, string>>
     'privacy_request_items.said': 'The request itself; the clean-up has none.',
     'privacy_requests.erased_at': 'The request itself; the clean-up has none.',
     'privacy_requests.erasure_json': 'The request itself; the clean-up has none.',
+    'privacy_requests.ready_at': 'The request itself; the clean-up has none.',
     'whatsapp_threads.contact_phone_id':
       'A chat that stays with another person of a shared number. The clean-up leaves no one.',
   },

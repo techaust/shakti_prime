@@ -138,6 +138,7 @@ const ENTRIES = {
       'erased_at',
       'export_expires_at',
       'export_requested_at',
+      'ready_at',
       'received_on',
       'state_changed_at',
       'updated_at',
