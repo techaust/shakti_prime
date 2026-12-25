@@ -4,6 +4,7 @@ import {
   hasGrant,
   newId,
   RecordAgentRunInput,
+  withoutAssistantWords,
   type AgentAutonomy,
   type AgentRunOutcome,
   type InboxSubjectType,
@@ -71,10 +72,14 @@ export const recordAgentRun = defineCommand({
   },
   input: RecordAgentRunInput,
   output: AgentRunDto,
-  // The trace's prompts and answers stay in the trace: the audit row counts its calls.
-  auditInput: (input) => ({
-    ...input,
-    trace: input.trace === undefined ? undefined : { calls: input.trace.length },
+  // The trace's prompts and answers stay in the trace: the audit row counts its calls. The words of
+  // the proposal stay in the action, where an erasure finds them: the row names what was left out.
+  auditInput: ({ trace, proposal, ...rest }) => ({
+    ...rest,
+    ...(proposal === undefined
+      ? {}
+      : { proposal: { ...proposal, input: withoutAssistantWords(proposal.input) } }),
+    ...(trace === undefined ? {} : { trace: { calls: trace.length } }),
   }),
   auditFields: [
     'agent',

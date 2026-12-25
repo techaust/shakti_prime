@@ -7,6 +7,7 @@ import {
   InboxItemDoneDto,
   InboxItemRefInput,
   ORCHESTRATOR_ACTION_TYPES,
+  withoutAssistantWords,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
@@ -245,6 +246,8 @@ export const editInboxItem = defineCommand({
   peopleOnly: true,
   input: EditInboxItemInput,
   output: InboxDecisionDto,
+  // The changed words stay in the action, where an erasure finds them.
+  auditInput: (input) => ({ ...input, changes: withoutAssistantWords(input.changes) }),
   auditFields: DECISION_FIELDS,
   handler: (ctx, input) => approve(ctx, input, input.changes),
 });
