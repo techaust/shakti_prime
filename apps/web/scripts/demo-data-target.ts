@@ -117,7 +117,9 @@ export function demoTarget(env: Environment, preLaunchRef: string | undefined): 
   }
   // The set-password links of a hosted run point at the one site.
   if (site?.origin !== SITE_ORIGIN) {
-    throw new DemoTargetRefused(`BETTER_AUTH_URL must be ${SITE_ORIGIN}, or the links would not open.`);
+    throw new DemoTargetRefused(
+      `BETTER_AUTH_URL must be ${SITE_ORIGIN}, or the links would not open.`,
+    );
   }
   return { kind: 'hosted', projectRef: preLaunchRef };
 }
