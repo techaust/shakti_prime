@@ -2275,6 +2275,7 @@
       "link": "Open the schedule",
       "linkAll": "All {count} visits",
       "empty": "No visit is booked for tomorrow.",
+      "noCrew": "{count, plural, one {# visit is booked, and nobody is in its crew yet.} other {# visits are booked, and nobody is in their crews yet.}}",
       "visit": "Visit",
       "customer": "Customer",
       "who": "Who",

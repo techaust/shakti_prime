@@ -149,7 +149,7 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      {...(!opens && left <= 0
+      {...(!opens && (left <= 0 || shown.length === 0)
         ? {}
         : {
             link: (
@@ -159,13 +159,16 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
                 }
                 left={left}
               >
-                {left > 0 ? t('linkAll', { count: formatCount(count) }) : t('link')}
+                {left > 0 && shown.length > 0
+                  ? t('linkAll', { count: formatCount(count) })
+                  : t('link')}
               </Rest>
             ),
           })}
     >
-      {count === 0 ? (
-        <p className="text-text-muted">{t('empty')}</p>
+      {shown.length === 0 ? (
+        // A crew nobody is in yet has a visit all the same, and no row to stand in.
+        <p className="text-text-muted">{count === 0 ? t('empty') : t('noCrew', { count })}</p>
       ) : (
         <PlainTable
           caption={t('caption')}

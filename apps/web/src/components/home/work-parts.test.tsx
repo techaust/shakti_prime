@@ -575,7 +575,8 @@ describe('the Project Manager', () => {
     // A crew nobody is in yet has a visit all the same.
     answers.by.homeScheduleTomorrow = [{ ...day(1, 0), visits: 1, lanes: [] }];
     const crew = await html(<Tomorrow reach={reach} />);
-    expect(crew).toContain('All 1 visits');
+    expect(crew).toContain('1 visit is booked, and nobody is in its crew yet.');
+    expect(crew).toContain('Open the schedule');
     expect(crew).not.toContain('No visit is booked');
   });
 
