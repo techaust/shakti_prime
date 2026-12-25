@@ -349,6 +349,10 @@ The last mends are read and right. Now this slice comes onto the collecting bran
 | Whole lint | `fc648361d` | one error, in a test of mine; mended, `components/hr` again on `98e2d5f8c`, passed |
 | `format:check`, `copy-lint`, `db:generate`, `db:docs`, `machines:docs` | `fc648361d` | passed, nothing changed |
 | `pnpm build`, `js-budget` | `98e2d5f8c`, and `60a45858b` alone | every page within its limit but the one named above, on both |
+| Typecheck of `web`, again | `d3a1d91b1` | passed |
+| Journeys `hr`, `person-leaves`, `settings-hr`, `salary-sheet`, `incentives`, `who-sees-pay`, on a new database seeded once, the sign-ins included | `d3a1d91b1` | 62 in each project, none failed: light 61 passed and 1 skipped, dark 59 and 3, phone 60 and 2; pictures were written anew, not compared |
+
+**Stopped by the lead here** (25-12-2026, 09:38 UTC), with the journeys passed. Not done: the score of the person's page, the list of pictures that change, and the unit tests and the lint run whole again after the one failure of each. The branch holds `join/two` at `60a45858b`, not its newer commits.
 
 ## Review
 
