@@ -666,6 +666,6 @@ describe('the records of a breach', () => {
     expect(sent).not.toHaveBeenCalled();
     await typeIn(boxOf('incident-records'), '12');
     await click(button(words.incidentSubmit));
-    expect(sent).toHaveBeenCalledWith(expect.objectContaining({ recordsAffected: 12 }));
+    expect(sent.mock.calls[0]?.[0]).toMatchObject({ recordsAffected: 12 });
   });
 });
