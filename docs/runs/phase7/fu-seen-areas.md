@@ -119,25 +119,64 @@ It stands joined there since 12:16 India time, with the projects' and the settin
 
 ## Review
 
-Draft, seat 17 (lane 1108). The suite, the trials of every command and the broken rules are done; the journeys and the browser follow and may change what is said of the screens.
+Seat 17 (lane 1108), 25-12-2026, of what this slice adds on 9dd39ff2c. **Verdict: not yet. Findings 1 and 2 change first; both are small and in the pages of the prices alone. The twelve commands, their locks, who is told what and the other forms are sound.** The line of `ci.yml` below must also be in before CI can pass.
 
-**Run so far**
+### Findings
 
-- `pnpm test:security`, whole, once, on a new database: db 4,044, domain 4,648, web 1,067 passed and 3 skipped, no failure.
-- Every command of the table by one script, two people on two connections, the first change still open when the second presses: 12 of 12 refuse the press made on an older reading once the first is committed, let it through when it is taken back, write nothing on a refusal (every table counted and hashed), keep the record as the colleague left it, tell what the page then shows and by whom, and answer a repeat with its key alike without a second row. Eleven wait for the open change; the ask for papers does not, as the slice says.
-- Every command as thirteen roles, one company of several, another company, without the reads and without the price's: who may not press is told nothing. No refusal carries a cost, and a price goes only to who reads prices.
-- 40 people typing one first price at once: one saved, 39 told, no deadlock. 75 presses of prices, approvals, withdrawals and new lists crossed on two lists: no deadlock. A typed price takes 11 ms on this machine.
-- 41 rules broken one at a time in the commands and the pages: 33 fail a test. The rest are weighed below.
+| # | Severity | Where | What is wrong, and how it shows | The fix |
+|---|---|---|---|---|
+| 1 | High, confirmed in the browser | `apps/web/src/components/pricing/set-price.tsx:120` | Set a price sends the page's live price as read (`list?.price`), not the one the form was opened with (AGENTS §5, step 7; every other form here keeps it). A press whose answer is lost has the page read again behind the form. A colleague had set 95 in place of 100 meanwhile: only the small line under the box went from "It is ₹100.00 on this list now" to "₹95.00"; no notice and no name. The press again saved 90 over the 95. It did the same on the list in use ("Use it for new quotes"), so the price counts for quotes at once. Also, with nobody else about, a press that had gone through while its answer was lost is saved a second time by the press again: what it read is another by then, so its key is new, and the audit trail and the event stand twice (the price history does not). | Keep the lists' states and prices as the form opened (`useState`, as `curve-form.tsx` and `credit-forms.tsx` do), and give `useAsRead` those. A test that gives the form other `lists` between the lost press and the next one: `after-lost.test.tsx` mocks the refresh, so it cannot see this. |
+| 2 | Medium, confirmed in the browser; to be mended with 1 | `apps/web/src/components/pricing/price-box.tsx:43` | On the last box of the typed list, or the only one after a search, Enter stays in the box. Enter twice, 60 to 300 ms apart, or held down, saved 90 over a colleague's 95: the first press was refused, and the second counted as the answer to a notice that had stood for a moment or, at 120 ms, was never on the screen. The dialogs guard against this by moving the focus to the notice. In a longer list Enter goes to the next box, and nothing is written over. | Take no Enter that repeats (`event.repeat`), and none for the first second or so after the refusal came; *Try again* stays as it is. A test of both. |
+| 3 | Low, confirmed | `packages/domain/src/commands/projects/project-shared.ts:116` | "Nobody where more than one person changed it" is this slice's own decision and has no test: with one of the two named, all 66 tests of the projects and the subsidy pass. | One case: two people change the details, a third is refused and told nobody's name. |
+| 4 | Low, confirmed | `set-price.tsx`, `answer-form.tsx`, `use-typed-prices.ts` | Four rules of the pages that no test holds: what was told of one list is not said of another; the page is read again once Set a price closes after a refusal; the approval is of the sending the form was opened on, not of the page's newer one; a lost typed price goes again with what it first read. | A case each beside those that are there. |
+| 5 | Low, confirmed | `apps/web/src/components/projects/answer-form.tsx`, "Papers sent" | Papers returned and sent again within one minute read "What you read 25-12-2026 20:12, Now 25-12-2026 20:12": the notice says that something changed and shows the same twice. Rare, and the approval is still held back. | A follow-up: say "Sent again" where both read alike. |
+| 6 | Low, plausible | `projects.subsidy.gate.reject`, in `SAFE` | The state machine refuses a return of papers that were returned already, but papers returned and sent again are "submitted" once more, so a return can be recorded on a sending its page did not show. No money and no approval follows, and the papers can be sent again. It is part two's line, not this slice's. | A follow-up: give it `submittedAt`, as the approval has. |
 
-**Not caught by a test, so far**
+### The commands, each by one script
 
-- `projectChangedBy()` naming one of two people who changed a project (`packages/domain/src/commands/projects/project-shared.ts`): the slice's own rule, "nobody where more than one did", has no test.
-- `SetPrice` keeping what it was told of one list for another, and reading the page again after closing.
-- `AnswerForm` taking the page's newer sending as read in place of the one it was opened with.
+Two people on two connections, the first change still open when the second presses.
 
-**Seen in the browser, two people at once, to be mended**
+| Command | Waits for the open change | Taken back | Committed | A name | Without `seen` |
+|---|---|---|---|---|---|
+| `pricing.price.set` (first and later price) | yes | saved | refused, told the price | yes | refused |
+| `pricing.list.approve` | yes | saved | refused, told what is not priced and what others set | yes | refused |
+| `pricing.list.archive` | yes | saved | refused, told the state | yes | refused |
+| `sales.dealer_terms.set` (first and later terms) | yes | saved | refused, told both figures | yes | refused |
+| `catalogue.item.update` | yes | saved | refused | yes | passes, for the import, which is so |
+| `catalogue.kit.update` | yes | saved | refused | yes | refused |
+| `catalogue.pump_curve.set` (first and later curve) | yes | saved | refused | yes | refused |
+| `projects.project.assign` | yes | saved | refused | yes | refused |
+| `projects.subsidy.application.update` | yes | saved | refused | yes | refused |
+| `projects.subsidy.gate.approve` | yes | refused: the papers are back with the sender | refused, told the sending | yes | refused |
+| `documents.request.create` | no, as the slice says | sent | sent as its page showed; refused for the next press | none, as decided | passes, for an assistant's draft, which is so |
+| `crm.commission_rule.set` | yes | saved | refused, told the open rule | yes | refused |
 
-- Set a price, a press whose answer is lost, a colleague's price meanwhile, the press again: the colleague's price is written over with no notice and no name. The page's live price is sent as read (`apps/web/src/components/pricing/set-price.tsx`, `useAsRead` on `list?.price`). With nobody else about, the same press again is saved a second time under a new key.
-- The typed list with one row in sight, or its last row: Enter twice 60 to 300 ms apart, or Enter held down, writes over a colleague's price before anybody could read that it was there (`apps/web/src/components/pricing/price-box.tsx`).
+- Each: an older reading is refused with nobody about; a refused press leaves every table of the schema as it was (counted and hashed; the audit trail alone has its line); the record stays as the colleague left it; what is told is what the page then shows; the press with what was told goes through; the same press with its key again gives the same answer and no row. The ask for papers has one a day, so its repeat is refused as already asked.
+- Each as the eleven roles, the assistant, the workers, another company, one of several, and an Executive without the reads or without the prices': whoever may not press is told nothing. A price, a dealer's terms and a commission are told only to who may press and read them; no answer holds a cost or a supplier's rate; the kit and the item tell none. Somebody who may set prices and not read them is refused before anything is compared; no role is so today. An outsider's name is hidden by the command and by the row policy both.
+- 40 first prices of one item at once: one saved, 39 told, no deadlock. 75 prices, approvals, withdrawals and new lists crossed on two lists: no deadlock. The order is the same everywhere, the list first, then the item's turn, then the row. A price takes 11 ms here, 200 on one list in turn.
 
-The other forms (an item, a kit, a commission rule, a dealer's terms, a project's details, the ask for papers) keep what was typed, name who and what, take the focus, and pass at the next press; a lost answer there is refused with the notice as it should be. The curve, the people and the answer follow. The journeys of the price master and the subsidy pass, 61 of 61.
+### What the lead asked
+
+- **The builder's decisions.** The turn by name is needed (without it two first prices both save, and a test fails) and safe with an approval, a withdrawal and another list. Nobody still sends `draftOnly` or `shown`; an older page or an open tab that does gets "This page was open since before the system was updated. Load it again, then do this once more", and nothing is saved. Nobody named where two people changed it is right, but see 3. The audit trail of a project's people holds ids alone, and a test holds it so. A paper two steps ask for is named by both asks and stands once on the page. The question before a WhatsApp message names the papers that will be asked for, after the refusal too.
+- **Money first.** Leaving the box, coming back and leaving again, *Try again*, typing on while one saves, a slow answer, a second tab of one's own ("You changed it … on another page") and no signal: none writes over a colleague's price on the typed list, but for finding 2. A dealer's limit with no signal at the press and a colleague's terms meanwhile is refused with the notice, and so are a project's details. An approval of papers sent again is refused, keeps the day and the load typed, shows the new load and asks for it. Set a price is finding 1.
+- **Callers that are no page.** `/api/v1`, the field app, the voice agent, the Tally connector and the workers use none of the twelve. The import of items and the assistant's ask for papers leave `seen` out and are listed so. The demonstration data, the load seed and the journeys' set-up send what stands.
+- **`LOAD_PATHS`: the proposed line is right.** It names `price-sheet.ts` and keeps what the old one named. Until it is there `ci-journeys.test.ts` fails, so CI is red; the change needs `checks-ok`.
+- **Meeting `fix/fu-seen-buying`.** Conflicts in six files: `as-read-list.test.ts` (keep both lists of `ASKS`, and drop from `WAITS` the approval and the ask for papers, which this slice brings, and what that branch brings), `answer-form.tsx` and `details-form.tsx` (keep this slice's `seen` and that branch's `loadFromTyped()`: `sanctionedLoadKw: allowed` with `seen`), `subsidy.test.ts` (a press goes through both helpers), `document-collection.test.ts` (this slice's reading, from the page's own `missingOf`) and `subsidy.spec.ts` (the imports). `en.json` merges by itself. The tests' helpers `as-shown.ts` here and `shown-now.ts` with `schedule-shown.ts` there do one thing for other commands: whoever comes second can hang this one's entries in theirs and keep one. No conflict shows, so to be looked at by hand: `use-as-read.ts` and `use-command.ts` are newer there, and new callers of the twelve commands in that branch's tests need `seen` (typecheck finds them).
+
+### The tests' strength
+
+41 rules broken one at a time, in eleven of the commands and seven pages: 33 fail a test. Of the eight that do not, two change nothing (the row's own lock under the turn by name; the company filter the row policy repeats), five are findings 3 and 4, and one is a name shown where a list only came to be in use by its day (`set-price.ts`), too small for a line of its own.
+
+### The screens
+
+Each form as a refused press leaves it, two people at once: a typed price, Set a price, an item, a kit, a curve, a commission rule, a dealer's terms, a project's details and people, the answer, the ask for papers. At 1280, 400 and 320 px, light and dark: axe finds nothing, nothing overlaps or is cut off, the notice takes the focus (the typed list says it beside its box), Enter on it saves nothing, what was typed stays, an untouched box follows the colleague, and the next press goes through. With the text doubled at 320 px the page is up to 29 px too wide: that is the shared top bar and the shared dialog, not this slice.
+
+### Run and not run
+
+- `pnpm test:security`, whole, once, on a new database: db 4,044, domain 4,648, web 1,067 passed, 3 skipped, none failed.
+- Journeys on the production build of this branch: `price-master` and `subsidy`, all three projects, 61 of 61, pictures not compared.
+- Unit tests of the pages of prices, projects, pipelines, catalogue and sales lists: 300 passed, and `ci-journeys.test.ts` fails as said.
+- `js-budget` fails on `/procurement/orders/[id]/edit` alone (188.1 of 188 kB), which is not this slice's.
+- Documents: DATABASE, SECURITY and the data dictionary say what the code does.
+- Only read, not run: the journeys of the catalogue, dealer credit, pipelines and the ask for papers; the Linux pictures; the whole unit suite, lint and typecheck, which the builder ran.
+- The slot's database `postgres` holds the suite's rows, two runs of journeys and this review's archived trial items and lists, and `e2e:seed` now stops there at the sizing agent's suggestion (it passes on a new database): make it again before the next journeys.
