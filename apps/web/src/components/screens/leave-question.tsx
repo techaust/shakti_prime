@@ -7,7 +7,8 @@ import { ConfirmDialog } from './confirm-dialog';
 export interface LeaveWords {
   title: string;
   body: string;
-  stay: string;
+  /** The button that keeps the person here, where "Keep editing" is not what it does. */
+  stay?: string;
 }
 
 /**
@@ -15,14 +16,14 @@ export interface LeaveWords {
  * its words are a group of their own: only the parts of the app that guard a page are sent them.
  */
 export function LeaveQuestion({
+  words,
   onStay,
   onLeave,
-  words,
 }: {
+  /** What is lost, where it is something else than changes a form has not saved. */
+  words?: LeaveWords | undefined;
   onStay: () => void;
   onLeave: () => void;
-  /** The page's own words, where nobody knows whether the changes are saved. */
-  words?: LeaveWords | undefined;
 }) {
   const t = useTranslations('unsaved');
   const common = useTranslations('common');

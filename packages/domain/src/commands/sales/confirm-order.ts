@@ -61,7 +61,7 @@ export const confirmSalesOrder = defineCommand({
   auditFields: [...ORDER_AUDIT_FIELDS, 'commissionBasis', 'commissionAmount'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
-    if (accountType === 'dealer') await lockDealerCredit(ctx, row);
+    if (accountType === 'dealer') await lockDealerCredit(ctx, row.entityId, row.accountId);
     const credit = await creditFactsOf(ctx.tx, row, accountType);
     const record = { ...salesOrderRecordOf(row, accountType), credit };
     const actor = { kind: 'principal' as const, principal: ctx.principal };

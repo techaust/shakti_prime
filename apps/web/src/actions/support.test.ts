@@ -1,4 +1,4 @@
-import { CreateSalesOrderInput } from '@shakti/contracts';
+import { CancelDispatchInput, DomainError } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted((): { principal: { id: string } | undefined; held: boolean } => ({
@@ -36,30 +36,32 @@ describe('signedInIn', () => {
 });
 
 describe('parseInput', () => {
-  const press = {
-    entityId: 2,
-    accountId: '01a2ac33-25db-7131-b32a-762a5e78b087',
-    lines: [{ itemId: '01a2ac33-255a-7173-9554-4f89435a5f26', qty: '2' }],
+  const input = {
+    entityId: 1,
+    dispatchId: '018f0000-0000-7000-8000-000000000001',
+    reason: 'Made twice',
+    seen: { state: 'draft' },
   };
-  const answer = (raw: unknown) => {
+  const refusalOf = (raw: unknown) => {
     try {
-      return parseInput(CreateSalesOrderInput, raw);
-    } catch (e) {
-      return e;
+      parseInput(CancelDispatchInput, raw);
+    } catch (error) {
+      return error instanceof DomainError ? { ...error.details, code: error.code } : error;
     }
+    return undefined;
   };
 
-  it('tells a page from before the action asked for what it showed to refresh', () => {
-    for (const seen of [{}, { seen: null }, { seen: { grandTotal: 5 } }]) {
-      expect(answer({ ...press, ...seen })).toMatchObject({
-        code: 'conflict',
-        details: { reason: 'conflict' },
-      });
+  it('asks to refresh a page whose facts have another form, and nothing else', () => {
+    expect(refusalOf(input)).toBeUndefined();
+    for (const seen of [{}, { state: 'draft', total: '1.00' }, 'draft', null]) {
+      expect(refusalOf({ ...input, seen })).toEqual({ code: 'conflict', reason: 'conflict' });
     }
-    expect(answer({ ...press, seen: { grandTotal: '100.00' } })).toMatchObject(press);
   });
 
-  it('names the box where something typed is wrong, whatever the page showed', () => {
-    expect(answer({ ...press, lines: [] })).toMatchObject({ code: 'validation_failed' });
+  it('names what was typed wrong, whatever the page showed', () => {
+    expect(refusalOf({ ...input, reason: '', seen: {} })).toMatchObject({
+      code: 'validation_failed',
+      issues: [{ path: 'reason' }, { path: 'seen.state' }],
+    });
   });
 });

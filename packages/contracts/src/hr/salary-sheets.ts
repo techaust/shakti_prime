@@ -122,6 +122,16 @@ export const SalarySheetContentDto = z
 export type SalarySheetContentDto = z.infer<typeof SalarySheetContentDto>;
 
 /**
+ * One word for every person's row of a month as it would be made now (`markOf()`): the check
+ * answers it, and the sheet made from that check is held to it. The rows are too many to send back.
+ */
+const SheetFigures = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** The month as the check showed it to whoever makes the sheet. */
+export const SalarySheetAsRead = z.object({ figures: SheetFigures });
+export type SalarySheetAsRead = z.infer<typeof SalarySheetAsRead>;
+
+/**
  * `hr.salary_sheet.issue`: the next version of a company's sheet for a month over in India.
  * `seenVersion` is the version the person last saw (0 for none); a later version made meanwhile
  * refuses theirs. Every version after the first says why it replaces the one before.
@@ -132,6 +142,7 @@ export const IssueSalarySheetInput = z
     month: SalarySheetMonthSchema,
     seenVersion: z.number().int().min(0),
     reason: z.string().trim().min(SALARY_SHEET_REASON_MIN).max(SALARY_SHEET_REASON_MAX).optional(),
+    seen: SalarySheetAsRead.strict().optional(),
   })
   .strict();
 export type IssueSalarySheetInput = z.input<typeof IssueSalarySheetInput>;
@@ -188,6 +199,17 @@ export type SalarySheetDownloadDto = z.infer<typeof SalarySheetDownloadDto>;
 export const SalarySheetPayeeDto = z.object({ userId: IdSchema, name: z.string() }).strict();
 export type SalarySheetPayeeDto = z.infer<typeof SalarySheetPayeeDto>;
 
+/** The most people each warning names; its count covers everyone. */
+export const SALARY_SHEET_WARNING_NAMES = 50;
+
+/** A person a warning is about. */
+export const SalarySheetWarningPersonDto = z
+  .object({ employeeId: IdSchema, name: z.string() })
+  .strict();
+export type SalarySheetWarningPersonDto = z.infer<typeof SalarySheetWarningPersonDto>;
+
+const WarningPeople = z.array(SalarySheetWarningPersonDto).max(SALARY_SHEET_WARNING_NAMES);
+
 /** What to look at before making the sheet; only a payee not on the staff list refuses it. */
 export const SalarySheetWarningsDto = z
   .object({
@@ -198,6 +220,10 @@ export const SalarySheetWarningsDto = z
     /** Requests to correct a day of the month still waiting for a decision. */
     waitingRegularisations: z.number().int().min(0),
     payeesNotOnStaff: z.array(SalarySheetPayeeDto),
+    /** The people the three counts above are about, each once, by name. */
+    undecided: WarningPeople,
+    noShift: WarningPeople,
+    waiting: WarningPeople,
   })
   .strict();
 export type SalarySheetWarningsDto = z.infer<typeof SalarySheetWarningsDto>;
@@ -225,6 +251,8 @@ export const SalarySheetCheckDto = z
     peopleCount: z.number().int().min(0),
     /** People whose figures differ from the current version, or who are on one side alone. */
     changedCount: z.number().int().min(0),
+    /** Of every person's row, on whichever page: what `hr.salary_sheet.issue` is sent as read. */
+    figures: SheetFigures,
     warnings: SalarySheetWarningsDto,
     lines: z.array(SalarySheetCheckLineDto),
     nextCursor: z.string().nullable(),

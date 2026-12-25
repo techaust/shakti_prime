@@ -111,9 +111,12 @@ describe('serial patterns', () => {
     for (const pattern of slowest) {
       expect(serialPatternProblem(pattern)).toBeUndefined();
       for (const serial of ['1'.repeat(100), `${'1'.repeat(99)}Y`]) {
-        const started = performance.now();
+        // The processor's own time: by the wall clock, a machine that gives another program its
+        // turn meanwhile adds that program's milliseconds.
+        const started = process.cpuUsage();
         expect(serialFitsPattern(pattern, serial)).toBe(false);
-        expect(performance.now() - started).toBeLessThan(50);
+        const { user, system } = process.cpuUsage(started);
+        expect((user + system) / 1_000).toBeLessThan(50);
       }
     }
   });

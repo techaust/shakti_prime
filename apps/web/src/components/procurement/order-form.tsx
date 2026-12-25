@@ -1,29 +1,42 @@
 'use client';
 
-import type { ItemVendorDto, PurchaseOrderRefDto } from '@shakti/contracts';
-import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
-import type { Route } from 'next';
+import type {
+  ItemVendorDto,
+  PurchaseOrderRefDto,
+  VendorDto,
+  VendorQuoteDto,
+  VendorSheetDto,
+  VendorSheetWithQuotesDto,
+} from '@shakti/contracts';
+import { Button, DateInput, Field, Select, Textarea, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+  type ComponentProps,
+} from 'react';
 import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
-import { FailureMessage } from '../screens/failure';
-import { formText } from '../screens/form-data';
-import { askBeforeLeaving } from '../screens/unsaved';
+import {
+  changedLines,
+  lineBox,
+  lineProblems,
+  linesToSend,
+  quotesFor,
+  type DraftLine,
+} from '../../screens/order-draft';
+import { purchaseHref } from '../../screens/buying-links';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
-import type { OrderFormAsks } from './order-form-asks';
-
-/** A line as the form keeps it while the person writes. */
-export interface DraftLine {
-  key: string;
-  itemId: string;
-  qty: string;
-  /** Typed rate; empty keeps the line's rate (on a change) or leaves it for later. */
-  rate: string;
-  fromQuote: boolean;
-}
+import { FormPage } from '../shell/form-page';
 
 /** A company the person may write the order for, and whether they enter supplier rates in it. */
 export interface OrderCompany {
@@ -32,261 +45,285 @@ export interface OrderCompany {
   canRate: boolean;
 }
 
-const QTY = /^\d{1,9}(\.\d{1,3})?$/;
-const RATE = /^\d{1,10}(\.\d{1,4})?$/;
+/** The vendor's page as the form reads it: its items and, for a reader of rates, its quotes. */
+export type VendorSheet = VendorSheetDto | VendorSheetWithQuotesDto;
+
+/** The draft being changed. */
+export interface SavedDraft {
+  id: string;
+  /** Its vendor, who stays also when what they supply could not be read. */
+  vendor: { id: string; name: string };
+  hubId: string;
+  expectedAt: string | null;
+  notes: string | null;
+  lines: DraftLine[];
+}
+
+const FORM = 'purchase-order-form';
+const quotesOf = (sheet: VendorSheet | undefined): readonly VendorQuoteDto[] =>
+  sheet !== undefined && 'quotes' in sheet ? sheet.quotes : [];
+const lineOf = (item: ItemVendorDto): DraftLine => ({
+  itemId: item.itemId,
+  name: item.itemName,
+  sku: item.sku,
+  unit: item.unit,
+  qty: '',
+});
+
+// What a new order starts with, and the items once a vendor is known, come when they are needed.
+// `lazy` alone, since Next.js's `dynamic` weighs more here than the smaller parts it would fetch.
+const OrderStart = lazy(() => import('./order-start').then((m) => ({ default: m.OrderStart })));
+const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.OrderItems })));
 
 /**
- * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the
- * vendor and the hub goods go to, the expected date, notes, and lines of the items the vendor
- * supplies with their quantities in the purchase unit. A person who reads supplier rates types a
- * rate or takes the vendor's current quote; anyone else leaves the rates to one who does. The
- * amounts and the tax are worked out on the server, never here.
+ * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the vendor
+ * by search, the hub the goods go to, the day they are expected, and the items the vendor supplies
+ * with their quantities in the unit they are bought in. A person who reads supplier rates types each
+ * rate or takes the vendor's quote; anyone else sees no box and no word of it.
+ * The amounts and the tax are worked out on the server when the draft is saved, never here.
  *
- * Nothing is chosen for the person: with several companies or several hubs, each starts empty.
- * Changing the vendor of an order with lines, or leaving a part-filled one, asks first.
+ * Nothing is chosen for the person: with several companies or several hubs, each starts empty. What
+ * is wrong is said under its own box. Another vendor takes the items with it, so that asks first, as
+ * does leaving what is not saved.
  */
 export function OrderForm({
+  title,
+  description,
+  back,
   entityId,
   companies,
-  orderId,
-  vendors,
+  sheet: startSheet,
+  itemId: wanted,
   hubs,
   canRate: canRateHere,
-  initial,
+  draft,
 }: {
+  title: string;
+  description?: string | undefined;
+  back: NonNullable<ComponentProps<typeof FormPage>['back']>;
   /** The order's company; none while the person has still to choose it. */
-  entityId?: number;
+  entityId?: number | undefined;
   /** The companies to choose from, when the top bar shows more than one; none on a draft. */
-  companies?: readonly OrderCompany[];
-  /** The draft being changed; none for a new order. */
-  orderId?: string;
-  vendors: readonly { id: string; name: string }[];
+  companies?: readonly OrderCompany[] | undefined;
+  /** The vendor the form starts with. */
+  sheet?: VendorSheet | undefined;
+  /** An item the person came to order, added once a vendor that supplies it is chosen. */
+  itemId?: string | undefined;
   hubs: readonly { id: string; name: string }[];
   /** Whether the person enters supplier rates in `entityId`; `companies` says it for each. */
   canRate: boolean;
-  initial?: {
-    vendorId: string;
-    hubId: string;
-    expectedAt: string | null;
-    notes: string | null;
-    lines: DraftLine[];
-  };
+  draft?: SavedDraft | undefined;
 }) {
   const t = useTranslations('procurement.orderForm');
+  const common = useTranslations('common');
   const router = useRouter();
-  const create = useCommand(createPurchaseOrder);
-  const update = useCommand(updatePurchaseOrder);
-  const command = orderId === undefined ? create : update;
-  const [vendorId, setVendorId] = useState(initial?.vendorId ?? '');
-  const [items, setItems] = useState<ItemVendorDto[]>([]);
-  const [lines, setLines] = useState<DraftLine[]>(initial?.lines ?? []);
-  const [problem, setProblem] = useState<string | undefined>();
-  const vendorItems = useQuery<{ items: ItemVendorDto[] }>();
-  const loadItems = vendorItems.load;
-  const [companyId, setCompanyId] = useState(entityId === undefined ? '' : String(entityId));
-  const canRate =
-    companies === undefined
-      ? canRateHere
-      : (companies.find((c) => String(c.id) === companyId)?.canRate ?? false);
+  const command = useCommand<PurchaseOrderRefDto>(
+    draft === undefined ? createPurchaseOrder : updatePurchaseOrder,
+  );
+  const reading = useQuery<VendorSheet>();
+
+  const wantedLine = (from: VendorSheet | undefined): DraftLine[] => {
+    const item = from?.items.find((i) => i.itemId === wanted);
+    return item === undefined ? [] : [lineOf(item)];
+  };
+  const [companyId, setCompanyId] = useState(entityId);
+  const [vendor, setVendor] = useState<Pick<VendorDto, 'id' | 'name'> | undefined>(
+    draft?.vendor ?? startSheet?.vendor,
+  );
+  const [sheet, setSheet] = useState(startSheet);
   // The one hub there is, or the draft's own while it is still in use; else the person chooses.
-  const onlyHub = hubs.length === 1 && initial === undefined ? hubs[0]?.id : undefined;
-  const startHub = hubs.find((h) => h.id === initial?.hubId)?.id ?? onlyHub ?? '';
-  const [touched, setTouched] = useState(false);
-  const guard = useLeaveGuard(touched);
-  /** The vendor chosen instead, while the person is asked about the lines it would remove. */
-  const [otherVendor, setOtherVendor] = useState<string | undefined>();
-  const [Asks, setAsks] = useState<{ Dialog: typeof OrderFormAsks } | undefined>();
-  const vendorSelect = useRef<HTMLSelectElement>(null);
-  const addSelect = useRef<HTMLSelectElement>(null);
-  const linesHeading = useRef<HTMLHeadingElement>(null);
+  const onlyHub = hubs.length === 1 && draft === undefined ? hubs[0]?.id : undefined;
+  const startHub = hubs.find((h) => h.id === draft?.hubId)?.id ?? onlyHub ?? '';
+  const [hubId, setHubId] = useState(startHub);
+  const [expected, setExpected] = useState({ iso: draft?.expectedAt ?? undefined, text: '' });
+  const [notes, setNotes] = useState(draft?.notes ?? '');
+  const [startLines] = useState(() => draft?.lines ?? wantedLine(startSheet));
+  const [lines, setLines] = useState(startLines);
+  // What is wrong is said once Save was pressed, and goes from a box as soon as it is put right.
+  const [checked, setChecked] = useState(false);
+  const [saved, setSaved] = useState(false);
+  // What takes the keyboard's place once it is drawn, as a line that was added does.
+  const next = useRef<string | undefined>(undefined);
+  const takeFocus = () => {
+    const place = next.current === undefined ? null : document.getElementById(next.current);
+    // A part whose code is still on its way asks again once it stands (`onShown`).
+    if (place === null) return;
+    place.focus();
+    next.current = undefined;
+  };
+  useEffect(takeFocus);
 
-  // The vendor question loads once something is typed, so the page does not carry it until then.
-  useEffect(() => {
-    if (!touched) return;
-    let left = false;
-    void import('./order-form-asks').then((asks) => {
-      if (!left) setAsks({ Dialog: asks.OrderFormAsks });
-    });
-    return () => {
-      left = true;
-    };
-  }, [touched]);
+  const canRate = companies?.find((c) => c.id === companyId)?.canRate ?? canRateHere;
+  const quotesOfLine = (itemId: string) => quotesFor(quotesOf(sheet), itemId, companyId);
+  // A page that came without the vendor's items could not read them; the person may try again.
+  const unread =
+    sheet !== undefined || reading.pending
+      ? undefined
+      : (reading.failure ?? (draft === undefined ? undefined : { error: 'internal', attempt: 0 }));
+  const changes =
+    Number(companyId !== entityId) +
+    Number(vendor?.id !== (draft?.vendor ?? startSheet?.vendor)?.id) +
+    Number(hubId !== startHub) +
+    Number(
+      expected.iso !== (draft?.expectedAt ?? undefined) ||
+        (expected.text !== '' && expected.iso === undefined),
+    ) +
+    Number(notes !== (draft?.notes ?? '')) +
+    changedLines(startLines, lines);
+  const guard = useLeaveGuard(changes > 0 && !saved);
+  const { fieldError, formFailure } = useFieldFailure(command.failure, [
+    'vendorId',
+    'deliverToWarehouseId',
+    'expectedAt',
+    'notes',
+  ]);
 
-  // The items the chosen vendor supplies (U1's links), the only ones an order of it lists.
-  useEffect(() => {
-    if (vendorId === '') return;
-    loadItems(
-      () => getVendor({ vendorId }),
-      (sheet) => {
-        setItems(sheet.items);
+  /** What is missing or wrong, by the box it is wrong in, in the order of the page. */
+  const problems: { box: string; says: ReactNode }[] = [
+    ...(companies !== undefined && companyId === undefined
+      ? [{ box: 'order-company', says: t('companyMissing') }]
+      : []),
+    ...(vendor === undefined ? [{ box: 'order-vendor', says: t('vendorMissing') }] : []),
+    ...(hubId === '' ? [{ box: 'order-hub', says: t('hubMissing') }] : []),
+    ...(expected.text !== '' && expected.iso === undefined
+      ? [{ box: 'order-expected', says: t('expectedWrong') }]
+      : []),
+    ...lines.flatMap((line) => {
+      const wrong = lineProblems(line, canRate, quotesOfLine(line.itemId));
+      return [
+        ...(wrong.qty === undefined
+          ? []
+          : [{ box: lineBox('qty', line.itemId), says: t(wrong.qty) }]),
+        ...(wrong.rate === undefined
+          ? []
+          : [{ box: lineBox('rate', line.itemId), says: t(wrong.rate) }]),
+      ];
+    }),
+    ...(vendor !== undefined && lines.length === 0
+      ? [{ box: 'order-add-item', says: t('linesMissing') }]
+      : []),
+  ];
+  const wrongIn = (box: string) =>
+    checked ? problems.find((problem) => problem.box === box)?.says : undefined;
+
+  const readVendor = (chosen: { id: string; name: string }) => {
+    reading.load(
+      () => getVendor({ vendorId: chosen.id }),
+      (answer) => {
+        setSheet(answer);
+        setLines((now) => (now.length === 0 ? wantedLine(answer) : now));
       },
     );
-  }, [vendorId, loadItems]);
-
-  const itemName = (id: string) => {
-    const found = items.find((i) => i.itemId === id);
-    return found === undefined ? '' : `${found.itemName} (${found.sku})`;
+  };
+  const chooseVendor = (chosen: { id: string; name: string }) => {
+    setVendor(chosen);
+    next.current = 'order-change-vendor';
+    readVendor(chosen);
+  };
+  /** Each vendor supplies its own items, so the lines go with the vendor. */
+  const dropVendor = () => {
+    setVendor(undefined);
+    setSheet(undefined);
+    setLines([]);
+    next.current = 'order-vendor';
+  };
+  const setLine = (itemId: string, change: Partial<DraftLine>) => {
+    setLines((now) => now.map((l) => (l.itemId === itemId ? { ...l, ...change } : l)));
+  };
+  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
+  const removeLine = (itemId: string) => {
+    const at = lines.findIndex((l) => l.itemId === itemId);
+    const near = lines[at + 1] ?? lines[at - 1];
+    next.current = near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`;
+    setLines(lines.filter((l) => l.itemId !== itemId));
   };
 
-  function setLine(key: string, change: Partial<DraftLine>) {
-    setLines((current) => current.map((l) => (l.key === key ? { ...l, ...change } : l)));
-  }
-
-  function addLine(itemId: string) {
-    if (itemId === '' || lines.some((l) => l.itemId === itemId)) return;
-    setLines((current) => [
-      ...current,
-      { key: crypto.randomUUID(), itemId, qty: '1', rate: '', fromQuote: false },
-    ]);
-  }
-
-  function chooseVendor(id: string) {
-    if (id === vendorId) return;
-    if (lines.length > 0) setOtherVendor(id);
-    else changeVendor(id);
-  }
-
-  /** Each vendor supplies its own items, so the lines go with the vendor. */
-  function changeVendor(id: string) {
-    setVendorId(id);
-    setLines([]);
-  }
-
-  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
-  function removeLine(key: string, button: HTMLButtonElement) {
-    const row = button.closest('li');
-    const near = row?.nextElementSibling ?? row?.previousElementSibling;
-    (near?.querySelector('button') ?? addSelect.current ?? linesHeading.current)?.focus();
-    setTouched(true);
-    setProblem(undefined);
-    setLines((current) => current.filter((l) => l.key !== key));
-  }
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    if (companies !== undefined && companyId === '') {
-      setProblem(t('companyMissing'));
+  const save = (event: SyntheticEvent) => {
+    event.preventDefault();
+    if (command.pending || saved) return;
+    const [first] = problems;
+    if (first !== undefined) {
+      setChecked(true);
+      const box = document.getElementById(first.box);
+      (box?.matches('input, select, textarea') === false
+        ? box.querySelector<HTMLElement>('input')
+        : box
+      )?.focus();
       return;
     }
-    if (vendorId === '') {
-      setProblem(t('vendorMissing'));
-      return;
-    }
-    if (formText(data, 'hubId') === '') {
-      setProblem(t('hubMissing'));
-      return;
-    }
-    if (lines.length === 0) {
-      setProblem(t('linesMissing'));
-      return;
-    }
-    if (lines.some((l) => !QTY.test(l.qty.trim()) || Number(l.qty) <= 0)) {
-      setProblem(t('qtyWrong'));
-      return;
-    }
-    if (canRate && lines.some((l) => l.rate.trim() !== '' && !RATE.test(l.rate.trim()))) {
-      setProblem(t('rateWrong'));
-      return;
-    }
-    setProblem(undefined);
-    const expected = formText(data, 'expectedAt');
-    const notes = formText(data, 'notes');
-    const payloadLines = lines.map((l) => ({
-      itemId: l.itemId,
-      qty: l.qty.trim(),
-      ...(canRate && l.fromQuote ? { rateFromQuote: true } : {}),
-      ...(canRate && !l.fromQuote && l.rate.trim() !== '' ? { rate: l.rate.trim() } : {}),
-    }));
-    const done = (ref: PurchaseOrderRefDto) => {
-      setTouched(false);
-      toast.success(
-        orderId === undefined
-          ? t('created', { number: ref.poNo })
-          : t('saved', { number: ref.poNo }),
-      );
-      router.push(`/procurement/orders/${ref.id}` as Route);
+    const order = {
+      deliverToWarehouseId: hubId,
+      expectedAt: expected.iso ?? null,
+      notes: notes.trim() === '' ? null : notes.trim(),
+      lines: linesToSend(lines, canRate),
     };
-    if (orderId === undefined) {
-      create.run(
-        {
-          // With one company in the top bar the order is that one's; with several, the one chosen.
-          entityId: companies === undefined ? entityId : Number(companyId),
-          vendorId,
-          deliverToWarehouseId: formText(data, 'hubId'),
-          expectedAt: expected === '' ? null : expected,
-          notes: notes === '' ? null : notes,
-          lines: payloadLines,
+    command.run(
+      draft === undefined
+        ? { entityId: companyId, vendorId: vendor?.id, ...order }
+        : { purchaseOrderId: draft.id, ...order },
+      (ref) => {
+        setSaved(true);
+        toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
+        router.push(purchaseHref(ref.id));
+      },
+      {
+        // A quote that was taken has ended or gone since: read again, so that its line says so.
+        onFailed: ({ error }) => {
+          if (error !== 'po_quote_missing' || vendor === undefined) return;
+          setChecked(true);
+          readVendor(vendor);
         },
-        done,
-      );
-    } else {
-      update.run(
-        {
-          purchaseOrderId: orderId,
-          deliverToWarehouseId: formText(data, 'hubId'),
-          expectedAt: expected === '' ? null : expected,
-          notes: notes === '' ? null : notes,
-          lines: payloadLines,
-        },
-        done,
-      );
-    }
-  }
+      },
+    );
+  };
 
   return (
-    <>
-      <form
-        onSubmit={submit}
-        onChange={() => {
-          setTouched(true);
-          // What was asked for may be put right by this change; saving says what is still missing.
-          setProblem(undefined);
-        }}
-        className="flex max-w-4xl flex-col gap-5"
-        noValidate
-      >
-        <div className="grid gap-4 sm:grid-cols-2">
-          {companies === undefined ? null : (
-            <Field id="order-company" label={t('company')}>
-              <Select
-                name="entityId"
-                required
-                value={companyId}
-                onChange={(e) => {
-                  setCompanyId(e.target.value);
-                }}
-              >
-                <option value="">{t('chooseCompany')}</option>
-                {companies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          )}
-          <Field id="order-vendor" label={t('vendor')}>
+    <FormPage
+      title={title}
+      description={description}
+      back={back}
+      changes={saved ? 0 : changes}
+      save={
+        <Button type="submit" form={FORM} pending={command.pending}>
+          {t(draft === undefined ? 'createSubmit' : 'saveSubmit')}
+        </Button>
+      }
+      cancel={
+        <Button asChild variant="secondary">
+          <Link href={back.href}>{common('notNow')}</Link>
+        </Button>
+      }
+    >
+      <form id={FORM} onSubmit={save} className="flex flex-col gap-5" noValidate>
+        {draft !== undefined ? null : (
+          <Suspense>
+            <OrderStart
+              companies={companies}
+              companyId={companyId}
+              onCompany={setCompanyId}
+              vendor={vendor}
+              lines={lines.length}
+              onVendor={chooseVendor}
+              onAnotherVendor={dropVendor}
+              wrongIn={wrongIn}
+              refused={fieldError('vendorId')}
+              onShown={takeFocus}
+            />
+          </Suspense>
+        )}
+        <div className="grid gap-5 sm:grid-cols-2">
+          <Field
+            id="order-hub"
+            label={t('hub')}
+            error={wrongIn('order-hub') ?? fieldError('deliverToWarehouseId')}
+          >
             <Select
-              ref={vendorSelect}
-              name="vendorId"
-              required
-              value={vendorId}
-              disabled={orderId !== undefined}
-              onChange={(e) => {
-                chooseVendor(e.target.value);
+              name="hubId"
+              value={hubId}
+              onChange={(event) => {
+                setHubId(event.target.value);
               }}
             >
-              <option value="">{t('chooseVendor')}</option>
-              {vendors.map((v) => (
-                <option key={v.id} value={v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field id="order-hub" label={t('hub')}>
-            <Select name="hubId" required defaultValue={startHub}>
               {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
               {hubs.map((h) => (
                 <option key={h.id} value={h.id}>
@@ -295,153 +332,72 @@ export function OrderForm({
               ))}
             </Select>
           </Field>
-          <Field id="order-expected" label={t('expected')} helper={t('expectedHelper')}>
+          <Field
+            id="order-expected"
+            label={t('expected')}
+            helper={t('expectedHelper')}
+            error={wrongIn('order-expected') ?? fieldError('expectedAt')}
+          >
             <DateInput
-              name="expectedAt"
-              {...(initial?.expectedAt ? { defaultValue: initial.expectedAt } : {})}
+              {...(draft?.expectedAt ? { defaultValue: draft.expectedAt } : {})}
+              onValueChange={(iso, text) => {
+                setExpected({ iso, text });
+              }}
             />
-          </Field>
-          <Field id="order-notes" label={t('notes')} helper={t('notesHelper')}>
-            <Textarea name="notes" maxLength={1000} rows={2} defaultValue={initial?.notes ?? ''} />
           </Field>
         </div>
 
         <section aria-labelledby="order-lines" className="flex flex-col gap-3">
-          <h2 id="order-lines" ref={linesHeading} tabIndex={-1} className="text-h3">
+          <h2 id="order-lines" className="text-h3">
             {t('lines')}
           </h2>
-          {vendorId === '' ? (
-            <p className="text-text-muted text-sm">{t('vendorFirst')}</p>
-          ) : items.length === 0 && !vendorItems.pending ? (
-            <p className="text-text-muted text-sm">{t('noItems')}</p>
+          {vendor === undefined ? (
+            <p className="text-text-muted">{t('vendorFirst')}</p>
           ) : (
-            <Field id="order-add-item" label={t('addItem')}>
-              <Select
-                ref={addSelect}
-                value=""
-                onChange={(e) => {
-                  addLine(e.target.value);
+            <Suspense>
+              <OrderItems
+                vendorId={vendor.id}
+                items={sheet?.items}
+                unread={unread}
+                onReadAgain={() => {
+                  readVendor(vendor);
                 }}
-              >
-                <option value="">{t('chooseItem')}</option>
-                {items
-                  .filter((i) => !lines.some((l) => l.itemId === i.itemId))
-                  .map((i) => (
-                    <option key={i.itemId} value={i.itemId}>
-                      {`${i.itemName} (${i.sku})`}
-                    </option>
-                  ))}
-              </Select>
-            </Field>
+                lines={lines}
+                canRate={canRate}
+                quoteOf={(itemId) => quotesOfLine(itemId)[0]}
+                quotes={quotesOf(sheet)}
+                entityId={companyId}
+                wrongIn={wrongIn}
+                onAdd={(item) => {
+                  setLines((now) => [...now, lineOf(item)]);
+                  next.current = lineBox('qty', item.itemId);
+                }}
+                onChange={setLine}
+                onRemove={removeLine}
+                onShown={takeFocus}
+              />
+            </Suspense>
           )}
-          <ul className="flex flex-col gap-3">
-            {lines.map((line, index) => (
-              <li
-                key={line.key}
-                className="border-border grid gap-3 rounded-lg border p-3 sm:grid-cols-[2fr_1fr_1fr_auto]"
-              >
-                <p className="self-center font-medium">
-                  {itemName(line.itemId) || t('lineItem', { n: index + 1 })}
-                </p>
-                <Field id={`line-qty-${line.key}`} label={t('qty')}>
-                  <Input
-                    inputMode="decimal"
-                    value={line.qty}
-                    onChange={(e) => {
-                      setLine(line.key, { qty: e.target.value });
-                    }}
-                  />
-                </Field>
-                {canRate ? (
-                  <Field
-                    id={`line-rate-${line.key}`}
-                    label={t('rate')}
-                    helper={
-                      line.fromQuote
-                        ? t('rateFromQuote')
-                        : orderId === undefined
-                          ? undefined
-                          : t('rateKept')
-                    }
-                  >
-                    <Input
-                      inputMode="decimal"
-                      value={line.rate}
-                      disabled={line.fromQuote}
-                      onChange={(e) => {
-                        setLine(line.key, { rate: e.target.value });
-                      }}
-                    />
-                  </Field>
-                ) : (
-                  <p className="text-text-muted self-center text-sm">{t('rateLater')}</p>
-                )}
-                <div className="flex flex-col justify-center gap-1">
-                  {canRate ? (
-                    <label className="flex items-center gap-2 text-sm">
-                      <input
-                        type="checkbox"
-                        checked={line.fromQuote}
-                        onChange={(e) => {
-                          setLine(line.key, { fromQuote: e.target.checked, rate: '' });
-                        }}
-                      />
-                      {t('useQuote')}
-                    </label>
-                  ) : null}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => {
-                      removeLine(line.key, e.currentTarget);
-                    }}
-                    aria-label={t('removeLine', { item: itemName(line.itemId) })}
-                  >
-                    {t('remove')}
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
         </section>
-        {problem === undefined ? null : (
-          <p role="alert" className="text-danger text-sm">
-            {problem}
-          </p>
-        )}
-        {command.failure === undefined ? null : <FailureMessage failure={command.failure} />}
-        <div className="flex gap-2">
-          <Button type="submit" pending={command.pending}>
-            {orderId === undefined ? t('createSubmit') : t('saveSubmit')}
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              askBeforeLeaving(() => {
-                // Where there is no page before, the form stays and a further change is asked about.
-                setTouched(false);
-                router.back();
-              });
-            }}
-          >
-            {t('back')}
-          </Button>
-        </div>
-        {otherVendor === undefined || Asks === undefined ? null : (
-          <Asks.Dialog
-            lineCount={lines.length}
-            returnFocusTo={() => [vendorSelect.current]}
-            onYes={() => {
-              setOtherVendor(undefined);
-              changeVendor(otherVendor);
-            }}
-            onClose={() => {
-              setOtherVendor(undefined);
+
+        <Field
+          id="order-notes"
+          label={t('notes')}
+          helper={t('notesHelper')}
+          error={fieldError('notes')}
+        >
+          <Textarea
+            maxLength={1000}
+            rows={3}
+            value={notes}
+            onChange={(event) => {
+              setNotes(event.target.value);
             }}
           />
-        )}
+        </Field>
+        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
-    </>
+    </FormPage>
   );
 }

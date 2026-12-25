@@ -51,6 +51,7 @@ async function pickAndReady(page: Page, serial: string | null): Promise<void> {
   await expect(page.getByRole('heading', { name: /^Dispatch \d+$/ })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Mark ready' }))).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.getByRole('button', { name: 'Mark ready' }).click();
   await expect(dialog).toBeHidden();
@@ -89,6 +90,7 @@ async function sendOff(page: Page): Promise<void> {
 async function recordArrival(page: Page): Promise<void> {
   await (await hydrated(page.getByRole('button', { name: 'Record arrival' }))).click();
   const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
   await expectNoAxeViolations(page, DIALOG_ONLY);
   await dialog.locator('input[type="file"]').setInputFiles({
     name: 'Material at the site.png',
@@ -223,6 +225,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
       await page.goto(sheet);
       await (await hydrated(page.getByRole('button', { name: 'Record e-way bill' }))).click();
       const dialog = page.getByRole('dialog');
+      await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
       await dialog.getByLabel('E-way bill number').fill(DISPATCH_JOURNEY.ewayBillNo[projectName()]);
       await dialog.getByLabel('Valid from').fill(localIn(-1));

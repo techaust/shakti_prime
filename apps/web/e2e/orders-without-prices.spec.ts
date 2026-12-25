@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
   dataGrid,
@@ -76,16 +76,21 @@ async function answersOf(
     async (route) => {
       const request = route.request();
       unread += 1;
-      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-      if (response !== undefined) {
+      let response: APIResponse;
+      try {
+        response = await route.fetch({ maxRedirects: 0 });
         answers.push({
           kind: request.method() === 'POST' ? 'action' : request.resourceType(),
           text: await response.text(),
         });
+      } catch (e) {
+        // The browser is told, and the journey fails there and then with the address.
+        await route.abort().catch(() => undefined);
+        throw new Error(`${request.method()} ${request.url()} gave no answer`, { cause: e });
+      } finally {
+        unread -= 1;
       }
-      unread -= 1;
-      // The page closed or gave the part up: it never reached the browser.
-      if (response === undefined) return;
+      // Given up by the page meanwhile, it never reached the browser.
       await route.fulfill({ response }).catch(() => undefined);
     },
   );
@@ -298,11 +303,14 @@ test.describe('as the Inventory Manager, the prices', () => {
     page,
   }) => {
     await page.goto('/catalogue');
-    await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Price lists' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('₹');
+    // The address of the prices leads to the same items without them.
     await page.goto('/price-master');
-    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogue$/);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('₹');
   });
 });
 

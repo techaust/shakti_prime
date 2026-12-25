@@ -1,11 +1,13 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { loadTeams } from '../../../../actions/teams';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { CompanyTabs } from '../../../../components/companies/company-tabs';
+import { ReadFailed } from '../../../../components/companies/read-failed';
 import { Page } from '../../../../components/shell/page';
 import { TeamsScreen } from '../../../../components/teams/teams-screen';
 import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { screenAccess, screenTitle } from '../../../../screens/access';
+import { companyOnPage } from '../../../../screens/company-page';
 import { firstFailure } from '../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -15,22 +17,38 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Admin › Teams: for a user administrator (`admin.users.write` for the whole group) only, as Team
- * members is; anyone else meets the not-found screen. The teams of the companies being viewed, and
+ * Admin › Teams: for a user administrator (`admin.users.write` for the whole group) only, as People
+ * is; anyone else meets the not-found screen. The teams of one of the companies being viewed, and
  * whoever should be in one and is not.
  */
-export default async function TeamsPage() {
-  const { principal, access } = await screenAccess(navRequires('admin-teams'));
-  const t = await getTranslations('teams');
+export default async function TeamsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const screen = await screenAccess(navRequires('admin-teams'));
+  const { company, companies } = companyOnPage(screen, (await searchParams).company);
   const teams = await loadTeams();
-  const viewed = access.entities
-    .filter((e) => principal.entityIds.includes(e.entityId))
-    .map((e) => ({ id: e.entityId, name: e.entityName }));
-  return teams.ok ? (
-    <TeamsScreen initial={teams.data} companies={viewed} companyNames={companyNames(access)} />
-  ) : (
-    <Page title={t('title')} description={t('intro')}>
-      <FailureMessage failure={firstFailure(teams)} />
+  if (teams.ok) {
+    return (
+      <TeamsScreen key={company.id} data={teams.data} company={company} companies={companies} />
+    );
+  }
+  const t = await getTranslations('teams');
+  return (
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      tabs={
+        <CompanyTabs
+          companies={companies}
+          current={company.id}
+          hrefFor={(id) => `/admin/teams?company=${String(id)}`}
+        />
+      }
+    >
+      <ReadFailed failure={firstFailure(teams)} />
     </Page>
   );
 }

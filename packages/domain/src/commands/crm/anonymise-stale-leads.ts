@@ -9,8 +9,12 @@ import { defineCommand } from '../../command/define-command';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
 
-/** How many leads one batch looks at. */
-export const LEAD_RETENTION_BATCH = 500;
+/**
+ * How many leads one batch looks at. A lead takes every customer joined into its own with it, so a
+ * batch of 250 due leads on groups of three customers takes about 7 seconds, where 500 took over
+ * 12 (docs/runs/phase7/fu-joined-retention.md).
+ */
+export const LEAD_RETENTION_BATCH = 250;
 
 interface WindowRow {
   lead_id: string;
@@ -63,17 +67,19 @@ export async function readStaleWindow(
 const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
 
 /**
- * `crm.lead.anonymise` (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase1.md §10): one batch of
- * one company's unqualified leads idle for `WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths`,
- * anonymised with their customers. The nightly QStash job (`apps/web/src/workers/lead-anonymise.ts`)
- * runs it batch by batch as `system:workers`, which holds the platform-only `crm.retention.run`
- * and no `crm.*` permission a person may hold (ADR 0020): it reaches leads and customers only
- * through two definers, `app.stale_leads()`, which answers the batch's leads, which are stale and
- * which are kept, and `app.anonymise_stale_leads()`, which marks the kept ones with their
- * reason, checks each customer again under lock, removes its personal details with those of all
- * its leads in every company and their audit rows, skips a customer that fails (recording it) and
- * records the batch in `retention_runs`. One audit row per anonymised lead records the time and no personal value; no
- * event is sent, since nothing waits on it.
+ * `crm.lead.anonymise` (BLUEPRINT §7.9, docs/03-roadmap-appendix/phase1.md §10): one batch of one
+ * company's unqualified leads idle for `WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths`,
+ * anonymised with their customers. The nightly QStash job
+ * (`apps/web/src/workers/lead-anonymise.ts`) runs it batch by batch as `system:workers`, which
+ * holds the platform-only `crm.retention.run` and no `crm.*` permission a person may hold (ADR
+ * 0020): it reaches leads and customers only through two definers, `app.stale_leads()`, which
+ * answers the batch's leads, which are stale and which are kept, and `app.anonymise_stale_leads()`,
+ * which marks the kept ones with their reason, checks each customer, with every one joined into it,
+ * again under lock, removes their personal details with those of all their leads in every company
+ * and their audit rows, skips a customer that fails (recording it) and records the batch in
+ * `retention_runs`. One audit row per anonymised lead, and one per customer joined into
+ * theirs that went with them, records the time and no personal value; no event is sent, since
+ * nothing waits on it.
  */
 export const anonymiseStaleLeads = defineCommand({
   name: 'crm.lead.anonymise',
@@ -93,12 +99,14 @@ export const anonymiseStaleLeads = defineCommand({
     )) as unknown as {
       result: {
         leads: { id: string; entityId: number }[];
+        /** The customers joined into theirs, whose details went with them. */
+        joined: string[];
         kept: number;
         failed: number;
         error: string | null;
       };
     }[];
-    const result = answer?.result ?? { leads: [], kept: 0, failed: 0, error: null };
+    const result = answer?.result ?? { leads: [], joined: [], kept: 0, failed: 0, error: null };
     const at = ctx.now.toISOString();
     for (const lead of result.leads) {
       // A lead of another company, anonymised with the customer the companies share, is
@@ -112,10 +120,21 @@ export const anonymiseStaleLeads = defineCommand({
         after: { anonymisedAt: at },
       });
     }
+    for (const customerId of result.joined) {
+      // It has no lead of its own to be found by: its leads went to the customer it was joined into.
+      ctx.audit({
+        aggregateType: 'customer',
+        aggregateId: customerId,
+        entityId: input.entityId,
+        before: { anonymisedAt: null },
+        after: { anonymisedAt: at },
+      });
+    }
     return LeadAnonymiseBatchDto.parse({
       entityId: input.entityId,
       examined: window.examined,
       anonymised: result.leads.length,
+      joinedCustomers: result.joined.length,
       kept: result.kept,
       failedCustomers: result.failed,
       next: window.next,

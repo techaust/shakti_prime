@@ -131,6 +131,13 @@ export type CancelSalesOrderInput = z.input<typeof CancelSalesOrderInput>;
 /** The longest credit days a dealer is given. */
 export const CREDIT_DAYS_MAX = 365;
 
+/** What the form of a dealer's terms opened with: the terms that counted then, if any. */
+export const DealerTermsAsRead = z.object({
+  creditLimit: MoneySchema.nullable(),
+  creditDays: z.number().int().nullable(),
+});
+export type DealerTermsAsRead = z.infer<typeof DealerTermsAsRead>;
+
 /**
  * `sales.dealer_terms.set` (SALE-4): a dealer's credit limit and credit days in one company, as
  * Accounts enter them; a limit left empty means none is set, which holds every order (SAL-07).
@@ -141,6 +148,7 @@ export const SetDealerTermsInput = z
     accountId: IdSchema,
     creditLimit: MoneySchema.nullable(),
     creditDays: z.number().int().min(0).max(CREDIT_DAYS_MAX).nullable(),
+    seen: DealerTermsAsRead.strict().optional(),
   })
   .strict();
 export type SetDealerTermsInput = z.input<typeof SetDealerTermsInput>;

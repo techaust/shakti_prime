@@ -36,7 +36,7 @@ export const releaseCredit = defineCommand({
       now: ctx.now,
       params: { reason: input.reason },
     });
-    await lockDealerCredit(ctx, row);
+    await lockDealerCredit(ctx, row.entityId, row.accountId);
     const { seen } = input;
     const { owesWithOrder, limit, creditDays, oldestInvoiceNo } = await heldOrderCredit(ctx, row);
     await assertAsRead(ctx, {

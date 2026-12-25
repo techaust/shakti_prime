@@ -1,6 +1,7 @@
 import {
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
+  type CommissionRuleDto,
   type ConfirmSalesOrderDto,
   type Principal,
   type QuoteDto,
@@ -24,6 +25,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
+import { setCommissionRule } from '../../src/commands/crm/referrals';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { setAccountTier } from '../../src/commands/crm/set-account-tier';
 import { createTask } from '../../src/commands/crm/tasks';
@@ -53,6 +55,7 @@ import {
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 import { asShown } from '../as-shown';
+import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
 // is kept for the journeys' screenshots.
@@ -113,7 +116,8 @@ async function removeOrderRows(): Promise<void> {
       const orders = tx`select id from sales_orders where price_list_id = ${ids.list}`;
       await tx`delete from commission_accruals where sales_order_id in (${orders})`;
       await tx`delete from commission_rules where id in (${ids.rulePercent}, ${ids.rulePerKw},
-        ${ids.ruleFuture}, ${ids.ruleEnded}, ${ids.ruleDefault})`;
+        ${ids.ruleFuture}, ${ids.ruleEnded}, ${ids.ruleDefault})
+        or partner_id = ${ids.partnerEnded}`;
       // H2: confirmed orders' needs and any reservations (no stock of these items, so none held).
       await tx`delete from reservations where sales_order_id in (${orders})`;
       await tx`delete from reservation_needs where sales_order_id in (${orders})`;
@@ -743,6 +747,52 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(outcomes.map((o) => o.outcome).sort()).toEqual(['confirmed', 'held']);
   });
 
+  it('confirms by the terms and the dues Accounts are entering, or before they count', async () => {
+    const dealer = await newDealer();
+    const terms = (creditLimit: string) => ({
+      entityId: E,
+      accountId: dealer,
+      creditLimit,
+      creditDays: 30,
+    });
+    await run(accounts, setDealerTerms, terms('100000.00'));
+    const [first, second, third] = [
+      await dealerOrder(dealer, 1), // 13,440.00 each
+      await dealerOrder(dealer, 1),
+      await dealerOrder(dealer, 1),
+    ];
+
+    // The confirmation is first: the lower limit waits, and counts from the next order.
+    const confirming = await heldCommand<{ outcome: string }>(lc, confirmSalesOrder, {
+      entityId: E,
+      orderId: first.id,
+    });
+    const lowered = await meets(confirming, () => run(accounts, setDealerTerms, terms('14000.00')));
+    expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
+
+    // The new terms are first: the order waits for them and passes by them.
+    const raising = await heldCommand(accounts, setDealerTerms, terms('30000.00'));
+    expect(await meets(raising, () => confirm(second.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'confirmed' },
+    });
+
+    // The dues too.
+    await run(accounts, setDealerTerms, terms('50000.00'));
+    const owing = await heldCommand(accounts, recordDealerOutstanding, {
+      entityId: E,
+      accountId: dealer,
+      outstanding: '40000.00',
+      oldestUnpaidInvoiceDate: null,
+      oldestUnpaidInvoiceNo: null,
+      asOf: yesterday(),
+    });
+    expect(await meets(owing, () => confirm(third.id))).toMatchObject({
+      waited: true,
+      other: { outcome: 'held' },
+    });
+  });
+
   it('holds on the age of the oldest unpaid invoice today, not on its age on the day it was entered', async () => {
     const dealer = await newDealer();
     await run(accounts, setDealerTerms, {
@@ -1144,6 +1194,50 @@ describe('the referral commission (CRM-09)', () => {
     const none = await acceptedOrder(ids.partnerNone);
     await run(lc, confirmSalesOrder, { entityId: E, orderId: none.id });
     expect(await accrualOf(none.id)).toBeUndefined();
+  });
+
+  it('counts the last day a person typed, to midnight in India, and no day after it', async () => {
+    // Typed and read as the page has it, for a partner whose earlier rule counted to yesterday.
+    const rule = await run<CommissionRuleDto>(exec, setCommissionRule, {
+      partnerId: ids.partnerEnded,
+      basis: 'percent',
+      amount: '2.35',
+      effectiveFrom: today(),
+      lastDay: today(),
+    });
+    expect(rule.lastDay).toBe(today());
+    const order = await acceptedOrder(ids.partnerEnded);
+    try {
+      await run(lc, confirmSalesOrder, { entityId: E, orderId: order.id });
+      // 2.35% of 60,855.00 = 1,430.0925.
+      expect(await accrualOf(order.id)).toMatchObject({
+        commission_rule_id: rule.id,
+        amount: '1430.09',
+      });
+      /** The rule for the same order, had it been confirmed at this time of a day in India. */
+      const ruleAt = async (day: string, time: string) => {
+        await asMigrator(
+          (m) => m`update sales_orders
+                      set confirmed_at = ${`${day} ${time}`}::timestamp at time zone 'Asia/Kolkata'
+                    where id = ${order.id}`,
+        );
+        const rows = (await asPrincipal(lc, ({ tx }) =>
+          tx.execute(sqlTag`select rule_id from app.order_commission_rule(${order.id}::uuid)`),
+        )) as unknown as { rule_id: string }[];
+        return rows[0]?.rule_id;
+      };
+      expect(await ruleAt(today(), '00:00:00')).toBe(rule.id);
+      expect(await ruleAt(today(), '23:59:59.999')).toBe(rule.id);
+      expect(await ruleAt(tomorrow(), '00:00:00')).toBeUndefined();
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await withoutTriggers(tx);
+          await tx`delete from commission_accruals where sales_order_id = ${order.id}`;
+          await tx`delete from commission_rules where id = ${rule.id}`;
+        }),
+      );
+    }
   });
 
   /** The database's message for a refused statement (drizzle wraps it as the cause). */

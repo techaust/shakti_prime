@@ -6,6 +6,23 @@ import type { CommandContext } from '../../command/context';
 export type SalesOrderRow = typeof schema.salesOrders.$inferSelect;
 
 /**
+ * What decides a dealer's credit in one company takes turns here, to the end of the transaction: a
+ * second confirmation reads the first's order as confirmed, a release reads the confirmations before
+ * it, and both read the terms and the dues Accounts were entering, or are done before they count.
+ * Taken after the order's own lock.
+ */
+export async function lockDealerCredit(
+  ctx: Pick<CommandContext, 'tx'>,
+  entityId: number,
+  accountId: string,
+): Promise<void> {
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(
+          pg_catalog.hashtextextended('dealer-credit:' || ${entityId}::text || ':' || ${accountId}::text, 0))`,
+  );
+}
+
+/**
  * The order row a change starts from, locked for this transaction, as the caller reads it, with
  * the customer's type it was made for (`account_type`, DOM-1): the credit check and the order
  * machine read that, never the customer's type now, which a later change cannot then move.
@@ -32,21 +49,6 @@ export async function lockSalesOrder(
     });
   }
   return { row, accountType: AccountTypeSchema.parse(row.accountType) };
-}
-
-/**
- * Two presses that rest on what one dealer owes in one company, a confirmation or a release of any
- * of their orders, queue here, so that the second reads what the first did: the lock is held to the
- * end of the transaction. Taken after the order's own lock.
- */
-export async function lockDealerCredit(
-  ctx: CommandContext,
-  row: Pick<SalesOrderRow, 'entityId' | 'accountId'>,
-): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(
-          pg_catalog.hashtextextended('dealer-credit:' || ${row.entityId}::text || ':' || ${row.accountId}::text, 0))`,
-  );
 }
 
 /** The one write of a move: the update policy holds the caller to their scope over the order. */

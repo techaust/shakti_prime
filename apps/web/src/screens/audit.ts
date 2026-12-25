@@ -193,13 +193,17 @@ const ACTIONS = {
   'inventory.label.print': 'labelPrint',
   'inventory.label.reprint': 'labelReprint',
   'tax.rate.set': 'taxRateSet',
+  'tax.rate.take_back': 'taxRateTakenBack',
   'tax.composite.set': 'compositeRuleSet',
+  'tax.composite.take_back': 'compositeRuleTakenBack',
   'imports.job.create': 'importCreate',
   'imports.job.map': 'importMap',
   'imports.job.preview': 'importPreview',
   'imports.job.commit': 'importCommit',
   'imports.job.commit_batch': 'importCommitBatch',
   'imports.job.rollback': 'importRollback',
+  // vs-buying
+  'imports.job.discard': 'importDiscard',
   'imports.job.fail': 'importFail',
   'imports.job.mask_identity': 'importIdentityCheck',
   'imports.purge.record_failure': 'importPurgeFailed',
@@ -282,6 +286,7 @@ const ACTIONS = {
   'notifications.push.subscribe': 'pushSubscribe',
   'notifications.push.unsubscribe': 'pushUnsubscribe',
   'crm.pipeline.update': 'pipelineUpdate',
+  'crm.pipeline.save': 'pipelineSave',
   'crm.stage.create': 'stageCreate',
   'crm.stage.update': 'stageUpdate',
   'crm.stage.reorder': 'stageReorder',
@@ -405,11 +410,15 @@ const ACTIONS = {
   'finance.expense.claim.accounts_approve': 'expenseClaimAccountsApprove',
   'finance.expense.claim.reject': 'expenseClaimReject',
   'finance.expense.reimburse': 'expenseReimburse',
+  'finance.expense.to_pay.export': 'expensesToPayExport',
   'finance.expense.reimbursement.export': 'expenseReimbursementExport',
   // HR1 people and leave.
   'hr.employee.create': 'employeeCreate',
   'hr.employee.update': 'employeeUpdate',
   'hr.employee.deactivate': 'employeeDeactivate',
+  'hr.employee.reinstate': 'employeeReinstate',
+  'hr.employee.leaving.cancel': 'employeeLeavingCancel',
+  'hr.sign_in.close_left': 'signInCloseLeft',
   'hr.shift.set': 'shiftSet',
   'hr.holiday.set': 'holidaySet',
   'hr.leave_type.set': 'leaveTypeSet',
@@ -529,6 +538,7 @@ const ACTIONS = {
   'privacy.request.refuse': 'privacyRequestRefuse',
   'privacy.request.export': 'privacyRequestExport',
   'privacy.request.erase': 'privacyRequestErase',
+  'privacy.request.item.choose': 'privacyItemChoose',
   'privacy.export.record': 'privacyExportRecord',
   'privacy.export.expire': 'privacyExportExpire',
   'privacy.files.purge': 'privacyFilesPurge',
@@ -540,6 +550,7 @@ const ACTIONS = {
   // HR3 incentives
   'hr.incentive.rule.publish': 'incentiveRulePublish',
   'hr.incentive.rule.archive': 'incentiveRuleArchive',
+  'hr.incentive.rule.resume': 'incentiveRuleResume',
   'hr.incentive.close': 'incentiveClose',
   'hr.incentive.release': 'incentiveRelease',
   'hr.incentive.withdraw': 'incentiveWithdraw',
@@ -612,6 +623,8 @@ const EVENT_NAMES = {
   'hr.leave.approved': 'leaveApproved',
   'hr.leave.changed': 'leaveChanged',
   'hr.employee.sign_in_changed': 'staffSignInChanged',
+  'hr.employee.left': 'staffLeft',
+  'hr.employee.reinstated': 'staffBack',
   'projects.visit_people.changed': 'visitPeopleChanged',
   'catalogue.item.updated': 'itemUpdated',
   'catalogue.item.archived': 'itemArchived',
@@ -632,6 +645,8 @@ const EVENT_NAMES = {
   'imports.job.committed': 'importCommitted',
   'imports.job.failed': 'importFailed',
   'imports.job.rolled_back': 'importRolledBack',
+  // vs-buying
+  'imports.job.discarded': 'importDiscarded',
   'platform.probe.requested': 'deliveryCheckRequested',
   'files.file.uploaded': 'fileUploaded',
   'print.document.requested': 'documentRequested',
@@ -946,6 +961,7 @@ const CODE_GROUPS = [
   'attendanceSiteKind',
   'expenseClaimState',
   'weekday',
+  'bankPart',
   // HR2 attendance review and regularisation
   'regularisationState',
   'checkInReview',
@@ -987,6 +1003,8 @@ const CODE_GROUPS = [
   'privacyRequestKind',
   'privacySubjectKind',
   'privacyRequestState',
+  'privacyItemKind',
+  'privacyItemChoice',
   // F3 site surveys
   'surveyState',
   // J7 document collection on WhatsApp
@@ -1027,6 +1045,8 @@ const FIELD_KINDS = [
   ['entityRoles', 'roles'],
   ['bosRole', 'role'],
   ['revokedSessions', 'number'],
+  ['leftTeams', 'number'],
+  ['personLeft', 'yesNo'],
   // Role permissions
   ['grants', 'grants'],
   ['customisedAt', 'time'],
@@ -1046,7 +1066,8 @@ const FIELD_KINDS = [
   ['city', 'text'],
   ['pin', 'text'],
   ['website', 'text'],
-  ['bankAccount', 'text'],
+  ['bankRecorded', 'yesNo'],
+  ['bankParts', 'bankParts'],
   ['price', 'money'],
   ['reason', 'text'],
   ['revokedAt', 'time'],
@@ -1134,6 +1155,8 @@ const FIELD_KINDS = [
   ['servicesRatePct', 'percent'],
   ['effectiveFrom', 'date'],
   ['effectiveTo', 'date'],
+  ['lastDay', 'date'],
+  ['takenBackReason', 'text'],
   ['sourceRef', 'text'],
   // Catalogue and price lists
   ['sku', 'text'],
@@ -1244,6 +1267,8 @@ const FIELD_KINDS = [
   ['committedRows', 'number'],
   ['batches', 'number'],
   ['rolledBackRows', 'number'],
+  // vs-buying
+  ['clearedRows', 'number'],
   ['archived', 'number'],
   ['kept', 'number'],
   ['failedBatch', 'number'],
@@ -1517,6 +1542,8 @@ const FIELD_KINDS = [
   ['poNo', 'text'],
   ['expectedAt', 'date'],
   ['poNotes', 'text'],
+  ['poQuantities', 'itemQuantities'],
+  ['poRatesChanged', 'itemQuantities'],
   ['sentVia', 'poSentVia'],
   ['closeReason', 'text'],
   ['grnNo', 'text'],
@@ -1532,6 +1559,7 @@ const FIELD_KINDS = [
   ['joinedOn', 'date'],
   // A J3 requirement's and an HR1 employee's state alike.
   ['active', 'yesNo'],
+  ['backFrom', 'date'],
   ['leftOn', 'date'],
   ['shiftName', 'text'],
   ['startTime', 'text'],
@@ -1575,6 +1603,8 @@ const FIELD_KINDS = [
   ['reviewNote', 'text'],
   ['claimCount', 'number'],
   ['reimbursementTotal', 'money'],
+  // The mark in the file's name, which the payment holds too.
+  ['claimsFingerprint', 'text'],
   // FN1 proformas and payment milestones
   ['proformaNo', 'text'],
   ['milestoneAmount', 'money'],
@@ -1678,6 +1708,10 @@ const FIELD_KINDS = [
   ['contactName', 'text'],
   ['erasedRows', 'number'],
   ['keptRecords', 'number'],
+  ['waitingRecords', 'number'],
+  ['itemKind', 'privacyItemKind'],
+  ['itemChoice', 'privacyItemChoice'],
+  ['itemCount', 'number'],
   // J4 PM Surya Ghar and subsidy gates: the gates opened are counted.
   ['subsidyStage', 'subsidyStage'],
   ['subsidyGates', 'listCount'],
@@ -1693,6 +1727,7 @@ const FIELD_KINDS = [
   ['inspectedOn', 'date'],
   ['subsidyGate', 'subsidyGate'],
   ['subsidyGateState', 'subsidyGateState'],
+  ['handedInOn', 'date'],
   // `rejectionReason` (a returned gate's reason) is FN5's `text` field above.
   // J9 visit booking: the times the Concierge offered a customer, counted.
   ['offeredTimes', 'listCount'],
@@ -1837,6 +1872,17 @@ function specsOf(value: Record<string, unknown>): ChangeValue {
   return entries.length === 0 ? EMPTY : { kind: 'specs', entries };
 }
 
+/** Items by their stock code, each with its quantity where one is recorded: `CB-4: 60, PM-5`. */
+function itemQuantitiesOf(value: unknown): ChangeValue {
+  if (!Array.isArray(value)) return EMPTY;
+  const items = value.flatMap((v: unknown) =>
+    isRecord(v) && typeof v.sku === 'string'
+      ? [typeof v.qty === 'number' ? `${v.sku}: ${String(v.qty)}` : v.sku]
+      : [],
+  );
+  return items.length === 0 ? EMPTY : { kind: 'text', text: items.join(', ') };
+}
+
 function known(field: FieldKey, value: unknown, aggregateType: string | null): ChangeValue {
   const named = KIND_OF.get(field);
   const kind =
@@ -1889,9 +1935,14 @@ function known(field: FieldKey, value: unknown, aggregateType: string | null): C
     const values = value.filter((v): v is string => typeof v === 'string');
     return values.length === 0 ? EMPTY : { kind: 'codes', group: 'weekday', values };
   }
+  if (kind === 'bankParts' && Array.isArray(value)) {
+    const values = value.filter((v): v is string => typeof v === 'string');
+    return values.length === 0 ? EMPTY : { kind: 'codes', group: 'bankPart', values };
+  }
   if (kind === 'listCount') {
     return Array.isArray(value) ? { kind: 'number', value: value.length } : EMPTY;
   }
+  if (kind === 'itemQuantities') return itemQuantitiesOf(value);
   if (kind === 'specs') return isRecord(value) ? specsOf(value) : EMPTY;
   if (kind === 'viewSettings') return isRecord(value) ? viewSettingsOf(value) : EMPTY;
   if (kind === 'grants' && Array.isArray(value)) {

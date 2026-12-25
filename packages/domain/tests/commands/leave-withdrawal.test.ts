@@ -107,10 +107,14 @@ async function failure(principal: Principal, command: AnyCommand, input: unknown
   );
 }
 
-async function person(role: RoleKey, entityIds: number[] = [E]): Promise<Principal> {
+async function person(
+  role: RoleKey,
+  entityIds: number[] = [E],
+  name = `Withdraw suite ${role}`,
+): Promise<Principal> {
   const user = await createTestUser(
     entityIds.map((entityId) => ({ entityId, roleKey: role })),
-    { name: `Withdraw suite ${role}` },
+    { name },
   );
   return createTestPrincipal(role, entityIds, { id: user.id });
 }
@@ -289,6 +293,16 @@ beforeAll(async () => {
     managerId: leadEmployee.id,
   });
   hrEmployee = await onStaff('HR', { userId: hr.id, shiftId: shift.id });
+  // The leave screen shows the 50 requests that have waited longest, of all the reader's companies,
+  // and nothing answers those of a file that has ended: they would keep this file's off it.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update leave_requests
+                  set state = 'cancelled', decided_by = ${hr.id}, decided_at = now()
+                where state = 'requested'`;
+    }),
+  );
 });
 
 afterAll(async () => {
@@ -431,7 +445,12 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
     expect([whole.days, part.days]).toEqual([3, 6]);
     // A holiday in each, and a shift that is off on Saturday too.
     for (const date of ['2035-05-08', '2035-05-17'])
-      await run(hr, setHoliday, { entityId: E, date, name: `Withdraw holiday ${date} ${TAG}` });
+      await run(hr, setHoliday, {
+        entityId: E,
+        date,
+        name: `Withdraw holiday ${date} ${TAG}`,
+        expectedUpdatedAt: null,
+      });
     const fiveDays = await run<ShiftDto>(hr, setShift, {
       entityId: E,
       name: `Withdraw five days ${TAG}`,
@@ -562,10 +581,10 @@ describe('hr.leave.withdraw: HR cancels approved leave', () => {
   });
 
   it('works for a person who has left', async () => {
-    const { employee, principal } = await staff('field_engineer');
+    const { employee, principal } = await staff('field_engineer', { joinedOn: '2024-01-01' });
     const leave = await approved(employee.id, '2035-07-16', '2035-07-20');
     await follow(leave.id);
-    await run(hr, deactivateEmployee, { id: employee.id, leftOn: '2035-07-17' });
+    await run(hr, deactivateEmployee, { id: employee.id, leftOn: '2025-07-17' });
     const answer = await run<LeaveWithdrawnDto>(hr, withdrawLeave, withdrawal(leave, '2035-07-17'));
     expect(answer).toMatchObject({ daysReturned: 3, daysKept: 2 });
     await follow(leave.id);
@@ -975,7 +994,10 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
   const signInEvents = (employeeId: string) => eventsOf('hr.employee.sign_in_changed', employeeId);
 
   it('linked late, corrected to another person, and taken away; leave gone by stays off', async () => {
-    const [first, second] = [await person('field_engineer'), await person('field_engineer')];
+    // The board shows 200 engineers by name, and every suite's people stay in the company: names
+    // that come first keep these two on it.
+    const onBoard = () => person('field_engineer', [E], '0 Withdraw suite engineer');
+    const [first, second] = [await onBoard(), await onBoard()];
     const helper = await onStaff('Linked late', { joinedOn: '2020-01-01' });
     // A leave long over, and one to come.
     const past = await approved(helper.id, '2021-03-01', '2021-03-02');

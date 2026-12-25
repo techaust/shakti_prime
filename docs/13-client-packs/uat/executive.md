@@ -8,10 +8,10 @@ The Executive sees every company and sets the group up: people and roles, prices
 |---|---|---|---|
 | 1 | Open **Home**. | Quotes waiting and accepted, orders confirmed this month with their value per company and for the group, and the pipeline by stage. | ☐ Pass ☐ Fail |
 | 2 | Open **Teams**, choose **Add a team** and add one to a company. | The team is listed as in use, with no team lead and no one in it. | ☐ Pass ☐ Fail |
-| 3 | Open **Team members** and invite a person as a Cold Caller of that company, in the new team. | The person is listed as invited, with the team beside their role, and they get an email to set their password. **Teams** shows 1 person in the team. | ☐ Pass ☐ Fail |
+| 3 | Open **People** and invite a person as a Cold Caller of that company, in the new team. | The person is listed as invited, with the team beside their role, and they get an email to set their password. **Teams** shows 1 person in the team. | ☐ Pass ☐ Fail |
 | 4 | Open **Roles** and open the Cold Caller role. | Its permissions are listed with their reach; a permission only the system may hold is shown locked with its reason. | ☐ Pass ☐ Fail |
 | 5 | Open **Price lists** and open the current list of one company. | Each item has one price per price tier; no discount field exists anywhere. | ☐ Pass ☐ Fail |
-| 6 | Open **Tax rates**. | Each item's GST rate with the date it applies from. | ☐ Pass ☐ Fail |
+| 6 | Open **Prices and tax**. | Each item's GST rate with the date it applies from. | ☐ Pass ☐ Fail |
 | 7 | Open **Pipelines**, choose one pipeline and look at its stages and call outcomes. | The stages in order with their rules, and the call outcomes with their next step. | ☐ Pass ☐ Fail |
 | 8 | Open **Orders** and open an order held for credit. | The order says why it is held (over the limit, an unpaid invoice past the credit days, or no limit set). | ☐ Pass ☐ Fail |
 | 9 | Choose **Release the hold**, give a reason and release it. | The order says the hold was released, with your name and reason, and can now be confirmed once. | ☐ Pass ☐ Fail |

@@ -12,12 +12,15 @@ import {
   testPhone,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { executeCommand } from '../../src/command/execute';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { addNote, updateAccount, updateContact, upsertSite } from '../../src/commands/crm/customer';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { loadAccount360 } from '../../src/queries/crm/customers';
+import { expectHeldToPage } from '../held-to-page';
 import { defineCommand } from '../../src/command/define-command';
 import { CreateLeadInput } from '@shakti/contracts';
 import { z } from 'zod';
@@ -110,14 +113,14 @@ describe('crm.account.update', () => {
       entityId: 1,
       accountId: k.accountId,
       name: 'Ramesh Agro Farm',
-      gstin: '08abcde1234f1z5',
+      gstin: '08abcde1234f1z0',
       type: 'farm',
     });
     const [account] = await asMigrator(
       (m) => m<{ name: string; gstin: string }[]>`
         select name, gstin from accounts where id = ${k.accountId}`,
     );
-    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z5' });
+    expect(account).toEqual({ name: 'Ramesh Agro Farm', gstin: '08ABCDE1234F1Z0' });
     const row = await lastAudit('crm.account.update', k.accountId);
     expect(row?.before_json).toEqual({ name: 'Edit customer', gstin: null });
     expect(Object.keys(row?.after_json ?? {}).sort()).toEqual(['gstin', 'name']);
@@ -133,6 +136,26 @@ describe('crm.account.update', () => {
     await expect(
       run(caller, updateAccount, { entityId: 1, accountId: k.accountId, gstin: '08ABC' }),
     ).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('changes the name beside an older mistyped GSTIN, and checks one that is given', async () => {
+    const k = await customerOf(caller);
+    const older = '08ABCDE1243F1Z0';
+    // As recorded before the last character of a GSTIN was checked.
+    await asMigrator((m) => m`update accounts set gstin = ${older} where id = ${k.accountId}`);
+    const change = { entityId: 1, accountId: k.accountId, name: 'Renamed farm' };
+    await run(caller, updateAccount, change);
+    const [account] = await asMigrator(
+      (m) => m<{ name: string; gstin: string }[]>`
+        select name, gstin from accounts where id = ${k.accountId}`,
+    );
+    expect(account).toEqual({ name: 'Renamed farm', gstin: older });
+    await expect(
+      run(caller, updateAccount, { ...change, gstin: '08ABCDE1324F1Z0' }),
+    ).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
+    });
   });
 
   it('is refused without crm.account.write, and to an agent', async () => {
@@ -575,5 +598,167 @@ describe.each([
       reason('account_missing'),
     );
     await untouched(k);
+  });
+});
+
+describe('a form opened before a colleague changed the customer (AGENTS.md §5)', () => {
+  let office: Principal;
+  beforeAll(async () => {
+    office = await createTestPrincipal('executive', [1]);
+  });
+
+  /** A customer of the caller's, and what the caller's page of it shows. */
+  async function opened() {
+    const k = await customerOf(caller);
+    const of = { entityId: 1, accountId: k.accountId };
+    const page = (ctx: Parameters<typeof loadAccount360>[0]) => loadAccount360(ctx, of);
+    const by = (command: AnyCommand, input: object) => ({
+      by: office,
+      command,
+      input: { ...of, ...input },
+    });
+    return { k, of, page, by };
+  }
+
+  /** Of a command, the caller's rows of the trail that keep what their page showed: none does. */
+  async function seenKept(command: string) {
+    const trail = await asMigrator(
+      (m) => m<{ input_json: Record<string, unknown>; outcome: string }[]>`
+        select input_json, outcome from audit_logs
+         where command = ${command} and actor_principal_id = ${caller.id}`,
+    );
+    expect(trail.filter((row) => row.outcome === 'ok').length).toBeGreaterThan(0);
+    return trail.filter((row) => 'seen' in row.input_json);
+  }
+
+  it('puts back no GSTIN and no name that a colleague corrected', async () => {
+    const { k, of, page, by } = await opened();
+    const { told } = await expectHeldToPage({
+      reader: caller,
+      page: async (ctx) => {
+        const { name, type, gstin, billingStateCode } = (await page(ctx)).account;
+        return { name, type, gstin, billingStateCode };
+      },
+      first: by(updateAccount, { gstin: '08ABCDE1234F1Z5' }),
+      second: by(updateAccount, { name: 'Edit Customer Farm' }),
+      press: (seen) =>
+        executeCommand(caller, {}, updateAccount, {
+          ...of,
+          name: seen.name,
+          type: seen.type,
+          gstin: seen.gstin,
+          billingStateCode: '08',
+          seen,
+        }),
+      record: () => asMigrator((m) => m`select * from accounts where id = ${k.accountId}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['gstin'],
+      by: { kind: 'person' },
+      now: { name: 'Edit customer', gstin: '08ABCDE1234F1Z5' },
+    });
+    const [account] = await asMigrator(
+      (m) => m`select name, gstin, billing_state_code from accounts where id = ${k.accountId}`,
+    );
+    expect(account).toEqual({
+      name: 'Edit Customer Farm',
+      gstin: '08ABCDE1234F1Z5',
+      billing_state_code: '08',
+    });
+    expect(await seenKept('crm.account.update')).toEqual([]);
+  });
+
+  it('a contact and their numbers stay as a colleague left them', async () => {
+    const { k, of, page, by } = await opened();
+    const added = `+91${phone()}`;
+    const contact = { contactId: k.contactId };
+    const { told } = await expectHeldToPage({
+      reader: caller,
+      page: async (ctx) => {
+        const shown = (await page(ctx)).contacts.find((c) => c.id === k.contactId);
+        if (!shown) throw new Error('the contact is not on the page');
+        const { name, email, preferredLanguage, phones } = shown;
+        return {
+          name,
+          email,
+          preferredLanguage,
+          phones: phones.map(({ id, e164, isPrimary }) => ({ id, e164, isPrimary })),
+        };
+      },
+      first: by(updateContact, { ...contact, addPhones: [{ phone: added }] }),
+      // An address whose name is a number (91 and a mobile number) is compared whole.
+      second: by(updateContact, { ...contact, email: '919876543216@gmail.com' }),
+      press: (seen) =>
+        executeCommand(caller, {}, updateContact, {
+          ...of,
+          ...contact,
+          name: 'Edit customer senior',
+          email: seen.email,
+          preferredLanguage: seen.preferredLanguage,
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) => m`select c.*, (select jsonb_agg(p order by p.id) from contact_phones p
+                                 where p.contact_id = c.id) as phones
+                     from contacts c where c.id = ${k.contactId}`,
+        ),
+    });
+    expect(told).toMatchObject({ changed: ['phones'], by: { kind: 'person' } });
+    expect(told.now.phones).toHaveLength(2);
+    expect(await phonesOf(k.contactId)).toHaveLength(2);
+    const [saved] = await asMigrator(
+      (m) => m`select name, email from contacts where id = ${k.contactId}`,
+    );
+    expect(saved).toEqual({ name: 'Edit customer senior', email: '919876543216@gmail.com' });
+    expect(await seenKept('crm.contact.update')).toEqual([]);
+  });
+
+  it('a site stays where a colleague put it', async () => {
+    const { k, of, page, by } = await opened();
+    const { siteId } = (await run(caller, upsertSite, {
+      ...of,
+      type: 'borewell',
+      village: 'Danta',
+      pin: '332001',
+    })) as { siteId: string };
+    const site = { siteId, type: 'borewell' as const };
+    const { told, answer } = await expectHeldToPage({
+      reader: caller,
+      page: async (ctx) => {
+        const shown = (await page(ctx)).sites.find((s) => s.id === siteId);
+        if (!shown) throw new Error('the site is not on the page');
+        const { type, address, village, tehsil, district, pin, stateCode, lat, lng } = shown;
+        const location = lat === null || lng === null ? null : { lat, lng };
+        return { type, address, village, tehsil, district, pin, stateCode, location };
+      },
+      first: by(upsertSite, { ...site, location: { lat: 27.6094, lng: 75.1399 } }),
+      second: by(upsertSite, { ...site, village: 'Danta Ramgarh' }),
+      press: ({ location, ...rest }) =>
+        executeCommand(caller, {}, upsertSite, {
+          ...of,
+          ...rest,
+          siteId,
+          location,
+          address: 'Plot 4',
+          seen: { ...rest, location },
+        }),
+      record: () => asMigrator((m) => m`select * from customer_sites where id = ${siteId}`),
+    });
+    expect(told).toMatchObject({
+      changed: ['location'],
+      by: { kind: 'person' },
+      now: { location: { lat: 27.6094, lng: 75.1399 }, village: 'Danta' },
+    });
+    expect(answer).toMatchObject({ siteId, accountId: k.accountId });
+    const [saved] = await asMigrator(
+      (m) => m`select address, village, lat::text from customer_sites where id = ${siteId}`,
+    );
+    expect(saved).toEqual({ address: 'Plot 4', village: 'Danta Ramgarh', lat: '27.609400' });
+    expect(await seenKept('crm.site.upsert')).toEqual([]);
+    // Nobody has read a site that is not there yet.
+    await expect(
+      run(caller, upsertSite, { ...of, type: 'borewell', seen: { ...told.now } }),
+    ).rejects.toMatchObject({ code: 'conflict' });
   });
 });

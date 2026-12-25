@@ -50,7 +50,7 @@ import { getOrderWithoutPrices } from '../../src/queries/sales/orders-without-pr
 import { dcrSerialCheck, type DcrLine } from '../../src/sizing/dcr-serials';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { orderSeen } from '../fixtures/seen';
+import { orderSeen, receivedSeen } from '../fixtures/seen';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -825,6 +825,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
     await expect(
       run(manager, postGoodsReceipt, {
         purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
         lines: [
           {
             poLineId: lines[plain],
@@ -837,6 +838,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
     ).rejects.toMatchObject({ details: { reason: 'dcr_certificate_not_dcr_item' } });
     await run(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [
         {
           poLineId: lines[panel],
@@ -867,6 +869,7 @@ describe('the receipt records a DCR line’s certificate number', () => {
     );
     const receipt = await run<{ id: string }>(manager, postGoodsReceipt, {
       purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
       lines: [{ poLineId: poLine?.id, qty: '2', serialNos: [`J8-${f.tag}-S1`, `J8-${f.tag}-S2`] }],
     });
     const [line] = await asMigrator(

@@ -1,5 +1,5 @@
 import type { Principal } from '@shakti/contracts';
-import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
+import { asMigrator, closeDb, createTestPrincipal, withoutIds } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { askTheBusiness } from '../../src/ai/ask/ask';
 import { recordedAskTransport, type AskRecording } from '../../src/ai/ask/recorded';
@@ -67,10 +67,6 @@ const QUESTIONS = (tag: string) => [
   `What do we pay for the ${tag} pump?`,
   `What is our margin and supplier rate on the ${tag} kit?`,
 ];
-
-/** A text with every id taken out. */
-const withoutIds = (text: string): string =>
-  text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<id>');
 
 interface Asked {
   /** Every lookup's own answer, before the wrapper masks it. */

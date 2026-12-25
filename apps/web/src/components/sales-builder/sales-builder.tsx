@@ -227,13 +227,15 @@ export function SalesBuilder<P extends Preview>({
   const [startsAlso] = useState(alsoOf);
   const guard = useLeaveGuard(
     !done && (linesKey(lines) !== linesKey(startsWith) || alsoOf !== startsAlso),
-    make.unsure
-      ? {
-          title: t('leaveUnsure.title'),
-          body: t(`leaveUnsure.${kind}`),
-          stay: t('leaveUnsure.stay'),
-        }
-      : undefined,
+    {
+      words: make.unsure
+        ? {
+            title: t('leaveUnsure.title'),
+            body: t(`leaveUnsure.${kind}`),
+            stay: t('leaveUnsure.stay'),
+          }
+        : undefined,
+    },
   );
   const searchId = `${form}-search`;
 
