@@ -183,7 +183,9 @@ describe('a month of incentives', () => {
     actions.listIncentivePayees.mockReturnValue(listed([payee({ leftOn: '2027-01-31' })]));
     expect(await page()).toContain(`>${word} 31-01-2027<`);
     actions.readIncentiveStatement.mockReturnValue(statement([line({})], { leftOn: '2027-01-31' }));
-    expect(await page({ payee: `person:${PAYEE}` })).toContain(`${word} 31-01-2027.`);
+    // Its line keeps a date whole, in an element of its own.
+    const words = (await page({ payee: `person:${PAYEE}` })).replaceAll(/<[^>]+>/g, '');
+    expect(words).toContain(`${word} 31-01-2027.`);
     expect(en.reports.incentiveStatements.columns.leftOn).toBe(word);
     // The salary sheet's month says it on the page as well, and its file goes to the CA.
     expect(en.salarySheet.leftOn).toBe(`${word} {date}`);

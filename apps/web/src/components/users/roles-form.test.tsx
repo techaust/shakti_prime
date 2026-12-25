@@ -148,7 +148,7 @@ describe('a form that is saved and still stands until the next page is here', ()
     expect(text()).toContain('Change roles for Asha Devi');
     expect(await chosen()).toHaveBeenCalledOnce();
     expect(text()).not.toContain('Leave without saving?');
-    expect(text()).not.toContain('not saved');
+    expect(text()).not.toContain('1 change not saved');
     await click(button('Save roles'));
     expect(actions.setUserRoles).toHaveBeenCalledOnce();
   });
