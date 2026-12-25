@@ -531,17 +531,23 @@ In a cloud session's worktree. `main` is taken in at dc077ccf3 (#493, #494) by o
 
 #### Seen to fail
 
-One fault at a time, put in, run and taken back: MUT_HERE
+One fault at a time, put in, run and taken back: 16 faults, each found by its case and by no other: the newest by `createdAt`; the contact's last saver named; notices marked up to the newest shown, and the older ones not marked; `seen` dropped in the web action; and the eleven of L6 (an older giver named, the sheet's mark made of one page, `archived` not compared, the template's label not compared, the chat's last writer named for a template, `seen` kept in the trail for a contact, a site and a sheet, the amount kept for the incentives, and the turn taken out of `retire_key` and of `revoke`).
 
 #### Decided without the brief
 
 - **L2:** the ids alone would leave the older notices of a long list unread under a button that says "all". So the panel also says whether more follow, and those older than all it drew are marked. At most 500 ids: of a longer list the newest, with `more`.
 - **M1:** the refusal gives the time the message arrived, out of its id. Its `createdAt` can lie before the page was opened.
-- The query asks for the newest id as text, so that the planner reads the chat's own messages and not the key of every chat: PLAN_HERE
+- The query asks for the newest id as text, so that the planner reads the chat's own messages and not the key of every chat: with 60,000 messages, 501 of them in the chat, 0.3 ms through `(thread_id, created_at, id)`; ordered by the id itself the planner walked the primary key past 59,000 others, 9.9 ms.
 
 #### Checks
 
-CHECKS_HERE
+Each through the lock, on 25-12-2026, on this lane's database (54333), new at the start.
+
+- **The suites touched,** 14 of the domain in one go: `messaging`, `click-to-dial`, `notifications`, `opportunity`, `schedule`, `salary-sheets`, `incentives`, `customer-edits`, `tally`, `privacy`, `shared-erasure`, `joined-erasure`, `privacy-coverage` and `reader-parity`: 504 passed; `apps/web/tests/actions.test.ts`: 49 passed. After it one line of `incentives.test.ts` changed (its trail is read right on a used database too): 45 passed, and its fault was put in again and found.
+- **Unit tests:** contracts 392, db 249, domain 4,584, web 3,801 with 1 skipped; no failure.
+- **Green too:** `pnpm typecheck` (12 of 12), `pnpm lint` (whole), `pnpm format:check`, `pnpm copy-lint`. `pnpm db:generate`: nothing to migrate. `pnpm db:docs` wrote the three lines of L3 into the data dictionary.
+- **Of `main`'s new code** I looked at what no conflict shows: `privacy.request.erase` has its own `seen` and tells the runner that it checked it; its version is among the examples of `unmasked-fields.test.ts`; the new notice kind and the new reads clash with nothing here.
+- **Not run:** `pnpm test:security` whole (not asked for), the other unit tests, build, `js-budget`, journeys and pictures, since no screen changes.
 
 ## Review
 

@@ -1175,7 +1175,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### commission_rules
 
-**Catalogue entry** (05-database.md §6.2; created in 0096): `partner_id` (null for the group default), `basis` (`fixed`, `percent`, `per_kw`, `per_hp`), `amount` (`numeric(14,2)`; a percentage at most 100), `trigger` (`order_confirmed`), `effective_from`, `effective_to`, `archived_at`; one live period at a time per partner and for the default (exclusion constraint `commission_rules_period_excl`); read with `crm.config.write:all` or `finance.payment.write` (Accounts, who pay commission); written with `crm.config.write:all` by a request acting for every company; empty until the workshop answers CRM-5
+**Catalogue entry** (05-database.md §6.2; created in 0096): `partner_id` (null for the group default), `basis` (`fixed`, `percent`, `per_kw`, `per_hp`), `amount` (`numeric(14,2)`; a percentage at most 100), `trigger` (`order_confirmed`), `effective_from`, `effective_to`, `archived_at`; one live period at a time per partner and for the default (exclusion constraint `commission_rules_period_excl`); read with `crm.config.write:all` or `finance.payment.write` (Accounts, who pay commission); written with `crm.config.write:all` by a request acting for every company; empty until the workshop answers CRM-5; changes to one partner's rules, or to the default, take turns on the transaction advisory lock `crm.commission_rule:<partner or all>`
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -4051,7 +4051,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### privacy_contacts
 
-**Catalogue entry** (05-database.md §6.10; created in 0366): `entity_id` (primary key), `name`, `email`, `phone` (E.164): the company's grievance officer as the client names them; read with `privacy.read:entity`, set with `privacy.write`; the privacy notice and the landing page read every company's through `app.published_grievance_contacts()`, with no principal, kept for 5 minutes
+**Catalogue entry** (05-database.md §6.10; created in 0366): `entity_id` (primary key), `name`, `email`, `phone` (E.164): the company's grievance officer as the client names them; read with `privacy.read:entity`, set with `privacy.write`; the privacy notice and the landing page read every company's through `app.published_grievance_contacts()`, with no principal, kept for 5 minutes; changes to a company's contact take turns on the transaction advisory lock `privacy.contact:<company>`, since a first one has no row to lock
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|
@@ -10856,7 +10856,7 @@ Every table built so far, by module, with its columns, keys, constraints, indexe
 
 ### tally_connectors
 
-**Catalogue entry** (05-database.md §6.7; created in 0283): `id` (the connector's own `principals` row, kind `system`, role `system:tally_connector`), `name`, `key_sealed` and `next_key_sealed` (the current key and, during a rotation, the next, sealed by the field cipher as `entities.bank_json` is, bound to the connector's row; no request role selects either, the routes read them through `app.tally_connector_auth()` and open them to check a signature), `key_hint`, `next_key_hint`, `key_rotated_at`, `connector_version`, `tally_version`, `queue_depth`, `held_rows` and `held_since` (rows the connector set aside, and since when it has held any), `last_heartbeat_at`, `silence_alerted_at` and `held_alerted_at` (the jobs check's alerts, once per silence and per stretch, `app.tally_connector_alerts()` and `app.tally_connector_alerted()`), `revoked_at` and `revoked_by`; no company; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by the Admin › Integrations › Tally definers and the heartbeat's (TC2, 0284)
+**Catalogue entry** (05-database.md §6.7; created in 0283): `id` (the connector's own `principals` row, kind `system`, role `system:tally_connector`), `name`, `key_sealed` and `next_key_sealed` (the current key and, during a rotation, the next, sealed by the field cipher as `entities.bank_json` is, bound to the connector's row; no request role selects either, the routes read them through `app.tally_connector_auth()` and open them to check a signature), `key_hint`, `next_key_hint`, `key_rotated_at`, `connector_version`, `tally_version`, `queue_depth`, `held_rows` and `held_since` (rows the connector set aside, and since when it has held any), `last_heartbeat_at`, `silence_alerted_at` and `held_alerted_at` (the jobs check's alerts, once per silence and per stretch, `app.tally_connector_alerts()` and `app.tally_connector_alerted()`), `revoked_at` and `revoked_by`; no company; read by an Executive (`admin.integrations.write:all`) in a request with a company; written only by the Admin › Integrations › Tally definers and the heartbeat's (TC2, 0284); making, turning off and revoking a connector's keys take turns on the transaction advisory lock `tally.connector.keys:<connector>`, since no request role may lock the row
 
 | Column | Type | Null | Default | Key |
 |---|---|---|---|---|

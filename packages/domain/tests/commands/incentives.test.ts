@@ -1000,7 +1000,8 @@ describe('a month whose incentives changed since they were read (AGENTS.md §5)'
       (m) => m<{ input_json: object }[]>`
         select input_json from audit_logs
          where command = 'hr.incentive.confirm_month' and outcome = 'ok' and entity_id = ${E}
-           and input_json ->> 'month' = ${MONTH}`,
+           and input_json ->> 'month' = ${MONTH}
+         order by created_at desc limit 1`,
     );
     expect(trail.map((row) => row.input_json)).toEqual([{ entityId: E, month: MONTH }]);
   });
