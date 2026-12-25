@@ -77,6 +77,7 @@ describe('what a form sends beside its input', () => {
     // A form opened afresh is of the company in view then, and still of the person whose tab it is:
     // with the other's name on it, it would be saved as theirs.
     await draw(BIRJU, [2], 'second');
+    coverPage(false);
     await send();
     expect(sent).toMatchObject([
       { person: ASHA, openedFor: [1] },

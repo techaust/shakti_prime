@@ -50,7 +50,10 @@ const goOn = (page: Page, person: Person) =>
   page.getByRole('button', { name: `Go on as ${NAMES[person]}` });
 /** Whether anything of the first person's page is still seen. */
 const seen = (page: Page) =>
-  page.evaluate(() => (document.querySelector('[data-shell]') as HTMLElement).innerText.trim());
+  page.evaluate(() => {
+    const shell = document.querySelector<HTMLElement>('[data-shell]');
+    return shell === null ? 'no page at all' : shell.innerText.trim();
+  });
 
 /** `/leads/new` with a name typed, once the page works and what comes after it is there. */
 async function halfFilled(page: Page): Promise<string> {
