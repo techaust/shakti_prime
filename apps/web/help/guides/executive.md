@@ -7,7 +7,8 @@ Your work is to run the group: decide, approve and keep the system set up right.
 1. Open [Home](/home) for quotes, orders and their value for each company and the group.
 2. Answer what waits in the [Agent Inbox](/inbox): carry out what the assistants suggest, change it first, or leave it.
 3. Release or keep dealers' orders held by the credit check on [Orders](/orders).
-4. Read the feedback your team sends from the help panel, in your notifications.
+4. Under **Payments** on an order, waive a payment the customer will not be asked for, or let the goods go before it is paid. A payment let go is still owed.
+5. Read the feedback your team sends from the help panel, in your notifications.
 
 ## Approvals
 

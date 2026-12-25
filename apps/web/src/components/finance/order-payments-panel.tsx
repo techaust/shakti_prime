@@ -29,7 +29,7 @@ const PaymentDialog = dynamic(() => import('./payment-dialogs').then((m) => m.Pa
  * dispatch waits for a payment, the order's payments as its terms planned them, each with its
  * state, and its proformas with their PDFs. Accounts issue and cancel a proforma and plan the
  * payments of an order the platform has not planned; the Executive waives a payment still
- * waiting for money. Every amount is the server's; nothing is added up here.
+ * waiting for money, or lets the goods go before it is in. Every amount is the server's; nothing is added up here.
  */
 export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
   const t = useTranslations('finance');
@@ -120,8 +120,8 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
         <Milestones
           milestones={view.milestones}
           canWaive={view.canWaive && !held}
-          onWaive={(milestone) => {
-            setDialog({ kind: 'waive', milestone });
+          onAsk={(kind, milestone) => {
+            setDialog({ kind, milestone });
           }}
         />
       )}
@@ -188,13 +188,18 @@ export function OrderPaymentsPanel({ initial }: { initial: OrderPaymentsDto }) {
 
 /** Whether the payment or the proforma is still one to act on, once the page has been read again. */
 function offered(target: PaymentDialogTarget, view: OrderPaymentsDto): boolean {
-  if (target.kind === 'waive') {
+  if (target.kind !== 'cancel') {
     const now = view.milestones.find((m) => m.id === target.milestone.id);
-    return view.canWaive && now !== undefined && milestoneOpen(now.state);
+    if (!view.canWaive || now === undefined) return false;
+    return target.kind === 'waive' ? milestoneOpen(now.state) : holdsGoods(now);
   }
   const now = view.proformas.find((p) => p.id === target.proforma.id);
   return view.canCancelProforma && now?.state === 'issued';
 }
+
+/** Whether the goods wait for this payment, so that an Executive may let them go without it. */
+const holdsGoods = (m: PaymentMilestoneDto) =>
+  m.dueRule === 'before_dispatch' && m.letGoAt === null && milestoneOpen(m.state);
 
 type FinanceT = ReturnType<typeof useTranslations<'finance'>>;
 
@@ -297,11 +302,11 @@ function dueText(milestone: PaymentMilestoneDto, t: FinanceT): string {
 function Milestones({
   milestones,
   canWaive,
-  onWaive,
+  onAsk,
 }: {
   milestones: PaymentMilestoneDto[];
   canWaive: boolean;
-  onWaive: (milestone: PaymentMilestoneDto) => void;
+  onAsk: (kind: 'waive' | 'letGo', milestone: PaymentMilestoneDto) => void;
 }) {
   const t = useTranslations('finance');
   const waivable = (m: PaymentMilestoneDto) => canWaive && milestoneOpen(m.state);
@@ -336,6 +341,11 @@ function Milestones({
               {m.waiveReason === null ? null : (
                 <span className="text-text-muted text-sm">
                   {t('tab.waivedBy', { name: m.waivedByName ?? '', reason: m.waiveReason })}
+                </span>
+              )}
+              {m.letGoReason === null ? null : (
+                <span className="text-text-muted text-sm">
+                  {t('tab.letGoBy', { name: m.letGoByName ?? '', reason: m.letGoReason })}
                 </span>
               )}
             </span>
@@ -380,16 +390,30 @@ function Milestones({
               label: t('tab.columns.actions'),
               cell: (m: PaymentMilestoneDto) =>
                 waivable(m) ? (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      onWaive(m);
-                    }}
-                    aria-label={t('tab.waiveNamed', { payment: m.label })}
-                  >
-                    {t('tab.waive')}
-                  </Button>
+                  <div className="flex flex-wrap gap-2 md:justify-end">
+                    {holdsGoods(m) ? (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => {
+                          onAsk('letGo', m);
+                        }}
+                        aria-label={t('tab.letGoNamed', { payment: m.label })}
+                      >
+                        {t('tab.letGo')}
+                      </Button>
+                    ) : null}
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        onAsk('waive', m);
+                      }}
+                      aria-label={t('tab.waiveNamed', { payment: m.label })}
+                    >
+                      {t('tab.waive')}
+                    </Button>
+                  </div>
                 ) : null,
             },
           }

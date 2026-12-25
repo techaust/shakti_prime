@@ -1,10 +1,13 @@
 'use client';
 
 import type { CreditReleaseSeen, DealerOrderCreditDto, SalesOrderDto } from '@shakti/contracts';
+import { Input } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { cancelOrder, releaseOrderCredit } from '../../actions/orders';
+import { MILESTONE_DUE_DAYS_MAX } from '../../screens/contract-values';
+import { creditDaysFromTyped } from '../../screens/dealer-credit';
 import { formatRupees } from '../../screens/format';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { useRecordCommand } from '../screens/record-watch';
@@ -108,6 +111,11 @@ function ReleaseQuestion({
     oldestInvoiceNo: { label: t('facts.oldestInvoiceNo'), show: (number) => number },
   });
   const refusal = useRefusal(otherFailure);
+  // A dealer pays by their own days: one who has none is given them with the release.
+  const [typedDays, setTypedDays] = useState('');
+  const creditDays = creditDaysFromTyped(typedDays);
+  const daysWrong = creditDays === undefined || creditDays > MILESTONE_DUE_DAYS_MAX;
+  const asksDays = seen.creditDays === null;
   const owes = {
     name: order.customerName,
     amount: formatRupees(seen.owesWithOrder),
@@ -132,6 +140,25 @@ function ReleaseQuestion({
       pending={pending}
       error={refusal}
       changed={changed}
+      {...(asksDays
+        ? {
+            field: {
+              label: t('days'),
+              helper: t('daysHelper', { name: order.customerName }),
+              control: (
+                <Input
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={typedDays}
+                  onChange={(event) => {
+                    setTypedDays(event.target.value);
+                  }}
+                />
+              ),
+              problem: daysWrong ? t('daysInvalid') : undefined,
+            },
+          }
+        : {})}
       reason={{
         label: t('reason'),
         typed,
@@ -140,7 +167,16 @@ function ReleaseQuestion({
         missingText: t('reasonMissing'),
       }}
       onConfirm={(reason) => {
-        run({ entityId: order.entityId, orderId: order.id, reason, seen }, onDone);
+        run(
+          {
+            entityId: order.entityId,
+            orderId: order.id,
+            reason,
+            seen,
+            ...(asksDays && !daysWrong ? { creditDays } : {}),
+          },
+          onDone,
+        );
       }}
       failed={common('questionFailed')}
     />

@@ -212,7 +212,10 @@ export function TermsEditor({
       }
     >
       <form id={FORM} onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <p className="text-text-muted">{t('terms.editIntro')}</p>
+        <p className="text-text-muted">
+          {t('terms.editIntro')}
+          {segment === 'dealer_wholesale' ? ` ${t('terms.dealersEdit')}` : null}
+        </p>
         <ol className="flex flex-col gap-3" aria-label={t('terms.stepsCaption')}>
           {rows.map((row, index) => (
             <li key={row.id} className="border-border flex flex-col gap-3 rounded-lg border p-3">

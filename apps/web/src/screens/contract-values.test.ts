@@ -60,6 +60,7 @@ import {
   // J5 scheduling board
   UnavailabilityKindSchema,
   // FN1 proformas and payment milestones
+  CREDIT_DAYS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   CMC_RENEW_YEARS_MAX,
   CMC_RENEW_YEARS_MIN,
@@ -872,6 +873,8 @@ describe('the contract values copied for the browser', () => {
     expect(OPEN_MILESTONE_STATES_WEB).toEqual(OPEN_MILESTONE_STATES);
     expect(MILESTONE_STEPS_MAX_WEB).toBe(MILESTONE_STEPS_MAX);
     expect(MILESTONE_DUE_DAYS_MAX_WEB).toBe(MILESTONE_DUE_DAYS_MAX);
+    // A dealer's days are such a wait (the release of a held order asks for them).
+    expect(MILESTONE_DUE_DAYS_MAX_WEB).toBe(CREDIT_DAYS_MAX);
     // J11 the CMC register
     expect(CMC_RENEW_YEARS_MIN_WEB).toBe(CMC_RENEW_YEARS_MIN);
     expect(CMC_RENEW_YEARS_MAX_WEB).toBe(CMC_RENEW_YEARS_MAX);

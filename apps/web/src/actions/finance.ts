@@ -7,6 +7,7 @@ import {
   PaymentTermsInput,
   PlanMilestonesInput,
   PublishMilestoneTemplateInput,
+  LetGoMilestoneInput,
   WaiveMilestoneInput,
   type MilestoneTemplateDto,
   type OrderPaymentsDto,
@@ -24,6 +25,7 @@ import {
   planMilestonesByHand as planMilestonesCommand,
   publishPaymentTerms as publishPaymentTermsCommand,
   readOrderPayments as readOrderPaymentsQuery,
+  letGoMilestone as letGoMilestoneCommand,
   waiveMilestone as waiveMilestoneCommand,
   type AnyCommand,
 } from '@shakti/domain';
@@ -116,6 +118,19 @@ export async function waiveMilestone(
     'waiveMilestone',
     WaiveMilestoneInput,
     waiveMilestoneCommand,
+    rawInput,
+    idempotencyKey,
+  );
+}
+
+export async function letGoMilestone(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<PaymentMilestoneDto>> {
+  return companyCommand(
+    'letGoMilestone',
+    LetGoMilestoneInput,
+    letGoMilestoneCommand,
     rawInput,
     idempotencyKey,
   );

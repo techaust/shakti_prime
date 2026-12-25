@@ -723,7 +723,10 @@
     "milestones_already_planned": "This order's payments are already planned. Refresh the page to see them.",
     "milestones_order_not_confirmed": "Payments are planned only for a confirmed order. Confirm the order first.",
     "milestone_amounts_exceed_total": "The fixed amounts in the payment terms add up to more than this order's total. Ask an Executive to change the payment terms for this kind of order.",
-    "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it.",
+    "payment_milestone_open": "This order can't leave yet: a payment due before dispatch is not in. Wait for it to be paid, or ask an Executive to waive it or let the goods go.",
+    "payment_not_holding_goods": "The goods do not wait for this payment. Refresh the page to see where it stands.",
+    "dealer_days_missing": "This dealer has no credit days, so the payments of the order cannot be planned. Set the days in Dealer credit, then plan the payments again.",
+    "credit_days_missing": "This dealer has no credit days yet. Enter how many days they have to pay an invoice.",
     "purchase_order_missing": "This purchase order could not be found. It may belong to another company.",
     "purchase_order_vendor_inactive": "This vendor is archived, so nothing more can be ordered from it. Order from another vendor instead.",
     "purchase_order_hub_unusable": "Goods cannot be delivered to this hub. Choose a godown or factory that is in use.",
@@ -4633,6 +4636,7 @@
       "milestonesPlan": "Payments planned by hand",
       "milestonesPlanConfirmed": "Payments planned on confirmation",
       "milestoneWaive": "Payment waived",
+      "milestoneLetGo": "Goods let go before a payment",
       "paymentTermsPublish": "Payment terms published",
       "proformaPdfAttach": "Proforma document attached",
       "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
@@ -4934,6 +4938,7 @@
       "proformaCancelled": "Proforma cancelled",
       "milestonesPlanned": "Payments planned",
       "milestoneWaived": "Payment waived",
+      "milestoneLetGo": "Goods let go before a payment",
       "paymentTermsPublished": "Payment terms published",
       "milestonesPlanFailed": "Payments could not be planned",
       "purchaseOrderDrafted": "Purchase order drafted",
@@ -5406,6 +5411,7 @@
       "milestoneAmount": "Amount to pay",
       "dueOn": "Due on",
       "waiveReason": "Why it was waived",
+      "letGoReason": "Why the goods were let go",
       "stepCount": "Payment steps",
       "paymentPlanFailure": "Why the payments could not be planned",
       "milestonesCancelled": "Payments cancelled",
@@ -10510,7 +10516,7 @@
       "heading": "What this order waits for",
       "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
       "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
-      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
+      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it or lets the goods go.",
       "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
       "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
       "stock": "Some of the goods are not in stock yet. The items below show which."
@@ -10518,6 +10524,9 @@
     "release": {
       "title": "Release order {number}?",
       "intro": "The order can then be confirmed once. Your name and the reason are kept.",
+      "days": "Credit days",
+      "daysHelper": "{name} has none yet. How many days after an invoice do they pay it? Enter 0 for the day of the invoice. These days stay with the dealer for later orders.",
+      "daysInvalid": "Enter whole days, from 0 to 365.",
       "reason": "Why it is released",
       "submit": "Release the hold",
       "owes": "Today {name} would owe {amount} with this order. Their credit limit is {limit}.",
@@ -10642,7 +10651,7 @@
       },
       "payment": {
         "title": "A payment due before dispatch is awaited",
-        "detail": "The goods can leave once it is recorded, or an Executive waives it.",
+        "detail": "The goods can leave once it is recorded, or an Executive waives it or lets the goods go.",
         "who": "Accounts records it",
         "step": "Open payments"
       },
@@ -10915,10 +10924,10 @@
         "none": "It was held for credit. The credit is in order now."
       },
       "used": "How the limit is used",
-      "owedAndOrdered": "Owed, with the orders confirmed since",
+      "owedAndOrdered": "Owed, with the orders not yet invoiced",
       "of": "{amount} of {limit}",
       "owes": "Owes",
-      "ordered": "Orders confirmed since",
+      "ordered": "Ordered, not yet invoiced",
       "overBy": "Over the limit by {amount}",
       "leftWords": "{amount} is left.",
       "noLimitTitle": "No limit is set",
@@ -10962,7 +10971,7 @@
       "limitHelper": "Leave it empty if no limit is agreed yet: the dealer's orders are then held until an Executive releases them.",
       "limitInvalid": "Enter the limit in rupees, such as 2,00,000 or 2,00,000.50.",
       "days": "Credit days",
-      "daysHelper": "How many days the dealer has to pay an invoice. Leave it empty to skip the check of unpaid invoices.",
+      "daysHelper": "How many days the dealer has to pay an invoice, from its date. Enter 0 for the day of the invoice. While it is empty, unpaid invoices are not checked, and the dealer's orders cannot be sent unless terms for all dealers are published.",
       "daysInvalid": "Enter the days as a whole number.",
       "submit": "Save limit and days",
       "saved": "Credit limit and days saved."
@@ -15103,14 +15112,18 @@
       "cancelProforma": "Cancel proforma",
       "waive": "Waive",
       "waiveNamed": "Waive {payment}",
+      "letGo": "Let the goods go",
+      "letGoNamed": "Let the goods go before {payment} is paid",
       "fixed": "Fixed amount",
       "percent": "{percent} %",
       "afterInvoiceOf": "{days, plural, one {# day} other {# days}} after the invoice of {date}",
       "waitsForLoan": "{rule}, once the loan is {state, select, sanctioned {sanctioned} other {paid out}}",
       "waivedBy": "Waived by {name}: {reason}",
+      "letGoBy": "The goods were let go by {name}: {reason}",
       "planFailed": {
         "milestone_amounts_exceed_total": "This order's payments could not be planned: the fixed amounts in its payment terms add up to more than its total. It cannot be dispatched until its payments are planned. Ask an Executive to change the payment terms, then plan them here.",
-        "forbidden": "This order's payments could not be planned when it was confirmed. It cannot be dispatched until its payments are planned. Plan them here."
+        "forbidden": "This order's payments could not be planned when it was confirmed. It cannot be dispatched until its payments are planned. Plan them here.",
+        "dealer_days_missing": "This order's payments could not be planned: the dealer has no credit days. It cannot be dispatched until its payments are planned. Accounts set the days in Dealer credit, then plan the payments here."
       },
       "cancelledBy": "Cancelled by {name}: {reason}",
       "columns": {
@@ -15156,6 +15169,13 @@
       "submit": "Waive payment",
       "done": "Payment waived"
     },
+    "letGo": {
+      "title": "Let the goods go before this payment",
+      "intro": "The goods can leave before {payment}, {amount}, is paid. The customer still owes it, and it is due from today. Say why.",
+      "reason": "Why the goods can go",
+      "submit": "Let the goods go",
+      "done": "The goods can go"
+    },
     "cancel": {
       "title": "Cancel this proforma",
       "intro": "Its number stays used, and you can issue a new proforma afterwards. Say why.",
@@ -15169,10 +15189,13 @@
       "segment": "Kind of order",
       "version": "Version {version}, published {date} by {name}",
       "defaultTerms": "This company has published no terms for this kind of order, so its orders follow the standard terms below.",
+      "dealersOwnDays": "Each dealer pays by the credit days agreed with them in Dealer credit, counted from the date of each invoice. Publish terms here only if every dealer of this company pays another way.",
+      "dealersPublished": "These terms come before the credit days agreed with each dealer.",
       "history": "Earlier versions",
       "edit": "Change terms",
       "editTitle": "Change payment terms",
       "editIntro": "List the payments in the order the customer makes them. Percentages share what is left after any fixed amounts, and must add up to 100. The last payment is a percentage, and takes what is left after rounding.",
+      "dealersEdit": "Terms published for dealers come before the credit days agreed with each of them.",
       "stepsCaption": "Payments of these terms",
       "label": "Payment name",
       "kind": "Kind",
@@ -16515,7 +16538,7 @@
         "payment_milestone_open": {
           "title": "This dispatch waits for a payment",
           "detail": "The customer's payment before dispatch is not in yet.",
-          "who": "Accounts records it when it comes in, or an Executive waives it."
+          "who": "Accounts records it when it comes in, or an Executive waives it or lets the goods go."
         },
         "loan_gate_pending": {
           "title": "This dispatch waits for the customer's loan",
@@ -16717,7 +16740,7 @@
       "paymentLabel": "Payment",
       "payment": {
         "waiting": "Waits for a payment due before dispatch",
-        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it or lets the goods go."
       },
       "accounts": {
         "title": "Something to settle first",

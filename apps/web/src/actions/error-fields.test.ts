@@ -21,6 +21,8 @@ const SOURCES = [
 
 /** Where a refusal names the input it is about, and how it does. */
 const NAMES_A_FIELD = [
+  // The days of a dealer who has none, which the release of a held order asks for.
+  "packages/domain/src/commands/sales/dealer-credit.ts: field: 'creditDays'",
   // The file the caller gives, by the path the command names (`expenses.ts`, a claim's line).
   'packages/domain/src/files/own-upload.ts: { field }',
   // The quantity of a pick, a count or a movement, where it is a part of a piece.

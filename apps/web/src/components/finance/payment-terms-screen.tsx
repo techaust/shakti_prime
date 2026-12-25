@@ -9,6 +9,7 @@ import type {
 import { Button } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
 import { ChangeIcon } from '@shakti/ui/icons';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -42,6 +43,9 @@ export function PaymentTermsScreen({
   const [line, setLine] = useState(initialLine);
   const versions = terms.templates.filter((x) => x.segment === line);
   const [current, ...earlier] = versions;
+  // A dealer pays by their own credit days, unless the company has published terms for them all.
+  const dealers = line === 'dealer_wholesale';
+  const ownDays = dealers && current === undefined;
   const here = (entityId: number) =>
     `/settings/payment-terms?company=${String(entityId)}&line=${line}` as const;
   return (
@@ -75,9 +79,16 @@ export function PaymentTermsScreen({
       />
       <div className="flex flex-col gap-2">
         <p className="text-text-muted" role="status">
-          {current === undefined ? t('defaultTerms') : <VersionLine version={current} />}
+          {current === undefined ? (
+            t(ownDays ? 'dealersOwnDays' : 'defaultTerms')
+          ) : (
+            <VersionLine version={current} />
+          )}
         </p>
-        <StepsTable caption={t('stepsCaption')} steps={current?.steps ?? terms.defaultSteps} />
+        {dealers && !ownDays ? <NoticeBand tone="plain" title={t('dealersPublished')} /> : null}
+        {ownDays ? null : (
+          <StepsTable caption={t('stepsCaption')} steps={current?.steps ?? terms.defaultSteps} />
+        )}
       </div>
       {earlier.length === 0 ? null : (
         <Fold title={t('history')} count={earlier.length}>

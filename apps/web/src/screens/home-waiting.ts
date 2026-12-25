@@ -53,7 +53,7 @@ import { quoteHref } from './quotes';
 import { countReviewHref } from './stock-counts';
 import { dailyCheckHref, dailyChecksHref, findOrderHref, recordsHref } from './tally-work';
 import { bookVisitHref } from './visit-links';
-import { warrantyClaimHref, warrantyListHref } from './warranty';
+import { CLAIMS_PATH, warrantyClaimHref } from './warranty';
 import { decisionHref, teamAttendanceHref } from './attendance';
 
 // What waits for a person on Home (docs/runs/phase7/vs-home.md, points 4 and 5): the one table that
@@ -346,7 +346,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     screen: 'inventory-warranty',
     row: (r) => warrantyClaimHref(r.entityId, r.id),
     button: 'open',
-    list: { one: (entityId) => warrantyListHref(entityId, 'rma_raised') },
+    list: { one: (entityId) => `${CLAIMS_PATH}?company=${String(entityId)}&state=rma_raised` },
   },
   visits_to_book: {
     icon: VisitScheduleIcon,

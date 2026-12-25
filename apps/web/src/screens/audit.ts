@@ -478,6 +478,7 @@ const ACTIONS = {
   'finance.milestone.plan': 'milestonesPlan',
   'finance.milestone.plan_confirmed': 'milestonesPlanConfirmed',
   'finance.milestone.waive': 'milestoneWaive',
+  'finance.milestone.let_go': 'milestoneLetGo',
   // TC3 reconciliation
   'finance.recon.match': 'reconMatch',
   'finance.recon.link': 'reconLink',
@@ -746,6 +747,7 @@ const EVENT_NAMES = {
   'finance.proforma.cancelled': 'proformaCancelled',
   'finance.milestones.planned': 'milestonesPlanned',
   'finance.milestone.waived': 'milestoneWaived',
+  'finance.milestone.let_go': 'milestoneLetGo',
   'finance.terms.published': 'paymentTermsPublished',
   'finance.milestones.plan_failed': 'milestonesPlanFailed',
   // H2 reservations
@@ -1660,6 +1662,7 @@ const FIELD_KINDS = [
   ['milestoneAmount', 'money'],
   ['dueOn', 'date'],
   ['waiveReason', 'text'],
+  ['letGoReason', 'text'],
   ['stepCount', 'number'],
   ['paymentPlanFailure', 'errorCode'],
   ['milestonesCancelled', 'number'],

@@ -10,7 +10,8 @@ Your work is to keep money right: proformas, payments, dealer credit and the rec
 ## Payments
 
 - Each confirmed order's payments are planned from its company's payment terms, which an Executive sets.
-- Issue a proforma from the order, and waive a payment the customer will not be asked for, with a reason.
+- A dealer pays by their own credit days, counted from each invoice.
+- Issue a proforma from the order. Only an Executive may waive a payment, or let the goods go before it is paid.
 - Plan the payments by hand when the system tells you it could not.
 
 - See who is late on [Payments due](/finance/ageing), and call those the reminders did not reach.

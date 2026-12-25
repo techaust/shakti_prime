@@ -12,3 +12,4 @@ How each company's orders are paid: the advance, the balance and when each is du
 
 - The percentages must add up to 100, and the last payment is always a percentage: it takes what is left.
 - Orders confirmed from then on follow the new version. Orders already planned keep theirs.
+- A dealer pays by their own credit days, unless terms for Dealers are published here. Published terms then hold for every dealer of the company.

@@ -60,7 +60,7 @@ import { listDispatchWork } from '../../src/queries/inventory/dispatch-work';
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import { readPurchaseOrderReport } from '../../src/queries/inventory/reports';
 import { listRunningLow, listStockItems } from '../../src/queries/inventory/stock-lists';
-import { listWarrantyClaims } from '../../src/queries/inventory/warranty';
+import { listClaimWork } from '../../src/queries/inventory/claim-work';
 import { listPurchaseWork, readPurchaseTabs } from '../../src/queries/procurement/purchase-work';
 import { readApprovalsQueue } from '../../src/queries/projects/approvals-queue';
 import { readProjectBoard } from '../../src/queries/projects/project-board';
@@ -522,7 +522,7 @@ describe('purchase orders and what else the Inventory Manager’s list names', (
     const me = d.people.inventory_manager;
     const mine = await walk(me, 'claims_at_supplier');
     const list = await all(me, async (c, at) =>
-      paged(await listWarrantyClaims(c, { entityId: E, state: 'rma_raised', limit: 50, ...at })),
+      paged(await listClaimWork(c, { entityId: E, view: 'with_vendor', limit: 50, ...at })),
     );
     expect([...mine.ids].sort()).toEqual(list.items.map((i) => i.id).sort());
     expect(mine.ids).toContain(w.claims.atSupplier);
