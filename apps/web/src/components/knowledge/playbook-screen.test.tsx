@@ -400,7 +400,7 @@ it('an edit over a colleague’s keeps what was typed and shows theirs, in the b
     },
   });
   await mount(screen(reviewOf(there(list[0]))));
-  await click(button(words.edit));
+  await click(button(words.edit.openButton));
   const text = await vi.waitFor(() => there(document.querySelector('textarea')));
   await say('My words.');
   const save = () => button(words.form.save);
