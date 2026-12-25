@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | C ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): tests alone |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 5 and finished by seat 6, both Opus 5.6 at high |
-| State | the mends are done; #492 is taken in; the last rounds wait for an emptied database |
-| Next step | the database of the slot (54333) made fresh; then one plain round, a second, one shuffled, the journeys and the last checks |
+| State | the mends are done; the last two rounds run on a database made new |
+| Next step | those rounds, the whole checks, the six journeys on a fresh seed, then `done` |
 
 ## Brief
 A run of GitHub takes some 25 minutes, and one test that fails by chance costs the whole line that time. In two days it happened about ten times. **Find what is left, and mend each at its cause.** A mend never asks less of the code: no retry added, no limit raised without a measured reason, no test skipped, no expectation loosened.
@@ -44,7 +44,7 @@ A run of GitHub takes some 25 minutes, and one test that fails by chance costs t
 
 Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product code, no migration, no vitest or Playwright config. Skills named by the brief: none. `origin/fix/fu-team-day` was taken in first, then `origin/main` with #485, #486 and #487, each by a merge commit.
 
-Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken in with #491 and #493, rows 22 to 27 and the second half of row 3, the proof of the ties, the rounds and the last checks.
+Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken in with #491 to #494, each by a merge commit; rows 22 to 40 and the second half of row 3; the proof of the ties; the rounds and the last checks. Nothing of `main` was taken in after #492, as the lead said.
 
 **For the lead: the times to keep free until this branch is on `main`,** since these rows are tests that can fail then:
 | When | What | Row |
@@ -131,7 +131,7 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 30 | The database of round C, then the same with those people taken out as `closeDb()` now does | 7 of 61 fail | 61 of 61 pass | The same checks stand |
 | 31 to 33 | The database of round C, as it was | 3 fail | All pass | The same checks stand, and `field-jobs` compares the whole pull again |
 | 34 | Its own control: the digits of the person's own paper are found by the same look | | 107 of 107 pass | Yes |
-| 35 to 39 | The database of rounds D and "shuffled 1", as it was | 8 fail | All pass | The same checks stand; row 38's lookups are asked four texts each, not one |
+| 35 to 39 | The database of rounds D and "shuffled 1", as it was | 9 fail | All pass, each file run alone | The same checks stand; row 38's lookups are asked four texts each, not one |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
@@ -168,9 +168,13 @@ The seeds of the journeys have nine; each finds one record, made by a command of
 | shuffled 1 | db | 9578522e9 | 05:55:47 to 06:05:07 | 3982 passed, **4 failed** (exit 1) |
 | shuffled 1 | domain | 0b6acb7a5 | 06:17:56 to 06:44:19 | 3882 passed, **2 failed** (exit 1) |
 
-Round A is a db suite alone, before the forced runs. Between A and the end that one database took seven runs of db, six of domain and five of web, more than the brief's three, and from the fifth domain run on each round found tests that had never met so many rows: rows 28 to 39. All are the same kind: a row looked for on the first page of a list, or in the first batch of a job, that the rows of earlier runs have filled.
+Round A is a db suite alone, before the forced runs. That one database took seven runs of db, six of domain and five of web, more than the brief's three. From round B on each round found tests that had never met so many rows: rows 28 to 39. Nearly all are one kind: a row looked for on the first page of a list, or in the first batch of a job, that the rows of earlier runs have filled. CI never meets it, since its database is new; a developer does.
 
-**How long a database lasts.** With these mends, one test still fails on that database: `reader-parity.test.ts`, "for executive in 1, 2, 3, 4", over its 20 seconds (6.9 s in round B, 12.2 in D). Of these, 24 seconds are two reads of the list of possible duplicates over some 190,000 open pairs. The suites' customers carry the same names from run to run ("Readiness test customer"), so their pairs grow by the square: 7,500 in the first domain run, 67,000 in the sixth. I did not mend it, nor raise the limit: a test database is best made new after five rounds. **For the lead:** that list takes 12 seconds for an Executive at 190,000 pairs, which the company will not have, but nothing bounds it.
+**How long a database lasts.** With these mends one test still failed there: `reader-parity.test.ts`, "for executive in 1, 2, 3, 4", over its 20 seconds (6.9 s in round B, 12.2 in D). Some 24 seconds are two reads of the list of possible duplicates over about 191,000 open pairs. The suites' customers carry the same names from run to run ("Readiness test customer"), so their pairs grow by the square: 7,500 were made in the hour of the first domain run, 67,000 in that of the last. I did not mend it, nor raise the limit: a test database is best made new after five rounds.
+
+**The last two rounds, with #492 and every mend (rows 1 to 40)**, on a database made new for them: E as the suites stand, then "shuffled 2" on the same database with the files in another order. The second is at once the brief's second round and its shuffled one, and there is no third: the lead's word of 25-12, since each round takes 45 minutes and the branch must reach `main` before 31-12. The third had its purpose: the rows above come from a database used far longer than three rounds. A file that failed here was mended and run again alone on the used database, with no new round for it; GitHub runs the whole suites on the final commit.
+| Round | Suite | Commit | UTC | Result |
+|---|---|---|---|---|
 
 <!-- end of the rounds -->
 
@@ -196,14 +200,16 @@ The 20 on 1 January, each with its reason:
 | `home-reports` 1 | Row 20, and row 18 | **Fails on a used database**, passes on a fresh one; mended |
 | `home` 1, `job-costs` 1, `inventory-home` 2, `inventory` 1 | "This month" was January for node, and the rows were stamped in December | Passes, but for the seconds of row 18; mended |
 
-**Found on other branches; for the lead and the branch's owner**
-- **`hr.spec.ts`, an approved leave that still stood in "Leave to decide" after 15 seconds** (twice, on `feat/vs-settings-people` and `feat/vs-people-hr`). The journey came to `main` with #492. **The cause is not known, and this is not mended.** What the code shows: after the approval the list is read once, and nothing reads it again when that answer is lost. The journey asks the same as before within the same 15 seconds; new is that its error says how often the list was read after the press, with which answer, and whether these days were in it (`queueReads()`). So the next failure tells a lost read from an old list, and either is a fault a person would meet as well. `feat/vs-people-hr` has its own `approveInQueue()`: keep the two lines with `gone` there.
-- **`record-place.test.ts`** clashes with `feat/vs-people-hr` (its own mend, 78e074007) and with `feat/vs-money`. The form of `feat/vs-settings-people` stands. It is not here byte for byte: five of its kinds of record (two of attendance, one of leave, two of Tally) do not exist on `main`, and their lines would not compile. The rest is theirs line for line, so the two merge without a conflict into exactly their file. From `feat/vs-money`, keep its Tally lines.
-- **`expenses.spec.ts`** clashed with #492 and was resolved here (row 40): its journey, with the amounts of rows 7 and 40. A branch that still holds the older form takes this one.
-- **`docs/09-testing.md`** clashes with `feat/vs-leads`: both stand.
-- **`discom-packs.test.ts`** (the lead's note below) was mended by rows 1 and 2 before the note came: `withoutIds()` lives in `@shakti/db/testing`, which every package reaches, with its own test, and every suite was searched for the kind.
+**Open: the cause is not known**
+- **`hr.spec.ts`, an approved leave that still stood in "Leave to decide" after 15 seconds** (twice, on `feat/vs-settings-people` and `feat/vs-people-hr`; the journey came to `main` with #492). **It is not mended.** What the code shows: after the approval the list is read once, and nothing reads it again when that answer is lost. The journey asks the same as before within the same 15 seconds. New is that its error says how often the list was read after the press, with which answer, and whether these days were in it (`queueReads()`). So the next failure tells a lost read from an old list, and either is a fault a person would meet as well.
+- **`orders-without-prices.spec.ts`** (row 19): why a request once got no answer. The next failure names the request.
 
-**Tests added:** `clear-of.test.ts` 9 (the wait itself), `record-place.test.ts` 1 (a customer of two companies). No test was taken out, skipped or given a longer limit.
+**For the lead**
+- **The list of possible duplicates has no bound on its work:** an Executive of four companies waited 12 seconds for it at some 190,000 open pairs. The company will not have that many, but nothing stops it. No product code was changed here.
+- **Clashes, by a merge tried against each branch's head on 25-12.** `record-place.test.ts` with `feat/vs-people-hr`, which has its own mend (78e074007): the form of `feat/vs-settings-people` stands, and it is here byte for byte. `docs/09-testing.md` with `feat/vs-leads`: both stand. `feat/vs-people-hr` also changed `approveInQueue()` of `hr.spec.ts`; git merges it without a word, but look that the two lines with `gone` are there. A branch that still holds the older `expenses.spec.ts` takes the one here (rows 7 and 40).
+- **`discom-packs.test.ts`** (your note below) was mended by rows 1 and 2 before the note came: `withoutIds()` lives in `@shakti/db/testing`, which every package reaches, with its own test, and every suite was searched for the kind.
+
+**Tests added:** `clear-of.test.ts` 9 (the wait itself), `record-place.test.ts` 1 (a customer of two companies); one test of `team-membership.test.ts` became seven, with the same sums. No test was taken out, skipped or given a longer limit.
 
 **Assumptions**
 - `clearOf()` makes a test wait, at most 15 seconds, only when its moment is that near. It asks nothing less of the code, and a run at any other time does not wait.
