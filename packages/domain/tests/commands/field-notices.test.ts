@@ -285,7 +285,8 @@ describe('visit_assigned: a visit booked, told to its engineer or crew', () => {
     expect(batch.notices.map((n) => [n.userId, n.type, n.subjectId])).toEqual([
       [eng.id, 'visit_assigned', project.id],
     ]);
-    expect(batch.notices[0]?.payload).toEqual({});
+    // The visit and its time, by which the notice ends; never a name or a place.
+    expect(batch.notices[0]?.payload).toEqual({ slotId, startsAt: START });
     // Delivered again: no second notice.
     expect((await notify(event)).notices).toEqual([]);
     expect(await noticesOf(project.id, 'visit_assigned')).toEqual([eng.id]);

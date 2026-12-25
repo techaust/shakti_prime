@@ -1,5 +1,8 @@
 import {
+  ALERTED_AT_FIRST,
   newId,
+  NOTICE_TYPES,
+  RETIRED_NOTICE_TYPES,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type NoticeBatchDto,
   type Principal,
@@ -38,6 +41,7 @@ import {
 import { istMinute } from '../../src/notifications/push-plan';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { listInbox } from '../../src/queries/agents/inbox';
+import { homeLateFirstCalls } from '../../src/queries/home/calls';
 import { countNotices, listNotices } from '../../src/queries/notifications/notices';
 import {
   loadNotificationSettings,
@@ -191,7 +195,7 @@ describe('a lead given to someone (lead_assigned)', () => {
     };
     const first = await notify(input);
     expect(first.notices).toEqual([
-      expect.objectContaining({ userId: callerB.id, type: 'lead_assigned', push: 'none' }),
+      expect.objectContaining({ userId: callerB.id, type: 'lead_assigned', push: 'off' }),
     ]);
     // A repeated delivery of the same event writes nothing.
     expect((await notify(input)).notices).toEqual([]);
@@ -460,52 +464,29 @@ describe('the scan (call_due, quote_expiring, first_call_late)', () => {
                 where d.entity_id is null and d.segment is null and d.archived_at is null
                 order by d.position limit 1`;
     });
+    const mine = async (who: Principal) =>
+      (await asPrincipal(who, (context) => listNotices(context, { limit: 50 }))).items.filter(
+        (n) => n.type === 'first_call_late',
+      );
     await scanAll();
-    // Every General Manager of company 1 is told (earlier suites made some); never another person.
-    const told = (await noticesAbout(late.id))
-      .filter((r) => r.type === 'first_call_late')
-      .map((r) => r.user_id);
-    expect(told.filter((id) => id === gm.id)).toHaveLength(1);
-    expect(told).not.toContain(gm2.id);
-    expect(told).not.toContain(callerA.id);
-    const roles = await asMigrator(
-      (m) => m<{ key: string }[]>`select distinct r.key from user_entity_roles uer
-                                   join roles r on r.id = uer.role_id
-                                  where uer.entity_id = 1 and uer.user_id = any(${told}::uuid[])`,
-    );
-    expect(roles.map((r) => r.key)).toEqual(['general_manager']);
-    expect((await noticesAbout(called.id)).filter((r) => r.type === 'first_call_late')).toEqual([]);
-    expect((await noticesAbout(fresh.id)).filter((r) => r.type === 'first_call_late')).toEqual([]);
-    await scanAll();
-    expect(
-      (await noticesAbout(late.id)).filter(
-        (r) => r.type === 'first_call_late' && r.user_id === gm.id,
-      ),
-    ).toHaveLength(1);
-  });
-
-  it('tells every General Manager of a lead even when a batch ended between two of them', async () => {
-    const pipeline = newId();
-    const key = `n1-sla-two-${RUN}`;
-    const other = await createTestUser([{ entityId: 1, roleKey: 'general_manager' }]);
-    await asMigrator(async (m) => {
-      await m`insert into pipelines (id, entity_id, key, name, segment, first_contact_sla_minutes)
-              values (${pipeline}, 1, ${key}, ${`Notice SLA two ${RUN}`}, 'farmer_pumps', 5)`;
-      await m`insert into pipeline_stages (id, pipeline_id, entity_id, key, name, position, kind) values
-        (${newId()}, ${pipeline}, 1, 'new', 'New', 1, 'open'),
-        (${newId()}, ${pipeline}, 1, 'qualified', 'Qualified', 2, 'open')`;
+    // One notice, about no lead by name: it counts the leads the list on Home counts.
+    const [told, ...more] = await mine(gm);
+    expect(more).toEqual([]);
+    const home = await asPrincipal(gm, (context) => homeLateFirstCalls(context));
+    expect(home.count).toBeGreaterThanOrEqual(1);
+    expect(told).toMatchObject({
+      subjectType: 'user',
+      subjectId: gm.id,
+      count: home.count,
+      customerName: null,
+      endedAt: null,
     });
-    const late = await newLead(callerA, key);
-    await asMigrator(async (m) => {
-      await m`update opportunities set created_at = now() - interval '20 minutes' where id = ${late.id}`;
-      // What a batch that stopped after the first General Manager leaves behind.
-      await m`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json, dedupe_key)
-              values (${newId()}, ${gm.id}, 1, 'first_call_late', 'opportunity', ${late.id}, '{}', ${`first_call_late:${late.id}`})`;
-    });
+    expect(home.rows.map((r) => r.id)).not.toContain(called.id);
+    expect(home.rows.map((r) => r.id)).not.toContain(fresh.id);
+    for (const nobody of [gm2, callerA]) expect(await mine(nobody)).toEqual([]);
     await scanAll();
-    const told = (await noticesAbout(late.id)).filter((r) => r.type === 'first_call_late');
-    expect(told.filter((r) => r.user_id === gm.id)).toHaveLength(1);
-    expect(told.filter((r) => r.user_id === other.id)).toHaveLength(1);
+    expect((await mine(gm)).map((n) => [n.id, n.count])).toEqual([[told?.id, told?.count]]);
+    expect(await noticesAbout(late.id)).toEqual([]);
   });
 
   it('tells the new owner of a call that moved to them, and not the old one twice', async () => {
@@ -579,7 +560,8 @@ describe('a dealer order held for credit (order_credit_held, SAL-07)', () => {
           entityId: 1,
           subjectId: order,
           payload: { accountId: account },
-          push: 'none',
+          // Not one of the kinds that come as an alert to a person who chose nothing.
+          push: 'off',
         });
       }
       // The same delivery again writes nothing; a hold for another rule is a new event and tells again.
@@ -638,8 +620,11 @@ describe('a person’s choices: quiet hours and the centre', () => {
       const v = (m + 1440) % 1440;
       return `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}`;
     };
-    const settings = { types: [], quietFrom: at(minute - 60), quietTo: at(minute + 60) };
+    // Alerts for a lead given to them are theirs to ask for.
+    const types = [{ type: 'lead_assigned', inApp: true, push: true }];
+    const settings = { types, quietFrom: at(minute - 60), quietTo: at(minute + 60) };
     await run(callerB, setNotificationSettings, settings);
+    await run(callerA, setNotificationSettings, { types, quietFrom: null, quietTo: null });
     const lead = await newLead(callerA);
     const held = await notify({
       event: 'crm.opportunity.assigned',
@@ -690,6 +675,46 @@ describe('a person’s choices: quiet hours and the centre', () => {
       push: 'send',
       targets: [{ endpoint, ...keys }],
     });
+  });
+
+  it('keeps a choice, and lets what nobody chose follow the default', async () => {
+    const { id } = await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc', teamId: team }]);
+    const who = principalFor('tele_caller_cc', [1], { id, teamId: team });
+    const load = () => asPrincipal(who, (context) => loadNotificationSettings(context));
+    const stored = () =>
+      asMigrator(
+        (m) => m<{ type: string | null; push: boolean }[]>`
+          select type, push from notification_preferences where user_id = ${id} order by type nulls first`,
+      ).then((rows) => rows.map((r) => ({ ...r })));
+    const first = await load();
+    // What cannot wait an hour is on; the retired kinds are nowhere; everything shows.
+    expect(first.types.filter((t) => t.push).map((t) => t.type)).toEqual(
+      NOTICE_TYPES.filter((t) => ALERTED_AT_FIRST.includes(t)),
+    );
+    expect(first.types.every((t) => t.inApp)).toBe(true);
+    for (const retired of RETIRED_NOTICE_TYPES) {
+      expect(first.types.map((t) => t.type)).not.toContain(retired);
+    }
+    // The page sends every kind it shows. Only what differs is a choice.
+    const chosen = first.types.map((t) => (t.type === 'quote_accepted' ? { ...t, push: true } : t));
+    await run(who, setNotificationSettings, { types: chosen, quietFrom: null, quietTo: null });
+    expect(await stored()).toEqual([
+      // The quiet hours' own row, which names no kind.
+      { type: null, push: true },
+      { type: 'quote_accepted', push: true },
+    ]);
+    // Somebody who chose before the defaults changed keeps it, though it is what the default was.
+    await asMigrator(
+      (m) => m`insert into notification_preferences (id, user_id, type, in_app, push)
+                values (${newId()}, ${id}, 'lead_assigned', true, true)`,
+    );
+    expect((await load()).types.find((t) => t.type === 'lead_assigned')?.push).toBe(true);
+    await run(who, setNotificationSettings, {
+      types: [{ type: 'lead_assigned', inApp: true, push: false }],
+      quietFrom: null,
+      quietTo: null,
+    });
+    expect((await load()).types.find((t) => t.type === 'lead_assigned')?.push).toBe(false);
   });
 
   it('records what became of a push and removes a browser the push service says is gone', async () => {

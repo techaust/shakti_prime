@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { isSubscribed } from './events/catalogue';
 import {
   isNoticeEvent,
   isPushServiceEndpoint,
+  NoticeTypeSchema,
+  RETIRED_NOTICE_TYPES,
   SetNotificationSettingsInput,
 } from './notifications';
 
@@ -55,5 +58,22 @@ describe('notification contracts (docs/03-roadmap-appendix/phase1.md §8.1)', ()
   it('names the events that notify', () => {
     expect(isNoticeEvent('crm.opportunity.assigned')).toBe(true);
     expect(isNoticeEvent('crm.lead.created')).toBe(false);
+  });
+
+  it('tells nobody of the retired kinds any more, and keeps them for what stands in the centre', () => {
+    expect(RETIRED_NOTICE_TYPES.map((type) => NoticeTypeSchema.parse(type))).toEqual([
+      'reorder_drafted',
+      'chief_briefing',
+      'agent_acted',
+    ]);
+    for (const event of [
+      'procurement.po.drafted',
+      'agents.briefing.recorded',
+      'agents.action.executed',
+    ]) {
+      expect(isNoticeEvent(event)).toBe(false);
+      // Nothing else listens to them.
+      expect(isSubscribed(event)).toBe(false);
+    }
   });
 });

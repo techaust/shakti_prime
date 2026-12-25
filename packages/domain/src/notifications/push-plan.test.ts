@@ -1,5 +1,13 @@
+import { NOTICE_TYPES, type NoticeType } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { choiceFor, inQuietHours, istMinute, minuteOf, pushPlan } from './push-plan';
+import {
+  alertedAtFirst,
+  choiceFor,
+  inQuietHours,
+  istMinute,
+  minuteOf,
+  pushPlan,
+} from './push-plan';
 
 /** An instant at the given IST time on 06-10-2026 (IST is UTC+05:30). */
 const ist = (hhmm: string): Date => {
@@ -51,13 +59,31 @@ describe('a person’s choice and the push plan', () => {
     },
   ];
 
-  it('turns everything on, with no quiet hours, for a person who set nothing', () => {
+  it('shows everything and alerts to what cannot wait, for a person who set nothing', () => {
     expect(choiceFor(rows, 'c', 'call_due')).toEqual({
       inApp: true,
       push: true,
       quietFrom: null,
       quietTo: null,
     });
+    expect(choiceFor(rows, 'c', 'lead_assigned')).toMatchObject({ inApp: true, push: false });
+    // The person's quiet hours are no choice about any kind.
+    expect(choiceFor(rows, 'a', 'quote_accepted').push).toBe(false);
+  });
+
+  it('alerts to calls, chats, visits, the road and a check to do again, and to no other kind', () => {
+    expect(NOTICE_TYPES.filter(alertedAtFirst)).toEqual([
+      'call_due',
+      'whatsapp_reply_waiting',
+      'missed_call',
+      'eway_bill_lapsing',
+      'eway_bill_lapsed',
+      'visit_assigned',
+      'visit_cancelled',
+      'qc_rejected',
+      'visit_cancel_not_told',
+    ]);
+    expect(alertedAtFirst('a_kind_of_a_later_branch' as NoticeType)).toBe(false);
   });
 
   it('takes the kind’s own switches and the person’s quiet hours', () => {
@@ -67,12 +93,12 @@ describe('a person’s choice and the push plan', () => {
       quietFrom: '22:00',
       quietTo: '07:00',
     });
-    expect(choiceFor(rows, 'a', 'lead_assigned').push).toBe(true);
+    expect(choiceFor(rows, 'a', 'missed_call').push).toBe(true);
     expect(choiceFor(rows, 'b', 'lead_assigned').inApp).toBe(false);
   });
 
   it('sends, holds in quiet hours, or does nothing when off or with no browser', () => {
-    const quiet = choiceFor(rows, 'a', 'lead_assigned');
+    const quiet = choiceFor(rows, 'a', 'missed_call');
     expect(pushPlan(quiet, 1, ist('10:00'))).toBe('send');
     expect(pushPlan(quiet, 2, ist('23:00'))).toBe('held');
     expect(pushPlan(quiet, 0, ist('10:00'))).toBe('none');

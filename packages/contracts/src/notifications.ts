@@ -149,8 +149,8 @@ export type NoticeType = z.infer<typeof NoticeTypeSchema>;
 
 /**
  * The kinds nobody is told of any more, since the person finds them where they work: a reorder's
- * draft among the purchase orders, the briefing on Home, an agent's own act in the Agent Inbox and
- * on the record. A notice of before stays in the centre, as done; the settings name none of them.
+ * draft among the purchase orders, the briefing on Home, an agent's own act on the record it
+ * changed and on the agents' page. A notice of before stays in the centre, as done; the settings name none of them.
  */
 export const RETIRED_NOTICE_TYPES = [
   'reorder_drafted',

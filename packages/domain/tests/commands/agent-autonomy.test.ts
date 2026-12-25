@@ -687,30 +687,6 @@ describe('the notices (AU1)', () => {
     );
   }
 
-  it('tells the lead’s owner an agent acted on its own for them, once an action', async () => {
-    const lead = await leadOf();
-    const actionId = newId();
-    const input = {
-      event: 'agents.action.executed',
-      entityId: ENTITY,
-      eventId: newId(),
-      actionId,
-      subjectType: 'opportunity',
-      subjectId: lead,
-      assigneeId: null,
-    };
-    await run(workers(), notifyEvent, input);
-    await run(workers(), notifyEvent, { ...input, eventId: newId() });
-    const notices = await noticesOf(`agent_acted:${actionId}`);
-    expect(notices).toHaveLength(1);
-    expect(notices[0]).toMatchObject({
-      user_id: caller.id,
-      type: 'agent_acted',
-      subject_type: 'opportunity',
-      payload: { opportunityId: lead },
-    });
-  });
-
   it('tells every Executive of the company an agent went back to asking for approval', async () => {
     const user = await createTestUser([{ entityId: ENTITY, roleKey: 'executive' }]);
     const eventId = newId();

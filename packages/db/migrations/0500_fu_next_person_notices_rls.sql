@@ -72,6 +72,7 @@ create function app.notice_over(n public.notifications) returns boolean
 declare
   v_since timestamptz := coalesce(n.happened_at, n.created_at, pg_catalog.now());
   v_reason uuid;
+  v_day text;
 begin
   case n.type
   -- Leads.
@@ -285,10 +286,12 @@ begin
              = pg_catalog.split_part(n.dedupe_key, ':', 3)
          and app.notice_role(n.user_id, n.entity_id, 'privacy.write', false, null));
   when 'left_can_sign_in' then
-    return not exists (
-             select 1 from app.left_staff((pg_catalog.now() at time zone 'Asia/Kolkata')::date,
-                                          array['active', 'invited'], n.subject_id) l
-              where l.entity_id = n.entity_id)
+    -- Of the last day it names: another day written down since is told by itself.
+    v_day := pg_catalog.split_part(n.dedupe_key, ':', 3);
+    return v_day !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+        or not exists (
+             select 1 from app.left_staff(v_day::date, array['active', 'invited'], n.subject_id) l
+              where l.entity_id = n.entity_id and l.last_day = v_day::date)
         or not app.notice_role(n.user_id, n.entity_id, null, false, 'executive');
   else
     return false;

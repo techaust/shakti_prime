@@ -669,22 +669,6 @@ describe.each(PATHS.map((p) => [p.actionType, p] as const))(
           },
         },
       ]);
-      const executed = (await eventsOf(filed.answer.actionId ?? ''))[0]?.payload ?? {};
-      await run(workers(), notifyEvent, {
-        event: 'agents.action.executed',
-        entityId: E,
-        eventId: newId(),
-        actionId: filed.answer.actionId,
-        subjectType: executed.subjectType,
-        subjectId: executed.subjectId,
-        assigneeId: executed.assigneeId ?? null,
-      });
-      const notices = await asMigrator(
-        (m) => m<{ user_id: string; type: string }[]>`
-        select user_id, type from notifications
-         where dedupe_key = ${`agent_acted:${filed.answer.actionId ?? ''}`}`,
-      );
-      expect(notices).toEqual([{ user_id: filed.person.id, type: 'agent_acted' }]);
       if (path.actionType === SLA) {
         // The alert itself tells the project's owner the step is late.
         expect(await path.made(resultId)).toMatchObject({ recipient_id: manager.id });

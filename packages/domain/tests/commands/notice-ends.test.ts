@@ -218,7 +218,7 @@ describe('the act ends the notice', () => {
     expect((await list(who))[0]?.endedAt).toBeNull();
   });
 
-  it('reaches only the companies of the request, and answers nothing', async () => {
+  it('reaches only the companies of the request', async () => {
     const who = await person('tele_caller_lc');
     const lead = await newLead(caller);
     await assign(lead, who);
@@ -229,10 +229,10 @@ describe('the act ends the notice', () => {
       asPrincipal(principalFor('general_manager', entityIds), (c) =>
         databaseNoticeEnder.end(c.tx, [{ type: 'opportunity', id: lead }]),
       );
-    expect(await ask([1])).toBeUndefined();
+    await ask([1]);
     expect(await count(who)).toBe(1);
     // Somebody of the company who has nothing to do with the lead ends only what is over.
-    expect(await ask([E])).toBeUndefined();
+    await ask([E]);
     expect(await count(who)).toBe(0);
   });
 

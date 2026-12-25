@@ -108,7 +108,7 @@ interface Written {
   user?: () => string;
   subjectType: string;
   subjectId: string;
-  payload?: Record<string, unknown>;
+  payload?: Record<string, string>;
   key?: string;
 }
 /** What settles it: the record the act names in the audit trail, and what became of it. */
@@ -581,7 +581,12 @@ const CASES: Partial<Record<NoticeType, Case>> = {
         left_on: '2026-01-31',
         updated_at: at(-9),
       }),
-    notice: { user: () => executive, subjectType: 'user', subjectId: '' },
+    notice: {
+      user: () => executive,
+      subjectType: 'user',
+      subjectId: '',
+      key: `left_can_sign_in:${X}:2026-01-31`,
+    },
     settles: {
       'the sign-in is closed': {
         touched: ['user', ''],
@@ -590,6 +595,10 @@ const CASES: Partial<Record<NoticeType, Case>> = {
       'back on the staff list': {
         touched: ['employee', X],
         change: (tx) => set(tx, 'employees', X, { active: true, left_on: null }),
+      },
+      'another last day': {
+        touched: ['employee', X],
+        change: (tx) => set(tx, 'employees', X, { left_on: '2026-01-15' }),
       },
       'the role is taken away': {
         touched: ['user', ''],
@@ -609,7 +618,7 @@ async function written(tx: MigratorTx, type: NoticeType, n: Written): Promise<st
   await tx`insert into notifications (id, user_id, entity_id, type, subject_type, subject_id, payload_json,
                                       dedupe_key, created_at, channel_sent_json)
     values (${id}, ${n.user?.() ?? person}, ${E}, ${type}, ${n.subjectType}, ${subject},
-            ${tx.json((n.payload ?? {}) as never)}, ${n.key ?? `${type}:${subject}:${id}`}, ${at(-1)},
+            ${tx.json(n.payload ?? {})}, ${n.key ?? `${type}:${subject}:${id}`}, ${at(-1)},
             '{"inApp": true, "push": "pending"}')`;
   return id;
 }

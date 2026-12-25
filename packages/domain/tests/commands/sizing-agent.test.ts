@@ -37,7 +37,6 @@ import { recordAgentRun } from '../../src/commands/agents/record-run';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { recordSizing } from '../../src/commands/crm/record-sizing';
 import { setAccountTier } from '../../src/commands/crm/set-account-tier';
-import { notifyEvent } from '../../src/commands/notifications/notify';
 import { attachQuotePdf } from '../../src/commands/sales/attach-quote-pdf';
 import { createQuote } from '../../src/commands/sales/create-quote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
@@ -768,22 +767,6 @@ describe('Automatic', () => {
         },
       },
     ]);
-    await run(workers(), notifyEvent, {
-      event: 'agents.action.executed',
-      entityId: E,
-      eventId: newId(),
-      actionId: answer?.actionId,
-      subjectType: 'opportunity',
-      subjectId: lead.id,
-      assigneeId: lc.id,
-    });
-    const notices = await asMigrator(
-      (m) => m<{ user_id: string; type: string }[]>`
-        select user_id, type from notifications
-         where dedupe_key = ${`agent_acted:${answer?.actionId ?? ''}`}`,
-    );
-    expect(notices).toEqual([{ user_id: lc.id, type: 'agent_acted' }]);
-
     await run(lc, withdrawQuote, { entityId: E, quoteId: quote?.id, reason: 'Not wanted yet' });
     expect((await actionOf(answer?.actionId ?? null))?.reversed).toBe(true);
     const [config] = await asMigrator(

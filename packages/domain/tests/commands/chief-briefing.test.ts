@@ -26,7 +26,6 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { recordChiefBriefing } from '../../src/commands/agents/briefing';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
-import { notifyEvent } from '../../src/commands/notifications/notify';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
@@ -48,11 +47,6 @@ let manager: Principal;
 let teamLead: Principal;
 
 const chief = (entityId = ENTITY) => agentPrincipal('agent:chief', entityId);
-const workers = (entityIds: number[]): Principal => ({
-  ...principalFor('system:workers', entityIds),
-  id: SYSTEM_WORKERS_PRINCIPAL_ID,
-  kind: 'system',
-});
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
   return asPrincipal(principal, (context) =>
@@ -364,30 +358,6 @@ describe('the notice of a recorded briefing', () => {
     );
     expect(people).toContain(exec.id);
     expect(people).not.toContain(manager.id);
-  });
-
-  it('tells each Executive and General Manager of the company, once, never a team lead', async () => {
-    const briefingId = newId();
-    const event = { event: 'agents.briefing.recorded', entityId: ENTITY, briefingId };
-    await run(workers([ENTITY]), notifyEvent, { ...event, eventId: newId() });
-    await run(workers([ENTITY]), notifyEvent, { ...event, eventId: newId() });
-    const notices = await asMigrator(
-      (m) => m<{ user_id: string; type: string; subject_type: string; payload: unknown }[]>`
-        select user_id, type, subject_type, payload_json as payload from notifications
-         where dedupe_key = ${`chief_briefing:${briefingId}`}`,
-    );
-    const people = notices.map((n) => n.user_id);
-    expect(people).toContain(exec.id);
-    expect(people).toContain(manager.id);
-    expect(people).not.toContain(teamLead.id);
-    expect(new Set(people).size).toBe(people.length);
-    for (const n of notices) {
-      expect(n).toMatchObject({
-        type: 'chief_briefing',
-        subject_type: 'chief_briefing',
-        payload: {},
-      });
-    }
   });
 });
 
