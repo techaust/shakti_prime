@@ -233,6 +233,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.subsidy.qc.signoff projects.subsidy.gate.submit projects.subsidy.gate.resubmit
     projects.subsidy.gate.reject projects.survey.submit projects.handover.sign
     inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback
+    imports.job.discard
     hr.employee.reinstate hr.employee.leaving.cancel`,
 };
 

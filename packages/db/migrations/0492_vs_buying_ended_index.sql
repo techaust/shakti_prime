@@ -1,0 +1,1 @@
+CREATE INDEX "purchase_orders_entity_ended_idx" ON "purchase_orders" USING btree ("entity_id","state","state_changed_at","id");

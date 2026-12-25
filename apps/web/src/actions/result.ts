@@ -4,6 +4,7 @@ import {
   CorrectedDayTimes,
   DomainError,
   MoneyChangeDto,
+  ReceiptMovedOnDto,
   ScheduleConflictDto,
 } from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
@@ -19,7 +20,8 @@ import { reportUnexpected } from '../log';
  * a sum of money since the page was read (both `details.changed`; `assertAsRead()` has its own),
  * and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
- * found them, and a correction refused because the day would end before it starts says its times.
+ * found them, a correction refused because the day would end before it starts says its times, and a
+ * receipt that cannot be taken back names the movement in its way.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -34,6 +36,7 @@ export type ActionResult<T> =
       dayTimes?: CorrectedDayTimes;
       asRead?: AsReadChange;
       moneyChanged?: MoneyChangeDto;
+      movedOn?: ReceiptMovedOnDto;
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
@@ -105,6 +108,13 @@ function refusedAsChanged(domain: DomainError): ChangedMeanwhile | undefined {
   return changed.success ? changed.data : undefined;
 }
 
+/** The movement that keeps a receipt from being taken back, when that is the refusal. */
+function refusedMovedOn(domain: DomainError): ReceiptMovedOnDto | undefined {
+  if (domain.details?.reason !== 'goods_receipt_moved_on') return undefined;
+  const movement = ReceiptMovedOnDto.safeParse(domain.details.movedOn);
+  return movement.success ? movement.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -128,6 +138,8 @@ export function actionFailure(
   if (asRead !== undefined) return { ok: false, error, asRead };
   const changed = refusedAsChanged(domain);
   if (changed !== undefined) return { ok: false, error, changed };
+  const movedOn = refusedMovedOn(domain);
+  if (movedOn !== undefined) return { ok: false, error, movedOn };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);

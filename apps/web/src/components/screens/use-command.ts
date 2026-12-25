@@ -5,6 +5,7 @@ import type {
   ChangedMeanwhile,
   CorrectedDayTimes,
   MoneyChangeDto,
+  ReceiptMovedOnDto,
   ScheduleConflictDto,
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
@@ -31,6 +32,8 @@ export interface CommandFailure {
   asRead?: AsReadChange | undefined;
   /** What moved in a sum of money since the page was read, when the act was refused for that. */
   moneyChanged?: MoneyChangeDto | undefined;
+  /** The movement in the way of a receipt that was to be taken back. */
+  movedOn?: ReceiptMovedOnDto | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -162,6 +165,7 @@ export function useCommand<T, I = unknown>(
           dayTimes: result.dayTimes,
           asRead: result.asRead,
           moneyChanged: result.moneyChanged,
+          movedOn: result.movedOn,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

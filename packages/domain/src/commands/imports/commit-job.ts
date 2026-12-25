@@ -32,7 +32,7 @@ import {
 } from '../../imports/installed-base';
 import { assertImportJobMove } from '../../imports/job-state';
 import { importRowKey } from '../../imports/row-key';
-import { keepMappedCells } from '../../imports/vendor-rows';
+import { keepMappedCells, lockFileVendors } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
 import { addsPeopleOrVendors, checkJobRows, rowsMatchedSince } from './preview-job';
@@ -71,8 +71,9 @@ const HELD_BY_COLLEAGUE: ImportRowErrorDto = { field: 'phone', code: 'customer_h
 
 /**
  * The refusals of one row that set the row aside with a reason of its own, the rest of the batch
- * going on: a customer a colleague looks after, and a referral code no active partner of the
- * company has (a code stopped, or its partner archived, since the preview checked it).
+ * going on: a customer a colleague looks after, a referral code no active partner of the company
+ * has (a code stopped, or its partner archived, since the preview checked it), and a vendor a
+ * person archived since then.
  */
 function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (isHeldByColleague(error)) return HELD_BY_COLLEAGUE;
@@ -82,6 +83,9 @@ function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (error instanceof InstalledBaseRowRefused) return error.finding;
   if (error instanceof DomainError && error.details?.reason === 'referral_code_unknown') {
     return { field: 'referralCode', code: 'referral_code_unknown' };
+  }
+  if (error instanceof DomainError && error.details?.reason === 'vendor_archived') {
+    return { field: 'gstin', code: 'vendor_archived' };
   }
   return undefined;
 }
@@ -295,8 +299,8 @@ async function refuseDealerRows(
  * a relationship per company; offices of the PIN code master), then row by row when the batch
  * holds anything the set-based path does not handle or a row is refused, so the row at fault is
  * the one recorded. A row refused because a colleague looks after that customer in the company
- * (`customer_held_by_colleague`) is marked invalid with that reason, and the rest of the batch
- * goes on. A row that may be a customer or vendor who came since the check is held back before any
+ * (`customer_held_by_colleague`), or because a person archived its vendor since the check
+ * (`vendor_archived`), is marked invalid with that reason, and the rest of the batch goes on. A row that may be a customer or vendor who came since the check is held back before any
  * is added (`rowsMatchedSince`), and the rest go on; the look is made under the lock that lets one
  * job at a time add in the company (`lockAdding`), kept until the batch commits, so of two files
  * with one new name the second sees what the first has added. When only rows held back are left,
@@ -414,6 +418,7 @@ export const commitImportBatch = defineCommand({
     }
     const heldRows = new Set(held);
     const rows = next.filter((row) => !heldRows.has(row.rowNo));
+    if (kind === 'vendors') await lockFileVendors(ctx.tx, rows);
 
     // Every row the batch went through is committed; a row that made a record names it, of the
     // kind's type unless the row says otherwise (a customers row linked to an existing customer).

@@ -25,6 +25,7 @@ import { orderHref } from './orders';
 import { wordsFor } from './palette-words';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
+import { vendorHref } from './buying-links';
 import { personHref } from './user-roles';
 
 /** How long typing must pause before the palette searches, so each key press is not a read. */
@@ -101,11 +102,6 @@ export type SearchReach = 'customers' | 'records' | 'pages';
 export function searchText(query: string): string | undefined {
   const text = query.trim().slice(0, SEARCH_MAX_CHARS).trim();
   return text.length >= SEARCH_MIN_CHARS ? text : undefined;
-}
-
-/** The address a vendor found opens: the vendor list with their sheet open. */
-export function vendorHref(vendorId: string): Route {
-  return `/procurement/vendors?vendor=${vendorId}` as Route;
 }
 
 /** A screen Go to lists: a menu entry, as `nav.ts` holds it or as the shell receives it. */

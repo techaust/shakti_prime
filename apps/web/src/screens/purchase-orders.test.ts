@@ -27,6 +27,18 @@ describe('orderActions: Approve', () => {
   });
 });
 
+describe('orderActions: a vendor nothing more can be ordered from', () => {
+  it('leaves a draft to be cancelled only, and an order that was approved as it was', () => {
+    const draft = orderActions('draft', ALL, null, [], true);
+    expect(draft).toMatchObject({ approve: false, edit: false, cancel: true });
+    const at = '2026-12-23T06:00:00.000Z';
+    expect(orderActions('approved', ALL, at, [], true)).toEqual(
+      orderActions('approved', ALL, at, []),
+    );
+    expect(orderActions('sent', ALL, at, [], true).receive).toBe(true);
+  });
+});
+
 describe('approvalNotes', () => {
   it('says who can approve a draft its own drafter may not', () => {
     expect(approvalNotes('draft', ALL, ['po_self_approval'])).toEqual(['needsOther']);
@@ -90,14 +102,15 @@ describe('orderQuestion', () => {
 describe('the words on the approval limit', () => {
   it('say that a total at the limit needs an Executive too, as the rule does', () => {
     expect(en.errors.po_approval_limit).toContain('at or above your approval limit');
-    expect(en.procurement.orderActions.needsExecutive).toContain('at or above your approval limit');
+    expect(en.buying.order.band.overLimit).toContain('at or above your approval limit');
   });
 });
 
-describe('the reorder card’s words', () => {
-  it('name an action the order’s sheet has', () => {
-    const words = en.procurement.orders.alertsIntro;
-    expect(words).toContain(en.procurement.orderActions.edit);
-    expect(words).not.toContain('send it for approval');
+describe('the words of a draft made because stock runs low', () => {
+  it('name on the list the act the order’s own page has', () => {
+    const { work, order } = en.buying;
+    expect(work.addRates).toBe(order.band.addRates);
+    expect(order.band.ratesNote).toContain('approved');
+    expect(work.ranLow).not.toContain('send it for approval');
   });
 });

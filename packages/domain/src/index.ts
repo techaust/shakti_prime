@@ -446,6 +446,17 @@ export {
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
+// vs-buying: purchase orders as work, what they come to, what came in, and the vendors
+export {
+  listPurchaseWork,
+  purchaseWorkOnly,
+  purchaseWorkOpensOn,
+  purchaseWorkRows,
+  readPurchaseTabs,
+} from './queries/procurement/purchase-work';
+export { readPurchaseOrderWorth } from './queries/procurement/purchase-worth';
+export { readPurchaseArrivals } from './queries/procurement/purchase-arrivals';
+export { listVendorWork, readVendorTabs } from './queries/procurement/vendor-work';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
 export { fileDocument, unfileDocument, viewDocument } from './commands/documents/documents';
 export { setDocumentRequirement } from './commands/documents/requirements';
@@ -570,6 +581,7 @@ export {
   SET_BASED_MIN_MS,
 } from './commands/imports/commit-job';
 export { rollbackImportJob } from './commands/imports/rollback-job';
+export { discardImportJob } from './commands/imports/discard';
 export { failImportJob } from './commands/imports/fail-job';
 export { maskImportIdentity, recordImportPurgeFailure } from './commands/imports/mask-identity';
 export { purgeImportRows, recordImportFilesDeleted } from './commands/imports/purge';
@@ -590,7 +602,10 @@ export {
   listImportJobs,
   listImportRows,
   listImportTemplates,
+  readImportTabs,
 } from './queries/imports/import-queries';
+// vs-buying: the kinds of file a person may bring in
+export { listImportKinds } from './queries/imports/import-kinds';
 export {
   parseImportFile,
   detectHeaderRow,

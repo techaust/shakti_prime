@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-148 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+149 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -200,6 +200,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`imports.job.committed`](#importsjobcommitted) | Every valid row of an import job is in. | `imports.job.commit_batch` | none |
 | [`imports.job.failed`](#importsjobfailed) | A batch of an import job failed, or its worker gave up after the last retry, and the job stopped; earlier batches stay until it is rolled back. | `imports.job.commit_batch`, `imports.job.fail` | none |
 | [`imports.job.rolled_back`](#importsjobrolled_back) | An import job was undone: its leads or customers archived, or the offices it added to the PIN code master removed. | `imports.job.rollback` | none |
+| [`imports.job.discarded`](#importsjobdiscarded) | An import job was thrown away before anything was added: its rows are cleared, and its file goes with the next import purge. | `imports.job.discard` | none |
 
 ### Platform
 
@@ -769,6 +770,13 @@ No fields apart from `v`.
 |---|---|
 | `kind` | one of `leads`, `accounts`, `pin_codes`, `items`, `tally_masters`, `vendors`, `opening_stock`, `installed_base` |
 | `rolledBackRows` | whole number from 0 |
+
+### imports.job.discarded
+
+| Field | Type |
+|---|---|
+| `kind` | one of `leads`, `accounts`, `pin_codes`, `items`, `tally_masters`, `vendors`, `opening_stock`, `installed_base` |
+| `clearedRows` | whole number from 0 |
 
 ### files.file.uploaded
 
