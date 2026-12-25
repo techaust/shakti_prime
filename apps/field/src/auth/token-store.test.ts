@@ -53,11 +53,14 @@ describe('the token store', () => {
   });
 
   it('counts wrong PINs and starts again when a PIN is chosen', async () => {
-    expect(await tokenStore.pinTries()).toBe(0);
+    // With no PIN there is no count; a PIN is never without one, unless the phone refused it.
+    expect(await tokenStore.pinTries()).toBeNull();
     await tokenStore.savePinTries(3);
     expect(await tokenStore.pinTries()).toBe(3);
     await tokenStore.savePin('1357');
     expect(await tokenStore.pinTries()).toBe(0);
+    await tokenStore.forgetPinTries();
+    expect(await tokenStore.pinTries()).toBeNull();
   });
 
   it('keeps nothing while the phone empties itself but how far it is, and then again', async () => {

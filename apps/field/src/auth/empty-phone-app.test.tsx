@@ -186,6 +186,23 @@ describe('a phone ordered emptied, whatever screen it shows', () => {
   );
 
   it(
+    'the code screen, before the app was first open',
+    async () => {
+      const { api, database, row, order } = phone();
+      api.refresh = jest.fn(() => no('second_factor_due'));
+      await signedIn(database);
+      const wake = await start();
+      await fireEvent.changeText(await screen.findByLabelText(t('unlock.pin')), '2468');
+      await screen.findByText(t('codeAgain.title'));
+      expect(row.emptied).toBe(0);
+      order();
+      await wake();
+      await emptied(database, row);
+    },
+    TEST_MS,
+  );
+
+  it(
     'an open app, by its next call to the office',
     async () => {
       const { api, database, row, order } = phone();

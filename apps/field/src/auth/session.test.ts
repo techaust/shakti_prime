@@ -142,6 +142,77 @@ describe('the session', () => {
     expect(await tokenStore.refreshToken()).toBeNull();
   });
 
+  describe('on a phone too full to keep the count of wrong PINs', () => {
+    const native = SecureStore as unknown as { setItemAsync: jest.Mock };
+    const keeps = (key: string, value: string) => Promise.resolve(void values.set(key, value));
+    /** The phone refuses the count, or takes it again. */
+    const full = (refuses: boolean) => {
+      native.setItemAsync.mockImplementation((key: string, value: string) =>
+        refuses && key === 'shakti.pin_tries'
+          ? Promise.reject(new Error('database or disk is full'))
+          : keeps(key, value),
+      );
+    };
+    afterEach(() => {
+      full(false);
+    });
+    async function locked() {
+      const s = session(fakeApi());
+      await s.signIn('rakesh.meena@shaktisupreme.in', 'monsoon pump 2026 river');
+      await tokenStore.savePin('2468');
+      const again = session(fakeApi());
+      await again.start();
+      return again;
+    }
+    const out = { status: 'signedOut', notice: 'unlock.tooManyTries' };
+
+    it('gives as many as on any other', async () => {
+      const s = await locked();
+      full(true);
+      for (let left = PIN_TRIES - 1; left >= 0; left -= 1) {
+        expect(await s.unlockWithPin('1111')).toEqual({ triesLeft: left });
+      }
+      expect(s.getState()).toEqual(out);
+    });
+
+    it('gives no more for closing the app: the next wrong one is the last', async () => {
+      const s = await locked();
+      full(true);
+      expect(await s.unlockWithPin('1111')).toEqual({ triesLeft: PIN_TRIES - 1 });
+      const next = session(fakeApi());
+      await next.start();
+      expect(next.getState()).toEqual({ status: 'locked', hasPin: true });
+      expect(await next.unlockWithPin('1111')).toEqual({ triesLeft: 0 });
+      expect(next.getState()).toEqual(out);
+    });
+
+    it('goes on from its own count once the phone takes one again', async () => {
+      const s = await locked();
+      full(true);
+      await s.unlockWithPin('1111');
+      await s.unlockWithPin('1111');
+      full(false);
+      expect(await s.unlockWithPin('1111')).toEqual({ triesLeft: PIN_TRIES - 3 });
+      const next = session(fakeApi());
+      await next.start();
+      expect(await next.unlockWithPin('1111')).toEqual({ triesLeft: PIN_TRIES - 4 });
+      // The higher count holds, whichever of the two it is.
+      await tokenStore.savePinTries(1);
+      expect(await next.unlockWithPin('1111')).toEqual({ triesLeft: 0 });
+      expect(next.getState()).toEqual(out);
+    });
+
+    it('opens for the right PIN all the same, which starts the count again', async () => {
+      const s = await locked();
+      full(true);
+      await s.unlockWithPin('1111');
+      await s.unlockWithPin('1111');
+      expect(await s.unlockWithPin('2468')).toBeUndefined();
+      expect(s.getState()).toMatchObject({ status: 'ready' });
+      expect(await s.unlockWithPin('1111')).toEqual({ triesLeft: PIN_TRIES - 1 });
+    });
+  });
+
   it('signs out here when the server has signed the phone out', async () => {
     const api = fakeApi({
       me: jest.fn(() => no('device_revoked')),

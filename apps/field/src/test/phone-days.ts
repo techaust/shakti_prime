@@ -24,6 +24,9 @@ import { me, no, tokenPair } from './fake-api';
  * `signed-out-work.ts` does. The office orders a phone emptied, and at times withdraws it; the
  * phone's other stores are a list of unsent work, and at times one of them will not go.
  *
+ * One phone in eleven is full for days at a time and refuses the count of wrong PINs. Which, and when,
+ * comes from numbers of its own, so that every other seed plays as it did before.
+ *
  * Not played: the 30 days of a refresh token and the update gate.
  */
 
@@ -50,6 +53,7 @@ export type Problem =
   | 'its unlock shown though its sign-in had ended'
   | 'the office ordered it emptied and it never was'
   | 'open as somebody other than the person who signed in'
+  | 'more wrong PINs taken than the rule allows'
   | 'a call ended in an error'
   | 'a call never ended'
   | 'nothing the person does opens the app';
@@ -284,6 +288,9 @@ const PAUSES = [
   ...[LOCK_AFTER_BACKGROUND_MS + MINUTE, 15 * MINUTE, 12 * HOUR],
 ];
 
+/** The phones that are full at times: one in eleven, none of them a seed listed for a defect. */
+const isFullAtTimes = (seed: number) => seed % 11 === 4;
+
 const PIN = '2468';
 const WRONG_PIN = '1111';
 const STEPS = 60;
@@ -369,8 +376,13 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   >;
   jest.clearAllMocks();
   native.getItemAsync.mockImplementation((key: string) => stored(() => kept.get(key) ?? null));
+  // A phone that fills up, and has room again (`isFullAtTimes`).
+  const fills = numbersFrom(seed + 7_919);
+  let full = false;
+  const refuses = (key: string) => full && key === 'shakti.pin_tries' && kept.has('shakti.pin');
   native.setItemAsync.mockImplementation((key: string, value: string) =>
     stored(() => {
+      if (refuses(key)) throw new Error('database or disk is full');
       kept.set(key, value);
       if (key === 'shakti.refresh_token') held.add(signInOf(value));
     }),
@@ -492,7 +504,9 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       const live = holds !== undefined && office.signedIn() === holds;
       // Whoever ended it, by any button or by wrong PINs, the office is to hear.
       if (holds !== undefined && held.has(holds)) owed.add(holds);
-      if (live && !asked.has(holds ?? 0) && wrongPins < PIN_TRIES && before !== 'loading') {
+      // A full phone closed after a wrong PIN allows one more: never more tries, at times fewer.
+      const tooMany = wrongPins >= (isFullAtTimes(seed) ? 1 : PIN_TRIES);
+      if (live && !asked.has(holds ?? 0) && !tooMany && before !== 'loading') {
         broken('signed out though nobody asked and the office has it signed in');
       }
     } else if (before === 'signedOut' && !busy.has('signIn')) {
@@ -583,6 +597,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
         if (!unlocking || !state.hasPin) return false;
         return start(() => {
           wrongPins += 1;
+          if (wrongPins > PIN_TRIES) broken('more wrong PINs taken than the rule allows');
           press('unlock', () => session.unlockWithPin(WRONG_PIN));
         });
       case 'fingerprint':
@@ -694,6 +709,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   /** The token found on the signed-out phone after the last pause: its next look would mend it. */
   let tokenLeft: string | undefined;
   for (let step = 0; step < STEPS; step += 1) {
+    if (isFullAtTimes(seed) && fills() < 0.1) full = !full;
     await next();
     if (random() < 0.4) await next();
     const pause = oneOf(PAUSES);
@@ -712,6 +728,7 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   // Every late answer comes in; then, with a good signal, the person opens the app.
   signal = true;
   trouble = false;
+  full = false;
   await clock.pass();
   if (running > 0) broken('a call never ended', String(running));
   note('from here every call goes through');

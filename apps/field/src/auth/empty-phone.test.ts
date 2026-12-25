@@ -266,6 +266,31 @@ describe('a phone the office ordered emptied', () => {
     expect(row.emptied).toHaveLength(1);
   });
 
+  it('is still asked for once a full phone that signed out has room again and was closed', async () => {
+    const { row, api } = office({ ordered: false });
+    const { database, session } = await fullPhone(api);
+    expect(await session.unlockWithPin(PIN)).toBeUndefined();
+    let full = true;
+    secure.setItemAsync.mockImplementation((key: string, value: string) =>
+      full && key === 'shakti.owed_sign_out'
+        ? Promise.reject(new Error('database or disk is full'))
+        : native.setItemAsync(key, value),
+    );
+    await session.signOut();
+    await session.checkWithOffice();
+    expect(values.has('shakti.owed_sign_out')).toBe(false);
+    full = false;
+    await session.checkWithOffice();
+    phoneAsItIs();
+    // Closed with nothing left to ask with, it would hear of no order till somebody signed in.
+    const later = run(api, database);
+    await later.session.start();
+    row.ordered = true;
+    await later.session.checkWithOffice();
+    expect(await leftOn(database)).toEqual([]);
+    expect(row.emptied).toHaveLength(1);
+  });
+
   it('removes nothing with no signal, and does once it is back', async () => {
     const { row, api } = office();
     const { database, session } = await fullPhone(api);
