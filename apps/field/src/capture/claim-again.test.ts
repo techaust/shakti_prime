@@ -583,7 +583,15 @@ describe('a refused claim, whatever else happened to it', () => {
     // The question names both spends: both go.
     const [row] = claimRows(await p.sources());
     expect(row).toMatchObject({ standing: 'refused', spends: 2, total: '720.00' });
+    // A slow phone: the draft is still being written away as the receipts are looked up.
+    const store = p.database.localStorage;
+    const set = store.set.bind(store);
+    store.set = async (key, value) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      await set(key, value);
+    };
     await giveUpRefused(p.engine, id);
+    store.set = set;
     expect(claimRows(await p.sources())).toEqual([]);
     const gone = (await p.photos()).filter((x) => x.lastReason === 'photo_missing');
     expect(gone.map((x) => x.id).sort()).toEqual([diesel.receiptFileId, toll.receiptFileId].sort());
