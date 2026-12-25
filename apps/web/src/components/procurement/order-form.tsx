@@ -32,6 +32,7 @@ import {
   quotesFor,
   type DraftLine,
 } from '../../screens/order-draft';
+import type { DraftBoxes, SavedDraft } from '../../screens/order-moved';
 import { purchaseHref } from '../../screens/buying-links';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -47,17 +48,6 @@ export interface OrderCompany {
 
 /** The vendor's page as the form reads it: its items and, for a reader of rates, its quotes. */
 export type VendorSheet = VendorSheetDto | VendorSheetWithQuotesDto;
-
-/** The draft being changed. */
-export interface SavedDraft {
-  id: string;
-  /** Its vendor, who stays also when what they supply could not be read. */
-  vendor: { id: string; name: string };
-  hubId: string;
-  expectedAt: string | null;
-  notes: string | null;
-  lines: DraftLine[];
-}
 
 const FORM = 'purchase-order-form';
 const quotesOf = (sheet: VendorSheet | undefined): readonly VendorQuoteDto[] =>
@@ -85,6 +75,9 @@ const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.
  * Nothing is chosen for the person: with several companies or several hubs, each starts empty. What
  * is wrong is said under its own box. Another vendor takes the items with it, so that asks first, as
  * does leaving what is not saved.
+ *
+ * A draft a colleague changed while it was open here is not saved over: what they changed is told
+ * above the buttons, the boxes nobody wrote in follow it, and the next press is of what is shown.
  */
 export function OrderForm({
   title,
@@ -96,7 +89,7 @@ export function OrderForm({
   itemId: wanted,
   hubs,
   canRate: canRateHere,
-  draft,
+  draft: opened,
 }: {
   title: string;
   description?: string | undefined;
@@ -117,6 +110,10 @@ export function OrderForm({
   const t = useTranslations('procurement.orderForm');
   const common = useTranslations('common');
   const router = useRouter();
+  // The draft as it was last read: as the form opened with it, or as a refused press was told.
+  const [draft, setDraft] = useState(opened);
+  /** What a colleague changed meanwhile; null while it is being read. */
+  const [told, setTold] = useState<ReactNode>();
   const command = useCommand<PurchaseOrderRefDto>(
     draft === undefined ? createPurchaseOrder : updatePurchaseOrder,
   );
@@ -134,11 +131,23 @@ export function OrderForm({
   // The one hub there is, or the draft's own while it is still in use; else the person chooses.
   const onlyHub = hubs.length === 1 && draft === undefined ? hubs[0]?.id : undefined;
   const startHub = hubs.find((h) => h.id === draft?.hubId)?.id ?? onlyHub ?? '';
-  const [hubId, setHubId] = useState(startHub);
-  const [expected, setExpected] = useState({ iso: draft?.expectedAt ?? undefined, text: '' });
-  const [notes, setNotes] = useState(draft?.notes ?? '');
-  const [startLines] = useState(() => draft?.lines ?? wantedLine(startSheet));
-  const [lines, setLines] = useState(startLines);
+  const [boxes, setBoxes] = useState<DraftBoxes>(() => {
+    const day = draft?.expectedAt ?? undefined;
+    return {
+      hubId: startHub,
+      expected: { iso: day, text: '', from: day },
+      notes: draft?.notes ?? '',
+      lines: draft?.lines ?? wantedLine(startSheet),
+    };
+  });
+  const { hubId, expected, notes, lines } = boxes;
+  const [firstLines] = useState(lines);
+  const write = (change: Partial<DraftBoxes>) => {
+    setBoxes((now) => ({ ...now, ...change }));
+  };
+  const setLines = (change: (now: DraftLine[]) => DraftLine[]) => {
+    setBoxes((now) => ({ ...now, lines: change(now.lines) }));
+  };
   // What is wrong is said once Save was pressed, and goes from a box as soon as it is put right.
   const [checked, setChecked] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -169,7 +178,7 @@ export function OrderForm({
         (expected.text !== '' && expected.iso === undefined),
     ) +
     Number(notes !== (draft?.notes ?? '')) +
-    changedLines(startLines, lines);
+    changedLines(draft?.lines ?? firstLines, lines);
   const guard = useLeaveGuard(changes > 0 && !saved);
   const { fieldError, formFailure } = useFieldFailure(command.failure, [
     'vendorId',
@@ -224,7 +233,7 @@ export function OrderForm({
   const dropVendor = () => {
     setVendor(undefined);
     setSheet(undefined);
-    setLines([]);
+    write({ lines: [] });
     next.current = 'order-vendor';
   };
   const setLine = (itemId: string, change: Partial<DraftLine>) => {
@@ -235,12 +244,12 @@ export function OrderForm({
     const at = lines.findIndex((l) => l.itemId === itemId);
     const near = lines[at + 1] ?? lines[at - 1];
     next.current = near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`;
-    setLines(lines.filter((l) => l.itemId !== itemId));
+    write({ lines: lines.filter((l) => l.itemId !== itemId) });
   };
 
   const save = (event: SyntheticEvent) => {
     event.preventDefault();
-    if (command.pending || saved) return;
+    if (command.pending || told === null || saved) return;
     const [first] = problems;
     if (first !== undefined) {
       setChecked(true);
@@ -260,16 +269,33 @@ export function OrderForm({
     command.run(
       draft === undefined
         ? { entityId: companyId, vendorId: vendor?.id, ...order }
-        : { purchaseOrderId: draft.id, ...order },
+        : { purchaseOrderId: draft.id, ...order, seen: draft.seen },
       (ref) => {
         setSaved(true);
         toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
         router.push(purchaseHref(ref.id));
       },
       {
-        // A quote that was taken has ended or gone since: read again, so that its line says so.
-        onFailed: ({ error }) => {
-          if (error !== 'po_quote_missing' || vendor === undefined) return;
+        onFailed: (failure) => {
+          if (failure.asRead !== undefined && draft !== undefined) {
+            setTold(null);
+            // Fetched only now, since a draft is seldom changed by two people at once.
+            void import('./order-moved')
+              .then((part) => part.readMoved(draft, hubs, failure))
+              .then(
+                (moved) => {
+                  setTold(moved.told);
+                  setDraft(moved.now);
+                  setBoxes(moved.follow);
+                },
+                () => {
+                  setTold(undefined);
+                },
+              );
+            return;
+          }
+          // A quote that was taken has ended or gone since: read again, so that its line says so.
+          if (failure.error !== 'po_quote_missing' || vendor === undefined) return;
           setChecked(true);
           readVendor(vendor);
         },
@@ -284,7 +310,7 @@ export function OrderForm({
       back={back}
       changes={saved ? 0 : changes}
       save={
-        <Button type="submit" form={FORM} pending={command.pending}>
+        <Button type="submit" form={FORM} pending={command.pending || told === null}>
           {t(draft === undefined ? 'createSubmit' : 'saveSubmit')}
         </Button>
       }
@@ -321,7 +347,7 @@ export function OrderForm({
               name="hubId"
               value={hubId}
               onChange={(event) => {
-                setHubId(event.target.value);
+                write({ hubId: event.target.value });
               }}
             >
               {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
@@ -339,9 +365,10 @@ export function OrderForm({
             error={wrongIn('order-expected') ?? fieldError('expectedAt')}
           >
             <DateInput
-              {...(draft?.expectedAt ? { defaultValue: draft.expectedAt } : {})}
+              key={expected.from}
+              {...(expected.from === undefined ? {} : { defaultValue: expected.from })}
               onValueChange={(iso, text) => {
-                setExpected({ iso, text });
+                write({ expected: { iso, text, from: expected.from } });
               }}
             />
           </Field>
@@ -391,11 +418,14 @@ export function OrderForm({
             rows={3}
             value={notes}
             onChange={(event) => {
-              setNotes(event.target.value);
+              write({ notes: event.target.value });
             }}
           />
         </Field>
-        <FailureMessage failure={formFailure} />
+        {told}
+        {told !== undefined && command.failure?.asRead !== undefined ? null : (
+          <FailureMessage failure={formFailure} />
+        )}
       </form>
       {guard.question}
     </FormPage>

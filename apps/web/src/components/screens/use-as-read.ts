@@ -36,6 +36,17 @@ const reload = () => {
   window.location.reload();
 };
 
+/** Who changed it last and when, as far as this person may be told; no sentence where neither. */
+export function lastChangeWords(
+  t: ReturnType<typeof useTranslations<'common.changed'>>,
+  { by, at }: Pick<AsReadChange, 'by' | 'at'>,
+): string[] {
+  const who = by === null ? undefined : by.kind === 'person' ? by.name : t(by.kind);
+  const when = at === null ? undefined : formatDateTime(at);
+  if (when === undefined) return who === undefined ? [] : [t('lastBy', { who })];
+  return [who === undefined ? t('lastAt', { when }) : t('lastAtBy', { when, who })];
+}
+
 /**
  * The facts a press sends with it (`seen`), and what to show when the command answers that they
  * are no longer so (`assertAsRead()` in `packages/domain`). `page` holds the facts as the page
@@ -84,22 +95,14 @@ export function useAsRead<F extends object>(
   const standing = last?.page === pageNow ? last : undefined;
 
   function notice({ attempt, was, seen, shown, asRead }: Told<F>): ChangedFactsProps {
-    const { by, at, changed } = asRead;
-    const who = by === null ? undefined : by.kind === 'person' ? by.name : t(by.kind);
-    const when = at === null ? undefined : formatDateTime(at);
-    const lastChange =
-      when === undefined
-        ? who === undefined
-          ? []
-          : [t('lastBy', { who })]
-        : [who === undefined ? t('lastAt', { when }) : t('lastAtBy', { when, who })];
+    const { changed } = asRead;
     const unread = changed.some((name) => !shown.includes(name));
     const value = (show: (value: F[keyof F]) => ReactNode, fact: F[keyof F]) =>
       fact === null || fact === undefined ? notSet : show(fact);
     return {
       attempt,
       title: t('heading'),
-      detail: [...lastChange, t(unread ? 'nextOpenAgain' : 'next')].join(' '),
+      detail: [...lastChangeWords(t, asRead), t(unread ? 'nextOpenAgain' : 'next')].join(' '),
       wasLabel: t('was'),
       nowLabel: t('now'),
       facts: changed.flatMap((id) => {

@@ -63,6 +63,7 @@ export interface OrderFacts {
   id: string;
   poNo: string;
   vendorName: string;
+  state: PurchaseOrderDto['state'];
   /** When the order the page shows was last written. */
   updatedAt: string | null;
 }
@@ -189,7 +190,7 @@ export function OrderTasks({
       )}
       {task?.do === 'email' ? <EmailQuestion {...about} contacts={emailContacts} /> : null}
       {task?.do === 'cancel' || task?.do === 'close' ? (
-        <EndQuestion {...about} kind={task.do} />
+        <EndQuestion {...about} kind={task.do} state={order.state} />
       ) : null}
       {task?.do === 'reverse' ? (
         <ReverseQuestion {...about} receiptId={task.receiptId} grnNo={task.grnNo} />

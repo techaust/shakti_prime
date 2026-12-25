@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReceiptMovedOnDto } from '@shakti/contracts';
+import type { PurchaseOrderDto, ReceiptMovedOnDto } from '@shakti/contracts';
 import { Select, type ReturnFocusTo } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
@@ -15,6 +15,7 @@ import {
 import { formatDate, formatRupees } from '../../screens/format';
 import { quantityWords } from '../../screens/quantity-words';
 import type { OrderQuestion } from '../../screens/order-question';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useFailureWords } from './failure-words';
 
@@ -173,22 +174,31 @@ export function EmailQuestion({
   );
 }
 
-/** Cancel or close, each with its reason for the record. */
+/**
+ * Cancel or close, each with its reason for the record. Cancelling says where the order stood when
+ * the question was opened: one approved or sent meanwhile is told first, and the reason stays.
+ */
 export function EndQuestion({
   kind,
   orderId,
   poNo,
+  state,
   returnFocusTo,
   onClose,
   onDone,
-}: AboutOrder & { kind: 'cancel' | 'close' }) {
+}: AboutOrder & { kind: 'cancel' | 'close'; state: PurchaseOrderDto['state'] }) {
   const t = useTranslations('procurement.orderActions');
+  const states = useTranslations('procurement.orderStates');
   const common = useTranslations('common');
   const words = useFailureWords();
   const cancel = useCommand(cancelPurchaseOrder);
   const close = useCommand(closePurchaseOrder);
   const cancelling = kind === 'cancel';
-  const command = cancelling ? cancel : close;
+  const { pending } = cancelling ? cancel : close;
+  const [opened] = useState({ state });
+  const { seen, changed, otherFailure } = useAsRead(opened, cancel.failure, {
+    state: { label: t('standing'), show: (stands) => states(stands) },
+  });
   return (
     <Question
       open
@@ -204,14 +214,17 @@ export function EndQuestion({
       serious={cancelling}
       confirmLabel={t(cancelling ? 'cancelConfirm' : 'closeConfirm')}
       keepLabel={t('keep')}
-      pending={command.pending}
-      error={words(command.failure)}
+      pending={pending}
+      changed={changed}
+      error={words(cancelling ? otherFailure : close.failure)}
       returnFocusTo={returnFocusTo}
       failed={common('openFailed')}
       onConfirm={(reason) => {
-        command.run({ purchaseOrderId: orderId, reason }, () => {
+        const done = () => {
           onDone(t(cancelling ? 'cancelled' : 'closed', { number: poNo }));
-        });
+        };
+        if (cancelling) cancel.run({ purchaseOrderId: orderId, reason, seen }, done);
+        else close.run({ purchaseOrderId: orderId, reason }, done);
       }}
     />
   );

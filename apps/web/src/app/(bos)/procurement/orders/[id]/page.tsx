@@ -149,6 +149,7 @@ export default async function PurchaseOrderPage({
         id: order.id,
         poNo: order.poNo,
         vendorName: order.vendorName,
+        state: order.state,
         updatedAt: order.updatedAt,
       }}
       emailContacts={emails}
