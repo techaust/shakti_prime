@@ -720,7 +720,7 @@
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
     "schedule_slot_person_outside": "This person no longer works for this company, or never did. Choose somebody else.",
     "crew_person_outside": "Everyone in a crew must work for its company now. Take off whoever has left, and choose people from this company.",
-    "crew_has_visits": "{count, plural, one {This crew has a visit} other {This crew has # visits}} still to come. Move or cancel them first, then archive the crew.",
+    "crew_has_visits": "This crew still has visits to come. Move or cancel them first, then archive the crew.",
     "crew_name_taken": "Another crew of this company has that name. Choose a different name.",
     "crew_lead_not_member": "The crew lead must be one of the crew's members. Add them to the crew.",
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
@@ -3975,7 +3975,7 @@
       "cmcReminderDue": "Maintenance year coming up",
       "feedbackSubmitted": "Feedback sent",
       "visitCancelled": "Confirmed site visit cancelled",
-      "visitPeopleChanged": "People who go on visits changed",
+      "visitGivenOrTaken": "A site visit given to other people",
       "visitPersonAway": "Leave approved over a site visit",
       "returnReceived": "Return received",
       "returnClosed": "Return closed",
@@ -3989,7 +3989,8 @@
       "teamRenamed": "Team renamed",
       "teamArchived": "Team archived",
       "leaveChanged": "Approved leave cancelled or shortened",
-      "staffSignInChanged": "Sign-in changed on a staff record"
+      "staffSignInChanged": "Sign-in changed on a staff record",
+      "visitPeopleChanged": "People who go on visits changed"
     },
     "sheet": {
       "title": "{action}",

@@ -194,6 +194,14 @@ describe('Cancel the visit, on its page', () => {
       entityId: 1,
       slotId: slot.id,
       reason: 'The customer is away',
+      // What the page showed, so a visit changed since is told before it is cancelled.
+      seen: {
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        engineerId: slot.engineerId,
+        crewId: slot.crewId,
+        state: 'confirmed',
+      },
     });
   });
 

@@ -863,6 +863,8 @@ describe('the visit messages', () => {
       'projects.visit.booked',
       'projects.visit.booked',
       'projects.visit.booked',
+      // And the engineer it was taken from (docs/runs/phase7/vs-visits.md, M5).
+      'projects.visit.people_changed',
     ]);
     const told = await sendBooked(project.projectId, slot.id);
     expect(told).toMatchObject({ outcome: 'queued' });

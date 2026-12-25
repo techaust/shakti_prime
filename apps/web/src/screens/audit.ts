@@ -755,7 +755,7 @@ const EVENT_NAMES = {
   // F5: a confirmed visit cancelled, told to its people.
   'projects.visit.cancelled': 'visitCancelled',
   // The visits' fix round: a visit taken from people or joined by them; leave over a booked visit.
-  'projects.visit.people_changed': 'visitPeopleChanged',
+  'projects.visit.people_changed': 'visitGivenOrTaken',
   'projects.visit.person_away': 'visitPersonAway',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',

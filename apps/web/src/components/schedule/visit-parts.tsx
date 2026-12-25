@@ -131,7 +131,7 @@ export function VisitBand({
   }
   if (visit.state === 'proposed') {
     // Once it has begun it can no longer be confirmed, so nobody is asked to.
-    const begun = Date.parse(visit.startsAt) <= now.getTime();
+    const begun = passed || Date.parse(visit.startsAt) <= now.getTime();
     return (
       <WaitBand
         tone="others"

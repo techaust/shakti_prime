@@ -366,7 +366,8 @@ describe('the week', () => {
     expect(html).toMatch(/<th scope="col"[^>]*>Wed 02-12, today<\/th>/);
     const cell = html.slice(html.indexOf(`data-cell="${RAVI}|${DAY}"`));
     expect(cell.slice(0, cell.indexOf('</td>'))).toContain('Kamla Devi');
-    expect(html.match(/Kamla Devi/g)).toHaveLength(1);
+    // Once in words; the card's title says the whole of it to the mouse.
+    expect(read(weekOf()).match(/Kamla Devi/g)).toHaveLength(1);
   });
 
   it('marks the days of an approved leave, and not the day whose midnight ends it', () => {

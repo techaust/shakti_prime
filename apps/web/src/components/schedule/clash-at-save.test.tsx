@@ -8,7 +8,16 @@ import type {
 } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  button,
+  click,
+  heldAction,
+  mount,
+  press as pressKey,
+  settled,
+  unmount,
+} from '../../testing/mount';
 import { CrewForm } from './crew-form';
 import { MoveQuestion } from './move-question';
 import { ConfirmVisit, MoveTo } from './visit-acts';
@@ -603,6 +612,18 @@ describe('a visit a colleague changed since the page was read', () => {
 describe('a crew somebody of has left the company', () => {
   const words = en.schedule.crews;
   const LEFT = { id: RAVI, name: 'Ravi', goes: false };
+  /** More, then *Archive the crew*, by the keyboard: jsdom has no pointer to press with. */
+  const archive = async () => {
+    document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]')?.focus();
+    await pressKey('Enter');
+    await settled();
+    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (found) => found.textContent === words.archive,
+    );
+    if (item === undefined) throw new Error('no way to archive the crew');
+    await click(item);
+    await settled();
+  };
 
   it('is saved without them, and says so before', async () => {
     actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
@@ -629,9 +650,7 @@ describe('a crew somebody of has left the company', () => {
   it('is archived as it is, once it has no visit to come', async () => {
     actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
     await showCrew(crewOf([LEFT, THE_MEERA]), [{ id: MEERA, name: 'Meera' }]);
-    await click(button('More for Pumps'));
-    await click(button(words.archive));
-    await settled();
+    await archive();
     await click(button(words.archiveAsk.submit));
     await settled();
     expect(sent(actions.saveCrew)).toEqual([
@@ -650,9 +669,7 @@ describe('a crew somebody of has left the company', () => {
       village: null,
     };
     await showCrew({ ...pumps, visitsToCome: 3, nextVisit }, [THE_RAVI, THE_MEERA]);
-    await click(button('More for Pumps'));
-    await click(button(words.archive));
-    await settled();
+    await archive();
     expect(page()).toContain('3 visits of this crew are still to come.');
     await click(button(words.archiveAsk.seeVisits));
     expect(actions.saveCrew).not.toHaveBeenCalled();

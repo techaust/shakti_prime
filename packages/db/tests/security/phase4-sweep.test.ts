@@ -544,6 +544,8 @@ interface DefinerRule {
   args?: (records: SweepRecords) => Readonly<Record<number, SQL>>;
 }
 const uuid = (id: string): SQL => sql`${id}::uuid`;
+/** When the sweep's visit starts (`sweep-records.ts`): tomorrow in India at ten. */
+const VISIT_START: SQL = sql`((((now() at time zone 'Asia/Kolkata')::date + 1)::timestamp at time zone 'Asia/Kolkata') + interval '10 hours')`;
 
 /**
  * The definers that name a Phase 4 table and that no request role may call, so no call of the sweep
@@ -840,7 +842,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.visit),
-      2: sql`array[${uuid(SWEEP_RECORDS.person)}]`,
+      2: sql`array[${uuid(SWEEP_RECORDS.engineer)}]`,
       3: sql`'{}'::uuid[]`,
       4: sql`now()`,
     }),
@@ -853,7 +855,8 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.people_not_going(smallint,uuid[])': {
     of: 'vs-visits, who can go on no visit any more',
     control: { by: 'owner:project_manager' },
-    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.person)}]` }),
+    // An id of nobody: whoever it names goes on no visit.
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
   },
   'app.open_subsidy_flow(uuid,uuid)': {
     of: 'J4',
@@ -1092,7 +1095,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.visit_booked_by(smallint,uuid,timestamp with time zone)': {
     of: 'vs-visits, the visit worker',
     control: { by: 'system:workers' },
-    args: () => ({ 1: uuid(SWEEP_RECORDS.visit), 2: sql`now()` }),
+    args: () => ({ 1: uuid(SWEEP_RECORDS.visit), 2: VISIT_START }),
   },
   'app.visit_booked_check(smallint,uuid)': {
     of: 'vs-visits',
@@ -1115,7 +1118,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
   'app.visits_of_leave(smallint,uuid[])': {
     of: "vs-visits, HR1's approved leave",
     control: { by: 'system:workers' },
-    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.visit)}]` }),
+    args: () => ({ 1: sql`array[${uuid(SWEEP_RECORDS.awayOverVisit)}]` }),
   },
   'app.visit_offer_bind(uuid,uuid)': {
     of: 'J9',
