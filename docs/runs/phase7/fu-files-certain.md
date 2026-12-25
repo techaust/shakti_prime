@@ -172,27 +172,41 @@ Two reviewers, apart from each other, found the same high fault: that settles it
 4. **8:** no wait; the page where a hold is set says that a deletion under way at that moment may still finish (`fix/fu-hold-stops` has the page). **9:** the runbook's line. **6** is seat 5's 4.
 5. **11:** `file_unused` is left alone in both places, with a test, whichever of the branches comes first.
 
-### 25-12-2026, seat 15: Where it stands (the fix round, lane 1183)
-Not done yet; kept true as it goes. Whoever goes on needs this branch alone.
+### 25-12-2026, seat 15: the fix round (lane 1183)
+**Where it stands:** everything of the two rulings is built and pushed, with `origin/join/two` as it stood at the close of 25-12-2026 (`b80598ef2`) merged in (`8f3c6a717`). What is left is `pnpm test:security` whole on an empty database, its counts here, and the commit `report: fu-files-certain fixes`.
 
-**Done, each with a test that failed before the mend, or falls when the rule is taken out:**
-- *Seat 5's 1 and 2, seat 1's 2:* `files/row-first.ts` (a try has another's bytes dropped under the row and stores its own), `record-rendered.ts` (the first reservation's mark stays in the `pending` row; a record with another is refused), `stored-bytes.ts` (the mark goes with the bytes). The nine places: papers, export and recording have a fixed file id and store their own; the WhatsApp file, the paper copy and the transcript have a new id each try; the salary sheet is made of frozen lines and records what lies there; the checked copy is replaced under the upload's row (`checkedCopy`), and `files.file.mark_ready` asks the store; the masked pages already replaced theirs.
-- *Point 4 with seat 1's 1:* the number of each whole round in the store (`stored-files-round/`), what a restore changes beside each round, the limit of 20 or 1 in 100 with the young weighed, the stop (`retention_runs`, job `stored-files-stop`), `files.round.check`, `files.round.release`, the notice `stored_files_stopped`, the alert, the panel on Admin › Integrations. Seat 1's trials are in `apps/web/tests/stored-round.test.ts`; with the page's limit taken out four cases fell.
-- *Seat 5's 3, 4, 5, 6, 7, 9; seat 1's 3, 4, 5, 6, 7, 10, 11:* `stored-bytes.ts`, the attach commands, `workers/files/sweep-hour.ts` and the sweep's route, `s3-store.ts`.
-- *Seat 5's 8:* the six rules and the ninth each have a case; each was taken out once and its case fell.
-- *`origin/join/two`* at `cf86c7920` is merged (`d8641550c`). The migrations are 0526 to 0528; none of the redefined functions was changed there. A copy of a paper that 0489 refuses ends as `moved` (`documents/take-in.ts`).
+Each mend had a test that failed before it, unless said otherwise.
 
-**Checks so far:** on the files of the slice, before the merge (`dc2762df1`): `stored-round` and `files-sweep` 59 passed, `stored-files` domain 35 and db 23. After the merge (`cd2ca48a6`): `document-collection` and `stored-files` 77 passed; `db:generate` finds nothing. The typecheck of contracts, db, domain and web is clean with the commit that carries this section.
+| Finding | Mend | Where |
+|---|---|---|
+| Seat 5's 1 and 2, seat 1's 2 | A try never records another try's bytes: it has them dropped under the row and stores its own. The mark of the first reservation stays in the `pending` row, goes with the bytes, and a record with another mark is refused. An export's counts are those of its own archive | `files/row-first.ts`, `record-rendered.ts`, `stored-bytes.ts` |
+| Point 4 (seat 1's 1) | What a restore changes is kept with every step of a round, and each whole round leaves its number and day in the store (`stored-files-round/<number>.json`). When either says the database is an older one, or a round would take more than 20 files or 1 in 100 (the young weighed), nothing is deleted until an Executive lets it go on, with a reason, for the number of files shown. Notice `stored_files_stopped` once, alert once; the rounds go on counting so the page can say how many | `0527`, `0528`, `workers/files/stored-round.ts`, `commands/files/stored-round.ts`, `components/files/stored-files-stop.tsx` on Settings › Is everything working? |
+| Seat 5's 3 | A row refused for good is marked, so a late upload goes with the next hour | `files.file.drop_bytes` |
+| Seat 5's 4 (seat 1's 6), seat 1's 3 | After a deletion the store did not answer, the next try waits a minute; then the mark goes. A `ready` paper with no bytes is printed again | `stored-bytes.ts`, `record-rendered.ts`, `render-job.ts` |
+| Seat 5's 5 | The store is asked while the file's row alone is held: quote, recording, transcript, WhatsApp, paper copy. The paper copy then takes its document without waiting, since an erasure takes the two the other way round | the attach commands, `app.document_intake_masked()` |
+| Seat 5's 6, seat 1's 5 | A deletion holds its row for 8 seconds at most, whatever the store does | `files.file.drop_bytes` |
+| Seat 5's 7 | A refused file is given to no message | `messaging.media.attach` |
+| Seat 5's 8 | A case for each of the six rules, and for the customer before the call. Each rule was taken out once and its case fell | `stored-round`, `stored-files` (domain and db) |
+| Seat 5's 9, seat 1's 4 | Told first; one end for all sweeps, 45 seconds after the route began; what had no turn, or less than its time, comes first the next hour. A week without a whole round fails the hour | `workers/files/sweep-hour.ts`, the sweep's route |
+| Seat 1's 7, 10 | A key of up to 1,024 characters; every page of a key's versions | contracts, `s3-store.ts` |
+| Seat 1's 9, 11 | DATABASE §7; `file_unused` left alone in both places, with a test | `FILES_WITH_OWN_SWEEP` |
+| 0489's guard | A paper copy it refuses ends as `moved` and is not delivered for ever | `documents/take-in.ts` |
 
-**Open:**
-1. The unit tests of the whole repository after the merge (running now), and what they find.
-2. The lists of the suites after the merge (`packages/domain/tests/security`, `packages/db/tests/security`: `notice-reach`, `grants`, `shared-write-commands`, `several-company-reads`), and the changed web suites once more.
-3. The documents: DATABASE §4.1 (the new functions), §7 and §10, API, SECURITY, ARCHITECTURE §9, `incidents.md` §6 and §11, the cutover runbook: the step after a restore; the pace (20 hours for the listing, about 60 deletions a run, so 3,000 files some 50 hours more); a script writes files in parts (seat 1's 9).
-4. A short journey for the panel, then lint, format, copy-lint, build and js-budget.
-5. `pnpm test:security` whole, on an empty database: the one on 54332 was migrated before the merge and mended by hand, so it must be emptied.
-6. The report of the round, `report: fu-files-certain fixes`.
+**The nine places, whose content may change between two tries:** a printed paper, an export and a recording have a fixed file id, so they drop another try's bytes and store their own. The WhatsApp file, the paper copy and the transcript have a new id each try, so nothing of another lies there. The checked copy is replaced under the upload's row (`checkedCopy`), and `files.file.mark_ready` asks the store too: before, a second delivery could record a copy it had not stored (seen). The masked pages were replaced already. The salary sheet is made of the version's frozen lines and nobody there may delete, so it records what lies there.
 
-**Not here:** the sentence on the page where a hold is set (seat 1's 8) is `fix/fu-hold-stops`'s.
+**Decided on the way**
+1. A stop is a row of `retention_runs` (`stored-files-stop`), so there is no new table; who let it go on, and why, is in the activity log.
+2. The word is refused until the files are counted, when the count has changed since the page was read, and from an Executive who does not act for every company.
+3. A store with fewer than 100 recorded files stops at the first file without a record: 1 in 100 of them is none.
+4. Files a legal hold keeps, and WhatsApp files while their switch is off, are not weighed: a round would not take them.
+5. A failover of the database also counts as another database (its timeline changes), so it stops the rounds until someone has looked.
+6. After a restore the past rounds are left in place; the older line of `incidents.md` §6 said to delete them.
+
+**Checks on `8f3c6a717`:** typecheck of contracts, db, domain and web clean; eslint on contracts, domain, db and web clean; format and copy-lint clean; `db:generate` finds nothing, `db:docs` and `machines:docs` written; build, and every one of 201 pages within its budget. Unit tests: contracts 408, db 259, domain 4,948, ui 313, web 6,706 passed, 1 skipped and **1 failed**: `apps/web/src/screens/ask-start.test.ts` (*leadsByStage*), whose two files are the same on `join/two`, so it fails there too; not touched. Suites on 54332: `tests/security` of domain and the changed command files 526; the changed web suites 200 on the merge before. The panel was driven once in Chromium at desktop and phone width by a journey I did not keep (36 passed each, axe and the buttons' alignment with it): no journey of the repository writes to the database, and a seeded stop would stand in the page's pictures.
+**`EXPLAIN (ANALYZE)`** over 9,000 kept runs: `app.stored_round_state()` 10 ms, `app.stored_round_check()` 5 ms, `app.stored_round_stopped()` 0.3 ms, `app.notice_round_stopped()` 0.4 ms.
+
+**Not certain:** a real restore was not made; what one changes was put into the rows by hand, and the rows deleted. A deletion that S3 carries out within the moment between another run's record and the mark leaves a `ready` paper with no bytes; the next delivery of its job prints it again.
+**Left for others:** the sentence on the page where a hold is set (`fix/fu-hold-stops`).
 
 ## Review
 
