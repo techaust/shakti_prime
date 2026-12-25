@@ -10,12 +10,13 @@ import en from '../../../messages/en.json';
 // this person's to read, which is said with the times and nothing of the words.
 
 type Answer<T> = { ok: true; data: T } | { ok: false; error: string };
-const server = vi.hoisted(() => ({
-  threads: [] as { id: string }[],
-  facts: null,
+interface Server {
+  threads: { id: string }[];
+  facts: unknown;
   /** How often the times were asked for. */
-  asked: 0,
-}));
+  asked: number;
+}
+const server = vi.hoisted((): Server => ({ threads: [], facts: null, asked: 0 }));
 
 vi.mock('../../actions/messaging', () => ({
   listAccountThreads: () => Promise.resolve({ ok: true, data: server.threads }),
