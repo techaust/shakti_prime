@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
 | Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high; the fix round on seat 13 (lane 1120), Opus 5.6 at high; the join and what came after it on seat 8 (lanes 1193 and 1206), Opus 5.6 at high |
-| State | in `join/two` since `70b6ff19d`; what came after it is on this branch to `2affa0f6c`, with `join/two` at `cf86c7920` in it; the journeys wait for an empty 54331 |
+| State | in `join/two` since `70b6ff19d`; what came after it is on this branch to `a69799dfb`, with `join/two` at `cf86c7920` in it; the journeys wait for an empty 54331 |
 | Next step | the end of the report, "Where it stands" |
 
 ## Brief
@@ -580,8 +580,8 @@ Opus 5.6 at high, in the cloud. No skill was loaded for the join. `join/two` cam
 | `2affa0f6c` | `/leads/new` and `/leads/walk-in` 188.3 to 187.4 (limit 188) |
 | `620bfcfc3` | `/admin/privacy/[id]` 189.1 to 187.7 (limit 189) |
 | `3bd0d6d36` | `/inventory/returns` 184.1 to 183.5 (184), `/admin/agents/runs` 183.4 to 182.8 (183): the filters of a list brought the dates and the money for one count |
-| `INBOX` | `/inbox` 193.2 to 192.9 (193) |
-| `CONV` | `/converting` CONVKB (200) |
+| `94743e533` | `/inbox` 193.2 to 192.9 (193) |
+| `ea3c80f13`, `a69799dfb` | `/converting` 200.02 to just under 200 (to be read on the next build) |
 
 **The lead's hand-made part of `70b6ff19d`** holds what this slice meant: the messages are the right side for every key, the claim's dialog and address are right, the lists of `page-actions.test.ts` are empty as they should be, the migrations are untouched. The one thing left over was the whole `warranty` group of words on a customer's page.
 
@@ -593,33 +593,25 @@ Opus 5.6 at high, in the cloud. No skill was loaded for the join. `join/two` cam
 - For `checks-ok`: `apps/web/js-budget.json` (a line of its own for a pair's page, 198; no limit raised).
 
 #### Where it stands
-**Done and pushed:** everything above, to `2affa0f6c`.
+**Done and pushed:** everything above, to `a69799dfb`.
 
-**Pages over their limit** on the build of `2affa0f6c` (limits as `cf86c7920` set them); none is this slice's:
-| Page | kB | Limit |
-|---|---|---|
-| `/calling` | 198.1 | 196 |
-| `/admin/agents/runs` | 183.4 | 183 |
-| `/inbox` | 193.2 | 193 |
-| `/admin/privacy/[id]` | 189.1 | 189 |
-| `/inventory/returns` | 184.1 | 184 |
-| `/converting` | 200.0, a hair over | 200 |
+**The one page over its limit that I leave:** `/calling`, 198.1 of 196. `cf86c7920` brought its limit from 199 to 196. What weighs there, over the frame: `next/dynamic` 1.5 kB, the screen itself 2.2, a call's steps 2.5, the outcome that can be taken back 1.3, the lead's page 2.7, the column of leads with its two views 1.8. `next/dynamic` could go only with parts of React's own, which the browser would ask for one round trip later than now: the call's button, the outcomes and the list, which a caller needs at once. So I stopped there. Everything else in it is used from the first moment.
 
 **Checks**
 | Check | On | Result |
 |---|---|---|
 | typecheck, every workspace | `7fd6364d9`; `web` again on `2affa0f6c` | exit 0 |
-| lint | `f9a695730`, the whole repository in parts (four errors in domain tests, mended); after it `packages/domain/tests` and the folders of `web` that changed, on `7fd6364d9` | exit 0. Not yet linted: the three files of the last two commits |
+| lint | `f9a695730`, the whole repository in parts (four errors in domain tests, mended); after it `packages/domain/tests` and the folders of `web` that changed, on `7fd6364d9` | exit 0. The whole repository runs again on the last commit, its result is not in yet |
 | unit tests | `7fd6364d9` | domain 4,945, contracts 408, db 259, ui 313, tokens 218, voice-agent 72, voice 51, tally-connector 151 (1 skipped), copy-lint 20 passed; web 6,672 passed, 1 skipped, **1 failed**: `palette.test.ts`, "integration health", mended in `join/two` by `857ad6aef`. After it, the folders the last commits touch: 269 passed |
 | build | `2affa0f6c` | exit 0 |
-| `js-budget` | `2affa0f6c` | the six pages above |
+| `js-budget` | `ea3c80f13` | two pages: `/calling`, and `/converting` by 19 bytes, mended after |
 | `db:generate`, `db:docs` | `bf8718e35` | nothing to make |
 | `format:check`, `copy-lint` | `f9a695730` | exit 0 |
 | `check-doc-links.py` | `f9a695730` | four links of other run files |
 
 **Not run:** the journeys (they need 54331 empty), the security suite (GitHub runs it on `join/two`), the Linux pictures, the secret scan.
 
-**Next step:** the other pages' weight, then `e2e:seed` and the journeys of customers, leads, walk-in, duplicates, lead-forms, documents, document-collection, no-signal and team-lead-across in the three projects, the phone's bar of New lead looked at in a picture; `report: vs-customers after the join`.
+**Next step:** the build and `js-budget` on `a69799dfb`, then on an empty 54331 `e2e:seed` and the journeys of customers, leads, walk-in, duplicates, lead-forms, documents, document-collection, no-signal and team-lead-across in the three projects, the phone's bar of New lead looked at in a picture; `report: vs-customers after the join`.
 
 ## Review
 
