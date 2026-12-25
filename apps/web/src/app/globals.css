@@ -209,7 +209,6 @@ html:has([data-shell]) {
 @layer utilities {
   @media (max-width: 767px) {
     [data-count] {
-      left: min(1.25rem, 6.25vw);
       min-width: min(1rem, 5vw);
       height: min(1rem, 5vw);
       padding-inline: min(0.25rem, 1.25vw);
@@ -292,6 +291,8 @@ html:has([data-shell]) {
       black calc(100% - var(--fade-end)),
       transparent
     );
+    /* The ring of the keyboard's place is drawn outside the row, and stays whole. */
+    mask-clip: no-clip;
     animation: slides linear both;
     animation-timeline: scroll(self inline);
     /* What the keyboard brings into sight stops clear of the fade. */

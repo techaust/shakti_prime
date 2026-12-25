@@ -17,11 +17,11 @@ import { getLineAvailability, listReservations } from '../../../../../actions/re
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
+import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
 import {
   OrderLoanPanel,
   OrderPaymentsPanel,
-  OrderRemindersPanel,
   OrderWithoutPricesScreen,
   StartProject,
 } from '../../../../../components/orders/order-parts';

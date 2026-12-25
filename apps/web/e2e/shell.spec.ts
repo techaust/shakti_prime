@@ -804,6 +804,29 @@ test.describe("the bar at a phone's foot", () => {
       }
     });
 
+    test('keeps its counts inside the window, with text at twice its size too', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 640 });
+      for (const path of ['/home', '/orders', '/settings/profile']) {
+        await page.goto(path);
+        const counts = page.locator('header [data-count]');
+        await expect(counts.last()).toBeVisible();
+        for (const text of ['as it is', 'twice its size']) {
+          if (text !== 'as it is') await doubleTheText(page);
+          for (const waiting of ['7', '36', '99+']) {
+            const past = await counts.evaluateAll((all, words) => {
+              for (const count of all) count.textContent = words;
+              return Math.max(
+                ...all.map((el) => el.getBoundingClientRect().right - window.innerWidth),
+              );
+            }, waiting);
+            expect(past, `${waiting} on ${path}, text ${text}`).toBeLessThanOrEqual(0);
+          }
+        }
+      }
+    });
+
     test('ends every page above it, and keeps the keyboard in sight', async ({ page }) => {
       await page.setViewportSize({ width: 360, height: 640 });
       await page.goto('/leads');

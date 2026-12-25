@@ -283,3 +283,22 @@ describe('the ? key, told apart by address instead of by the menu table', () => 
     expect(helpScreenOf('/converting')).toBe('converting');
   });
 });
+
+describe('a part that loads later', () => {
+  // The browser cannot run a server component, and the page that loads one fails: an order's did.
+  it('is never a server component', () => {
+    const wrong = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
+      .map((name) => join(src, name))
+      .filter((file) => read(file).client)
+      .flatMap((file) =>
+        [...readFileSync(file, 'utf8').matchAll(/\bimport\('([^']+)'\)/g)].flatMap(([, spec]) => {
+          const target = resolveImport(file, spec ?? '');
+          return target !== undefined && readFileSync(target, 'utf8').includes("'next-intl/server'")
+            ? [`${relative(src, file)}: ${spec ?? ''}`]
+            : [];
+        }),
+      );
+    expect(wrong).toEqual([]);
+  }, 30_000);
+});

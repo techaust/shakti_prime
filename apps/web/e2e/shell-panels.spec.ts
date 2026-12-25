@@ -292,6 +292,25 @@ test.describe('on a phone', () => {
   test.describe('the filters of a list', () => {
     test.use(signedInAs('executive'));
 
+    test('show the whole ring of the keyboard’s place, which stands outside the row', async ({
+      page,
+    }) => {
+      await page.goto('/design?view=parts');
+      const row = page.getByRole('search', { name: 'Find orders' });
+      const box = await hydrated(row.getByRole('searchbox'));
+      const ringOf = async () => {
+        const at = await box.boundingBox();
+        if (at === null) throw new Error('the box is not drawn');
+        // A strip just outside the box's left edge, where only the ring is drawn.
+        const clip = { x: at.x - 4, y: at.y + 6, width: 3, height: 12 };
+        return page.screenshot({ clip, animations: 'disabled' });
+      };
+      const without = await ringOf();
+      await page.keyboard.press('Tab');
+      await box.focus();
+      expect((await ringOf()).equals(without)).toBe(false);
+    });
+
     test('say how many are chosen, with the way to clear them in sight (P14)', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 640 });
       await page.goto(

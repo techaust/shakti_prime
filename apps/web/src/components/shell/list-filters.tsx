@@ -178,7 +178,7 @@ export function ListFilters({
       : [
           <span
             key={search.param}
-            className="relative flex max-w-full min-w-60 flex-col max-md:min-w-52"
+            className="relative flex min-w-60 flex-col max-md:min-w-52 md:max-w-full"
           >
             {/* Unseen, it makes the box as wide as its hint. The browser's own cross, which keeps
                 its room even while the box is empty, comes with the first letter. */}
@@ -216,7 +216,7 @@ export function ListFilters({
       ) : (
         // As wide as what is chosen, which is never cut (`globals.css`); a browser that cannot takes
         // the longest.
-        <span key={filter.param} className="flex w-auto max-w-full">
+        <span key={filter.param} className="flex w-auto md:max-w-full">
           <Select
             aria-label={filter.label}
             value={chosen(filter.param)}
