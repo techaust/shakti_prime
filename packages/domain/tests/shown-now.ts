@@ -1,5 +1,4 @@
 import { asMigrator } from '@shakti/db/testing';
-import type { AnyCommand } from '../src/command/define-command';
 import { asShownNow as visitsShownNow } from './schedule-shown';
 
 // A press on a page opened just now, for the tests of a command's other rules:
