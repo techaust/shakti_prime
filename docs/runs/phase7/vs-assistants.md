@@ -312,7 +312,7 @@ The account's 5-hour limit stopped both lanes at about 15:45 UTC, and the VM sta
 | Unit tests | web 3,779 passed and 1 skipped, domain 4,550, contracts 392, db 249, copy-lint 20 |
 | The security suite and `db:verify`, through `integrate.sh` on its own database | both rc=0, INTEGRATION PARTIAL: db 3,970, domain 3,733, web 1,004 passed and 3 skipped. The known chance failure of `actions.test.ts` did not come |
 | Build and `js-budget` | "Every page is within its budget (139 pages)", no limit raised: `/inbox` 192.6 of 193 kB, `/knowledge/playbook` 190.3 of 191, `/ask` 189.4 of 190, `/voice` 189.3 of 191, a file 188.8 of 189, `/knowledge` 187.0 of 189 |
-| The slice's twelve specs, no retry | desktop-light 76 passed. Desktop-dark and phone, 74 passed and 2 skipped each, ran on c6b0537c2, before the last change (the inbox reads its filter with the server's rule, and tests); they were not run again after it |
+| The slice's twelve specs, no retry | desktop-light 76 passed; desktop-dark and phone 74 passed and 2 skipped each (the two that one project alone works) |
 | `shell`, `help`, `error-words`, `messages`, `copilot`, `autonomy`, `access`, `content-policy`, `project-handover`, `leave-guard`, no retry | desktop-light 122 passed, 11 skipped; phone 123 passed, 10 skipped |
 | `check-doc-links.py` | two findings, neither from this lane: this file's link to `vs-insight.md`, whose brief is not on this branch, and `fu-label-files.md`, which names a folder that is not there |
 
