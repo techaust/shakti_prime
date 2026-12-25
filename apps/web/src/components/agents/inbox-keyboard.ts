@@ -1,3 +1,12 @@
+import {
+  approveSuggestion,
+  completeRoutedWork,
+  dismissSuggestion,
+  editSuggestion,
+  listInbox,
+  rejectSuggestion,
+} from '../../actions/agents';
+import type { ActionResult } from '../../actions/result';
 import type { InboxItemDto } from '@shakti/contracts';
 import type { Route } from 'next';
 import type { KeyboardEvent } from 'react';
@@ -7,12 +16,16 @@ import {
   canCarryOut,
   lesserDecision,
   suggestedQuote,
+  type inboxAddress,
   type InboxDecision,
+  type InboxPress,
 } from '../../screens/inbox';
 import { inboxKeyAction } from '../../screens/inbox-keys';
+import type { HeldAction } from '../screens/use-held';
 import { builderOf, recordOf } from './inbox-item';
 
-// What a key does on the Agent Inbox, apart from the screen, which fetches it once it stands.
+// What a key does on the Agent Inbox and what a press asks of the server, apart from the screen,
+// which fetches it once it stands.
 
 /** The inbox as it is when the key is pressed. */
 export interface InboxKeys {
@@ -103,3 +116,35 @@ export function onInboxKey(event: KeyboardEvent<HTMLElement>, inbox: InboxKeys):
     inbox.ask(item, action === 'approve' ? 'approve' : lesserDecision(item));
   }
 }
+
+/** Sends one press by the action that exists for it. */
+export function sendPress({ input, key }: HeldAction<InboxPress>): Promise<ActionResult<unknown>> {
+  const { entityId, itemId, decision, changes } = input;
+  const ref = { entityId, itemId };
+  if (decision === 'approve') {
+    return changes === undefined
+      ? approveSuggestion(ref, key)
+      : editSuggestion({ ...ref, changes }, key);
+  }
+  if (decision === 'reject') return rejectSuggestion(ref, key);
+  return decision === 'dismiss' ? dismissSuggestion(ref, key) : completeRoutedWork(ref, key);
+}
+
+/** One item as it is now, when it still waits for this person. */
+export const readItem = ({ itemId, entityId }: Pick<InboxPress, 'itemId' | 'entityId'>) =>
+  listInbox({ limit: 1, itemId, entityId });
+
+const PAGE_SIZE = 50;
+
+/** The page of the list after this one, under the same filters. */
+export const readMore = ({
+  cursor,
+  group,
+  company,
+}: { cursor: string } & Pick<ReturnType<typeof inboxAddress>, 'group' | 'company'>) =>
+  listInbox({
+    limit: PAGE_SIZE,
+    cursor,
+    ...(group === undefined ? {} : { group }),
+    ...(company === undefined ? {} : { entityId: company }),
+  });

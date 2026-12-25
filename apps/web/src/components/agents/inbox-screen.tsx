@@ -29,7 +29,6 @@ import {
   inboxAddress,
   inboxHref,
   kindOf,
-  openOf,
   pressOf,
   waitingGroups,
   whenOf,
@@ -44,8 +43,8 @@ import { FailureMessage } from '../screens/failure';
 import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-words';
 import { answerLost } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
-import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
-import { useQuery, type CommandFailure } from '../screens/use-command';
+import { useHeld, type HeldAction } from '../screens/use-held';
+import type { CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
 import {
   addPage,
@@ -61,13 +60,14 @@ import { useInboxWords } from './inbox-words';
 // The list comes first. Whatever a press opens, and what is said of a refusal or on the way out, is
 // fetched once it stands: these often come with a lost line, when nothing more can be fetched.
 const loadItem = () => import('./inbox-item');
-const loadNotice = () => import('@shakti/ui/held-notice');
-const ListFilters = dynamic(() => import('../shell/list-filters').then((m) => m.ListFilters));
+const loadNotice = () => import('./inbox-held');
+const InboxFilters = dynamic(() => import('./inbox-filters').then((m) => m.InboxFilters));
 const InboxItem = dynamic(() => loadItem().then((m) => m.InboxItem));
-const HeldNotice = dynamic(() => loadNotice().then((m) => m.HeldNotice));
+const InboxHeld = dynamic(() => loadNotice().then((m) => m.InboxHeld));
 const loadNotes = () => import('./inbox-notes');
 const Refused = dynamic(() => loadNotes().then((m) => m.Refused));
 const Gone = dynamic(() => loadNotes().then((m) => m.Gone));
+const More = dynamic(() => loadNotes().then((m) => m.More));
 const Nothing = dynamic(() => loadNotes().then((m) => m.Nothing));
 const WatchReplies = dynamic(() => import('./watch-replies').then((m) => m.WatchReplies));
 const KeysHelp = dynamic(() => import('./inbox-keys-help').then((m) => m.KeysHelp));
@@ -76,14 +76,17 @@ const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
-const importActs = () => import('./inbox-acts');
-let acts: Awaited<ReturnType<typeof importActs>> | undefined;
-const loadActs = () =>
-  importActs().then((m) => {
-    acts = m;
+const loadKeys = () => import('./inbox-keyboard');
+/** What a press asks of the server and what a key does, once they are here. */
+let late: Awaited<ReturnType<typeof loadKeys>> | undefined;
+const loadLate = () =>
+  loadKeys().then((m) => {
+    late = m;
     return m;
   });
-const loadKeys = () => import('./inbox-keyboard');
+/** Sends one press; at once when its part is here, since a page that closes waits for nothing. */
+const send = (press: HeldAction<InboxPress>) =>
+  late === undefined ? loadLate().then((m) => m.sendPress(press)) : late.sendPress(press);
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
 
@@ -99,10 +102,6 @@ function useSamePress() {
   }, []);
   return { isSame, taken };
 }
-
-/** Sends one press; at once when its part is here, since a page that closes waits for nothing. */
-const send = (press: HeldAction<InboxPress>) =>
-  acts === undefined ? loadActs().then((m) => m.sendPress(press)) : acts.sendPress(press);
 
 /** An answer that did not go through, with the press it was. */
 interface Refusal {
@@ -186,12 +185,9 @@ export function InboxScreen({
   const [Leaving, setLeaving] = useState<Leaving>();
   const [unsent, setUnsent] = useState<Unsent | undefined>();
   const sayError = useSayError();
-  const more = useQuery<InboxPageDto>();
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
-  /** What the keys do, once it is here. */
-  const keys = useRef<Awaited<ReturnType<typeof loadKeys>>>(undefined);
   useEffect(() => {
     // One that fails is tried again when it is shown.
     for (const load of [
@@ -200,16 +196,10 @@ export function InboxScreen({
       loadQuestion,
       loadNotes,
       loadTogether,
-      loadActs,
+      loadLate,
     ]) {
       load().catch(() => undefined);
     }
-    loadKeys().then(
-      (m) => {
-        keys.current = m;
-      },
-      () => undefined,
-    );
     loadLeaving().then(
       (m) => {
         setLeaving(() => m.InboxLeaving);
@@ -237,7 +227,7 @@ export function InboxScreen({
     itemId,
     entityId,
   }: InboxPress): Promise<'waits' | 'gone' | undefined> {
-    const read = await loadActs()
+    const read = await loadLate()
       .then((m) => m.readItem({ itemId, entityId }))
       .catch(() => undefined);
     if (read?.ok !== true) return undefined;
@@ -385,7 +375,7 @@ export function InboxScreen({
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // The first item is open only where it is in sight.
     const inSight = firstInSight(beside.current);
-    keys.current?.onInboxKey(event, {
+    late?.onInboxKey(event, {
       shown,
       inOrder,
       chosen: chosen ?? (inSight ? first : undefined),
@@ -406,13 +396,6 @@ export function InboxScreen({
   }
 
   const heldItem = hold.held === null ? undefined : list.known[hold.held.input.itemId];
-  const heldText = (seconds: number): string => {
-    if (hold.held === null) return '';
-    const { decision } = hold.held.input;
-    if (decision === 'dismiss') return t('item.goesAway', { seconds });
-    const kind = heldItem === undefined ? 'other' : kindOf(groupOf(heldItem));
-    return t(`kinds.${kind}.${decision === 'approve' ? 'goes' : 'stays'}`, { seconds });
-  };
   // Those not open now; the open one says it above its boxes.
   const refused = Object.entries(refusals).filter(([id]) => id !== chosen?.id && !away.has(id));
   const kinds = waitingGroups(counts);
@@ -426,39 +409,12 @@ export function InboxScreen({
     >
       <div className={chosen === undefined ? 'contents' : 'contents max-md:hidden'}>
         {kinds.length > 1 || several || filtered ? (
-          <ListFilters
-            label={t('filters.label')}
-            wraps
-            startsOver={['item']}
-            filters={[
-              {
-                param: 'kind',
-                label: t('filters.kind'),
-                all: t('filters.everyKind'),
-                options: [...new Set([...kinds, ...(group === undefined ? [] : [group])])].map(
-                  (g) => ({
-                    value: g,
-                    label: t('filters.kindCount', {
-                      kind: t(`kinds.${kindOf(g)}.heading`),
-                      count: openOf(counts, { group: g, company }),
-                    }),
-                  }),
-                ),
-              },
-              ...(several
-                ? [
-                    {
-                      param: 'company',
-                      label: t('filters.company'),
-                      all: t('filters.everyCompany'),
-                      options: Object.entries(companies).map(([value, label]) => ({
-                        value,
-                        label,
-                      })),
-                    },
-                  ]
-                : []),
-            ]}
+          <InboxFilters
+            counts={counts}
+            kinds={kinds}
+            companies={several ? companies : undefined}
+            group={group}
+            company={company}
           />
         ) : null}
       </div>
@@ -542,25 +498,16 @@ export function InboxScreen({
                   </InboxGroupRows>
                 ))}
                 {list.cursor === null ? null : (
-                  <Button
-                    variant="secondary"
-                    className="self-start"
-                    pending={more.pending}
-                    onClick={() => {
-                      const { cursor } = list;
-                      if (cursor === null) return;
-                      more.load(
-                        () => loadActs().then((m) => m.readMore({ cursor, group, company })),
-                        (page) => {
-                          setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
-                        },
-                      );
+                  <More
+                    cursor={list.cursor}
+                    read={(cursor) =>
+                      loadLate().then((m) => m.readMore({ cursor, group, company }))
+                    }
+                    onPage={(cursor, page) => {
+                      setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
                     }}
-                  >
-                    {t('list.loadMore')}
-                  </Button>
+                  />
                 )}
-                <FailureMessage failure={more.failure} />
               </div>
             }
             chosen={
@@ -606,17 +553,7 @@ export function InboxScreen({
         }`}
       >
         <div className={hold.held === null ? '' : 'shadow-2 rounded-xl'}>
-          <HeldNotice
-            held={hold.held}
-            endsAt={hold.endsAt}
-            seconds={HOLD_MS / 1000}
-            pauseProps={hold.pauseProps}
-            text={heldText}
-            hint={t('held.hint')}
-            keyHint={t('held.key')}
-            undoLabel={t('held.undo')}
-            onUndo={undo}
-          />
+          <InboxHeld hold={hold} item={heldItem} onUndo={undo} />
         </div>
         {Leaving === undefined ? null : (
           <Leaving

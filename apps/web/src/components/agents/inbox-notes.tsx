@@ -1,11 +1,14 @@
 'use client';
 
+import type { InboxPageDto } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import type { ActionResult } from '../../actions/result';
 import { inboxHref } from '../../screens/inbox';
-import { ErrorFact } from '../screens/failure';
+import { ErrorFact, FailureMessage } from '../screens/failure';
+import { useQuery } from '../screens/use-command';
 
 // What the Agent Inbox says in place of an item or above its list. Each loads when it is needed.
 
@@ -79,5 +82,39 @@ export function Nothing({ filtered, waits }: { filtered: boolean; waits: boolean
         </Button>
       }
     />
+  );
+}
+
+/** The next page of what waits, under the list, when there is one. */
+export function More({
+  cursor,
+  read,
+  onPage,
+}: {
+  cursor: string;
+  read: (cursor: string) => Promise<ActionResult<InboxPageDto>>;
+  onPage: (cursor: string, page: InboxPageDto) => void;
+}) {
+  const t = useTranslations('agentInbox.list');
+  const more = useQuery<InboxPageDto>();
+  return (
+    <>
+      <Button
+        variant="secondary"
+        className="self-start"
+        pending={more.pending}
+        onClick={() => {
+          more.load(
+            () => read(cursor),
+            (page) => {
+              onPage(cursor, page);
+            },
+          );
+        }}
+      >
+        {t('loadMore')}
+      </Button>
+      <FailureMessage failure={more.failure} />
+    </>
   );
 }

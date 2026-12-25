@@ -96,12 +96,12 @@ beforeAll(() =>
   Promise.all([
     import('./add-together'),
     import('./inbox-item'),
-    import('./inbox-acts'),
     import('./inbox-leaving'),
     import('./inbox-notes'),
     import('./inbox-question'),
-    import('@shakti/ui/held-notice'),
-    import('../shell/list-filters'),
+    import('./inbox-held'),
+    import('./inbox-filters'),
+    import('./inbox-keyboard'),
   ]),
 );
 beforeEach(() => {
