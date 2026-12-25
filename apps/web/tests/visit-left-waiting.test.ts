@@ -102,6 +102,29 @@ describe('a cancellation that did not go while another visit stood at its time',
     expect(await notTold(project)).toEqual([manager.id]);
     expect(await cancellations(project)).toHaveLength(1);
   });
+
+  it('when nobody knows whether the word for another visit of that time arrived: a call, and not the same words again', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const first = await toldVisit(project, 3 * DAY_MS);
+    const other = await toldVisit(project, first.startsAt);
+    for (const visit of [first, other]) {
+      await cancelByHand(visit);
+      await deliver(await eventsOf([visit]));
+    }
+    const [message, ...more] = await cancellations(project);
+    expect(more).toEqual([]);
+    expect(await sender(undefined, { silent: 'lost' }).send(message?.id)).toMatchObject({
+      status: 'failed',
+    });
+    await sweep();
+    await sweep();
+    expect(await cancellations(project)).toHaveLength(1);
+    const called = (await noticeRows(project, 'visit_cancel_not_told')).flatMap(
+      (row) => row.payload_json.visitIds as string[],
+    );
+    expect(called.sort()).toEqual([first.id, other.id].sort());
+  });
 });
 
 describe('a visit that becomes another customer’s leaves its time too', () => {

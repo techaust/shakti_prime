@@ -136,9 +136,13 @@ $$;
 
 --    app.visit_times_called_off(): of all the customer's projects in the company, since the message
 --    names a time and no project; and a booking for the time that may have been read since makes the
---    word untrue too. Every other line stays.
+--    word untrue too. With `p_doubted`, a cancellation WhatsApp never answered for counts as said.
+--    Every other line stays.
+drop function app.visit_times_called_off(uuid, uuid, timestamptz[], uuid[]);
+--> statement-breakpoint
 create or replace function app.visit_times_called_off(p_project uuid, p_thread uuid,
-                                                       p_times timestamptz[], p_visits uuid[])
+                                                       p_times timestamptz[], p_visits uuid[],
+                                                       p_doubted boolean default false)
   returns boolean
   language sql stable set search_path = '' as $$
   with said as (
@@ -156,7 +160,7 @@ create or replace function app.visit_times_called_off(p_project uuid, p_thread u
      where not exists (
        select 1 from said c
         where c.milestone = 'visit_cancelled' and t.at = any (c.visit_times)
-          and c.status <> 'failed' and not c.doubted
+          and case when c.doubted then p_doubted else c.status <> 'failed' end
           and (c.sent_at is null
                or (not exists (select 1 from said b
                                 where b.milestone <> 'visit_cancelled' and (b.doubted or b.status not in ('queued', 'failed'))
@@ -165,6 +169,8 @@ create or replace function app.visit_times_called_off(p_project uuid, p_thread u
                                     where v.id = any (p_visits) and v.project_id = p_project
                                       and v.updated_at > c.sent_at)))))
 $$;
+revoke execute on function app.visit_times_called_off(uuid, uuid, timestamptz[], uuid[], boolean)
+  from public, app_user, app_reader, readonly_reporter;
 --> statement-breakpoint
 
 --    app.visit_cancel_told(project, visit, chat, start): whether a cancellation of the visit that
@@ -193,13 +199,16 @@ revoke execute on function app.visit_cancel_told(uuid, uuid, uuid, timestamptz)
 --> statement-breakpoint
 
 --    app.visit_cancel_lost(project, visit, chat, start): whether such a cancellation was made and none
---    of them reached the person or still may: each failed or was refused. The office is asked to
---    call then, but not while somebody else came at that time, so this is asked again once they left.
+--    of them reached the person or still may: each failed or was refused; or, for another visit, one
+--    of that start that nobody knows to have arrived, whose words would be the same. The office calls
+--    then, but not while somebody else comes at that time, so this is asked again once they left.
 create or replace function app.visit_cancel_lost(p_project uuid, p_visit uuid, p_thread uuid,
                                                   p_at timestamptz)
   returns boolean
   language sql stable set search_path = '' as $$
   select coalesce(pg_catalog.bool_and(m.status in ('failed', 'refused')), false)
+         or (app.visit_times_called_off(p_project, p_thread, array[p_at], array[p_visit], true)
+             and not app.visit_times_called_off(p_project, p_thread, array[p_at], array[p_visit]))
     from public.whatsapp_milestone_sends s
     join public.whatsapp_messages m on m.id = s.message_id and m.entity_id = s.entity_id
    where s.milestone = 'visit_cancelled' and s.subject_kind = 'project' and s.subject_id = p_project
