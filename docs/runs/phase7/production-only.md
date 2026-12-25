@@ -853,6 +853,10 @@ jobs:
 
 </details>
 
+### 25-12-2026, the lead: seat 18 has ended
+
+Its verdict stands as the measure of the second round: **no way was found to empty the wrong database or to lose a record** but N2, and the owner may press it once the two things it names are mended. **N9** joins the second round. Whatever its last text adds to N1 to N8 beyond the ruling above is part of the round too.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
