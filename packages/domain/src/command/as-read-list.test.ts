@@ -21,7 +21,7 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 const ASKS = `
     projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw`;
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -107,6 +107,7 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'tax.composite.set': 'Tax rates: Supplies taxed in parts',
     'admin.user.invite': 'Team members: Invite',
     'admin.user.two_factor.reset': 'A team member: Reset the second step',
+    'admin.user.suspend': 'A team member: Suspend',
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
@@ -127,9 +128,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
     'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
-  'fix/fu-erase-own': {
-    'privacy.request.erase': 'A privacy request: Erase',
   },
   'feat/vs-customers': {
     'crm.account.update': 'A customer: Edit',
@@ -211,7 +209,7 @@ const SAFE: Readonly<Record<string, string>> = {
     voice.stop.set inventory.hub.archive inventory.bin.archive inventory.stock.transfer
     inventory.stock.reverse inventory.serial.dcr_certificate.set inventory.label.print
     inventory.label.reprint catalogue.item.archive catalogue.kit.archive admin.team.rename
-    admin.team.archive admin.user.suspend admin.user.reactivate admin.session.revoke
+    admin.team.archive admin.user.reactivate admin.session.revoke privacy.request.item.choose
     admin.user.lock.clear profile.theme.set profile.contrast.set profile.session.end
     profile.phone.sign_out profile.view.delete sales.target.set agents.killswitch.set
     knowledge.file.archive knowledge.file.view knowledge.ask.delete notifications.notice.read
@@ -253,7 +251,8 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.subsidy.material.deliver projects.subsidy.installation.complete
     projects.subsidy.qc.signoff projects.subsidy.gate.submit projects.subsidy.gate.resubmit
     projects.subsidy.gate.reject projects.survey.submit projects.handover.sign
-    inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback`,
+    inventory.dispatch.arrive hr.incentive.cancel procurement.po.send imports.job.rollback
+    hr.employee.reinstate hr.employee.leaving.cancel`,
 };
 
 /** Started by no person: these leave `seen` out for good, for the reason given. */
@@ -298,7 +297,8 @@ const NOBODY: Readonly<Record<string, string>> = {
     projects.cmc.remind privacy.export.record privacy.export.expire privacy.files.purge
     agents.autonomy.demote_check hr.incentive.close hr.incentive.release hr.incentive.withdraw
     hr.incentive.cancel_order hr.incentive.copy_partner
-    projects.unavailability.record_person_leave projects.unavailability.settle_leave`,
+    projects.unavailability.record_person_leave projects.unavailability.settle_leave
+    hr.sign_in.close_left`,
 };
 
 const names = (list: string) => list.split(/\s+/).filter((name) => name !== '');
