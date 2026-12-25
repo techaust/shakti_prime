@@ -434,6 +434,61 @@ Every finding answered by its own way of being found, and what is not built said
 3. **The two tests that are missing** (R1-4, R1-5): one each, small.
 4. **The join:** take `origin/join/two` (`d49054674` or later) in by one merge commit. I tried it: one test file and three documents clash. The retention's two migrations are there already; yours move behind its last, and every function they redefine is compared with the latest there (`app.on_staff()` never undone). Then a fresh database of your own slot (`fresh-db.sh`), the whole suites and the journeys of privacy, WhatsApp and the inbox. `report: fu-erase-assistants ready` starts seat 15's last look; I join it after.
 
+### 25-12-2026, seat 7: the join with `origin/join/two`, before its database (lane 1182)
+
+Cloud, slot 54331. Built up to `d9f8fd5a7`. **No suite on the database and no journey has run on the joined tree:** the slot's journal holds the migrations under their old numbers. The checks below need no database.
+
+**The two points of 17:46** (`b9443e8d4`). The register says why a copy holds no recording and no transcript (`own_words_undecided`) and why `idempotency_keys` holds words for a time (`short_lived_repeat`). R1-4 and R1-5 have a test each, both seen to fail without their mend. Naming a customer's chat on a shared number is with the owner: nothing was built.
+
+**Two merge commits, not one.** `7fb25033f` took `a680914ec`. While its checks ran, `join/two` took Calling, Converting, Messages and a lead's own page, the pages these journeys walk, so `c7bbea4b1` took `ccf86e5b8` before the empty database is spent. The retention's two copies fell away (byte for byte 0488 and 0489 there). This slice's two are now `0512` and `0513`, with later journal times; `db:generate` finds nothing.
+
+**What mine redefine, against the latest text in `join/two`:**
+
+| Last written there in | What | Carried over |
+|---|---|---|
+| 0504 | `app.privacy_export_records()` | one change, taken in: `withinSite` is empty for a check-in at a job with no site |
+| 0489 | `app.anonymise_stale_leads()` | nothing: the text mine was built on |
+| 0478 | `app.erase_privacy_subject()`, `app.privacy_erasure_items()` | nothing |
+| 0477 | the check `privacy_request_items_choice_check` | nothing |
+| 0432 | `app.drop_voice_note()` | nothing |
+| 0323 | `app.drop_anonymised_agent_traces()` | nothing |
+| 0321 | `app.agent_actions_append_only()` | nothing |
+| 0222 | `app.whatsapp_media_summary_guard()`, `app.whatsapp_expire_media()` | nothing |
+| 0188 | `app.whatsapp_messages_guard()`, `app.whatsapp_claim_send()` | nothing |
+| 0183 | `app.whatsapp_record_send()`, `app.whatsapp_record_status()` | nothing |
+| 0142 | `app.in_lead_anonymise_scope()` | nothing |
+
+Every other function of mine is new, and nobody else has one of its name. No policy is redefined. `app.on_staff()` is written by 0480 alone. `fix/fu-told-whatsapp`, `fix/fu-files-certain`, `fix/fu-lead-asker` and `fix/fu-stop-kept` are not in: the claim of `fu-told-whatsapp` is still to be compared when it comes.
+
+**What the areas brought that could hold a person's words.** Read as a diff: tables, notices, events, workers and commands; of the queries, the inbox's and the chats'. No new table. The new columns hold ids and days, the new events ids, times and ids of people, the new notices ids. `app.close_routed_work()` takes the lead before the item, as the erasure does. Nothing had to join the lists but the two points below.
+
+**The join found four things, mended:**
+1. `seen` is a new key of two kinds of suggestion (`crm.opportunity.assign`, `documents.request.create`). `ASSISTANT_WORDS` names it as a code: it holds an id and keys of papers.
+2. **A choice about a chat could stand for a message nobody had read** (`privacy.request.copy_chat.choose`). The choice was saved for the chat as it stood at the press, so a message that came after the page was opened, which may be another person's, went into the copy. The press now sends when the last message shown came, and is refused with "The last message" when another came since (`7aee33b00`). `privacy.request.item.choose` stays on the list of the safe ones, as `join/two` has it: the erasure itself is held to what its page showed.
+3. A chat open on somebody's screen reads itself again now. The earlier pages stayed, with their words, after an erasure; they go when the number does.
+4. The new list of chats said of an erased message that the customer sent a file. It says that the words were erased (`d9f8fd5a7`).
+
+The erased chat's sentences (words and files erased, no "stopped messages") were carried into the new chat screen, with their tests.
+
+| Check | On | Result |
+|---|---|---|
+| Typecheck, every workspace | `c7bbea4b1` | passed; web again on `d9f8fd5a7` |
+| Unit tests | `c7bbea4b1` | contracts 404, db 259, domain 4,911, ui 309 |
+| Unit tests, web | `d9f8fd5a7` | 5,436 passed, 1 skipped |
+| Copy lint, format | `c7bbea4b1` | clean |
+| Lint | `c7bbea4b1` | contracts, db and web clean; **domain has one error that is not this slice's**, below |
+| Build, page weights | `d9f8fd5a7` | passed; the case page 188.7 of 189, `/inbox` 193.0 of 193, `/messages` 189.6 of 195 |
+
+**Not this slice's, for the lead:**
+- `packages/domain/tests/commands/subsidy.test.ts:266` fails lint on `join/two` itself (`no-unsafe-return`; the file is the same there). Left as it is.
+- `/inbox` stands at its limit.
+- Other entries of the register still say `no_personal_value` though they hold names or words for a time: `webhook_inbox` (30 days), `package_label_sheet`, and the printed quote, proforma and challan. Only the two asked for were changed.
+- On a customer others share, a call, a note or a task that nobody can place is counted as left out and not named, as the chat is: the same question, with the owner.
+
+**Until `fix/fu-stop-kept`, a STOP goes with its number:** a number erased or cleaned that comes back in an import may be written to again.
+
+**Next, on an empty database:** the whole suite, first and alone (`pnpm exec turbo run test:security --concurrency=1 --continue=always`); then, on a seeded one, the journeys `privacy`, `messages`, the inbox and `customers`.
+
 ## Review
 
 ### Review 1, places and people (seat 7)
