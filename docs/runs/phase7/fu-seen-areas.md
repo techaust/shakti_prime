@@ -145,13 +145,13 @@ Every table counted and hashed after a refused press: thank you. 1 and 2 hold `m
 
 AGENTS §5, SECURITY and the design system say so in one clause each.
 
-**Where it stands.** All six are built, on 00795e74c. Checked so far, on that code or on the same code with test edits alone after it:
-- typecheck of the domain and of web: green (contracts and the rest passed in the whole run before the last test edits; the whole one has not run again);
-- `subsidy`, `discom-packs` and `project-handover` on a database of their own: 59 passed; the domain's `src/command`: 336 passed;
-- web, the folders of prices, projects, pipelines, catalogue and screens with `after-lost.test.tsx`: 375 cases, one of the new ones failed by its own mistake and is mended; the folder of prices passed again, 39;
-- 15 rules taken out one at a time: each fails a test.
+**Where it stands.** All six are built, on 00795e74c; the commits after it change this document alone. Checked on that code:
+- typecheck of the domain and of web, and lint of the folders of prices and projects: green;
+- `subsidy`, `discom-packs` and `project-handover` on a database of their own: 59 passed; the domain's `src/command`: 336 passed; web's folders of prices, projects, pipelines, catalogue, screens and `after-lost.test.tsx` passed; 15 rules taken out one at a time, and each fails a test;
+- the build passes; `js-budget` finds `/inbox` (193.1 of 193 kB) and `/targets` (189.6 of 189) over, the same figures `fix/fu-web-types` found on `join/two`, where it has since brought them down;
+- in the browser, on the production build: two Enters 0 to 600 ms apart and an Enter held for 3.5 s write nothing over a colleague's price, and one Enter later does; a lost press of Set a price on a draft, with a colleague and with nobody else, whether it had reached the server or not, and on a list in use with a colleague; a return and an approval of papers sent again. The look at 1280, 400 and 320 px, light and dark: sound, and axe finds nothing.
 
-Missing: the build with `js-budget` and the look in the browser (running), the journeys `price-master` and `subsidy` in three projects, the whole typecheck, lint, `format:check`, `copy-lint`, the unit tests, `db:docs`, and the whole `pnpm test:security`. **Next step:** those, in that order. The database `postgres` on 54331 is still empty: run the whole suite there before anything seeds it. `look1`, `mend1` and `trialtpl` beside it are this lane's and can go.
+Missing, and queued behind the other builder: the last three cases of a list in use in the browser (the script made two lists of one day, which is its own fault), the journeys `price-master` and `subsidy` in three projects, the whole `pnpm test:security` on `postgres` (still empty), and the whole typecheck, `format:check`, `copy-lint`, `db:docs`, lint and unit tests. **Next step:** those. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
 
 ## Review
 
