@@ -1993,6 +1993,7 @@ describe('a phone the office has asked to empty itself', () => {
         { ...body, userId: user.id },
         { ...body, emptied: { changes: -1, photos: 0 } },
         { ...body, emptied: { changes: 1 } },
+        { ...body, emptied: { changes: 1, photos: null } },
         { ...body, appVersion: 'x'.repeat(2000) },
       ]) {
         expect(
@@ -2054,6 +2055,23 @@ describe('a phone the office has asked to empty itself', () => {
       } finally {
         clock = start;
       }
+    });
+
+    it('records that a phone could not count what went, never as nothing', async () => {
+      const { user, phone, tokens } = await engineerOnPhone();
+      await order(user.id, phone.deviceId);
+      await ask(tokens.refreshToken, phone.deviceId);
+      const uncounted = { emptied: { changes: null, photos: null } };
+      expect(await answered(await ask(tokens.refreshToken, phone.deviceId, uncounted))).toEqual({
+        ended: true,
+        empty: false,
+      });
+      const kept = await orderRow(user.id, phone.deviceId);
+      expect(kept).toMatchObject({ changes: null, photos: null });
+      expect(kept.emptied_at).not.toBeNull();
+      expect(await emptiedRows(user.id)).toEqual([
+        { outcome: 'ok', input_json: { changesNotSent: null, photosNotSent: null } },
+      ]);
     });
 
     it('takes the token its last rotation replaced as the phone’s own, whose last answer was lost', async () => {

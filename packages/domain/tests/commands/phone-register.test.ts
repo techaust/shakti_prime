@@ -101,10 +101,11 @@ const record = (by: Principal, phoneId: string, entityId = 1) =>
   run<{ id: string }>(by, recordPrivacyIncident, entry(phoneId, entityId));
 
 /** The phone hears the order and says it is done, as the auth module writes it. */
-const emptied = (id: string) =>
+const emptied = (id: string, changes: number | null = 3, photos: number | null = 1) =>
   asMigrator(async (m) => {
     await m`update mobile_devices set empty_told_at = now() where id = ${id}`;
-    await m`update mobile_devices set emptied_at = now(), emptied_changes = 3, emptied_photos = 1
+    await m`update mobile_devices set emptied_at = now(), emptied_changes = ${changes},
+                                      emptied_photos = ${photos}
              where id = ${id}`;
   });
 
@@ -175,7 +176,7 @@ describe('privacy.incident.record for a lost phone', () => {
     await order(gm, id);
     await expect(record(gm, id)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(record(exec, newId())).rejects.toMatchObject({
-      details: { reason: 'phone_missing' },
+      details: { reason: 'field_phone_missing' },
     });
     await expect(record(execTwo, id, 2)).rejects.toMatchObject({
       details: { reason: 'device_outside_scope' },
@@ -289,7 +290,7 @@ describe('privacy.incident.record for a lost phone', () => {
     await order(gm, id);
     await expect(phoneFor(gm, id)).rejects.toMatchObject({ code: 'forbidden' });
     await expect(phoneFor(exec, newId())).rejects.toMatchObject({
-      details: { reason: 'phone_missing' },
+      details: { reason: 'field_phone_missing' },
     });
     // An Executive sees the phones of everyone, and no company of theirs to enter it in.
     expect((await phoneFor(execTwo, id)).companies).toEqual([]);
@@ -388,5 +389,13 @@ describe('the people whose phones a manager may sign out', () => {
     const [last] = await phones();
     expect(last?.empty?.emptied).toMatchObject({ changes: 3, photos: 1 });
     expect(last?.empty?.toldAt).not.toBeNull();
+    // Another phone could not count what went: that is not nothing.
+    const uncounted = await createTestMobileDevice(owner.id);
+    await order(gm, uncounted);
+    await emptied(uncounted, null, null);
+    expect((await phones()).find((phone) => phone.id === uncounted)?.empty?.emptied).toMatchObject({
+      changes: null,
+      photos: null,
+    });
   });
 });

@@ -520,10 +520,22 @@ describe('the order that empties a phone', () => {
     ).toBe('mobile_devices_emptied_check');
     expect(
       await asOwner(
+        (m) => m`update mobile_devices set emptied_at = now(), emptied_changes = 1
+                  where id = ${id} returning id`,
+      ),
+    ).toBe('mobile_devices_emptied_check');
+    expect(
+      await asOwner(
         (m) => m`update mobile_devices set emptied_at = now(), emptied_changes = -1,
                         emptied_photos = 0 where id = ${id} returning id`,
       ),
     ).toBe('mobile_devices_emptied_check');
+    // Neither, from a phone that could not count what went.
+    expect(
+      await asOwner(
+        (m) => m`update mobile_devices set emptied_at = now() where id = ${id} returning id`,
+      ),
+    ).toBe(1);
   });
 });
 

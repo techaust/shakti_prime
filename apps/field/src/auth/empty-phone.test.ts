@@ -35,7 +35,7 @@ import {
 import { memoryDatabase, memoryStoreInside } from '../test/memory-database';
 import { createUploader } from '../uploads/uploader';
 import type { Api } from './api';
-import { phoneStores } from './empty-phone';
+import { phoneStores, type Unsent } from './empty-phone';
 import { createSession } from './session';
 import { signedOutWork } from './signed-out-work';
 import { createTokenStore } from './token-store';
@@ -85,9 +85,9 @@ function office({ ended = true, ordered = true } = {}) {
     ordered,
     signal: true,
     asked: [] as { from: string; phone: string }[],
-    emptied: [] as { from: string; phone: string; changes: number; photos: number }[],
+    emptied: [] as ({ from: string; phone: string } & Unsent)[],
   };
-  const check = (from: string, phone: string, emptied?: { changes: number; photos: number }) => {
+  const check = (from: string, phone: string, emptied?: Unsent) => {
     if (!row.signal) return no('offline');
     if (emptied !== undefined) {
       row.emptied.push({ from, phone, ...emptied });
@@ -193,6 +193,25 @@ describe('a phone the office ordered emptied', () => {
     });
     await session.checkWithOffice();
     expect(row.emptied).toMatchObject([{ changes: 4, photos: 2 }]);
+  });
+
+  it('never says that nothing went when what is unsent cannot be counted', async () => {
+    const { row, api } = office();
+    const { database, session } = await fullPhone(api);
+    const count = jest
+      .spyOn(database.adapter, 'count')
+      .mockRejectedValueOnce(new Error('database disk image is malformed'));
+    stuckFiles.add(`${PHOTOS}/site.jpg`);
+    expect(await session.checkWithOffice()).toEqual({ kind: 'offline' });
+    count.mockRestore();
+    // Nor after the app was closed halfway: what is left by then is not what there was.
+    const next = run(api, database);
+    await next.session.start();
+    expect(next.session.getState()).toEqual({ status: 'signedOut', notice: 'signIn.emptying' });
+    stuckFiles.clear();
+    expect(await next.look()).toEqual({ kind: 'done' });
+    expect(await leftOn(database)).toEqual([]);
+    expect(row.emptied).toMatchObject([{ changes: null, photos: null }]);
   });
 
   it('hears it signed out as well, long after the office answered the sign-out', async () => {
@@ -585,6 +604,43 @@ describe('a sign-in on a phone to be emptied', () => {
   });
 });
 
+describe('a phone lost again before the office heard that it is empty', () => {
+  it('says so of the second time too, however late the first answer comes', async () => {
+    const { row, api, check } = office();
+    const { database, session } = await fullPhone(api);
+    const late = held();
+    const saidFirst = held();
+    api.check.mockImplementation(async (from: string, phone: string, emptied?: Unsent) => {
+      const answer = await check(from, phone, emptied);
+      if (emptied !== undefined && row.emptied.length === 1) {
+        saidFirst.go();
+        await late.until;
+      }
+      return answer;
+    });
+    const asking = session.checkWithOffice();
+    await saidFirst.until;
+    api.signIn.mockImplementation(() => ok(tokenPair(5)));
+    expect(await session.signIn(EMAIL, PHRASE)).toEqual({ ok: true });
+    const second = values.get('shakti.device_id');
+    // Lost once more, and refused as it signs in.
+    values.delete('shakti.refresh_token');
+    api.signIn.mockImplementationOnce(() => no('phone_to_empty'));
+    values.set(
+      'shakti.owed_sign_out',
+      JSON.stringify({ refreshToken: tokenPair(5).refreshToken, until: 1, told: true }),
+    );
+    expect(await session.signIn(EMAIL, PHRASE)).toEqual({ ok: true });
+    late.go();
+    await asking;
+    expect(await session.checkWithOffice()).toEqual({ kind: 'done' });
+    expect(row.emptied.map(({ phone }) => phone).at(-1)).toBe(second);
+    expect(row.emptied).toHaveLength(2);
+    expect(await database.get(SYNC_TABLES.outbox).query().fetchCount()).toBe(0);
+    expect(marker()).toBeNull();
+  });
+});
+
 describe('work under way as the phone empties itself', () => {
   const PHOTO = {
     purpose: 'qc_photo',
@@ -629,7 +685,7 @@ describe('work under way as the phone empties itself', () => {
       expect(row.emptied).toHaveLength(1);
     };
     files.set(PHOTO.uri, { size: PHOTO.size, sha256: PHOTO.sha256 });
-    return { jobs, database, session, engine, change, projectId, stepId, empty };
+    return { row, jobs, database, session, engine, change, projectId, stepId, empty };
   }
   const nothing = async (database: Database) => {
     await new Promise((resolve) => setTimeout(resolve, 20));
@@ -665,6 +721,35 @@ describe('work under way as the phone empties itself', () => {
     ).rejects.toThrow(StoreEmptiedError);
     changeDraft(engine, { kind: 'step', projectId }, () => ({ note: 'And a third' }));
     expect(await engine.syncOnce()).toEqual({ kind: 'refused', reason: 'sign_in_gone' });
+    await nothing(database);
+  });
+
+  it('counts every change it took: one saved as they are counted is refused, not lost unsaid', async () => {
+    const { row, database, engine, change, empty } = await working();
+    await engine.enqueue(change);
+    const { until, go } = held();
+    const counting = held();
+    const count = database.adapter.count.bind(database.adapter);
+    const slow = jest.spyOn(database.adapter, 'count').mockImplementation(async (query) => {
+      const rows = await count(query);
+      counting.go();
+      await until;
+      return rows;
+    });
+    const emptying = empty();
+    await counting.until;
+    const saved = engine.enqueue(change).then(
+      () => 1,
+      (error: unknown) => {
+        expect(error).toBeInstanceOf(StoreEmptiedError);
+        return 0;
+      },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    go();
+    await emptying;
+    slow.mockRestore();
+    expect(row.emptied).toMatchObject([{ changes: 1 + (await saved), photos: 0 }]);
     await nothing(database);
   });
 

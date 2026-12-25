@@ -109,7 +109,7 @@ describe('field.device.empty', () => {
   it('cannot reach the phone of a person who works only in another company', async () => {
     const elsewhere = await createTestUser([{ entityId: 2, roleKey: 'field_engineer' }]);
     const id = await createTestMobileDevice(elsewhere.id);
-    const missing = { code: 'not_found', details: { reason: 'phone_missing' } };
+    const missing = { code: 'not_found', details: { reason: 'field_phone_missing' } };
     await expect(empty(gm, id)).rejects.toMatchObject(missing);
     await expect(empty(gm, newId())).rejects.toMatchObject(missing);
     // An Executive sees it from any company, so the answer says where to go for it.
