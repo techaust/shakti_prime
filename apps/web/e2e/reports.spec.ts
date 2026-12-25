@@ -295,6 +295,8 @@ test.describe('as the Executive, the reports', () => {
     await opened(page);
     const row = await choices(page);
     const lines = await hydrated(row.getByRole('combobox', { name: 'Business line' }));
+    // The kit fetches what shows a toast once the page is idle; with no signal it could not come.
+    await expect(page.locator('section[aria-label^="Notifications"]')).toBeAttached();
     await context.setOffline(true);
     await lines.selectOption('farmer_pumps');
     await expect(
@@ -390,6 +392,12 @@ test.describe('as a Sales Team Lead, where leads and orders come from', () => {
     const people = callers.map((name) => name.trim()).filter((name) => name !== 'All');
     expect(people.length).toBeGreaterThan(0);
     for (const caller of people) expect(caller).toMatch(TEAM);
+    // Home shows a team lead no count of the orders confirmed, so neither does the page.
+    await expect(
+      page.getByText(/^These are the orders of the leads that came in during these days/),
+    ).toBeVisible();
+    await expect(page.getByText(/as Home counts them/)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /^See the orders confirmed/ })).toHaveCount(0);
     // Callers have no orders of their own, so there is no column of their value.
     await expect(table.getByText('Value of orders')).toHaveCount(0);
     // A team lead reads no project steps, so the library does not list them.

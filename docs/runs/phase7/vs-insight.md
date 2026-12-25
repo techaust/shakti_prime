@@ -498,7 +498,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | Whole typecheck | `dd15d0152`; after it the workspaces that changed, each whole | pass |
 | Whole lint, `format:check`, `copy-lint` | `0a323763a` | pass |
 | Unit tests | `0a323763a` | web 3,732 passed, 1 skipped; domain 4,571, ui 275, contracts 392, db 249, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20 passed |
-| `pnpm build`, `js-budget` | `0a323763a` | BUILD |
+| `pnpm build`, `js-budget` | `0a323763a` | pass; 139 pages within their limits |
 | `check-doc-links.py` | the last commit | `bad 1`, `main`'s run file of fu-label-files |
 | `pnpm test:security`, whole, on a new empty database | `08bcd0fa8` | db 122 files, 3,970 passed; web 85 files, 1,118 passed, 3 skipped; domain 217 files, 3,723 passed, **6 failed** (below) |
 | The domain suite whole again, on another new empty database | `0a323763a` | DOMAIN |
@@ -506,6 +506,8 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | Journeys on the production build, new database, the three projects, pictures not compared: `reports`, `targets`, `margins`, `inventory-home`, `job-costs`, `phase6-reports`, `help`, `teams`, `team-lead-across`, `shell`, `deferred-menus` | `2d60bfce4` | light 150 passed, 3 failed, 1 on its second try; dark 149 passed, 2 failed; phone 151 passed, 2 failed (below) |
 | `inventory-home` after the mends, the three projects | `1d318c769` | passed |
 | `targets` after the mends, the three projects | `1d318c769` | 37 passed each |
+| `reports` after F3's count was read apart, the three projects, a used database | the build of `0a323763a` | light 42 passed; dark 40 passed and **1 on its second try** (below), 1 skipped; phone 41 passed, 1 skipped |
+| `reports` with its journey mended, no second try allowed | the same build | 84 passed, 2 skipped; "with no signal" and the team lead's case five times more in each project: all passed |
 
 **The failures of the journeys** were all in `inventory-home` and `targets`; "keep their figures with no signal" passes in the three projects.
 - `inventory-home` waited for "Nothing matches these filters.", which this round took away where no filter is set. It names each list's own sentence now, and showed that two of those were untrue (above).
@@ -513,7 +515,9 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - `targets`, on the phone: `main`'s rows put the new target before what it replaced. The journey looks for the same words in any order.
 - "Copies the targets that stood before" then failed once in each project, on what the runs before it had left: a target of 900 for the next month. Those were taken away through the screen and the unchanged case passed.
 - **Skipped:** cases for the other size of screen, for one theme or for another project's role. The cases behind a failed step of `targets` have run since.
-- **Not run again after `0a323763a`:** the journeys. That change moves F3's count into a reading of its own; the page's component tests and the suites hold it, and no browser has shown it.
+- "Keep their figures with no signal" needed a second try once, in dark: no toast came. The kit fetches what shows a toast up to 1.5 seconds after the page works, and the journey took the signal away before that. It waits for the toast region now. **The gap behind it is real, and the kit's** (below).
+- The team lead's journey now also asserts that the page tells no count of orders confirmed, and offers no link to them.
+- **Not run again after `0a323763a`:** the other ten files.
 
 **The six failures were this round's own,** in `report-pages.test.ts` (4), `reports.test.ts` and `reports-export.test.ts`, all on the project steps. Since F4 a step where anybody waits now is a row whichever days are chosen, and the files run before these leave 12 active projects at another step of the same company. The tests expected the steps of their own projects and no other row, which holds only while nobody else waits. The code does what F4 asks, so the tests were wrong and are mended: they compare the steps of their own days, and each further row must have somebody waiting and time nothing (`stepsOfTheDays()` in `tests/fixtures/report-data.ts`). On the same database the six fail as they were and pass as they are, and F4's test still fails on the code before F4.
 
@@ -550,6 +554,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - In the stock reports on a phone, "Free", "Days since" and "Quantity" are the figures at the right.
 
 **For the lead**
+- **A signal lost in the first 1.5 seconds of a page is not told,** on any page: `toast()` (`packages/ui/src/toast.tsx`) then has nothing to show it with, and the failed fetch is not tried again. Shown here three times out of three with that fetch held back: the figures stay and no sentence comes. The file is the kit's, so it is not mended here; it would have to try again and keep the sentence, or fetch the region sooner.
 - At 820 px with text at twice its size the page still scrolls sideways: it is the shell's top bar, `vs-shell`'s. No part of the reports or of Targets runs past the page.
 
 ## Review
