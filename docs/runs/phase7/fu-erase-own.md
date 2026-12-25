@@ -587,4 +587,66 @@ What only a browser shows: focus, layout, the page read again after a refusal, t
 
 ### The last look at N1, N2 and N4 (25-12-2026, seat 20, lane 1055, Opus 5.6 at high)
 
-**Under way.** N1: seen on two connections in both orders, at both looks, with a dispatch, a proforma and a first payment: name and GSTIN stay and are told. N2: no word of an erased note left; two small over-removals, both Low. N4 and the tests seen to fail: still running.
+**May it merge: yes.** N1 and N4 are mended. N2 is mended as far as the erased note goes: no word of one is left. Its other half does not hold in two narrow cases: the trail row of a note that was **kept** loses its words when the note was written in the same transaction as an erased one, which no command does, or has exactly the same words. Low, below, with a fix of three lines that I ran. No open High or Medium in what I looked at.
+
+Looked at: `327f5eba4`, on the new database of 54331. `00c3ae4ce` (blank pictures) came in meanwhile and touches none of it.
+
+#### N1: mended
+
+Two connections, the second begun 0.4 to 0.5 s after the first, which held its transaction open for 1.2 s. The dispatch and the proforma are the one statement each writes. The payment is `app.recon_link()`'s locks in its order, typed by hand. The cancelling is the command itself.
+
+| | It first, the erasure waits | The erasure first, it waits |
+|---|---|---|
+| Dispatch | name and GSTIN stay, `customer: tax_records` told | they stay and wait for the order; the next look keeps and tells them |
+| Proforma | the same | the same |
+| First payment | second look: the same. First look: refused with `privacy_erasure_changed`, nothing written; asked again, they stay and are told | the same |
+| `sales.order.cancel` | the name goes, as it should | it waits; goes at the next look |
+
+Dispatch, proforma and payment: at the first look and at the second, of two orders with one closed before. After a proforma or a payment, cancelling the order changes nothing: the name stays.
+
+**The order of the locks** in `app.erase_privacy_subject` (`0478_fu_erase_own_rls.sql`): the case, customers (1335), enquiries (1345), people (1346), the shared customers' enquiries (1416), **open orders (1434, the new one)**, chats (1461), all their orders (1487). Several rows of a kind go by id.
+
+- **Dispatch** takes the order, then the dispatch. **Cancelling** takes the order, then its holds, then the quote, which the erasure touches only after the order. No deadlock: 16 pairs begun within 42 ms of each other all ended well.
+- **A second erasure, a join, an undoing** take the case or the customers first, as this one does, so they wait there. The 14 pairs of the first review ran again, with two people of one customer that has an open order, and a join beside an erasure with one, in both orders: no deadlock.
+- **One deadlock, Low, not from the new lock.** Matching a payment holds the order, then needs the customer for its foreign key; the erasure holds the customer and wants the order. Run, with the payment held up between its two steps: Postgres ends one of them, the erasure (`concurrent_change`) or the payment. Nothing is half done, and the erasure asked again kept and told the name. The lock at 1487 crossed it already, and a join crosses it on `main` (read). Opening a project from an order takes the same two in the same order (read). In life the window is one short function. Whether the matching tries again by itself I did not check.
+
+#### N2: mended for the erased note
+
+Ten notes at each look: the asker's number with and without the country code, somebody else's, two numbers in one, the other person's number, an e-mail address, the name, name and number, and one with none. All erased: **no word of any in the audit trail**. The rows of four notes kept on that customer, two of them with a number, and of one on another customer were compared whole: 5 of 5 unchanged, at both looks.
+
+**Low, this slice's: the row of a kept note loses its words** (lines 1686 to 1688). The note itself stays; its audit row then says "removed" for the words and the company, for good.
+- *Written in the same instant* on the same customer (five notes added in one transaction): the rows of both kept notes there were changed, at both looks; the one on another customer was not. Each command has a transaction of its own and only `crm.note.add` writes notes, so today it takes two people in the same microsecond.
+- *The same words* ("No answer" twice, one erased, one kept): both rows changed. This can happen in ordinary use. It comes from the match by words, which stood before this round; I had not seen it.
+- *The smallest fix, run at both looks:* the row must be the note's own in moment **and** words, with what the trail hides standing for anything. All ten notes still left nothing, and every kept row stayed whole in both cases. In place of 1687 and 1688, followed by three closing brackets and the semicolon:
+
+```sql
+and x.command = 'crm.note.add' and x.created_at = n.created_at
+and n.body like pg_catalog.regexp_replace(pg_catalog.regexp_replace(
+      x.input_json ->> 'body', '([\\%_])', '\\\1', 'g'), '[*]+', '%', 'g')
+```
+
+#### N4: mended
+
+- The bad digest of the check goes through the masker whole with the command's own list, and is altered without it. An Aadhaar-shaped number typed in four other places of the same input is masked in each. The schema refuses anything but a digest or nothing as the version.
+- End to end: I looked for real cases whose version holds such a number, and found two. Each was refused with `privacy_erasure_changed` by the command without the line, and erased by the command as it stands.
+- `unmasked-fields.test.ts` knows the field, by name and by its walk over every command.
+
+#### The function after the renumbering
+
+- Against my last text, `app.erase_privacy_subject` differs in six places: the lock (N1), the moment (N2), `ready_at` emptied (N3), `reach` with `request` and `left` (the Low on what is written over), and two comments. Nothing else.
+- Against `main` (none of its commits is missing here): its last text of the function is still 0451, −87 and +498, the counts the builder gives. The eight functions this slice redefines start from `main`'s latest, and `privacy_export_records` keeps the lines on leave taken back (0467).
+
+#### Each mend taken out
+
+`shared-erasure.test.ts` passes whole (106), `unmasked-fields.test.ts` too (101).
+
+| Taken out | Seen to fail |
+|---|---|
+| The lock at 1433 and 1434 | 2: both of "an order dispatched at the same moment" |
+| The match by moment | 1: "leaves no word of it in the audit trail, before an order closes or after" |
+| `unmaskedFields` | 3 of `unmasked-fields.test.ts`: the examples, the walk, and the field left whole |
+
+The first two in this database only, the third in memory as the file was loaded, so no code changed. Put back: all 745 functions are as they were before.
+
+#### Not checked
+A dispatch by its own commands, with stock (its locks were read); the matching of a Tally receipt by its own command; anything in a browser; the whole suites. N3, the Lows, the certificate form and the page weights were not this look's.
