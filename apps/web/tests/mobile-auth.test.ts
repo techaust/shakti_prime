@@ -5,6 +5,7 @@ import {
   MobileRevokeResponse,
   MobileTokenResponse,
   newId,
+  type MobileCheckRequest,
   type Principal,
 } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
@@ -1844,7 +1845,7 @@ describe('a phone the office has asked to empty itself', () => {
   const ask = (
     refreshToken: string,
     deviceId: string,
-    more: { emptied?: { changes: number; photos: number }; appVersion?: string } = {},
+    more: Partial<Pick<MobileCheckRequest, 'emptied' | 'appVersion'>> = {},
     headers: Record<string, string> = {},
     at: Partial<MobileRouteDeps> = {},
   ) =>
