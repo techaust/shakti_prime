@@ -15,7 +15,7 @@ const given = (words: string) => {
 /** What the page's own work queued behind the change finds. */
 const next = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-beforeEach(async () => {
+beforeEach(() => {
   document.head.replaceChildren();
   window.history.replaceState(null, '', '/hr/incentives');
 });

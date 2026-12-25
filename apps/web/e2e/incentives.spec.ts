@@ -85,7 +85,7 @@ test.describe('as HR, the name of the page in the tab', () => {
     );
     await page.evaluate(() => {
       // Each line of a page's answer by itself, as a slow line brings it.
-      const { fetch } = window;
+      const fetch = window.fetch.bind(window);
       window.fetch = async (...asked) => {
         const answer = await fetch(...asked);
         const kind = answer.headers.get('content-type') ?? '';
