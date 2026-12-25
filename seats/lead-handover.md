@@ -315,3 +315,10 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
   - `fu-one-name` last of all: the table of two names, W11, W12 (asked), W16, W23, W25, W26, W27 (asked), W31, W42, W52, W53, W54, W4.
 - **To the owner with the next report:** a dealer inside the limit pays by their days (W28); a returned and credited piece ends that line (W29); the seller sees the project's progress (W12) and may raise a warranty claim (W27); who decides leave when the manager may not (W38).
 
+
+### 25-12-2026, 15:40
+- `main` holds #496 (and #495). `join/two` is at `403475ef1`: purchasing, settings with People, visits, HR people, assistants, the field server, as-read b. Round 51766556416 runs on `ca380416e`. The journeys of `1c9389a03` failed only on `design.spec.ts` (the number box, comes with vs-stock) and pictures (25 changed, 12 missing): draw them once stock is in.
+- The owner answered the nine questions ("All as advised"): rows in DECISIONS on `docs/status-23-12`, with the letter `pentest-enquiry.md`.
+- Next joins: leads (seat 8), stock then returns (19), sales (18), customers (13), phone-empty (14), files-certain after its two reviews (1, 5), erase-assistants (7).
+- `fu-hold-stops`: list approved, build waits for files-certain, erase-assistants and phone-empty in `join/two`; put the lane back to seat 7 then. `fu-goods-and-money`: building waits for stock, returns and sales.
+- Tell the owner in the next report: under a legal hold, unmasked papers and raw import files still go at their time, because Aadhaar numbers are never kept.
