@@ -394,6 +394,73 @@ Of the walk: `fix/fu-next-person` adds lines to these homes later (its cut 2); l
 
 Then **take in `origin/join/two`** by one merge commit (this slice's migrations behind its last one; purchasing's, the settings' and People's new addresses are there, and `fix/fu-first-morning` writes on the Executive's Home beside you: the six work homes are yours alone), the whole checks, and `report: vs-home-work ready` with the six scored again. The lead reads the difference; no further review.
 
+### 25-12-2026, seat 20 (lane 1151): the review's mends, and the join taken in
+
+Opus 5.6 at high. H1, M1 to M4 and L1 to L9 are mended, each with its case. `origin/join/two` is in twice, on the lead's word: at `403475ef1` with Visits, Projects, Prices, Buying, the settings and People, and at `6333f82e7` with Stock in its final form. Of the areas only Sales is missing.
+
+**The mends.** Paths are under `apps/web/src` unless they say otherwise. *parts* is `components/home/work-parts.test.tsx`, *day* `components/home/day.test.tsx`, *screens* `screens/home-work.test.ts`, *reads* `packages/domain/tests/queries/home-work.test.ts`, *page* `apps/web/tests/home-work.test.ts`, *journey* `apps/web/e2e/home-work.spec.ts`.
+
+| # | The mend | Where | The case that fails without it |
+|---|---|---|---|
+| H1 | The read answers a payment or a loan the store may not know as `accounts_to_clear` (Stock's own read, `app.dispatch_waits_on_accounts()`), and Home says it in Stock's own words, *Cannot leave yet. Accounts sees to it.*: in *Goods going out*, and beside the goods a customer comes to collect, which had no hold at all. `homeDispatchesToCollect()` answers the first thing that holds each and how many are held | `components/home/store-manager.tsx`, `waiting.tsx`; `packages/domain/src/queries/home/goods.ts` | *parts* "never says that goods may leave which Accounts holds"; *reads* "are never told as free: whom to ask, and not what it is"; *journey* the store manager |
+| M1 | Dealers by how far they are over, and what runs low by the order of Stock's list (`byNeed()`), over every company before the cut | `accounts.tsx`, `store-manager.tsx`, `screens/home-work.ts` | *parts* "has the dealers furthest over their limit first", "has the most pressing of every company first"; *screens* "puts what runs low in the order of Stock's own list" |
+| M2 | One part, `Rest`, stands where a list is cut: the way to all of it with their number, or "and 7 more" in words where no page holds just these. *Needs you* names three clashes and says how many more there are | `components/home/rest.tsx` and the parts that use it, below | *parts* "names three clashes and says how many more", "says how many of tomorrow's visits it leaves out", "says how many more of two companies there are", "says how many visits come after those it names" |
+| M3 | `currentVisit()` keeps the last visit that began, while nobody marked it done, until another begins or the day ends; the title and a line say *not marked done yet*, and *Open this job* stays. **The test that held the old way changed:** "is never one that is done or whose hours have passed" is now "is never one that is done, nor one before another that has begun" | `screens/home-work.ts`, `components/home/field-engineer.tsx`, `actions/home-work.ts` | *screens* "stays the one that runs over"; *parts* "keeps a job that runs over"; *page* "the engineer whose job runs over keeps it" |
+| M4 | *Subsidy steps not started* is the first bar, with the projects' own words and address, and in the sentence's count | `screens/home-work.ts` (`addLanes`), `project-manager.tsx` | *parts* "has the projects whose steps nobody has started first"; *screens* "adds stages of the same key" |
+| L1 | A line for each run of visits that touch: the read says which visits each clashes with, for that very person, so of a crew only who cannot go has the clash | `packages/domain/src/queries/home/project-manager.ts`, `screens/home-work.ts` (`clashesOf`) | *screens* "has a line for each run of visits that touch"; *reads* "has the visits and the clashes of the schedule" |
+| L2 | A visit past its hour is *Not marked done yet*, and not red, to its engineer, the General Manager and the Executive as to the Project Manager | `components/home/day.tsx` | *day* "says of a visit past its hour what the schedule says" |
+| L3 | "2 days over what they have." | `components/home/hr.tsx` | *parts* "has each leave with its days" |
+| L4 | A role's heading goes with its parts when they have nothing to say; "No visit of yours is left today"; *Month end* names its company where others are viewed too | `app/(bos)/home/page.tsx`, `month-end.tsx`, `en.json` | `app/(bos)/home/links.test.ts` "has no heading over a role whose part has nothing to say"; *parts* "names its company in the title", "says when the next visit is" |
+| L5 | *No one is on the staff list yet*; no incentives, sheet or month-end stock of a month before the company's first person or first stock (`homeHadStock()`) | `hr.tsx`, `month-end.tsx`, `actions/home-work.ts`, `packages/domain/src/queries/home/accounts.ts` | *parts* "says on a company's first day that nobody is on the staff"; *reads* "has a month-end stock to ask for once the company had stock" |
+| L6 | *Not expected now*: who went home, starts later or has no shift, so the lines add up | `project-manager.tsx` | *parts* "says of everybody where they are" |
+| L7 | HR's title counts only where both reads answered, else a plain *Today*; a day line without a lane whose read failed says that it could not be loaded | `waits.tsx`, `work-lanes.tsx`, `day.tsx` | *day* "counts what HR answers only where all of it was read", "never calls a day empty whose people could not be read" |
+| L8 | The day line's *and n more* is underlined | `link.ts`, `day.tsx`, `work-lanes.tsx` | *day* "underlines the way to the rest" |
+| L9 | The two sentences | `docs/03-roadmap-appendix/phase3.md`, `phase7.md` | |
+
+**The same silence in the other reads.** Each read of the six homes was looked at with one question: what does it leave out for this person, and does the page take that for "none"?
+
+| Read | What it leaves out | Answer |
+|---|---|---|
+| `homeDispatches` (the day) | nothing the store may not read; whether an e-way bill is needed is answered to every reader of the stock | says *Packed*, never that goods may leave: right |
+| `homeDispatchesToSend` | nothing: only for who sends goods, who is told every hold | right |
+| `homeDispatchesToCollect`, `listDispatchWork` | the payment and the loan | **H1, mended** |
+| `listRunningLow` | the hubs a count hides from who counts | **the same fault, mended:** Home was silent, and with nothing else low the part was gone. It names the hub in Stock's words |
+| `readInventoryHome` (not moving) | the shelves a count hides | **mended:** says so, as the overview does. Today no Inventory Manager is blind to a count |
+| `listCountWork` | how far a count is, for who may not know | **mended:** *It is being counted.*, where it said *Not started yet* |
+| `homeGoodsIn` | rates only, and says none | right |
+| `homeJob` | everything, for an engineer who is not among the project's people or may not read its goods | **the same fault, mended:** Home said "No goods have left the store" and "This step has no checklist", or could not load the part at all. It says that these do not show for them and to ask the Project Manager; a visit of such a project has no link that answers "not found" |
+| `homeOwnVisits` | visits beyond ten | **mended:** counted (`moreNext`) |
+| `homeSchedule` | another company's visit, by whose time somebody is busy | **mended:** "away or busy then"; and a person who left or cannot sign in is said so (the schedule's new clashes) |
+| `homeVisitsToBook`, `homeChecksToSign`, `homeApprovalsToSend`, `homePapersToFile` | what is not the reader's to do | the lines say "for you" or are left out; none says that there is nothing: right |
+| `readProjectBoard` | projects whose steps have not begun | **M4, mended** |
+| `homePurchaseOrdersToApprove` | why an approver cannot approve | **mended:** a draft that lacks its rates or whose supplier is archived said "An Executive or the Inventory Manager approves" to the Inventory Manager; each says its own reason |
+| `homePurchaseOrdersLate`, `homeCountsToCheck`, `homeClaimsAtSupplier`, `homeCallbacks`, `homeQuotesToday` | nothing, or refused whole | right |
+| `homeTallyUnmatched`, `homeMoneyWork` | the amount of a sale, a credit note and a purchase | the sum says "2 receipts of": right |
+| `homeTallyHeld`, `homeClaimsToCheck`, `homeClaimsToPay`, `homeWhoToAsk`, `homePastDue`, `homeDealersOverLimit` | nothing for Accounts | right |
+| `readTallyLastRead` | a company never read | says nothing of it, on purpose: right |
+| `readTallyWorkCounts`, `listSalarySheets` | a step that is not theirs | the step is left out, not said to be done: right |
+| `listIncentiveMonths` | the months, for who may not read them | **mended:** "is not worked out yet" was said for "not yours" too; the step is left out |
+| `homeLeaveAsked`, `homeAttendanceToDecide` | the kind of a leave and its note, a correction's reason | never said, nor that there is none: right |
+| `homePeople` | nothing for HR; the counts add up to all | L6 for the Project Manager |
+| `homeRolesOf` | a role held in another company alone | **mended:** *No role in this company*, where it said *Does not sign in* |
+| `readMyAttendanceMonth`, `getMyExpenses` | the person's own, or refused whole | the part is left out: right |
+| All, where no company answers | everything | **mended:** the title "No visits today" and "No visit is left today" were said of a schedule nobody read |
+
+**Where Home cuts a list,** and what it says now: *Goods going out*, *Goods coming in*, *Running low*, *Stock count*, *To pick*, *Tomorrow* and the clashes with their number, by link or in words; *Next visits* in words, since no page holds a person's visits; HR's leaves by the leave page, and by Home's own list where that page does not open; Converting's next steps in words where its page does not open; who has some records, on a line of the team lead's and the General Manager's, "and 2 more people". *Who to ask first*, *Dealers*, *Not in yet*, *Late projects* and the callers said it already. **Two that still stop, both of the areas:** the schedule's queue lists a hundred at most, so Home's own list of projects without a visit ends there over several companies; and what runs low is counted to a hundred (*100 or more run low*). On the Executive's own parts I found no list that is cut in silence.
+
+**What the joins settled**
+- *The areas* stand as `join/two` has them: Visits, Projects, Prices, Buying, the settings, People, the assistants, the field, and Stock with its counts, movements and stock health.
+- *Migrations:* every placeholder of this branch is gone, the areas' and Stock's. **This branch adds nothing to the schema: no table, column, index, function or policy.** `git diff --stat origin/join/two...HEAD -- packages/db` names two files of the tests, `home-work-fixture.ts` and its line in `testing/index.ts`; `pnpm db:generate` finds nothing.
+- *Home's page* keeps who left (`LeavingPart`), under what waits, for HR and the Executive.
+- *The addresses* of a month's incentives, of what does not move (Stock, *All items*) and of a day of attendance are the areas' new ones; `links.test.ts` walks every one for the eleven roles, alone and in all 110 pairs.
+- `en.json` was put together key by key: beyond `home.*` it is `join/two`'s own, and no key stands twice in one object.
+- `inventory-home.spec.ts` and `targets.spec.ts` read the figures and the dealers where they are now, since the Inventory Manager's and Accounts' Home are days of their own.
+- *Beyond the review,* found with Visits and Buying in: a visit whose person left or cannot sign in, and an order that lacks its rates (above).
+
+**Held against the areas' lists once more** (*reads*): *Not in yet*, on leave, days off, due later and without a shift are now figure for figure what Attendance counts of the day (`readAttendanceDayCounts()`), and *At work* with who went home is its in, late and waiting together. Of the three questions of the last report the second and third stand so: both pages count a waiting check-in as there and somebody gone home as having come; Home tells the latter apart. The first stays: Home judges a night shift by the day it began until it ends, the page each day by itself.
+
+<!--REST-->
+
 ## Review
 
 ### 25-12-2026, seat 2 (lane 953)
