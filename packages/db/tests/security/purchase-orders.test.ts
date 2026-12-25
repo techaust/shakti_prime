@@ -411,6 +411,26 @@ describe('the receipt and reorder definers', () => {
     }
   });
 
+  it('draft a reorder in the pack its quantity was worked out in, whatever the catalogue says by then', async () => {
+    const drafted = newId();
+    const line = { item_id: ids.item, qty: '3', purchase_unit: 'nos', unit_factor: '100' };
+    const workers = principalFor('system:workers', [1], { id: drafter.id });
+    await withRequestContext(workers, {}, ({ tx }) =>
+      tx.execute(sql`select app.reorder_draft_po(1::smallint, ${drafted}::uuid, ${`T${tag}/PO/R`},
+        ${ids.vendor}::uuid, ${ids.hub}::uuid, ${JSON.stringify([line])}::jsonb)`),
+    );
+    const lines = await asMigrator(
+      (m) => m`select qty::text, purchase_unit, unit_factor::text from po_lines
+                where po_id = ${drafted}`,
+    );
+    // The catalogue has it by the metre.
+    expect(lines).toEqual([{ qty: '3.000', purchase_unit: 'nos', unit_factor: '100.000' }]);
+    await asMigrator(async (m) => {
+      await m`delete from po_lines where po_id = ${drafted}`;
+      await m`delete from purchase_orders where id = ${drafted}`;
+    });
+  });
+
   it('keep the rates of a draft its writer may not read, and answer nothing of them', async () => {
     const writes = (id: string, grants: Principal['permissions'], entities = [1]) =>
       principalFor('inventory_manager', entities, { id, permissions: grants });

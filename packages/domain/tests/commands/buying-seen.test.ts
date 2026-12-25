@@ -18,6 +18,7 @@ import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
+import { updateItem } from '../../src/commands/catalogue/items';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
@@ -854,6 +855,60 @@ describe('the pack an item is bought in', () => {
       });
       expect(JSON.stringify(row)).not.toMatch(/900/);
     });
+  });
+
+  it('an order and a change of the pack at once: the order is what its page said, whoever is first', async () => {
+    const executive = await createTestPrincipal('executive');
+    const vendorId = await vendor('at once');
+    const itemId = newId();
+    const item = { sku: `SEEN-${tag}-${next()}`, name: `Seen wire at once ${tag}` };
+    await asMigrator(
+      (m) => m`insert into items (id, sku, name, category, hsn, unit, is_active) values
+        (${itemId}, ${item.sku}, ${item.name}, 'cable', '8544', 'metre', true)`,
+    );
+    const inPacks = (unit: 'set' | 'nos', holds: string) => ({
+      ...item,
+      itemId,
+      category: 'cable',
+      hsn: '8544',
+      unit: 'metre',
+      specs: {},
+      purchaseUnit: unit,
+      purchaseUnitFactor: holds,
+    });
+    const order = (unit: string, factor: string) => ({
+      entityId: 1,
+      vendorId,
+      deliverToWarehouseId: f.hub,
+      lines: [{ itemId, qty: '10', rate: '100' }],
+      seen: { packs: [{ itemId, unit, factor }] },
+    });
+    // The new pack is on its way: the order waits for the item, and is written as its page said.
+    // Each line keeps the pack it was ordered in, so it is the order it would be a moment before.
+    const change = await heldCommand(executive, updateItem, inPacks('set', '6'));
+    const first = await meets(change, () =>
+      press(mine, createPurchaseOrder, order('metre', '1.000')),
+    );
+    expect(first).toMatchObject({ waited: true, refused: undefined });
+    const { id } = first.other ?? {};
+    const written = { item: itemId, qty: '10.000', unit: 'metre', factor: '1.000' };
+    expect(await linesOf(String(id))).toMatchObject([written]);
+    // The next page that said the pack before is told.
+    expect(await toldOf(press(mine, createPurchaseOrder, order('metre', '1.000')))).toMatchObject({
+      changed: ['packs'],
+      by: { kind: 'person', name: 'test executive' },
+    });
+
+    // The order first, by a writer without rates: the pack waits, and the order stays as said.
+    const held = await heldCommand(withoutRates, updatePurchaseOrder, {
+      purchaseOrderId: id,
+      lines: [{ itemId, qty: '2' }],
+    });
+    const second = await meets(held, () => press(executive, updateItem, inPacks('nos', '50')));
+    expect(second).toMatchObject({ waited: true, refused: undefined });
+    expect(await linesOf(String(id))).toEqual([
+      { item: itemId, qty: '2.000', unit: 'set', factor: '6.000', rate: null },
+    ]);
   });
 
   it('ten sets a colleague wrote are not the ten pieces that were read', async () => {
