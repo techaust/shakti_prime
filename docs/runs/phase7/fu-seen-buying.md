@@ -151,3 +151,48 @@ Run: driven on the built app (port 3032, its own new database), one browser cont
 - The Executive's order of another company: not found for the Inventory Manager of company 1. The same person on a computer and on a phone: told *by you*.
 
 **Still to come:** goods received while the cancel question stands, an import undone meanwhile, the new tests with their mends taken out.
+
+### 25-12-2026, seat 2 (lane 1179): rates and rights
+
+**Verdict: not ready to merge. One high finding blocks; the rest does not.** Judged: the code of `364d311fa`. Handed back early because of finding 1, so part of the brief did not run (last list).
+
+| # | Rank | Where | What, the case that shows it, the fix |
+|---|---|---|---|
+| 1 | **High, blocks**, confirmed | `packages/db/migrations/0495_fu_seen_buying_rates_kept.sql:62` (`round(l.qty * k.unit_rate, 2)` into `amount numeric(14,2)`), reached by `procurement.po.update` | **A writer without `procurement.rate.read` can read a kept rate exactly.** A quantity may have nine digits, so quantity × rate can pass what `amount` holds. The save is then refused (22003, `database_rejected`) only where a rate stands. At quantity 999,999,999.9 a line with no rate and one at 900 were saved; lines at 1,000.01, 4,321.50 and 98,765.4321 were refused. Halving the quantity gave back 1000.0100 in 34 saves and 98765.4321 in 33 (4,321.50 was not read to the end: finding 7 got in the way of the script). So a rate from about ₹1,000 up can be read, and a lower one is known to be below that or absent. No seeded role writes orders without the rate right, so today it takes a role changed in Admin; that is the very person the definer was written for, and before this slice they could not reach a rate. **Fix:** no answer may depend on the rate. In the definer, leave out a rate whose amount does not fit instead of failing, together with the fix of 2, or the trail shows the same edge. Widening `amount` alone may move the failure to the pages of those who read rates. Test: the largest quantity, with no rate, a small one and a large one, gives one and the same answer |
+| 2 | Medium, confirmed | `packages/domain/src/commands/procurement/orders.ts:338` | **The trail tells people without the rate right that a rate stands.** `poRatesKept` is written only where a rate was kept. A General Manager, who holds `audit.read` and no rate right, reads it for the draft with a rate and not for the one without; a role with `audit.read` and the order right would read it of their own save. It never says which line or how much. **Fix:** the same words on every change of lines by somebody who may not read rates |
+| 3 | Medium, confirmed | `0495…:66-68`, `orders.ts:338` | **A rate is lost without a word when the item's pack changed since.** One line kept its rate, the other (pack of 100, now 50) lost it; the trail said only that rates were kept. An order with a line without a rate cannot be approved, so no wrong amount goes out. **Fix:** say it where only readers of rates see it, for example beside the line on their draft |
+| 4 | Medium, confirmed, older than this slice | `orders.ts:307`, `po-shared.ts:423` | **For a reader of rates the opposite happens:** 900.50 for a pack of 100 was carried to a pack of 50 by a save that did not touch the rate, and the trail said nothing. **Fix:** keep a rate only for the same unit and factor, as the definer does |
+| 5 | Low, confirmed | `0495…:62` | The kept rate's `created_by` becomes the person who may not see it. **Fix:** carry over who entered it |
+| 6 | Low, confirmed | the same | **Time hints that a long order has rates.** 200 lines, 150 saves each, quartiles in ms: with rates 66.5 / 73.1 / 82.7; without 61.3 / 68.1 / 77.8; a second draft without 60.5 / 66.8 / 80.1. One line, 600 saves each: with 12.6 / 14.3 / 16.5; without 12.5 / 14.0 / 16.3; second without 12.7 / 14.1 / 16.5, no difference to tell. No change needed |
+| 7 | Low, confirmed, not of this slice | `packages/domain/src/command/run-command.ts:364` | A draft holding the quantity 218750000.000 can never be saved again: `seen` comes back as facts of another page each time. Read, not proved: its twelve digits pass the identity number's check and are masked. **Fix:** name the quantities in `unmaskedFields` |
+
+**The table, written before it was run** (rates 100 and 900.50)
+
+| Change | Expected | Found |
+|---|---|---|
+| Without the right: another quantity | rate stays, amount made again | yes |
+| Lines moved, a new one between | each its own, the new one none | yes |
+| Notes and day, no lines | untouched | yes |
+| Line taken out, saved, put back | none | yes |
+| Pack changed since, without the right | none, and said | none, not said (3) |
+| Pack changed since, a reader of rates | not carried over | carried over (4) |
+| The same press twice, one key, at once | one change | the lines and rates of one change; the trail's rows were not counted |
+| Order approved meanwhile | refused, nothing changed | yes |
+| An item twice, straight to the definer | refused, nothing changed | yes (23505); the command refuses it by its input (read) |
+| Two people at once on two connections, 120 rounds, who starts first taking turns | the last saved rate, none lost | 58 times both saved, with the new 123.45; 62 times the reader of rates was told; none lost or moved |
+
+**Checked and right**
+- The definer called directly by 11 people's roles, 6 agents and 2 system principals. In company 1 only the two that write orders pass. All are refused for company 2 and on `app_reader`. Refused too: an agent given the right, a voice session, a writer of company 2, somebody of both companies working in the other one, an unknown order, a connection with nothing set. The slice's own test refuses an order that is no draft. `search_path` is empty; only `app_user` and the owner may execute it.
+- A guessed rate sent in `seen` answers the same whether right, wrong or empty. A direct read of `po_line_rates` by the writer gives no row.
+- With 48,271.3697 on a draft: not in its events, its audit rows, the kept idempotency answers, or the trail as read by an Executive, a General Manager and Accounts.
+- Every exported read of the purchasing modules, as every role, agent and voice session, by the suite's `phase3-isolation.test.ts` with its own planted figures; it also shows that holders of the right do get them.
+- Suites: domain `phase3-isolation` and `buying-seen` 62 passed; db `purchase-orders`, `right-deciders` and `phase3-isolation` 164 passed.
+
+**Not checked**
+- Figures of my own in every rate, cost and margin column; the search over all reads is the suite's, not mine.
+- The pages' own answers over HTTP, exports and printed papers; notices beyond the suite's.
+- Time for a rate changed against one not changed; the order's place changed by a colleague meanwhile (warehouse, the company's state).
+- Different roles in the two companies: only one set of rights over both was tried. A person with the write right and no company set was refused, but with no user set either, so that case rests on reading.
+- The import and vendor commands' rights, the documents, and the screens (lane 1180).
+
+One `docker ps` ran by my mistake, against the brief: it only lists, and nothing changed. No other docker command ran.
