@@ -360,4 +360,46 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 **Point 3 (send it again, or credited) may be built** once 1, 2 and 4 stand: all of the plan is open now. `fix/fu-seller-sees` brings `app.goods_with_customer()`, the one answer to "delivered and not all come back": use it or bring it, `create or replace`.
 
+### Where it stands (25-12-2026, seat 18, lane 1198; kept true with every push)
+
+**The next step, in one line:** run the web unit tests of `629d8d445` through (`pnpm --filter web exec vitest run`), mend what they show, then the domain and web suites on 54331, then the plans, documents, journeys and the whole checks of the list below.
+
+**Merged into this branch:** `join/two` at `2bdef4d1f` (by `ac56b4bd8`; it holds the returns, `b1c09515e`) and the lead's note (`f0d5cd1fb`). `join/two` has moved since (`77cb18299`, tests of load only) and is not taken in. Not in `join/two` and not here: `fix/fu-goods-parts` (`e0f5d77ba`, lane B) and `fix/fu-seller-sees` (`app.goods_with_customer()`; nothing here needs it so far).
+
+**The slice's migrations:** 0522 to 0529, after `join/two`'s 0521, in pairs (schema, then policies and functions): payments and follower (0522, 0523), money to give back (0524, 0525), the dealer's days and *Let go* (0526, 0527), the returns (0528, 0529). None cites its number in code.
+
+| Point | Stands | Tested |
+|---|---|---|
+| The three faults (the day itself, part paid before its day, invoiced on the road) | done | `order-follow.test.ts`, `reconcile.test.ts`: green |
+| 2, due when ready | done; `dispatch.test.ts` now names the event `inventory.dispatch.readied` in two lists | written, that file not run again since |
+| 4, money to give back, and a receipt larger than the order owes | done, with its tab, its place on the order and Accounts' Home line | `give-back.test.ts`: green |
+| 1, the dealer's own days, *Let go*, the release that asks for days | done, with its screens; the dealers' cases of `five-buyers.test.ts` rewritten | `dealer-days.test.ts` (18), `five-buyers.test.ts`: green; `dealerSteps` has no unit test yet |
+| 3, send it again, or credited: tables, functions, commands, queries, events | done | `goods-credited.test.ts` (19 cases, 5 of them races from both sides with counts): green |
+| 3, the old tests it changes (`returns`, `return-work`, `dispatch`) | changed; three cases need a last look: an order set to cancelled by hand needs its `cancel_reason`, and the split dispatch's event list | red on the last run |
+| 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | written, typed and linted | unit tests written in the same files; not run through yet |
+| 3, the security lists of the new table, view and functions | done | `packages/db` whole suite: 125 of 130 files green on `3fd5f02b0`'s text; the five were mended after and run again: all green but one case of `phase5-isolation.test.ts` (next line) |
+
+**Half done, and in which file:**
+- `packages/db/tests/security/phase5-isolation.test.ts`: `app.payment_let_go` and `app.order_goods_never_invoiced` need their refusal past the guard in `PAST_GUARD` (`23514` "the dispatch does not wait for this payment"; `40001` "no credit note waits for these goods").
+- `packages/domain/tests/queries/home-work.test.ts` and the isolation and reader lists of `packages/domain/tests` do not name the new reads yet (`listCreditNotesDue`, `readOrderGoodsCredited`, Home's `credit_notes_to_write`).
+
+**Missing:**
+- the plans at volume of `app.orders_to_follow()`, `order_money_back`, `order_credit_notes_due`, `app.recon_order()` and `app.recon_candidates()`, the dealers' positions and `app.line_availability()`;
+- the documents (05, 06, 07, phase5 §7 and §8.2, phase3 §9.1, whose refusal of a return after the invoice is gone), `pnpm db:docs`, `pnpm --filter @shakti/domain machines:docs`, the help pages;
+- stories 2 and 3 of the walk as journeys, with their pictures; the existing journeys of returns and Tally work, which now meet the new question and tab;
+- taking in the newest `join/two` and the renumbering; the whole typecheck, lint, format, unit tests, build with the js budget, the whole security suite, the journeys in light, dark and phone.
+
+**Checks, and on which commit:** typecheck of contracts, db, domain and web clean on `629d8d445` but for test files mended in it; copy-lint clean on `3fd5f02b0`; eslint clean on the touched folders of `packages` on `a08a80d42`; the db suite as above. No build, no whole suite of domain or web, no journey yet.
+
+**Databases:** 54331 is the working one (migrated to 0529 as committed; its functions were replaced in place while 0529 was written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
+
+**Decided here, beyond the plan:**
+- *Dealers:* they follow the published dealers' terms whatever the lead's line of business; a customer without a lead who is no dealer follows the standard terms. The release always asks for days when the dealer has none. Only a payment due before dispatch can be let go. The oldest unpaid invoice is judged by its own share.
+- *One answer for each line of a return.* A complete order whose goods are credited goes to "dispatched", also when nothing stays with the customer; "invoiced" and "closed" keep their state. An order all of whose goods came back credited and were never invoiced closes without a sale.
+- *The credited value* is the share of the dispatch line's value; the last return takes what is left of the order's total, so the sums hold to the paisa.
+- *Credit notes* answer the returns first come, first answered: one each, or by their sum; a rupee is allowed there alone. A note may be as large as the order's total less earlier notes and never invoiced goods. What was paid of it goes to money to give back; what was waived is neither owed nor given back. A cancelled order with a sale takes its note with nothing applied, and has a line until it does.
+- *"It was never invoiced"* lowers what no invoice asks for, the last payment first, and has no undo; a later sale and its note cancel out. The dealer's room for credit leaves such goods out.
+- *A changed answer:* to credited it frees what waits, then the newest hold, and is refused once picked; back to sent again it is refused once a note or "never invoiced" rests on it.
+- *Two breaks of `join/two`* were mended on the way (`home-waiting.ts`, `home-work.test.ts`, in `f079d1ef3`). "Dealers over their limit" in `home-work.test.ts` fails on an aged database by a tie; it is not of this slice.
+
 ## Review
