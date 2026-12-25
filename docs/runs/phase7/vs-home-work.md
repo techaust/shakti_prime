@@ -5,9 +5,9 @@
 | Branch | `feat/vs-home-work` on GitHub, from `main` after `vs-home` has merged |
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
-| Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026 |
-| State | the early check is built and reported, the whole security suite green on `d969f3726`; no screen |
-| Next step | the lead reads the early check and answers its four questions; then the screens |
+| Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026; the screens on seat 1 (lane 952), then Opus 5.6 at high, seat 20 (lane 1099), 25-12-2026 |
+| State | the six homes are built on `main` at `7044118d4`; every check that needs no browser has run; the journeys, the look and the scores are open |
+| Next step | a new empty database on 54332 and the browser: the journeys that open Home, the look at each home and its score, then `report: vs-home-work done` |
 
 ## Brief
 This is Part B of the brief of [vs-home](vs-home.md), moved here as it stood. It builds the homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR on that slice's frame. Its points keep their numbers, 13 to 19, and its reads theirs. Points 1 to 8 (the frame), the table of the reads that exist (E1 to E26), "Where a line opens", "What the drawing shows and the product cannot do", the shared rules and the review checklist are in `vs-home.md` and hold here too. Where this brief says otherwise, [the borders between the briefs](visual-borders.md) hold: section 3 there gives several of the reads below to another slice, and this one imports them.
@@ -280,5 +280,75 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 ### 25-12-2026, the lead: Home is on `main`
 
 #493 is merged. Take `main` in first: `homeReach()` in `screens/menu-access.ts` decides every link of Home (a page opens only where the grant is held in every company viewed), `ScreenLink` is the small part for it, and `links.test.ts` walks every address: your six homes join both. `Columns` in `home/page.tsx` has the forms `own`, `steers` and `lead`; use them, and add one only where none fits.
+
+### 25-12-2026, seat 20 (lane 1099): what needs no browser is done; the journeys, the look and the scores are not
+
+`main` is in at `7044118d4` (`0094d87bc`). Every check that needs no browser has run, with the results in the table below. **Nobody has looked at the six homes since that merge**, so they have no scores here, and the three cases of `home.spec.ts` are explained and mended but not yet seen to pass.
+
+**The six homes, point by point.** Each is one file in `apps/web/src/components/home/`, with its lanes in `work-lanes.tsx`. Tests: *parts* is `work-parts.test.tsx` beside them, *reads* is `packages/domain/tests/queries/home-work.test.ts`, *page* is `apps/web/tests/home-work.test.ts`, *journey* is `apps/web/e2e/home-work.spec.ts` (not run since the merge).
+
+| Point | What the home holds | File | Tests |
+|---|---|---|---|
+| 13 Store Manager | *Add a walk-in*; callbacks, a quote that ends and goods to collect; goods going out and coming in; running low; the stock count and how far it is. No Send, no value | `store-manager.tsx` | parts, reads, page, journey |
+| 14 Inventory Manager | the count to pick and *Start picking* on the oldest; *Needs you* (e-way number, ready to leave, late and to approve, counts, claims); To pick; Running low; Not moving. A figure of nothing is left out | `inventory-manager.tsx` | parts, reads, page, journey |
+| 15 Project Manager | visits and clashes, *Book a visit*; a lane an engineer, eight rows together at most; what waits; tomorrow; the subsidy by stage; the team | `project-manager.tsx` | parts, reads, `screens/home-work.test.ts`, journey |
+| 16 Field Engineer | the visit of this hour, *Open this job*; what the job needs as facts; next visits; the month and own claims | `field-engineer.tsx` | parts, reads, page, journey |
+| 17 Accounts | e-way number, records in Tally with no order, checks held, claims to check and to pay with their sums; who to ask first; money to come in; dealers over; month end. No way to record a payment | `accounts.tsx`, `month-end.tsx` | parts, reads, page, journey |
+| 18 HR | each leave with its days, what is left and who else is away; corrections and check-ins; who is not in yet; month end. Never why somebody is away | `hr.tsx`, `month-end.tsx` | parts, reads, page, journey |
+| 19 What Part B closes | the shortcuts and `home.hint.*` are gone for everyone (`OtherRoles`, `CardsHome` and `AccountsPart` with them) | `app/(bos)/home/page.tsx` | the journeys' `sound()` |
+
+**The lead's word on links and columns.** Every link of the six asks `homeReach()`, through `ScreenLink`, or stands as words alone. `links.test.ts` walks eleven roles, alone and in all 110 ordered pairs over two companies. All six use the form `lead`; none was added. The walk found a real fault: a converter's "and n more" quotes opened an empty list, since the store counts the same kind; the link now says whose figure it is. `listCompany()` in `screens/home-work.ts` gives an area's list its company, or no link where no address shows just these companies. HR's *Decide* and a claim to check open the record's own page. *Book a visit* stands only where the person may book one.
+
+**What the merge of `main` settled**
+- *Home:* `main`'s frame with the six roles in it.
+- *Dispatch* (#489): Stock's screens, with the mend of the cancelled challan as `feat/vs-stock` carries it (`challanOf()` in `components/dispatch/dispatch-words.ts`).
+- *The visit form:* Visits' form; `main`'s mend, that a visit being moved shows its own person, is `visitAssignees()` in `screens/visit-form-reads.ts`. `visit-form.test.tsx` was rewritten for that form.
+- *Read, then done* (#491): both sides kept in `actions/hr.ts`, `actions/result.ts` and `use-command.ts`.
+- *Gone:* `components/schedule/schedule-screen.tsx`, which Visits replaced, and six pictures no journey asks for (`discom-packs-card`, `subsidy-tab`, on three projects).
+- `en.json` was compared key by key: no key stands twice. `docs/data/` was made again from the schema.
+
+**The areas' migrations here are placeholders.** Each goes when its area merges; this slice has none of its own.
+
+| Here | Area |
+|---|---|
+| 0477 to 0479, `vs_projects_handed_in`, `_reads`, `_fix_round` | Projects |
+| 0480 to 0482, `dealer_order_credit_rls`, `price_readers_rls`, `dealer_credit_positions_rls` | Prices |
+| 0483 and 0484, `vs_buying_import_discard`, `_rls` | Buying |
+| 0485 and 0486, `vs_stock_dispatch_find_rls`, `vs_stock_list_indexes` | Stock |
+
+**For the lane that takes the areas in:** `main` is at `dc077ccf3` since (#494, with 0477 and 0478 of its own), which by the lead's word is not taken in here. A trial merge conflicts in `en.json`, `serial-dcr.tsx`, `serial-screen.tsx`, `data-dictionary.md`, `erd.md`, the journal with the 0477 and 0478 snapshots, `machines.test.ts` and `copy-lint.config.json`. **No placeholder redefines a function, policy, trigger or constraint that #494 redefines:** the names each side creates, replaces, adds or drops were compared and none is on both. One thing to read again then: `app.erase_privacy_projects` and `app.privacy_export_records` of #494 read `subsidy_gates`, whose guard `vs_projects_reads` replaces and which gains the column `handed_in_on`.
+
+**What two branches said differently,** by branch, beside the four of the early check above, which stand
+- `vs-stock` and `main` (#489): the cancelled challan, as above.
+- `vs-visits` and `main` (#491): the person of a visit being moved, as above.
+- `vs-buying` and `vs-home`: late purchase orders and those to approve open Buying's list, not the stock report.
+- `vs-people` and `vs-home`: a leave and a claim open their own pages, as `vs-people` has it.
+
+**`several-company-reads.test.ts`** was this slice's own: the reads of the six homes were missing from the list and `homeCredit` still stood in the web's. GitHub's run was on `04ee074e9`; `e907c7d26` put it right after it, and the case passes in the whole suite below.
+
+**The three cases of `home.spec.ts`** were this slice's own too, by reading, and no area moved the seed: `e2e/setup/home-work.ts` put a second late purchase order and ₹60,000 more past its date into the journeys' company. `e907c7d26` makes that seed keep the day's own figures. **Not confirmed by a run yet.**
+
+***Not in yet* beside `feat/vs-people`** (`9355895fd`, read, not merged): both name only who should have come by now, with nothing recorded and no day off, and count leave alike. Three differences stay: Home judges a night shift by the day it began; Home counts a check-in that waits for a decision as at work, where the page says that it waits; Home tells who has gone home.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| Typecheck, whole | `65c497f7f` | passed (web run anew; the other eleven unchanged since they passed on the merge) |
+| Unit tests | `65c497f7f` | passed: contracts 392, db 249, domain 4,743, ui 275, tokens 218 (from the cache), copy-lint 20, voice 51, voice-agent 72, field 702, tally-connector 151 (1 skipped), web 4,362 (1 skipped) |
+| `pnpm test:security`, whole, 54332 | `65c497f7f` | **green**, ended 05:18 UTC: db 4,000 passed (124 files); domain 4,257 (237); web 1,081, 3 skipped (88) |
+| `pnpm lint`, whole | `65c497f7f` | **two errors, in two tests** (`links.test.ts`, `screens/home-work.test.ts`); mended in `0896f2dbf` and both linted again, clean. The whole lint was not run a second time |
+| Build | `65c497f7f` | passed |
+| `js-budget` | `65c497f7f` | `/home` 183.9 of 185 kB. The command fails on five pages of the areas: an order 212.4 of 212, kits 195.5 of 195, `/projects` 193.0 of 192, a purchase order's edit 188.4 and its new page 188.2 of 188 |
+| `format:check`; copy lint | `65c497f7f`; `0896f2dbf` | passed |
+| `check-doc-links.py` | `0896f2dbf` | one, `fu-label-files.md`, known and not of this slice |
+| `db:generate`, `db:docs`, `machines:docs` | `815f1dfe9` | nothing left to change |
+| Journeys, light, dark and phone | | **not run**: no browser yet |
+
+After `65c497f7f` only those two test files and this document changed. The database 54332 was migrated by hand before the suite ran on it; it had not been seeded.
+
+**Left, with a browser and a new empty database:** the journeys `home.spec.ts`, `home-work.spec.ts` and those that open Home; a look at each home in light, dark and on a phone; where *Needs you* begins on the Inventory Manager's long page, which decides between `lead` and `steers`; the scores.
+
+**Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens.
 
 ## Review
