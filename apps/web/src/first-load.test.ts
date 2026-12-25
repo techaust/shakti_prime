@@ -184,9 +184,19 @@ describe('the first load of every signed-in page', () => {
     }
   });
 
-  it("follows the saved theme without the profile's switches", () => {
+  it("follows the saved theme right after the page, without the profile's switches", () => {
     const shell = firstLoad(SHELL);
-    expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
+    // The first paint has the theme from the device's own cookie. What another device saved is
+    // followed by the parts that come after the page, which the layout brings.
+    expect(shell).not.toContain('apps/web/src/components/theme-sync.tsx');
+    expect(readFileSync(join(bos, 'layout.tsx'), 'utf8')).toContain('<StaffPartsLater');
+    expect(shell).toContain('apps/web/src/components/screens/after-page.tsx');
+    const later = join(src, 'components', 'screens', 'after-page.tsx');
+    expect(readFileSync(later, 'utf8')).toContain("import('./staff-parts')");
+    const parts = firstLoad([join(src, 'components', 'screens', 'staff-parts.tsx')]);
+    expect(parts).toContain('apps/web/src/components/theme-sync.tsx');
+    expect(parts).toContain('apps/web/src/components/screens/no-signal.tsx');
+    expect(parts).not.toContain('apps/web/src/components/theme.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
     expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
     // The first case to walk every page: a busy machine took more than vitest's 5 seconds over it.
