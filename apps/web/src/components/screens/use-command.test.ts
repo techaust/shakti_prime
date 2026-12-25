@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { signInPath } from '../../session-gate';
 import { formKeyFor, runKeyFor, signInAfter, type FormKey } from './use-command';
 
 describe('formKeyFor', () => {
@@ -61,6 +62,12 @@ describe('signInAfter (WEB-7, WEB-V1)', () => {
     expect(signInAfter('unauthorized', '/calling')).toBe(
       '/sign-in?reason=session_ended&returnTo=%2Fcalling',
     );
+  });
+
+  it('writes the address as the server does', () => {
+    for (const path of ['/home', '/calling', '/customers/01990000-0000-7000-8000-000000000001']) {
+      expect(signInAfter('unauthorized', path)).toBe(signInPath(path, 'session_ended'));
+    }
   });
 
   it('keeps every other failure on the screen', () => {
