@@ -5,7 +5,7 @@
 | Branch | `fix/fu-two-tabs` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026 |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026 |
 | State | built, early check approved, the frame's part done; the three suites and the journeys with their pictures passed but for two pictures that are newer on `main` |
 | Next step | seat 14 checks the fix round (the entry of 25-12-2026, seat 11) |
 
@@ -286,6 +286,47 @@ Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
 | 6 | The search box says that there is no signal and stays. |
 | 7 | A case for each of the four. |
 | 8 | The scan reads a company taken apart from the request. No command does so. |
+
+**How 1 behaves.** An ordinary press of a link never waits and loads nothing again, for a person of two companies and for one of one (`InViewOnly` is not even drawn for the latter); a journey looks at every frame of four presses and a Back. A tab that heard nothing, a line 2.5 seconds slow, a question that got no answer until the signal was back, and Back and Forward afterwards: the second company's lead never stood under the first one's name. The page that waits is a grey block, for as long as the tab takes to load.
+
+**Tests that fail without the mend.** 14 mends taken out one at a time, each noticed by a unit test: seven of 1, one of 2, one of 4, one of 5, one of 6, three of 7. For 1 also in the browser: on a build that shows every page, two of its three journeys fail (the old name stays over the other company's page). The first form of those journeys proved nothing, since the person they used sees no lead of the second company; they are an Executive's now and look for a lead that is there.
+
+**The provider.** Without `CompaniesInViewProvider` round the whole frame a source test fails (`drawn-for.test.ts`), and every page of a person of several companies now waits, so no journey of theirs passes. The same test finds a page that does not say which companies it was drawn for: it named four that came with #492. `bare-keys.test.ts` finds a screen that sends a key without the companies, and an action that drops them.
+
+#### Weight
+First load, gzip, kB; `main` is f89d5d880, built here the same way.
+
+| Page | `main` | After the merge | With the mends of 1, 2, 4, 5 | Now | Limit |
+|---|---|---|---|---|---|
+| `/calling` | 198.7 | 198.9 | 199.3 | 198.8 | 199 |
+| An order's page | 211.4 | 210.7 | 211.9 | 211.4 | 212 |
+| `/settings/notifications` | 183.8 | 184.0 | 184.4 | 183.8 | 188 |
+| `/admin/teams` | 209.1 | 210.0 (over) | 207.7 | 207.2 | 210 |
+| `/converting` | 201.1 | 201.3 | 201.7 | 201.2 | 202 |
+| `/converters` | 206.5 | | 204.3 | 203.8 | 210 |
+
+"After the merge" was weighed at #494, the other columns with #492. Of 153 pages 87 are at `main`'s weight or under it, 22 are 0.1 over and 44 more; the most are `/admin/users` 0.6 and `/voice` 0.5. No limit is raised. What comes later now, or once:
+- the notice that there is no signal, which every guarded form carried: the guard tells the late part by an event;
+- the theme and the contrast saved on another device, which are followed right after the page and not with it (the first paint has this device's own);
+- the way back to sign-in, also for pages with a picture;
+- moving a person's leads in a file of its own (`move-leads.tsx`), so that Teams and the converters no longer carry the other dialogs of a person.
+
+**Against the lower limits of `feat/vs-shell-panels`** (`/calling` 196, `/converting` 200, an order's page 208): this slice adds 0.1, 0.1 and 0.0 to whatever that branch weighs on this `main`. The two were not built together.
+
+#### Decisions
+- **An uploaded file still shown by its uploader counts as work in hand too**, not only until its answer is there: on the import page and in a quality check it is not used yet, and would be lost.
+- **One test's statement changed:** `first-load.test.ts` said that the theme's follower is in the first load. It now says that it is not, that the layout brings it after the page, and what that part holds.
+- **A dial, an opening and a download keep no key:** `unkeyedOptions()` takes the companies and leaves the key out, as those actions had it.
+- `openDocument` and the like take what the screen sends as a last argument; a caller that leaves it out works as before.
+
+#### For the lead
+- **A branch that draws its own header in a client screen** no longer compiles with `Page`: it takes `PageLayout` from `page-layout.tsx`, and its page stands `<DrawnFor>` round the screen. A page test draws through `screens/render-page`, which gives the frame.
+- **`useHeld()`** has no screen yet. The first one to use it must send the companies with its press; `bare-keys.test.ts` says so in its list.
+- `planCall` (how a call would go out) writes a check of the number as the platform, for the company it names. It is a read to the person and sends no companies.
+
+#### Limits
+- A tab that hears nothing (it slept, or an old browser) still shows the other company's answers in its search, its notices and the bell's count until it comes back to the front: the ruling is about the page.
+- A line that dies without the browser noticing is asked again at the next page or when the tab comes back to the front, not by itself.
 
 ## Review
 
