@@ -427,7 +427,7 @@ describe('My work, Overview', () => {
   it('tells a person on no staff list whom to ask', async () => {
     actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(nobody));
     actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen({ own: [], balances: [] })));
-    expect(await overview()).toContain('Ask HR to add you');
+    expect(await overview()).toContain('ask HR to add you');
   });
 
   it('asks about the month before early in a month', async () => {
@@ -569,7 +569,7 @@ describe('My work, Attendance', () => {
 
   it('tells a person on no staff list whom to ask', async () => {
     actions.attendance.readMyAttendanceMonth.mockReturnValue(ok(nobody));
-    expect(await attendance()).toContain('You are not on the staff list yet');
+    expect(await attendance()).toContain('You are not on the staff list');
   });
 });
 
@@ -636,8 +636,12 @@ describe('My work, Leave', () => {
     expect(await leave()).toContain('You have not asked for leave yet');
     actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen({ own: [] })));
     const none = await pageMarkup(await LeavePage());
-    expect(none).toContain('You are not on the staff list yet');
+    expect(none).toContain('You are not on the staff list');
     expect(none).not.toContain('href="/my-work/leave/new"');
+    actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen({ own: [], left: true })));
+    const left = await pageMarkup(await LeavePage());
+    expect(left).toContain('Your last day is over');
+    expect(left).not.toContain('You are not on the staff list');
     actions.hr.getLeaveScreen.mockReturnValue(failed());
     expect(await pageMarkup(await LeavePage())).toContain('Try again');
   });
@@ -780,7 +784,7 @@ describe('My work, Claims', () => {
   it('has no new claim for a person on no staff list', async () => {
     actions.expenses.getMyExpenses.mockReturnValue(ok(expenses({ companies: [] })));
     expect(await pageMarkup(await NewClaimPage(asked()))).toContain(
-      'You are not on the staff list yet',
+      'You are not on the staff list',
     );
   });
 });

@@ -274,7 +274,11 @@ describe('undoing a match', () => {
     await click(button('Undo this match'));
     await settled();
     await click(button('Yes', asked() ?? document));
-    await held.answer(0, { ok: false, error: 'reconciliation_link_changed', changed });
+    await held.answer(0, {
+      ok: false,
+      error: 'reconciliation_link_changed',
+      moneyChanged: changed,
+    });
     await settled();
     expect(asked()?.textContent).toContain(sentence);
     await onlySees();
@@ -318,7 +322,7 @@ describe('turning a claim down', () => {
     });
     await click(button(box.confirmButton, asked() ?? document));
     expect(held.action.mock.calls[0]?.[0]).toMatchObject({ step: 'submitted' });
-    await held.answer(0, { ok: false, error: 'expense_claim_moved', changed });
+    await held.answer(0, { ok: false, error: 'expense_claim_moved', moneyChanged: changed });
     await settled();
     expect(asked()?.textContent).toContain(sentence);
     expect(asked()?.querySelector('textarea')).toBeNull();
