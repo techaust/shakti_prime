@@ -752,3 +752,67 @@ The other company's rows were refused or absent every time, and the counts equal
 5. Text conflicts with `main`: `en.json`, `docs/07-security.md`, the data dictionary and `erd.md`, the two snapshots, the journal, the copy-lint list. None in the sales reads or commands.
 
 **Not checked:** the screens and their pictures (seat 1); the counts on Home; a dealer whose figure comes from Tally's books (the body is `main`'s, unchanged); the challan and proforma prints; a quote accepted on WhatsApp beside one accepted by a person; the plans under load.
+
+### Check of the screens' fixes, seat 10 (25-12-2026)
+
+**DRAFT, the check is still running.** Judged: the code of `5b0880c03`, its production build on 3031, signed in as the journeys' invented people, on rows of my own. Answers were lost by a script that lets the server finish, or stops the press before it, and then cuts the line. "Ran" means seen in the browser and held against the row in the database; "read" means the code alone. Paths are under `apps/web/src/components/` unless they start elsewhere.
+
+**Verdict so far: not ready.** S1 to S9 are mended by the ways they were found, but for two holes in the new way of looking for a lost answer: N1 and N2.
+
+#### New findings
+| # | Weight | Where | What goes wrong, how it was seen | Smallest mend |
+|---|---|---|---|---|
+| N1 | high, ran | `orders/order-builder.tsx:50`, `screens/press-outcome.ts` (the key is in `sessionStorage`) | **One order made twice.** The answer to Make the order is lost and the tab is closed. The same form in a new tab says nothing of it; filled in and pressed again, a second one is stored: `SMP/SO/2026-27/0067` and `0068`, both drafts of 26,880.00 for one dealer. The key lives in the tab alone. A quote's form does say "Quote … for this lead is not sent yet" (it can still be made twice, but knowingly) | The order's form names a dealer's order that is not confirmed yet, with the way to open it, as the quote's form does |
+| N2 | high, ran | `screens/record-watch.tsx:92-105`, `screens/use-press.ts:32-48`; met in `finance/order-payments-panel.tsx:42` and `orders/order-screen.tsx:104` | **"Proforma issued" with nothing issued.** The page's *Look again* settles the doubt, but the button's own `usePress()` is never told and keeps the old key. Its next press sends nothing: it looks up the old press and takes that answer for its own. Issue proforma, answer and looks lost, Look again (found), cancel that proforma, Issue proforma: the page says "Proforma issued"; stored is the cancelled one alone. The next press issues it. By the same cause: (a) a held order whose confirmation was lost and found: after its release *Confirm the order* does nothing and says nothing, the second press confirms; (b) after "That was not saved", the next press of Confirm, Release, Cancel, Withdraw and Quote again sends nothing and says "The answer did not arrive" once more; (c) the red "we don't know yet if this was saved" stays beside the proforma that was found | `RecordWatch` hands the outcome back to the press it came from, which forgets its key (`doubted`, the kept key, the failure) |
+| N3 | medium, ran | `screens/press-outcome.ts:24`, `screens/use-press.ts:33-41` | **"We looked, and nothing was saved" can be untrue.** The first look comes at once; a press still on its way lands after it. Sent by hand after the look: the order of 2 was stored. The person had changed 2 to 9 and pressed: "Order … made" opens the order of 2, with no word that the 9 is not in it | Look a second time a moment later before saying "none"; when an earlier press is opened in place of this one, say so |
+| N4 | medium, ran | `packages/domain/src/queries/press-outcome.ts:50`, `packages/domain/src/command/run-command.ts:403` | **An answer of a company the person has lost is told.** Only a company at the top of the answer is checked. Asked with company 2 taken away, `sales.order.cancel` is refused, but `sales.order.confirm` gives the whole order with its amounts, since its company stands inside `order`. 25 of 461 commands answer that way. It is the person's own press, for the 7 days a key is kept | Check the company of the nested record too, or keep the company with the key |
+| N5 | medium, ran | `sales-builder/sales-builder.tsx:311` | With the browser's font at 32 px on a 1280 px screen the items' column is about one letter wide, and the quantity, rate and amount lie over the total's box. The page's own zoom was not tried | The two columns only where the first has room |
+| N6 | low, ran | `orders/order-builder.tsx:50` and the other `place` names | The key outlives signing out. The next person in the tab opens that dealer's form and reads "The order was not made", of an order that is not theirs and was made | The person's id in the name, or cleared at sign-out |
+| N7 | low, ran | `quotes/quote-screen.tsx:483` | After a Quote again found by *Look again*, opening the old quote once more in that tab throws the person to the new one with "New quote … made" | With N2 |
+| N8 | low, ran | `sales-builder/sales-builder.tsx:223` | Leaving while nobody knows says "not saved yet. If you leave now, it is lost", over an order that is stored | Words of its own for that state |
+| N9 | low, ran | `packages/ui/src/number-stepper.tsx:100` | At 320 px, beside an amount of ₹1,50,00,000.00, a typed 1,250 shows as "1,2" | Let the amount go below before the box is narrower than its number |
+
+#### S1 to S9 and the low ones
+| # | Verdict | Ran and saw |
+|---|---|---|
+| S1 | partly | Order: lost after it was made, it opens; never reached, "not made", 2 changed to 3, one order of 3; looks lost too, *Look again* alone, also after a reload, then it opens; pressed twice, one. With the server held for 9 s: "We don't know yet". Quote: lost after it was made, and never reached: the same. Its reload and double press ran, but I have not read their output yet. Not mended: a closed tab (N1), a late press (N3) |
+| S2 | mostly | Someone else cancels the order or withdraws the quote: "This order is now cancelled. Last changed … by …", and no step is offered. What is left is N2 |
+| S3 | mended | On a slow line "Confirmed. Looking at what it waits for", no button; with the gate made to fail "We could not read what this order waits for" and Try again, which brings it |
+| S4, S7 | mended | 2.5, "2,5", "12,34", "123,456", 0, -3 and 1.0005 are refused in words and stay in the box; 1,000 makes an order of 1000 |
+| S5 | mended | "The price changed from ₹12,000.00 to ₹12,500.00 since you added it"; a press over a newer price is refused with both, the next one makes it at 43,680.00 |
+| S6 | mended | Typing after the press changes nothing |
+| S8 | mended | Each count of four addresses against the rows its tab opens: equal |
+| S9 | mended | A kit starts switched on, no Try again. No split is set for it here, so its total was not seen |
+| Low | mended, one not run | Band and box agree after the limit was raised; plus stays on its line at 320 px; a scheme alone asks; Waive names the amount; the unsent quote is named; a draft's cancel has its own words; size, day, price list, contact, Call and counts are there. "The first 8 are shown": not run, no search here finds more than 8 |
+
+#### Every act, with its answer lost
+"Lost" is after the server did it, "never" before it reached the server, "both" with the looks lost as well.
+
+| Act | Lost | Never, then pressed again | Both, then Look again | Second one made |
+|---|---|---|---|---|
+| Make an order | opens it | made once | opens it | **yes, tab closed (N1)** |
+| Make a quote | opens it | made once | output not read yet | tab closed: yes, after the notice |
+| Confirm | right | right | right, with a stale red line (N2) | no |
+| Release, Cancel, Withdraw | right | right | right; after "not saved" one press is wasted (N2 b) | no |
+| Quote again | opens it | right | opens it (N7) | no, also when pressed again while the server was at it |
+| Send, recorded | right | right | right | no |
+| Record acceptance | not run yet | not run yet | right, one order | no |
+| Issue a proforma | right | right | found, then **a false "issued" (N2)** | no; pressed again while the server was at it: refused |
+| Waive a payment | right | right | right | no |
+| Record a loan | right | right | right | no, also while the server was at it |
+| Start project | "try again", which opens it | not run yet | not run yet | no |
+| Make a dispatch | stored; the page still says "No dispatch is made for this order yet" until loaded again (`vs-stock`'s part, the old hook) | not run yet | not run yet | not seen |
+| Send on WhatsApp, approve a suggestion, plan payments, cancel a proforma, sanction, pay out, turn down or waive a loan, a stock hold, the steps of a dispatch | not run yet | not run yet | not run yet | not run yet |
+
+A question closed by a lost answer loses the reason typed in it; the lines of a form are kept, but not through a reload.
+
+#### The idempotency store
+- **Ran:** another person's key answers "none"; without the right it is refused; a swept key answers "none" (after 7 days). Six repeats at once beside 60 looks: all ended, one answer, never "none" once it was saved. The lock adds about 0.1 ms.
+- **Read:** the lock is of the transaction, so nothing stays on a pooled connection. A look only tries for it and never waits, so I found no way to a deadlock.
+- **Not sound:** N3 and N4.
+
+#### Several roles, "All companies"
+Ran: 110 pairs of eleven roles in companies 1 and 2, the five lists and nine reads of ten orders, All companies against each company alone, 15,648 comparisons: no row, amount or field too many.
+
+#### Still to come
+The journeys of the area (running), unit tests, `js-budget`, keyboard, the rest of the acts, my scores. axe found nothing of this slice on nine pages at 1280, 400 and 320 px, light and dark.
