@@ -1,15 +1,15 @@
 seat: 18
 max_agents: 2
-updated: 25-12-2026 11:35 UTC
+updated: 25-12-2026 14:18 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1176
-role: fix
-branch: feat/vs-sales
-run_file: docs/runs/phase7/vs-sales.md
+lane: 1198
+role: build
+branch: fix/fu-goods-and-money
+run_file: docs/runs/phase7/fu-goods-and-money.md
 wait_for: none
-done_when: report: vs-sales joined
-note: Your own work comes onto Stock: the lead's word at the end of the report is the list, the payment gate first.
+done_when: report: fu-goods-and-money done
+note: Taken over from seat 15, which stands still; what it pushed stands. Its plan is approved whole, the lead's words at the end of the report are the order: the three faults, 2, 4, then 1 (the dealer's days; sales is in join/two); 3 once the returns are in. First take in origin/join/two.
 
 lane: 1139
 role: review

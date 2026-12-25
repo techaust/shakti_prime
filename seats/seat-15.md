@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 25-12-2026 12:26 UTC
+updated: 25-12-2026 14:18 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1173
-role: build
-branch: fix/fu-goods-and-money
-run_file: docs/runs/phase7/fu-goods-and-money.md
-wait_for: none
-done_when: report: fu-goods-and-money first part
-note: Lane A, the money: your own plan is approved whole. First the three faults that lose money today, then points 2 and 4, from join/two. Point 1's plan and point 3 when the lead says.
 
 lane: 1148
 role: review
