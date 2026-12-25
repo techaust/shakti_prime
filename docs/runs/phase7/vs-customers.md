@@ -5,9 +5,9 @@
 | Branch | `feat/vs-customers` on GitHub, which the lead makes; from `feat/vs-leads` or, once part 1 has merged, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high |
-| State | built and reported on 25-12-2026; it stands on `feat/vs-leads` at `33582219d`, which holds `main` to #491; no migration and no package |
-| Next step | a review by another seat, then the prep: `main` in, the pictures made in Linux (listed in the report), the whole set of journeys |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high; the fix round on seat 13 (lane 1120), Opus 5.6 at high |
+| State | reviewed by seats 14 and 5 and mended on 25-12-2026; it stands on `feat/vs-leads` at `33582219d`, which holds `main` to #491; two migrations, 0479 and 0480, and no package |
+| Next step | the join: `origin/join/two` in, its last migration before these two, `erasureWaits` on the customer's page with its test, the checks again; it needs 54332 and 54335 empty |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.
@@ -400,6 +400,132 @@ Seat 5's look at the data (lane 1111) goes on beside this; its findings of mediu
 - A person who may call sees why a number is not offered on every page that shows it: the Calling queue too, before the press.
 
 Then, when all is in: take in `origin/join/two` (it moves less from now on) as the other slices do, its last migration before yours, and name the report `report: vs-customers joined`. Of `main`'s own: *an erasure waits for an order* must stand on the new customer page (`erasureWaits`), with its test.
+
+### 25-12-2026, seat 13 (lane 1120): fixes
+
+Opus 5.6 at high, in the cloud. The rulings on seat 14's and on seat 5's findings are applied, on the branch as it was: no other branch is in. **Two migrations, 0479 (functions) and 0480 (two indexes). No package, no agent's file.** The skill `add-command` was not needed; no other was loaded.
+
+**Seat 14's list.** But for R1, each mend was taken out once and its test seen to fail.
+
+| # | What is mended | The test that fails without it |
+|---|---|---|
+| D1 | A card of the board has no Call where the list has none, and says why in its place | `lead-views.test.ts` (list and board alike), `lead-board-screen.test.tsx`, `customers.spec.ts` |
+| D2 | Do-not-disturb is asked by the number, in the statement every list reads its customers with, and beside each number under People. 0479 `app.phone_on_dnd()` answers one boolean and never whose record it was | `lead-views.test.ts`, `customer-views.test.ts`, `call-and-join-questions.test.ts` (security) |
+| D3 | One lock by customer and number, for a new person and for an edit | `add-contact.test.ts`: the second waits for the first, from another company |
+| D4 | The pair's page says before the press that a customer is also with a company the reader is not in, and offers neither Join nor a choice. Who works for more companies than they look at is told to switch. 0479 `app.pair_needs_other_company()` | `duplicate-pair.test.ts` (against the join itself), `pair-screen.test.tsx` |
+| S1 | Add a tag asks which lead, each by its work, village and day, with nothing chosen; with one lead it asks nothing; a closed one can be given a tag. With several leads each tag stands beside its lead | `tag-dialog.test.tsx`, `customer-screen.test.tsx`, `customers.spec.ts` |
+| S2 | "ends in 4417" beside the name in both lists. `contactName` and `openLeads` are sent no more, which also saves two statements a page | `leads-list.test.tsx`, `customers-list.test.tsx`, `customer-views.test.ts` |
+| S3 | The button reads "Call Ramesh Choudhary", under Open now and under People, for the owner alone. The header's Call stands under the customer's name and reads Call | `customer-screen.test.tsx` |
+| S4 | A consent says when, with the time, and which wording | `customer-screen.test.tsx` |
+| S5 | Leads of one kind are named by village and day: open, closed, in the tag, the task and the note | `customer-screen.test.tsx` |
+| S6 | "25 of 51 shown"; "25 shown" until the count is there. The pairs' list says "25 shown" | `leads-list.test.tsx`, `customers-list.test.tsx`, `leads.spec.ts` |
+| S7 | The link is 44 px high. I found the 22 px at 448 to 767 px, where the rows stand as a table; the same is done for the names in the lists, on a card and on a pair | `customers.spec.ts` |
+| S8 | Cancel and Save stay above the bar of screens on a phone | `leads.spec.ts` (320 px) |
+| S9 | See below | `shell.spec.ts`, `customers.spec.ts`, `bar-room.test.tsx` |
+| R1 | The journey waits for the pair's page. The same race stood in one more journey of the slice, `customers.spec.ts` "keeps a view and its search" (typing into the view being left), and is mended. I read the slice's own specs for a press followed at once by a look, and searched the others it had changed with a script; I found no third | the journeys themselves. I did not make this one fail again: seat 14 saw it fail 8 times of 8 |
+
+**Seat 5's list.**
+
+| # | What is mended | The test that fails without it |
+|---|---|---|
+| Point 0 | `callBlock` is in the board's list of what a card holds | `lead-board.test.ts` |
+| N5 | The dial, the plan and the number shown to call by hand go by the number (`app.dial_facts()`, 0479) | `dial-rules.test.ts`, `click-to-dial.test.ts`: two records, one answer |
+| The table of part 2 | `project-visits.ts` asks by the number; the Calling queue says "Asked us not to call", "On the do not disturb list" or "No phone number" on the row, before the press. Messages, templates, reminders and the voice agent go by the chat's STOP and consent, as before | `schedule.test.ts`, `call-queue.test.ts` |
+| N1 | The platform's intake holds the customer it found and looks the number up again behind the hold | `lead-ingest.test.ts`: beside a join and beside a separation. `customer-merge-coverage.test.ts` names no exception for leads any more |
+| N4 | A loan beside a separation says that someone changed this at the same moment | `loans.test.ts` |
+| P1, P2 | See below | `customers-with-work-front.test.ts`, `customer-views.test.ts` |
+| P3 | One call of each lead is looked for in place of all | the board's own tests; times below |
+| T1 to T5 | Each rule has its test | `lead-views.test.ts`, `customer-views.test.ts` |
+
+- **N3** stays, as ruled. **Not mended, and why:** N2's handler (seat 5 found that N1's hold records the missed call in both cases); N6, the forged cursors, which is in part 3 and of the whole app; N7, an enquiry just before a separation, which needs to know who asked (`fix/fu-lead-asker`); P4, a word that every customer has: the time is in `app.lead_search_ids()` and `app.customer_search_ids()`, which the search above every screen uses, was so before this slice, and a surname of one in ten stays under 300 ms.
+
+**N5: which way, and what a new row gets.** The rule is asked across the rows, not written to every row. It stands in one place, `app.phone_on_dnd()`, and `app.dial_facts()` calls it. The number is on the list when a row says so and no row has a later answer that it is not. A row made later with the number keeps no mark of its own and is answered like the others from the first moment. `app.dial_facts()` gives as the time of the check the newest of any row, so a fresh check of one record counts for all and the register is not asked twice. A row marked without a time stands until it is itself taken off. Nothing was written to existing rows.
+
+**For the joins: what changed on the platform's side.**
+- `app.hold_customer()` (0479) also lets `crm.ingest.run` in. `app.dial_facts()` (0479) as said. Both were compared with their latest version on this branch and on `main`.
+- **`app.ingest_lead_write()`, `app.ingest_customer()` and `app.record_missed_call()` are not changed.** What changed is `commands/crm/ingest-lead.ts`: `customerHeld()` around the look-up. Whoever changes the look-up keeps it inside that loop.
+
+**With open work, from the front (P2).** `workFrontSql()` takes the 120 things of each kind that wait longest, names their customers, and `pressingWorkSql()` then says what presses most with each. At its edges:
+- **A customer with very many open things** can fill the 120 alone. Then fewer than a page is left, 960 of each kind are taken, and after that everything is read, by the statement that was there before.
+- **Equal times:** what waits exactly as long as the last thing taken may have more like it that were not taken, so only what waits longer is trusted. When everything has one time, nothing is trusted and everything is read.
+- **A page after a page** takes from the moment of the cursor on, that moment included, and leaves out what the page before had by time and id. A customer whose most pressing thing was on an earlier page does not come again.
+- **A team lead of several companies** is read company by company with the team they have there, each from its own front, and the pages are put together as before.
+- **A filter** that 2,000 customers or fewer meet starts from those customers; one that more meet is asked inside the front.
+- **The test** draws three sets of made-up data with a dozen moments for everything and customers with up to 44 things open, and holds the pages to the plain read of everything, row for row and page for page, for a caller, a team lead of one and of two companies and a General Manager, with and without filters. I broke the read in six ways that could leave out or misplace somebody and each time it failed: the reach ignored, ties trusted, the moment of the cursor left out, one half not looked at, its reach ignored, never taken further. A seventh, the filter left out of the front, it does not catch: the rows stay right and only the speed is lost.
+
+**A change of what a person reads: the counts of the customers' views stop at 1,000 and say "1,000+"** (P1), as the closed leads do. The foot of the list then says "50 of 1,000+ shown". Fewer are counted exactly; the pairs always are.
+
+**Times**, the middle and the longest in ms, on this VM:
+
+| Read | Executive before | after | Team lead before | after |
+|---|---|---|---|---|
+| 50,000 customers, one lead each: with open work | 173 / 181 | 83 / 95 | 96 / 106 | 79 / 96 |
+| the board, 400 cards | 105 / 119 | 126 / 138 | 84 / 92 | 116 / 139 |
+| Customers, All | 82 / 91 | 73 / 83 | 87 / 102 | 71 / 79 |
+| People and places | 55 / 73 | 51 / 61 | 52 / 64 | 53 / 60 |
+| 200,000 leads, as seat 5 filled them: with open work | 351 / 377 | 92 / 98 | 124 / 141 | 82 / 90 |
+| the counts of the customers' views | 467 / 493 | 199 / 221 | 156 / 165 | 42 / 45 |
+| the board | 209 / 224 | 143 / 168 | 150 / 161 | 118 / 126 |
+| the same with 49,000 customers in one company: with open work | not measured | 86 / 92 | not measured | 76 / 83 |
+| the counts | not measured | 188 / 229 | not measured | 45 / 49 |
+
+"Before" of the first four rows is the code before this round, of the others this round without P1 to P3. My machine is quicker than seat 5's (its Executive: 574 where mine had 351), so its times should be taken again on its data. No read of `customers-area-explain.ts` passes 136 ms at the middle or 161 at the longest. The dearest I found is an Executive's counts narrowed to one person in the one large company: 293 / 303, so its longest run is just over 300. [lists.md](../../04-architecture-appendix/lists.md) has the new figures.
+
+**S9, two buttons of a page.** Where they do not fit side by side, the other button has the first line to itself and the main one stands under it beside More; words wider than a line break inside the button. The page keeps as much room at its foot as the bar is high (`BarRoom`). It is in `components/shell/page.tsx` and `page-header-parts.tsx`, with one line in the design system's text; `packages/ui` is untouched. Eight kinds of page have two buttons, and I looked at each at 1440, 400 and 320 px and at twice the text, light and dark: Leads, the board, a customer (each view), a lead, a pair, Calling, Converting, and the form of `/design`. The pages with one button (Customers, Lead converters and the rest) keep their look. New lead and the counter have their buttons at the form's foot and use the same look there.
+
+**Corrections to the report of lane 1073**
+- **Nothing lost (R2):** a tag on a lead of one's choice and the wording's version were lost and are back (S1, S4). **The chats:** before, whoever opened a customer saw them; now whoever reads the customer's leads does. **The Inventory Manager and the Field Engineer see them no more**, because a chat belongs to selling and they read no lead (D5, as ruled). The server still answers them until `fu-chat-readers`.
+- **D6:** the whole number under People and places stays as on `main` for all who open a customer: the Project Manager, Accounts and the stores ring customers about visits, payments and goods. Lists and boards carry the last four digits at most. The client is asked who may see a whole number.
+- **R6:** the board is `components/leads/lead-board-screen.tsx`.
+- **Journeys that were broken and not named:** `agents.spec.ts`, `orders.spec.ts` (two) and `sizing-agent.spec.ts` still read the old customer's page and failed. They were not among those run. They are mended.
+
+**Files of others, changed and named:** `calling/call-list.tsx` (as ruled) and its words; `calling/workspaces.test.tsx` and `testing/mount.tsx` (a stand-in for the size observer); `queries/calls/call-queue.ts`, `queries/projects/project-visits.ts`, `commands/crm/loans-create.ts`, `commands/crm/ingest-lead.ts`, `queries/keyset-sort.ts` (`cursorValue()`).
+
+**Page weight:** no limit raised. New lead and the counter are at 187.9 of 188, so **0.1 kB is left where there was 0.3**: seat 14 measured 0.3 to 0.4 more from `vs-shell-panels`, so that join needs to find it. Calling 198.8 of 199, `/customers` 192.6 of 193, an order's page 211.5 of 212.
+
+**For the lead**
+- A number on the do-not-disturb list has no Call in the lists even where a consented service call may be made; the lead's own page offers that call. It was so before; by the number it now reaches more records.
+- **The board is dearer than before this round** at 50,000 (105 to 126 for an Executive, 84 to 116 for a team lead): each card now asks whether its number may be called (D1). It stays well under 300.
+- The two indexes of 0480 are made the plain way, inside the migration.
+- At twice the text the top bar's notice badge makes a page up to 18 px too wide at 320 px, and the pages of a lead and of Converting 1 px: the shell's and vs-leads's, not touched. A project's number under Quotes and orders is 22 px high (`account-projects.tsx`, vs-projects's).
+
+**Checks.** "Final code" is `d0282125f`. After it only three documents changed (the do-not-disturb state is read by the number), with `format:check` and db's unit tests run again.
+
+| Check | On | Result |
+|---|---|---|
+| typecheck, all workspaces | `a9e8c2f04`; `web` and `domain` again after the last test edits | exit 0 |
+| `pnpm lint`, the whole repository | final code | exit 0, no out-of-memory line. The two runs before it failed on nine errors in test files of this round, mended |
+| `format:check` | the last commit before this report | exit 0 |
+| `copy-lint`, `db:docs`, `machines:docs` | `a9e8c2f04`; `db:docs` again at the end | exit 0, nothing left to commit |
+| `db:generate` | final code | no schema changes |
+| unit tests | `a9e8c2f04`; web and db again later | exit 0: contracts 394, db 249, domain 4,578, copy-lint 20, ui 275, web 3,835 passed and 1 skipped |
+| build, `js-budget` | the product code as it is; only tests and documents changed after | exit 0, all 141 pages inside |
+| `check-doc-links.py` | `a9e8c2f04` | **exit 1 on one link, not of this slice**: `fu-label-files.md` names `docs/status-23-12` |
+| **the full security suite on 54335**, empty before | final code, clean tree | **exit 0**: db 3,975 passed (123 files), domain 3,863 passed (228), web 1,004 passed and 3 skipped (84) |
+
+**Journeys**, each run on a copy of a fresh seed, on the build of `72f6a7dd6`, whose product code is the final one; pictures not compared:
+- The slice's own (customers, leads, walk-in, duplicates, lead-forms, document-collection, documents, no-signal, team-lead-across): desktop-light and desktop-dark 85 passed, 2 skipped; phone 86 passed, 1 skipped.
+- The pages of the header's buttons (calling, converting, lead-page, shell, design): 139 passed, 10 skipped on each of the three displays.
+- Every other spec in desktop-light, in three parts: 183 passed and 1 skipped, 238 passed and 1 skipped, 187 passed and **1 failed**, `sizing-agent.spec.ts`. That one is mended and passes.
+- The journey for the height of an order's number came after these runs. It passes on phone and is skipped on a computer.
+
+**Not run:** the other specs in dark and on phone; the Linux pictures; the gitleaks scan; `EXPLAIN` on seat 5's own data. A phone in the hand and a screen reader were not tried.
+
+**Pictures the prep makes in Linux**, with those of lane 1073's list: every phone picture of a page with a bar of buttons may move by a line at its foot; surely `customers-list`, `leads-list`, `leads-board`, `customer-account`, `customer-people`, `customer-orders`, `duplicate-pair`, `leads-new-*`, `leads-walk-in`, `leads-new-wrong` and Calling's with a withdrawn consent. The sheets of this round, at `b1e9e8fde` and out of the tree since: [beside the drawing](https://github.com/techaust/shakti_prime/blob/b1e9e8fde/docs/runs/phase7/vs-customers-sheets/sheet-1-drawing.jpg), [the lists and the board](https://github.com/techaust/shakti_prime/blob/b1e9e8fde/docs/runs/phase7/vs-customers-sheets/sheet-2-lists.jpg), [a customer and a pair](https://github.com/techaust/shakti_prime/blob/b1e9e8fde/docs/runs/phase7/vs-customers-sheets/sheet-3-customer.jpg), [the forms and the buttons of other pages](https://github.com/techaust/shakti_prime/blob/b1e9e8fde/docs/runs/phase7/vs-customers-sheets/sheet-4-forms-and-buttons.jpg).
+
+**Scores**, computer and phone, light and dark alike
+
+| Screen | Computer | Phone | What keeps it from 10 |
+|---|---|---|---|
+| Leads, list | 9.5 | 9 | who asked; the switch's own line on a phone |
+| Leads, board | 9 | 9 | who asked; at 100 % a phone shows one stage at a time |
+| New lead, the counter | 9.5 | 9.5 | 0.1 kB of room |
+| Customers, list | 9.5 | 9 | the views' names run past the edge on a phone |
+| A customer | 9 | 9 | who asked, and a Call for each person; long on a phone |
+| A pair | 9 | 9 | the menu marks Leads (`nav.ts`) |
+| Lead converters | 9 | 9 | no drawing; the tab Duplicates (`nav.ts`) |
+
+None is under 9. The scores are mine and wait for the reviewer's.
 
 ## Review
 
