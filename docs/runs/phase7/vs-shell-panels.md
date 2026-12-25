@@ -497,5 +497,57 @@ The code judged is `92cf82fb3`, before the fix round of lane 1021. **No critical
 - The database on 54331 holds my records, and Harish Saini and Sanjay Rathi have company 2 as well: it needs to be made anew before any journey.
 - One typecheck of the throwaway copy ran for ten minutes outside the heavy-command lock, with 4 GB, from about 16:40 to 16:50 UTC, beside the last checks of `vs-leads`. It was my mistake, and I stopped it: a check of theirs that was slow or failed in that time may be due to it.
 
-### Data and weight, the check of the fixes, seat 11, lane 1023, 25-12-2026 (in progress)
-Read at `c693362b4`, built and served on 3032 on a fresh seed. So far D1, D2 and D3 are fixed by the rows: under Automatic "Yes, I am on it" leaves the assistant free and "No, it is on time" takes it back; a finished step and a cancelled project ask nothing; an erased name is none. The search as it is now lets out no more than before, staff included, for eleven roles and two customised ones. Still open here: D4 on the screen, the weight, and the tests with each mend taken out.
+### Data and weight, the check of the fixes, seat 11, lane 1023, 25-12-2026
+**Verdict: for what it lets out and what it weighs, it may merge.** D1 to D4 and W1 to W3 are fixed, and nothing critical, high or medium is open or new. Read at `c693362b4`, built and served on 3032 on a fresh seed. Before the merge it still needs the whole `pnpm test:security` on an empty database, which seat 7 did not run and I could not (mine holds my records), and `main` with #492, which is not in.
+
+**The first look's findings, each by the way it was found**
+
+| # | State | Seen |
+|---|---|---|
+| D1 | fixed | under Automatic, "Yes, I am on it" left the assistant Automatic with no event; "No, it is on time" took it back, `demotion_cause` `reversed`, one `agents.autonomy.demoted` |
+| D2 | fixed | `alertOpen` is false once the step is done, and once the project is cancelled |
+| D3 | fixed | the answer holds no name for an erased customer, for a caller, a General Manager and an Inventory Manager; no empty line in the centre |
+| D4 | fixed | the second person reads "This late step was answered already", and the question and its two buttons are gone |
+| W1, W2, W3 | done | the table of the weight below |
+
+Answered twice or by two people at once (the same key, two tabs, two people five times): one row and one audit row of the answer each time, as before.
+
+**The search as it is now,** the raw answers of the eleven roles in one company, another and all, and of a customised role in three forms
+- **Staff:** the Executive and HR find everyone of the companies in view, a General Manager their companies', a Sales Team Lead only the people they manage; the other seven roles nobody. With leave approval added to a Lead Converter, for a team it finds nobody they do not manage, and for the company the company's.
+- **What a hit holds** is the id, the company, the name and the office. A colleague's phone (whole, as dialled, its first or last five digits), their office and their email find nobody, but that the Executive finds a team member by email, as before this slice. Who left is not found; who is suspended still is, by name, for those who may open their page. Every person found opens, and nobody of another company is found.
+- **Customers and numbers as people write them** (`0`, `0091`, a dot, the first five digits; "order 1", "quote 1", "PO 1") find what the same person found before and no more. No answer holds a phone, a price or a total. Everyone who finds a customer by a number also reads that number on the customer's page, so the search is no way to guess one.
+- **The Inventory Manager:** the search, the notices, orders, the list, the customer and a dispatch hold no order's total and no quote's number. The customised role that sends goods and reads no leads: the same.
+- **Speed:** with 42,000 customers, 4,200 of them on the same first five digits, the whole answer took 0.2 s for those five digits and 0.1 s for more.
+
+**What else came since**
+- **Home** (#493): of my records, only the Executive and the General Manager read any there, of the companies in view; no rupee sign for the other nine roles.
+- **The erasure** (#494) and the cancelled visit: the two new kinds of notice name nothing to who may not read the record, and the erasure's names nobody at all.
+- **Not found:** the same 28 pairs of a role and a page, the same words and payload size three ways.
+- **No signal in a list:** it asks `/api/v1/health`, which says only that the app is up and its release. The long question lets nothing out.
+
+**Weight,** built three times: the code first reviewed (`92cf82fb3`), `main` as it is in the branch (`dc077ccf3`), and now; first load in kB
+
+| Page | Reviewed | `main` | Now | Limit, before and now |
+|---|---|---|---|---|
+| An order | 211.9 | 210.4 | 206.3 | 212, 208 |
+| `/calling` | 198.8 | 198.7 | 195.9 | 199, 196 |
+| `/converting` | 201.1 | 201.0 | 199.1 | 202, 200 |
+| A quote | 206.2 | 205.8 | 205.4 | 208, 207 |
+| `/settings/profile` | 187.7 | 188.7 | 187.8 | 191, 191 |
+| `/settings/notifications` | 187.9 | 183.8 | 187.8 | 188, 188 |
+| Home | 181.9 | 183.6 | 184.0 | 185, 185 |
+
+- **Against `main`** the other pages are 0 to 0.5 more, most 0.3 to 0.4, and `/design` 0.9. The first HTML of nine of ten pages is now 0.3 to 0.8 **less** than `main`'s; the notice settings' is 0.8 more, since that page alone carries its words.
+- **Under 1 kB left:** `/calling` 0.1, `/settings/payment-terms` 0.1, `/settings/lead-sources` 0.2, `/settings/notifications` 0.2, `/customers/[accountId]` 0.4, `/admin/integrations/tally` 0.5, `/inbox` 0.7, `/converting` 0.9, `/admin/teams` 0.9.
+- **Limits:** every one compared with both. Four came down, by what was given back to the whole kB, and none went up. `/settings/profile` gave back 0.9 and keeps its 191.
+
+**Would the tests notice each mend taken out?** Nineteen tried one at a time, in a throwaway copy. Fifteen fail a test: D1 both ways, D2 in both its halves, D3 in the list and for who sends goods, D4, the first digits, staff who left, a phone put in a staff hit, an order's signs, Help's links, the signal in both ways, and Back. The rest:
+
+| # | Severity | What no test I ran noticed | The smallest mend |
+|---|---|---|---|
+| C1 | low | **W3:** with its line taken out of `PAGE_WORDS`, the tests of `src/i18n` pass, though the round's table says that a test holds it. The type of `PageMessages` stops that one way; nothing stops the words from going back to every page another way | one line in `client-namespaces.test.ts`: the shell's words hold no `notifications.settings` |
+| C2 | low | **D3 for a team lead of several companies** (`customerNames()`): an empty name put back passes | the erased name in the test of the team lead of two companies |
+
+W1 passes its unit tests too, and the long question's scroll those of the kit, but each has its own keeper: with W1 or W2 taken out the pages would stand at about `main`'s weight, over their new limits, and `design.spec.ts` has a journey for the question. I read these two and did not run them.
+
+**Not run, and left behind:** no journeys but their sign-in (28 passed); no typecheck or lint of mine; the moved, erased and finished states were set by hand in the database. The database on 54332 holds my records, 42,000 customers among them, so **it needs to be made anew before any journey or suite.**
