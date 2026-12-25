@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026; the fix round on seat 19 (lane 997), Opus 5.6 at high, 24-12-2026 |
-| State | the last fix round on seat 3 (lane 1128), 25-12-2026: A to K mended, `origin/join/two` taken in, the three commands ask for what their page showed, the journeys run in the three projects; the whole `test:security` on a fresh database is next |
-| Next step | `test:security` on a fresh database; then seat 16 looks once more at A to H; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
+| State | the last fix round is done (seat 3, lane 1128), 25-12-2026: A to K mended, `origin/join/two` at `5e436eaa1` taken in, the three commands ask for what their page showed; the journeys and the whole `test:security` run on databases of their own, with four failures left that are the joined tree's |
+| Next step | seat 16 looks once more at A to H; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -533,7 +533,7 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 | G | `app.agent_group_limits_spent()` answers the assistants' names alone; the day and the limit are not the caller's to choose. The page says "group limit spent", since a company's own higher limit would not help | `agent-inbox.test.ts`, db `agents.test.ts`; the old sum: 1 fails |
 | H | `crm.source.archive` files the form's waiting messages under nobody (`app.ingest_source_let_go()`). A message set aside, a form connected and a form let go take one lock on the form, and `app.webhook_mark()` looks at the form once more under it | db `lead-ingest.test.ts` (5 new, three with two connections at once), web `lead-ingest.test.ts` with the reviewer's own case; without the letting go 2 and 1 fail, without a lock 3 or 2, without the reading again 2 |
 | J | No green beside records set aside, on the card, the row and in the details; the first page names the company Tally is closed for | `tally-standing.test.ts`, `page.test.tsx`; each of the three taken out: 1 fails each time |
-| K | No number of late updates; "No office computer reads this company yet"; how many of an assistant's last pieces of work the AI service left unanswered, and no green beside it | `connections.test.ts`, `page.test.tsx`, `assistants.test.ts`, `agent-inbox.test.ts`; the number back, the old sentence back, the page's share out: 1 fails each time |
+| K | No number of late updates; "No office computer reads this company yet"; how many of an assistant's last pieces of work the AI service left unanswered, and no green beside it | `connections.test.ts`, `page.test.tsx`, `assistants.test.ts`, `agent-inbox.test.ts`; the number back, the old sentence back, the page's share out, the server's count out: 1 fails each time |
 
 **The database changes** are in this slice's own two migrations, which no database but the seats' disposable ones had. My own database took the edited functions by hand, with their recorded hash, as earlier slices did; a fresh one applies them as written.
 
@@ -546,7 +546,7 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 
 **What the page showed.** `privacy.contact.set`, `tally.connector.rotate` and `agents.config.set` require `seen` and stand on ASKS. The assistant's page does not press `agents.config.set` but `agents.settings.save`, so that one sends its whole page as `seen` too and stands beside them; no screen starts `agents.config.set` any more. Each form names what changed and by whom, keeps what was typed, and a second press agrees. Two people, both orders and at the same moment: `agent-settings-save.test.ts` (new for both commands), `privacy.test.ts`, `tally.test.ts`.
 
-**Checks so far**
+**Checks**
 | Check | On | Result |
 |---|---|---|
 | Lint | whole repository on `6da56756f`; the files changed since on `8b58eb179` | clean |
@@ -573,10 +573,11 @@ The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, an
 |---|---|---|
 | `@shakti/db` | `322e2f046` | 4,058 passed (128 files) |
 | `@shakti/domain` | `850337d3f` | 4,687 passed, 2 failed (242 files) |
+| `web` | `4fd4777f5` | 1,073 passed, 3 skipped (88 files) |
 
 The two of the domain part are the joined tree's; the tests and the code under them are byte for byte those of `5e436eaa1`. Both explained from the rows they left:
-- **`document-collection.test.ts:419`**, "asks for the papers the page showed": it fails every time. The test writes its project straight into the table, with no steps (0 rows in `project_milestones` for it). It is of `53525fbe5`. Since vs-projects (`82fc9b72a`) a project's page names the papers of the step it stands at, so one with no step needs none, and the page answers an empty list. The test's project needs its steps.
-- **`joined-retention.test.ts:329`**, "one alone after an undo": it compares a customer's rows before and after, and `rowsOf()` (`erasure-support.ts:300`) reads them in no order. The three rows of `audit_logs` are the same three. Read by the table they come oldest first, as received; read by `audit_logs_aggregate_created_idx` newest first, as expected; both tried on these rows. The database went from the one plan to the other between the two reads. It needs an `order by`.
+- **`document-collection.test.ts:419`**, "asks for the papers the page showed": it fails every time, alone too. The test writes its project straight into the table, with no steps (0 rows in `project_milestones` for it). It is of `53525fbe5`. Since vs-projects (`82fc9b72a`) a project's page names the papers of the step it stands at, so one with no step needs none, and the page answers an empty list. The test's project needs its steps.
+- **`joined-retention.test.ts:329`**, "one alone after an undo": it compares a customer's rows before and after, and `rowsOf()` (`erasure-support.ts:300`) reads them in no order. The three rows of `audit_logs` are the same three. Read by the table they come oldest first, as received; read by `audit_logs_aggregate_created_idx` newest first, as expected; both tried on these rows. The database went from the one plan to the other between the two reads. Alone, on the same database, the file passes. It needs an `order by`.
 
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
@@ -591,6 +592,9 @@ The two of the domain part are the joined tree's; the tests and the code under t
 - **`origin/join/two` holds a line that keeps the web typecheck from ending.** In `apps/web/src/components/agents/shadow-review-sheet.tsx`, line 285, `const shadow: Translate = await getTranslations('agents.shadow');` compares a translator of a few words with one over all 18,000 messages (`Translate`, line 57). On the merged tree the check had not ended after 9 minutes with 9 GB. The change: drop `: Translate` there and the type on line 57, which nothing else uses. The check then takes under two minutes. It is made on this branch.
 - Tests of the joined tree that fail there too, none of this slice, left as they are: `design.spec.ts:104` and `:187` (vs-buying's), `document-collection.test.ts:419` (the join of vs-projects and what a page showed), and `joined-retention.test.ts:329` whenever the plan changes between two reads.
 - No screen starts `agents.config.set` any more: it can go, or stay for a later one.
+- "Not set up" rests on what is stored, and a message is kept for 90 days: a system whose setting has been gone for longer than that reads as never set up.
+- A message to an unknown number asks for a person for a day; after that it stands in the details alone, for 30 days.
+- Where a form is connected while a message of it is being read, the message is read again by the sweep, within a minute or so, and the page of the form does not count it.
 - `js-budget.json` still needs the owner's `checks-ok`; this round raised no limit.
 
 ## Review
