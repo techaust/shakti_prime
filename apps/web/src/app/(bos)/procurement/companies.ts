@@ -45,7 +45,10 @@ export function quoteCompanies(
   return [...(group ? [{ entityId: null, name: groupName }] : []), ...companies];
 }
 
-/** The companies whose purchase orders the person reads, by id, from what the shell knows. */
+/**
+ * The companies whose purchase orders the person reads (`readsOrders()`), by id, from what the
+ * shell knows.
+ */
 export function orderCompanies(
   principal: Pick<Principal, 'entityIds'>,
   entities: readonly CompanyAccess[],
@@ -55,8 +58,7 @@ export function orderCompanies(
       .filter(
         (e) =>
           principal.entityIds.includes(e.entityId) &&
-          (hasGrant(e.grants, 'inventory.stock.read', 'entity') ||
-            hasGrant(e.grants, 'procurement.po.write', 'entity')),
+          hasGrant(e.grants, 'inventory.stock.read', 'entity'),
       )
       .map((e) => [e.entityId, e.entityName]),
   );

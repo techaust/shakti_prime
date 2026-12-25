@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | built and reported on 24-12-2026: the definer, the five screens and their journeys; waits for the review |
-| Next step | the review by another seat, then the prep with the Linux baselines; `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | built and reported (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights; the suite's one failure mended and its file passing, the journeys green |
+| Next step | the lead's look; then the prep: `main` taken in, the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -355,6 +355,197 @@ What keeps each from 10:
 
 **Skills loaded:** `vercel-react-best-practices`, `vercel-composition-patterns`. `web-design-guidelines` and `writing-guidelines` only fetch their rules from a site outside the registries, which a builder may not reach, so they were not applied.
 
+### 24-12-2026, seat 9: the fix round (in the cloud, worktree `vs-prices`)
+Every finding of seat 1's review, 1 to 12, is mended by the lead's answers, each with a test. Every one of them was seen to fail.
+
+**A command takes one more, optional field:** `pricing.price.set` may be told `draftOnly`. It then holds the list's row against an approval in the same transaction, and refuses a list that is a draft no longer (`price_list_not_draft`; `price_list_closed` when it was withdrawn). The typed list sends it, and Set a price for a draft. Without it the command does what it did, for every other caller. Tests: denied, wrong company, saved, approved or withdrawn meanwhile, a shared list, and two sessions at once in both orders.
+
+**A shared file takes one more option:** `useLeaveGuard(unsaved, { goOnceSaved: true })` in `apps/web/src/components/screens/use-leave-guard.tsx`. A page that saves by itself passes it: what was asked for while something was being saved goes ahead once nothing is unsaved, without an answer. Only the typed list passes it; without it the guard does what it did, for its 12 other callers. Why it was needed stands under the findings.
+
+**The findings.** Short names: `sheet` is `apps/web/src/components/pricing/price-sheet.test.tsx`, `views` and `catalogue` are `price-views.test.ts` and `catalogue-queries.test.ts` in `packages/domain/tests/queries/`, `journey` is `apps/web/e2e/price-master.spec.ts`.
+
+| # | What changed | The test's case, and how it failed before the change |
+|---|---|---|
+| 1 | After a lost answer a row says "Checking" and asks the database what stands there before it says anything; until it knows, the next price is always sent and Escape reads first. If the read is lost too, the box says the answer did not arrive | `sheet`: "says Saved after a lost answer once it has seen the price there" (it said the answer did not arrive); "sends the old price typed back over one whose answer was lost" (the database kept 777, not 200); "puts back on Escape what the database holds, and nothing while it cannot be asked" (the box showed 200 over 888) |
+| 2 | One key a row, for the last price sent | `sheet`: "never says Saved over another price: 901 lost, 902, then 901 again" (the database held 902); "says a price is not saved where another stands when a lost one is tried again" (it said Saved) |
+| 3 | What is being saved, or being checked, counts as unsaved: for leaving, for closing the tab and for Approve | `sheet`: "asks before leaving while a price is being saved, and after it failed" (no question); "sends a price typed over one being saved after it, never beside it" (two went at once) |
+| 4 | A list that is a draft no longer stops being typed on, says who approved it and when, and names each price that was not saved; the page reads itself again. The command closes the last gap (above) | `sheet`: "stops the typing once the list is approved, says by whom and what was not saved" (5.00 was saved). `packages/domain/tests/commands/price-lists.test.ts`: "is saved on a draft, and refused once the list is approved or withdrawn", "waits for an approval on its way, and is refused when it goes through", "holds an approval back until it is saved, so the list approved has the price" (the price was taken) |
+| 5 | Only a space straight after the rupee sign is allowed; "100 200 300" is wrong, and commas group as before | `apps/web/src/screens/format.test.ts`: "reads a typed price as a two-decimal amount without rounding it"; `typed-price.test.ts`: '"100 200 300" over "24750.00"' (both read 100200300.00) |
+| 6 | `listPriceChanges()`, `listPrices()` and `listKitPrices()` ask `app.require_price_reader()`; `countUnpriced()`, which nothing called, is gone | `views`: "is never the Inventory Manager, whatever the role is granted, nor another role without" and "is refused by the database too, on both pools, with no check of the query's". `apps/web/tests/list-actions.test.ts`: "refuse an Inventory Manager whose customised role kept pricing.read, each by its action" (the changes were answered) |
+| 7 | A change names its list, its version and the day it counts from; one on a draft, or on a list withdrawn before its start, is no change | `catalogue`: "names the version of the list and the day a change counts from, and no price that never counted" (no day, and the draft's change listed) |
+| 8 | A draft whose start day has passed is left out of Set a price and What waits; its own page says so | `views`: "show one item's price today and on each list that may still change" (nine lists, not eight). `apps/web/src/app/(bos)/price-master/lists/[id]/page.test.tsx`: "is no longer typed on once the start day of the draft has passed, and says so" (fails with the rule taken out) |
+| 9 | A name of several lines no longer runs into the line under it | `journey`: "sets a price on a list in use, told that new quotes use it at once", which ends on the price lists at 320 px (with the old markup built, 6 px of overlap) |
+| 10 | Saved, Saving and Checking stand under the box on a phone | `journey`: "types the prices down by keyboard, mends one, approves it and withdraws it", at 320 px (with the old markup built, 48.8 px past the card) |
+| 11 | The effect is gone; the typed state is written in one place | `sheet`: "marks every price that did not leave, and leaves none on its way", thirty prices with no signal and no pause (fails with the effect put back, which proves the cause the review read from the code) |
+| 12 | Approve waits for what is being saved and looks again when it is confirmed | `sheet`: "waits for a price being saved, and refuses when that fails" (the question was open) |
+
+**The journeys found a fault of this round's own, now mended.** With what is being saved counted as unsaved (3), another view or page pressed at once after a price was held, and forgotten when the save ended: the press did nothing. Now the page opens as soon as the price is saved, and nothing is asked. The question comes when the save fails, or after a second of waiting, and goes away by itself if the save then ends well; a list approved meanwhile keeps the page. This is what the guard's new option is for. `sheet`, "another page chosen while a price is being saved", 4 cases, of which "opens once the price is saved, and nothing is asked" and "is asked about when the save takes long, and opens by itself if it ends well" were seen to fail; and the journey of 10 presses a view at once.
+
+**The same fault elsewhere in the slice:** Set a price, both forms of Dealer credit, the item's form, the kit's form and the pump curve's form now read again what stands after a lost answer, and ask before they are left (`components/sales-lists/after-lost.ts`; `after-lost.test.tsx`, 5 cases, all seen to fail).
+
+**`moneyFromTyped()` also serves** Loans, a project's costs, Incentive rules, Stock value (2 places), Expense claims, Warranty and Dealer credit (2 places). There too a space inside a number, or a rupee sign after it, is now wrong. Three prices joined by commas alone ("100,200,300") still read as one grouped number, since that is how a number is grouped.
+
+**The Low list**
+- Rules no test held: each was taken out again and its test failed. A failed price asks before leaving: `sheet`, "asks before leaving while a price is being saved, and after it failed". Approve refuses while a price is unsaved: `sheet`, "refuses while a price is not saved". A draft past its start day is not typed on: finding 8.
+- The broken days of one dealer: mended in Earlier figures (the day entered and the invoice's) and in Figure from. A day can still break at its dashes in a sentence, as at 320 px under a list's name: that is every screen's, and belongs in the shared date helper.
+- The 36 px link to a waiting draft is 44 px, measured at 400 and 320 px.
+- Differences from the drawing, unnamed before: the notice stands under the views, as on every list; Items, Kits and Price lists carry no counts, there is no In stock filter and no "18 of 45 shown", since no read gives them; a list says how many are not priced, since that is what is left to do.
+- Rows of 40 px with two lines: the kit's row height, the same on every list; not changed here.
+- `countUnpriced()`: gone.
+- The definer before the first statistics (0.43 s and 2.4 s): it lasts until the database counts its tables once after a first sync. Not changed here; the lead may want the connector's first sync to end with `ANALYZE`.
+
+**`main` taken in** (`c02a70fa5`, by `5dc62ae73`): 13 files conflicted. The shell's and i18n's follow what `feat/vs-shell` settled in its own merge of the same `main` (`e9184b407`), without anything of its later work. `main` redefines nothing that our 0461 to 0463 define; their journal entries follow 0458. With `useSayError()` and `useErrorWords()` on `main`, the three files named under "After #480" have moved, and `sales-lists/record-more.tsx` with them.
+
+**Tests changed, and why:** two older cases of `price-sheet.test.tsx` expected the page to speak straight after a lost answer; they now answer the read that comes first. Four suites that read prices as a made-up principal use a person known to the database, as `app.require_price_reader()` asks for one.
+
+**Checks on the final code**
+| Check | Result |
+|---|---|
+| Lint of the whole repository, typecheck of the 12 packages, `format:check`, `copy-lint` | clean |
+| Unit tests, all packages, forced | green; `web` 3,223 passed and 1 skipped (run again after the last change), `domain` 4,431, `db` 242, `contracts` 382 |
+| `pnpm build` | passes |
+| `js-budget` | **fails: 13 pages over by 0.1 to 1.2 kB**; see below |
+| `pnpm test:security` on `65f6682c7`, a fresh database with nothing run before it | **green**: `db` 123 files, 3,924 tests; `domain` 211 files, 3,459; `web` 79 files, 874, and 3 skipped. Changed since, by what the journeys found: `price-sheet.tsx`, `use-typed-prices.ts` and `use-leave-guard.tsx`, all three the browser's own, which no suite on Postgres reads |
+| Journeys on the final code (`1f78258c8`), a fresh database, no retries: `price-master`, `catalogue`, `dealer-credit`, `orders`, `orders-without-prices`, `uat`, `leave-guard`, `purchase-orders` | **green**: 71 passed in light, 71 in dark, 72 on the phone, the signing in of the people included; one journey is for the phone alone and is passed over on the computer |
+| The same but for `leave-guard`, before the last mends (`80810c179`) | 59 passed and 3 failed in each project; see below |
+| Document links | the one broken link is `main`'s (`fu-label-files.md`) |
+
+**An earlier run of the suite, on a used database, found one real fault:** `web`, `settings-page.test.ts` did not know the line Teams, a miss of my merge that `feat/vs-shell` had made good in its own. Its other failures (`alert-counts`, `attendance-review`, `order-views`, `quote-views`, `sync`) came from the journeys' seed and the plan script's 5,000 items on that database, and none came back on the fresh one. So the suite does not pass on a database the journeys were seeded on.
+
+**The three failures of the first journey run,** the same in each project:
+- `price-master`, typing the prices down: the held press above. Mended in the page; then green in the three projects.
+- `price-master`, the look at a wrapped name: no name wrapped where the journey looked. It now looks where one does; green in the three.
+- `purchase-orders`, "saves it once for that company, and is told when it has moved on": the shell asks before the company is changed, since my merge of `main` took the shell as `feat/vs-shell` has it. That branch's own version of the journey is taken in; green in the three.
+
+`e2e:seed` failed when run again after the journeys: its sizing run was refused (`quantity_out_of_bounds`), most likely because the catalogue's journeys add items and the agent's first choice is then another. The half-done seed leaves seven of the journeys' people unable to sign in, so another run needs a fresh database.
+
+**`js-budget`: 13 pages are over, and no limit was moved.** Kilobytes of JavaScript a page first loads, compressed:
+
+| Page | Now | Limit |
+|---|---|---|
+| `/orders/[entityId]/[orderId]` | 212.6 | 212 |
+| `/inventory/surplus` | 210.5 | 210 |
+| `/converting` | 202.2 | 202 |
+| `/calling` | 199.8 | 199 |
+| `/catalogue` | 196.2 | 196 |
+| `/catalogue/kits` | 196.2 | 195 |
+| `/customers/[accountId]` | 193.7 | 193 |
+| `/inbox` | 193.5 | 193 |
+| `/settings/lead-sources` | 190.5 | 190 |
+| `/admin/integrations/tally` | 190.4 | 190 |
+| `/admin/privacy/[id]` | 189.1 | 189 |
+| `/settings/payment-terms` | 188.6 | 188 |
+| `/admin/roles/[roleKey]` | 186.4 | 186 |
+
+The weight is the frame's, from the merge: `main` and the new shell both added to it. `feat/vs-shell` met the same on eleven pages after its own merge, and took 1.4 to 2.2 kB out of the shell. **Advice to the lead on the order:** `feat/vs-shell` goes to `main` first; this branch then takes `main` in and is measured again, before its pull request. The other way round this branch fails its own check. No page is over by more than the shell gave back.
+
+**Plans.** `listPriceChanges()` as an Executive, under row security, over 5,000 items and a list with 40 changes of one item: 26 rows in 4.9 ms. The script's history stood on lists the new rule leaves out, so it now makes one on a list in use. The other reads of Prices and items: 0.1 to 13.3 ms.
+
+**The look:** the typed list with a wrong, a saved and a lost price, a list approved while it was typed on, a passed draft, a list in use, the items, the kits, the price lists, one item, Set a price and one dealer, in light and dark at 1280, 400 and 320 px, though not each screen in all six. Two things mended on the way: a lost price no longer leaves an empty line under its box on a phone, and the days above.
+
+**For the prep**
+- `main` has moved to `7ccf03c51` since, with migrations up to 0471, and its own 0461 to 0463 among them. Ours (0461 to 0463 here) move after its last one, with later journal times; whatever they define is checked against `main`'s latest first.
+- `js-budget.json` needs the owner's `checks-ok`: new pages, and `/price-master` lower. No limit of a page that existed was raised.
+- `feat/vs-shell` stands at `31d8c7713`, not taken in.
+
+### 24-12-2026, the lead: what a person read is what happens
+
+`fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **the approval of a price list (tried: read at ₹48,000, live at ₹4,800), a dealer's terms, a kit's lines.** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
+
+### 24-12-2026, the lead: the check is accepted; the last mends
+
+13, 14, 16 and 17 now; 15 with the helper of `fix/fu-read-then-done`, which is this seat's own: when it stands, the screens of this area send `seen` for all six rows of its list (the approval, a dealer's terms, a kit's lines, the withdrawal of a list, an item, a pump's curve). 18 stays. `feat/vs-shell` is on `main` since 17:48 and `feat/vs-kit-rows` is reported: take both in, choose what stands where on a phone (its table names the Catalogue: the HSN code is no figure), measure the weights again, and give the list of pictures. Then `report: vs-prices last`; no further look but the lead's.
+
+### 24-12-2026, the lead: the helper for what a person read changes once more
+
+The review of the helper (`fix/fu-read-then-done`) found that a second press can agree to a change nobody was shown, when the fact is held by a mark (`markOf()`) or by the row's time alone. Until `report: fu-read-then-done helper mends` stands on that branch: hold a press to facts the page shows, never to a mark or a time alone. Before your own report, take that commit in and follow the recipe of AGENTS §5 as it then stands: `by` from the newest row that was read, no optional fact, and every question's words from what the press sends.
+
+### 24-12-2026, seat 9: the last round (lane 961, in the cloud, worktree `vs-prices`)
+
+**First, for the prep:** `main` stands at `23547e136` and holds the helper with its last mends and `feat/vs-kit-rows` with the badge mended. The prep takes both from `main`, and `tooMany` in `pricing/sheet-actions.tsx` can go there.
+**The commands of the orders** (`confirm-order.ts`, `dealer-credit.ts`, `order-shared.ts`) are on `fix/fu-as-read-a`, not on `fix/fu-read-then-done`; none of it is taken in here. This branch moved the lock of a dealer's credit into `order-shared.ts` and takes it in `dealer-credit.ts`, so whichever merges second joins the three files by hand.
+
+**`seen` is built on both sides here, for all six rows of this area:** `pricing.list.approve`, `pricing.list.archive`, `sales.dealer_terms.set`, `catalogue.kit.update`, `catalogue.item.update`, `catalogue.pump_curve.set`, each command with its screen. `fix/fu-read-then-done` leaves these six out. `seen` may be left out for now, as the lead ruled there; who sends none (the item import, the journeys' seed) works as before, and no assistant holds one of these rights.
+
+**The findings**
+| # | What is so now | Held by |
+|---|---|---|
+| 13 | A change that never came into force is not told as one: a price's history holds what quotes used, and its first price is the one its list was made with | `catalogue-queries.test.ts`, `price-views.test.ts` |
+| 14 | The counts of Not priced, Changed and All follow each saved price | `price-sheet.test.tsx` |
+| 15 | Set a price, the dealers' forms, the item's, the kit's and the curve's say done only when what is read again is what was sent; after a lost answer they read first | `after-lost.test.tsx` |
+| 16 | A row read for one search is never put under another | `price-sheet.test.tsx` |
+| 17 | The command itself refuses a price on a list that was approved or withdrawn meanwhile, with its own sentence, before the database does | `as-read-prices.test.ts` |
+| 18 | Stays, as ruled | |
+
+Each mend, and each rule of `seen` below, was taken out once and its test was seen to fail.
+
+**What each press is held to, and what it does when that moved** (`as-read-prices.test.ts`, 20 cases on two connections; `as-read-forms.test.tsx`)
+| Press | What the page showed |
+|---|---|
+| Approve a list | how many have no price, and the last price another person set on each of up to five items or kits, the newest first |
+| Withdraw a list | its state |
+| A dealer's limit and days | both figures |
+| Save a kit | its name, code and lines |
+| Save an item, save a curve | every box of the form; every point |
+
+The press is refused, nothing is saved, the form or the question stays open with what was typed, and the notice says what stood and what stands. A box nobody touched follows what stands. An approver's own prices never hold up their own approval. Who may read no prices is refused with nothing told.
+
+**The approval, found while looking at it:** a price typed wrong and put right by the same person was shown as two prices. Only the last one of each item or kit is told now.
+
+**The mended helper is taken in at `799e91bde`,** and its list for this branch, points 1 to 6, is met:
+- The six screens give the hook the words of each fact, and show a later failure beside the notice, not in its place. *What you read* and *you* come with it.
+- **Point 3 needed no change:** who may read no prices is refused as `forbidden` before the prices are read, in the same press, so no press passes without a check. `as-read-prices.test.ts` holds it with the strict runner.
+- `by` stays as it was in all six.
+- **No form of this area gives a way of its own to open the page again,** since each shows every fact it sends: none can come to that button. Only the approval can, and there it keeps what was typed in the list.
+
+**The review of the helper, on this side**
+- **H1:** no press here goes by a mark or by the time alone; every fact is written out. Where more than five prices were set since, the notice cannot show them all: the prices are then only named, and the notice asks to open the page again. That button closes the question and reads the list again behind it, with what was typed kept; a press before it is refused (its test). My own closing of the question, and its sentence, are gone.
+- **M1:** the facts are those of the moment the question or the form opened, and the question's count comes from them. **M2:** `by` is taken from the newest row the facts were read from (a price, a kit's line, a point of the curve); where that row is not known, nobody is named. **M3:** the only transform is a sort. **M4:** no `Set`, no `Map`, no fact left optional. **L6:** `seen` holds names, selling prices and limits; no person's words, and no supplier rate.
+- **The lock:** new terms and the confirmation of an order could pass each other, each under a lock of its own. Terms and dues now wait under `lockDealerCredit()`, as the confirmation does; `orders.test.ts` holds it on two connections.
+
+**On a phone** (`feat/vs-kit-rows` taken in at `786c191b8`): the price stands at the right of its row and the HSN code in the line under it; with several tiers the first one leads. A dealer shows what is left at the right, how they stand, and *Enter dues* across the row. On a typed list the box has a line of its own, with the change at the right.
+
+**Weights:** every page is within its limit and none was raised. `/catalogue/kits` was 0.3 kB over: the two kept lists shared a page file and each downloaded the other's table. Now 194.1 of 195, and `/catalogue` 195.0 of 196.
+
+**Plans** (`EXPLAIN (ANALYZE)` as the application's role, 5,000 items): the prices others set last on a list 6.1 and 6.5 ms as the Executive who approves (60 and 67 ms as a Lead Converter, who never does); priced lists as before; the change log of one item 2.2 ms.
+
+**Decisions the brief did not settle**
+- A price a new list only copied, or one typed back to what it was, is not shown as a change.
+- At most five of the others' prices are shown (`PRICES_BY_OTHERS_SHOWN`); the page holds the rest.
+- When only the name of an item inside a kit changed, the notice names nobody: the kit's own rows did not change.
+
+**Known and left:** counts of a page whose reading began before a save was committed can be one behind until the next save.
+
+**Found by the last checks and the last look, and mended**
+- The list of reads of several companies (`several-company-reads.ts`, new from `main`) did not know this area's reads. Prices stand under the group's own rows; the two of Dealer credit under *only a grant over whole companies opens them*, since `sales.credit.write` is asked for a whole company.
+- A code in `seen` (`sku`, `barcode`) took any text, and those fields are left whole by the masking of Aadhaar numbers. They now take only what a code may hold.
+- A refusal wrote a curve's points and a purchase unit's figure as they are stored (40.00) beside what the page had (40), so a point nobody changed looked changed. Both are written as the page does.
+
+**Checks on the final code** (the suite whole on `13dcf0bea`, which holds the helper at `799e91bde`)
+| Check | Result |
+|---|---|
+| `pnpm test:security` on a fresh database with nothing run before it | `db` 124 files, 3,982 passed; `domain` 221 files of 222, 3,766 passed and 1 failed, the list above; `web`, started by itself after that, 81 files, 975 passed and 3 skipped. The list mended: its file passes, 10 |
+| Changed since, and run again by their own files on the same database | the codes' form and the figures of a refusal: `as-read-prices`, `as-read`, the catalogue's and the orders' files, 113 passed; the last mend, 29 passed |
+| Unit tests, every package, forced | green: `web` 3,618 and 1 skipped, `domain` 4,535, `contracts` 391, `db` 249, `ui` 274. The last mend came after them |
+| Lint of the whole repository; `format:check`; `copy-lint` | clean; the files changed since linted again |
+| Typecheck of the 12 packages | clean; `contracts`, `domain` and `web` again after the codes, `domain` after the last mend |
+| `pnpm build`, `js-budget` | passes; all 155 pages within their limits, none raised |
+| The journeys | **green**, on a fresh database and a new build of the final code, no retries, one project at a time: `price-master`, `catalogue`, `dealer-credit`, `orders`, `orders-without-prices`, `uat`, `leave-guard`, `purchase-orders`: 72 passed in light, 72 in dark, 73 on the phone, the signing in of the people included; the one passed over on the computer is the phone's own. No step failed. **The pictures were written afresh and not compared,** so this says nothing of the baselines; none is in a commit |
+
+**The look** at 1280, 400 and 320 px, in light and dark though not each in all six: the lists, one item, the draft and the list in use, Dealer credit, one dealer, and every notice: the approval with one price and with more than it can show, the withdrawal, an item, a kit, a curve, a dealer's terms.
+
+**Pictures for the prep,** each in `desktop-light`, `desktop-dark` and `phone`. None of this VM's is in a commit.
+- **To make:** `price-master-{executive,read-only,item,kits-empty}`, `price-list-{in-use,typed-down,approve}` (`price-master.spec.ts`); `catalogue-{items,item,add-item}`, `imports-new-items`, `tax-rates`, `tax-rates-one-company` (`catalogue.spec.ts`); `dealer-credit`, `dealer-credit-{dealer,nobody,attention,held,no-limit}` (`dealer-credit.spec.ts`); `order-without-prices`.
+- **To delete:** nothing more; the 12 no journey takes were deleted in the earlier round.
+- **To look at first:** on the phone `price-master-executive`, `price-master-item`, `price-list-typed-down` and `dealer-credit-attention`, whose rows are new; in light and dark `price-list-approve`.
+- **With `feat/vs-kit-rows`:** its own list holds here too, nearly every list on a phone and `/design`.
+
+**For the prep, besides**
+- What is taken in here of `main` is `63a819c69`, through the helper; at `50bb35da5` it held migrations up to 0476. So our three (0474 to 0476 here) move after its last one, with later journal times. None of `main`'s 0472 to 0476 touches a function they define.
+- `feat/vs-kit-rows` is held here at `786c191b8`, where a badge breaks over two lines on a computer, as the Status of Items and Kits shows; its later commits `86346fe80` and `19c033ca7` mend it and come with `main`, so the pictures are made after that.
+- `js-budget.json` still needs the owner's `checks-ok`.
+- **With the helper's last mends from `main`,** `tooMany` in `pricing/sheet-actions.tsx` can go: the hook then remembers itself what the notice could show. What stays is `asked`, the facts the question was opened with, which is now the rule for every question, and `failureSince()`.
+
 ## Review
 
 ### 24-12-2026, seat 1 (lane 870), Opus 5.6 at high, on `03265d7b4`
@@ -417,3 +608,58 @@ By checklist point 10 (9 or more) only the edit page and the two dealer screens 
 
 #### Not checked
 The whole security suite, the journeys as a run, Lighthouse, a real voice reader and a real phone. `/api/v1`, exports, prints and the audit view were looked for in the code only: none reads the new queries. This database is filled with test rows and needs to be made fresh before the next run.
+
+### 24-12-2026, seat 1 (lane 879), Opus 5.6 at high: the check of the fixes, on `35a9a002a`
+
+**Verdict: it may go to the prep.** No high finding is open and none is new; the four that cost money are closed. New findings 13 and 14 are small and are mended before the merge, since One item and the typed list stand at 8 with them and the checklist asks for 9. The script budget, not this review, sets the order: `feat/vs-shell` goes to `main` first.
+
+Seen in the production build on a fresh database: each finding found the way it was found the first time, on a slow line, with answers lost and with two people, and what stood on the screen held against the row in the database.
+
+#### The old findings
+| # | | How it was seen |
+|---|---|---|
+| 1 | closed | Answer lost, the page reads and says Saved: 777 and 777. Answer and read both lost: marked, and it asks before leaving; Escape then changes nothing; the old price typed back is sent and stored (100, 100). Escape once the line is back shows what is stored (889, 889). A price typed over one that never left on a slow line: the later one is stored |
+| 2 | closed | 901 lost, 902, 901 again: 901 on the screen and in the database, also after the mark has gone. 901 lost, another person sets 950, Try again: "not saved", and Escape shows 950 |
+| 3 | closed | Ten prices on their way with 3 s a call: closing the tab asks; a link waits, asks after a second, and goes by itself once all ten are stored (28 s) |
+| 4 | closed | Three prices on their way while another person approves, starting today: none stored, no box left, who approved and when, the three named with what was typed, the badge In use, the keyboard on the notice. The same when the list is withdrawn. Leaving is free |
+| 5 | closed | Cells one under another or side by side, "24 750", "1.250,50": wrong, nothing stored. "₹ 1,250" is 1250.00. Set a price refuses the same |
+| 6 | closed | The Inventory Manager whose customised role kept `pricing.read` is refused by every price read, on both pools; so is the sizing agent |
+| 7 | in part | A draft's prices, and those of a list withdrawn before its start, are left out; version and day are named. Once the draft is approved its slips come in: finding 13 |
+| 8 | closed | A draft of 20-12-2026 stands neither in Set a price nor in What waits; its own page says why |
+| 9 | closed | Kits, a kit and the price lists at 400 and 320 px: no line touches the one under it (measured) |
+| 10 | closed | Saved stands whole under the box at 400, 360 and 320 px |
+| 11 | closed | 80 prices with no signal and no pause: 80 marked (27 hung before). Signal gone and back: 6 marked, none unmarked and not stored |
+| 12 | closed | Approve pressed over a save that fails: no question, and it says why. Over one that ends well: the question comes after the price is stored |
+
+**The Low list:** closed are the untested rules, the days of one dealer, the 36 px link (44 now) and `countUnpriced()`; the differences from the drawing are named. Left with a reason given: the rows of 40 px, a day that breaks in a sentence on a phone, the definer before the first statistics.
+
+#### New findings
+| # | Rank | Where | What is wrong, and how it was seen | Fix |
+|---|---|---|---|---|
+| 13 | medium | `packages/domain/src/queries/pricing/price-history.ts`, `priceChangesQuery()` | **A draft's slips become price changes when it is approved, and each says it counts.** 100, then 100200300, then 120 typed on a draft, then approved for 01-02-2027: One item shows "from ₹10,02,00,300.00 to ₹120.00" and "from ₹100.00 to ₹10,02,00,300.00", both "Counts from 01-02-2027". Only 120 ever will. Everyone who reads prices sees it, a tele-caller too | Of the changes made before a list starts, show the last one only, or name the others as typed on the draft; with a test |
+| 14 | medium | `components/pricing/use-typed-prices.ts`, `readRow()` | **The counts of the search before stand over the new one.** The search is not held while a price is saved. A price typed under "Review", the search cleared at once: the page says "Not priced 0, Changed 20, All 22" and the yellow notice is gone; true were 95, 20 and 119, and "95 items and kits have no price yet". It stays until the page is read again. Approve counts afresh, so its question is right | Take the counts only while the search they were asked for is still the page's |
+| 15 | medium | `components/pricing/set-price.tsx`, and every form on `after-lost.ts` | **Set a price can still say a price that does not stand:** 661 lost, another person sets 950, the same pressed again: "Review valve 16 is now ₹661.00", and 950 is stored. The key is replayed, as in finding 2. The table behind shows 950. By the code the dealers' forms and the item's say Saved the same way | Belongs with `seen` on `fix/fu-read-then-done`; until then, say done only when what is read again is what was sent |
+| 16 | low | `use-typed-prices.ts`, `readRow()` | A price in doubt stays in sight under another search, but the row is asked for within that search and not found. Try again then says "This changed while you were working on it" though 727 is stored; a second press says Saved. Escape takes the row away without a word | Ask for the row alone, without search and category |
+| 17 | low | tests | Four new rules no test holds; each was taken out and all stayed green: a box that is checking counts as unsaved; Approve looks again when the question is confirmed; the database's own check in `listPriceChanges()` and in `listPrices()`. The report names a test for the last two, but it asks other functions | One case each |
+| 18 | low | the same page | A price that reaches the server only after its connection broke (sent 2.5 s late by hand) and after Escape has read the row: the page shows 950, 616 is stored, no mark. Rare, and no page can know it | None now; what is read at the approval (`seen`) catches it |
+
+#### `fix/fu-read-then-done`
+The lead's section is right: that branch's list has the three high rows of this area (the approval, a dealer's terms, a kit's lines) and gives them to this slice's screens; its helper was not there when the round ended (`478fba1b4` is work in progress). It also has the withdrawal of a list, an item's details and a pump's curve, below high, which the section leaves out. What is missing is seat 9's word: the lead's answer came in after the report was written, so neither the report nor "Next step" at the top says that this part is left for the last round there. The prep adds that line; until that branch is on `main`, an approval can still put in use a price changed after it was read.
+
+#### Rules taken out
+20 in the web app and 8 in the domain, one at a time, all put back: 23 were caught by a test. Four were not (finding 17). For one more, that Approve looks again after it has counted, the look before the counting covers the case the tests have.
+
+#### Scores
+| Screen | Before | Now | What takes points |
+|---|---|---|---|
+| Prices and items | 8 | 9 | tight rows; two notices over the list |
+| One item | 7 | 8 | finding 13; stock far down on a phone |
+| Its edit page | 9 | 9 | a long form |
+| A kit | 8 | 9 | the same history as an item |
+| The draft being typed | 5 | 8 | findings 14 and 16 |
+| The approval question | 8 | 9 | does not say what changed since it was read (`fu-read-then-done`) |
+| Dealer credit | 9 | 9 | the third view cut on a phone |
+| One dealer | 9 | 9 | what is left said three times |
+
+#### Also seen, and not seen
+Eight pages in light and dark at 1280 and 400 px and in light at 320: axe clean, nothing slides sideways. The suites of the touched files are green (164 in the web app, 38 and 51 in the domain). `js-budget` fails on the 13 pages the report names and on no other. Not run: the whole security suite and the journeys (seat 9's are green on the same code), Lighthouse, a real phone, a voice reader. The database on 54331 holds review rows and wants to be made fresh.

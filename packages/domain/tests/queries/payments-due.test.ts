@@ -508,11 +508,13 @@ describe('readCustomerReach', () => {
       {
         accountId: part.accountId,
         phone: { e164: part.e164, contactName: `Contact ${part.name}` },
+        noCall: null,
         threadId: null,
       },
       {
         accountId: oldest.accountId,
         phone: { e164: oldest.e164, contactName: `Contact ${oldest.name}` },
+        noCall: null,
         threadId: chats[1],
       },
     ]);
@@ -534,12 +536,20 @@ describe('readCustomerReach', () => {
                 now() - interval '2 days', now() - interval '1 day', ${converter.id})`,
     );
     for (const c of [dnd, out]) {
-      expect(await reach(converter, [c.accountId])).toMatchObject([{ phone: null }]);
+      expect(await reach(converter, [c.accountId])).toMatchObject([
+        { phone: null, noCall: 'do_not_call' },
+      ]);
     }
+    // With no number kept at all, that is why.
+    const none = await customer(converter);
+    await asMigrator((m) => m`delete from contact_phones where contact_id = ${none.contactId}`);
+    expect(await reach(converter, [none.accountId])).toMatchObject([
+      { phone: null, noCall: 'no_number' },
+    ]);
   });
 
   it('answers with nothing to press for a customer the caller does not read', async () => {
-    const nothing = { accountId: oldest.accountId, phone: null, threadId: null };
+    const nothing = { accountId: oldest.accountId, phone: null, noCall: null, threadId: null };
     expect(await reach(outsider, [oldest.accountId])).toEqual([nothing]);
     expect(await reach(exec, [oldest.accountId], OTHER)).toEqual([nothing]);
     await expect(reach(accountsOther, [oldest.accountId])).rejects.toMatchObject({

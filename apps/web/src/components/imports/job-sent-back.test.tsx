@@ -3,7 +3,7 @@ import type { ImportJobDto, ImportReconciliationDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import en from '../../../messages/en.json';
 import { rowParts, screenKind } from '../../screens/import-wizard';
 import type { JobMoreItem } from './job-more';
@@ -11,12 +11,13 @@ import type { JobMoreItem } from './job-more';
 // Adding answers with the job at its check again when a customer or vendor a row may be came since
 // the rows were checked (`imports.job.commit`): the screen says so, over the rows as read again.
 
-const server = vi.hoisted((): { answer: unknown; progress: unknown } => ({
+const server = vi.hoisted((): { answer: unknown; progress: unknown; replace: Mock } => ({
   answer: undefined,
   progress: undefined,
+  replace: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: server.replace }),
   usePathname: () => '/imports/1/x',
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -167,6 +168,7 @@ beforeEach(() => {
   root = createRoot(host);
 });
 afterEach(() => {
+  server.replace.mockClear();
   act(() => {
     root.unmount();
   });
@@ -184,6 +186,10 @@ describe('an import whose rows come back to be looked at when they are added', (
     expect(alerts()).toEqual([`${words.title}${words.vendor}`]);
     expect(host.textContent).toContain('Add 2 vendors');
     expect(host.textContent).toContain('Nothing is added yet.');
+    // The rows it is about are the ones the page opens on.
+    expect(server.replace.mock.calls).toEqual([
+      [`/imports/1/${ID}?rows=suggested`, { scroll: false }],
+    ]);
   });
 
   it('says it of customers for a file of customers or leads', async () => {
@@ -199,6 +205,7 @@ describe('an import whose rows come back to be looked at when they are added', (
   });
 
   it('says it as well when every row was left out while adding went on', async () => {
+    server.replace.mockClear();
     vi.useFakeTimers();
     show({ state: 'committing' });
     server.progress = { ok: true, data: { ...job, updatedAt: later } };
@@ -209,6 +216,7 @@ describe('an import whose rows come back to be looked at when they are added', (
     show({ updatedAt: later });
     expect(alerts()).toEqual([`${words.title}${words.vendor}`]);
     expect(host.textContent).toContain('Add 2 vendors');
+    expect(server.replace).toHaveBeenCalledOnce();
     for (const item of ['remap', 'discard']) expect(host.textContent).toContain(`more:${item}`);
   });
 
@@ -246,6 +254,7 @@ describe('an import whose rows come back to be looked at when they are added', (
     expect(document.body.textContent).not.toContain('came onto your list');
     server.answer = { ok: true, data: { ...job, state: 'committing', updatedAt: later } };
     await press('Add 2 vendors');
+    expect(server.replace).not.toHaveBeenCalled();
     show({ state: 'committing', updatedAt: later });
     expect(document.body.textContent).not.toContain('came onto your list');
   });

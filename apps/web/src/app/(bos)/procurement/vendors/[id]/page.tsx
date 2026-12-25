@@ -152,6 +152,10 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
       items={items}
       quoteCompanies={quoteFor}
       uploadLimit={quoteDocumentLimit()}
+      openOrders={{
+        numbers: orders.map((order) => order.poNo),
+        more: work?.ok === true && work.data.nextCursor !== null,
+      }}
     >
       <Page
         title={vendor.name}
@@ -197,36 +201,38 @@ export default async function VendorPage({ params }: { params: Promise<{ id: str
             }
           />
         )}
-        <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
-          <div className="flex min-w-0 flex-col gap-8">
-            {work === undefined ? null : work.ok ? (
-              <VendorOrders
-                rows={orders}
-                worth={worth}
-                companies={several ? companies : undefined}
-                more={work.data.nextCursor !== null}
-                all={buyingAddress('/procurement/orders', {
-                  view: work.data.nextCursor === null ? 'received' : 'due',
-                  vendor: vendor.id,
-                })}
+        <div className="@container min-w-0">
+          <div className="grid min-w-0 gap-x-9 gap-y-8 @3xl:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+            <div className="flex min-w-0 flex-col gap-8">
+              {work === undefined ? null : work.ok ? (
+                <VendorOrders
+                  rows={orders}
+                  worth={worth}
+                  companies={several ? companies : undefined}
+                  more={work.data.nextCursor !== null}
+                  all={buyingAddress('/procurement/orders', {
+                    view: work.data.nextCursor === null ? 'received' : 'open',
+                    vendor: vendor.id,
+                  })}
+                />
+              ) : (
+                <ReadAgain
+                  title={t('vendor.orders.failed')}
+                  failure={firstFailure(work) ?? { error: 'internal', attempt: 0 }}
+                />
+              )}
+              <VendorSupplies
+                rows={rows}
+                earlier={earlier}
+                rates={quotes !== undefined}
+                rights={rights}
+                quotedTo={quotedTo}
               />
-            ) : (
-              <ReadAgain
-                title={t('vendor.orders.failed')}
-                failure={firstFailure(work) ?? { error: 'internal', attempt: 0 }}
-              />
-            )}
-            <VendorSupplies
-              rows={rows}
-              earlier={earlier}
-              rates={quotes !== undefined}
-              rights={rights}
-              quotedTo={quotedTo}
-            />
-          </div>
-          <div className="flex min-w-0 flex-col gap-8">
-            <VendorPeople contacts={contacts} rights={rights} />
-            <VendorTerms vendor={vendor} />
+            </div>
+            <div className="flex min-w-0 flex-col gap-8">
+              <VendorPeople contacts={contacts} rights={rights} />
+              <VendorTerms vendor={vendor} />
+            </div>
           </div>
         </div>
       </Page>

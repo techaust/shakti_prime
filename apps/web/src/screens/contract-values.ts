@@ -11,7 +11,7 @@
 // The app shell's own: the theme, contrast and password values.
 export { CONTRASTS, isTheme, PASSWORD_MIN_LENGTH, THEMES } from './theme-values';
 
-// Team members, sessions and what a role may see.
+// People, sessions and what a role may see.
 export {
   USER_STATUSES,
   SESSION_REVOKE_REASONS,
@@ -57,6 +57,7 @@ export {
 
 // WhatsApp and a company's channels.
 export {
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,
@@ -170,6 +171,7 @@ export {
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
   PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
   PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
@@ -231,6 +233,7 @@ export {
 
 // Leave and time away.
 export {
+  REINSTATE_REASON_MAX,
   LEAVE_REQUEST_STATES,
   LEAVE_MOVEMENT_KINDS,
   ISO_WEEKDAYS,
@@ -313,6 +316,7 @@ export {
   MILESTONE_STEPS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
 } from './contract-values-by-area/payments';
 
@@ -328,6 +332,8 @@ export {
   PRIVACY_KEPT_REASONS,
   PRIVACY_EXPORT_SECTIONS,
   PRIVACY_ERASED_RECORDS,
+  PRIVACY_ITEM_KINDS,
+  PRIVACY_WAITING_RECORDS,
 } from './contract-values-by-area/privacy';
 
 // Tally's stock figure against ours.

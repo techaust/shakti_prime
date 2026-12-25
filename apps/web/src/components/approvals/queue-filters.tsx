@@ -13,6 +13,7 @@ export function QueueFilters({
   return (
     <ListFilters
       label={t('label')}
+      wraps
       search={{ param: 'q', label: t('typed'), least: APPROVALS_SEARCH_LEAST }}
       filters={[
         {

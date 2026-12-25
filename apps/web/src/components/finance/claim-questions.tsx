@@ -1,8 +1,7 @@
 'use client';
 
 import type { ExpenseApprovalClaimDto } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
+import { Button, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
@@ -15,10 +14,14 @@ import {
   EXPENSE_REJECTION_REASON_MIN,
 } from '../../screens/contract-values';
 import { formatRupees } from '../../screens/format';
+import { AskedQuestion } from './asked-question';
 import { useAsking } from './use-asking';
 
 /** The claim a question is about. */
 type AskedClaim = Pick<ExpenseApprovalClaimDto, 'id' | 'entityId' | 'person' | 'total'>;
+
+/** The step the page showed a claim at, which a refusal of it is held to. */
+type AskedStep = Extract<ExpenseApprovalClaimDto['state'], 'submitted' | 'manager_approved'>;
 
 /**
  * Approve a claim, on its page or on its row, at the step the reader may take: as its manager,
@@ -49,7 +52,7 @@ export function ApproveClaim({
       >
         {onRow ? t('open') : t('openSum', { total })}
       </Button>
-      <Question
+      <AskedQuestion
         {...question}
         title={t('question', { total, person: claim.person })}
         detail={t(`next.${step}`)}
@@ -65,43 +68,45 @@ export function ApproveClaim({
 
 /**
  * Turn down a whole claim with the reason its person reads on My expenses. It is final: to be
- * paid, the person makes a new claim.
+ * paid, the person makes a new claim. The reason is kept here, beside the question, so it is still
+ * written when the question opens again: a claim a colleague approved meanwhile can be turned down.
  */
-export function TurnDownClaim({ claim }: { claim: AskedClaim }) {
+export function TurnDownClaim({ claim, step }: { claim: AskedClaim; step: AskedStep }) {
   const t = useTranslations('finance.expenses.turnDown');
   const { ask, run, question } = useAsking(rejectExpenseClaim);
-  const [tooShort, setTooShort] = useState(false);
+  const [reason, setReason] = useState('');
+  const given = reason.trim();
   return (
     <>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          setTooShort(false);
-          ask();
-        }}
-      >
+      <Button variant="secondary" onClick={ask}>
         {t('open')}
       </Button>
-      <Question
+      <AskedQuestion
         {...question}
-        {...(tooShort ? { error: t('reasonMissing') } : {})}
         serious
         title={t('question', { person: claim.person })}
         detail={t('detail')}
         confirmLabel={t('confirmButton')}
         keepLabel={t('keep')}
-        reason={{
+        field={{
           label: t('reason'),
           helper: t('reasonHelper'),
-          required: true,
-          maxLength: EXPENSE_REJECTION_REASON_MAX,
-          missingText: t('reasonMissing'),
+          control: (
+            <Textarea
+              name="reason"
+              rows={3}
+              required
+              maxLength={EXPENSE_REJECTION_REASON_MAX}
+              value={reason}
+              onChange={(event) => {
+                setReason(event.target.value);
+              }}
+            />
+          ),
+          ...(given.length < EXPENSE_REJECTION_REASON_MIN ? { problem: t('reasonMissing') } : {}),
         }}
-        onConfirm={(reason) => {
-          const short = reason.length < EXPENSE_REJECTION_REASON_MIN;
-          setTooShort(short);
-          if (short) return;
-          run({ id: claim.id, entityId: claim.entityId, reason }, () => t('done'));
+        onConfirm={() => {
+          run({ id: claim.id, entityId: claim.entityId, step, reason: given }, () => t('done'));
         }}
       />
     </>

@@ -114,6 +114,7 @@ export function checkVendorRow(
       for (const key of path) at = (at as Record<string, unknown> | undefined)?.[key];
       if (at === undefined) add({ field, code: 'required' });
       else if (field === 'personPhone') add({ field, code: 'phone_invalid' });
+      else if (field === 'gstin') add({ field, code: 'gstin_invalid' });
       else if (issue.code === 'too_big' && typeof at === 'string') add({ field, code: 'too_long' });
       else add({ field, code: 'invalid' });
     }
@@ -138,6 +139,7 @@ export interface KnownVendor {
    * GSTIN brings it back, where one a person archived is refused.
    */
   archivedByRollback: boolean;
+  createdAt: Date | string;
 }
 
 /** The vendors of the master with these GSTINs, by GSTIN. */
@@ -145,15 +147,15 @@ export async function vendorsByGstin(
   tx: RequestTx,
   gstins: readonly string[],
 ): Promise<Map<string, KnownVendor>> {
-  const found = new Map<string, KnownVendor>();
-  for (const gstin of new Set(gstins)) {
-    const [row] = (await tx.execute(sql`
-      select v.id, v.is_active as "isActive",
-             (not v.is_active and v.archived_by_import is not null) as "archivedByRollback"
-        from vendors v where v.gstin = ${gstin} limit 1`)) as unknown as KnownVendor[];
-    if (row) found.set(gstin, row);
-  }
-  return found;
+  if (gstins.length === 0) return new Map();
+  const rows = (await tx.execute(sql`
+    select v.gstin, v.id, v.is_active as "isActive", v.created_at as "createdAt",
+           (not v.is_active and v.archived_by_import is not null) as "archivedByRollback"
+      from vendors v
+     where v.gstin in (select jsonb_array_elements_text(${JSON.stringify([...new Set(gstins)])}::jsonb))`)) as unknown as (KnownVendor & {
+    gstin: string;
+  })[];
+  return new Map(rows.map(({ gstin, ...vendor }) => [gstin, vendor]));
 }
 
 /** The refusal of a GSTIN whose vendor a person archived. */
@@ -239,7 +241,7 @@ export async function commitVendorRow(
           leadTimeDays: now.leadTimeDays,
           notes: now.notes,
         },
-        contacts: null,
+        added: null,
         changedAt: updated.updatedAt,
       };
     } else {
@@ -260,7 +262,7 @@ export async function commitVendorRow(
       }));
       const contacts = { vendorId, contacts: [...had, person] };
       await ctx.run(setVendorContacts, contacts, nested);
-      if (undo !== undefined) undo.contacts = had;
+      if (undo !== undefined) undo.added = person;
     }
   }
   if (undo !== undefined) {

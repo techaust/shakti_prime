@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '../../screens/format';
+import { istDay } from '../../screens/ist';
 import { istTime, visitHref } from '../../screens/schedule';
 import { useClashText, type Names } from './use-conflict-words';
 import { useVisitName } from './use-visit-words';
@@ -16,14 +17,14 @@ export function ClashBand({
   entityId,
   visits,
   names,
-  week,
+  day,
 }: {
   entityId: number;
   /** Those that clash and are still to come. */
   visits: readonly BoardSlotDto[];
   names: Names;
-  /** Several days are shown, so each is said with its day. */
-  week: boolean;
+  /** The one day shown; a visit of another, or of one of several, is said with its day. */
+  day: string | undefined;
 }) {
   const t = useTranslations('schedule.clash');
   const nameOf = useVisitName();
@@ -42,7 +43,7 @@ export function ClashBand({
       title={t('title', { count: visits.length })}
       detail={
         <span aria-live="polite">
-          {`${t(week ? 'on' : 'at', said)} ${clashes(visit.conflicts)}`}
+          {`${t(istDay(new Date(visit.startsAt)) === day ? 'at' : 'on', said)} ${clashes(visit.conflicts)}`}
         </span>
       }
       action={

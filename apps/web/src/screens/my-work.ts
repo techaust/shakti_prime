@@ -61,11 +61,14 @@ export function myWorkTabs(
   return MY_WORK_TABS.filter((tab) => open[tab]);
 }
 
-/** A day that came out wrong and may be put right: no check-out, or nothing recorded at all. */
+/**
+ * A day that came out wrong and may be put right: no check-out, or nothing recorded at all, in any
+ * of the person's companies.
+ */
 export function dayToLookAt(day: AttendanceDayDto, today: string): 'noCheckOut' | 'absent' | null {
   if (!canAskToCorrect(day, today)) return null;
   if (day.marks.includes('no_check_out')) return 'noCheckOut';
-  return day.status === 'absent' ? 'absent' : null;
+  return day.status === 'absent' && !day.elsewhere ? 'absent' : null;
 }
 
 /** For the first days of a month the last days of the one before are still worth asking about. */
@@ -78,19 +81,34 @@ export function monthsToLookAt(today: string): string[] {
   return before === now ? [now] : [now, before];
 }
 
-/** The days with no check-out in the months read, newest first. */
-export function daysWithoutCheckOut(
+/** A day of the person's own, in one of the companies whose staff list has them. */
+export interface OwnDay {
+  day: AttendanceDayDto;
+  employeeId: string;
+  entityId: number;
+}
+
+/**
+ * The days of the months read that came out wrong, newest first: those with no check-out, and
+ * those with neither a check-in nor leave.
+ */
+export function daysToPutRight(
   months: readonly MyAttendanceMonthDto[],
-): { day: AttendanceDayDto; employeeId: string }[] {
-  return months
-    .flatMap(({ days, employeeId, today }) =>
-      employeeId === null
+): Record<'noCheckOut' | 'absent', OwnDay[]> {
+  const found = months
+    .flatMap(({ days, employeeId, records, today }) => {
+      const record = records.find((r) => r.employeeId === employeeId);
+      return record === undefined
         ? []
-        : days
-            .filter((day) => dayToLookAt(day, today) === 'noCheckOut')
-            .map((day) => ({ day, employeeId })),
-    )
-    .sort((a, b) => (a.day.date < b.day.date ? 1 : -1));
+        : days.flatMap((day) => {
+            const why = dayToLookAt(day, today);
+            return why === null ? [] : [{ why, day, ...record }];
+          });
+    })
+    .sort((a, b) => (a.day.date < b.day.date ? 1 : a.day.date > b.day.date ? -1 : 0));
+  const of = (which: 'noCheckOut' | 'absent') =>
+    found.flatMap(({ why, ...own }) => (why === which ? [own] : []));
+  return { noCheckOut: of('noCheckOut'), absent: of('absent') };
 }
 
 /** How long a claim turned down and not copied stays among the things to do. */

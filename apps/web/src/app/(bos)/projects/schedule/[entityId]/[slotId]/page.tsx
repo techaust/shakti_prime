@@ -133,7 +133,7 @@ export default async function VisitPage({ params }: Props) {
       width="detail"
     >
       <div className="flex min-w-0 flex-col gap-7">
-        <VisitBand read={read.data} acted={acted} clashing={clashing} />
+        <VisitBand read={read.data} acted={acted} clashing={clashing} now={now} />
         <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-3">
           <div className="flex min-w-0 flex-col gap-8 lg:col-span-2">
             <VisitFacts read={read.data} entityId={entityId} />

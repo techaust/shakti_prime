@@ -4,17 +4,18 @@
 
 import type {
   BoardSlotDto,
+  PlannedSlotAsRead,
   ProjectState,
   ScheduleConflictDto,
   ScheduleSlotState,
   ScheduleView,
-  SeenAway,
+  SeenClash,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
+import { addressOf } from './address';
 import { IST_OFFSET_MS, istDay } from './ist';
 import {
-  addressOf,
   istTime,
   visitHref,
   type ScheduleAddress,
@@ -111,7 +112,7 @@ export function placeOfMove(
 
 /** The form that moves a visit, at the place it was dropped on or offered. */
 export function moveVisitHref(entityId: number, slotId: string, place?: VisitPlace): Route {
-  return addressOf(`${visitHref(entityId, slotId)}/move`, { who: place?.who, at: place?.at });
+  return addressOf(`${visitHref(entityId, slotId)}/move`, { ...place });
 }
 
 export function recordAwayHref(entityId: number): Route {
@@ -428,15 +429,96 @@ export function planProblem(plan: VisitPlan): 'who' | 'day' | 'start' | undefine
   return undefined;
 }
 
+/** One clash by what a person was shown of it. */
+const clashKey = (c: SeenClash): string =>
+  [c.kind, c.personId, c.slotId, c.unavailabilityKind, c.neededMin, c.gapMin].join('|');
+
 /**
- * The time away among the clashes a form shows, sent with the reason: the save alone reads approved
- * leave the schedule does not hold yet, and asks again for any the person was not shown.
+ * The clashes a form shows, each once, sent with the reason given for them: a save that finds any
+ * other names it and asks again.
  */
-export function seenAwayIn(shown: readonly ScheduleConflictDto[]): SeenAway[] {
-  const seen = new Map<string, SeenAway>();
-  for (const { kind, personId, unavailabilityKind } of shown) {
-    if (kind !== 'unavailable') continue;
-    seen.set(`${personId}:${unavailabilityKind ?? ''}`, { personId, kind: unavailabilityKind });
-  }
+export function seenClashesIn(shown: readonly ScheduleConflictDto[]): SeenClash[] {
+  const seen = new Map(
+    shown.map((c): [string, SeenClash] => [
+      clashKey(c),
+      {
+        kind: c.kind,
+        personId: c.personId,
+        slotId: c.slotId,
+        unavailabilityKind: c.unavailabilityKind,
+        neededMin: c.neededMin,
+        gapMin: c.gapMin,
+      },
+    ]),
+  );
   return [...seen.values()];
+}
+
+/** The clashes that were not among those shown before; none when nothing was shown. */
+export function newClashes(
+  now: readonly ScheduleConflictDto[],
+  before: readonly ScheduleConflictDto[],
+): ScheduleConflictDto[] {
+  if (before.length === 0) return [];
+  const known = new Set(before.map(clashKey));
+  return now.filter((c) => !known.has(clashKey(c)));
+}
+
+/** What a page showed of a visit whoever moves or cancels it: whether it is booked, when and who. */
+export const plannedAsRead = ({
+  startsAt,
+  endsAt,
+  engineerId,
+  crewId,
+  state,
+}: PlannedSlotAsRead): PlannedSlotAsRead => ({ startsAt, endsAt, engineerId, crewId, state });
+
+/** When a visit ends, with the day too when that is not the day it starts. */
+export function endWords({ startsAt, endsAt }: Times): string {
+  const day = istDay(new Date(endsAt));
+  return day === istDay(new Date(startsAt))
+    ? istTime(endsAt)
+    : `${dayOfMonth(day)} ${istTime(endsAt)}`;
+}
+
+/** Why no new visit is given to them: a person who left or cannot sign in yet, or a crew archived. */
+export type AssigneeGone = 'left' | 'no_sign_in' | 'archived';
+
+/** A visit's own person or crew, or the one it was dropped on. */
+export interface OwnAssignee {
+  /** `e:` or `c:` and an id. */
+  who: string;
+  name: string;
+  gone?: AssigneeGone | undefined;
+}
+
+/**
+ * Who may be chosen for a visit: the engineers and the crews, and the visit's own person or crew
+ * whatever they are, so that the form never shows somebody else in their place. One who can go on
+ * no new visit stands there marked.
+ */
+export function withOwn(
+  offered: Pick<Assignees, 'engineers' | 'crews'>,
+  own: readonly OwnAssignee[],
+): Assignees {
+  const engineers = [...offered.engineers];
+  const crews = [...offered.crews];
+  for (const { who, name, gone } of own) {
+    const list = who.startsWith('c:') ? crews : engineers;
+    const id = who.slice(2);
+    if (!list.some((one) => one.id === id)) list.push({ id, name, ...(gone && { gone }) });
+  }
+  return { engineers, crews };
+}
+
+/** Who may make a visit: the company's engineers and its crews. */
+export interface Assignees {
+  engineers: readonly Assignee[];
+  crews: readonly Assignee[];
+}
+
+export interface Assignee {
+  id: string;
+  name: string;
+  gone?: AssigneeGone | undefined;
 }

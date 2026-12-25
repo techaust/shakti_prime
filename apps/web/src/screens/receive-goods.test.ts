@@ -41,6 +41,26 @@ describe('compareQty', () => {
   });
 });
 
+describe('a count typed with commas', () => {
+  const read = (qty: string) =>
+    readReceipt([{ ...cable, qty: '200000.000' }], { cable: entry({ qty }) });
+
+  it.each([
+    ['1,000', '1000'],
+    ['1,25,000', '125000'],
+    ['1,250.5', '1250.5'],
+  ])('takes %s, as numbers are written in India', (typed, qty) => {
+    expect(read(typed)).toMatchObject({ lines: [{ poLineId: 'cable', qty }], problems: [] });
+  });
+
+  it.each(['7,5', '1,2', '12,50', '125,000,000', '1,250,000'])(
+    'never reads %s as another number',
+    (typed) => {
+      expect(read(typed)).toMatchObject({ lines: [], problems: [{ id: 'cable', box: 'qty' }] });
+    },
+  );
+});
+
 describe('readReceipt', () => {
   it('sends what was counted, with nothing short when it all came', () => {
     expect(readReceipt([cable], { cable: entry({ qty: '60' }) })).toEqual({
@@ -68,6 +88,31 @@ describe('readReceipt', () => {
       short: [],
       problems: [{ id: 'cable', box: 'qty', key: 'over', over: '1' }],
     });
+  });
+
+  it('takes a count with its thousands grouped, and sends it plain', () => {
+    const drum = { ...cable, qty: '1500.000', qtyReceived: '0.000' };
+    expect(readReceipt([drum], { cable: entry({ qty: '1,000' }) })).toEqual({
+      lines: [{ poLineId: 'cable', qty: '1000', binId: 'bin' }],
+      short: [{ id: 'cable', item: 'Solar cable', came: '1000', expected: '1500', short: '500' }],
+      problems: [],
+    });
+    const many = { ...pump, qty: '1200.000' };
+    expect(serialsMissing(many, entry({ qty: '1,000', serials: ['A'] }))).toBe(999);
+    expect(readReceipt([cable], { cable: entry({ qty: '1.0.0' }) }).problems).toEqual([
+      { id: 'cable', box: 'qty', key: 'qtyWrong' },
+    ]);
+  });
+
+  it('says of a line somebody else received whole that it is in already', () => {
+    const whole = { ...cable, qtyReceived: '100.000' };
+    expect(readReceipt([whole], { cable: entry({ qty: '60' }) })).toMatchObject({
+      lines: [],
+      problems: [{ id: 'cable', box: 'qty', key: 'allIn' }],
+    });
+    expect(readReceipt([whole, pump], { cable: entry(), pump: entry() }).problems).toEqual([
+      { id: 'cable', box: 'qty', key: 'nothing' },
+    ]);
   });
 
   it('asks for the count of a line whose serials were scanned, and never drops them', () => {

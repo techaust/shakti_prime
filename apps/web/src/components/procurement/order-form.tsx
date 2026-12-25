@@ -1,7 +1,6 @@
 'use client';
 
 import type {
-  ItemVendorDto,
   PurchaseOrderRefDto,
   VendorDto,
   VendorQuoteDto,
@@ -19,19 +18,11 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type SyntheticEvent,
   type ComponentProps,
 } from 'react';
 import { getVendor } from '../../actions/procurement';
 import { createPurchaseOrder, updatePurchaseOrder } from '../../actions/purchase-orders';
-import {
-  changedLines,
-  lineBox,
-  lineProblems,
-  linesToSend,
-  quoteFor,
-  type DraftLine,
-} from '../../screens/order-draft';
+import { changedLines, itemLine, type DraftLine } from '../../screens/order-draft';
 import { purchaseHref } from '../../screens/buying-links';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -62,24 +53,18 @@ export interface SavedDraft {
 const FORM = 'purchase-order-form';
 const quotesOf = (sheet: VendorSheet | undefined): readonly VendorQuoteDto[] =>
   sheet !== undefined && 'quotes' in sheet ? sheet.quotes : [];
-const lineOf = (item: ItemVendorDto): DraftLine => ({
-  itemId: item.itemId,
-  name: item.itemName,
-  sku: item.sku,
-  unit: item.unit,
-  qty: '',
-});
 
 // What a new order starts with, and the items once a vendor is known, come when they are needed.
 // `lazy` alone, since Next.js's `dynamic` weighs more here than the smaller parts it would fetch.
 const OrderStart = lazy(() => import('./order-start').then((m) => ({ default: m.OrderStart })));
-const OrderItems = lazy(() => import('./order-lines').then((m) => ({ default: m.OrderItems })));
+const loadLines = () => import('./order-lines');
+const OrderItems = lazy(() => loadLines().then((m) => ({ default: m.OrderItems })));
 
 /**
  * Drafts a purchase order, or changes a draft (docs/03-roadmap-appendix/phase3.md §7.2): the vendor
  * by search, the hub the goods go to, the day they are expected, and the items the vendor supplies
- * with their quantities in the unit they are bought in. A person who reads supplier rates finds the
- * vendor's quote in the rate's box and may type over it; anyone else sees no box and no word of it.
+ * with their quantities in the unit they are bought in. A person who reads supplier rates types each
+ * rate or takes the vendor's quote; anyone else sees no box and no word of it.
  * The amounts and the tax are worked out on the server when the draft is saved, never here.
  *
  * Nothing is chosen for the person: with several companies or several hubs, each starts empty. What
@@ -117,14 +102,14 @@ export function OrderForm({
   const t = useTranslations('procurement.orderForm');
   const common = useTranslations('common');
   const router = useRouter();
-  const create = useCommand(createPurchaseOrder);
-  const update = useCommand(updatePurchaseOrder);
-  const command = draft === undefined ? create : update;
+  const command = useCommand<PurchaseOrderRefDto>(
+    draft === undefined ? createPurchaseOrder : updatePurchaseOrder,
+  );
   const reading = useQuery<VendorSheet>();
 
   const wantedLine = (from: VendorSheet | undefined): DraftLine[] => {
     const item = from?.items.find((i) => i.itemId === wanted);
-    return item === undefined ? [] : [lineOf(item)];
+    return item === undefined ? [] : [itemLine(item)];
   };
   const [companyId, setCompanyId] = useState(entityId);
   const [vendor, setVendor] = useState<Pick<VendorDto, 'id' | 'name'> | undefined>(
@@ -154,7 +139,7 @@ export function OrderForm({
   useEffect(takeFocus);
 
   const canRate = companies?.find((c) => c.id === companyId)?.canRate ?? canRateHere;
-  const quoteOf = (itemId: string) => quoteFor(quotesOf(sheet), itemId, companyId);
+  const terms = { canRate, quotes: quotesOf(sheet), entityId: companyId };
   // A page that came without the vendor's items could not read them; the person may try again.
   const unread =
     sheet !== undefined || reading.pending
@@ -178,7 +163,7 @@ export function OrderForm({
     'notes',
   ]);
 
-  /** What is missing or wrong, by the box it is wrong in, in the order of the page. */
+  /** What is missing or wrong above the lines, by its box, in the order of the page. */
   const problems: { box: string; says: ReactNode }[] = [
     ...(companies !== undefined && companyId === undefined
       ? [{ box: 'order-company', says: t('companyMissing') }]
@@ -187,20 +172,6 @@ export function OrderForm({
     ...(hubId === '' ? [{ box: 'order-hub', says: t('hubMissing') }] : []),
     ...(expected.text !== '' && expected.iso === undefined
       ? [{ box: 'order-expected', says: t('expectedWrong') }]
-      : []),
-    ...lines.flatMap((line) => {
-      const wrong = lineProblems(line, canRate);
-      return [
-        ...(wrong.qty === undefined
-          ? []
-          : [{ box: lineBox('qty', line.itemId), says: t(wrong.qty) }]),
-        ...(wrong.rate === undefined
-          ? []
-          : [{ box: lineBox('rate', line.itemId), says: t(wrong.rate) }]),
-      ];
-    }),
-    ...(vendor !== undefined && lines.length === 0
-      ? [{ box: 'order-add-item', says: t('linesMissing') }]
       : []),
   ];
   const wrongIn = (box: string) =>
@@ -215,36 +186,24 @@ export function OrderForm({
       },
     );
   };
-  const chooseVendor = (chosen: { id: string; name: string }) => {
+  /** Another vendor, or none yet. Each supplies its own items, so the lines go with the vendor. */
+  const chooseVendor = (chosen?: { id: string; name: string }) => {
     setVendor(chosen);
-    next.current = 'order-change-vendor';
-    readVendor(chosen);
-  };
-  /** Each vendor supplies its own items, so the lines go with the vendor. */
-  const dropVendor = () => {
-    setVendor(undefined);
     setSheet(undefined);
     setLines([]);
-    next.current = 'order-vendor';
-  };
-  const setLine = (itemId: string, change: Partial<DraftLine>) => {
-    setLines((now) => now.map((l) => (l.itemId === itemId ? { ...l, ...change } : l)));
-  };
-  /** Takes a line off, the keyboard going to the next line's Remove, or to adding another item. */
-  const removeLine = (itemId: string) => {
-    const at = lines.findIndex((l) => l.itemId === itemId);
-    const near = lines[at + 1] ?? lines[at - 1];
-    next.current = near === undefined ? 'order-add-item' : `line-remove-${near.itemId}`;
-    setLines(lines.filter((l) => l.itemId !== itemId));
+    next.current = chosen === undefined ? 'order-vendor' : 'order-change-vendor';
+    if (chosen !== undefined) readVendor(chosen);
   };
 
-  const save = (event: SyntheticEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (command.pending || saved) return;
-    const [first] = problems;
-    if (first !== undefined) {
+    // The lines' part says what is wrong in them and what they send. It stands on the page once a
+    // vendor is chosen, so nothing is waited for but by a press made while it is on its way.
+    const part = vendor === undefined ? undefined : await loadLines();
+    const wrong = [...problems.map((p) => p.box), ...(part?.wrongBoxes(lines, terms) ?? [])];
+    if (part === undefined || wrong[0] !== undefined) {
       setChecked(true);
-      const box = document.getElementById(first.box);
+      const box = document.getElementById(wrong[0] ?? '');
       (box?.matches('input, select, textarea') === false
         ? box.querySelector<HTMLElement>('input')
         : box
@@ -255,18 +214,26 @@ export function OrderForm({
       deliverToWarehouseId: hubId,
       expectedAt: expected.iso ?? null,
       notes: notes.trim() === '' ? null : notes.trim(),
-      lines: linesToSend(lines, quoteOf, canRate),
+      lines: part.linesToSend(lines, canRate),
     };
-    const done = (ref: PurchaseOrderRefDto) => {
-      setSaved(true);
-      toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
-      router.push(purchaseHref(ref.id));
-    };
-    if (draft === undefined) {
-      create.run({ entityId: companyId, vendorId: vendor?.id, ...order }, done);
-    } else {
-      update.run({ purchaseOrderId: draft.id, ...order }, done);
-    }
+    command.run(
+      draft === undefined
+        ? { entityId: companyId, vendorId: vendor?.id, ...order }
+        : { purchaseOrderId: draft.id, ...order },
+      (ref) => {
+        setSaved(true);
+        toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
+        router.push(purchaseHref(ref.id));
+      },
+      {
+        // A quote that was taken has ended or gone since: read again, so that its line says so.
+        onFailed: ({ error }) => {
+          if (error !== 'po_quote_missing' || vendor === undefined) return;
+          setChecked(true);
+          readVendor(vendor);
+        },
+      },
+    );
   };
 
   return (
@@ -286,7 +253,15 @@ export function OrderForm({
         </Button>
       }
     >
-      <form id={FORM} onSubmit={save} className="flex flex-col gap-5" noValidate>
+      <form
+        id={FORM}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+        className="flex flex-col gap-5"
+        noValidate
+      >
         {draft !== undefined ? null : (
           <Suspense>
             <OrderStart
@@ -296,7 +271,6 @@ export function OrderForm({
               vendor={vendor}
               lines={lines.length}
               onVendor={chooseVendor}
-              onAnotherVendor={dropVendor}
               wrongIn={wrongIn}
               refused={fieldError('vendorId')}
               onShown={takeFocus}
@@ -355,15 +329,12 @@ export function OrderForm({
                   readVendor(vendor);
                 }}
                 lines={lines}
-                canRate={canRate}
-                quoteOf={quoteOf}
-                wrongIn={wrongIn}
-                onAdd={(item) => {
-                  setLines((now) => [...now, lineOf(item)]);
-                  next.current = lineBox('qty', item.itemId);
+                {...terms}
+                checked={checked}
+                onLines={(change, focusOn) => {
+                  setLines(change);
+                  next.current = focusOn;
                 }}
-                onChange={setLine}
-                onRemove={removeLine}
                 onShown={takeFocus}
               />
             </Suspense>

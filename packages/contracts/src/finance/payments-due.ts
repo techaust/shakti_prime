@@ -185,12 +185,15 @@ export type ReadCustomerReachInput = z.input<typeof ReadCustomerReachInput>;
 /**
  * How one customer is reached: their owner contact's main number first, never one on the
  * do-not-disturb list nor any number of a customer who withdrew consent to calls (as the
- * customer's own page offers none), and their newest chat with the company.
+ * customer's own page offers none), and their newest chat with the company. Without a number,
+ * `noCall` says why: none is kept, or the customer is not to be called.
  */
 export const CustomerReachDto = z
   .object({
     accountId: IdSchema,
     phone: z.object({ e164: E164Schema, contactName: z.string() }).strict().nullable(),
+    /** Null with a number, and for a customer the caller does not read. */
+    noCall: z.enum(['no_number', 'do_not_call']).nullable(),
     threadId: IdSchema.nullable(),
   })
   .strict();

@@ -22,7 +22,7 @@ import { ItemDetails } from '../catalogue/item-details';
 import { KitHolds } from '../catalogue/kit-holds';
 import { PumpCurve } from '../catalogue/pump-curve';
 import { EditButton, RecordColumns, StoppedBadge, StoppedNote } from '../catalogue/record-parts';
-import { ItemMore, ItemUndone, KitMore } from '../catalogue/record-more';
+import { ItemMore, KeepOut, KitMore } from '../catalogue/record-more';
 import { ListFailed } from '../sales-lists/list-failed';
 import { Page } from '../shell/page';
 import { FreeToSell } from './free-to-sell';
@@ -121,10 +121,11 @@ export async function PricedRecordPage({ kind, id }: { kind: CatalogueKind; id: 
       }
       more={edits && <RecordMore found={found} />}
     >
-      <StoppedNote kind={found.kind === 'items' ? 'item' : 'kit'} sold={record.isActive} />
-      {found.kind === 'items' ? (
-        <ItemUndone item={found.record} mayKeepOut={write === 'now'} />
-      ) : null}
+      {write === 'now' && found.kind === 'items' && found.record.takenOutByUndo ? (
+        <KeepOut item={found.record} />
+      ) : (
+        <StoppedNote kind={found.kind === 'items' ? 'item' : 'kit'} sold={record.isActive} />
+      )}
       {chooseAll ? <NoticeBand tone="plain" title={t('groupListNote')} /> : null}
       <RecordColumns
         side={

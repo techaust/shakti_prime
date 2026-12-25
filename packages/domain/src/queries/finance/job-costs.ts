@@ -32,6 +32,7 @@ import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderSegmentSql } from '../sales/order-segment';
+import { containsPattern } from '../search-text';
 
 /**
  * FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, PRD FIN-05, RPT-01's margins): a
@@ -214,6 +215,7 @@ function rollupDto(r: JobCostRollup): JobCostRollupDto {
     margin: fromPaise(r.margin),
     marginShareBp: r.marginShareBp,
     noRevenue: r.noRevenue,
+    credited: r.credited,
     budgetIncomplete: r.budgetIncomplete,
   };
 }
@@ -226,11 +228,13 @@ function groupDto(g: JobCostGroup, name: string | null): JobCostGroupDto {
     costs: costsDto(g.costs),
     totalCost: fromPaise(g.totalCost),
     budget: moneyFromPaise(g.budget),
+    budgetedMaterial: fromPaise(g.budgetedMaterial),
     variance: fromPaise(g.variance),
     revenue: fromPaise(g.revenue),
     margin: fromPaise(g.margin),
     marginShareBp: g.marginShareBp,
     noRevenueJobs: g.noRevenueJobs,
+    creditedJobs: g.creditedJobs,
     budgetIncompleteJobs: g.budgetIncompleteJobs,
   };
 }
@@ -251,12 +255,16 @@ interface JobRow extends CostColumns, BudgetColumns {
 
 type JobFilters = Pick<
   z.output<typeof ListJobCostsInput>,
-  'entityId' | 'segment' | 'engineerId' | 'state'
+  'entityId' | 'segment' | 'engineerId' | 'state' | 'q'
 >;
 
-/** One company's jobs (`so`) confirmed in the period, by segment, engineer and the order's state. */
+/**
+ * One company's jobs (`so`) confirmed in the period, by segment, engineer and the order's state,
+ * and by part of the order's number or of its customer's name, as the viewer reads customers.
+ */
 function jobFilters(input: JobFilters, period: { from: string; to: string }): SQL {
   const segment = orderSegmentSql('so');
+  const pattern = input.q === undefined ? undefined : containsPattern(input.q);
   const visited = (who: SQL) => sql`exists (
       select 1 from projects pr
         join schedule_slots s on s.project_id = pr.id and s.entity_id = pr.entity_id
@@ -269,6 +277,13 @@ function jobFilters(input: JobFilters, period: { from: string; to: string }): SQ
       sql`so.entity_id = ${input.entityId}`,
       confirmedIn('so', period),
       ...(input.state === undefined ? [] : [sql`so.state = ${input.state}`]),
+      ...(pattern === undefined
+        ? []
+        : [
+            sql`(so.so_no ilike ${pattern}
+                 or exists (select 1 from accounts a
+                             where a.id = so.account_id and a.name ilike ${pattern}))`,
+          ]),
       ...(input.segment === undefined
         ? []
         : input.segment === 'none'
@@ -334,7 +349,7 @@ async function jobCostRows(tx: RequestTx, page: readonly JobRow[]) {
 /**
  * `/finance/job-costs`: one company's jobs confirmed in the period (this month in India by
  * default, at most a year), newest first, 50 a page (keyset on the confirmation and the order),
- * filtered by segment, engineer and the order's state.
+ * filtered by segment, engineer and the order's state, and searched by the order or the customer.
  */
 export async function listJobCosts(
   ctx: JobCostReadContext,
@@ -665,11 +680,13 @@ function emptyGroup(key: string): JobCostGroup {
     costs,
     totalCost: 0n,
     budget: 0n,
+    budgetedMaterial: 0n,
     variance: 0n,
     revenue: 0n,
     margin: 0n,
     marginShareBp: null,
     noRevenueJobs: 0,
+    creditedJobs: 0,
     budgetIncompleteJobs: 0,
   };
 }

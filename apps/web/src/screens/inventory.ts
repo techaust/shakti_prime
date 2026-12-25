@@ -2,7 +2,9 @@
 // types. Pure functions, so the screens and their tests share them.
 
 import type { Route } from 'next';
-import { groupIndian } from '../print/format';
+import { groupIndian } from '../print/group-indian';
+
+export { quantityFromTyped } from './typed-quantity';
 
 /** A ledger quantity (`12.500`) as a person reads it: lakh grouping, no trailing zeros (`12.5`). */
 export function formatQty(qty: string): string {
@@ -10,13 +12,6 @@ export function formatQty(qty: string): string {
   const kept = fraction.replace(/0+$/, '');
   const grouped = groupIndian(whole.replace(/^0+(?=\d)/, ''));
   return kept === '' ? grouped : `${grouped}.${kept}`;
-}
-
-/** A typed quantity as the commands take it: above zero, up to three decimals; else undefined. */
-export function quantityFromTyped(typed: string): string | undefined {
-  const text = typed.trim().replaceAll(',', '');
-  if (!/^\d{1,9}(\.\d{1,3})?$/.test(text)) return undefined;
-  return Number(text) > 0 ? text : undefined;
 }
 
 /**

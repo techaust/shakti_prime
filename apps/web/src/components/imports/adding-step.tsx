@@ -15,7 +15,7 @@ import { Page } from '../shell/page';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 import { PrivacyNotes, useJobLine, useReadAgain, type StepProps } from './job-frame';
 import { checkProgress } from './progress-check';
-import { useSentBack } from './sent-back';
+import { useAdded } from './sent-back';
 
 /** How often the screen asks how far adding has come. */
 const POLL_MS = 3000;
@@ -59,7 +59,7 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
   const line = useJobLine();
   const words = useFailureWords();
   const { refresh, pending: reading } = useReadAgain();
-  const { note } = useSentBack();
+  const added = useAdded(job, refresh);
   const [current, setCurrent] = useState(job);
   const [stalled, setStalled] = useState(false);
   // When the rows added last changed; set when the first check starts, not while rendering.
@@ -80,8 +80,7 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
             stopped = true;
             window.clearInterval(timer);
             if (check.kind === 'finished') {
-              note(check.job.state === 'previewed');
-              refresh();
+              added(check.job);
               return;
             }
             setCheckFailure((previous) => ({
@@ -105,7 +104,7 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
       stopped = true;
       window.clearInterval(timer);
     };
-  }, [job.entityId, job.id, job.committedRows, refresh, note, round]);
+  }, [job.entityId, job.id, job.committedRows, added, round]);
 
   return (
     <Page
@@ -122,8 +121,7 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
                   resume.run({ entityId: job.entityId, jobId: job.id }, (next) => {
                     lastChange.current = { rows: next.committedRows, at: Date.now() };
                     setStalled(false);
-                    note(next.state === 'previewed');
-                    refresh();
+                    added(next);
                   });
                 }}
               >

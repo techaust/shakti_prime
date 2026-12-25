@@ -23,7 +23,7 @@ import { useEffect, useState, type SyntheticEvent } from 'react';
 import { draftFromVaultFile, listPlaybookSources } from '../../actions/playbook';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
-import type { PlaybookCompany } from './playbook-screen';
+import type { PlaybookCompany } from './new-rule';
 
 /**
  * Draft rules from a Knowledge Vault file (docs/03-roadmap-appendix/phase2.md §5.4): any file read

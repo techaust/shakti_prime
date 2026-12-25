@@ -1,5 +1,6 @@
 import {
   DomainError,
+  PRICES_BY_OTHERS_SHOWN,
   PriceSheetCountsDto,
   PriceSheetDto,
   ReadPriceSheetInput,
@@ -8,7 +9,7 @@ import {
   type TierListDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ne, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { istCalendarDate } from '../../numbering/financial-year';
 import {
@@ -22,7 +23,7 @@ import {
 import { parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
 import { toPriceListDto, type PriceListFacts } from './list-state';
-import { checkPriceReader, tierLists } from './price-readers';
+import { checkPriceReader, readsPrices, tierLists } from './price-readers';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type Filter = z.output<typeof ReadPriceSheetInput>;
@@ -86,14 +87,19 @@ const VIEW_WHERE: Record<PriceSheetView, SQL> = {
   all: sql`true`,
 };
 
-/** One page of the sheet, one row more than it holds. The change is worked out here, in paise. */
+/**
+ * One page of the sheet, one row more than it holds. The change is worked out here, in paise. A row
+ * asked for alone is found whatever the search: it was typed under another.
+ */
 export function priceSheetQuery(input: Filter, lists: Lists): SQL {
+  const searched =
+    input.rowId === undefined ? input : { ...input, q: undefined, category: undefined };
   const order = byName();
   const after = afterCursor(order, input.cursor);
   return sql`
     select s.kind, s.id, s.sku, s.name, s.unit, s.today::text as today, s.price::text as price,
            (s.price - s.today)::numeric(14, 2)::text as change, ${sortText(order)} as "sortValue"
-      from ${sheetRows(input, lists)}
+      from ${sheetRows(searched, lists)}
      where ${VIEW_WHERE[input.view]}
        ${input.rowId === undefined ? sql`` : sql`and s.id = ${input.rowId}::uuid`} ${after === undefined ? sql`` : sql`and ${after}`}
      order by ${sql.join(orderTerms(order), sql`, `)}
@@ -108,10 +114,63 @@ export function priceSheetCountsQuery(input: Filter, lists: Lists): SQL {
       from ${sheetRows(input, lists)}`;
 }
 
+/**
+ * The prices other people than `principalId` set last on a list, one for each item or kit, the
+ * newest first, each with who set it and when. What the list copied from the one before it as it was made is no one's price.
+ */
+export function pricesSetByOthers(ctx: Pick<Ctx, 'tx'>, priceListId: string, principalId: string) {
+  const log = schema.priceChangeLog;
+  const pli = schema.priceListItems;
+  const pl = schema.priceLists;
+  const i = schema.items;
+  const k = schema.kits;
+  return ctx.tx
+    .select({
+      id: log.id,
+      name: sql<string>`coalesce(${i.name}, ${k.name})`,
+      price: log.newPrice,
+      by: log.changedBy,
+      at: log.createdAt,
+    })
+    .from(log)
+    .innerJoin(pli, eq(pli.id, log.priceListItemId))
+    .innerJoin(pl, eq(pl.id, pli.priceListId))
+    .leftJoin(i, eq(i.id, pli.itemId))
+    .leftJoin(k, eq(k.id, pli.kitId))
+    .where(
+      and(
+        readsPrices,
+        eq(pl.id, priceListId),
+        ne(log.changedBy, principalId),
+        ne(log.createdAt, pl.createdAt),
+        sql`not exists (
+          select 1 from price_change_log later
+           where later.price_list_item_id = ${log.priceListItemId}
+             and later.changed_by <> ${principalId}
+             and (later.created_at, later.id) > (${log.createdAt}, ${log.id}))`,
+      ),
+    )
+    .orderBy(desc(log.createdAt), desc(log.id))
+    .limit(PRICES_BY_OTHERS_SHOWN);
+}
+
+/** How many of the items and kits sold have no price on a list. */
+export async function notPricedOn(ctx: Pick<Ctx, 'tx'>, priceListId: string): Promise<number> {
+  const whole = { priceListId, view: 'not_priced', limit: 1 } as const;
+  const [counts] = await ctx.tx.execute(
+    priceSheetCountsQuery(whole, { listId: priceListId, todayId: null }),
+  );
+  return PriceSheetCountsDto.parse(counts).not_priced;
+}
+
 /** The list on the page, as its state rules read it, with its tier. */
-async function listOf(ctx: Ctx, priceListId: string): Promise<PriceListFacts & { tierId: string }> {
+async function listOf(
+  ctx: Ctx,
+  priceListId: string,
+): Promise<PriceListFacts & { tierId: string; approvedByName: string | null }> {
   const pl = schema.priceLists;
   const t = schema.priceTiers;
+  const p = schema.principals;
   const [list] = await ctx.tx
     .select({
       id: pl.id,
@@ -124,9 +183,11 @@ async function listOf(ctx: Ctx, priceListId: string): Promise<PriceListFacts & {
       effectiveTo: pl.effectiveTo,
       approvedAt: pl.approvedAt,
       archivedAt: pl.archivedAt,
+      approvedByName: p.displayName,
     })
     .from(pl)
     .innerJoin(t, eq(t.id, pl.tierId))
+    .leftJoin(p, eq(p.id, pl.approvedBy))
     .where(eq(pl.id, priceListId))
     .limit(1);
   if (!list) {
@@ -163,11 +224,19 @@ export async function readPriceSheet(
     input.cursor === undefined ? await ctx.tx.execute(priceSheetCountsQuery(input, lists)) : [];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
+  const shown = toPriceListDto(list, today);
+  // What the approval is held to is the page as it was opened, not a row read again on it.
+  const setByOthers =
+    shown.state === 'draft' && input.cursor === undefined && input.rowId === undefined
+      ? await pricesSetByOthers(ctx, list.id, ctx.principal.id)
+      : null;
   return PriceSheetDto.parse({
-    list: toPriceListDto(list, today),
+    list: shown,
+    approvedByName: list.approvedByName,
     todayList: inUse satisfies TierListDto | null,
     startPassed: list.effectiveFrom < today,
     counts: counts === undefined ? null : PriceSheetCountsDto.parse(counts),
+    setByOthers: setByOthers?.map(({ id, name, price }) => ({ id, name, price })) ?? null,
     items: page.map(
       ({ kind, id, sku, name, unit, today: asked, price, change }): PriceSheetRowDto => ({
         kind,

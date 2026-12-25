@@ -129,11 +129,11 @@ async function makeProject(flow: 'standard' | 'surya_ghar'): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${E}, ${`HD/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${account},
+        values (${order}, ${E}, ${`HD/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${account},
                 'household', ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(), ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
                  segment, scheme, flow, owner_id, created_by)
-        values (${project}, ${E}, ${`HD/PRJ/2098-99/${inLetters(project.slice(-4))}`}, '2098-99', ${order},
+        values (${project}, ${E}, ${`HD/PRJ/2098-99/${inLetters(project.slice(-8))}`}, '2098-99', ${order},
                 ${account}, ${site}, 'residential_rooftop',
                 ${flow === 'surya_ghar' ? 'pm_surya_ghar' : 'none'}, ${flow}, ${owner}, ${owner})`;
     }),

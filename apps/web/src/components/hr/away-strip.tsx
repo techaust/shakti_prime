@@ -14,9 +14,9 @@ const LOOK = {
   waits: 'border-warning bg-warning-soft border-2',
 } as const;
 
-/** The strip's columns: the name over the days on a phone, beside them where there is room. */
+/** The strip's columns: the name over the days, and beside them where the strip has the room. */
 const COLUMNS =
-  'grid grid-cols-[repeat(14,minmax(0,1fr))] gap-x-0.5 gap-y-1 md:grid-cols-[9rem_repeat(14,minmax(0,1fr))]';
+  'grid grid-cols-[repeat(14,minmax(0,1fr))] gap-x-0.5 gap-y-1 @xl:grid-cols-[9rem_repeat(14,minmax(0,1fr))]';
 
 /**
  * Who is away in two weeks, a row a person and a square a day, of the people the reader may see. It
@@ -54,14 +54,16 @@ export async function AwayStrip({
     read.data.people,
     waiting.filter((r) => r.entityId === entityId),
   );
+  // The read names so many people at most and counts them all; the ones it names are all shown.
+  const more = read.data.peopleCount - new Set(read.data.people.map((p) => p.employeeId)).size;
   return (
     <Section title={title} note={t('span', { from: formatDate(first), to: formatDate(last) })}>
       {people.length === 0 ? (
         <p className="text-text-muted">{t('nobody')}</p>
       ) : (
-        <div className="flex max-w-3xl flex-col gap-3">
+        <div className="@container flex max-w-3xl flex-col gap-3">
           <div aria-hidden className={`${COLUMNS} text-text-muted text-caption text-center`}>
-            <span className="max-md:hidden" />
+            <span className="hidden @xl:block" />
             {days.map((day, i) => (
               <span
                 key={day}
@@ -88,7 +90,7 @@ export async function AwayStrip({
                     .join('. ')}
                 </span>
                 <span aria-hidden className={`${COLUMNS} items-center`}>
-                  <span className="text-body-dense col-span-full truncate md:col-span-1">
+                  <span className="text-body-dense col-span-full truncate @xl:col-span-1">
                     {person.name}
                   </span>
                   {days.map((day) => {
@@ -119,6 +121,7 @@ export async function AwayStrip({
           </p>
         </div>
       )}
+      {more > 0 ? <p>{t('more', { count: more })}</p> : null}
       {read.data.wholeCompany ? null : <p className="text-text-muted">{t('ofYours')}</p>}
     </Section>
   );

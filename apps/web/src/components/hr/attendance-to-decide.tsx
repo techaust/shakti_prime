@@ -14,7 +14,8 @@ export async function acceptWords(row: AttendanceToDecideDto): Promise<{
   detail: string;
 }> {
   const [t, say] = await Promise.all([getTranslations('teamAttendance.accept'), decisionWords()]);
-  const { what: said } = say(row);
+  const { what, before } = say(row);
+  const said = before === undefined ? what : `${what}. ${before}`;
   if (row.kind === 'correction') {
     return {
       question: t('questionDay', { day: formatDate(row.day), person: row.employeeName }),
@@ -73,10 +74,13 @@ export async function AttendanceToDecide({
           id: 'what',
           header: t('what'),
           cell: (r) => {
-            const { what, why } = say(r);
+            const { what, before, why } = say(r);
             return (
               <>
                 <span className="block">{what}</span>
+                {before === undefined ? null : (
+                  <span className="text-body-dense block">{`${before}.`}</span>
+                )}
                 <span className="text-text-muted text-body-dense block break-words">{why}</span>
               </>
             );

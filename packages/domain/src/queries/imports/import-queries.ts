@@ -7,6 +7,7 @@ import {
   ImportRowPage,
   ImportTabsDto,
   ImportTemplateDto,
+  hasGrant,
   type GetImportJobInput,
   type ImportCreatedType,
   type ImportJobDto,
@@ -18,7 +19,7 @@ import {
   type ListImportTemplatesInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, gt, ilike, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope, loadJob, toImportJobDto } from '../../commands/imports/shared';
 import { containsPattern } from '../search-text';
@@ -77,12 +78,14 @@ const NEW_TYPES = sql.join(
 
 /**
  * A row ready to add that may already be on the list: it was suggested a customer, a vendor or
- * another row of its name, and is not added to the customer it matched.
+ * another row of its name, and is not added to the customer it matched; or its GSTIN is of a vendor
+ * entered since the file was brought in.
  */
 function isSuggested(state: SQL, dedupe: SQL): SQL {
   return sql`(${state} = 'valid' and ${dedupe} is not null and ${dedupe} ->> 'linkedTo' is null
     and (coalesce(jsonb_array_length(${dedupe} -> 'existing'), 0) > 0
-         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null))`;
+         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null
+         or ${dedupe} -> 'enteredSince' is not null))`;
 }
 
 /**
@@ -220,7 +223,10 @@ export async function listImportRows(
     // RLS on `vendors` decides, as for the customers.
     vendors: await vendorNamesakes(
       ctx.tx,
-      dtos.flatMap((row) => row.dedupe?.vendors ?? []),
+      dtos.flatMap((row) => [
+        ...(row.dedupe?.vendors ?? []),
+        ...(row.dedupe?.updates ? [row.dedupe.updates] : []),
+      ]),
     ),
   });
 }
@@ -277,6 +283,17 @@ const TO_FINISH = (Object.keys(STAGE_OF) as ImportJobState[]).filter(
   (state) => STAGE_OF[state] === 'to_finish',
 );
 
+/**
+ * The jobs a caller may be shown at all: an opening stock file carries what the goods cost, and its
+ * file and rows are hidden from whoever may not read costs, so for them the job is neither counted
+ * nor given a place on a page.
+ */
+function readableJobs(ctx: QueryContext): SQL | undefined {
+  return hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity')
+    ? undefined
+    : ne(schema.importJobs.kind, 'opening_stock');
+}
+
 /** How many imports of the request's companies are still to finish, and how many ended. */
 export async function readImportTabs(ctx: QueryContext): Promise<ImportTabsDto> {
   checkPermission(ctx.principal, 'imports.write', 'entity');
@@ -287,7 +304,7 @@ export async function readImportTabs(ctx: QueryContext): Promise<ImportTabsDto> 
       ended: sql<number>`count(*) filter (where ${notInArray(j.state, TO_FINISH)})::int`,
     })
     .from(j)
-    .where(inArray(j.entityId, [...ctx.entityIds]));
+    .where(and(inArray(j.entityId, [...ctx.entityIds]), readableJobs(ctx)));
   return ImportTabsDto.parse(counts ?? { toFinish: 0, ended: 0 });
 }
 
@@ -325,6 +342,7 @@ export async function listImportJobs(
     .where(
       and(
         inArray(j.entityId, entityIds),
+        readableJobs(ctx),
         input.stage === undefined
           ? undefined
           : input.stage === 'to_finish'

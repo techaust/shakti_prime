@@ -31,6 +31,7 @@ import { rejectQc, signoffQc, submitQc } from '../../src/commands/projects/qc-in
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listContractors, getProjectCosts } from '../../src/queries/projects/cost-queries';
 import { listChecklists, getProjectQc } from '../../src/queries/projects/qc-queries';
+import { openedVersion } from '../fixtures/opened';
 
 // J6 QC checklists, inspections and project cost lines (docs/03-roadmap-appendix/phase4.md §7.3,
 // PRD PRJ-05 and PRJ-02's QC step). Projects are made in company 2, with step keys no other suite
@@ -124,12 +125,12 @@ async function makeProject(entityId = E): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id, price_list_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${account}, 'farm',
+        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-8)}`}, '2098-99', ${account}, 'farm',
                 ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
                 ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
                  flow, owner_id, created_by)
-        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-4)}`}, '2098-99',
+        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-8)}`}, '2098-99',
                 ${order}, ${account}, ${SEGMENT}, 'none', 'standard', ${entityId === E ? owner : otherManager.id},
                 ${owner})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key) values
@@ -222,6 +223,7 @@ beforeAll(async () => {
     entityId: E,
     segment: SEGMENT,
     stepKey: STEP,
+    openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: STEP }),
     items: [
       { key: 'earthing', label: 'Earthing done', kind: 'yes_no' },
       { key: 'voltage', label: 'Output voltage', kind: 'number', min: 200, max: 250 },
@@ -242,12 +244,14 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
+      openedVersion: await openedVersion({ entityId: E, segment: SEGMENT, stepKey: AFTER }),
       items: [{ key: 'tidy', label: 'Site left tidy', kind: 'yes_no' }],
     });
     const third = await run<ChecklistDto>(executive, publishChecklist, {
       entityId: E,
       segment: SEGMENT,
       stepKey: AFTER,
+      openedVersion: second.version,
       items: [],
     });
     expect(third.version).toBe(second.version + 1);
@@ -263,6 +267,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
           entityId: E,
           segment: SEGMENT,
           stepKey: AFTER,
+          openedVersion: third.version,
           items: [],
         }),
       ).toMatchObject({ code: 'forbidden' });
@@ -272,6 +277,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: OTHER,
         segment: SEGMENT,
         stepKey: AFTER,
+        openedVersion: 0,
         items: [],
       }),
     ).toMatchObject({ code: 'forbidden' });
@@ -283,6 +289,7 @@ describe('projects.checklist.publish: versioned checklists per company, segment 
         entityId: E,
         segment: SEGMENT,
         stepKey: STEP,
+        openedVersion: checklist.version,
         items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no', min: 1 }],
       }),
     ).toMatchObject({ code: 'validation_failed' });

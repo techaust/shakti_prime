@@ -269,23 +269,39 @@ test.describe('a daily check as an Executive', () => {
     await expect(question).toHaveCount(0);
     await expect(remove).toBeFocused();
 
-    // What changed since the page was opened is counted again: here a record read from Tally again
-    // and a payment matched by hand, in the office's answer as the button is pressed.
-    await page.route('**/tally-checks/**', async (route) => {
-      if (route.request().method() !== 'POST') return route.continue();
-      const response = await route.fetch();
-      const answer = (await response.text())
-        .replace(`"recordsMarked":${String(J.records)}`, `"recordsMarked":${String(J.records - 1)}`)
-        .replace('"paymentsUndone":0', '"paymentsUndone":1');
-      return route.fulfill({ response, body: answer });
-    });
-    await remove.click();
-    await expect(question).toContainText(
-      `${String(J.records - 1)} records will be marked removed. 1 payment made by them will be taken off its order.`,
-    );
-    await page.unroute('**/tally-checks/**');
-    await question.getByRole('button', { name: 'Not now' }).click();
-    await expect(question).toHaveCount(0);
+    // From a page whose records were matched to other orders since, or that showed another number of
+    // them, the office marks nothing and says what changed. The press is sent here as such a page
+    // sends it.
+    for (const { sent, instead, says } of [
+      {
+        sent: /"mark":"[\w-]{43}"/,
+        instead: `"mark":"${'x'.repeat(43)}"`,
+        says: 'These records are matched to other orders than this page shows. Nothing was marked.',
+      },
+      {
+        sent: `"recordsMarked":${String(J.records)}`,
+        instead: `"recordsMarked":${String(J.records + 1)}`,
+        says: `It would now mark ${String(J.records)} records as removed. No payment would change. Nothing was marked.`,
+      },
+    ]) {
+      await page.route('**/tally-checks/**', async (route) => {
+        const body = route.request().postData();
+        if (route.request().method() !== 'POST' || body === null) return route.continue();
+        expect(body.replace(sent, instead)).not.toBe(body);
+        return route.continue({ postData: body.replace(sent, instead) });
+      });
+      await remove.click();
+      await question.getByRole('button', { name: 'Mark as removed' }).click();
+      const changed = page.getByRole('alertdialog', {
+        name: 'Something changed while this was open',
+      });
+      await expect(changed).toContainText(says);
+      await page.unroute('**/tally-checks/**');
+      await expectNoAxeViolations(page);
+      await changed.getByRole('button', { name: 'See it now' }).click();
+      await expect(changed).toHaveCount(0);
+      await expect(remove).toBeVisible();
+    }
 
     // Pressed twice, it is done once, and leads back to the checks, which no longer hold it.
     await remove.click();
@@ -307,9 +323,9 @@ test.describe('the daily check as Accounts', () => {
     await expect(page.getByText('No daily check waits')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'tally-checks-empty', {
-      // What the other journeys match moves the counts.
+      // What the other journeys match moves the counts, and one figure more moves the tabs.
       mask: [
-        page.getByRole('navigation', { name: 'Parts of Tally work' }).locator('span'),
+        page.getByRole('navigation', { name: 'Parts of Tally work' }),
         page.getByText(/^Read from Tally|^Nothing has been read/),
       ],
     });

@@ -45,7 +45,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /** The numbers to ring for the rows shown, asked a page at a time; none when they cannot be read. */
-async function phonesOf(entityId: number, accountIds: readonly string[]) {
+async function reachOf(entityId: number, accountIds: readonly string[]) {
   const pages = Array.from(
     { length: Math.ceil(accountIds.length / PAYMENTS_DUE_PAGE_SIZE) },
     (_, i) => accountIds.slice(i * PAYMENTS_DUE_PAGE_SIZE, (i + 1) * PAYMENTS_DUE_PAGE_SIZE),
@@ -53,14 +53,11 @@ async function phonesOf(entityId: number, accountIds: readonly string[]) {
   const answers = await Promise.all(
     pages.map((ids) => readCustomerReach({ entityId, accountIds: ids })),
   );
-  const phones = new Map<string, NonNullable<CustomerReachDto['phone']>>();
-  for (const answer of answers) {
-    if (!answer.ok) continue;
-    for (const { accountId, phone } of answer.data) {
-      if (phone !== null) phones.set(accountId, phone);
-    }
-  }
-  return phones;
+  return new Map<string, CustomerReachDto>(
+    answers.flatMap((answer) =>
+      answer.ok ? answer.data.map((reach) => [reach.accountId, reach] as const) : [],
+    ),
+  );
 }
 
 /**
@@ -100,24 +97,29 @@ export default async function PaymentsDuePage({
   ]);
   const data = due.ok ? due.data : undefined;
   const failure = firstFailure(due);
-  const phones = await phonesOf(entityId, data?.items.map((row) => row.accountId) ?? []);
+  const reach = await reachOf(entityId, data?.items.map((row) => row.accountId) ?? []);
   const toMatch = tally?.ok === true ? tally.data.toMatch : 0;
   const owes = data !== undefined && Number(data.totals.total) > 0;
+  const late =
+    data === undefined
+      ? undefined
+      : data.late.customers === 0
+        ? t('noneLate', { company: company.name })
+        : t('late', {
+            owed: formatRupees(data.late.owed),
+            count: data.late.customers,
+            shown: formatCount(data.late.customers),
+            company: company.name,
+          });
 
   return (
     <Page
       title={t('title')}
       description={
-        data === undefined
-          ? undefined
-          : data.late.customers === 0
-            ? t('noneLate', { company: company.name })
-            : t('late', {
-                owed: formatRupees(data.late.owed),
-                count: data.late.customers,
-                shown: formatCount(data.late.customers),
-                company: company.name,
-              })
+        // A reader of their own or their team's orders reads a part of what is owed.
+        late === undefined || screen.can('finance.read', 'entity')
+          ? late
+          : `${late} ${t('ordersYouSee')}`
       }
       secondary={
         owes && hasGrant(screen.principal.permissions, 'reports.export', 'team') ? (
@@ -198,7 +200,7 @@ export default async function PaymentsDuePage({
           sum={data.views[place.view]}
           company={company.param}
           place={place}
-          phones={phones}
+          reach={reach}
         />
       ) : (
         <Nothing data={data} place={place} company={company} />

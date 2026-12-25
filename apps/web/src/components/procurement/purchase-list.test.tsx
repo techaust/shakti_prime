@@ -21,6 +21,7 @@ const row = (over: Partial<PurchaseWorkRowDto> = {}): PurchaseWorkRowDto => ({
   poNo: 'SS/PO/1',
   vendorId: '01990000-0000-7000-8000-00000000d002',
   vendorName: 'Marudhar Pumps',
+  vendorArchived: false,
   hubId: '01990000-0000-7000-8000-00000000d003',
   hubName: 'Main godown',
   state: 'draft',
@@ -118,6 +119,19 @@ describe('a row of Purchase orders', () => {
     const own = await listed(row(), ALL, { of: worth({ approvalHolds: ['po_self_approval'] }) });
     expect(own).not.toContain('Review');
     expect(own).toContain('You drafted it');
+  });
+
+  it('says that a draft’s vendor is archived, and offers neither Review nor Add rates', async () => {
+    for (const missing of [false, true]) {
+      const of = worth({
+        ...(missing ? { totals: null } : {}),
+        approvalHolds: ['purchase_order_vendor_inactive'],
+      });
+      const html = await listed(row({ vendorArchived: true }), ALL, { of });
+      expect(html).toContain('Vendor archived');
+      expect(html).not.toContain('Review');
+      expect(html).not.toContain('Add rates');
+    }
   });
 
   it('asks for rates only of whoever reads them, and only where one is missing', async () => {

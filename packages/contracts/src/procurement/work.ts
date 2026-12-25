@@ -33,7 +33,8 @@ const Limit = z.number().int().min(1).max(100).default(50);
 
 /**
  * The views of the orders: what needs somebody, what is on its way from a vendor, what came in or
- * ended; and `open`, every order still open with a vendor, for the vendor's page.
+ * ended; and `open`, every order that has not ended, drafts too, for the vendor's page and the one
+ * address of all the orders open with a vendor.
  */
 export const PURCHASE_WORK_VIEWS = ['attention', 'due', 'received', 'open'] as const;
 export const PurchaseWorkViewSchema = z.enum(PURCHASE_WORK_VIEWS);
@@ -68,6 +69,7 @@ export const PURCHASE_WORK_ADDRESSES = {
   received: { view: 'received' },
   approve: { view: 'attention', only: 'approve' },
   late: { view: 'attention', only: 'late' },
+  open: { view: 'open' },
 } as const satisfies Readonly<Record<string, { view: PurchaseWorkView; only?: PurchaseWorkKind }>>;
 
 export const ListPurchaseWorkInput = z
@@ -105,6 +107,8 @@ export const PurchaseWorkRowDto = z
     poNo: z.string(),
     vendorId: IdSchema,
     vendorName: z.string(),
+    /** Nothing more can be ordered from it: a draft to it can only be cancelled. */
+    vendorArchived: z.boolean(),
     hubId: IdSchema,
     hubName: z.string(),
     state: PurchaseOrderStateSchema,
@@ -207,6 +211,8 @@ export const ArrivalLineDto = z
     qty: StockQtySchema,
     purchaseUnit: ItemUnitSchema,
     binCode: z.string(),
+    /** Into a bin where goods are held for checking, not into the stock that may be sold. */
+    held: z.boolean(),
     serials: z.array(z.object({ id: IdSchema, serialNo: SerialNoSchema }).strict()),
   })
   .strict();
@@ -221,6 +227,11 @@ export const ArrivalDto = z
     receivedByName: z.string().nullable(),
     vendorInvoiceNo: z.string().nullable(),
     vendorInvoiceDate: CalendarDateSchema.nullable(),
+    /** Who took a reversed receipt back, when and why; null while it stands. */
+    reversal: z
+      .object({ at: z.iso.datetime(), byName: z.string().nullable(), reason: z.string() })
+      .strict()
+      .nullable(),
     lines: z.array(ArrivalLineDto),
   })
   .strict();

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import {
+  ChangedMeanwhile,
   newId,
   PROJECT_ORDER_CANCELLED_REASON,
   STAFF_ROLE_KEYS,
@@ -53,6 +54,7 @@ import {
 import { listProjectBoardPeople, readProjectBoard } from '../../src/queries/projects/project-board';
 import { readProject } from '../../src/queries/projects/project-dto';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { openedVersion } from '../fixtures/opened';
 
 // J1 projects (docs/03-roadmap-appendix/phase4.md §6.1): drafting from a confirmed order per
 // segment and once per order, a project made by hand, the standard flow's moves, the people on a
@@ -78,6 +80,8 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
+/** The people of a project nobody was named on, as its page shows them. */
+const NOBODY = { ownerId: null, assigneeIds: [] };
 /** The list of people a manager may name holds the company's first 300 by name: this comes first. */
 const ENGINEER_NAME = '00 projects field_engineer';
 
@@ -181,7 +185,7 @@ async function makeOrder(options: OrderOptions): Promise<string> {
         await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
                    price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, subtotal, cgst,
                    sgst, igst, tax_total, round_off, grand_total, created_by)
-          values (${quote}, ${entityId}, ${`PS/Q/2098-99/${inLetters(quote.slice(-4))}`}, '2098-99', ${lead}, ${account},
+          values (${quote}, ${entityId}, ${`PS/Q/2098-99/${inLetters(quote.slice(-8))}`}, '2098-99', ${lead}, ${account},
                   ${site}, ${tierId('dealer')}, ${PRICE_LIST}, ${options.scheme ?? 'none'}, '08', 'intra',
                   now() + interval '15 days', 0, 0, 0, 0, 0, 0, 0, ${owner})`;
       }
@@ -189,7 +193,7 @@ async function makeOrder(options: OrderOptions): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id, account_type,
                  site_id, tier_id, price_list_id, place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                  igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, cancel_reason, created_by)
-        values (${order}, ${entityId}, ${`PS/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${quote}, ${lead},
+        values (${order}, ${entityId}, ${`PS/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${quote}, ${lead},
                 ${account}, 'farm', ${site}, ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', ${state},
                 0, 0, 0, 0, 0, 0, 0, ${confirmed ? new Date() : null}, ${confirmed ? owner : null},
                 ${state === 'cancelled' ? 'projects suite' : null}, ${owner})`;
@@ -379,6 +383,7 @@ describe('projects.template.publish: versioned checklists per company and segmen
     const v1 = await run<ProjectTemplateDto>(executive, publishProjectTemplate, {
       entityId: E,
       segment: 'residential_rooftop',
+      openedVersion: await openedVersion({ entityId: E, segment: 'residential_rooftop' }),
       steps: steps(['survey', 'install']),
     });
     const before = await read(
@@ -393,6 +398,7 @@ describe('projects.template.publish: versioned checklists per company and segmen
     const v2 = await run<ProjectTemplateDto>(executive, publishProjectTemplate, {
       entityId: E,
       segment: 'residential_rooftop',
+      openedVersion: await openedVersion({ entityId: E, segment: 'residential_rooftop' }),
       steps: steps(['survey', 'net_meter', 'install']),
     });
     expect(v2.version).toBe(v1.version + 1);
@@ -410,7 +416,12 @@ describe('projects.template.publish: versioned checklists per company and segmen
   });
 
   it('is for the Executive alone, in the companies of the request', async () => {
-    const input = { entityId: E, segment: 'farmer_pumps', steps: steps(['survey']) };
+    const input = {
+      entityId: E,
+      segment: 'farmer_pumps',
+      openedVersion: 0,
+      steps: steps(['survey']),
+    };
     for (const who of [gm, manager]) {
       expect(await failure(who, publishProjectTemplate, input)).toMatchObject({
         code: 'forbidden',
@@ -508,6 +519,7 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: null,
         assigneeIds: [engineer.id],
+        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'forbidden' });
     expect(
@@ -515,12 +527,14 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
         ...ref(),
         ownerId: manager.id,
         assigneeIds: [otherManager.id],
+        shown: NOBODY,
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'project_person_outside' });
     const assigned = await run<ProjectDto>(manager, assignProject, {
       ...ref(),
       ownerId: manager.id,
       assigneeIds: [engineer.id],
+      shown: NOBODY,
     });
     expect(assigned).toMatchObject({ ownerId: manager.id, assigneeIds: [engineer.id] });
     expect((await read(engineer, projectId)).id).toBe(projectId);
@@ -570,6 +584,62 @@ describe('the standard flow: steps in order, hold and resume, complete and cance
       await meets(first, () => run(gm, assignProject, { ...ref(), ...now, shown: now })),
     ).toMatchObject({ waited: true, refused: 'project_people_changed' });
     expect(await read(manager, projectId)).toMatchObject(shown);
+  });
+
+  it('names nobody the company has nothing to do with: whoever changed it, and whom', async () => {
+    const id = await draftedId(await makeOrder({ segment: 'farmer_pumps' }));
+    const here = { entityId: E, projectId: id };
+    const left = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+      name: 'projects who left',
+    });
+    const moved = await createTestUser([{ entityId: E, roleKey: 'general_manager' }], {
+      name: 'projects who moved',
+    });
+    const off = await createTestUser([{ entityId: E, roleKey: 'project_manager' }], {
+      name: 'projects turned off',
+    });
+    let shown: { ownerId: string | null; assigneeIds: string[] } = NOBODY;
+    /** Each puts themselves on the project, the one before off, and is then what `now` makes them. */
+    const putSelfOn = async (
+      roleKey: 'project_manager' | 'general_manager',
+      personId: string,
+      now: () => Promise<unknown>,
+    ) => {
+      const next = { ownerId: null, assigneeIds: [personId] };
+      const before = shown;
+      await run(principalFor(roleKey, [E], { id: personId }), assignProject, {
+        ...here,
+        ...next,
+        shown,
+      });
+      shown = next;
+      await now();
+      return failure(manager, assignProject, { ...here, ...NOBODY, shown: before });
+    };
+    const gone = await putSelfOn('project_manager', left.id, () =>
+      asMigrator((m) => m`delete from user_entity_roles where user_id = ${left.id}`),
+    );
+    const elsewhere = await putSelfOn('general_manager', moved.id, () =>
+      asMigrator(
+        (m) => m`update user_entity_roles set entity_id = ${OTHER} where user_id = ${moved.id}`,
+      ),
+    );
+    const known = await putSelfOn('project_manager', off.id, () =>
+      asMigrator((m) => m`update users set status = 'offboarded' where id = ${off.id}`),
+    );
+    const reason = 'project_people_changed';
+    expect([gone, elsewhere, known]).toMatchObject([
+      { reason, changed: { by: [], self: false } },
+      { reason, changed: { by: [], self: false } },
+      { reason, changed: { by: ['projects turned off'], self: false } },
+    ]);
+    // Whom they put on and took off, by the same rule.
+    const things = (answer: { changed?: unknown }) => ChangedMeanwhile.parse(answer.changed).things;
+    expect([gone, elsewhere, known].map(things)).toEqual([
+      [{ how: 'added' }],
+      [{ how: 'added' }, { how: 'removed' }],
+      [{ how: 'added', name: 'projects turned off' }, { how: 'removed' }],
+    ]);
   });
 
   it('a step is done only in order, by a manager or the engineer on the project', async () => {
@@ -716,8 +786,13 @@ describe('every project command is refused without its grant, and for another co
       [resumeProject, ref, engineer, manager],
       [completeProject, ref, engineer, manager],
       [cancelProject, { ...ref, reason: 'withdrawn' }, engineer, manager],
-      [assignProject, { ...ref, ownerId: null, assigneeIds: [] }, engineer, manager],
-      [publishProjectTemplate, { entityId: E, segment: 'commercial_epc', steps }, gm, executive],
+      [assignProject, { ...ref, ownerId: null, assigneeIds: [], shown: NOBODY }, engineer, manager],
+      [
+        publishProjectTemplate,
+        { entityId: E, segment: 'commercial_epc', openedVersion: 0, steps },
+        gm,
+        executive,
+      ],
     ];
     for (const [command, input, without, holder] of cases) {
       expect({
@@ -756,6 +831,7 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       projectId: mine,
       ownerId: manager.id,
       assigneeIds: [strangerEngineer.id],
+      shown: NOBODY,
     });
   });
 
@@ -875,6 +951,7 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
         projectId,
         ownerId: null,
         assigneeIds: [engineer.id],
+        shown: NOBODY,
       });
     }
     for (const key of WORKSHOP_DEFAULTS.projects.standardSteps) {
@@ -940,14 +1017,17 @@ describe('the project reads: the list, the page, Account 360, the order link, ch
       const role = new Map(all.map((p) => [p.id, p.roleKey]));
       expect(role.get(manager.id)).toBe('project_manager');
       const named = await people(books);
-      // Names, and who goes on visits; no other role, and nothing else of a person.
+      // Names, who goes on visits, and whether each can be sent on one now (`standing`: a save refuses
+      // the others, so the forms offer them to nobody); no other role, and nothing else of a person.
       expect(named).toEqual(
-        all.map(({ id, name, roleKey }) => ({
+        all.map(({ id, name, roleKey, standing }) => ({
           id,
           name,
           roleKey: roleKey === 'field_engineer' ? roleKey : null,
+          standing,
         })),
       );
+      expect(named.find((p) => p.id === engineer.id)?.standing).toBe('goes');
       expect(named.find((p) => p.id === engineer.id)?.roleKey).toBe('field_engineer');
       expect(named.find((p) => p.id === manager.id)).toMatchObject({ roleKey: null });
 
@@ -1027,6 +1107,7 @@ describe('projects.project.cancel_for_order: the project of a cancelled order (J
       projectId: ownedId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
+      shown: NOBODY,
     });
     const [first] = WORKSHOP_DEFAULTS.projects.standardSteps;
     await run(engineer, completeMilestone, {

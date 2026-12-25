@@ -7,11 +7,12 @@ import { isOneOf } from '../../screens/customers';
 import { SEGMENTS } from '../../screens/contract-values';
 import { formatCount, formatRupees } from '../../screens/format';
 import { jobCostsHref, type JobCostPlace } from '../../screens/job-costs';
-import { Margin } from './jobs-list';
+import { Margin, type Billing } from './jobs-list';
 
 /**
  * The period's jobs added up by business line, by engineer or by company: each group's name opens
- * its jobs. A job not billed yet counts in its group with its costs, and the row says how many are.
+ * its jobs. A job not billed yet, or credited in full, counts in its group with its costs, and the
+ * row says how many are.
  */
 export async function JobTotals({
   view,
@@ -73,13 +74,17 @@ export async function JobTotals({
             cell: (group) => (
               <span className="flex flex-col @md:items-end">
                 {formatCount(group.jobs)}
-                {group.noRevenueJobs === 0 ? null : (
-                  <span className="text-text-muted text-body-dense">
-                    {t('notBilledJobs', {
-                      count: group.noRevenueJobs,
-                      shown: formatCount(group.noRevenueJobs),
-                    })}
-                  </span>
+                {(
+                  [
+                    ['notBilledJobs', group.noRevenueJobs - group.creditedJobs],
+                    ['creditedJobs', group.creditedJobs],
+                  ] as const
+                ).map(([key, count]) =>
+                  count === 0 ? null : (
+                    <span key={key} className="text-text-muted text-body-dense">
+                      {t(key, { count, shown: formatCount(count) })}
+                    </span>
+                  ),
                 )}
               </span>
             ),
@@ -107,15 +112,11 @@ export async function JobTotals({
           },
           {
             id: 'margin',
-            header: t('columns.margin'),
+            header: t('columns.billedMargin'),
             align: 'end',
             numeric: true,
             cell: (group) => (
-              <Margin
-                margin={group.margin}
-                share={group.marginShareBp}
-                billed={group.noRevenueJobs < group.jobs}
-              />
+              <Margin margin={group.margin} share={group.marginShareBp} billed={billing(group)} />
             ),
           },
         ]}
@@ -127,25 +128,26 @@ export async function JobTotals({
             budget: <Budgets group={total} />,
             billed: formatRupees(total.revenue),
             margin: (
-              <Margin
-                margin={total.margin}
-                share={total.marginShareBp}
-                billed={total.noRevenueJobs < total.jobs}
-              />
+              <Margin margin={total.margin} share={total.marginShareBp} billed={billing(total)} />
             ),
           },
         }}
       />
-      {view === 'engineer' ? (
-        <p className="text-text-muted text-body-dense">{t('engineerNote')}</p>
-      ) : null}
+      <p className="text-text-muted text-body-dense">
+        {t('totalsNote')}
+        {view === 'engineer' ? ` ${t('engineerNote')}` : ''}
+      </p>
     </div>
   );
 }
 
+/** Whether a group's jobs are billed: some are, some may be yet, or all were credited in full. */
+const billing = ({ jobs, noRevenueJobs, creditedJobs }: JobCostGroupDto): Billing =>
+  noRevenueJobs < jobs ? 'billed' : creditedJobs === jobs ? 'credited' : 'notYet';
+
 /**
- * The budgets of a group's jobs added up, with how the material of those jobs stands to them. A job
- * without a full budget is counted in words, since its material is compared with nothing.
+ * The budgets of a group's jobs that have a full one, with how the material of those same jobs
+ * stands to them. The other jobs stand beside it by their number: they are in neither sum.
  */
 async function Budgets({ group }: { group: JobCostGroupDto }) {
   const t = await getTranslations('jobCosts.budget');

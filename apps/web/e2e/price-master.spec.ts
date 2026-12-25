@@ -38,6 +38,23 @@ async function openItem(page: Page, base: '/price-master' | '/catalogue', name: 
   await expect(heading(page, name)).toBeVisible();
 }
 
+/** How far each name of two lines or more runs into the line under it, in pixels: none does. */
+const nameOverlaps = (page: Page) =>
+  page.locator('a[data-opens-row]:visible').evaluateAll((links) =>
+    links.flatMap((link) => {
+      const textOf = (node: Element) => {
+        const text = document.createRange();
+        text.selectNodeContents(node);
+        return text;
+      };
+      const under = link.nextElementSibling;
+      if (under === null || textOf(link).getClientRects().length < 2) return [];
+      const overlap =
+        textOf(link).getBoundingClientRect().bottom - under.getBoundingClientRect().top;
+      return [Math.max(0, Math.round(overlap))];
+    }),
+  );
+
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
@@ -79,7 +96,8 @@ test.describe('as an Executive', () => {
       rowOf(dataGrid(page, `Prices of ${list}`), CABLE).filter({ visible: true }),
     ).toContainText('The same');
     await expectNoAxeViolations(page);
-    await snap(page, 'price-list-in-use');
+    // The day the list was approved is the day the seed ran.
+    await snap(page, 'price-list-in-use', { mask: [page.getByText(/Approved by .+ on \d/)] });
 
     await openItem(page, '/price-master', CABLE);
     await expect(
@@ -196,8 +214,20 @@ test.describe('as an Executive with a new price list', () => {
     await leave.getByRole('button', { name: 'Keep editing' }).click();
     await expect(leave).toBeHidden();
 
+    // The word that a price is saved is read whole, inside its row, on the narrowest phone too.
+    const size = page.viewportSize() ?? { width: 1280, height: 800 };
+    if (projectName() === 'phone') await page.setViewportSize({ width: 320, height: 700 });
     await box(pump).fill('45000');
     await box(pump).press('Enter');
+    const saved = page.getByText('Saved', { exact: true }).filter({ visible: true });
+    await expect(saved).toBeVisible();
+    const past = await saved.evaluate(
+      (word) =>
+        word.getBoundingClientRect().right -
+        (word.closest('li, tr') ?? document.body).getBoundingClientRect().right,
+    );
+    expect(past).toBeLessThanOrEqual(0);
+    await page.setViewportSize(size);
     await expect(
       page.getByRole('status').filter({ hasText: /^(1 price|2 prices) saved$/ }),
     ).toBeAttached();
@@ -216,7 +246,8 @@ test.describe('as an Executive with a new price list', () => {
     await again.click();
     await expect(again).toBeHidden();
 
-    // Opened again, the two are changes and wait under Not priced no more.
+    // Another view pressed at once opens when the price is saved, and nothing is asked. There the
+    // two are changes, and wait under Not priced no more.
     await views.getByRole('link', { name: /^Changed/ }).click();
     await expect(page).toHaveURL(/view=changed/);
     await expect(box(panel)).toHaveValue('12500');
@@ -267,5 +298,14 @@ test.describe('as an Executive with a new price list', () => {
     await expect(page.getByRole('region', { name: 'Price changes' })).toContainText(
       'First price of the journey cable',
     );
+
+    // On a narrow phone the name of a list takes two lines, and its version stays under it.
+    await page.goto('/price-master/lists');
+    await page.setViewportSize({ width: 320, height: 700 });
+    const named = `${SIZING_AGENT.tier}, ${SIZING_AGENT.company.name}`;
+    await expect(page.getByRole('link', { name: named }).filter({ visible: true })).toBeVisible();
+    const overlaps = await nameOverlaps(page);
+    expect(overlaps.length).toBeGreaterThan(0);
+    expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
   });
 });

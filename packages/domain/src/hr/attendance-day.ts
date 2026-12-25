@@ -1,6 +1,7 @@
 import {
   ATTENDANCE_DAY_MARKS,
   type AttendanceDayMark,
+  type AttendanceDayOff,
   type AttendanceDayStatus,
   type AttendanceEventType,
   type AttendancePresence,
@@ -40,6 +41,8 @@ export interface DayCheckIn {
   withinGeofence: boolean;
   /** Sent with no place (the phone's location was off), so nobody knows where it was made. */
   noPlace: boolean;
+  /** Made at a job whose site is not entered, so nobody knows how far from it. */
+  noJobSite: boolean;
   review: CheckInReviewDecision | null;
 }
 
@@ -64,7 +67,7 @@ export interface AttendanceDayInput {
   onLeave: boolean;
   /** The person's check-ins; only those inside the day's window belong to it. */
   checkIns: readonly DayCheckIn[];
-  /** The day's approved requests; the newest decided counts. */
+  /** The day's approved requests, which build on one another (`standingTimes()`). */
   regularisations: readonly DayRegularisation[];
   now: Date;
 }
@@ -72,7 +75,25 @@ export interface AttendanceDayInput {
 export interface AttendanceDay {
   date: string;
   status: AttendanceDayStatus;
+  /**
+   * What keeps the person from having to come: approved leave, a holiday or a weekly day off, on a
+   * day of theirs on the staff. Known before the day is over, when its status is still `not_due`,
+   * and of a day to come.
+   */
+  dayOff: AttendanceDayOff | null;
+  /** The holiday or weekly day off alone, under leave too: a day of no work by the calendar. */
+  restDay: Exclude<AttendanceDayOff, 'on_leave'> | null;
+  /**
+   * Whether the person should have come by now, had the day no reason not to. With no shift nobody
+   * can say so until the day is over. Null before they joined and after they left.
+   */
+  expected: 'by_now' | 'later' | 'no_shift' | null;
   marks: AttendanceDayMark[];
+  /**
+   * A check-in of the day waits for a decision. On a day off its status is still the day off, as
+   * the totals and the salary sheet count it.
+   */
+  waiting: boolean;
   /** The first check-in counted, or the approved request's. */
   firstInAt: Date | null;
   /** The last check-out counted after the first check-in, or the approved request's. */
@@ -81,7 +102,7 @@ export interface AttendanceDay {
   minutesWorked: number | null;
   /** The day's check-ins (every one inside its window), oldest first. */
   checkInIds: string[];
-  /** The approved request that counts, if any. */
+  /** The newest approved request, if any. */
   regularisationId: string | null;
   window: { start: Date; end: Date };
 }
@@ -141,19 +162,24 @@ export function checkInCounts(c: Pick<DayCheckIn, 'needsReview' | 'review'>): bo
   return !c.needsReview || c.review === 'accepted';
 }
 
-/** The approved request that counts: the newest decided, by its id when two tie. */
-function newest(rs: readonly DayRegularisation[]): DayRegularisation | null {
-  let best: DayRegularisation | null = null;
-  for (const r of rs) {
-    if (
-      best === null ||
-      r.decidedAt.getTime() > best.decidedAt.getTime() ||
-      (r.decidedAt.getTime() === best.decidedAt.getTime() && r.id > best.id)
-    ) {
-      best = r;
-    }
-  }
-  return best;
+/**
+ * The times the day's approved requests leave standing. Each builds on the ones before it: a time
+ * it gives takes the place of an earlier one, and a time it leaves out stays as accepted. The
+ * newest decided is the latest, by its id when two tie.
+ */
+export function standingTimes(
+  approved: readonly DayRegularisation[],
+): Pick<DayRegularisation, 'id' | 'checkInAt' | 'checkOutAt'> | null {
+  const newestFirst = [...approved].sort(
+    (a, b) => b.decidedAt.getTime() - a.decidedAt.getTime() || (a.id < b.id ? 1 : -1),
+  );
+  const [newest] = newestFirst;
+  if (newest === undefined) return null;
+  return {
+    id: newest.id,
+    checkInAt: newestFirst.find((r) => r.checkInAt !== null)?.checkInAt ?? null,
+    checkOutAt: newestFirst.find((r) => r.checkOutAt !== null)?.checkOutAt ?? null,
+  };
 }
 
 /** The day's attendance: its status, the first that applies, and the marks beside it. */
@@ -166,7 +192,7 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
     .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime() || (a.id < b.id ? -1 : 1));
   const counted = ofDay.filter(checkInCounts);
   const waiting = ofDay.some((c) => c.needsReview && c.review === null);
-  const regularisation = newest(input.regularisations);
+  const regularisation = standingTimes(input.regularisations);
 
   const firstIn = regularisation?.checkInAt ?? counted.find(isIn)?.occurredAt ?? null;
   const lastCountedOut =
@@ -182,12 +208,39 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
   const marks = new Set<AttendanceDayMark>();
   if (regularisation !== null) marks.add('regularised');
   if (ofDay.some((c) => c.noPlace)) marks.add('no_place');
-  if (ofDay.some((c) => !c.withinGeofence && !c.noPlace)) marks.add('outside_geofence');
+  if (ofDay.some((c) => c.noJobSite)) marks.add('no_job_site');
+  if (ofDay.some((c) => !c.withinGeofence && !c.noPlace && !c.noJobSite)) {
+    marks.add('outside_geofence');
+  }
+
+  const now = input.now.getTime();
+  const onStaff =
+    input.date >= input.joinedOn && (input.leftOn === null || input.date <= input.leftOn);
+  const restDay = !onStaff
+    ? null
+    : input.holiday
+      ? 'holiday'
+      : input.shift?.weeklyOffDays.includes(isoWeekday(input.date)) === true
+        ? 'weekly_off'
+        : null;
+  const dayOff = onStaff && input.onLeave ? 'on_leave' : restDay;
 
   const day = (status: AttendanceDayStatus): AttendanceDay => ({
     date: input.date,
     status,
+    dayOff,
+    restDay,
+    expected: !onStaff
+      ? null
+      : input.shift === null
+        ? now < to
+          ? 'no_shift'
+          : 'by_now'
+        : now < shiftStart(input.date, input.shift)
+          ? 'later'
+          : 'by_now',
     marks: ATTENDANCE_DAY_MARKS.filter((m) => marks.has(m)),
+    waiting,
     firstInAt: firstIn,
     lastOutAt: lastOut,
     minutesWorked,
@@ -196,23 +249,8 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
     window,
   });
 
-  const now = input.now.getTime();
   const open = now < to;
-  if (
-    input.date < input.joinedOn ||
-    (input.leftOn !== null && input.date > input.leftOn) ||
-    now < from ||
-    (open && firstIn === null && !waiting)
-  ) {
-    return day('not_due');
-  }
-  const dayOff = input.onLeave
-    ? 'on_leave'
-    : input.holiday
-      ? 'holiday'
-      : input.shift?.weeklyOffDays.includes(isoWeekday(input.date))
-        ? 'weekly_off'
-        : null;
+  if (!onStaff || now < from || (open && firstIn === null && !waiting)) return day('not_due');
   if (dayOff !== null) {
     if (firstIn !== null) marks.add('worked_on_day_off');
     return day(dayOff);
@@ -238,17 +276,19 @@ export function classifyAttendanceDay(input: AttendanceDayInput): AttendanceDay 
 }
 
 /**
- * Where the person is on a classified day of theirs on the staff: whoever came in is in, on a day
- * off too; else what the day is; else nothing is recorded.
+ * Where the person is on a classified day, null before they joined and after they left: the one
+ * rule of My work, the team's day, the staff list and Home. Whoever came in is in, on a day off
+ * too; else a check-in waits, there too; else what keeps them from having to come, on the day itself as after
+ * it. Not in is only somebody whose shift has begun and of whom nothing is recorded.
  */
 export function attendancePresence(
-  day: Pick<AttendanceDay, 'status' | 'marks' | 'firstInAt'>,
-): AttendancePresence {
+  day: Pick<AttendanceDay, 'waiting' | 'marks' | 'firstInAt' | 'dayOff' | 'expected'>,
+): AttendancePresence | null {
+  if (day.expected === null) return null;
   if (day.firstInAt !== null) return day.marks.includes('late') ? 'late' : 'in';
-  if (day.status === 'waiting_review') return 'waiting';
-  if (day.status === 'on_leave') return 'away';
-  if (day.status === 'holiday' || day.status === 'weekly_off') return 'day_off';
-  return 'not_in';
+  if (day.waiting) return 'waiting';
+  if (day.dayOff !== null) return day.dayOff === 'on_leave' ? 'away' : 'day_off';
+  return day.expected === 'by_now' ? 'not_in' : day.expected;
 }
 
 /** A person's month in numbers, which HR4's sheet for the CA reads. */
@@ -266,9 +306,25 @@ export interface AttendanceTotals {
   waitingReview: number;
 }
 
-/** The working days in a set of days, present or not: all but holidays, days off and days to come. */
-export function workingDaysIn(totals: AttendanceTotals): number {
-  return totals.present + totals.halfDays + totals.absent + totals.onLeave + totals.waitingReview;
+/** How many of a set of days were working days, for the sentences about a month. */
+export interface WorkingDays {
+  /** Present or not: all but holidays, days off and days to come. */
+  workingDays: number;
+  /** Those of them on leave. */
+  leaveDays: number;
+}
+
+/**
+ * The working days in a set of days by the person's own shift and the holidays, as leave is counted
+ * when it is asked for: a Sunday inside a leave is no working day. `attendanceTotals()`, which the
+ * CA's sheet reads, counts every day of the leave.
+ */
+export function workingDaysIn(
+  days: readonly Pick<AttendanceDay, 'status' | 'restDay'>[],
+): WorkingDays {
+  const { present, halfDays, absent, waitingReview } = attendanceTotals(days);
+  const leaveDays = days.filter((d) => d.status === 'on_leave' && d.restDay === null).length;
+  return { workingDays: present + halfDays + absent + waitingReview + leaveDays, leaveDays };
 }
 
 /** The totals of a set of classified days, a person's month for HR4. */

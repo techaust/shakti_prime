@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema, SignedMoneySchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { SalesOrderStateSchema } from '../dto/sales-order';
+import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
 import { JobCostTypeSchema } from './expense-approval';
@@ -60,6 +61,8 @@ export const ListJobCostsInput = z
     segment: JobCostSegmentFilterSchema.optional(),
     engineerId: JobCostEngineerFilterSchema.optional(),
     state: SalesOrderStateSchema.optional(),
+    /** Part of the order's number, or of the customer's name as the caller reads customers. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(JOB_COST_PAGE_SIZE).default(JOB_COST_PAGE_SIZE),
   })
@@ -93,6 +96,8 @@ export const JobCostRollupDto = z
     /** The margin as a share of revenue in basis points (1 % is 100); null without revenue. */
     marginShareBp: z.number().int().nullable(),
     noRevenue: z.boolean(),
+    /** Without revenue because credit notes took back all that was billed, not for want of a bill. */
+    credited: z.boolean(),
     budgetIncomplete: z.boolean(),
   })
   .strict();
@@ -274,12 +279,18 @@ export const JobCostGroupDto = z
     jobs: z.number().int().min(0),
     costs: JobCostAmountsDto,
     totalCost: SignedMoneySchema,
+    /** Of the jobs with a full budget alone, as are the two beside it. */
     budget: MoneySchema,
+    budgetedMaterial: SignedMoneySchema,
     variance: SignedMoneySchema,
+    /** Of the jobs with revenue alone, as is the margin beside it: one credited in full is in neither. */
     revenue: SignedMoneySchema,
+    /** The revenue less the costs of the jobs it came from; `totalCost` counts every job's. */
     margin: SignedMoneySchema,
     marginShareBp: z.number().int().nullable(),
+    /** The jobs without revenue, and of those the ones credited in full. */
     noRevenueJobs: z.number().int().min(0),
+    creditedJobs: z.number().int().min(0),
     budgetIncompleteJobs: z.number().int().min(0),
   })
   .strict();

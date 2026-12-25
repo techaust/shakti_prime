@@ -8,6 +8,8 @@ import {
   FindVisitProjectsInput,
   MoveSlotInput,
   ProjectVisitsInput,
+  StepVisitsInput,
+  VisitBookedCheckInput,
   VisitCancelCheckInput,
   ProposeSlotInput,
   RecordUnavailabilityInput,
@@ -29,6 +31,8 @@ import {
   type SlotSuggestionsDto,
   type UnavailabilityDto,
   type UnavailabilityListDto,
+  type StepVisitsDto,
+  type VisitBookedCheckDto,
   type VisitCancelCheckDto,
   type VisitCheckDto,
   type VisitContactDto,
@@ -57,8 +61,10 @@ import {
   scheduleQueue as scheduleQueueQuery,
   scheduleVisit as scheduleVisitQuery,
   suggestScheduleSlots as suggestScheduleSlotsQuery,
+  visitBookedCheck as visitBookedCheckQuery,
   visitCancelCheck as visitCancelCheckQuery,
   visitContact as visitContactQuery,
+  visitsOfStep as visitsOfStepQuery,
   visitsToCome as visitsToComeQuery,
   type AnyCommand,
 } from '@shakti/domain';
@@ -191,6 +197,38 @@ export async function visitsToCome(rawInput: unknown): Promise<ActionResult<Visi
       { entityIds: [input.entityId], requestId },
       (context) => visitsToComeQuery(context, input),
       { name: 'visitsToCome' },
+    );
+  });
+}
+
+/** The visits that stand for the step a visit is booked for: the form shows them and sends them. */
+export async function visitsOfStep(rawInput: unknown): Promise<ActionResult<StepVisitsDto>> {
+  return toResult('visitsOfStep', async () => {
+    const principal = await signedIn();
+    const input = parseInput(StepVisitsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitsOfStepQuery(context, input),
+      { name: 'visitsOfStep' },
+    );
+  });
+}
+
+/** Whether the customer would be told of a visit booked or moved now, for the form before it. */
+export async function visitBookedCheck(
+  rawInput: unknown,
+): Promise<ActionResult<VisitBookedCheckDto>> {
+  return toResult('visitBookedCheck', async () => {
+    const principal = await signedIn();
+    const input = parseInput(VisitBookedCheckInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => visitBookedCheckQuery(context, input),
+      { name: 'visitBookedCheck' },
     );
   });
 }

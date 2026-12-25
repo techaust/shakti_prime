@@ -11,12 +11,12 @@ import {
   type AttendanceDecisionKind,
   type AttendanceToDecideDto,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
-import { sql, type SQL } from 'drizzle-orm';
+import { schema, type RequestContext } from '@shakti/db';
+import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { CHECK_IN_CLOCK_AHEAD_MS } from '../../commands/hr/attendance';
-import type { AttendanceDay } from '../../hr/attendance-day';
+import { standingTimes, type AttendanceDay } from '../../hr/attendance-day';
 import { loadAttendanceDays } from '../../hr/attendance-load';
 import {
   assertCompany,
@@ -101,6 +101,7 @@ interface QueueRow {
   distance_m: number | null;
   within_geofence: boolean | null;
   clock_ahead: boolean | null;
+  no_job_site: boolean | null;
   attendance_site_id: string | null;
   at_site: boolean | null;
   accuracy_m: number | null;
@@ -118,13 +119,14 @@ const checkInColumns = sql`
   ev.distance_m, ev.within_geofence,
   ev.occurred_at > ev.created_at + ${`${String(CHECK_IN_CLOCK_AHEAD_MS)} milliseconds`}::interval
     as clock_ahead,
+  ev.project_id is not null and ev.customer_site_id is null as no_job_site,
   ev.attendance_site_id, ev.project_id is not null as at_site, ev.accuracy_m, ev.selfie_file_id,
   null::timestamptz as check_in_at, null::timestamptz as check_out_at, null::text as reason,
   null::timestamptz as requested_at`;
 const correctionColumns = sql`
   'correction'::text as kind, 1 as place, r.on_date as day, null::timestamptz as at, r.id,
   r.employee_id, null::text as type, null::boolean as placed, null::int as distance_m,
-  null::boolean as within_geofence, null::boolean as clock_ahead,
+  null::boolean as within_geofence, null::boolean as clock_ahead, null::boolean as no_job_site,
   null::uuid as attendance_site_id, null::boolean as at_site, null::int as accuracy_m,
   null::uuid as selfie_file_id, r.check_in_at, r.check_out_at, r.reason,
   r.created_at as requested_at`;
@@ -132,6 +134,7 @@ const queueRowJson = sql`jsonb_build_object(
   'kind', q.kind, 'day', q.day, 'at', ${instant(sql`q.at`)}, 'id', q.id,
   'employee_id', q.employee_id, 'type', q.type, 'placed', q.placed, 'distance_m', q.distance_m,
   'within_geofence', q.within_geofence, 'clock_ahead', q.clock_ahead,
+  'no_job_site', q.no_job_site,
   'attendance_site_id', q.attendance_site_id, 'at_site', q.at_site, 'accuracy_m', q.accuracy_m,
   'selfie_file_id', q.selfie_file_id, 'check_in_at', q.check_in_at,
   'check_out_at', q.check_out_at, 'reason', q.reason, 'requested_at', q.requested_at)`;
@@ -139,10 +142,61 @@ const queueRowJson = sql`jsonb_build_object(
 const iso = (value: string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
 
+type Accepted = Extract<AttendanceToDecideDto, { kind: 'correction' }>['accepted'];
+const dayKey = (row: { employee_id: string; day: string }) => `${row.employee_id}/${row.day}`;
+
+/** The times already accepted for the days of these corrections, by person and day. */
+async function acceptedTimes(
+  tx: Ctx['tx'],
+  rows: readonly QueueRow[],
+): Promise<ReadonlyMap<string, Accepted>> {
+  const corrections = rows.filter((row) => row.kind === 'correction');
+  if (corrections.length === 0) return new Map();
+  const r = schema.regularisations;
+  const approved = await tx
+    .select({
+      id: r.id,
+      employeeId: r.employeeId,
+      onDate: r.onDate,
+      checkInAt: r.checkInAt,
+      checkOutAt: r.checkOutAt,
+      decidedAt: r.decidedAt,
+    })
+    .from(r)
+    .where(
+      and(
+        inArray(r.employeeId, [...new Set(corrections.map((row) => row.employee_id))]),
+        inArray(r.onDate, [...new Set(corrections.map((row) => row.day))]),
+        eq(r.state, 'approved'),
+      ),
+    );
+  return new Map(
+    corrections.map((row) => {
+      const stands = standingTimes(
+        approved.flatMap((a) =>
+          a.decidedAt !== null && a.employeeId === row.employee_id && a.onDate === row.day
+            ? [{ ...a, decidedAt: a.decidedAt }]
+            : [],
+        ),
+      );
+      return [
+        dayKey(row),
+        stands === null
+          ? null
+          : {
+              checkInAt: stands.checkInAt?.toISOString() ?? null,
+              checkOutAt: stands.checkOutAt?.toISOString() ?? null,
+            },
+      ];
+    }),
+  );
+}
+
 function toDecideDto(
   row: QueueRow,
   employeeName: string,
   places: ReadonlyMap<string, string>,
+  accepted: ReadonlyMap<string, Accepted>,
 ): AttendanceToDecideDto {
   const person = { id: row.id, employeeId: row.employee_id, employeeName, day: row.day };
   if (row.kind === 'correction') {
@@ -153,6 +207,7 @@ function toDecideDto(
       checkOutAt: iso(row.check_out_at),
       reason: row.reason ?? '',
       requestedAt: iso(row.requested_at) ?? '',
+      accepted: accepted.get(dayKey(row)) ?? null,
     };
   }
   return {
@@ -162,8 +217,14 @@ function toDecideDto(
     occurredAt: iso(row.at) ?? '',
     cause: checkInReviewCause({
       placed: row.placed === true,
+      noJobSite: row.no_job_site === true,
       distanceM: row.distance_m,
       withinGeofence: row.within_geofence === true,
+      // At an office nothing but the fix marks one inside the radius for review.
+      precise:
+        row.at_site === true &&
+        row.accuracy_m !== null &&
+        row.accuracy_m <= WORKSHOP_DEFAULTS.attendance.geofenceMetres,
       clockAhead: row.clock_ahead === true,
     }),
     placeName:
@@ -230,10 +291,11 @@ export async function listAttendanceToDecide(
     ctx.tx,
     page.map((r) => r.attendance_site_id),
   );
+  const accepted = await acceptedTimes(ctx.tx, page);
   const last = page.at(-1);
   return AttendanceToDecidePageDto.parse({
     counts: { checkIns: found.checkIns, corrections: found.corrections },
-    rows: page.map((r) => toDecideDto(r, people.get(r.employee_id)?.name ?? '', places)),
+    rows: page.map((r) => toDecideDto(r, people.get(r.employee_id)?.name ?? '', places, accepted)),
     nextCursor:
       found.rows.length > input.limit && last !== undefined
         ? encodeCursor({ day: last.day, kind: last.kind, at: last.at, id: last.id })
@@ -305,7 +367,12 @@ export async function readAttendanceDecision(
   }
   const person = (await peopleOf(ctx.tx, [row.employee_id])).get(row.employee_id);
   if (person === undefined) return missing(input.kind, input.id);
-  const shown = toDecideDto(row, person.name, await siteNames(ctx.tx, [row.attendance_site_id]));
+  const shown = toDecideDto(
+    row,
+    person.name,
+    await siteNames(ctx.tx, [row.attendance_site_id]),
+    await acceptedTimes(ctx.tx, [row]),
+  );
   if (shown.kind === 'check_in') {
     return AttendanceDecisionDto.parse({
       ...shown,

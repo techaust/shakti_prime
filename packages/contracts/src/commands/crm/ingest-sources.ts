@@ -65,12 +65,23 @@ export const SourceExternalIdSchema = z
  * `crm.source.set`: connects a form, Page or site to a company (no `sourceId`), or changes a
  * connection (`sourceId`; its provider and external id stay as they are). `pageToken` is the Meta
  * Page's access token, sealed before it is stored and never shown again; left out, the stored one
- * stays. `consent: null` takes the consent question away.
+ * stays. `consent: null` takes the consent question away. A change sends in `opened` the settings the
+ * person was looking at, so what somebody else changed meanwhile is never put back.
  */
 export const SetIngestSourceInput = z
   .object({
     entityId: EntityIdSchema,
     sourceId: IdSchema.optional(),
+    opened: z
+      .object({
+        name: z.string().max(200),
+        pipelineId: IdSchema,
+        fieldMap: z.record(z.string(), IngestFieldTargetSchema),
+        consent: IngestSourceConsentSchema.nullable(),
+        pageTokenSet: z.boolean(),
+      })
+      .strict()
+      .optional(),
     provider: IngestSourceProviderSchema,
     // A website's address is kept in lower case.
     externalId: SourceExternalIdSchema,
@@ -85,6 +96,10 @@ export const SetIngestSourceInput = z
       .optional(),
   })
   .strict()
+  .refine((v) => (v.sourceId === undefined) === (v.opened === undefined), {
+    error: 'a change says what it was opened on',
+    path: ['opened'],
+  })
   .refine((v) => v.pageToken === undefined || v.provider === 'meta_leadgen', {
     error: 'only a Lead Ads form has a Page token',
     path: ['pageToken'],

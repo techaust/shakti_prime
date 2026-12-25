@@ -63,8 +63,9 @@ test.describe('as the Project Manager, booking a visit', () => {
     const times = page.getByRole('group', { name: 'Free times' }).getByRole('radio');
     await expect(times.first()).toBeChecked();
     await expect(
-      page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
+      page.getByText(/^Booking tells .+ in the app\. Keeping the time tells nobody\.$/),
     ).toBeVisible();
+    await expect(page.getByText('The customer is told on WhatsApp.')).toBeVisible();
     await expectNoAxeViolations(page);
     // The times offered start today, so their words are covered, and so is whose day stands beside.
     await expect(times).toHaveCount(4);
@@ -73,7 +74,7 @@ test.describe('as the Project Manager, booking a visit', () => {
       mask: [
         page.getByRole('group', { name: 'Free times' }).locator('label > span:last-child'),
         page.getByRole('heading', { name: / on \d{2}-\d{2}-\d{4}$/ }),
-        page.getByText(`Booking tells ${customer.name} on WhatsApp`, { exact: false }),
+        page.getByText(/^Booking tells .+ in the app\./),
       ],
     });
     await page.getByRole('button', { name: 'Book the visit' }).click();
@@ -109,11 +110,9 @@ test.describe('as the Project Manager, booking a visit', () => {
 });
 
 /** The customer's messages made from one template, in their open chat. */
+const chatOf = (page: Page) => page.getByRole('list', { name: /messages/i });
 const sentOf = (page: Page, label: string) =>
-  page
-    .getByRole('list', { name: /messages/i })
-    .getByRole('listitem')
-    .filter({ hasText: label });
+  chatOf(page).getByRole('listitem').filter({ hasText: label });
 
 test.describe('as an Executive, the customer’s chat', () => {
   test.use(signedInAs('executive'));
@@ -131,6 +130,8 @@ test.describe('as an Executive, the customer’s chat', () => {
       .poll(
         async () => {
           await page.goto(chat);
+          // The chat comes after the frame, so an early count would find none.
+          await expect(chatOf(page)).toBeVisible();
           return confirmation(page).count();
         },
         { timeout: 30_000 },
@@ -179,6 +180,8 @@ test.describe('as an Executive, the customer’s chat after it', () => {
       .poll(
         async () => {
           await page.goto(chat);
+          // The chat comes after the frame, so an early count would find none.
+          await expect(chatOf(page)).toBeVisible();
           return cancellation.count();
         },
         { timeout: 30_000 },

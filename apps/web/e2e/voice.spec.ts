@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { answerRecording } from './support/talk';
 
 // Talk to Shakti (docs/03-roadmap-appendix/phase2.md §7.5, PRD AI-03) on a fake room: the page
 // reaches its room through a port, and takes the room installed at `window.shaktiVoiceRoom` in
@@ -28,6 +29,8 @@ declare global {
     voiceWeak?: () => void;
     voiceSoundStarted?: number;
     voiceLeft?: number;
+    /** The name of the browser's error when it gives no microphone; undefined when it gives one. */
+    voiceNoMicrophone?: string;
   }
 }
 
@@ -67,7 +70,9 @@ async function fakeRoom(page: Page): Promise<{ refuseNext: (reason: string) => v
         },
         setMicrophone: (on: boolean) => {
           window.voiceMicrophone?.push(on);
-          return Promise.resolve();
+          return window.voiceNoMicrophone === undefined
+            ? Promise.resolve()
+            : Promise.reject(new DOMException('no microphone', window.voiceNoMicrophone));
         },
         leave: () => {
           window.voiceLeft = (window.voiceLeft ?? 0) + 1;
@@ -132,22 +137,22 @@ test.describe('as an Executive', () => {
     const session = await fakeRoom(page);
     const start = await openVoice(page);
     await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
-    await expect(page.getByText('Answer the recording question to start.')).toBeVisible();
+    await expect(page.getByText('Answer the question about the recording first.')).toBeVisible();
     // No talk starts without the recording answer.
     await expect(start).toBeDisabled();
     await expectNoAxeViolations(page);
     await snap(page, 'voice-start');
 
-    await page.getByLabel('Teach Shakti how we work').check();
-    await page.getByLabel('No recording').check();
+    await page.getByRole('radio', { name: 'Teach Shakti how we work' }).check();
+    await answerRecording(page, 'No recording');
     await expect(start).toBeEnabled();
     await start.click();
 
-    const live = page.getByRole('region', { name: 'Your talk' });
+    const live = page.getByRole('group', { name: 'Your talk' });
     await expect(live).toBeVisible();
-    await expect(page.getByRole('status', { name: 'What Shakti is doing' })).toHaveText(
-      'Listening',
-    );
+    // What Shakti is doing is the page's own title, in words.
+    const doing = page.getByRole('heading', { level: 1 });
+    await expect(doing).toHaveText('Shakti is listening');
     expect(await page.evaluate(() => window.voiceMicrophone)).toEqual([true]);
 
     await worker(page, { type: 'state', state: 'speaking' });
@@ -164,14 +169,15 @@ test.describe('as an Executive', () => {
       final: true,
     });
     await worker(page, { type: 'minutes', minutesLeft: 12 });
-    await expect(page.getByRole('status', { name: 'What Shakti is doing' })).toHaveText('Speaking');
+    await expect(doing).toHaveText('Shakti is speaking');
     const captions = page.getByRole('region', { name: 'What was said' });
-    await expect(captions.getByRole('listitem')).toHaveCount(2);
+    await expect(captions.getByText('Ji, pehle bataiye', { exact: false })).toBeVisible();
     // The talk's own minutes, apart from the day's: 3 of the 20 left today used.
-    await expect(live.getByText('12 minutes left in this talk')).toBeVisible();
-    await expect(page.getByText('17 minutes left today')).toBeVisible();
+    await expect(
+      page.getByText('12 minutes left in this talk. 17 minutes left today.'),
+    ).toBeVisible();
 
-    // An Ask answer's records, each a link to its screen.
+    // An answer's records, under the answer they belong to, each a link to its screen.
     await worker(page, {
       type: 'cards',
       cards: [
@@ -185,9 +191,11 @@ test.describe('as an Executive', () => {
       ],
     });
     await expect(
-      page.getByRole('region', { name: 'Where this comes from' }).getByRole('link', {
-        name: 'Qualified',
-      }),
+      captions
+        .getByRole('listitem')
+        .filter({ hasText: 'Ji, pehle bataiye' })
+        .getByRole('list', { name: 'Where this comes from' })
+        .getByRole('link', { name: /Qualified/ }),
     ).toHaveAttribute('href', '/leads/board');
     await expectNoAxeViolations(page);
     await snap(page, 'voice-live');
@@ -196,11 +204,11 @@ test.describe('as an Executive', () => {
     await page.evaluate(() => {
       window.voiceConnection?.('reconnecting');
     });
-    await expect(page.getByText('The connection dropped.', { exact: false })).toBeVisible();
+    await expect(page.getByText('The connection dropped', { exact: true })).toBeVisible();
     await page.evaluate(() => {
       window.voiceConnection?.('connected');
     });
-    await expect(page.getByText('The connection dropped.', { exact: false })).toHaveCount(0);
+    await expect(page.getByText('The connection dropped', { exact: true })).toHaveCount(0);
     await page.evaluate(() => {
       window.voiceSoundBlocked?.(true);
     });
@@ -215,7 +223,10 @@ test.describe('as an Executive', () => {
       page.getByText('Shakti cannot hear speech right now.', { exact: false }),
     ).toBeVisible();
     await expect(page.getByText('Your connection has been weak in this talk.')).toHaveCount(0);
-    await expect(page.getByText('Hold the button to speak, or type below.')).toBeVisible();
+    await expect(doing).toHaveText('Hold the button to speak');
+    await expect(
+      page.getByText('Hold the button while you speak, or type. Your talk goes on.'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
     // Speaking back and answering fail with their own sentences, and each goes when it is well.
     await worker(page, { type: 'faults', faults: ['voice', 'reply'] });
@@ -241,7 +252,7 @@ test.describe('as an Executive', () => {
     await hold.focus();
     await page.keyboard.down('Space');
     await page.keyboard.up('Space');
-    await page.getByLabel('Type instead').fill('Aur dealers ke liye?');
+    await page.getByLabel('Or type it here').fill('Aur dealers ke liye?');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect
       .poll(() => sent(page))
@@ -267,25 +278,34 @@ test.describe('as an Executive', () => {
       },
     });
     const draft = page.getByRole('article', { name: title });
+    await expect(page.getByRole('heading', { name: 'One rule to check' })).toBeVisible();
     await expect(draft.getByText('Common question for Customers')).toBeVisible();
+    // Shakti may have heard a word wrongly, so it can be put right before it is kept.
+    const rule = `The subsidy is paid after the inspection, ${projectName()}.`;
+    await draft.getByLabel('The rule').fill(rule);
     await expectNoAxeViolations(page);
-    await draft.getByRole('button', { name: 'Save draft' }).click();
-    await expect(draft.getByText('Saved to the Playbook as a draft.')).toBeVisible();
+    await snap(page, 'voice-rules', { mask: [draft.getByLabel('Short name')] });
 
-    // The worker ends the talk at its time: the form is back, saying why.
+    // The worker ends the talk at its time: the page says why, and the rule still waits there.
     await worker(page, { type: 'minutes', minutesLeft: 0 });
-    await expect(live.getByText('No time left in this talk')).toBeVisible();
+    await expect(page.getByText('No time left in this talk', { exact: false })).toBeVisible();
     await worker(page, { type: 'ended', reason: 'time_up' });
-    await expect(page.getByText('This talk reached its time.')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Start another talk' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The talk has ended', level: 1 })).toBeVisible();
+    await expect(page.getByText('This talk reached its time.', { exact: false })).toBeVisible();
+    await expect(page.getByText('No recording was kept.', { exact: false })).toBeVisible();
+    await draft.getByRole('button', { name: 'Keep this rule' }).click();
+    await expect(page.getByText(`“${title}” waits in the Playbook.`)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Every rule is checked' })).toBeVisible();
+    await expectNoAxeViolations(page);
     expect(await page.evaluate(() => window.voiceLeft)).toBe(1);
     // The day's minutes come from the server again (this journey's talks write nothing there),
     // and the recording question is asked again before the next talk.
-    await expect(page.getByText('30 minutes left today')).toBeVisible();
-    await expect(page.getByLabel('No recording')).not.toBeChecked();
-    await expect(page.getByLabel('Yes, keep a recording')).not.toBeChecked();
+    await expect(page.getByText('30 minutes left today', { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Start another talk' }).click();
+    await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Yes, keep it' })).not.toBeChecked();
     await expect(start).toBeDisabled();
-    await page.getByLabel('No recording').check();
+    await answerRecording(page, 'No recording');
     await expect(start).toBeEnabled();
 
     // Another talk, whose connection is lost for good: the page leaves the room and says so.
@@ -296,22 +316,102 @@ test.describe('as an Executive', () => {
     });
     await expect(page.getByText('The connection was lost', { exact: false })).toBeVisible();
     expect(await page.evaluate(() => window.voiceLeft)).toBe(2);
+    await page.getByRole('button', { name: 'Start another talk' }).click();
     await expect(start).toBeDisabled();
 
     // A start the BOS refuses: the reason, and the recording question asked again.
     session.refuseNext('voice_cap_reached');
-    await page.getByLabel('Yes, keep a recording').check();
+    await answerRecording(page, 'Yes, keep it');
     await start.click();
     await expect(page.getByText("You have used today's time for talking to Shakti.")).toBeVisible();
-    await expect(page.getByLabel('Yes, keep a recording')).not.toBeChecked();
+    await expect(page.getByRole('radio', { name: 'Yes, keep it' })).not.toBeChecked();
     await expect(start).toBeDisabled();
     await page.goto('/knowledge/playbook');
-    await expect(page.getByText(title).first()).toBeVisible();
+    await page.getByRole('link', { name: new RegExp(title) }).click();
+    await expect(page.getByRole('region', { name: title, exact: true })).toContainText(rule);
   });
 });
 
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
+
+  /** What a person does when a start finds no signal: the page and its two ways on. */
+  async function noSignal(page: Page): Promise<void> {
+    const start = page.getByRole('button', { name: 'Start talking' });
+    await answerRecording(page, 'No recording');
+    await start.click();
+    await expect(
+      page.getByText('Shakti could not join the talk. Check your network, then start again.'),
+    ).toBeVisible();
+    // Still the page, with the box to type in, and the keyboard goes on where it was.
+    await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask in writing instead' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
+    await expect(start).toBeDisabled();
+    await expect(page.getByRole('group', { name: 'Talk to Shakti' })).toBeFocused();
+  }
+
+  test('with no signal on a page just opened, a start says so and the page stays', async ({
+    page,
+  }) => {
+    // Nothing has failed on this page before, so nothing a failure shows was fetched for another.
+    await fakeRoom(page);
+    await openVoice(page);
+    await page.waitForLoadState('networkidle');
+    await page.context().setOffline(true);
+    await noSignal(page);
+  });
+
+  test('a talk whose signal goes keeps what was said, and the way to type', async ({ page }) => {
+    await fakeRoom(page);
+    const start = await openVoice(page);
+    await answerRecording(page, 'No recording');
+    await start.click();
+    await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
+    await worker(page, {
+      type: 'caption',
+      speaker: 'person',
+      text: 'How many pumps are left?',
+      final: true,
+    });
+    await page.context().setOffline(true);
+    await page.evaluate(() => {
+      window.voiceConnection?.('lost');
+    });
+    await expect(page.getByText('The connection was lost', { exact: false })).toBeVisible();
+    await expect(page.getByText('How many pumps are left?')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask in writing instead' })).toBeVisible();
+  });
+
+  test('a talk with no microphone says what to do and leaves nothing open', async ({ page }) => {
+    await fakeRoom(page);
+    const start = await openVoice(page);
+    const typed = page.getByRole('region', { name: 'Ask in writing instead' });
+    const cases = [
+      [
+        'NotAllowedError',
+        'The browser did not let Shakti use the microphone',
+        'Microphone to Allow',
+      ],
+      ['NotFoundError', 'No microphone was found', 'Connect a headset'],
+      ['NotReadableError', 'The microphone is in use', 'Close the other call'],
+    ] as const;
+    for (const [at, [name, says, helps]] of cases.entries()) {
+      await page.evaluate((n) => {
+        window.voiceNoMicrophone = n;
+      }, name);
+      await answerRecording(page, 'No recording');
+      await start.click();
+      await expect(page.getByText(says, { exact: true })).toBeVisible();
+      await expect(page.getByText(helps, { exact: false })).toBeVisible();
+      // The room is left, the question is asked again, and the person can go on in writing.
+      expect(await page.evaluate(() => window.voiceLeft)).toBe(at + 1);
+      await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
+      await expect(start).toBeDisabled();
+      await expect(typed).toBeVisible();
+      await expectNoAxeViolations(page);
+    }
+  });
 
   test('a talk that cannot start, a Command one too, offers a typed question that Ask answers', async ({
     page,
@@ -324,12 +424,12 @@ test.describe('as a General Manager', () => {
       if (request.url().endsWith('/api/v1/ask')) asked.push(request.postDataJSON());
     });
     const start = await openVoice(page);
-    const typed = page.getByRole('region', { name: 'Type your question instead' });
+    const typed = page.getByRole('region', { name: 'Ask in writing instead' });
     await expect(typed).toHaveCount(0);
 
     session.refuseNext('voice_unavailable');
-    await page.getByLabel('Tell Shakti what to set up').check();
-    await page.getByLabel('No recording').check();
+    await page.getByRole('radio', { name: 'Tell Shakti what to set up' }).check();
+    await answerRecording(page, 'No recording');
     await start.click();
     await expect(
       page.getByText('Talking to Shakti is not working right now.', { exact: false }),
@@ -344,7 +444,7 @@ test.describe('as a General Manager', () => {
       timeout: 45_000,
     });
     await expect(
-      typed.getByRole('region', { name: 'Where this comes from' }).getByText('Pipeline stage'),
+      typed.getByRole('region', { name: 'Where this comes from' }).getByText('Stage of a lead'),
     ).toBeVisible();
     expect(asked).toEqual([{ conversationId: null, question }]);
     // Nothing was typed into a talk, and no spoken task was filed.
@@ -352,9 +452,9 @@ test.describe('as a General Manager', () => {
     await expectNoAxeViolations(page);
 
     // A talk that starts takes the page again.
-    await page.getByLabel('No recording').check();
+    await answerRecording(page, 'No recording');
     await start.click();
-    await expect(page.getByRole('region', { name: 'Your talk' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
     await expect(typed).toHaveCount(0);
   });
 });

@@ -148,6 +148,24 @@ describe('what a vendor supplies', () => {
     expect(html).not.toMatch(/Add an item|Take off|Withdraw this|Add a quote/);
   });
 
+  it('says of an item only a quote names that it is not on the list, and offers to add it', async () => {
+    const only = (rights: typeof ALL) =>
+      drawn(
+        VendorSupplies({
+          ...suppliedRows([], [quote]),
+          rates: true,
+          rights,
+          quotedTo: () => undefined,
+        }),
+      );
+    const html = await only(ALL);
+    expect(html).toContain('Not on the list yet. Add it before you order it.');
+    expect(html).toContain('Add it');
+    expect(html).not.toContain('Take off the list');
+    expect(await only({ writes: false, quotes: true })).not.toContain('Add it|');
+    expect(await supplies([quote])).not.toContain('Not on the list yet');
+  });
+
   it('says what to do while no item is written down', async () => {
     const empty = (rights: typeof ALL) =>
       drawn(
@@ -165,6 +183,7 @@ describe('the orders open with a vendor', () => {
     poNo: 'SS/PO/7',
     vendorId: id(1),
     vendorName: 'Marudhar Pumps',
+    vendorArchived: false,
     hubId: id(5),
     hubName: 'Main godown',
     state: 'draft',
@@ -215,7 +234,7 @@ describe('the people and the terms', () => {
             name: 'Anil',
             role: 'sales',
             phone: '+919829012345',
-            email: null,
+            email: 'sales@example.com',
             position: 1,
           },
           { id: id(52), name: 'Sunita', role: null, phone: null, email: null, position: 2 },
@@ -225,6 +244,8 @@ describe('the people and the terms', () => {
     );
     expect(html).toContain('href="tel:+919829012345"');
     expect(html).toContain('Call Anil on +91 98290 12345');
+    // As tall as a button on a phone.
+    expect(html).toMatch(/href="mailto:sales@example\.com" class="[^"]*max-md:min-h-control-phone/);
     expect(html).toContain('No number is written down.');
     expect(await drawn(VendorPeople({ contacts: [], rights: NONE }))).not.toContain('Add a person');
   });

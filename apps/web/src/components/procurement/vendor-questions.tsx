@@ -8,17 +8,30 @@ import { useCommand } from '../screens/use-command';
 import { useFailureWords } from './failure-words';
 import type { OpenedForm } from './form-dialog';
 
+/** The orders open with a vendor: their numbers, and whether there are more than these. */
+export interface OpenOrders {
+  numbers: readonly string[];
+  more: boolean;
+}
+
 /**
- * Asks before a vendor leaves the list; its orders, quotes and people stay on record. One the undo of
+ * Asks before a vendor leaves the list; its orders, quotes and people stay on record, and
+ * those still open with it are named. One the undo of
  * an import archived is off it already: the question is whether it stays so (`undone`).
  */
 export function ArchiveQuestion({
   vendor,
   undone = false,
+  openOrders = { numbers: [], more: false },
   returnFocusTo,
   onClose,
   onDone,
-}: OpenedForm & { vendor: Pick<VendorDto, 'id' | 'name'>; undone?: boolean }) {
+}: OpenedForm & {
+  vendor: Pick<VendorDto, 'id' | 'name'>;
+  undone?: boolean;
+  openOrders?: OpenOrders;
+}) {
+  const work = useTranslations('procurement.openWithVendor');
   const t = useTranslations(undone ? 'procurement.keepArchived' : 'procurement.archiveVendor');
   const common = useTranslations('common');
   const words = useFailureWords();
@@ -31,7 +44,19 @@ export function ArchiveQuestion({
         if (!open) onClose();
       }}
       title={t('title', { name: vendor.name })}
-      detail={t('intro')}
+      detail={
+        <>
+          <span className="block">{t('intro')}</span>
+          {undone || openOrders.numbers.length === 0 ? null : (
+            <span className="text-text mt-2 block font-medium">
+              {work(openOrders.more ? 'many' : 'some', {
+                count: openOrders.numbers.length,
+                numbers: openOrders.numbers.join(', '),
+              })}
+            </span>
+          )}
+        </>
+      }
       confirmLabel={t('submit')}
       keepLabel={t('keep')}
       pending={pending}

@@ -33,10 +33,12 @@ import {
   stepsAsked,
   type PurchaseListAsk,
   type PurchaseTab,
+  type PurchaseView,
 } from '../../../../screens/buying-list';
 import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
 import { orderCompanies } from '../companies';
+import { offeredVendors, type VendorOption } from './offered-vendors';
 
 export const dynamic = 'force-dynamic';
 
@@ -68,9 +70,10 @@ async function worthOf(ids: readonly string[]): Promise<ReadonlyMap<string, Purc
 /**
  * Buying › Purchase orders (docs/03-roadmap-appendix/phase3.md §7.2): what somebody must do, what is
  * due in, and what came in. It opens on what the person's work is. The list covers the companies of
- * the top bar the person reads orders in, or the one `?company=` names. The total with GST is read
- * and shown only for a holder of `procurement.rate.read`; for anyone else nothing says that it is
- * not there.
+ * the top bar the person reads orders in, or the one `?company=` names. `?view=open` holds every
+ * order that has not ended, whichever tab it stands under, and shows as a tab of its own. The total
+ * with GST is read and shown only for a holder of `procurement.rate.read`; for anyone else nothing
+ * says that it is not there.
  */
 export default async function PurchaseOrdersPage({
   searchParams,
@@ -113,8 +116,7 @@ export default async function PurchaseOrdersPage({
   ]);
   const rows = list.ok ? list.data.items : [];
   // Without a tab in the address the read says which one the person's work opens on.
-  const opened = list.ok ? list.data.view : (ask.view ?? 'due');
-  const tab: PurchaseTab = opened === 'open' ? 'due' : opened;
+  const tab = list.ok ? list.data.view : (ask.view ?? 'due');
   const worth =
     can('procurement.rate.read', 'entity') && rows.length > 0
       ? await worthOf(rows.map((row) => row.id))
@@ -132,7 +134,7 @@ export default async function PurchaseOrdersPage({
     vendor: vendorId,
     q,
   };
-  const tabHref = (view: PurchaseTab) =>
+  const tabHref = (view: PurchaseView) =>
     buyingAddress(PATH, { company, view, hub: hubId, vendor: vendorId, q }) as Route;
 
   return (
@@ -169,6 +171,12 @@ export default async function PurchaseOrdersPage({
               </PageTab>
             );
           })}
+          {/* All the open orders of a vendor, from the vendor's page: no tab holds them together. */}
+          {tab === 'open' ? (
+            <PageTab asChild current>
+              <Link href={tabHref('open')}>{t('tabs.open')}</Link>
+            </PageTab>
+          ) : null}
         </PageTabs>
       }
     >
@@ -180,7 +188,7 @@ export default async function PurchaseOrdersPage({
           tab,
           companies: ids.length > 1 ? companies : {},
           hubs: hubs.ok ? hubs.data.hubs.filter((hub) => hub.kind !== 'transit') : [],
-          vendors: vendors.ok ? vendors.data.items : [],
+          vendors: await offeredVendors(vendors.ok ? vendors.data.items : [], vendorId, rows),
         })}
       />
       {failure === undefined ? null : <ReadAgain title={t('failed')} failure={failure} />}
@@ -238,10 +246,10 @@ async function filterRow({
   hubs,
   vendors,
 }: {
-  tab: PurchaseTab;
+  tab: PurchaseView;
   companies: Readonly<Record<number, string>>;
   hubs: readonly { id: string; name: string }[];
-  vendors: readonly { id: string; name: string }[];
+  vendors: readonly VendorOption[];
 }): Promise<ListFilter[]> {
   const t = await getTranslations('buying.work.filters');
   const names = Object.entries(companies);
@@ -282,7 +290,7 @@ async function Nothing({
   all,
   elsewhere,
 }: {
-  tab: PurchaseTab;
+  tab: PurchaseView;
   q: string | undefined;
   narrowed: boolean;
   all: Route;

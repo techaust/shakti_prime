@@ -47,23 +47,30 @@ const placeOn = (today: string): SQL => sql`
 const listsOfScope = (entityId: number | undefined): SQL =>
   entityId === undefined ? sql`true` : sql`(l.entity_id is null or l.entity_id = ${entityId})`;
 
-/**
- * The lists, newest start first within each state, those that may still change with how many items
- * and kits sold have no price on them: the rows `countUnpriced()` counts for one, for all at once.
- */
-export function priceListsQuery(entityId: number | undefined, today: string): SQL {
-  return sql`
-    with sold as (
-      select (select count(*) from items where archived_at is null and is_active)
-           + (select count(*) from kits where archived_at is null and is_active) as n)
-    select ${LIST_COLUMNS},
-           case when ${openOn(today)} then ((select n from sold) - (
+/** How many items and kits are sold now. */
+const SOLD = sql`((select count(*) from items where archived_at is null and is_active)
+           + (select count(*) from kits where archived_at is null and is_active))`;
+
+/** How many of them have a price on a list, `l`. */
+const PRICED_ON_LIST = sql`(
              select count(*) from price_list_items p
                left join items i on i.id = p.item_id
                left join kits k on k.id = p.kit_id
               where p.price_list_id = l.id
                 and coalesce(i.archived_at, k.archived_at) is null
-                and coalesce(i.is_active, k.is_active)))::int end as "notPriced"
+                and coalesce(i.is_active, k.is_active))`;
+
+/** How many items and kits sold have no price on a list, `l`: here, and on the General Manager's Home. */
+export const NOT_PRICED_ON_LIST = sql`(${SOLD} - ${PRICED_ON_LIST})::int`;
+
+/**
+ * The lists, newest start first within each state, those that may still change with how many items
+ * and kits sold have no price on them, for all at once.
+ */
+export function priceListsQuery(entityId: number | undefined, today: string): SQL {
+  return sql`
+    select ${LIST_COLUMNS},
+           case when ${openOn(today)} then ${NOT_PRICED_ON_LIST} end as "notPriced"
       from price_lists l join price_tiers t on t.id = l.tier_id
      where (select app.require_price_reader()) and ${listsOfScope(entityId)}
      order by ${placeOn(today)}, l.effective_from desc, t.name, l.entity_id nulls first,
@@ -109,13 +116,15 @@ export function pricesOnListsQuery(
       join price_tiers t on t.id = l.tier_id
       left join price_list_items p on p.price_list_id = l.id and ${own}
      where (select app.require_price_reader()) and ${openOn(today)} and ${listsOfScope(entityId)}
+       and (l.approved_at is not null or l.effective_from >= ${today}::date)
      order by ${placeOn(today)}, l.effective_from, t.name, l.entity_id nulls first, l.id`;
 }
 
 /**
  * One item or kit on its own page: each tier's price today and whose list it is, and its price on
  * every list that may still change, so a price waiting on a draft or a list to come shows its day,
- * and Set a price can choose among them; and whether one of it is there, as its row on the list
+ * and Set a price can choose among them (a draft whose start day has passed can never be approved,
+ * so it is left out); and whether one of it is there, as its row on the list
  * says. Selling prices only.
  */
 export async function readPricesOnLists(

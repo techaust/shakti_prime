@@ -561,22 +561,25 @@ export const SNAPSHOT_PLAYBOOK = {
  */
 export const INBOX_SUGGESTIONS: Record<
   ProjectName,
-  { approve: string; edit: string; dismiss: string }
+  { approve: string; edit: string; dismiss: string; leave: string }
 > = {
   'desktop-light': {
     approve: 'Call back about the borewell depth',
     edit: 'Ask for the latest electricity bill',
     dismiss: 'Check the pump warranty card',
+    leave: 'Ask which bank the loan is from',
   },
   'desktop-dark': {
     approve: 'Call back about the pump size',
     edit: 'Ask for a photo of the borewell',
     dismiss: 'Check the panel mounting plan',
+    leave: 'Ask who opens the gate',
   },
   phone: {
     approve: 'Call back about the solar panel count',
     edit: 'Ask about the field size',
     dismiss: 'Check the meter reading',
+    leave: 'Ask when the well was cleaned',
   },
 };
 
@@ -848,7 +851,15 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
+    {
+      voucherId: string;
+      voucherNo: string;
+      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
+      partNo: string;
+      orderId: string;
+      soNo: string;
+      dealer: string;
+    }
   >;
 }
 /**
@@ -908,6 +919,13 @@ export const HR_JOURNEY = {
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
   /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
   noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
+  /** What only some may read of that person: the phone, and the words of leave that was refused. */
+  noSignInOwn: {
+    phone: '+919829000417',
+    leaveDay: '2025-05-05',
+    note: 'A treatment at the hospital in Jaipur',
+    refusal: 'Asked for after the day itself',
+  },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -990,6 +1008,8 @@ export interface SeededUsers {
     leaveDays: Record<ProjectName, string>;
     /** The same for the person with no sign-in, for whom HR asks. */
     noSignInLeaveDays: Record<ProjectName, string>;
+    /** The staff record of the person with no sign-in. */
+    noSignInId: string;
   };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
@@ -1236,7 +1256,7 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
- * F1: the phones of Admin › Team members › Phones (field-phones.spec.ts), written by the seed
+ * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of
  * company 1 whose phone the Executive signs out, signed in again by every seed run.
@@ -1406,8 +1426,9 @@ export const SCHEDULE_JOURNEY = {
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
  * logs, a second whose records the Executive erases, and a third the Executive erases with the
- * customer merged into it, both made again once a run has erased them;
- * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * customer merged into it, both made again once a run has erased them; so are one of two people of
+ * a customer, with two notes nothing shows to be hers, and one with an order under way;
+ * a case of company 1 the General Manager reads, and one of a person on a shared customer to erase. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
  * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
@@ -1421,6 +1442,10 @@ export const PRIVACY_JOURNEY = {
     email: 'grievance@rcref.example',
     phone: '+919876543210',
   },
+  /** On a customer with another person, with a case to erase in hand that no journey finishes. */
+  readFarm: 'Journey read-only farm',
+  readPerson: 'Journey read-only person',
+  readNote: 'Journey note about the well behind the house',
   noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
@@ -1429,7 +1454,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The three people of one project's privacy journey. */
+/** The people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1439,8 +1464,21 @@ export function privacyJourneyOf(project: ProjectName) {
     erasePerson: `Journey erase person ${tag}`,
     joinedFarm: `Journey joined farm ${tag}`,
     joinedPerson: `Journey joined person ${tag}`,
+    // fu-erase-own: one of two people of a customer, whose records nothing shows to be hers.
+    sharedFarm: `Journey shared farm ${tag}`,
+    sharedPerson: `Journey asking person ${tag}`,
+    sharedOther: `Journey staying person ${tag}`,
+    // One with an order under way, which her erasure waits for.
+    orderFarm: `Journey order farm ${tag}`,
+    orderPerson: `Journey order person ${tag}`,
+    // One whose order was cancelled since, so that the case can be finished.
+    readyFarm: `Journey ready farm ${tag}`,
   };
 }
+
+/** The notes of the customer two people share; the second names the one who asks. */
+export const privacySharedNotes = (person: string) =>
+  ['Journey note about the gate on the left', `Journey note: ${person} will call back`] as const;
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/

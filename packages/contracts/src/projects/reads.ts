@@ -3,6 +3,7 @@ import { SubsidySchemeSchema } from '../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectFlowSchema, ProjectSegmentSchema, ProjectStateSchema } from './enums';
 import { ProjectDto, ProjectTemplateDto, StepKeySchema } from './projects';
+import { VisitStandingSchema } from './schedule';
 
 /**
  * The reads of the project screens (J1, docs/03-roadmap-appendix/phase4.md §6.1): `/projects`, the
@@ -68,7 +69,7 @@ export const OrderProjectDto = z
   .nullable();
 export type OrderProjectDto = z.infer<typeof OrderProjectDto>;
 
-/** Settings › Project steps: each segment's current checklist and how many versions it had. */
+/** Settings › Project steps: each segment's current steps and their version. */
 export const ProjectTemplatesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ProjectTemplatesInput = z.input<typeof ProjectTemplatesInput>;
 
@@ -79,6 +80,7 @@ export const ProjectTemplatesDto = z
         .object({
           segment: ProjectSegmentSchema,
           current: ProjectTemplateDto.nullable(),
+          /** The newest version's number, 0 before the first. */
           versions: z.number().int().min(0),
         })
         .strict(),
@@ -97,6 +99,8 @@ export const ProjectPeopleDto = z
       ProjectPersonDto.extend({
         /** Null for a reader who only books visits, except of a Field Engineer, who goes on them. */
         roleKey: z.string().nullable(),
+        /** No new visit is given to somebody who left or cannot sign in yet. */
+        standing: VisitStandingSchema,
       }).strict(),
     ),
   })

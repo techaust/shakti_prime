@@ -8,6 +8,7 @@ import { Section } from '@shakti/ui/section';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { EARLIER_SHOWN, earlierFigures } from '../../screens/dealer-credit';
 import { formatDate, formatRupees } from '../../screens/format';
 import { orderHref } from '../../screens/orders';
@@ -96,6 +97,9 @@ export function LimitUse({ dealer }: { dealer: DealerStandingDto }) {
   );
 }
 
+/** A day stays whole: a line may otherwise end at its dashes. */
+const wholeDay = (date: ReactNode) => <span className="whitespace-nowrap">{date}</span>;
+
 /** The dealer's figures at the side: what is left, the terms, and where what they owe comes from. */
 export function CreditFacts({ dealer }: { dealer: DealerStandingDto }) {
   const t = useTranslations('dealerCredit');
@@ -107,7 +111,11 @@ export function CreditFacts({ dealer }: { dealer: DealerStandingDto }) {
         ? t('one.fromTally', { date: formatDate(asOf) })
         : dealer.enteredByName === null
           ? t('one.fromHandNoName', { date: formatDate(asOf) })
-          : t('one.fromHand', { name: dealer.enteredByName, date: formatDate(asOf) });
+          : t.rich('one.fromHand', {
+              name: dealer.enteredByName,
+              day: wholeDay,
+              date: formatDate(asOf),
+            });
   const amount = dealer.overBy ?? dealer.left;
   return (
     <div className="border-border flex flex-col gap-3 rounded-lg border p-4">
@@ -253,8 +261,9 @@ export function EarlierFigures({
                     </span>
                     {row.entry.oldestUnpaidInvoiceNo === null ? null : (
                       <span className="text-text-muted text-body-dense block font-normal">
-                        {t('one.duesInvoice', {
+                        {t.rich('one.duesInvoice', {
                           invoice: row.entry.oldestUnpaidInvoiceNo,
+                          day: wholeDay,
                           date: formatDate(row.entry.oldestUnpaidInvoiceDate ?? row.entry.asOf),
                         })}
                       </span>
@@ -266,7 +275,9 @@ export function EarlierFigures({
               id: 'entered',
               header: t('one.entered'),
               cell: ({ entry }) => (
-                <time dateTime={entry.enteredAt}>{formatDate(entry.enteredAt)}</time>
+                <time dateTime={entry.enteredAt} className="whitespace-nowrap">
+                  {formatDate(entry.enteredAt)}
+                </time>
               ),
             },
             { id: 'by', header: t('one.by'), cell: ({ entry }) => entry.enteredByName ?? '' },

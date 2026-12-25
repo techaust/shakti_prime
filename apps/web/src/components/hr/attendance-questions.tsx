@@ -11,6 +11,7 @@ import {
   rejectRegularisation,
   reviewCheckIns,
 } from '../../actions/attendance';
+import { istTime } from '../../screens/attendance';
 import { dayWithName } from '../../screens/calendar-days';
 import { ATTENDANCE_NOTE_MAX, ATTENDANCE_NOTE_MIN } from '../../screens/contract-values';
 import type { ActionResult } from '../../actions/result';
@@ -51,7 +52,8 @@ export function AcceptDecision({
 }) {
   const t = useTranslations('teamAttendance.accept');
   const common = useTranslations('common');
-  const { ask, run, question } = useAsking(accept);
+  const { ask, run, question, failure } = useAsking(accept);
+  const turned = failure?.dayTimes;
   return (
     <>
       <Button
@@ -67,6 +69,14 @@ export function AcceptDecision({
       </Button>
       <Question
         {...question}
+        {...(turned === undefined
+          ? {}
+          : {
+              error: t('turned', {
+                in: istTime(turned.checkInAt),
+                out: istTime(turned.checkOutAt),
+              }),
+            })}
         title={asks}
         detail={detail}
         confirmLabel={t('confirm')}

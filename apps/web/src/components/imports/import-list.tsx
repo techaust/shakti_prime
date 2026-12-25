@@ -58,6 +58,8 @@ export async function ImportList({
     {
       id: 'stands',
       header: t(stage === 'ended' ? 'columns.came' : 'columns.stands'),
+      phoneLabel: null,
+      phonePlace: 'own',
       cell: (job) => {
         const { key, tone, count, leftOut } = importStanding(job);
         return (

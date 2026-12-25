@@ -5,9 +5,8 @@
 import type { ProjectFlow, ProjectState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
-import { approvalsHref } from './approvals-links';
 import type { ProjectView } from './project-list';
-import { addressOf } from './visit-links';
+import { addressOf } from './address';
 
 /** Where on a project's page an address opens, and the view of the list its way back returns to. */
 export interface ProjectPlace {
@@ -15,12 +14,9 @@ export interface ProjectPlace {
   from?: ProjectView | undefined;
 }
 
-const withPlace = (path: string, { tab, from }: ProjectPlace): Route =>
-  addressOf(path, { tab, from });
-
 /** The project page of one project. */
 export function projectHref(entityId: number, projectId: string, place: ProjectPlace = {}): Route {
-  return withPlace(`/projects/${String(entityId)}/${projectId}`, place);
+  return addressOf(`/projects/${String(entityId)}/${projectId}`, { ...place });
 }
 
 /** A project's own pages: each is one form, which loads with its page. */
@@ -32,12 +28,15 @@ export function projectFormHref(
   form: ProjectForm,
   from?: ProjectView,
 ): Route {
-  return withPlace(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
+  return addressOf(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
 }
 
-/** The papers of one company that wait to be checked, on Papers and approvals. */
+/**
+ * The papers of one company that wait to be checked, on Papers and approvals. Written out, as
+ * `approvalsHref()` gives it, so that a page which names a project does not carry the queue's rules.
+ */
 export function documentQueueHref(entityId: number): Route {
-  return approvalsHref('todo', { entityId, group: 'paper' });
+  return `/projects/approvals?kind=paper&company=${String(entityId)}`;
 }
 
 /** How each state of a project reads as a badge. */

@@ -61,13 +61,29 @@ export const ReconcileVouchersOutcome = z
   .strict();
 export type ReconcileVouchersOutcome = z.infer<typeof ReconcileVouchersOutcome>;
 
-/** `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or project. */
+/** What a match was asked about: the record as Tally had it, and what the order still owed. */
+export const ShownMatchSchema = z
+  .object({
+    /** The record's version (Tally's AlterID): Tally gives a changed record a new one. */
+    version: z.number().int().nonnegative(),
+    amount: MoneySchema,
+    owed: MoneySchema,
+  })
+  .strict();
+export type ShownMatch = z.infer<typeof ShownMatchSchema>;
+
+/**
+ * `finance.recon.link`: Accounts link a voucher of the review queue to an order, proforma or
+ * project. When the record or what the order owes is no longer as `shown`, nothing is linked
+ * (`reconciliation_record_changed`, `reconciliation_order_changed`).
+ */
 export const LinkVoucherInput = z
   .object({
     entityId: EntityIdSchema,
     voucherId: IdSchema,
     refType: ReconciliationRefTypeSchema,
     refId: IdSchema,
+    shown: ShownMatchSchema,
   })
   .strict();
 export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
@@ -75,7 +91,7 @@ export type LinkVoucherInput = z.input<typeof LinkVoucherInput>;
 /**
  * `finance.recon.unlink`: Accounts undo the link `linkId` of a voucher, the one they were shown;
  * the voucher waits in the review queue again. When its live link is another by then (a colleague
- * moved it to another order), the call answers `concurrent_change` and nothing is undone.
+ * moved it to another order), the call answers `reconciliation_link_changed` and nothing is undone.
  */
 export const UnlinkVoucherInput = z
   .object({ entityId: EntityIdSchema, voucherId: IdSchema, linkId: IdSchema })
@@ -104,6 +120,8 @@ export type VoucherLinkDto = z.infer<typeof VoucherLinkDto>;
 export const ReconQueueInput = z
   .object({
     entityId: EntityIdSchema,
+    /** Part of the record's number in Tally, or of the party's name there. */
+    q: SearchTextSchema.optional(),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(25),
   })
@@ -150,6 +168,8 @@ export const ReconQueueItemDto = z
     partyGstin: z.string().nullable(),
     buyerOrderNo: z.string().nullable(),
     amount: MoneySchema,
+    /** The record's version in Tally, which a match sends back; null for a purchase, never matched. */
+    version: z.number().int().nonnegative().nullable(),
     state: z.enum(['unlinked', 'tombstoned']),
     /** A purchase or debit note, shown only with `procurement.rate.read`; never linked. */
     restricted: z.boolean(),

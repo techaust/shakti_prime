@@ -4,8 +4,10 @@ import type { ImportJobDto } from '@shakti/contracts';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import { createContext, use, useMemo, useState, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
 import { formatCount } from '../../screens/format';
+import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded } from '../../screens/import-wizard';
 
 interface SentBack {
@@ -30,6 +32,25 @@ export function SentBackMemory({ children }: { children: ReactNode }) {
 
 export function useSentBack(): SentBack {
   return use(SentBackContext);
+}
+
+/**
+ * What follows once adding has answered or ended: the page is read again (`refresh`), and rows that
+ * came back are remembered and shown by themselves, since they are what the person is asked about.
+ */
+export function useAdded(job: ImportJobDto, refresh: () => void): (next: ImportJobDto) => void {
+  const router = useRouter();
+  const { note } = useSentBack();
+  const address = jobHref(job);
+  return useCallback(
+    (next) => {
+      const back = next.state === 'previewed';
+      note(back);
+      if (back) router.replace(`${address}?rows=suggested`, { scroll: false });
+      refresh();
+    },
+    [address, note, refresh, router],
+  );
 }
 
 /** Why rows that were pressed to be added stand at their check: with none added, or with the rest in. */

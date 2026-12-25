@@ -161,7 +161,7 @@ Each kind's own query (`EXPLAIN (ANALYZE)`, execution time under the policies), 
 | The whole statement, an Executive's full name | 67, and 24 to plan | |
 
 ## Project screens at volume
-`/projects` orders its projects by what each waits for, so one statement reads the facts of every project in progress or on hold (`projectFactsQuery()`), and the rows, the tabs' counts and the lanes of By step come from it; only the page shown has its people and customers named. Measured on 24-12-2026 on a cloud development VM (4 processors) with `packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies (8,000 in progress, 500 on hold), 4,000 of them rooftops, each with a customer and a village of its own, with 30,000 steps, 23,000 visits, 8,700 checks, 25,700 papers, 7,500 asks, 1,000 papers waiting and 8,000 dispatches; the third run of each, under the policies.
+`/projects` orders its projects by what each waits for, so one statement reads the facts of every project in progress or on hold (`projectFactsQuery()`), and the rows, the tabs' counts and the lanes of By step come from it; only the page shown has its people and customers named. Measured on 24-12-2026 on a cloud development VM (4 processors) with `packages/domain/tests/spike/project-board-explain.ts`: 10,000 projects over four companies (8,000 in progress, 500 on hold), 4,000 of them rooftops, each with a customer and a village of its own, with 30,000 steps, 23,000 visits, 8,700 checks, 25,700 papers, 7,500 asks, 1,000 papers waiting and 8,000 dispatches; the third run of each, under the policies. Measured again on the same day after the reads had gained the load, the closed steps' visits and each later step's ask, every figure stood within 10 % or 10 ms of these.
 
 | Read | Execution, ms | Whole read, ms |
 |---|---|---|
@@ -199,6 +199,12 @@ Measured on 23-12-2026 on the same VM with `packages/domain/tests/spike/approval
 | The free times for a visit being moved, seven days | | 27 |
 | The crews with their next visits | 1.2 | 7 |
 | Time away | | 4 |
+| The board of a day, one company | | 21 |
+| The board of a week, one company | | 114 to 128 |
+| The visits of a step, read before it is booked | | 4 to 5 |
+| Whether the customer hears of a booking | | 1 |
+
+The last four rows were measured on 25-12-2026 with the same script, on 10,064 projects and 28,174 visits.
 
 No read goes through a whole table but the 1,506 people whose names a page of the queue shows (0.1 ms). The checks to sign off have no index by company yet: with 8,672 checks the queue of checks alone takes 14 ms.
 

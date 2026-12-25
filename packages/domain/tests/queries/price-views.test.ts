@@ -12,10 +12,25 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type * as PriceReaders from '../../src/queries/pricing/price-readers';
+import { listPrices } from '../../src/queries/pricing/list-prices';
+import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
 import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
 import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
+
+/** Whether the queries' own check is left out, to see what the database refuses by itself. */
+const own = vi.hoisted(() => ({ check: true }));
+vi.mock('../../src/queries/pricing/price-readers', async (original) => {
+  const all = await original<typeof PriceReaders>();
+  return {
+    ...all,
+    checkPriceReader: (...asked: Parameters<typeof all.checkPriceReader>) => {
+      if (own.check) all.checkPriceReader(...asked);
+    },
+  };
+});
 
 // Prices and items: what every tier asks for an item, on whose list, and a list typed down. The
 // catalogue is shared, so this file's rows carry a tag in their name and each read searches for it;
@@ -352,7 +367,13 @@ describe('a price list typed down', () => {
     const group = await sheet(exec, lists.aGroupDraft, { view: 'all', category: 'pump' });
     expect(nameOf(group.todayList?.priceListId ?? null)).toBe('aGroup');
     expect(rows(group)).toEqual([['pump', '1000.00', null, null]]);
-    expect(group).toMatchObject({ startPassed: true, list: { state: 'draft' } });
+    expect(group).toMatchObject({
+      startPassed: true,
+      list: { state: 'draft' },
+      approvedByName: null,
+    });
+    // Whoever types on a list approved meanwhile is told by whom.
+    expect(await sheet(exec, lists.aOwn)).toMatchObject({ approvedByName: 'test executive' });
     expect((await sheet(exec, lists.cGroupDraft)).todayList).toBeNull();
     // The list in use is held against itself.
     expect((await sheet(exec, lists.aOwn, { view: 'changed' })).counts?.changed).toBe(0);
@@ -388,6 +409,17 @@ describe('a price list typed down', () => {
     expect(rows(one)).toEqual([['pump', '900.00', '899.95', '-0.05']]);
     expect(one.nextCursor).toBeNull();
     expect(one.counts).toEqual({ not_priced: 3, changed: 3, all: 7 });
+    // Typed under another search than the page shows by now: found all the same, and only counted.
+    for (const other of [{ q: `${tag} cable` }, { category: 'cable' }, { category: 'kit' }]) {
+      const alone = await sheet(exec, lists.aOwnDraft, {
+        view: 'all',
+        rowId: items.pump,
+        ...other,
+      });
+      expect(rows(alone)).toEqual([['pump', '900.00', '899.95', '-0.05']]);
+      const { counts } = await sheet(exec, lists.aOwnDraft, { view: 'all', ...other });
+      expect(alone.counts).toEqual(counts);
+    }
   });
 
   it('is not found for a list of a company outside the request', async () => {
@@ -442,8 +474,8 @@ describe('the price lists', () => {
       [null, null, null],
     ]);
     const on = page.lists.filter((l) => l.tierName.startsWith(T));
+    // Not `aGroupDraft`: its day was yesterday, so it can never be approved.
     expect(on.map((l) => [nameOf(l.id), l.state, l.effectiveFrom, l.price])).toEqual([
-      ['aGroupDraft', 'draft', '2026-11-19', null],
       ['bOwnDraft', 'draft', '2026-11-20', '1300.00'],
       ['cGroupDraft', 'draft', '2026-12-01', null],
       ['aOwnDraft', 'draft', '2027-01-01', '899.95'],
@@ -470,7 +502,17 @@ const READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPriceSheet: (ctx) => readPriceSheet(ctx, { priceListId: lists.aGroup, q: tag }, NOW),
   readPriceLists: (ctx) => readPriceLists(ctx, { entityId: E }, NOW),
   readPricesOnLists: (ctx) => readPricesOnLists(ctx, { itemId: items.pump, entityId: E }, NOW),
+  listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: items.pump }),
+  listPrices: (ctx) => listPrices(ctx, { priceListId: lists.aGroup, limit: 1 }),
+  listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: lists.aGroup, limit: 1 }),
 };
+/** These name an item or a list, whose company the rows' own policies ask about. */
+const NAME_NO_COMPANY = new Set([
+  'readPriceSheet',
+  'listPriceChanges',
+  'listPrices',
+  'listKitPrices',
+]);
 
 describe('who reads the prices', () => {
   it('is every person who reads selling prices and their orders’ amounts, one answer for all', async () => {
@@ -552,10 +594,28 @@ describe('who reads the prices', () => {
     }
   });
 
+  it('is refused in every read by the database alone, were the query to forget its check', async () => {
+    const stock = await createTestPrincipal('inventory_manager', [E]);
+    const granted: Principal = {
+      ...stock,
+      permissions: [...stock.permissions, { key: 'pricing.read', scope: 'entity' }],
+    };
+    own.check = false;
+    try {
+      for (const [name, read] of Object.entries(READS)) {
+        await expect(asPrincipal(granted, read), name).rejects.toMatchObject({
+          cause: { code: '42501' },
+        });
+      }
+    } finally {
+      own.check = true;
+    }
+  });
+
   it('keeps to the companies of the request', async () => {
     const one = await createTestPrincipal('general_manager', [1]);
     for (const [name, read] of Object.entries(READS)) {
-      if (name === 'readPriceSheet') continue;
+      if (NAME_NO_COMPANY.has(name)) continue;
       await expect(asPrincipal(one, read), name).rejects.toMatchObject({ code: 'forbidden' });
     }
   });

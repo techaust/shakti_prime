@@ -330,7 +330,8 @@ export async function readCustomerDues(
 /**
  * The number to ring and the chat to open for the customers of a page, under their own policies:
  * a customer the caller does not read, like one with neither, answers with nothing to press. The
- * number is one the customer's own page offers for a call, the owner contact's main number first;
+ * number is one the customer's own page offers for a call, the owner contact's main number first,
+ * and a customer without one is said to have none kept or not to be called;
  * the chat is the newest with the company, for whoever opens Messages (`messaging.send`). For
  * people: an agent works without customers' names and numbers (docs/07-security.md §3.3).
  */
@@ -349,7 +350,12 @@ export async function readCustomerReach(ctx: Ctx, raw: unknown): Promise<Custome
     : sql`null::uuid`;
   const ids = `{${[...new Set(input.accountIds)].join(',')}}`;
   const rows = (await ctx.tx.execute(sql`
-    select ae.account_id, ph.e164, ph.name, ${chat} as thread_id
+    select ae.account_id, ph.e164, ph.name, ${chat} as thread_id,
+           case when ph.e164 is not null then null
+                when exists (select 1 from account_contacts ac
+                               join contact_phones p on p.contact_id = ac.contact_id
+                              where ac.account_id = ae.account_id) then 'do_not_call'
+                else 'no_number' end as no_call
       from account_entities ae
       left join lateral (
         select p.e164, c.name
@@ -365,6 +371,7 @@ export async function readCustomerReach(ctx: Ctx, raw: unknown): Promise<Custome
     e164: string | null;
     name: string | null;
     thread_id: string | null;
+    no_call: string | null;
   }[];
   const byAccount = new Map(rows.map((r) => [r.account_id, r]));
   return input.accountIds.map((accountId) => {
@@ -375,6 +382,7 @@ export async function readCustomerReach(ctx: Ctx, raw: unknown): Promise<Custome
         r === undefined || r.e164 === null || r.name === null
           ? null
           : { e164: r.e164, contactName: r.name },
+      noCall: r?.no_call ?? null,
       threadId: r?.thread_id ?? null,
     });
   });

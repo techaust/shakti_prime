@@ -4,7 +4,7 @@ import { WentWrongIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ComponentProps } from 'react';
-import { istTime, visitHref } from '../../screens/schedule';
+import { visitHref } from '../../screens/schedule';
 import { useShortClash } from './use-conflict-words';
 import { useVisitWords } from './use-visit-words';
 
@@ -29,16 +29,24 @@ export interface VisitCardProps {
   on: 'day' | 'week';
   /** Too short a visit for more than one line. */
   short?: boolean;
+  /** Beside others at the same time: too narrow for a name, so the hour leads. */
+  narrow?: boolean;
 }
 
 /** What a visit's card says: the customer first, then what for, where and when. */
-function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardProps, 'entityId'>) {
+function CardWords({
+  visit,
+  member = false,
+  on,
+  short = false,
+  narrow = false,
+}: Omit<VisitCardProps, 'entityId'>) {
   const t = useTranslations('schedule');
   const words = useVisitWords()(visit);
   const clash = clashes(visit);
   const clashWords = useShortClash()(visit.conflicts);
   const place = visit.village;
-  const from = istTime(visit.startsAt);
+  const from = words.from;
   const second = clash
     ? 'text-danger'
     : visit.state === 'confirmed'
@@ -62,17 +70,19 @@ function CardWords({ visit, member = false, on, short = false }: Omit<VisitCardP
         ];
   return (
     <>
-      <span className={cn('text-text font-semibold', short && 'truncate')}>
+      <span className={cn('text-text font-semibold', (short || narrow) && 'shrink-0 truncate')}>
         {clash ? (
           <WentWrongIcon aria-hidden className="text-danger mr-1 inline size-3 align-[-1px]" />
         ) : null}
-        {short ? `${words.customer}, ${from}` : words.customer}
+        {narrow ? from : short ? `${words.customer}, ${from}` : words.customer}
       </span>
       <span className={cn('flex flex-col', second, short && 'sr-only')}>
-        {[...lines, member ? t('board.withCrew') : undefined]
+        {[narrow ? words.customer : undefined, ...lines, member ? t('board.withCrew') : undefined]
           .filter((line) => line !== undefined)
           .map((line) => (
-            <span key={line}>{line}</span>
+            <span key={line} className={cn(narrow && 'truncate')}>
+              {line}
+            </span>
           ))}
       </span>
     </>
@@ -92,20 +102,30 @@ export function VisitCard({
   visit,
   ...words
 }: VisitCardProps & Omit<ComponentProps<typeof Link>, 'href' | 'children'> & Record<never, never>) {
-  const { member, on, short, ...props } = words;
+  const { member, on, short, narrow, ...props } = words;
+  const said = useVisitWords()(visit);
   return (
     <Link
       {...props}
       href={visitHref(entityId, visit.id)}
       // The browser's own dragging of a link would take the place of the board's.
       draggable={false}
-      className={cn(box, 'hover:border-border-strong', lookOf(visit), className)}
+      // A narrow or a short card cuts its words: the mouse is told them whole.
+      title={`${said.name}, ${said.times}`}
+      className={cn(
+        box,
+        narrow === true && 'px-1',
+        'hover:border-border-strong',
+        lookOf(visit),
+        className,
+      )}
     >
       <CardWords
         visit={visit}
         on={on}
         {...(member === undefined ? {} : { member })}
         {...(short === undefined ? {} : { short })}
+        {...(narrow === undefined ? {} : { narrow })}
       />
     </Link>
   );

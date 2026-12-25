@@ -1,4 +1,10 @@
-import { DomainError, newId, SUBSIDY_GATE_KEYS, type SubsidyStage } from '@shakti/contracts';
+import {
+  DomainError,
+  newId,
+  SUBSIDY_GATE_KEYS,
+  type SubsidyGateKey,
+  type SubsidyStage,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
@@ -177,5 +183,46 @@ export function requirePastDay(
         issues: [{ path: field, message: 'before the scheme began' }],
       });
     }
+  }
+}
+
+/** The day on the application that a gate's approval is dated by. */
+export const ANSWER_DAY = {
+  portal_registration: 'registeredOn',
+  feasibility: 'feasibilityApprovedOn',
+  net_metering: 'netMeterInstalledOn',
+} as const satisfies Record<SubsidyGateKey, string>;
+
+/**
+ * Refuses the day of an answer that comes before the day its papers were handed in
+ * (`subsidy_answer_before_sent`), named by the field it was typed in.
+ */
+export function requireAnswerAfter(
+  field: string,
+  answeredOn: string | null | undefined,
+  handedInOn: string | null,
+): void {
+  if (answeredOn == null || handedInOn === null || answeredOn >= handedInOn) return;
+  throw new DomainError('validation_failed', 'an answer before the papers were handed in', {
+    reason: 'subsidy_answer_before_sent',
+    issues: [{ path: field, message: 'before the day handed in' }],
+  });
+}
+
+/** `requireAnswerAfter()` of each day of the details that is an answer's, against its own gate. */
+export async function requireAfterHandIn(
+  ctx: CommandContext,
+  applicationId: string,
+  days: Readonly<Record<string, string | null | undefined>>,
+): Promise<void> {
+  if (!Object.values(ANSWER_DAY).some((field) => days[field] != null)) return;
+  const g = schema.subsidyGates;
+  const gates = await ctx.tx
+    .select({ gate: g.gate, handedInOn: g.handedInOn })
+    .from(g)
+    .where(eq(g.applicationId, applicationId));
+  for (const { gate, handedInOn } of gates) {
+    const field = ANSWER_DAY[gate as SubsidyGateKey];
+    requireAnswerAfter(field, days[field], handedInOn);
   }
 }

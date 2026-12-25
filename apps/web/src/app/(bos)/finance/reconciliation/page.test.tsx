@@ -48,6 +48,7 @@ vi.mock('../../../../actions/record-place', () => elsewhere);
 vi.mock('../../../../actions/reconciliation', () => tally);
 
 const { default: RecordsPage } = await import('./page');
+const { recordWords } = await import('../../../../components/finance/tally-record');
 const { default: FindPage } = await import('./[voucherId]/page');
 
 const MATCHES: PermissionGrant[] = [
@@ -84,6 +85,7 @@ const record: ReconQueueItemDto = {
   partyGstin: null,
   buyerOrderNo: null,
   amount: '36000.00',
+  version: 7,
   state: 'unlinked',
   restricted: false,
   candidates: [candidate('36500.00')],
@@ -108,7 +110,9 @@ beforeEach(() => {
       matched: 1204,
     }),
   );
-  tally.readTallyLastRead.mockReturnValue(ok({ entityId: 1, lastReadAt: '2026-01-05T05:40:00Z' }));
+  tally.readTallyLastRead.mockReturnValue(
+    ok({ entityId: 1, lastReadAt: '2026-01-05T05:40:00Z', book: null }),
+  );
 });
 
 describe('the records to match', () => {
@@ -131,6 +135,63 @@ describe('the records to match', () => {
     expect(page).toContain('It owes only ₹36,500.00, less than this record.');
     expect(page).not.toContain('aria-label="Match ');
     expect(page).toContain('aria-label="Find the order for Receipt RCT-0412"');
+  });
+
+  it('says in the question what the row says is then paid', async () => {
+    const words = await recordWords();
+    const asked = (owed: string, over: Partial<ReconQueueItemDto> = {}) =>
+      words.match({ ...record, ...over }, { soNo: 'SO-1179', customerName: 'Asha Verma', owed })
+        .words.detail;
+    expect(asked('36500.00')).toBe(
+      'Receipt RCT-0412 of ₹36,000.00 from Asha Verma Bassi is then matched to order SO-1179 of Asha Verma. It owes ₹36,500.00, so ₹500.00 stays to be paid.',
+    );
+    expect(asked('36000.00')).toContain('This settles all that is still owed on it.');
+    expect(asked('36500.00', { type: 'sales' })).toContain('invoiced');
+  });
+
+  it('says that nothing is owed any more, in place of a sum of nothing', async () => {
+    queue({ ...record, candidates: [candidate('0.00')] });
+    const one = await records();
+    expect(one).toContain('Nothing is owed on it any more.');
+    expect(one).not.toContain('₹0.00');
+    expect(one).not.toContain('aria-label="Match ');
+    queue({ ...record, candidates: [candidate('0.00'), candidate('9000.00', 'SO-1190')] });
+    const several = await records();
+    expect(several).toContain('Nothing is owed on it any more.');
+    expect(several).not.toContain('₹0.00');
+  });
+
+  it('finds records by a name or a number, and says when none is found', async () => {
+    const page = await records({ q: ' asha ', company: '1' });
+    expect(tally.listReconQueue).toHaveBeenCalledWith(
+      expect.objectContaining({ entityId: 1, q: 'asha' }),
+    );
+    expect(page).toContain('Name or number');
+    queue();
+    const none = await records({ q: 'zzz' });
+    expect(none).toContain('No record found for “zzz”');
+    expect(none).toContain('Clear the search');
+    expect(none).not.toContain('Every record is matched');
+    // One letter is no search yet.
+    await records({ q: 'z' });
+    expect(tally.listReconQueue.mock.lastCall?.[0]).not.toHaveProperty('q');
+    tally.listLinkedVouchers.mockReturnValue(ok({ items: [], nextCursor: null }));
+    expect(await records({ view: 'matched', q: 'zzz' })).toContain('It may be under To match.');
+    expect(tally.listLinkedVouchers).toHaveBeenCalledWith(expect.objectContaining({ q: 'zzz' }));
+  });
+
+  it('counts what a search finds on both tabs of records, and keeps it from one to the other', async () => {
+    const page = await records({ q: ' asha\u0000 ' });
+    expect(tally.readTallyWorkCounts).toHaveBeenLastCalledWith({ entityId: 1, q: 'asha' });
+    expect(tally.listReconQueue).toHaveBeenCalledWith(expect.objectContaining({ q: 'asha' }));
+    expect(page).toContain('href="/finance/reconciliation?view=matched&q=asha"');
+    tally.listLinkedVouchers.mockReturnValue(ok({ items: [], nextCursor: null }));
+    const matched = await records({ view: 'matched', q: 'asha' });
+    expect(matched).toContain('href="/finance/reconciliation?q=asha"');
+    // Without a search the counts are of every record, and the way has none.
+    const all = await records();
+    expect(tally.readTallyWorkCounts).toHaveBeenLastCalledWith({ entityId: 1 });
+    expect(all).toContain('href="/finance/reconciliation?view=matched"');
   });
 
   it('lets a person choose where several orders fit, and find one where none does', async () => {
@@ -161,7 +222,9 @@ describe('the records to match', () => {
 
   it('says when Tally was last read and what waits on each tab', async () => {
     const page = await records();
-    expect(page).toMatch(/Read from Tally on <time[^>]*>05-01-2026 11:10<\/time>/);
+    expect(page).toMatch(
+      /Read from Tally on <time[^>]*><span class="whitespace-nowrap">05-01-2026<\/span> 11:10<\/time>/,
+    );
     expect(page).toContain('Nothing here changes Tally.');
     expect(page).toContain('href="/tally-checks"');
     expect(page).toContain('1,204');
@@ -169,6 +232,18 @@ describe('the records to match', () => {
     expect(page).not.toContain('Month-end stock');
     as(SEES_COSTS);
     expect(await records()).toContain('href="/finance/stock-valuation"');
+  });
+
+  it('names the book furthest behind where the company keeps several', async () => {
+    const last = (lastReadAt: string | null) => {
+      tally.readTallyLastRead.mockReturnValue(ok({ entityId: 1, lastReadAt, book: 'Books B' }));
+    };
+    last('2026-01-05T05:40:00Z');
+    expect(await records()).toMatch(
+      /The one furthest behind, Books B, was read on <time[^>]*><span class="whitespace-nowrap">05-01-2026<\/span> 11:10<\/time>\./,
+    );
+    last(null);
+    expect(await records()).toContain('The book Books B has not been read yet.');
   });
 
   it('is calm with nothing to match, and keeps its tabs when a read failed', async () => {
@@ -266,6 +341,14 @@ describe('finding the order of one record', () => {
     expect(page).toContain('Orders it seems to belong to');
     expect(page).toContain('By the order number');
     expect(page).not.toContain('Orders that owe about this much');
+  });
+
+  it('has no button on an order that owes less than the record, and says why', async () => {
+    const small = { ...near, owed: '500.00', dueNow: '500.00', payment: null };
+    tally.readReconVoucher.mockReturnValue(ok({ ...data, near: [small] }));
+    const page = await find();
+    expect(page).toContain('It owes only ₹500.00, less than this record.');
+    expect(page).not.toContain('aria-label="Match ');
   });
 
   it('searches the open orders, and says when more match or none does', async () => {

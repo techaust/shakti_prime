@@ -4,6 +4,7 @@ import { useDroppable } from '@dnd-kit/core';
 import type {
   BoardAwayDto,
   BoardSlotDto,
+  BusyElsewhereDto,
   ScheduleBoardDto,
   ScheduleRowDto,
 } from '@shakti/contracts';
@@ -14,6 +15,7 @@ import { istDay } from '../../screens/ist';
 import { dayOfMonth, minutesInDay, slotInRow, weekdayOf } from '../../screens/schedule';
 import { DragVisit } from './day-columns';
 import { useAwayWords } from './use-away-words';
+import { useTimes } from './use-visit-words';
 import { VisitCard } from './visit-card';
 
 /**
@@ -32,6 +34,7 @@ export function WeekTable({
   today: string;
 }) {
   const t = useTranslations('schedule.board');
+  const holidays = new Map(board.holidays.map((one) => [one.day, one.name]));
   const crewMembers = useMemo(
     () => new Map(board.crewMembers.map((crew) => [crew.crewId, crew.memberIds])),
     [board.crewMembers],
@@ -61,6 +64,11 @@ export function WeekTable({
                   )}
                 >
                   {day === today ? t('today', { day: name }) : name}
+                  {holidays.has(day) ? (
+                    <span className="text-caption block font-normal [overflow-wrap:anywhere]">
+                      {t('holiday', { name: holidays.get(day) ?? '' })}
+                    </span>
+                  ) : null}
                 </th>
               );
             })}
@@ -83,11 +91,17 @@ export function WeekTable({
                   day={day}
                   visits={board.slots.flatMap((visit) => {
                     const how = slotInRow(visit, row, crewMembers);
-                    return how !== undefined && istDay(new Date(visit.startsAt)) === day
-                      ? [{ visit, member: how === 'member' }]
-                      : [];
+                    if (how === undefined || minutesInDay(visit, day) === undefined) return [];
+                    // A visit over midnight is moved from the day it starts on.
+                    const fixed = how === 'member' || istDay(new Date(visit.startsAt)) !== day;
+                    return [{ visit, member: how === 'member', fixed }];
                   })}
                   away={board.away.filter(
+                    (one) =>
+                      (row.kind === 'engineer' ? [row.id] : row.memberIds).includes(one.personId) &&
+                      minutesInDay(one, day) !== undefined,
+                  )}
+                  busy={board.busy.filter(
                     (one) =>
                       (row.kind === 'engineer' ? [row.id] : row.memberIds).includes(one.personId) &&
                       minutesInDay(one, day) !== undefined,
@@ -108,14 +122,18 @@ function Cell({
   day,
   visits,
   away,
+  busy,
 }: {
   entityId: number;
   row: ScheduleRowDto;
   day: string;
-  visits: readonly { visit: BoardSlotDto; member: boolean }[];
+  visits: readonly { visit: BoardSlotDto; member: boolean; fixed: boolean }[];
   away: readonly BoardAwayDto[];
+  busy: readonly BusyElsewhereDto[];
 }) {
+  const t = useTranslations('schedule.board');
   const awayWords = useAwayWords();
+  const timesOf = useTimes();
   const { setNodeRef, isOver } = useDroppable({ id: `${row.id}|${day}` });
   return (
     <td
@@ -127,7 +145,12 @@ function Cell({
       )}
     >
       <div className="flex min-w-0 flex-col gap-1">
-        {[...new Set(away.map((one) => awayWords.kind(one)))].map((words) => (
+        {[
+          ...new Set([
+            ...away.map((one) => awayWords.kind(one)),
+            ...busy.map((one) => t('elsewhereAt', { times: timesOf(one).times })),
+          ]),
+        ].map((words) => (
           <span
             key={words}
             className="bg-surface-2 text-text-muted text-caption rounded-md px-2 py-1"
@@ -135,9 +158,9 @@ function Cell({
             {words}
           </span>
         ))}
-        {visits.map(({ visit, member }) =>
-          member ? (
-            <VisitCard key={visit.id} entityId={entityId} visit={visit} on="week" member />
+        {visits.map(({ visit, member, fixed }) =>
+          fixed ? (
+            <VisitCard key={visit.id} entityId={entityId} visit={visit} on="week" member={member} />
           ) : (
             <DragVisit key={visit.id} id={`${row.id}|${visit.id}`} visit={visit}>
               {(drag) => <VisitCard entityId={entityId} visit={visit} on="week" {...drag} />}

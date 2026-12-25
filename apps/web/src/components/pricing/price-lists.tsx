@@ -41,6 +41,8 @@ export async function PriceLists({
         {
           id: 'state',
           header: t('listsPage.columns.state'),
+          phonePlace: 'end',
+          phoneLabel: null,
           cell: (l) => (
             <StatusBadge tone={PRICE_LIST_TONE[l.state]}>{t(`state.${l.state}`)}</StatusBadge>
           ),
@@ -60,6 +62,7 @@ export async function PriceLists({
         {
           id: 'priced',
           header: t('listsPage.columns.priced'),
+          phoneLabel: null,
           cell: (l) =>
             l.notPriced === null
               ? null

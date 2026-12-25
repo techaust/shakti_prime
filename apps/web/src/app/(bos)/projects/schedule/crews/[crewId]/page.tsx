@@ -65,8 +65,10 @@ export default async function CrewPage({
   return (
     <CrewForm
       entityId={entityId}
-      crew={{ id: crew.id, name: crew.name, leadId: crew.leadId, memberIds: crew.memberIds }}
-      people={people.data.people.map(({ id, name }) => ({ id, name }))}
+      crew={crew}
+      people={people.data.people
+        .filter((person) => person.standing === 'goes')
+        .map(({ id, name }) => ({ id, name }))}
       back={back}
     />
   );

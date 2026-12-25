@@ -41,10 +41,16 @@ export function KitHolds({
               </>
             ),
           },
-          { id: 'category', header: t('columns.category'), cell: (c) => text.category(c.category) },
+          {
+            id: 'category',
+            header: t('columns.category'),
+            phoneLabel: null,
+            cell: (c) => text.category(c.category),
+          },
           {
             id: 'qty',
             header: t('kit.quantity'),
+            phoneLabel: null,
             align: 'end',
             numeric: true,
             cell: (c) => text.quantity(c.unit, Number(c.qty)),

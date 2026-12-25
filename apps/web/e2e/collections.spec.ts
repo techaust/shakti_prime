@@ -12,6 +12,7 @@ import {
   test,
 } from './support/fixtures';
 import { COLLECTIONS_CUSTOMERS, seededUsers } from './support/users';
+import { openCompany } from './support/settings';
 
 // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2, PRD FIN-04). The seed maps company
 // 1's payment-due update to a plain template, gives each project a customer with a WhatsApp chat
@@ -27,11 +28,16 @@ async function openPaymentsDue(page: Page, query = ''): Promise<Locator> {
   return dataGrid(page, 'Everyone who owes');
 }
 
-/** What other journeys' orders and the clock move: the company's sums, the chart and the counts. */
+/**
+ * What other journeys' orders and the clock move: the company's sums, the records that wait
+ * to be matched, the chart, and the tabs, whole, since a count of one figure more moves the tabs
+ * after it.
+ */
 const moving = (page: Page) => [
   page.getByText(/is past its day/),
+  page.getByText(/ from Tally waits? to be matched$/),
   page.getByRole('figure'),
-  page.getByRole('navigation', { name: 'Payments due by how late they are' }).locator('span'),
+  page.getByRole('navigation', { name: 'Payments due by how late they are' }),
   page.getByText(/^Last on /),
 ];
 
@@ -44,7 +50,7 @@ test.describe('as Accounts, payments due', () => {
     const customer = ME();
     const list = await openPaymentsDue(page);
     await (
-      await hydrated(page.getByRole('searchbox', { name: 'Customer, village or order number' }))
+      await hydrated(page.getByRole('searchbox', { name: 'Customer, village or order' }))
     ).fill(customer.name.slice(0, 9));
     await expect(page).toHaveURL(/[?&]q=/);
     const row = rowOf(list, customer.name);
@@ -80,7 +86,7 @@ test.describe('as Accounts, payments due', () => {
     const customer = ME();
     await openPaymentsDue(page, '&kind=customer');
     const download = page.waitForEvent('download');
-    await (await hydrated(page.getByRole('button', { name: 'Download the list' }))).click();
+    await (await hydrated(page.getByRole('button', { name: 'Download the full list' }))).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/^payments-due-\d{2}-\d{2}-\d{4}\.csv$/);
     const text = await readFile(await file.path(), 'utf8');
@@ -116,7 +122,7 @@ test.describe('as a Lead Converter, payments due', () => {
     const customer = ME();
     const list = await openPaymentsDue(page);
     await expect(rowOf(list, customer.name)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Download the list' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Download the full list' })).toHaveCount(0);
     // The records waiting in Tally are Accounts' work.
     await expect(page.getByRole('link', { name: 'Open Tally work' })).toHaveCount(0);
     await expect(
@@ -159,30 +165,31 @@ test.describe('as an Executive, a company’s UPI ID', () => {
   test.use(signedInAs('executive'));
 
   test('refuses a UPI ID that is not one, and keeps the one saved', async ({ page }) => {
-    await page.goto('/settings/companies');
-    await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
     // RCREF, whose details no picture and no other journey reads; nothing is saved here.
-    await (await hydrated(page.getByRole('button', { name: /^Edit RCREF/ }))).click();
-    const dialog = page.getByRole('dialog');
-    const upi = dialog.getByLabel('UPI ID', { exact: true });
-    await expect(upi).toBeVisible();
+    await openCompany(page, 'RCREF');
+    const payments = page.getByRole('region', { name: 'Payments' });
+    await page.getByRole('link', { name: 'Edit details' }).click();
+    const upi = await hydrated(page.getByLabel('UPI ID', { exact: true }));
     await expect(
-      dialog.getByText('The UPI ID customers pay to: letters or numbers, then @ and the bank', {
+      page.getByText('The UPI ID customers pay to: letters or numbers, then @ and the bank', {
         exact: false,
       }),
     ).toBeVisible();
     const saved = await upi.inputValue();
     await upi.fill('rcref payments');
-    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(page.getByText('1 change not saved').filter({ visible: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes' }).click();
     await expect(
-      dialog.getByText('Some details are missing or incorrect. Please check and try again.'),
+      page.getByText('Check the UPI ID. It is written like name@bank, with no spaces.'),
     ).toBeVisible();
     await expect(upi).toHaveAttribute('aria-invalid', 'true');
     await expectNoAxeViolations(page);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
-    await page.reload();
-    const column = dataGrid(page, 'Companies');
-    if (saved !== '') await expect(column.getByText(saved).first()).toBeVisible();
+    // Cancel asks first, since what was typed is not saved.
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave', exact: true })
+      .click();
+    await expect(payments.getByText(saved === '' ? 'Not added' : saved)).toBeVisible();
   });
 });

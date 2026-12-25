@@ -13,12 +13,10 @@ import {
   type PriceListOverviewDto,
   type PriceSheetDto,
   type PricesOnListsDto,
-  type UnpricedCountDto,
 } from '@shakti/contracts';
 import {
   approvePriceList as approvePriceListCommand,
   archivePriceList as archivePriceListCommand,
-  countUnpriced as countUnpricedQuery,
   createPriceList as createPriceListCommand,
   executeCommand,
   executeQuery,
@@ -161,20 +159,6 @@ export async function approvePriceList(
       approvePriceListCommand,
       input,
       commandOptions(meta, idempotencyKey),
-    );
-  });
-}
-
-/** How many items and kits have no price on a list, for the question that approves it. */
-export async function countUnpriced(rawInput: unknown): Promise<ActionResult<UnpricedCountDto>> {
-  return toResult('countUnpriced', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (context) => countUnpricedQuery(context, rawInput),
-      { name: 'countUnpriced' },
     );
   });
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import type { DealerStandingRowDto } from '@shakti/contracts';
+import type { DealerStandingRowDto, DealerTermsAsRead } from '@shakti/contracts';
 import {
   Button,
   DateInput,
@@ -15,13 +15,17 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
+import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
-import { moneyFromTyped } from '../../screens/format';
+import { formatRupees, moneyFromTyped } from '../../screens/format';
+import { FollowingInput } from '../catalogue/following';
+import { useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useAsRead } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 
 export type CreditFormKind = 'terms' | 'dues';
@@ -41,6 +45,7 @@ export function CreditFormDialog({
   returnFocusTo,
   onClose,
   onSaved,
+  onMaybeSaved,
 }: {
   kind: CreditFormKind;
   dealer: DealerStandingRowDto;
@@ -49,6 +54,8 @@ export function CreditFormDialog({
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onSaved: () => void;
+  /** The answer never came: what the page behind shows is read again, and the form stays. */
+  onMaybeSaved: () => void;
 }) {
   const common = useTranslations('common');
   const [typed, setTyped] = useState(false);
@@ -73,6 +80,7 @@ export function CreditFormDialog({
           }}
           onClose={close}
           onSaved={onSaved}
+          onMaybeSaved={onMaybeSaved}
         />
         {guard.question}
       </DialogContent>
@@ -86,14 +94,28 @@ interface FormProps {
   onType: () => void;
   onClose: () => void;
   onSaved: () => void;
+  onMaybeSaved: () => void;
 }
 
 /** The credit limit and the days to pay; a field left empty is one not agreed. */
-function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
+function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: FormProps) {
   const t = useTranslations('dealerCredit.terms');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(setDealerTerms);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['creditLimit', 'creditDays']);
+  const { run, pending, failure } = useSetsWhatStands(setDealerTerms);
+  // The terms as the form was opened, or as a refused save was told since: a box nobody typed in
+  // follows them, since both are saved together.
+  const [opened] = useState<DealerTermsAsRead>(() => ({
+    creditLimit: dealer.creditLimit,
+    creditDays: dealer.creditDays,
+  }));
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    creditLimit: {
+      label: t('limit'),
+      show: (limit) => (limit === null ? common('notSet') : formatRupees(limit)),
+    },
+    creditDays: { label: t('days'), show: (days) => days },
+  });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['creditLimit', 'creditDays']);
   const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -112,18 +134,23 @@ function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
       return;
     }
     setProblem(undefined);
-    run(
-      {
-        entityId: dealer.entityId,
-        accountId: dealer.accountId,
-        creditLimit,
-        creditDays: daysText === '' ? null : Number(daysText),
-      },
-      () => {
+    const input = {
+      entityId: dealer.entityId,
+      accountId: dealer.accountId,
+      creditLimit,
+      creditDays: daysText === '' ? null : Number(daysText),
+      seen,
+    };
+    run(input, {
+      onDone: () => {
         toast.success(t('saved'));
         onSaved();
       },
-    );
+      readAgain: onMaybeSaved,
+      read: () => readDealerStanding({ entityId: dealer.entityId, accountId: dealer.accountId }),
+      stands: (now, saved) =>
+        now.creditLimit === saved.creditLimit && now.creditDays === saved.creditDays,
+    });
   }
 
   return (
@@ -138,12 +165,12 @@ function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
         helper={t('limitHelper')}
         error={problem === 'limit' ? t('limitInvalid') : fieldError('creditLimit')}
       >
-        <Input
+        <FollowingInput
           name="creditLimit"
           inputMode="decimal"
           autoComplete="off"
           maxLength={20}
-          defaultValue={dealer.creditLimit ?? ''}
+          stands={seen.creditLimit ?? ''}
         />
       </Field>
       <Field
@@ -152,14 +179,15 @@ function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
         helper={t('daysHelper')}
         error={problem === 'days' ? t('daysInvalid') : fieldError('creditDays')}
       >
-        <Input
+        <FollowingInput
           name="creditDays"
           inputMode="numeric"
           autoComplete="off"
           maxLength={4}
-          defaultValue={dealer.creditDays === null ? '' : String(dealer.creditDays)}
+          stands={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
       <DialogFooter>
         <Button variant="secondary" onClick={onClose}>
@@ -174,10 +202,10 @@ function TermsForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
 }
 
 /** What the dealer owes on one day, and the oldest invoice of it. */
-function DuesForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
+function DuesForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: FormProps) {
   const t = useTranslations('dealerCredit.outstanding');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(recordDealerOutstanding);
+  const { run, pending, failure } = useSetsWhatStands(recordDealerOutstanding);
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'outstanding',
     'oldestUnpaidInvoiceDate',
@@ -208,20 +236,30 @@ function DuesForm({ dealer, company, onType, onClose, onSaved }: FormProps) {
               : undefined;
     setProblem(wrong);
     if (wrong !== undefined || outstanding === undefined) return;
-    run(
-      {
-        entityId: dealer.entityId,
-        accountId: dealer.accountId,
-        outstanding,
-        asOf,
-        oldestUnpaidInvoiceDate: invoiceDate === '' ? null : invoiceDate,
-        oldestUnpaidInvoiceNo: invoice === '' ? null : invoice,
-      },
-      () => {
+    const input = {
+      entityId: dealer.entityId,
+      accountId: dealer.accountId,
+      outstanding,
+      asOf,
+      oldestUnpaidInvoiceDate: invoiceDate === '' ? null : invoiceDate,
+      oldestUnpaidInvoiceNo: invoice === '' ? null : invoice,
+    };
+    run(input, {
+      onDone: () => {
         toast.success(t('saved'));
         onSaved();
       },
-    );
+      readAgain: onMaybeSaved,
+      read: () => readDealerStanding({ entityId: dealer.entityId, accountId: dealer.accountId }),
+      stands: (now, saved) =>
+        now.asOf !== null &&
+        // The newest day counts; an entry for a day before it is kept, and never stood.
+        (now.asOf > saved.asOf ||
+          (now.asOf === saved.asOf &&
+            now.outstanding === saved.outstanding &&
+            now.oldestUnpaidInvoiceNo === saved.oldestUnpaidInvoiceNo &&
+            now.oldestUnpaidInvoiceDate === saved.oldestUnpaidInvoiceDate)),
+    });
   }
 
   return (

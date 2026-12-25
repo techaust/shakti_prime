@@ -1,7 +1,12 @@
 // Prepares the database for the journeys, on the host: migrates and seeds, then makes the people
 // of `e2e/support/users.ts` idempotently and writes what the specs need to `e2e/.auth/users.json`.
 // Run by `pnpm --filter web e2e:seed` (and so by `e2e` and `e2e:snap`) before the Playwright runner.
-import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  PlaybookWordsAsRead,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import {
   asMigrator,
@@ -519,6 +524,7 @@ async function ensureReferralPartner(executiveId: string): Promise<void> {
   });
   await executeCommand(executive, {}, setReferralPartner, {
     accountId: lead.account.id,
+    opened: null,
     code: REFERRAL_PARTNER.code,
     isActive: true,
   });
@@ -795,6 +801,7 @@ async function ensureSnapshotPlaybook(executiveId: string): Promise<void> {
   await executeCommand(executive, { entityIds: [company] }, approvePlaybookDirective, {
     entityId: company,
     directiveId: first.id,
+    seen: PlaybookWordsAsRead.parse(first),
   });
   const second = await draft(SNAPSHOT_PLAYBOOK.draft);
   await check(second.id, JSON.stringify({ label: 'overlap', reason: SNAPSHOT_PLAYBOOK.reason }));
@@ -929,7 +936,7 @@ await ensureTeamLeadAcross({
 
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
-// (the Move all leads journey moves them away), so the Team members list always has one to move.
+// (the Move all leads journey moves them away), so People always has one to move.
 // A second caller per project sits in the calling team, so the Sales Team Lead's own move of a
 // leaving caller's leads (Lead converters, handover.spec.ts) has two leads of the team to move.
 for (const project of PROJECTS) {
@@ -1134,7 +1141,7 @@ await ensureWarrantyJourneys(ids.executive ?? '');
 
 // DP1 privacy rights
 progress('the privacy journeys');
-await ensurePrivacyJourneys(ids.executive ?? '');
+await ensurePrivacyJourneys(ids.executive ?? '', ids.teleCaller ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');
@@ -1324,7 +1331,7 @@ const voiceCommands = await ensureVoiceCommandJourneys({
   executive: ids.executive ?? '',
   gm: ids.gm ?? '',
 });
-// F1: the phones of Team members › Phones, one owner per project in company 1.
+// F1: the phones of People, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;
 for (const project of PROJECTS) {
@@ -1474,7 +1481,8 @@ const inThreeDays = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOSt
 const caller = { id: ids.teleCaller ?? '', entity: 1 };
 const callerLead = await leadId(caller.id, caller.entity, 'Kavita Saini');
 for (const project of PROJECTS) {
-  for (const title of [INBOX_SUGGESTIONS[project].approve, INBOX_SUGGESTIONS[project].edit]) {
+  const { approve, edit, leave } = INBOX_SUGGESTIONS[project];
+  for (const title of [approve, edit, leave]) {
     await suggestFollowUp({
       entityId: caller.entity,
       opportunityId: callerLead,

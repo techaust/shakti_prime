@@ -16,7 +16,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
 import { setSerialDcrCertificate } from '../../actions/dispatch-gates';
 import { DCR_CERTIFICATE_NO_MAX } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
@@ -31,49 +31,9 @@ export interface CertificateSerial {
 
 /**
  * Record a DCR certificate number (J8, `inventory.serial.dcr_certificate.set`): one number, with
- * a reason, for the serials chosen, every listed one chosen at first. The button opens the form;
- * the page reloads with what the serials now carry.
+ * a reason, for the serials chosen, every listed one chosen at first. The page reloads with what
+ * the serials now carry.
  */
-export function RecordCertificateButton({
-  entityId,
-  serials,
-  label,
-  current = null,
-}: {
-  entityId: number;
-  serials: readonly CertificateSerial[];
-  label: string;
-  /** The number one serial already carries, offered to change. */
-  current?: string | null;
-}) {
-  const [open, setOpen] = useState(false);
-  const button = useRef<HTMLButtonElement>(null);
-  return (
-    <>
-      <Button
-        ref={button}
-        variant="secondary"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        {label}
-      </Button>
-      {open ? (
-        <CertificateDialog
-          entityId={entityId}
-          serials={serials}
-          current={current}
-          returnFocusTo={() => [button.current]}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      ) : null}
-    </>
-  );
-}
-
 export function CertificateDialog({
   entityId,
   serials,

@@ -1,17 +1,17 @@
 'use client';
 
 import type { BoardSlotDto, ScheduleBoardDto } from '@shakti/contracts';
-import { Skeleton } from '@shakti/ui';
+import { cn, Skeleton } from '@shakti/ui';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { scheduleBoard } from '../../actions/schedule';
 import { formatDate } from '../../screens/format';
-import { minutesInDay } from '../../screens/schedule';
+import { minutesInDay, weekdayOf } from '../../screens/schedule';
 import { useQuery } from '../screens/use-command';
 import { useAwayWords } from './use-away-words';
 import type { Names } from './use-conflict-words';
-import { useVisitWords } from './use-visit-words';
+import { useTimes, useVisitWords } from './use-visit-words';
 
 interface Day {
   day: string;
@@ -55,7 +55,7 @@ export function DayOfWho({
   }, [load, entityId, day]);
   // Beside the form it is a help, not a step: when it cannot be read, the check still names a clash.
   if (failed === day) return null;
-  const title = t('dayBeside', { who: name, day: formatDate(day) });
+  const title = t('dayBeside', { who: name, day: `${weekdayOf(day)} ${formatDate(day)}` });
   return (
     <Section title={title}>
       {read?.day === day ? (
@@ -79,7 +79,9 @@ function Busy({
   except: string | undefined;
 }) {
   const t = useTranslations('schedule.form');
+  const words = useTranslations('schedule.board');
   const wordsOf = useVisitWords();
+  const timesOf = useTimes();
   const awayWords = useAwayWords();
   const id = who.slice(2);
   const people = who.startsWith('e:')
@@ -98,27 +100,54 @@ function Busy({
   const away = board.away.filter(
     (one) => people.includes(one.personId) && minutesInDay(one, day) !== undefined,
   );
-  const names: Names = Object.fromEntries(board.people.map((one) => [one.id, one.name]));
-  if (visits.length === 0 && away.length === 0) {
-    return <p className="text-text-muted">{t('dayFree')}</p>;
+  const busy = board.busy.filter(
+    (one) => people.includes(one.personId) && minutesInDay(one, day) !== undefined,
+  );
+  const holiday = board.holidays.find((one) => one.day === day);
+  const names: Names = Object.fromEntries(
+    [...board.people, ...board.rows].map((one) => [one.id, one.name]),
+  );
+  const whose = (personId: string) => (people.length > 1 ? `${names[personId] ?? ''}: ` : '');
+  if (visits.length + away.length + busy.length === 0) {
+    return (
+      <>
+        {holiday === undefined ? null : <p>{words('holiday', { name: holiday.name })}</p>}
+        <p className="text-text-muted">{t('dayFree')}</p>
+      </>
+    );
   }
   return (
     <ul className="flex flex-col gap-2">
-      {away.map((one) => (
-        <li key={one.id}>
-          {people.length > 1 ? `${names[one.personId] ?? ''}: ` : ''}
-          {awayWords.inDay(one, day)}
-        </li>
-      ))}
-      {visits.map((visit) => {
-        const words = wordsOf(visit);
-        return (
-          <li key={visit.id} className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
-            <span className="font-medium">{words.name}</span>
-            <span className="text-text-muted text-body-dense tabular-nums">{words.times}</span>
+      {holiday === undefined ? null : <li>{words('holiday', { name: holiday.name })}</li>}
+      {[
+        ...away.map((one) => ({
+          at: one.startsAt,
+          key: one.id,
+          line: `${whose(one.personId)}${awayWords.inDay(one, day)}`,
+          times: undefined,
+        })),
+        ...busy.map((one) => ({
+          at: one.startsAt,
+          key: `${one.personId}:${one.startsAt}`,
+          line: `${whose(one.personId)}${words('elsewhere')}`,
+          times: timesOf(one).times,
+        })),
+        ...visits.map((visit) => ({
+          at: visit.startsAt,
+          key: visit.id,
+          line: wordsOf(visit).name,
+          times: wordsOf(visit).times,
+        })),
+      ]
+        .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
+        .map(({ key, line, times }) => (
+          <li key={key} className="flex min-w-0 flex-col [overflow-wrap:anywhere]">
+            <span className={cn(times !== undefined && 'font-medium')}>{line}</span>
+            {times === undefined ? null : (
+              <span className="text-text-muted text-body-dense tabular-nums">{times}</span>
+            )}
           </li>
-        );
-      })}
+        ))}
     </ul>
   );
 }

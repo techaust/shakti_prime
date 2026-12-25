@@ -1,5 +1,4 @@
 import type { LeaveToDecideDto } from '@shakti/contracts';
-import { StatusBadge } from '@shakti/ui';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -101,12 +100,20 @@ export async function LeaveToDecide({
         {
           id: 'after',
           header: t('after'),
-          cell: (r) =>
-            r.leftAfter < 0 ? (
-              <span className="text-danger">{t('below', { over: Math.abs(r.leftAfter) })}</span>
-            ) : (
-              t('afterOf', { after: r.leftAfter, balance: r.balance })
-            ),
+          cell: (r) => (
+            <>
+              {r.leftAfter < 0 ? (
+                <span className="text-danger">{t('below', { over: Math.abs(r.leftAfter) })}</span>
+              ) : (
+                t('afterOf', { after: r.leftAfter, balance: r.balance })
+              )}
+              {r.otherWaitingDays === 0 ? null : (
+                <span className="text-text-muted text-body-dense block">
+                  {t('otherWaiting', { count: r.otherWaitingDays })}
+                </span>
+              )}
+            </>
+          ),
         },
         {
           id: 'away',
@@ -116,7 +123,8 @@ export async function LeaveToDecide({
             return away === undefined ? (
               <span className="text-text-muted">{t('nobody')}</span>
             ) : (
-              <StatusBadge tone="warning">{away}</StatusBadge>
+              // Words that wrap, not a badge: a long name in one line widens a phone's page.
+              <span className="text-warning font-medium wrap-anywhere">{away}</span>
             );
           },
         },

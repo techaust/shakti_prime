@@ -16,7 +16,8 @@ import { readLeavePreview, requestLeave } from '../../actions/hr';
 import { dayWithName, monthName, monthOfDay } from '../../screens/calendar-days';
 import { MY_LEAVE_HREF } from '../../screens/my-work';
 import { MonthCalendar, MonthSteps } from '../hr/month-calendar';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useFieldFailure } from '../screens/failure';
+import { FormFailure } from '../screens/form-failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
@@ -79,15 +80,22 @@ export function AskLeaveForm({
       : undefined,
   );
   const noWork = preview.answer?.days === 0;
+  const held = preview.answer?.overlaps ?? null;
+  const spanOf = (one: string, other: string) =>
+    one === other
+      ? dayWithName(one)
+      : t('span', { from: dayWithName(one), to: dayWithName(other) });
   const problem = !whole
     ? half.from || half.to
       ? t('dateWrong')
       : from === undefined || to === undefined
         ? t('noDays')
         : t('backwards')
-    : noWork
-      ? t('noWork')
-      : undefined;
+    : held !== null
+      ? t('overlaps', { state: held.state, span: spanOf(held.fromDate, held.toDate) })
+      : noWork
+        ? t('noWork')
+        : undefined;
 
   /** The first day, then the last; a day before the first, or a third one, starts anew. */
   function choose(day: string) {
@@ -249,19 +257,11 @@ export function AskLeaveForm({
             </fieldset>
             <div role="status" className="flex max-w-form flex-col gap-1">
               {problem !== undefined ? (
-                tried || (whole && noWork) || (from !== undefined && to !== undefined) ? (
+                tried || whole || (from !== undefined && to !== undefined) ? (
                   <p className="text-danger">{problem}</p>
                 ) : null
               ) : preview.answer !== undefined && from !== undefined && to !== undefined ? (
-                <Counted
-                  answer={preview.answer}
-                  span={
-                    from === to
-                      ? dayWithName(from)
-                      : t('span', { from: dayWithName(from), to: dayWithName(to) })
-                  }
-                  kind={kindName}
-                />
+                <Counted answer={preview.answer} span={spanOf(from, to)} kind={kindName} />
               ) : (
                 <p className="text-text-muted">{t(preview.failed ? 'notCounted' : 'counting')}</p>
               )}
@@ -284,7 +284,7 @@ export function AskLeaveForm({
             </Field>
           </>
         )}
-        <FailureMessage failure={formFailure} />
+        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

@@ -3,11 +3,11 @@
 import type { LinkVoucherInput, UnlinkVoucherInput } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { MoreMenu } from '@shakti/ui/more-menu';
-import { Question } from '@shakti/ui/question';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
 import { linkVoucher, unlinkVoucher } from '../../actions/reconciliation';
+import { AskedQuestion } from './asked-question';
 import { useAsking } from './use-asking';
 
 /** The words of a question, which the page has written out for its record. */
@@ -45,7 +45,7 @@ export function MatchRecord({
       <Button variant="secondary" size="sm" aria-label={label} onClick={ask}>
         {open}
       </Button>
-      <Question
+      <AskedQuestion
         {...question}
         title={words.title}
         detail={words.detail}
@@ -61,7 +61,7 @@ export function MatchRecord({
 
 /**
  * Undo a match, under its row's More (`finance.recon.unlink`): it names the payment and the order
- * it is taken off. A match a colleague changed since is not undone.
+ * it is taken off. A match a colleague changed since is not undone, and the question says by whom.
  */
 export function UndoMatch({
   input,
@@ -78,10 +78,7 @@ export function UndoMatch({
   const common = useTranslations('common');
   const shell = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
-  const { ask, run, question } = useAsking(unlinkVoucher, {
-    reason: 'concurrent_change',
-    key: 'reconciliation_link_changed',
-  });
+  const { ask, run, question } = useAsking(unlinkVoucher);
   return (
     <>
       <MoreMenu
@@ -90,7 +87,7 @@ export function UndoMatch({
         buttonRef={button}
         items={[{ id: 'undo', label: open, serious: true, onSelect: ask }]}
       />
-      <Question
+      <AskedQuestion
         {...question}
         serious
         title={words.title}

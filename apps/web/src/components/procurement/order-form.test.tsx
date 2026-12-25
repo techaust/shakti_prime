@@ -31,6 +31,7 @@ const sheet = {
 } as unknown as VendorSheet;
 const quotes = [
   {
+    id: 'quote',
     itemId: 'cable',
     entityId: 1,
     rate: '68.0000',
@@ -107,12 +108,13 @@ describe('OrderForm', () => {
     expect(await render({ sheet, itemId: 'other' })).not.toContain('line-qty');
   });
 
-  it('puts the vendor’s quote by the rate for whoever reads rates, and says nothing to others', async () => {
+  it('says the vendor’s quote to whoever reads rates and leaves their box empty, and says nothing to others', async () => {
     const quoted = await render({ sheet: { ...sheet, quotes } as VendorSheet, itemId: 'cable' });
     expect(quoted.replaceAll(/<[^>]*>/g, '')).toContain(
-      'The quote is ₹68.00, valid until 31-01-2027.',
+      'The vendor quotes ₹68.00, valid until 31-01-2027.',
     );
-    expect(/<input[^>]*id="line-rate-cable"[^>]*>/.exec(quoted)?.[0]).toContain('value="68"');
+    expect(/<input[^>]*id="line-rate-cable"[^>]*>/.exec(quoted)?.[0]).toContain('value=""');
+    expect(quoted).toContain('aria-label="Take the quote for Cable 6 sq mm"');
     const none = await render({ sheet, itemId: 'cable', canRate: false });
     expect(none).toContain('Cable 6 sq mm');
     expect(none).not.toMatch(/rate|quote|amount/i);

@@ -91,7 +91,7 @@ export function purchaseWorkRows(view: PurchaseWorkView, day: string): SQL {
     case 'received':
       return sql`p.state in ('received', 'closed')`;
     case 'open':
-      return sql`p.state in ('approved', 'sent', 'partially_received')`;
+      return sql`p.state in ('draft', 'approved', 'sent', 'partially_received')`;
   }
 }
 
@@ -127,8 +127,8 @@ type WorkInput = z.output<typeof ListPurchaseWorkInput>;
 const NO_DAY = '9999-12-31';
 const dayStart = (day: SQL): SQL => sql`(${day})::timestamp at time zone 'UTC'`;
 
-/** How a view is ordered; each part but the group is fixed once an order is in it. */
-function placeIn(view: PurchaseWorkView, day: string): { rank: SQL; at: SQL } {
+/** How a view of open orders is ordered; each part but the group is fixed once an order is in it. */
+function placeIn(view: Exclude<PurchaseWorkView, 'received'>, day: string): { rank: SQL; at: SQL } {
   switch (view) {
     // What is late first, the longest late leading; then the drafts and the orders to send, each by
     // who has waited longest.
@@ -142,9 +142,6 @@ function placeIn(view: PurchaseWorkView, day: string): { rank: SQL; at: SQL } {
     case 'due':
     case 'open':
       return { rank: sql`0`, at: dayStart(sql`coalesce(p.expected_at, ${NO_DAY}::date)`) };
-    // The last to come in, or to be closed, first.
-    case 'received':
-      return { rank: sql`0`, at: sql`p.state_changed_at` };
   }
 }
 
@@ -175,6 +172,7 @@ interface WorkFacts extends PlacedRow {
   vendorName: string;
   hubId: string;
   hubName: string;
+  vendorArchived: boolean;
   state: PurchaseOrderState;
   source: PurchaseWorkRowDto['source'];
   unopened: boolean;
@@ -218,6 +216,7 @@ function rowOf(row: WorkFacts): PurchaseWorkRowDto {
     poNo: row.poNo,
     vendorId: row.vendorId,
     vendorName: row.vendorName,
+    vendorArchived: row.vendorArchived,
     hubId: row.hubId,
     hubName: row.hubName,
     state: row.state,
@@ -245,8 +244,8 @@ function rowOf(row: WorkFacts): PurchaseWorkRowDto {
 
 /**
  * The page's places: each order's id with its group and time, in the view's order. Finished orders
- * are read company by company and state by state on `purchase_orders_entity_state_idx`, each part
- * keeping no more than a page; the other views hold the few orders still open.
+ * are read company by company and state by state on `purchase_orders_entity_ended_idx`, the last to
+ * end first, so each part reads no more than a page; the other views hold the few orders still open.
  */
 function placesQuery(
   input: WorkInput,
@@ -255,7 +254,6 @@ function placesQuery(
   day: string,
   after: WorkCursor | undefined,
 ): SQL {
-  const { rank, at } = placeIn(view, day);
   const filters = sql`${input.hubId === undefined ? sql`` : sql`and p.deliver_to_warehouse_id = ${input.hubId}`}
       ${input.vendorId === undefined ? sql`` : sql`and p.vendor_id = ${input.vendorId}`}
       ${input.search === undefined ? sql`` : sql`and ${matching(input.search)}`}`;
@@ -274,6 +272,7 @@ function placesQuery(
        order by x.at desc, x.id desc
        limit ${input.limit + 1}`;
   }
+  const { rank, at } = placeIn(view, day);
   return sql`
       select x.id, x.rank, x.at
         from (select p.id, ${rank} as rank, ${at} as at
@@ -307,7 +306,7 @@ export async function listPurchaseWork(
   const rows = (await ctx.tx.execute(sql`
     with page as materialized (${placesQuery(input, view, companies, day, after)})
     select p.id, p.entity_id as "entityId", p.po_no as "poNo", p.vendor_id as "vendorId",
-           v.name as "vendorName", p.deliver_to_warehouse_id as "hubId", w.name as "hubName",
+           v.name as "vendorName", not v.is_active as "vendorArchived", p.deliver_to_warehouse_id as "hubId", w.name as "hubName",
            p.state, p.source, ${reorderAlert} as unopened, p.expected_at::text as "expectedAt",
            ${overdueOn(day)} as overdue, coalesce(${day}::date - p.expected_at, 0) as "daysLate",
            l.name as "firstItem", coalesce(l.lines, 0)::int as lines, c.name as "personName",

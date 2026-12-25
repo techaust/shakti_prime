@@ -5,6 +5,7 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
   principalFor,
   STAGE_SEED,
@@ -36,6 +37,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecided, listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaiting, countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 // AU1 the promotion report
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
@@ -76,6 +79,12 @@ import {
   readAskConversation,
   readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
+import { readKnowledgeFileText } from '../../src/queries/knowledge/file-text';
+import {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from '../../src/queries/knowledge/playbook-rules';
 import {
   getKnowledgeFile,
   listKnowledgeFiles,
@@ -96,7 +105,12 @@ import {
   loadPushBrowser,
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
-import { listUsers, listUserSessions } from '../../src/queries/admin/list-users';
+import {
+  countUsers,
+  listUsers,
+  listUserSessions,
+  readUser,
+} from '../../src/queries/admin/list-users';
 // F1 field app foundation.
 import { listMobileDevices } from '../../src/queries/field/devices';
 import { readFeatureFlags } from '../../src/queries/field/feature-flags';
@@ -122,6 +136,7 @@ import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
 // VC1 Voice Command mode.
 import { listVoiceCommands } from '../../src/queries/voice/commands';
+import { listVoiceCommandLinks } from '../../src/queries/voice/command-links';
 // U1 vendors and supplier quotes.
 import {
   findVendorsNamed,
@@ -239,7 +254,7 @@ import { readAlertCounts } from '../../src/queries/platform/alert-counts';
 import { readFieldAlertCounts } from '../../src/queries/platform/field-alert-counts';
 import { readFinanceAlertCounts } from '../../src/queries/platform/finance-alert-counts';
 import { readTallyConnectorStretches } from '../../src/queries/platform/tally-connector-stretches';
-import { countUnpriced, listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
+import { listPriceLists, listPrices } from '../../src/queries/pricing/list-prices';
 import { listKitPrices, listPriceChanges } from '../../src/queries/pricing/price-history';
 import { listPricedItems, listPricedKits } from '../../src/queries/pricing/priced-items';
 import { readPriceLists, readPricesOnLists } from '../../src/queries/pricing/price-overview';
@@ -295,6 +310,14 @@ import {
   listLeaveTypes,
   listShifts,
 } from '../../src/queries/hr/hr';
+import {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from '../../src/queries/hr/leaving';
+// HR's settings pages.
+import { countShiftPeople } from '../../src/queries/hr/settings';
 // HR2 attendance review
 import {
   listAttendanceSites,
@@ -337,6 +360,7 @@ import {
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
+import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
   getPrivacyContact,
   getPrivacyIncident,
@@ -406,6 +430,7 @@ import {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from '../../src/queries/hr/salary-sheets';
 import {
   listStockValuationChecks,
@@ -524,6 +549,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
@@ -591,12 +617,22 @@ const VISIT_CHAT = newId();
 /** A serial of company 1 in a storage bin, for the labels' reads (Q1). */
 const labelled = { serialId: '', binId: '' };
 
+/** A person of company 1 whose sign-in the lock refused, for the reads of Admin › People. */
+let refusedPerson: string;
 /** A dealer of company 1 with a limit, for the credit an order's form shows. */
 const DEALER_WITH_LIMIT = newId();
 
 beforeAll(async () => {
   const exec = await createTestPrincipal('executive');
   askData = await seedAskData(exec.id);
+  refusedPerson = (await createTestUser([{ entityId: 1, roleKey: 'tele_caller_cc' }])).id;
+  await asMigrator(
+    (
+      m,
+    ) => m`insert into audit_logs (id, actor_principal_id, actor_kind, command, outcome, input_json)
+             values (${newId()}, ${refusedPerson}, 'user', 'auth.sign_in', 'denied',
+                     ${m.json({ detail: 'locked' })})`,
+  );
   const f = await stockFixture(exec.id);
   const serialNo = `RP-${f.tag}`;
   await asPrincipal({ ...exec, entityIds: [1] }, (context) =>
@@ -677,7 +713,9 @@ const NO_CUSTOMER = newId();
 const NO_PAPER = newId();
 
 const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
-  listUsers: (ctx) => listUsers(ctx, { limit: 20 }),
+  listUsers: (ctx) => listUsers(ctx, { limit: 20 }, new Date(NOW)),
+  countUsers: (ctx) => countUsers(ctx, {}, new Date(NOW)),
+  readUser: (ctx) => readUser(ctx, { userId: refusedPerson }, new Date(NOW)),
   listUserSessions: (ctx) => listUserSessions(ctx, { userId: ctx.principal.id }),
   // Admin › Teams, the choice of a team, and the open leads a change of team takes along.
   listTeamOptions: (ctx) => listTeamOptions(ctx),
@@ -707,6 +745,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
   // VC1: the person's open spoken proposals.
   listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
+  listVoiceCommandLinks: (ctx) => listVoiceCommandLinks(ctx, { commandIds: [newId()] }),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
   // J3: a customer's documents, one document and the company's requirements.
@@ -805,7 +844,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readPriceSheet: (ctx) => readPriceSheet(ctx, { priceListId: newId() }, QUOTES_AT),
   readPriceLists: (ctx) => readPriceLists(ctx, { entityId: 1 }, QUOTES_AT),
   readPricesOnLists: (ctx) => readPricesOnLists(ctx, { itemId: newId(), entityId: 1 }, QUOTES_AT),
-  countUnpriced: (ctx) => countUnpriced(ctx, { priceListId: newId() }),
   listKitPrices: (ctx) => listKitPrices(ctx, { priceListId: newId(), limit: 20 }),
   listPriceChanges: (ctx) => listPriceChanges(ctx, { itemId: newId() }),
   readTaxSettings: (ctx) => readTaxSettings(ctx),
@@ -821,6 +859,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listInboxAcross: (ctx) => listInboxAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countInbox: (ctx) => countInbox(ctx),
   countInboxAcross: (ctx) => countInboxAcross(ctx.principal, (_, read) => read(ctx)),
+  countInboxWaiting: (ctx) => countInboxWaiting(ctx),
+  countInboxWaitingAcross: (ctx) => countInboxWaitingAcross(ctx.principal, (_, read) => read(ctx)),
+  listInboxDecided: (ctx) => listInboxDecided(ctx, { limit: 20 }, new Date(NOW)),
+  listInboxDecidedAcross: (ctx) =>
+    listInboxDecidedAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, new Date(NOW)),
   listNotices: (ctx) => listNotices(ctx, { limit: 20 }),
   listNoticesAcross: (ctx) =>
     listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
@@ -882,10 +925,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
+  readKnowledgeFileText: (ctx) => readKnowledgeFileText(ctx, { knowledgeFileId: newId() }),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
   listPlaybook: (ctx) => listPlaybook(ctx, {}),
   listPlaybookSources: (ctx) => listPlaybookSources(ctx, {}),
   loadPlaybookReview: (ctx) => loadPlaybookReview(ctx, { directiveId: newId() }),
+  countPlaybook: (ctx) => countPlaybook(ctx, {}),
+  listRulesFromFile: (ctx) => listRulesFromFile(ctx, { knowledgeFileId: newId() }),
+  loadPlaybookPeople: (ctx) => loadPlaybookPeople(ctx, { directiveId: newId() }),
   loadAskConversation: (ctx) => loadAskConversation(ctx, newId(), 4),
   listAskConversations: (ctx) => listAskConversations(ctx, {}),
   readAskConversation: (ctx) => readAskConversation(ctx, { conversationId: newId() }),
@@ -895,14 +942,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCallQueue: (ctx) => listCallQueue(ctx, { limit: 20 }, new Date(NOW)),
   loadCallLead: (ctx) => loadCallLead(ctx, { entityId: 1, opportunityId: newId() }),
   listTeamQueues: (ctx) => listTeamQueues(ctx, {}, new Date(NOW)),
-  listTeamQueuesAcross: (ctx) =>
-    listTeamQueuesAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   listOrderView: (ctx) =>
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
   listQuoteLeads: (ctx) =>
     listQuoteLeads(ctx.principal, (_, read) => read(ctx), { q: 'pari' }, QUOTES_AT),
   listQuoteView: (ctx) =>
     listQuoteView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }, QUOTES_AT),
+  listTeamQueuesAcross: (ctx) =>
+    listTeamQueuesAcross(ctx.principal, (_, read) => read(ctx), {}, new Date(NOW)),
   listQuotesAcross: (ctx) =>
     listQuotesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, QUOTES_AT),
   listQuotes: (ctx) => listQuotes(ctx, { limit: 20 }, QUOTES_AT),
@@ -1046,6 +1093,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readVisitsTold: (ctx) =>
     readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
+  // vs-visits: whom the worker asks to call a customer WhatsApp did not tell of a visit.
+  readVisitBookedBy: (ctx) =>
+    readVisitBookedBy(ctx, { entityId: 1, slotId: newId(), startsAt: '2099-01-05T04:00:00.000Z' }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
@@ -1129,6 +1179,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listSalarySheets: (ctx) => listSalarySheets(ctx, { entityId: 1 }),
   listSalarySheetVersions: (ctx) => listSalarySheetVersions(ctx, { entityId: 1, month: '2098-01' }),
   readSalarySheet: (ctx) => readSalarySheet(ctx, { entityId: 1, sheetId: newId() }),
+  readSalarySheetStaff: (ctx) => readSalarySheetStaff(ctx, { entityId: 1, month: '2026-01' }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
   searchReconTargets: (ctx) =>
@@ -1164,12 +1215,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // HR1 people and leave
   listEmployees: (ctx) => listEmployees(ctx, { limit: 20, includeLeft: true }),
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
+  readEmployeeLeaving: (ctx) => readEmployeeLeaving(ctx, { id: newId() }),
+  readPersonStanding: (ctx) => readPersonStanding(ctx, { userId: newId() }),
+  listNightClosed: (ctx) => listNightClosed(ctx),
+  listLeftSignIns: (ctx) => listLeftSignIns(ctx),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),
   getLeaveScreen: (ctx) => getLeaveScreen(ctx),
   getLeaveWithdrawal: (ctx) => getLeaveWithdrawal(ctx, { id: newId(), lastDayKept: null }),
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
+  countShiftPeople: (ctx) => countShiftPeople(ctx),
   // HR2 attendance review: company 1's lists and a past month, judged at one moment.
   readMyAttendanceMonth: (ctx) => readMyAttendanceMonth(ctx, { month: '2026-10' }, QUOTES_AT),
   readTeamAttendanceDay: (ctx) =>
@@ -1261,6 +1317,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // that do not exist.
   listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
   getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyItems: (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId: newId() }),
   listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
@@ -1280,6 +1337,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   findDispatches: (ctx) => findDispatches(ctx, { q: 'pump' }, QUOTES_AT),
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
+  // The people who need an administrator, read from the audit trail, leads and invitations.
+  peopleWhoNeedYou: (ctx) => listUsers(ctx, { limit: 20, view: 'needs_you' }, new Date(NOW)),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.

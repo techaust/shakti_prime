@@ -1,8 +1,9 @@
 import { Button } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
+import type { ItemCategory } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { listItems, listKits } from '../../actions/catalogue';
+import type { ReactNode } from 'react';
 import { ITEM_CATEGORIES, SEARCH_MIN_CHARS } from '../../screens/contract-values';
 import { catalogueAccess } from '../../screens/items-access';
 import {
@@ -12,6 +13,7 @@ import {
   pricedFilters,
   type CatalogueKind,
 } from '../../screens/prices';
+import type { ActionResult } from '../../actions/result';
 import { firstFailure } from '../../screens/result';
 import type { AddressParams } from '../../screens/sales-lists';
 import { ListFailed } from '../sales-lists/list-failed';
@@ -20,32 +22,44 @@ import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
 import { GroupNote } from './group-note';
-import { KeptItems } from './kept-items';
-import { KeptKits } from './kept-kits';
 
 const PAGE_SIZE = 50;
 
+/** What the address asks of a list; a kit has no category. */
+interface KeptAsked {
+  limit: number;
+  includeArchived: boolean;
+  q?: string;
+  category?: ItemCategory;
+}
+
 /**
  * The items or the kits for whoever keeps the catalogue and reads no selling price: the same page
- * as Prices and items, with what each is and whether it is still sold.
+ * as Prices and items, with what each is and whether it is still sold. Each page brings its own
+ * list, so that it downloads no other.
  */
-export async function KeptListPage({
+export async function KeptListPage<First>({
   kind,
   searchParams,
+  read,
+  list,
 }: {
   kind: CatalogueKind;
   searchParams: Promise<AddressParams>;
+  read: (asked: KeptAsked) => Promise<ActionResult<First>>;
+  list: (first: First, asked: KeptAsked) => ReactNode;
 }) {
   const params = await searchParams;
   const { can, write } = await catalogueAccess(kind === 'items' ? '' : '/kits', params);
   const t = await getTranslations('catalogue');
   const { q, category, notSold } = pricedFilters(params);
-  const asked = { limit: PAGE_SIZE, includeArchived: notSold, ...(q === undefined ? {} : { q }) };
-  const itemsAsked = { ...asked, ...(category === undefined ? {} : { category }) };
-  const page =
-    kind === 'items'
-      ? { kind, answer: await listItems(itemsAsked) }
-      : { kind, answer: await listKits(asked) };
+  const asked: KeptAsked = {
+    limit: PAGE_SIZE,
+    includeArchived: notSold,
+    ...(q === undefined ? {} : { q }),
+    ...(kind === 'kits' || category === undefined ? {} : { category }),
+  };
+  const answer = await read(asked);
   return (
     <Page
       title={t('title')}
@@ -109,16 +123,14 @@ export async function KeptListPage({
           { param: 'stopped', label: t('find.withStopped') },
         ]}
       />
-      {!page.answer.ok ? (
+      {answer.ok ? (
+        list(answer.data, asked)
+      ) : (
         <ListFailed
           title={t(`failed.${kind}`)}
           detail={t('failed.detail')}
-          failure={firstFailure(page.answer)}
+          failure={firstFailure(answer)}
         />
-      ) : page.kind === 'items' ? (
-        <KeptItems first={page.answer.data} input={itemsAsked} />
-      ) : (
-        <KeptKits first={page.answer.data} input={asked} />
       )}
     </Page>
   );

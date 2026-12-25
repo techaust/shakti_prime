@@ -1,6 +1,6 @@
 'use client';
 
-import type { AttendanceDayDto, DaysOffDto, MyAttendanceMonthDto } from '@shakti/contracts';
+import type { AttendanceDayDto, MyAttendanceMonthDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { AttendanceIcon } from '@shakti/ui/icons';
@@ -14,6 +14,7 @@ import {
   DAY_STATUS_TONE,
   hoursAndMinutes,
   istTime,
+  standsAs,
 } from '../../screens/attendance';
 import { dayWithName, monthName } from '../../screens/calendar-days';
 import { dayToLookAt } from '../../screens/my-work';
@@ -23,23 +24,20 @@ import { CorrectDay } from './correct-day';
 /**
  * A person's month (docs/runs/phase7/vs-people.md point 13): the calendar with a word on the days
  * that have something to say, the times of the day chosen, and the days to look at. How a day
- * counts comes from the server; a day to come says only whether it is one off.
+ * counts comes from the server; a day to come says only whether it is one off, leave included.
  */
 export function AttendanceMonth({
   screen,
-  daysOff,
   months,
 }: {
   screen: MyAttendanceMonthDto & { employeeId: string };
-  /** The month's days that are no working day, for the days still to come. */
-  daysOff: DaysOffDto['days'];
   /** The address of each month there is a way to, by month. */
   months: Readonly<Record<string, Route>>;
 }) {
   const t = useTranslations('myWork.attendance');
-  const { month, days, totals, workingDays, today, employeeId } = screen;
+  const { month, days, totals, workingDays, leaveDays, today, employeeId } = screen;
   const [chosen, setChosen] = useState(days.some((d) => d.date === today) ? today : undefined);
-  const markOf = useDayMark(today, daysOff);
+  const markOf = useDayMark();
   const name = monthName(month);
   const offered = Object.keys(months).sort();
   const day = days.find((d) => d.date === chosen);
@@ -60,34 +58,37 @@ export function AttendanceMonth({
             href={months}
           />
           <p className="text-text-muted">
-            {totals === null || workingDays === null || workingDays === 0
+            {totals === null || leaveDays === null || workingDays === null || workingDays === 0
               ? t('summaryNone')
               : t('summary', {
                   days: totals.daysPresent,
                   count: workingDays,
-                  onLeave: totals.onLeave,
+                  onLeave: leaveDays,
                   absent: totals.absent,
                 })}
           </p>
         </div>
-        <div className="grid min-w-0 items-start gap-x-9 gap-y-5 lg:grid-cols-3">
-          <div className="min-w-0 lg:col-span-2">
-            <MonthCalendar
-              wide
-              month={month}
-              label={t('calendar', { month: name })}
-              marks={Object.fromEntries(days.map((d) => [d.date, markOf(d)]))}
-              today={today}
-              chosen={chosen === undefined ? undefined : { from: chosen, to: chosen }}
-              last={today < (lastDay ?? today) ? today : lastDay}
-              onChoose={setChosen}
-            />
+        {/* By the room against the size of the text: with twice the text the day goes under. */}
+        <div className="@container min-w-0">
+          <div className="grid min-w-0 items-start gap-x-9 gap-y-5 @2xl:grid-cols-3">
+            <div className="min-w-0 @2xl:col-span-2">
+              <MonthCalendar
+                wide
+                month={month}
+                label={t('calendar', { month: name })}
+                marks={Object.fromEntries(days.map((d) => [d.date, markOf(d)]))}
+                today={today}
+                chosen={chosen === undefined ? undefined : { from: chosen, to: chosen }}
+                last={today < (lastDay ?? today) ? today : lastDay}
+                onChoose={setChosen}
+              />
+            </div>
+            {day === undefined ? (
+              <p className="text-text-muted">{t('day.chooseDay')}</p>
+            ) : (
+              <DayTimes day={day} today={today} employeeId={employeeId} />
+            )}
           </div>
-          {day === undefined ? (
-            <p className="text-text-muted">{t('day.chooseDay')}</p>
-          ) : (
-            <DayTimes day={day} today={today} employeeId={employeeId} />
-          )}
         </div>
         <p className="text-text-muted text-body-dense">{t('photoNote')}</p>
       </div>
@@ -134,7 +135,10 @@ function DayTimes({
   const first = day.checkIns.find((c) => c.occurredAt === day.firstInAt);
   const inAt = istTime(day.firstInAt);
   // `late` and the rest of what the badge says already are left out of the notes.
-  const notes = day.marks.filter((mark) => mark !== 'late' || day.status !== 'late');
+  const notes = [
+    ...day.marks.filter((mark) => mark !== 'late' || day.status !== 'late'),
+    ...(waitsOnDayOff(day) ? (['waiting'] as const) : []),
+  ];
   return (
     <Section title={<time dateTime={day.date}>{dayWithName(day.date, 'long')}</time>} level={3}>
       <div aria-live="polite" className="border-border flex flex-col gap-3 rounded-xl border p-4">
@@ -144,8 +148,8 @@ function DayTimes({
               id: 'counts',
               label: t('day.counts'),
               value: (
-                <StatusBadge tone={DAY_STATUS_TONE[day.status]}>
-                  {t(`status.${day.status}`)}
+                <StatusBadge tone={day.elsewhere ? 'neutral' : DAY_STATUS_TONE[standsAs(day)]}>
+                  {t(`status.${day.elsewhere ? 'elsewhere' : standsAs(day)}`)}
                 </StatusBadge>
               ),
             },
@@ -198,13 +202,13 @@ function DayTimes({
   );
 }
 
+/** Whether a check-in waits on a day whose status tells only that it is one off. */
+const waitsOnDayOff = (day: AttendanceDayDto) =>
+  day.presence === 'waiting' && day.status !== 'waiting_review';
+
 /** What the calendar says of a day: its colour, its words and what a screen reader hears. */
-function useDayMark(
-  today: string,
-  daysOff: DaysOffDto['days'],
-): (day: AttendanceDayDto) => CalendarMark {
+function useDayMark(): (day: AttendanceDayDto) => CalendarMark {
   const t = useTranslations('myWork.attendance');
-  const off = new Map(daysOff.map((d) => [d.date, d.kind]));
   return (day) => {
     const came = istTime(day.firstInAt);
     const time = came === '' ? [] : [came];
@@ -213,10 +217,15 @@ function useDayMark(
         status,
         ...(came === '' ? [] : [t('spoken.in', { time: came })]),
         ...(day.lastOutAt === null ? [] : [t('spoken.out', { time: istTime(day.lastOutAt) })]),
+        ...(waitsOnDayOff(day) ? [t('marks.waiting')] : []),
         ...(day.waitingRegularisationId === null ? [] : [t('spoken.waits')]),
       ].join(', ');
-    const spoken = say(t(`status.${day.status}`));
-    switch (day.status) {
+    // A day off says beside itself when they came in, or that a check-in waits.
+    const off = waitsOnDayOff(day) ? [t('words.waiting')] : time;
+    if (day.elsewhere) return { tone: 'none', lines: [], spoken: say(t('status.elsewhere')) };
+    const stands = standsAs(day);
+    const spoken = say(t(`status.${stands}`));
+    switch (stands) {
       case 'late':
         return { tone: 'warning', lines: [t('words.late'), ...time], spoken };
       case 'half_day':
@@ -226,19 +235,15 @@ function useDayMark(
       case 'absent':
         return { tone: 'danger', lines: [t('words.absent')], spoken };
       case 'on_leave':
-        return { tone: 'info', lines: [t('words.leave'), ...time], spoken };
+        return { tone: 'info', lines: [t('words.leave'), ...off], spoken };
       case 'holiday':
-        return { tone: 'off', lines: [t('words.holiday'), ...time], spoken };
+        return { tone: 'off', lines: [t('words.holiday'), ...off], spoken };
       case 'weekly_off':
-        return { tone: 'off', lines: [t('words.dayOff'), ...time], spoken };
+        return { tone: 'off', lines: [t('words.dayOff'), ...off], spoken };
       case 'present':
         return { tone: 'plain', lines: time, spoken };
-      case 'not_due': {
-        const kind = day.date > today ? off.get(day.date) : undefined;
-        if (kind === undefined) return { tone: 'none', lines: time, spoken };
-        const words = t(kind === 'holiday' ? 'words.holiday' : 'words.dayOff');
-        return { tone: 'off', lines: [words], spoken: words };
-      }
+      case 'not_due':
+        return { tone: 'none', lines: time, spoken };
     }
   };
 }

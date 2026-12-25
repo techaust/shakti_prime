@@ -13,13 +13,13 @@ import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { attendancePresence } from '../../hr/attendance-day';
+import { attendancePresence, attendanceTotals, workingDaysIn } from '../../hr/attendance-day';
 import { attendancePerson, loadAttendanceDays } from '../../hr/attendance-load';
 import { peopleOf } from '../../hr/attendance-people';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
-import { attendanceMonthTotals } from './attendance';
+import { monthSpan } from './attendance';
 import { newestIncentives } from './incentives';
 
 /**
@@ -100,11 +100,12 @@ function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
   return sql`
     with found as (
       select e.id, e.entity_id, e.name, lower(e.name) as sort_name, e.office, e.manager_id,
-             e.user_id, e.shift_id, e.joined_on, e.left_on, e.active,
-             ${settles ? sql`case when e.active then ${lackingArray} end` : sql`null::text[]`}
+             e.user_id, e.shift_id, e.joined_on, e.left_on, app.on_staff(e.left_on) as active,
+             ${settles ? sql`case when app.on_staff(e.left_on) then ${lackingArray} end` : sql`null::text[]`}
                as missing
         from employees e
-       where ${search}),
+       where ${search}
+         and ${input.entityId === undefined ? sql`true` : sql`e.entity_id = ${input.entityId}`}),
     page as (
       select f.* from found f
        where ${inView[input.view]} ${after}
@@ -143,6 +144,11 @@ export async function listStaff(
   at: Date = new Date(),
 ): Promise<StaffPageDto> {
   const input = parseQueryInput(ListStaffInput, rawInput, 'hr.staff.list');
+  if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'company outside the request scope', {
+      reason: 'config_company_scope',
+    });
+  }
   if (input.view === 'missing') checkPermission(ctx.principal, 'hr.employee.write', 'all');
   const [found] = (await ctx.tx.execute(staffPageSql(ctx, input))) as unknown as {
     counts: StaffCounts;
@@ -198,14 +204,12 @@ async function presenceToday(
     ctx.tx,
     rows.map((r) => r.id),
   );
-  const onStaff = [...covered.values()].filter(
-    (p) => p.joinedOn <= date && (p.leftOn === null || p.leftOn >= date),
-  );
-  const { days } = await loadAttendanceDays(ctx.tx, onStaff, date, date, at);
+  const { days } = await loadAttendanceDays(ctx.tx, [...covered.values()], date, date, at);
   return new Map(
-    [...days].flatMap(([id, [day]]) =>
-      day === undefined ? [] : [[id, attendancePresence(day)] as const],
-    ),
+    [...days].flatMap(([id, [day]]) => {
+      const presence = day === undefined ? null : attendancePresence(day);
+      return presence === null ? [] : [[id, presence] as const];
+    }),
   );
 }
 
@@ -223,7 +227,7 @@ export async function readPersonFigures(
   const grants = ctx.principal.permissions;
   const [person] = (await ctx.tx.execute(sql`
     select e.entity_id as "entityId", e.user_id as "userId",
-           case when e.active then to_jsonb(${lackingArray}) end as missing
+           case when app.on_staff(e.left_on) then to_jsonb(${lackingArray}) end as missing
       from employees e
      where e.id = ${input.employeeId}::uuid`)) as unknown as {
     entityId: number;
@@ -239,17 +243,20 @@ export async function readPersonFigures(
   const month = input.month ?? istCalendarDate(at).slice(0, 7);
   // Answers only a person the caller's attendance grant covers, or the caller themselves.
   const atWork = await attendancePerson(ctx.tx, input.employeeId);
-  const totals =
+  const { from, to } = monthSpan(month);
+  const days =
     atWork === undefined
       ? undefined
-      : (await attendanceMonthTotals(ctx.tx, [atWork], month, at)).get(atWork.id);
+      : (await loadAttendanceDays(ctx.tx, [atWork], from, to, at)).days.get(atWork.id);
   const readsStatement =
     hasGrant(grants, 'hr.incentive.manage', 'all') ||
     hasGrant(grants, 'hr.incentive.read', 'all') ||
     (own && hasGrant(grants, 'hr.incentive.read', 'own'));
   return PersonFiguresDto.parse({
     ...(settlesStaff(ctx) && person.missing !== null ? { missing: person.missing } : {}),
-    ...(totals === undefined ? {} : { attendance: { month, totals } }),
+    ...(days === undefined
+      ? {}
+      : { attendance: { month, totals: attendanceTotals(days), ...workingDaysIn(days) } }),
     ...(readsStatement
       ? {
           incentives:

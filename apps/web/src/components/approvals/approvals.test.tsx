@@ -126,6 +126,12 @@ describe('a row of the queue', () => {
       `/projects/approvals/1/${INTAKE}?q=kamla`,
     ],
     [
+      'a paper of a customer who is not theirs',
+      { ...base, ...paper, action: null },
+      'Electricity bill Paper Someone who looks after this customer checks it',
+      undefined,
+    ],
+    [
       'an identity paper the reader may not open',
       { ...base, ...paper, action: null, suggestedKind: 'identity_proof', sensitive: true },
       'Identity proof Paper Someone who may see identity and bank papers checks it',
@@ -274,6 +280,14 @@ describe('a paper beside its form', () => {
   it('shows no picture and no button to who may not see an identity paper', () => {
     const html = form({ sensitive: true, mayFile: false, mayFileSensitive: false });
     expect(read(html)).toContain('You cannot open this paper');
+    expect(read(html)).toContain('Someone who may see such papers checks it.');
+    expect(html).not.toMatch(/File this paper|Reject|type="radio"/);
+  });
+
+  it('says that the customer is another’s, and offers nothing, for a paper that is no secret', () => {
+    const html = form({ mayFile: false, mayFileSensitive: false });
+    expect(read(html)).toContain('The customer is not one of yours.');
+    expect(read(html)).not.toContain('identity or bank');
     expect(html).not.toMatch(/File this paper|Reject|type="radio"/);
   });
 });

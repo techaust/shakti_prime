@@ -70,6 +70,7 @@ export function DealerList({
     {
       id: 'stands',
       header: t('columns.stands'),
+      phoneLabel: null,
       cell: (d) => (
         <>
           <StandingBadge dealer={d} />
@@ -122,21 +123,6 @@ export function DealerList({
           <span className="font-semibold">{formatRupees(d.left)}</span>
         ),
     },
-    {
-      id: 'actions',
-      header: <span className="sr-only">{t('columns.actions')}</span>,
-      align: 'end',
-      cell: (d) =>
-        d.fromTally ? null : (
-          <CreditButton
-            kind="dues"
-            look="row"
-            dealer={d}
-            company={companies[d.entityId] ?? ''}
-            onSaved={() => void reread(d)}
-          />
-        ),
-    },
   ];
   return (
     <PagedRows<DealerStandingRowDto>
@@ -154,6 +140,19 @@ export function DealerList({
             columns={columns}
             rows={rows.map((row) => saved[keyOf(row)] ?? row)}
             rowKey={keyOf}
+            actions={{
+              label: t('columns.actions'),
+              cell: (d) =>
+                d.fromTally ? null : (
+                  <CreditButton
+                    kind="dues"
+                    look="row"
+                    dealer={d}
+                    company={companies[d.entityId] ?? ''}
+                    onSaved={() => void reread(d)}
+                  />
+                ),
+            }}
           />
         )
       }

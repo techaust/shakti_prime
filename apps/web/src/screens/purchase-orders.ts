@@ -11,6 +11,8 @@ import type {
 } from '@shakti/contracts';
 import { PURCHASE_ORDER_PRINTED_STATES } from './contract-values';
 
+export { compareQty, outstanding, plainQty, unitsToScan, type QtyGap } from './order-quantities';
+
 /** Whether the order arrived with its rates (a holder of `procurement.rate.read`). */
 export function hasRates(
   order: PurchaseOrderDto | PurchaseOrderWithRatesDto,
@@ -33,11 +35,6 @@ export const ORDER_STATE_TONE: Record<PurchaseOrderState, StatusTone> = {
   closed: 'neutral',
   cancelled: 'neutral',
 };
-
-/** A stored quantity as people read it: `5.000` is `5`, `2.500` is `2.5`. */
-export function plainQty(qty: string): string {
-  return qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty;
-}
 
 const PRINTED: ReadonlySet<PurchaseOrderState> = new Set(PURCHASE_ORDER_PRINTED_STATES);
 
@@ -71,7 +68,8 @@ export interface OrderActions {
 }
 
 /**
- * The actions the order sheet offers: each also checked again by its command. Approve is offered
+ * The actions the order sheet offers: each also checked again by its command. A draft to an archived
+ * vendor can only be cancelled. Approve is offered
  * only when `holds` (the approval's own refusals) was answered and names nothing; it is undefined
  * for a reader of the order without its rates, who could be told no total.
  */
@@ -80,11 +78,12 @@ export function orderActions(
   powers: OrderPowers,
   approvedAt: string | null = null,
   holds?: readonly PurchaseOrderApprovalHold[],
+  vendorArchived = false,
 ): OrderActions {
   return {
     pdf: purchaseOrderPrints(state, approvedAt) && powers.readsRates,
-    edit: state === 'draft' && powers.canWrite,
-    approve: state === 'draft' && powers.canApprove && holds?.length === 0,
+    edit: state === 'draft' && powers.canWrite && !vendorArchived,
+    approve: state === 'draft' && !vendorArchived && powers.canApprove && holds?.length === 0,
     send: state === 'approved' && powers.canWrite,
     receive: (state === 'sent' || state === 'partially_received') && powers.canReceive,
     cancel: (state === 'draft' || state === 'approved' || state === 'sent') && powers.canWrite,
@@ -113,49 +112,4 @@ export function approvalNotes(
   if (holds.includes('po_approval_limit')) notes.push('needsExecutive');
   else if (holds.includes('po_self_approval')) notes.push('needsOther');
   return notes;
-}
-
-const THOUSANDTHS = /^(\d{1,9})(?:\.(\d{1,3}))?$/;
-
-function milli(value: string): bigint | undefined {
-  const match = THOUSANDTHS.exec(value.trim());
-  if (match === null) return undefined;
-  const [, whole = '0', part = ''] = match;
-  return BigInt(whole) * 1000n + BigInt(part.padEnd(3, '0'));
-}
-
-/**
- * The stock units a typed quantity of purchase units comes to, for the count of serials to scan:
- * a whole number, or undefined when the quantity is not one or does not make whole units.
- */
-export function unitsToScan(typedQty: string, unitFactor: string): number | undefined {
-  const qty = milli(typedQty);
-  const factor = milli(unitFactor);
-  if (qty === undefined || factor === undefined || qty <= 0n) return undefined;
-  const product = qty * factor; // in millionths
-  return product % 1_000_000n === 0n ? Number(product / 1_000_000n) : undefined;
-}
-
-function qtyText(value: bigint): string {
-  return plainQty(`${(value / 1000n).toString()}.${(value % 1000n).toString().padStart(3, '0')}`);
-}
-
-/** What is still to come on a line, in purchase units, as a quantity string. */
-export function outstanding(qty: string, received: string): string {
-  const left = (milli(qty) ?? 0n) - (milli(received) ?? 0n);
-  return qtyText(left > 0n ? left : 0n);
-}
-
-/** A typed count against what was expected: the same, or short or over by how much. */
-export type QtyGap = { kind: 'same' } | { kind: 'short' | 'over'; by: string };
-
-/** Compares a typed quantity with the one expected; undefined when it is not a quantity. */
-export function compareQty(typed: string, expected: string): QtyGap | undefined {
-  const came = milli(typed);
-  const due = milli(expected);
-  if (came === undefined || due === undefined) return undefined;
-  if (came === due) return { kind: 'same' };
-  return came < due
-    ? { kind: 'short', by: qtyText(due - came) }
-    : { kind: 'over', by: qtyText(came - due) };
 }

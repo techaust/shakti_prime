@@ -47,6 +47,18 @@ export const LeavePreviewDto = z
     leftAfter: z.number(),
     /** Days of this type already asked for and still waiting, which `leftAfter` leaves out. */
     waitingDays: z.number().min(0),
+    /**
+     * The first leave, approved or waiting, that has one of the days already: the command refuses
+     * the request for it (`leave_overlaps`). Null when there is none.
+     */
+    overlaps: z
+      .object({
+        fromDate: CalendarDateSchema,
+        toDate: CalendarDateSchema,
+        state: z.enum(['requested', 'approved']),
+      })
+      .strict()
+      .nullable(),
   })
   .strict();
 export type LeavePreviewDto = z.infer<typeof LeavePreviewDto>;
@@ -114,15 +126,19 @@ export const AttendanceDecisionKindSchema = z.enum(ATTENDANCE_DECISION_KINDS);
 export type AttendanceDecisionKind = z.infer<typeof AttendanceDecisionKindSchema>;
 
 /**
- * Why a check-in waits: the phone sent no place; there was no place to measure from; it was
- * farther than allowed; the phone was not sure enough of where it was; its clock ran ahead.
+ * Why a check-in waits: the phone sent no place; the job has no site entered; there was no place to
+ * measure from; it was farther than allowed; the phone was not sure enough of where it was; its
+ * clock ran ahead; or, of a visit, its time does not fit the visit or the phone did not know the
+ * job's site.
  */
 export const CHECK_IN_REVIEW_CAUSES = [
   'no_place',
+  'no_job_site',
   'nothing_to_measure',
   'outside',
   'imprecise',
   'clock_ahead',
+  'time_or_site',
 ] as const;
 export const CheckInReviewCauseSchema = z.enum(CHECK_IN_REVIEW_CAUSES);
 export type CheckInReviewCause = z.infer<typeof CheckInReviewCauseSchema>;
@@ -154,6 +170,14 @@ const CorrectionDecisionShape = {
   checkOutAt: z.iso.datetime().nullable(),
   reason: z.string(),
   requestedAt: z.iso.datetime(),
+  /**
+   * The times accepted for the day before, which stand until this one is; null when none was. A
+   * time asked for now takes the place of its own; one left out stays.
+   */
+  accepted: z
+    .object({ checkInAt: z.iso.datetime().nullable(), checkOutAt: z.iso.datetime().nullable() })
+    .strict()
+    .nullable(),
 };
 
 export const AttendanceToDecideDto = z.discriminatedUnion('kind', [
@@ -258,6 +282,8 @@ export const ListStaffInput = z
     view: StaffViewSchema,
     /** In the missing view, only those who lack this. */
     lacks: StaffMissingSchema.optional(),
+    /** One company of the request; the counts are then of its staff alone. */
+    entityId: EntityIdSchema.optional(),
     /** Part of the name; the counts are of what it finds. */
     q: z.string().trim().min(1).max(80).optional(),
     cursor: z.string().min(1).max(1024).optional(),
@@ -323,9 +349,17 @@ export const PersonFiguresDto = z
   .object({
     /** What the record lacks, for HR and the Executive, of someone still on the staff. */
     missing: z.array(StaffMissingSchema).optional(),
-    /** The month at work, for a reader of the person's attendance and for the person. */
+    /**
+     * The month at work, for a reader of the person's attendance and for the person: its totals,
+     * and the working days so far with those of them on leave, as My attendance says them.
+     */
     attendance: z
-      .object({ month: AttendanceMonthSchema, totals: AttendanceTotalsDto })
+      .object({
+        month: AttendanceMonthSchema,
+        totals: AttendanceTotalsDto,
+        workingDays: z.number().int().min(0),
+        leaveDays: z.number().int().min(0),
+      })
       .strict()
       .optional(),
     /**

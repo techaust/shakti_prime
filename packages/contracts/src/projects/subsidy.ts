@@ -111,8 +111,8 @@ export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
  */
 export const SubsidyDetailsShown = z
   .object({
-    portalApplicationNo: z.string().nullable(),
-    consumerNo: z.string().nullable(),
+    portalApplicationNo: ReferenceSchema(40).nullable(),
+    consumerNo: ReferenceSchema(30).nullable(),
     discom: z.string().nullable(),
     sanctionedLoadKw: z.string().nullable(),
     loadEnhancementRequired: z.boolean(),
@@ -127,7 +127,8 @@ export type SubsidyDetailsShown = z.infer<typeof SubsidyDetailsShown>;
 /**
  * `projects.subsidy.application.update`: what the portal, the bill and the DISCOM say, as typed
  * by hand; every field is written as given (null clears it). The load increase is decided at the
- * survey; the sanctioned load cannot change once feasibility is approved.
+ * survey; the sanctioned load cannot change once feasibility is approved. `shown` is what the form
+ * was opened on, so what another person saved meanwhile is never put back.
  */
 export const UpdateSubsidyApplicationInput = z
   .object({
@@ -142,7 +143,7 @@ export const UpdateSubsidyApplicationInput = z
     feasibilityApprovedOn: z.iso.date().nullable(),
     netMeterInstalledOn: z.iso.date().nullable(),
     inspectedOn: z.iso.date().nullable(),
-    shown: SubsidyDetailsShown.optional(),
+    shown: SubsidyDetailsShown,
   })
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
@@ -156,10 +157,15 @@ export const SubsidyGateInput = z
   .strict();
 export type SubsidyGateInput = z.input<typeof SubsidyGateInput>;
 
+/** Which sending of a gate's papers the page showed: they can be returned, changed and sent again. */
+export const SubsidyGateAsRead = z.object({ submittedAt: z.iso.datetime().nullable() });
+export type SubsidyGateAsRead = z.infer<typeof SubsidyGateAsRead>;
+
 /**
  * `projects.subsidy.gate.approve`: the portal's or the DISCOM's approval, with the day it was given
  * and, for feasibility, the load it allows, both kept on the application in the same change. The
- * load must be the one the gate was sent with: it is frozen while the answer is awaited.
+ * load must be the one the gate was sent with: it is frozen while the answer is awaited. `seen` is
+ * the sending whose papers were read.
  */
 export const ApproveSubsidyGateInput = z
   .object({
@@ -167,6 +173,7 @@ export const ApproveSubsidyGateInput = z
     gateId: IdSchema,
     answeredOn: z.iso.date().optional(),
     sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
+    seen: SubsidyGateAsRead.strict().optional(),
   })
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;

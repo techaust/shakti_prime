@@ -40,6 +40,7 @@ export async function PriceOnLists({
         {
           id: 'whose',
           header: t('onLists.columns.whose'),
+          phoneLabel: null,
           cell: (tier) =>
             tier.priceListId === null ? (
               <span className="text-text-muted">{t('onLists.noList')}</span>
@@ -50,6 +51,7 @@ export async function PriceOnLists({
         {
           id: 'today',
           header: t('onLists.columns.today'),
+          phonePlace: 'end',
           align: 'end',
           numeric: true,
           cell: (tier) => <PriceCell price={tier.price} />,
@@ -57,6 +59,7 @@ export async function PriceOnLists({
         {
           id: 'next',
           header: t('onLists.columns.next'),
+          phonePlace: 'own',
           align: 'end',
           numeric: true,
           cell: (tier) => {
@@ -67,10 +70,12 @@ export async function PriceOnLists({
               <ul className="flex flex-col gap-1.5">
                 {next.map((l) => (
                   <li key={l.id}>
-                    <PriceCell price={l.price} />
+                    <span className="block">
+                      <PriceCell price={l.price} />
+                    </span>
                     <Link
                       href={priceListHref(l.id)}
-                      className="text-text-muted hover:text-text text-body-dense block font-normal underline-offset-4 hover:underline"
+                      className="text-text-muted hover:text-text text-body-dense max-md:min-h-control-phone block content-center font-normal underline-offset-4 hover:underline"
                     >
                       {t(l.state === 'draft' ? 'onLists.draftFrom' : 'onLists.from', {
                         from: formatDate(l.effectiveFrom),

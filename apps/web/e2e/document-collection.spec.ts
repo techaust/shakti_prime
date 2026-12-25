@@ -22,8 +22,9 @@ import {
 // J7 document collection on WhatsApp (docs/03-roadmap-appendix/phase4.md §7.5): the Project
 // Manager checks the papers customers sent back on WhatsApp one after another under Papers and
 // approvals, files two and rejects one, and asks a project's customer on WhatsApp for a step's
-// papers; a Field Engineer finds there the papers of their own projects and no others; the
-// Executive switches the company's trial off and on again.
+// papers; a Field Engineer finds there the papers of their own projects and no others, and no way
+// to check those of a customer who is not theirs; the Executive switches the company's trial off
+// and on again.
 
 // One after the other: the papers are looked for by the Executive and by the engineer before any is
 // filed or rejected, and the ask comes before the filing and the rejection, which change the
@@ -60,7 +61,7 @@ test.describe('Papers and approvals over the companies, for the Executive', () =
     await (await hydrated(page.getByLabel('Company', { exact: true }))).selectOption('1');
     await expect(page).toHaveURL(/[?&]company=1(&|$)/);
     await expect(page.getByLabel('Company', { exact: true })).toHaveValue('1');
-    const search = page.getByRole('searchbox', { name: 'Customer, village or project number' });
+    const search = page.getByRole('searchbox', { name: 'Customer, village or number' });
     await (await hydrated(search)).fill(projectNo);
     await expect(page).toHaveURL(/[?&]q=/);
     const rows = linesOf(page, TO_DO).filter({ hasText: customer });
@@ -83,7 +84,13 @@ test.describe('Papers and approvals for a Field Engineer', () => {
     await signInThroughScreens(page, emailFor(DOCUMENT_COLLECTION_JOURNEY.engineer.key));
     const { projectNo, customer } = journey();
     await page.goto(queueOf(projectNo));
-    await expect(linesOf(page, TO_DO).filter({ hasText: customer })).toHaveCount(3);
+    // The project is theirs and its customer is not, so someone else checks the papers.
+    await expect(page.getByRole('link', { name: /^For you to do/ })).toHaveText(/0$/);
+    await page.goto(`${queueOf(projectNo)}&side=waiting`);
+    const papers = linesOf(page, WAITING).filter({ hasText: customer });
+    await expect(papers).toHaveCount(3);
+    await expect(papers.first()).toContainText('checks it');
+    await expect(papers.getByRole('link', { name: /^Check/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
     // Projects of the same company that they are not on.
     for (const other of [
@@ -225,6 +232,14 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
       expect(over, `${path} is wider than the screen`).toBeLessThanOrEqual(0);
+      // The search and its filters too, which on other lists slide inside themselves.
+      for (const box of await page
+        .getByRole('search', { name: 'Narrow the list' })
+        .locator('input, select')
+        .all()) {
+        const at = await box.boundingBox();
+        expect((at?.x ?? 0) + (at?.width ?? 999)).toBeLessThanOrEqual(320);
+      }
     }
   });
 });
@@ -234,16 +249,29 @@ test.describe('the trial, for the Executive', () => {
 
   test('switches every document waiting for a person off and on again', async ({ page }) => {
     await page.goto('/settings/document-requirements');
-    await expect(page).toHaveTitle(/^Document requirements · /);
-    const trial = page.getByRole('region', { name: 'Documents sent on WhatsApp' });
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await expect(page).toHaveTitle(/^Papers to collect · /);
+    const trial = page.getByRole('region', { name: 'Papers sent on WhatsApp' });
+    const look = trial.getByRole('switch', {
+      name: 'A person looks at every paper before it is filed',
+    });
+    await expect(await hydrated(look)).toBeChecked();
     await expectNoAxeViolations(page);
-    await (await hydrated(trial.getByRole('button', { name: 'Switch off' }))).click();
+    // Off asks first, since papers are then filed by themselves; saying no changes nothing.
+    const question = page.getByRole('alertdialog', { name: 'File clear papers without a person?' });
+    await trial.getByText('A person looks at every paper').click();
+    await expect(question).toContainText('Identity papers');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep it on' }).click();
+    await expect(look).toBeChecked();
+    await trial.getByText('A person looks at every paper').click();
+    await question.getByRole('button', { name: 'Switch it off' }).click();
+    await expect(look).not.toBeChecked();
     await expect(
-      trial.getByText("Off: clear papers from the customer's own number are filed on their own."),
+      trial.getByText("Off: clear papers from the customer's own number are filed by themselves."),
     ).toBeVisible();
     // Back on, as the seed leaves it, so every run starts in the trial.
-    await trial.getByRole('button', { name: 'Switch on' }).click();
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await trial.getByText('A person looks at every paper').click();
+    await expect(look).toBeChecked();
+    await expect(page.getByText('A person now looks at every paper.')).toBeVisible();
   });
 });

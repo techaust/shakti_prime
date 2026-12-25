@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   istMonth,
+  lastDayOf,
   monthIsOver,
   monthKey,
   monthOf,
@@ -21,6 +22,12 @@ describe('the month-end stock check’s months', () => {
     expect(previousMonth('2026-11')).toBe('2026-10');
     expect(previousMonth('2026-01')).toBe('2025-12');
     expect(monthOf(2026, 3)).toBe('2026-03');
+  });
+
+  it('knows the last day of a month', () => {
+    expect(lastDayOf('2026-02')).toBe('2026-02-28');
+    expect(lastDayOf('2028-02')).toBe('2028-02-29');
+    expect(lastDayOf('2026-12')).toBe('2026-12-31');
   });
 
   it('offers only a month that has ended', () => {

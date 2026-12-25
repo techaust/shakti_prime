@@ -156,6 +156,7 @@ export {
   updatePipeline,
   updateStage,
 } from './commands/crm/pipeline-settings';
+export { savePipeline } from './commands/crm/save-pipeline';
 export { setDispositions } from './commands/crm/set-dispositions';
 export { setAccountTier } from './commands/crm/set-account-tier';
 export { createQuote } from './commands/sales/create-quote';
@@ -495,12 +496,8 @@ export { readPurchaseOrderWorth } from './queries/procurement/purchase-worth';
 export { readPurchaseArrivals } from './queries/procurement/purchase-arrivals';
 export { listVendorWork, readVendorTabs } from './queries/procurement/vendor-work';
 // J3 customer documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
-export {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from './commands/documents/documents';
+export { fileDocument, unfileDocument, viewDocument } from './commands/documents/documents';
+export { setDocumentRequirement } from './commands/documents/requirements';
 export {
   CUSTOMER_DOCUMENTS_LIMIT,
   listCustomerDocuments,
@@ -543,6 +540,8 @@ export { serialMatchesPattern, serialsOutsidePattern } from './catalogue/serial-
 export type { ItemSerialPattern } from './catalogue/serial-pattern';
 export { setTaxRate } from './commands/tax/set-tax-rate';
 export { setCompositeRule } from './commands/tax/set-composite-rule';
+export { takeBackTaxRate } from './commands/tax/take-back-tax-rate';
+export { takeBackCompositeRule } from './commands/tax/take-back-composite-rule';
 export { inviteUser } from './commands/admin/invite-user';
 export { setUserRoles } from './commands/admin/set-user-roles';
 export { setRolePermissions } from './commands/admin/set-role-permissions';
@@ -607,6 +606,7 @@ export {
 } from './commands/voice/commands';
 export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
 export { listVoiceCommands } from './queries/voice/commands';
+export { listVoiceCommandLinks } from './queries/voice/command-links';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -735,8 +735,8 @@ export type { OutboxHealth } from './queries/platform/outbox-health';
 export { ENTITY_COLUMNS, toEntityDto } from './queries/org/entity-dto';
 export type { EntityRow } from './queries/org/entity-dto';
 export {
-  accountEnding,
   bankCipherContext,
+  bankFacts,
   mayReadBankDetails,
   openBankDetails,
   readEntityBankDetails,
@@ -839,7 +839,7 @@ export type { ListItemsOptions } from './queries/catalogue/list-items';
 export { getItem, getKit, listKits } from './queries/catalogue/catalogue-queries';
 export { listKitPrices, listPriceChanges } from './queries/pricing/price-history';
 export { readTaxSettings, requestCoversAllCompanies } from './queries/tax/tax-settings';
-export { listUsers, listUserSessions } from './queries/admin/list-users';
+export { countUsers, listUsers, listUserSessions, readUser } from './queries/admin/list-users';
 export {
   countOpenLeads,
   listTeamOptions,
@@ -857,7 +857,7 @@ export {
   listReferralPartners,
   listScoreRules,
 } from './queries/crm/pipeline-settings';
-export { countUnpriced, listPriceLists, listPrices } from './queries/pricing/list-prices';
+export { listPriceLists, listPrices } from './queries/pricing/list-prices';
 export { readPriceLists, readPricesOnLists } from './queries/pricing/price-overview';
 export { readPriceSheet } from './queries/pricing/price-sheet';
 export { listPricedItems, listPricedKits } from './queries/pricing/priced-items';
@@ -898,6 +898,7 @@ export {
   computeLine,
   compositeSplit,
   effectiveOn,
+  endAfterLastDay,
   placeOfSupply,
   resolveCompositeRule,
   resolveRate,
@@ -1268,6 +1269,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
+export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
+export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1315,6 +1318,7 @@ export {
   listKnowledgeFiles,
   searchKnowledge,
 } from './queries/knowledge/vault';
+export { readKnowledgeFileText } from './queries/knowledge/file-text';
 export { chunkText, KNOWLEDGE_CHUNKING } from './knowledge/chunk';
 export {
   extractWorkbook,
@@ -1351,6 +1355,11 @@ export {
   playbookSourcePassages,
 } from './queries/knowledge/playbook';
 export type { PlaybookSource } from './queries/knowledge/playbook';
+export {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from './queries/knowledge/playbook-rules';
 export { askCapReached, askTheBusiness, personSpendKey } from './ai/ask/ask';
 export { firstRecord, recordedAskTransport, STAND_IN_ASK } from './ai/ask/recorded';
 export type { AskRecording, LookupResults } from './ai/ask/recorded';
@@ -1386,6 +1395,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,
@@ -1486,7 +1496,13 @@ export {
   sealConnectorKey,
 } from './tally/connector-key';
 // HR1 people and leave
-export { createEmployee, deactivateEmployee, updateEmployee } from './commands/hr/employees';
+export {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from './commands/hr/employees';
 export {
   adjustLeave,
   approveLeave,
@@ -1501,6 +1517,7 @@ export { checkIn, expireAttendanceSelfie, setAttendanceSite } from './commands/h
 export { dueAttendanceSelfies } from './queries/hr/attendance-selfies';
 // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
 export { cancelIncentive, confirmIncentiveMonth } from './commands/hr/incentives';
+export { closeLeftSignIns } from './commands/hr/close-left-sign-ins';
 export { closeIncentiveMonth } from './commands/hr/incentives-close';
 export {
   cancelOrderIncentives,
@@ -1508,7 +1525,11 @@ export {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from './commands/hr/incentives-moves';
-export { archiveIncentiveRule, publishIncentiveRule } from './commands/hr/incentives-rules';
+export {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from './commands/hr/incentives-rules';
 export { planClose, slabAmount, splitByOrder } from './hr/incentives';
 export {
   incentiveMonthsDue,
@@ -1542,6 +1563,7 @@ export {
   listSalarySheetVersions,
   readSalarySheet,
   readSalarySheetContent,
+  readSalarySheetStaff,
 } from './queries/hr/salary-sheets';
 // HR2 attendance review and regularisation (docs/03-roadmap-appendix/phase5.md §7.4).
 export {
@@ -1590,6 +1612,7 @@ export {
 } from './commands/finance/expense-approval';
 export {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from './commands/finance/expense-reimburse';
 export { linePolicyLimit } from './commands/finance/expense-limits';
@@ -1612,6 +1635,24 @@ export {
   listLeaveTypes,
   listShifts,
 } from './queries/hr/hr';
+export {
+  listLeftSignIns,
+  listNightClosed,
+  readEmployeeLeaving,
+  readPersonStanding,
+} from './queries/hr/leaving';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5 and §8.3).
+export { countShiftPeople } from './queries/hr/settings';
+export {
+  incentiveMonthAt,
+  incentiveRulesToRead,
+  incentiveRuleStandings,
+  newVersionEffect,
+  type NewVersionEffect,
+  type RuleStanding,
+  type RuleToRead,
+  type RuleVersion,
+} from './hr/incentive-rule-standing';
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1).
 export {
   attachProformaPdf,
@@ -1794,8 +1835,10 @@ export {
 export {
   projectVisits,
   projectVisitsQuery,
+  visitBookedCheck,
   visitCancelCheck,
   visitContact,
+  visitsOfStep,
   visitsToCome,
 } from './queries/projects/project-visits';
 // HP1 in-app help and feedback (docs/03-roadmap-appendix/phase7.md §4).
@@ -1806,6 +1849,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -1852,6 +1896,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
+export { listPrivacyItems } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,
@@ -1935,5 +1980,6 @@ export { attachDiscomPack, prepareDiscomPack } from './commands/projects/discom-
 export { requestDiscomPack } from './projects/discom-packs';
 export { listDiscomPacks } from './queries/projects/discom-packs';
 export { handoverKitGaps, loadDiscomPackPreview } from './queries/projects/paper-gaps';
+export { missingPaperDetails } from './queries/org/missing-paper-details';
 export { companyPaperGaps } from './queries/org/paper-gaps';
 export { loadDiscomPackForPrint } from './queries/projects/discom-pack-print';

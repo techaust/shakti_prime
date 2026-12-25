@@ -1,4 +1,4 @@
-import type { CustomerDuesDto } from '@shakti/contracts';
+import type { CustomerDuesDto, CustomerReachDto } from '@shakti/contracts';
 import { Button, EmptyState, StatusBadge } from '@shakti/ui';
 import { Facts } from '@shakti/ui/facts';
 import { CustomersIcon, MessagesIcon, OrdersIcon } from '@shakti/ui/icons';
@@ -80,6 +80,8 @@ export default async function CustomerDuesPage({
     );
   }
   const { data } = dues;
+  // A reader of their own or their team's orders reads a part of what the customer owes.
+  const whole = screen.can('finance.read', 'entity');
   const name = data.name ?? list('hidden');
   const reached = reach.ok ? reach.data[0] : undefined;
   const open = new Set(visibleNav(screen.principal.permissions).map((item) => item.id));
@@ -132,8 +134,11 @@ export default async function CustomerDuesPage({
       }
       description={[
         payments.length === 0
-          ? t('owesNothing', { company: company.name })
-          : t('owes', { owed: formatRupees(data.owed), company: company.name }),
+          ? t(whole ? 'owesNothing' : 'owesNothingSeen', { company: company.name })
+          : t(whole ? 'owes' : 'owesSeen', {
+              owed: formatRupees(data.owed),
+              company: company.name,
+            }),
         about,
       ]
         .filter((part) => part !== null)
@@ -153,7 +158,9 @@ export default async function CustomerDuesPage({
       }
       more={more.length === 0 ? null : <PageMore label={t('more', { name })} items={more} />}
     >
-      {payments.length === 0 ? null : <RemindersBand data={data} />}
+      {payments.length === 0 ? null : (
+        <RemindersBand data={data} noCall={reached?.noCall ?? null} />
+      )}
       <BesideFacts
         label={t('facts.label')}
         facts={
@@ -161,7 +168,7 @@ export default async function CustomerDuesPage({
             items={[
               {
                 id: 'owes',
-                label: t('facts.owes'),
+                label: t(whole ? 'facts.owes' : 'facts.owesSeen'),
                 value: formatRupees(data.owed),
                 numeric: true,
               },
@@ -255,7 +262,13 @@ export default async function CustomerDuesPage({
 }
 
 /** Whether another reminder may go on WhatsApp, or only a person can ask now. */
-async function RemindersBand({ data }: { data: CustomerDuesDto }) {
+async function RemindersBand({
+  data,
+  noCall,
+}: {
+  data: CustomerDuesDto;
+  noCall: CustomerReachDto['noCall'];
+}) {
   const t = await getTranslations('paymentsDue.customer.band');
   const [last] = data.reminders;
   const lastDay = Math.max(...data.reminderDays);
@@ -266,10 +279,11 @@ async function RemindersBand({ data }: { data: CustomerDuesDto }) {
   return data.remindersOver ? (
     <WaitBand
       tone="others"
-      title={t('stopped')}
+      title={t(last === undefined ? 'noneSent' : 'stopped')}
       detail={
         <>
-          {went} {t('callNext')}
+          {last === undefined ? t('rule', { count: lastDay }) : went}{' '}
+          {t(noCall === null ? 'callNext' : `noCall.${noCall}`)}
         </>
       }
     />

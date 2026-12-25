@@ -62,6 +62,7 @@ import * as hrQ from '../../src/queries/hr/hr';
 import * as incentivesQ from '../../src/queries/hr/incentives';
 import * as leaveReadsQ from '../../src/queries/hr/leave-reads';
 import * as salarySheetsQ from '../../src/queries/hr/salary-sheets';
+import * as hrSettingsQ from '../../src/queries/hr/settings';
 import * as staffQ from '../../src/queries/hr/staff';
 import * as tallyQ from '../../src/queries/tally/connector';
 import * as tallyReleasesQ from '../../src/queries/tally/releases';
@@ -279,6 +280,22 @@ const QUERIES: Readonly<Record<string, Query>> = {
     run: (ctx) =>
       expenseApprovalQ.readReimbursementExport(ctx, { id: R.reimbursement, entityId: 1 }),
   },
+  readExpensesToPayExport: {
+    dto: 'ExpensesToPayExportDto',
+    run: async (ctx) => {
+      const month = { entityId: 1, month: '2098-02' };
+      const { fingerprint, claimCount, total } = await expenseApprovalQ.previewExpenseReimbursement(
+        ctx,
+        month,
+        NOW,
+      );
+      return expenseApprovalQ.readExpensesToPayExport(
+        ctx,
+        { ...month, shown: { fingerprint, claimCount, total } },
+        NOW,
+      );
+    },
+  },
   // FN6
   listJobCosts: {
     dto: 'JobCostPageDto',
@@ -311,6 +328,7 @@ const QUERIES: Readonly<Record<string, Query>> = {
   listShifts: { dto: 'ShiftListDto', run: (ctx) => hrQ.listShifts(ctx, {}) },
   listLeaveTypes: { dto: 'LeaveTypeListDto', run: (ctx) => hrQ.listLeaveTypes(ctx, {}) },
   listHolidays: { dto: 'HolidayListDto', run: (ctx) => hrQ.listHolidays(ctx, { year: 2098 }) },
+  countShiftPeople: { dto: 'ShiftPeopleDto', run: (ctx) => hrSettingsQ.countShiftPeople(ctx) },
   readLeavePreview: {
     dto: 'LeavePreviewDto',
     run: (ctx) =>
@@ -446,6 +464,10 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'SalarySheetPageDto',
     run: (ctx) => salarySheetsQ.readSalarySheet(ctx, { entityId: 1, sheetId: R.sheet }),
   },
+  readSalarySheetStaff: {
+    dto: 'SalarySheetStaffDto',
+    run: (ctx) => salarySheetsQ.readSalarySheetStaff(ctx, { entityId: 1, month: '2098-01' }),
+  },
   readSalarySheetContent: {
     dto: 'SalarySheetContentDto',
     run: (ctx) => salarySheetsQ.readSalarySheetContent(ctx, { entityId: 1, sheetId: R.sheet }),
@@ -469,8 +491,9 @@ const NOT_QUERIES = [
   'monthAccrualsSql',
   'milestoneDto',
   'toReimbursementDto',
-  // The review queue's guard, which Tally work's counts ask too.
+  // The review queue's guard and its search, which Tally work's counts ask too.
   'requireQueue',
+  'namesRecord',
   'salarySheetGuard',
   // Parts of the reads above, given a transaction the read has opened and checked.
   'readClaimants',
@@ -479,6 +502,12 @@ const NOT_QUERIES = [
   'attendanceMonthTotals',
   'newestIncentives',
   'salarySheetMonth',
+  'claimsToPay',
+  'claimsPaidMeanwhile',
+  'monthChanged',
+  'principalNames',
+  'readHeldEffect',
+  'readMarkedNow',
 ];
 
 const QUERY_MODULES = {
@@ -496,6 +525,7 @@ const QUERY_MODULES = {
   attendanceQ,
   attendanceToDecideQ,
   hrQ,
+  hrSettingsQ,
   incentivesQ,
   leaveReadsQ,
   salarySheetsQ,
@@ -757,6 +787,11 @@ const byName = commands as Record<string, AnyCommand>;
 const EXPORT_INPUTS: Readonly<Record<string, unknown>> = {
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   'finance.expense.reimbursement.export': { id: R.reimbursement, entityId: 1 },
+  'finance.expense.to_pay.export': {
+    entityId: 1,
+    month: '2098-02',
+    shown: { fingerprint: 'abcdefghijkl', claimCount: 1, total: '1.00' },
+  },
   'hr.salary_sheet.download': { entityId: 1, month: '2098-01', sheetId: R.sheet },
 };
 

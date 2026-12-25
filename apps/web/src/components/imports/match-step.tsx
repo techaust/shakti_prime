@@ -206,6 +206,7 @@ export function MatchStep({
     {
       id: 'field',
       header: t('columns.field'),
+      phonePlace: 'own',
       cell: (column) =>
         column.identity ? (
           <span className="flex items-center gap-2">
@@ -405,7 +406,7 @@ function GoesInto({
   const note =
     field === undefined ? t('unmatched') : needed.includes(field) ? t('needed') : undefined;
   return (
-    <span className="flex w-full min-w-0 flex-col gap-1 md:w-72">
+    <span className="flex w-full min-w-0 flex-col gap-1 md:max-w-72">
       <Select
         value={field ?? ''}
         aria-label={t('fieldOf', { column })}

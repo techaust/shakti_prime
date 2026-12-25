@@ -77,6 +77,9 @@ export async function readSteps<Page extends { items: unknown[]; nextCursor: str
 export const PURCHASE_TABS = ['attention', 'due', 'received'] as const;
 export type PurchaseTab = (typeof PURCHASE_TABS)[number];
 
+/** A tab, or every order that has not ended, which the vendor's page leads to. */
+export type PurchaseView = PurchaseTab | 'open';
+
 /** The kinds of row *Needs attention* may be narrowed to, in the order of its filter. */
 export const ATTENTION_KINDS = ['approve', 'reorder', 'send', 'late'] as const;
 export type AttentionKind = (typeof ATTENTION_KINDS)[number];
@@ -86,7 +89,7 @@ const isOneOf = <T extends string>(list: readonly T[], value: string | undefined
 
 /** What `/procurement/orders` is asked for; no tab is the one the person's work opens on. */
 export interface PurchaseListAsk {
-  view?: PurchaseTab;
+  view?: PurchaseView;
   only?: AttentionKind | 'cancelled';
 }
 
@@ -97,6 +100,7 @@ export function purchaseListAsk(query: {
   cancelled?: string | string[] | undefined;
 }): PurchaseListAsk {
   const view = addressValue(query.view);
+  if (view === 'open') return { view };
   if (!isOneOf(PURCHASE_TABS, view)) return {};
   if (view === 'received' && query.cancelled === '1') return { view, only: 'cancelled' };
   const only = addressValue(query.only);

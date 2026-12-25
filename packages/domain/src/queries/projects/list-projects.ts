@@ -14,8 +14,9 @@ import {
   DomainError,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, isPerson } from '../../command/run-command';
+import { peopleNotGoing } from '../../commands/projects/schedule-shared';
 import { parseQueryInput } from '../parse-input';
 import { readProject } from './project-dto';
 
@@ -258,7 +259,7 @@ export async function orderProject(
   return OrderProjectDto.parse(row ?? null);
 }
 
-/** Settings › Project steps: each segment's newest checklist of the company and its count. */
+/** Settings › Project steps: each segment's newest steps of the company and their version. */
 export async function listProjectTemplates(
   ctx: ProjectReadContext,
   rawInput: unknown,
@@ -267,11 +268,6 @@ export async function listProjectTemplates(
   checkProjectRead(ctx);
   requireCompany(ctx, input.entityId);
   const t = schema.projectFlowTemplates;
-  const counts = await ctx.tx
-    .select({ segment: t.segment, versions: count() })
-    .from(t)
-    .where(eq(t.entityId, input.entityId))
-    .groupBy(t.segment);
   const segments = await Promise.all(
     ProjectSegmentSchema.options.map(async (segment) => {
       const [current] = await ctx.tx
@@ -282,7 +278,8 @@ export async function listProjectTemplates(
         .limit(1);
       return {
         segment,
-        versions: counts.find((c) => c.segment === segment)?.versions ?? 0,
+        // Of the same read, since a form sends it back as the version it was opened on.
+        versions: current?.version ?? 0,
         current:
           current === undefined
             ? null
@@ -303,7 +300,8 @@ export async function listProjectTemplates(
 
 /**
  * The people with a role in one company, by name: whom a Project Manager may name on a project, and
- * whom a person who books visits may send, put on a crew or record as away. Whoever only books
+ * whom a person who books visits may send, put on a crew or record as away, with who of them left or
+ * cannot sign in yet, whom no new visit is given to. Whoever only books
  * visits is given the names, and which of them are Field Engineers, as the schedule itself shows.
  * For people only: an agent's right to write projects is for its own commands.
  */
@@ -331,9 +329,16 @@ export async function listProjectPeople(
     .where(eq(r.entityId, input.entityId))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(300);
+  const gone = await peopleNotGoing(
+    ctx.tx,
+    input.entityId,
+    people.map((p) => p.id),
+  );
   return ProjectPeopleDto.parse({
-    people: writes
-      ? people
-      : people.map((p) => ({ ...p, roleKey: p.roleKey === 'field_engineer' ? p.roleKey : null })),
+    people: people.map((p) => ({
+      ...p,
+      roleKey: writes || p.roleKey === 'field_engineer' ? p.roleKey : null,
+      standing: gone.get(p.id) ?? 'goes',
+    })),
   });
 }

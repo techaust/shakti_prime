@@ -1,4 +1,5 @@
 import type { Download, Page } from '@playwright/test';
+import { gstinCheckCharacter } from '@shakti/contracts/gstin';
 import {
   expect,
   expectNoAxeViolations,
@@ -383,7 +384,8 @@ test.describe('as an Executive', () => {
     const run = freshMobile().slice(-7);
     const fresh = `Journey meanwhile ${run}`;
     const known = `Journey numbered ${run}`;
-    const gstin = `08JRNEY${run.slice(-4)}F1Z${run[0] ?? '0'}`;
+    const first14 = `08JRNEY${run.slice(-4)}F1Z`;
+    const gstin = `${first14}${gstinCheckCharacter(first14)}`;
 
     // A colleague's tab: the vendors, beside the import. The last one saved stays open there.
     const list = await context.newPage();
@@ -451,9 +453,9 @@ test.describe('as an Executive', () => {
       timeout: 45_000,
     });
     // One vendor is off the list again, and the one changed since is as that person left it.
-    await expect(page.getByText('in use since', { exact: true })).toBeVisible();
+    await expect(page.getByText('used or changed since', { exact: true })).toBeVisible();
     const rows = page.getByRole('region', { name: 'The rows of the file' });
-    await expect(said(page, 'In use since, so it stays as it is.')).toHaveCount(1);
+    await expect(said(page, 'Used or changed since, so it is kept.')).toHaveCount(1);
     await expect(rows.getByRole('link', { name: /^Taken back 2/ })).toBeVisible();
     await expectNoAxeViolations(page);
   });

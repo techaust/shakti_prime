@@ -167,10 +167,21 @@ async function asked(
 async function sent(
   p: Made,
   days: number,
-  more: { sensitive?: boolean; classified?: boolean; step?: string; kind?: string } = {},
+  more: {
+    sensitive?: boolean;
+    classified?: boolean;
+    step?: string;
+    kind?: string;
+    askedFor?: string[];
+  } = {},
 ): Promise<string> {
   const id = newId();
-  const request = await asked(p, more.step ?? 'agreement', ['agreement'], days + 20);
+  const request = await asked(
+    p,
+    more.step ?? 'agreement',
+    more.askedFor ?? ['agreement'],
+    days + 20,
+  );
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`set local session_replication_role = replica`;
@@ -700,6 +711,29 @@ describe('a paper beside its form', () => {
         code: 'forbidden',
       });
     }
+  });
+
+  // As the project's Papers has it (`closedPapers()`): they offer *File it* on an identity or bank
+  // paper to nobody without the permission, so the queue gives them no such paper to file either.
+  it.each([
+    { askedFor: ['identity_proof'], files: false },
+    { askedFor: ['identity_proof', 'electricity_bill'], files: true },
+  ])('asked for as $askedFor, it is theirs to file without the permission: $files', async (c) => {
+    const stood = await project({ customerOf: engineer.id, on: [engineer.id] });
+    const intakeId = await sent(stood, 2, { step: 'survey', askedFor: c.askedFor });
+    for (const who of [gm, engineer]) {
+      const mine = async (side: 'todo' | 'waiting') =>
+        (await queue(who, { side })).rows.find((r) => r.projectId === stood.id)?.action;
+      expect(await mine('todo')).toBe(c.files ? 'file_papers' : undefined);
+      expect(await mine('waiting')).toBe(c.files ? undefined : null);
+      expect(await paper(who, intakeId)).toMatchObject({
+        mayFile: c.files,
+        mayFileSensitive: false,
+      });
+    }
+    // Whoever holds it has the paper to file in every case.
+    expect(await paper(manager, intakeId)).toMatchObject({ mayFile: true });
+    expect((await queue(manager)).rows.map((r) => r.projectId)).toContain(stood.id);
   });
 
   it('names no file, digit or phone: opening the copy stays its own recorded command', async () => {

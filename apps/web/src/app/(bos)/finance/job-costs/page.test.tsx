@@ -72,6 +72,7 @@ const rollup: JobCostRowDto['rollup'] = {
   margin: '37650.00',
   marginShareBp: 1405,
   noRevenue: false,
+  credited: false,
   budgetIncomplete: false,
 };
 const job: JobCostRowDto = {
@@ -93,11 +94,13 @@ const group = (over: Partial<JobCostGroupDto>): JobCostGroupDto => ({
   costs: amounts,
   totalCost: '1690000.00',
   budget: '1500000.00',
+  budgetedMaterial: '1500000.00',
   variance: '0.00',
   revenue: '2046000.00',
   margin: '356000.00',
   marginShareBp: 1740,
   noRevenueJobs: 1,
+  creditedJobs: 0,
   budgetIncompleteJobs: 0,
   ...over,
 });
@@ -134,10 +137,21 @@ beforeEach(() => {
 });
 
 describe('job costs', () => {
+  it('says one billed job of many in the singular', async () => {
+    const { ok: done, data } = await summary([]);
+    costs.readJobCostSummary.mockResolvedValue({
+      ok: done,
+      data: { ...data, total: group({ key: 'total', noRevenueJobs: 7 }) },
+    });
+    const text = (await list()).replaceAll(/<[^>]*>/g, '');
+    expect(text).toContain('1 of 8 jobs is billed: ₹20,46,000.00 without GST');
+    expect(text).toContain('margin of ₹3,56,000.00 on it (17.40%)');
+  });
+
   it('opens on the jobs over their budget, under what the whole period made', async () => {
     const text = await list();
     expect(text).toContain('7 of 8 jobs are billed: ₹20,46,000.00 without GST');
-    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin ₹3,56,000.00 (17.40%)');
+    expect(text.replaceAll(/<[^>]*>/g, '')).toContain('margin of ₹3,56,000.00 on those (17.40%)');
     expect(text).toContain('Rameshwar Lal');
     expect(text).toContain('SO-1148, PRJ-1148');
     expect(text).toContain('of ₹1,98,000.00');
@@ -178,6 +192,42 @@ describe('job costs', () => {
     expect(text).toContain('No business line');
   });
 
+  it('calls a job credited in full that, never not billed yet, in its row and in the totals', async () => {
+    const credited = {
+      ...rollup,
+      revenue: '-1000.00',
+      margin: '-231350.00',
+      marginShareBp: null,
+      noRevenue: true,
+      credited: true,
+    };
+    costs.listJobCosts.mockReturnValue(page([{ ...job, rollup: credited }]));
+    const jobs = await list({ view: 'jobs' });
+    expect(jobs).toContain('Credited in full');
+    expect(jobs).toContain('Nothing is billed now');
+    expect(jobs).not.toContain('Not billed yet');
+    expect(jobs).not.toContain('₹1,000.00');
+    // Of eight jobs in a line one is not billed yet and two were credited; in another line all were.
+    costs.readJobCostSummary.mockReturnValue(
+      summary([
+        group({ noRevenueJobs: 3, creditedJobs: 2 }),
+        group({ key: 'none', jobs: 1, noRevenueJobs: 1, creditedJobs: 1, marginShareBp: null }),
+      ]),
+    );
+    const lines = await list({ view: 'segment' });
+    expect(lines).toContain('1 not billed yet');
+    expect(lines).toContain('2 credited in full');
+    expect(lines).toContain('1 credited in full');
+    expect(lines).toContain('Nothing is billed now');
+    // A period whose every bill was credited says so, in place of "not billed yet".
+    const { ok: done, data } = await summary([]);
+    costs.readJobCostSummary.mockResolvedValue({
+      ok: done,
+      data: { ...data, total: group({ key: 'total', noRevenueJobs: 8, creditedJobs: 1 }) },
+    });
+    expect(await list()).toContain('8 jobs, with nothing billed on them now.');
+  });
+
   it('applies the period and the filters, and keeps them on the tabs and in Load more', async () => {
     costs.listJobCosts.mockReturnValue(page([job], { nextCursor: 'next' }));
     const text = await list({ view: 'jobs', period: '2025-01', state: 'dispatched' });
@@ -186,6 +236,22 @@ describe('job costs', () => {
     );
     expect(text).toContain('href="/finance/job-costs?view=jobs&state=dispatched&show=2"');
     expect(text).toContain('href="/finance/job-costs?view=segment&state=dispatched"');
+  });
+
+  it('finds jobs by customer or order number under both lists, and says when none is found', async () => {
+    const found = await list({ q: ' lal ' });
+    expect(costs.listJobsOverBudget).toHaveBeenLastCalledWith(
+      expect.objectContaining({ q: 'lal' }),
+    );
+    expect(found).toContain('Customer or number');
+    expect(found).toContain('href="/finance/job-costs?view=jobs&q=lal"');
+    costs.listJobCosts.mockReturnValue(page([]));
+    const none = await list({ view: 'jobs', q: 'zzz' });
+    expect(costs.listJobCosts).toHaveBeenLastCalledWith(expect.objectContaining({ q: 'zzz' }));
+    expect(none).toContain('No job found for “zzz”');
+    expect(none).not.toContain('No order was confirmed');
+    // The totals hold the whole period, so there is nothing to search there.
+    expect(await list({ view: 'segment', q: 'lal' })).not.toContain('Customer or number');
   });
 
   it('takes an older link that names two days to the same days', async () => {
@@ -332,6 +398,25 @@ describe('one job', () => {
     expect(text).not.toContain('Over budget');
     expect(text).not.toContain('Open the project');
     expect(text).toContain('No engineer has visited this job yet.');
+  });
+
+  it('says that a job was credited in full, with no margin on it', async () => {
+    costs.getJobCost.mockReturnValue(
+      ok({
+        ...sheet,
+        rollup: {
+          ...rollup,
+          revenue: '0.00',
+          marginShareBp: null,
+          noRevenue: true,
+          credited: true,
+        },
+      }),
+    );
+    const text = await one();
+    expect(text).toContain('Credited in full');
+    expect(text).toContain('Nothing is billed on it now');
+    expect(text).not.toContain('It shows once Tally has the invoice');
   });
 
   it('shows the newest fifty costs, and all of them on a press', async () => {

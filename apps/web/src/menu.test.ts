@@ -134,7 +134,9 @@ const SETTINGS_SHOWN: [SettingsLineKey, string][] = [
   ['paymentTerms', 'E'],
   ['lenders', 'E'],
   ['pipelinesAndStages', 'E'],
+  ['callResults', 'E'],
   ['leadSources', 'E'],
+  ['referralPartners', 'E'],
   ['projectSteps', 'E'],
   ['checklists', 'E'],
   ['papersToCollect', 'E'],
@@ -347,10 +349,10 @@ describe('the settings of each role', () => {
     expect(found).toEqual(SETTINGS_SHOWN.map(([key, letters]) => [key, roles(letters).sort()]));
   });
 
-  it('opens 24 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
+  it('opens 26 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
     const count = (role: StaffRoleKey) =>
       staffSettings(grantsForRole(role)).flatMap((g) => g.lines.flatMap((l) => l.screens)).length;
-    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([24, 5, 4]);
+    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([26, 5, 4]);
     expect(count('accounts')).toBe(2);
     expect(staffSettings(grantsForRole('tele_caller_cc'))).toEqual([]);
   });

@@ -365,6 +365,11 @@ export const ProjectPapersDto = z
      * company, or for their own customers when this is one. Being on the project is not enough.
      */
     mayFile: z.boolean(),
+    /**
+     * Papers asked for that only identity or bank papers answer, for a reader without
+     * `documents.sensitive.read`: somebody else files these, even where `mayFile` is true.
+     */
+    fileElsewhere: z.array(DocumentRequirementKeySchema),
     /** Site photos may still come with the project's survey, which is not sent in yet. */
     surveyOpen: z.boolean(),
   })

@@ -10,7 +10,7 @@ import { GroupNote } from './group-note';
 import { ItemDetails } from './item-details';
 import { KitHolds } from './kit-holds';
 import { PumpCurve } from './pump-curve';
-import { ItemMore, ItemUndone, KitMore } from './record-more';
+import { ItemMore, KeepOut, KitMore } from './record-more';
 import { EditButton, StoppedBadge, StoppedNote } from './record-parts';
 
 /** One item or one kit for whoever keeps the catalogue and reads no selling price: what it is. */
@@ -55,8 +55,11 @@ export async function KeptRecordPage({ kind, id }: { kind: CatalogueKind; id: st
       primary={edits && <EditButton base={CATALOGUE} kind={kind} id={id} main />}
       more={edits && (item === undefined ? <KitMore kit={record} /> : <ItemMore item={item} />)}
     >
-      <StoppedNote kind={item === undefined ? 'kit' : 'item'} sold={record.isActive} />
-      {item === undefined ? null : <ItemUndone item={item} mayKeepOut={write === 'now'} />}
+      {write === 'now' && item?.takenOutByUndo === true ? (
+        <KeepOut item={item} />
+      ) : (
+        <StoppedNote kind={item === undefined ? 'kit' : 'item'} sold={record.isActive} />
+      )}
       <GroupNote write={write} />
       {'components' in record ? (
         <KitHolds components={record.components} base={CATALOGUE} />

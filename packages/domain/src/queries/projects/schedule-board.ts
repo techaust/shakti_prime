@@ -42,6 +42,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { namedHolidaysBetween } from '../../hr/calendar';
 import { AGENT_DEFAULTS } from '../../ai/agent-defaults';
 import { checkPermission } from '../../command/run-command';
 import {
@@ -49,17 +50,21 @@ import {
   busyFacts,
   leaveUnderWay,
   nameConflictProjects,
+  peopleNotGoing,
+  projectCustomers,
   sitePoints,
   subsidyVisitOpen,
   visitPeople,
   type ScheduledAway,
 } from '../../commands/projects/schedule-shared';
 import {
+  addDays,
   findScheduleConflicts,
   firstFreeTime,
   istDay,
   istMidnight,
   suggestSlots,
+  whoCannotGo,
   type GeoPoint,
   type VisitFact,
 } from '../../projects/schedule';
@@ -107,27 +112,14 @@ const nextQuarter = (at: Date) => new Date(Math.ceil(at.getTime() / QUARTER_MS) 
 
 const uuidList = (ids: readonly string[]) => `{${[...new Set(ids)].join(',')}}`;
 
-/** The customer's name and the village of the projects named (`app.project_customers()`). */
-async function projectCustomers(
-  tx: ScheduleReadContext['tx'],
-  ids: readonly string[],
-): Promise<Map<string, { customerName: string | null; village: string | null }>> {
-  const found = new Map<string, { customerName: string | null; village: string | null }>();
-  if (ids.length === 0) return found;
-  const rows = (await tx.execute(
-    sql`select project_id::text as project_id, account_name, village
-          from app.project_customers(${uuidList(ids)}::uuid[])`,
-  )) as unknown as { project_id: string; account_name: string | null; village: string | null }[];
-  for (const r of rows)
-    found.set(r.project_id, { customerName: r.account_name, village: r.village });
-  return found;
-}
-
-/** The company's engineers: its people whose role there is Field Engineer, by name. */
-function engineersQuery(ctx: ScheduleReadContext, entityId: number) {
+/** The company's Field Engineers who can go on a visit now, by name. */
+async function engineersOf(
+  ctx: ScheduleReadContext,
+  entityId: number,
+): Promise<{ id: string; name: string }[]> {
   const r = schema.userEntityRoles;
   const who = schema.principals;
-  return ctx.tx
+  const engineers = await ctx.tx
     .selectDistinct({ id: who.id, name: who.displayName })
     .from(r)
     .innerJoin(schema.roles, eq(schema.roles.id, r.roleId))
@@ -135,6 +127,12 @@ function engineersQuery(ctx: ScheduleReadContext, entityId: number) {
     .where(and(eq(r.entityId, entityId), eq(schema.roles.key, ENGINEER_ROLE)))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(200);
+  const gone = await peopleNotGoing(
+    ctx.tx,
+    entityId,
+    engineers.map((e) => e.id),
+  );
+  return engineers.filter((e) => !gone.has(e.id));
 }
 
 /** What every read of a visit selects, joined with its project and its step. */
@@ -270,14 +268,21 @@ async function namesOf(
     .orderBy(asc(who.displayName), asc(who.id));
 }
 
+/** Whether a visit is still to take place, so that somebody has to be able to go on it. */
+const toCome = (visit: { state: string; endsAt: Date }, now: Date) =>
+  (visit.state === 'proposed' || visit.state === 'confirmed') && visit.endsAt > now;
+
 /**
  * The board: one day or a week of one company, its rows (each Field Engineer of the company and
- * anyone else with a visit then, their crew's too, or each crew), the visits with their project, step, customer
- * and place, each with its conflicts as they stand now, and the people's time away.
+ * anyone else with a visit then, their crew's too, or each crew; those with a visit first, then by
+ * name), the visits with their project, step, customer and place, each with its conflicts as they
+ * stand now, the people's time away, the hours they are on a visit of another company, which are
+ * told alone, and the company's holidays.
  */
 export async function scheduleBoard(
   ctx: ScheduleReadContext,
   rawInput: unknown,
+  now: Date = new Date(),
 ): Promise<ScheduleBoardDto> {
   const input = parseQueryInput(ScheduleBoardInput, rawInput, 'projects.schedule.board');
   requireScheduler(ctx, input.entityId);
@@ -290,7 +295,7 @@ export async function scheduleBoard(
     slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId])),
   );
   const crewMembers = new Map(crews.map((c) => [c.id, c.memberIds]));
-  const engineers = await engineersQuery(ctx, input.entityId);
+  const engineers = await engineersOf(ctx, input.entityId);
   const visitEngineers = slots.flatMap((s) => (s.engineerId === null ? [] : [s.engineerId]));
   const goes = slots.flatMap((s) =>
     s.engineerId === null ? (crewMembers.get(s.crewId ?? '') ?? []) : [s.engineerId],
@@ -300,8 +305,14 @@ export async function scheduleBoard(
     ctx,
     goes.filter((id) => !known.has(id)),
   );
-  const engineerRows = [...engineers, ...extra];
-  const rows =
+  const engineerRows = [...engineers, ...extra].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+  );
+  const visited = new Set([
+    ...goes,
+    ...slots.flatMap((s) => (s.crewId === null ? [] : [s.crewId])),
+  ]);
+  const byName =
     input.view === 'engineer'
       ? engineerRows.map((e) => ({
           id: e.id,
@@ -315,6 +326,11 @@ export async function scheduleBoard(
           name: c.name,
           memberIds: c.memberIds,
         }));
+  // Whoever goes anywhere comes first, so that the day is read from the top.
+  const rows = [
+    ...byName.filter((row) => visited.has(row.id)),
+    ...byName.filter((row) => !visited.has(row.id)),
+  ];
   const peopleOf = (s: { engineerId: string | null; crewId: string | null }) =>
     s.engineerId !== null ? [s.engineerId] : (crewMembers.get(s.crewId ?? '') ?? []);
   const allPeople = [
@@ -333,9 +349,16 @@ export async function scheduleBoard(
     new Date(to.getTime() + DAY_MS),
   );
   const projectIds = [...new Set(slots.map((s) => s.projectId))];
-  const [points, customers] = await Promise.all([
+  const [points, customers, gone, holidays] = await Promise.all([
     sitePoints(ctx.tx, projectIds),
     projectCustomers(ctx.tx, projectIds),
+    peopleNotGoing(ctx.tx, input.entityId, slots.filter((s) => toCome(s, now)).flatMap(peopleOf)),
+    namedHolidaysBetween(
+      ctx.tx,
+      input.entityId,
+      input.firstDay,
+      addDays(input.firstDay, input.days - 1),
+    ),
   ]);
   const boardSlots: BoardSlotDto[] = slots.map((s) => {
     const point = points.get(s.projectId) ?? null;
@@ -346,12 +369,10 @@ export async function scheduleBoard(
       endsAt: s.endsAt,
       point,
     };
-    return boardSlot(
-      s,
-      customers.get(s.projectId),
-      point,
-      findScheduleConflicts(visit, facts.visits, facts.away),
-    );
+    return boardSlot(s, customers.get(s.projectId), point, [
+      ...(toCome(s, now) ? whoCannotGo(visit.personIds, gone) : []),
+      ...findScheduleConflicts(visit, facts.visits, facts.away),
+    ]);
   });
   // Each clash names the other visit's project, in one read for the whole board.
   const named = await nameConflictProjects(
@@ -373,8 +394,18 @@ export async function scheduleBoard(
     away: facts.away
       .filter((a) => a.startsAt.getTime() < to.getTime() && a.endsAt.getTime() > from.getTime())
       .map((a) => boardAway(a, input.entityId)),
+    busy: facts.visits
+      .filter((v) => v.entityId !== input.entityId && v.startsAt < to && v.endsAt > from)
+      .flatMap((v) =>
+        v.personIds.map((personId) => ({
+          personId,
+          startsAt: v.startsAt.toISOString(),
+          endsAt: v.endsAt.toISOString(),
+        })),
+      ),
+    holidays,
     people,
-    crewMembers: crews.map((c) => ({ crewId: c.id, memberIds: c.memberIds })),
+    crewMembers: crews.map((c) => ({ crewId: c.id, name: c.name, memberIds: c.memberIds })),
     truncated: slots.length >= BOARD_SLOTS_MAX || peopleCount > BOARD_PEOPLE_MAX,
   });
 }
@@ -551,6 +582,20 @@ export async function scheduleQueue(
   });
 }
 
+/** The visits of these crews kept or confirmed and not over yet. */
+const crewVisitsToCome = (entityId: number, crewIds: readonly string[]) => {
+  const s = schema.scheduleSlots;
+  return and(
+    eq(s.entityId, entityId),
+    sql`${s.crewId} = any(${uuidList(crewIds)}::uuid[])`,
+    // Said beside the states, so that the partial index of visits not cancelled is used.
+    ne(s.state, 'cancelled'),
+    inArray(s.state, ['proposed', 'confirmed']),
+    sql`${s.startsAt} > now() - interval '12 hours'`,
+    sql`${s.endsAt} > now()`,
+  );
+};
+
 /**
  * Each crew's next visit kept or confirmed and not over yet (`schedule_slots_crew_starts_idx`; a
  * visit lasts at most 12 hours). Unexecuted, so its plan can be read.
@@ -574,18 +619,22 @@ export function crewNextVisitsQuery(
     })
     .from(s)
     .innerJoin(p, eq(p.id, s.projectId))
-    .where(
-      and(
-        eq(s.entityId, entityId),
-        sql`${s.crewId} = any(${uuidList(crewIds)}::uuid[])`,
-        // Said beside the states, so that the partial index of visits not cancelled is used.
-        ne(s.state, 'cancelled'),
-        inArray(s.state, ['proposed', 'confirmed']),
-        sql`${s.startsAt} > now() - interval '12 hours'`,
-        sql`${s.endsAt} > now()`,
-      ),
-    )
+    .where(crewVisitsToCome(entityId, crewIds))
     .orderBy(asc(s.crewId), asc(s.startsAt), asc(s.id));
+}
+
+/** How many visits kept or confirmed and not over yet each crew has, by the same index. */
+export function crewVisitCountsQuery(
+  ctx: ScheduleReadContext,
+  entityId: number,
+  crewIds: readonly string[],
+) {
+  const s = schema.scheduleSlots;
+  return ctx.tx
+    .select({ crewId: s.crewId, visits: sql<number>`count(*)::int` })
+    .from(s)
+    .where(crewVisitsToCome(entityId, crewIds))
+    .groupBy(s.crewId);
 }
 
 /** The company's crews still on the board, by name, each with its next visit. */
@@ -593,14 +642,14 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
   const input = parseQueryInput(ScheduleCompanyInput, rawInput, 'projects.crews.list');
   requireScheduler(ctx, input.entityId);
   const crews = await crewsOf(ctx, input.entityId);
-  const visits =
-    crews.length === 0
-      ? []
-      : await crewNextVisitsQuery(
-          ctx,
-          input.entityId,
-          crews.map((c) => c.id),
-        );
+  const crewIds = crews.map((c) => c.id);
+  const visits = crews.length === 0 ? [] : await crewNextVisitsQuery(ctx, input.entityId, crewIds);
+  const counted =
+    visits.length === 0 ? [] : await crewVisitCountsQuery(ctx, input.entityId, crewIds);
+  const counts = new Map(counted.map((c) => [c.crewId, c.visits]));
+  const memberIds = [...new Set(crews.flatMap((c) => c.memberIds))];
+  const names = new Map((await namesOf(ctx, memberIds)).map((p) => [p.id, p.name]));
+  const gone = await peopleNotGoing(ctx.tx, input.entityId, memberIds);
   const customers = await projectCustomers(
     ctx.tx,
     visits.map((v) => v.projectId),
@@ -627,6 +676,12 @@ export async function listCrews(ctx: ScheduleReadContext, rawInput: unknown): Pr
       leadId: c.leadId,
       memberIds: c.memberIds,
       archivedAt: c.archivedAt?.toISOString() ?? null,
+      members: c.memberIds.map((id) => ({
+        id,
+        name: names.get(id) ?? '',
+        standing: gone.get(id) ?? 'goes',
+      })),
+      visitsToCome: counts.get(c.id) ?? 0,
       nextVisit: next.get(c.id) ?? null,
     })),
   });
@@ -795,19 +850,23 @@ export async function scheduleVisit(
   ]);
   const others = facts.visits.filter((v) => v.id !== slot.id);
   const point = points.get(slot.projectId) ?? null;
+  const gone = toCome(slot, now)
+    ? whoCannotGo(personIds, await peopleNotGoing(ctx.tx, input.entityId, personIds))
+    : [];
   const conflicts =
     slot.state === 'cancelled'
       ? []
-      : await nameConflictProjects(
-          ctx.tx,
-          findScheduleConflicts(
+      : await nameConflictProjects(ctx.tx, [
+          ...gone,
+          ...findScheduleConflicts(
             { id: slot.id, personIds, startsAt: slot.startsAt, endsAt: slot.endsAt, point },
             others,
             facts.away,
           ),
-        );
+        ]);
   const free =
-    movable && conflicts.length > 0
+    // Another time does not help a visit whose person can go at none.
+    movable && conflicts.length > 0 && gone.length === 0
       ? firstFreeTime(
           { point, durationMin: (slot.endsAt.getTime() - slot.startsAt.getTime()) / MINUTE_MS },
           { firstDay, days: VISIT_MOVE_DAYS },
@@ -912,10 +971,10 @@ export async function suggestScheduleSlots(
 ): Promise<SlotSuggestionsDto> {
   const input = parseQueryInput(SuggestSlotsInput, rawInput, 'projects.slot.suggest');
   requireScheduler(ctx, input.entityId);
-  const engineers = (await engineersQuery(ctx, input.entityId)).map((e) => e.id);
+  const engineers = (await engineersOf(ctx, input.entityId)).map((e) => e.id);
   const from = istMidnight(input.firstDay);
   const to = new Date(from.getTime() + input.days * DAY_MS);
-  const [facts, points] = await Promise.all([
+  const [facts, points, holidays] = await Promise.all([
     busyFacts(
       ctx.tx,
       engineers,
@@ -923,6 +982,12 @@ export async function suggestScheduleSlots(
       new Date(to.getTime() + DAY_MS),
     ),
     sitePoints(ctx.tx, [input.projectId]),
+    namedHolidaysBetween(
+      ctx.tx,
+      input.entityId,
+      input.firstDay,
+      addDays(input.firstDay, input.days - 1),
+    ),
   ]);
   if (!points.has(input.projectId)) {
     throw new DomainError('not_found', 'project not found', { reason: 'project_missing' });
@@ -947,5 +1012,6 @@ export async function suggestScheduleSlots(
       endsAt: f.endsAt.toISOString(),
       travelMin: f.travelMin,
     })),
+    holidays,
   });
 }

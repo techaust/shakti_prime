@@ -1,7 +1,7 @@
 import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getReceiveGoods } from '../../../../../../actions/purchase-orders';
 import { ReceiveScreen } from '../../../../../../components/procurement/receive-screen';
 import { ReadAgain } from '../../../../../../components/procurement/read-again';
@@ -23,7 +23,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Receive goods (docs/03-roadmap-appendix/phase3.md §7.2): for a holder of
- * `procurement.grn.write` in the order's company, against an order that has been sent.
+ * `procurement.grn.write` in the order's company, against an order that has been sent; an old link to
+ * one that waits for nothing leads to the order.
  */
 export default async function ReceiveGoodsPage({ params }: { params: Promise<{ id: string }> }) {
   const { access } = await screenAccess(navRequires('procurement'));
@@ -51,11 +52,8 @@ export default async function ReceiveGoodsPage({ params }: { params: Promise<{ i
   }
   const { order } = result.data;
   const grants = access.entities.find((e) => e.entityId === order.entityId)?.grants ?? [];
-  if (
-    !hasGrant(grants, 'procurement.grn.write', 'entity') ||
-    (order.state !== 'sent' && order.state !== 'partially_received')
-  ) {
-    notFound();
-  }
+  if (!hasGrant(grants, 'procurement.grn.write', 'entity')) notFound();
+  // One that is not sent yet, or waits for nothing more, says so on its own page.
+  if (order.state !== 'sent' && order.state !== 'partially_received') redirect(purchaseHref(id));
   return <ReceiveScreen data={result.data} />;
 }

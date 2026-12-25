@@ -46,7 +46,7 @@ import { readPurchaseOrderWorth } from '../../src/queries/procurement/purchase-w
 import { listVendorWork, readVendorTabs } from '../../src/queries/procurement/vendor-work';
 import { intersectGrants, type EntityGrants } from '../../src/auth/resolve-principal';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { orderSeen } from '../fixtures/seen';
+import { orderSeen, receivedSeen } from '../fixtures/seen';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
 const NOW = new Date();
@@ -386,6 +386,58 @@ describe('Purchase orders: the three views (B1)', () => {
   });
 });
 
+describe('the days and the order of the lists', () => {
+  it('calls an order late a week after its day, not the day after', async () => {
+    await order('threeDays', { state: 'sent', due: -3 });
+    await order('eightDays', { state: 'sent', due: -8 });
+    try {
+      const who = one(manager, [1]);
+      const due = await work(who, { view: 'due' });
+      const row = (name: string) => due.items.find((r) => r.id === po[name]?.id);
+      expect(row('threeDays')).toMatchObject({ overdue: false, daysLate: null, waitsFor: 'goods' });
+      expect(row('eightDays')).toMatchObject({ overdue: true, daysLate: 8, waitsFor: 'late' });
+      const late = names(await work(who, { view: 'attention', only: 'late' }));
+      expect(late).toContain('eightDays');
+      expect(late).not.toContain('threeDays');
+      const [counted] = (
+        await asPrincipal(who, (ctx) => listVendorWork(ctx, { search: `Alpha ${f.tag}` }, NOW))
+      ).items;
+      const open = await work(who, { view: 'open', vendorId: vendor });
+      expect(counted?.orders?.late).toBe(open.items.filter((r) => r.waitsFor === 'late').length);
+    } finally {
+      await put('cancelled', po.threeDays?.id, po.eightDays?.id);
+    }
+  });
+
+  it('puts what came in last first, whichever was ordered first', async () => {
+    await order('madeFirst', { state: 'received', age: 200 });
+    await order('madeLast', { state: 'received', age: 100 });
+    // The older order was finished an hour ago, the newer one three hours ago.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [name, hours] of [
+          ['madeFirst', 1],
+          ['madeLast', 3],
+        ] as const) {
+          await tx`update purchase_orders
+                      set state_changed_at = ${new Date(NOW.getTime() - hours * 3600 * 1000)}
+                    where id = ${po[name]?.id ?? ''}`;
+        }
+      }),
+    );
+    try {
+      const page = names(await work(one(manager, [1]), { view: 'received' }));
+      expect(page.filter((name) => name?.startsWith('made') === true)).toEqual([
+        'madeFirst',
+        'madeLast',
+      ]);
+    } finally {
+      await put('cancelled', po.madeFirst?.id, po.madeLast?.id);
+    }
+  });
+});
+
 describe('the pages of a view', () => {
   /** Every page of a view by two rows, with something done to the orders between two pages. */
   async function paged(input: ListPurchaseWorkInput, between?: () => Promise<void>) {
@@ -503,9 +555,7 @@ describe('the companies of the lists', () => {
     for (const { key } of ROLE_SEED) {
       const grants = grantsForRole(key);
       const reads = grants.some(
-        (g) =>
-          (g.key === 'inventory.stock.read' || g.key === 'procurement.po.write') &&
-          (g.scope === 'entity' || g.scope === 'all'),
+        (g) => g.key === 'inventory.stock.read' && (g.scope === 'entity' || g.scope === 'all'),
       );
       const who = principalFor(key, [1]);
       const queries: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
@@ -523,6 +573,37 @@ describe('the companies of the lists', () => {
       }
     }
     expect(await withoutContext(sql`select id from purchase_orders limit 1`)).toEqual([]);
+  });
+
+  it('answers a made-up role that writes orders and reads no stock the same everywhere: nothing', async () => {
+    // The hub of an order is a stock reader's to see, so a number beside a tab would stand over an
+    // empty list.
+    const writer = principalFor('inventory_manager', [1], {
+      permissions: [
+        { key: 'procurement.po.write', scope: 'entity' },
+        { key: 'procurement.rate.read', scope: 'entity' },
+      ],
+    });
+    const id = po.approveOld?.id ?? '';
+    const reads: ((ctx: RequestContext) => Promise<unknown>)[] = [
+      (ctx) => listPurchaseWork(ctx, { view: 'open' }, NOW),
+      (ctx) => readPurchaseTabs(ctx, {}, NOW),
+      (ctx) => readPurchaseOrderWorth(ctx, { purchaseOrderIds: [id] }, NOW),
+      (ctx) => readPurchaseArrivals(ctx, { purchaseOrderId: id }),
+      (ctx) => getPurchaseOrder(ctx, { purchaseOrderId: id }, NOW),
+    ];
+    for (const read of reads) {
+      await expect(asPrincipal(writer, read)).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    const page = await asPrincipal(writer, (ctx) => listVendorWork(ctx, { search: f.tag }, NOW));
+    expect(page.items.map((v) => v.orders)).toEqual([null, null]);
+    // Every role that writes orders reads the stock, so nobody loses a page by it.
+    for (const { key } of ROLE_SEED) {
+      const keys = grantsForRole(key).map((g) => g.key);
+      if (keys.includes('procurement.po.write')) {
+        expect(keys, key).toContain('inventory.stock.read');
+      }
+    }
   });
 
   it('in All companies, asks the right in every one of them', async () => {
@@ -640,9 +721,7 @@ describe('what a page of orders comes to (B2)', () => {
           (g) => g.key === 'procurement.rate.read' && (g.scope === 'entity' || g.scope === 'all'),
         ) &&
         who.permissions.some(
-          (g) =>
-            (g.key === 'inventory.stock.read' || g.key === 'procurement.po.write') &&
-            (g.scope === 'entity' || g.scope === 'all'),
+          (g) => g.key === 'inventory.stock.read' && (g.scope === 'entity' || g.scope === 'all'),
         );
       const outcome = await worth(who, [po.approveOld?.id ?? '']).then(
         () => 'answered',
@@ -753,11 +832,13 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
     const [cable, pump] = lines.map((l) => l.id);
     const wrong = await run<{ id: string }>(manager, postGoodsReceipt, {
       purchaseOrderId: drafted.id,
+      seen: await receivedSeen(drafted.id),
       lines: [{ poLineId: cable, qty: '1' }],
     });
     await run(manager, reverseGoodsReceipt, { receiptId: wrong.id, reason: 'Wrong order' });
     const right = await run<{ id: string; grnNo: string }>(manager, postGoodsReceipt, {
       purchaseOrderId: drafted.id,
+      seen: await receivedSeen(drafted.id),
       vendorInvoiceNo: 'INV/77',
       vendorInvoiceDate: dayFrom(-1),
       lines: [
@@ -790,6 +871,13 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
         },
       ],
     });
+    // Who took the wrong one back, when and why; the one that stands says nothing of it.
+    expect(answer.receipts[0]?.reversal).toBeNull();
+    expect(answer.receipts[1]?.reversal).toEqual({
+      at: expect.any(String) as string,
+      byName: 'test inventory_manager',
+      reason: 'Wrong order',
+    });
     expect(JSON.stringify(answer)).not.toMatch(/4817|rate|amount|cost/i);
     expect(await read(one(manager, [1]))).toEqual(answer);
     // The list says the last receipt that stands, not the reversed one.
@@ -803,6 +891,52 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
       code: 'not_found',
       details: { reason: 'purchase_order_missing' },
     });
+    // A later one that is taken back leaves the list naming the one that stands.
+    const later = await run<{ id: string }>(manager, postGoodsReceipt, {
+      purchaseOrderId: drafted.id,
+      seen: await receivedSeen(drafted.id),
+      lines: [{ poLineId: cable, qty: '1' }],
+    });
+    await run(manager, reverseGoodsReceipt, { receiptId: later.id, reason: 'Counted twice' });
+    const after = await work(one(manager, [1]), { view: 'due', search: drafted.poNo });
+    expect(after.items[0]?.lastReceipt?.grnNo).toBe(right.grnNo);
+    await put('closed', drafted.id);
+  });
+
+  it('says of goods in a bin for damaged goods that they are held', async () => {
+    const drafted = await run<Seeded>(manager, createPurchaseOrder, {
+      entityId: 1,
+      vendorId: vendor,
+      deliverToWarehouseId: f.hub,
+      lines: [{ itemId: f.cable, qty: '10', rate: '12' }],
+    });
+    await run(checker, approvePurchaseOrder, await orderSeen(checker, drafted.id));
+    await run(manager, sendPurchaseOrder, { purchaseOrderId: drafted.id, via: 'by_hand' });
+    const [line] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from po_lines where po_id = ${drafted.id}`,
+    );
+    const bin = newId();
+    await asMigrator(
+      (m) => m`insert into bins (id, warehouse_id, code, kind, created_by)
+               values (${bin}, ${f.hub}, ${`Q-${f.tag}`}, 'quarantine', ${manager.id})`,
+    );
+    for (const [qty, binId] of [
+      ['8', f.binA],
+      ['2', bin],
+    ]) {
+      await run(manager, postGoodsReceipt, {
+        purchaseOrderId: drafted.id,
+        seen: await receivedSeen(drafted.id),
+        lines: [{ poLineId: line?.id, qty, binId }],
+      });
+    }
+    const { receipts } = await asPrincipal(one(gm, [1]), (ctx) =>
+      readPurchaseArrivals(ctx, { purchaseOrderId: drafted.id }),
+    );
+    expect(receipts.map((r) => r.lines.map((l) => [l.qty, l.held]))).toEqual([
+      [['2.000', true]],
+      [['8.000', false]],
+    ]);
     await put('closed', drafted.id);
   });
 
@@ -815,7 +949,37 @@ describe('what came in on an order (B3) and a vendor’s open orders (B5)', () =
       'toSend',
     ]);
     expect(names(await open(one(manager, [1])))).toContain('noDay');
-    expect(names(await open(one(manager, [2])))).toEqual(['twoWay']);
+    expect(names(await open(one(manager, [2])))).toEqual(['twoWay', 'two']);
+  });
+
+  it('says of a draft that its vendor is archived', async () => {
+    const who = one(manager, [1]);
+    const read = async () =>
+      (await work(who, { view: 'attention' })).items.find((r) => r.id === po.approveOld?.id);
+    expect(await read()).toMatchObject({ vendorArchived: false });
+    const archived = (yes: boolean) =>
+      asMigrator((m) => m`update vendors set is_active = ${!yes} where id = ${vendor}`);
+    await archived(true);
+    try {
+      expect(await read()).toMatchObject({ vendorArchived: true, waitsFor: 'approval' });
+    } finally {
+      await archived(false);
+    }
+  });
+
+  it('holds every order of a vendor that has not ended at one address, its drafts too', async () => {
+    const who = one(manager, [1]);
+    const all = await work(who, { ...PURCHASE_WORK_ADDRESSES.open, vendorId: vendor });
+    const expected = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from purchase_orders
+         where vendor_id = ${vendor} and entity_id = 1
+           and state not in ('received', 'closed', 'cancelled')`,
+    );
+    expect(new Set(all.items.map((r) => r.id))).toEqual(new Set(expected.map((o) => o.id)));
+    for (const name of ['approveOld', 'approveNew', 'noRate', 'reorder', 'toSend', 'onItsWay']) {
+      expect(names(all)).toContain(name);
+    }
   });
 });
 
@@ -850,8 +1014,21 @@ describe('the vendors with what is open (B4)', () => {
       const [row] = (await vendors(who)).items;
       expect(row?.orders, companies.join()).toEqual({
         open: listed.items.length,
-        late: listed.items.filter((r) => r.overdue).length,
+        late: listed.items.filter((r) => r.waitsFor === 'late').length,
       });
+    }
+  });
+
+  it('counts as late only what the vendor was sent, never an approved order past its day', async () => {
+    const who = one(manager, [1]);
+    const orders = async () => (await vendors(who)).items.find((v) => v.id === vendor)?.orders;
+    const before = await orders();
+    // `toSendLate` is approved, its day long past, and nobody has sent it: without it no less is late.
+    await put('cancelled', po.toSendLate?.id);
+    try {
+      expect(await orders()).toEqual({ open: (before?.open ?? 0) - 1, late: before?.late });
+    } finally {
+      await put('approved', po.toSendLate?.id);
     }
   });
 
@@ -915,7 +1092,7 @@ describe('the vendors with what is open (B4)', () => {
       }
       const page = await vendors(who);
       expect(page.items.length, key).toBe(2);
-      const reads = writes || grant?.scope === 'entity' || grant?.scope === 'all';
+      const reads = grant?.scope === 'entity' || grant?.scope === 'all';
       if (!reads) without += 1;
       expect(
         page.items.every((v) => (v.orders === null) === !reads),

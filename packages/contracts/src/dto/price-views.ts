@@ -5,6 +5,7 @@ import {
   MoneySchema,
   SignedMoneySchema,
 } from '../catalogue/enums';
+import { PriceSetByOther } from '../commands/pricing/price-lists';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { AvailabilityStatusSchema } from '../inventory/reservations';
 import { StockQtySchema } from '../inventory/stock';
@@ -150,12 +151,19 @@ export type PriceSheetCountsDto = z.infer<typeof PriceSheetCountsDto>;
 export const PriceSheetDto = pageOf(PriceSheetRowDto)
   .extend({
     list: PriceListDto,
+    /** Who approved the list; null for a draft, or when the reader cannot see who it was. */
+    approvedByName: z.string().nullable(),
     /** The list in use today it is held against; null when none is. */
     todayList: TierListDto.nullable(),
     /** A draft whose start day has passed cannot be approved. */
     startPassed: z.boolean(),
     /** Of the search and category asked for, with the first page only. */
     counts: PriceSheetCountsDto.nullable(),
+    /**
+     * On a draft, the prices other people set last, the newest first: what whoever approves it read,
+     * and sends with the approval. Null for any other list, a further page and a row read alone.
+     */
+    setByOthers: z.array(PriceSetByOther.strict()).nullable(),
   })
   .strict();
 export type PriceSheetDto = z.infer<typeof PriceSheetDto>;
@@ -166,7 +174,10 @@ export const ReadPriceSheetInput = z
     view: PriceSheetViewSchema.default('not_priced'),
     q: SearchSchema.optional(),
     category: z.union([ItemCategorySchema, z.literal('kit')]).optional(),
-    /** One item or kit alone, as it stands after its price was typed; the counts stay whole. */
+    /**
+     * One item or kit alone, as it stands after its price was typed, whatever the search and the
+     * category, which the counts keep to.
+     */
     rowId: IdSchema.optional(),
     cursor: CursorSchema.optional(),
     limit: PageSizeSchema,
@@ -196,7 +207,7 @@ export const PricesOnListsDto = z
   .object({
     /** Each tier in use, its list today and the price on it. */
     today: z.array(TierListDto.extend({ price: MoneySchema.nullable() }).strict()),
-    /** Every list whose prices may still change, the drafts first, with this price on each. */
+    /** The lists a price may still be set on, the drafts first, with this price on each. */
     lists: z.array(PriceListDto.extend({ price: MoneySchema.nullable() }).strict()),
     /** With every company: the companies in which a list of their own is used instead. */
     ownListEntityIds: z.array(EntityIdSchema),

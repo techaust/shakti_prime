@@ -34,6 +34,7 @@ describe('the addresses of Papers and approvals', () => {
     );
     expect(paperHref({ entityId: 1, intakeId: INTAKE })).toBe(`/projects/approvals/1/${INTAKE}`);
     expect(documentQueueHref(3)).toBe('/projects/approvals?kind=paper&company=3');
+    expect(documentQueueHref(3)).toBe(approvalsHref('todo', { entityId: 3, group: 'paper' }));
   });
 });
 

@@ -22,15 +22,19 @@ export function DayBar({
   address,
   days,
   today,
+  holiday,
   engineers,
 }: {
   address: ScheduleAddress;
   /** The days shown: one, or those of the week. */
   days: readonly string[];
   today: string;
+  /** The public holiday the day shown is; the week names its own on each day. */
+  holiday?: string | undefined;
   engineers: readonly { id: string; name: string }[];
 }) {
   const t = useTranslations('schedule.bar');
+  const words = useTranslations('schedule.board');
   const router = useRouter();
   const week = address.tab === 'week';
   const step = week ? 7 : 1;
@@ -49,6 +53,9 @@ export function DayBar({
               ? t('weekTitle', { from: formatDate(first), to: formatDate(last) })
               : t('dayTitle', { weekday: weekdayOf(address.day), date: formatDate(address.day) })}
           </h2>
+          {holiday === undefined ? null : (
+            <p className="[overflow-wrap:anywhere]">{words('holiday', { name: holiday })}</p>
+          )}
           <Link
             href={to(today)}
             scroll={false}

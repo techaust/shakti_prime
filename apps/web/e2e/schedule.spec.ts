@@ -24,6 +24,9 @@ import { SCHEDULE_JOURNEY } from './support/users';
 
 const ENGINEER = 'Ravi Meena';
 const COMPANY = SCHEDULE_JOURNEY.entityId;
+/** Said before a booking or a move is saved: the seed's customer has no WhatsApp chat. */
+const TO_BE_CALLED =
+  'The customer is not told: they have no WhatsApp chat with this company. Please call them.';
 const VISIT = `${SCHEDULE_JOURNEY.customer}, ${SCHEDULE_JOURNEY.village}`;
 
 /** Nothing on the page is wider than the screen. */
@@ -86,7 +89,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     // The clash is named before anything is saved, and asks for a reason.
     await expect(
       page.getByText(`${ENGINEER} already has a visit for`, { exact: false }),
-    ).toContainText(SCHEDULE_JOURNEY.booked[project]);
+    ).toContainText(customer);
     await page.getByRole('button', { name: 'Only keep the time' }).click();
     await expect(page.getByText('Say why, or choose another time.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -119,7 +122,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await page.goto(scheduleOf(COMPANY, day));
     await (await hydrated(page.getByLabel('Whose visits'))).selectOption({ label: ENGINEER });
     await expect(visitsOf(page).getByRole('link')).toHaveCount(2);
-    await expect(page.getByText('2 visits clash with another booking')).toBeVisible();
+    await expect(page.getByText('2 visits need a look')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'schedule-day-clash', { element: visitsOf(page) });
     await page.goto(kept);
@@ -135,10 +138,9 @@ test.describe('as the Project Manager, the visit schedule', () => {
     // Confirming says who is told.
     await page.getByRole('button', { name: 'Confirm the visit' }).click();
     const confirm = page.getByRole('alertdialog', { name: `Confirm the visit to ${VISIT}?` });
-    await expect(confirm).toContainText(
-      'The customer is told on WhatsApp, if they may be messaged',
-    );
-    await expect(confirm).toContainText(`${ENGINEER} in the app`);
+    await expect(confirm.getByText(TO_BE_CALLED)).toBeVisible();
+    await expect(confirm).toContainText(ENGINEER);
+    await expect(confirm).toContainText('told in the app');
     await expectNoAxeViolations(page);
     await confirm.getByRole('button', { name: 'Confirm it' }).click();
     await expect(page.getByText('The visit is confirmed.')).toBeVisible();
@@ -160,6 +162,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
       .fill(SCHEDULE_JOURNEY.typedDay[project]);
     await page.getByLabel('Starts at').fill('15:00');
     await expect(page.getByText('This visit is booked, so', { exact: false })).toBeVisible();
+    await expect(page.getByText(TO_BE_CALLED)).toBeVisible();
     await expectNoAxeViolations(page);
     await page.getByLabel('Starts at').press('Enter');
     await expect(page.getByText('The visit is moved.')).toBeVisible();
@@ -181,7 +184,8 @@ test.describe('as the Project Manager, the visit schedule', () => {
     const drop = page.getByRole('alertdialog', {
       name: `Move to ${inWords}, 13:00 with ${ENGINEER}?`,
     });
-    await expect(drop).toContainText('is booked, so the change is told');
+    await expect(drop).toContainText(`is booked, so ${ENGINEER} is told in the app`);
+    await expect(drop.getByText(TO_BE_CALLED)).toBeVisible();
     await expectNoAxeViolations(page);
     await savedMessagesGone(page);
     await snap(page, 'schedule-drop-asks', { element: drop, screenHeight: 1400 });
@@ -241,7 +245,7 @@ test.describe('as the Project Manager, the visit schedule', () => {
     await (await hydrated(page.getByRole('button', { name: `More for ${crew}` }))).click();
     await page.getByRole('menuitem', { name: 'Archive the crew' }).click();
     const question = page.getByRole('alertdialog', { name: `Archive ${crew}?` });
-    await expect(question).toContainText('No new visit can be booked for it.');
+    await expect(question).toContainText('It has no visit still to come.');
     await question.getByRole('button', { name: 'Archive the crew' }).click();
     await expect(page.getByText('The crew is archived.')).toBeVisible();
     await expect(mine).toHaveCount(0);

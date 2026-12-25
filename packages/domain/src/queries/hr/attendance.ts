@@ -111,11 +111,14 @@ function toDayDto(
   day: AttendanceDay,
   checkIns: ReadonlyMap<string, AttendanceCheckIn>,
   names: ReadonlyMap<string, string>,
+  elsewhere: boolean,
   waiting: string | null,
 ): AttendanceDayDto {
   return {
     date: day.date,
     status: day.status,
+    dayOff: day.dayOff,
+    presence: attendancePresence(day),
     marks: day.marks,
     firstInAt: day.firstInAt?.toISOString() ?? null,
     lastOutAt: day.lastOutAt?.toISOString() ?? null,
@@ -139,11 +142,25 @@ function toDayDto(
             },
           ];
     }),
+    elsewhere,
     waitingRegularisationId: waiting,
   };
 }
 
-/** My attendance: one of the caller's own records over a month, day by day, with its totals. */
+/** A person who came in, was on leave or had the day off is absent in none of their companies. */
+const ACCOUNTED_FOR: ReadonlySet<AttendancePresence | null> = new Set([
+  'in',
+  'late',
+  'waiting',
+  'away',
+  'day_off',
+] as const);
+
+/**
+ * My attendance: one of the caller's own records over a month, day by day, with its totals. A day
+ * absent here and accounted for in another of their companies is not told as an absence and counts
+ * for nothing in the totals. The team's month and the salary sheet, each of one company, count it.
+ */
 export async function readMyAttendanceMonth(
   ctx: QueryContext,
   rawInput: unknown,
@@ -165,11 +182,26 @@ export async function readMyAttendanceMonth(
         reason: 'employee_missing',
       });
     }
-    return { ...base, employeeId: null, days: [], totals: null, workingDays: null };
+    return {
+      ...base,
+      employeeId: null,
+      days: [],
+      totals: null,
+      workingDays: null,
+      leaveDays: null,
+    };
   }
   const { from, to } = monthSpan(input.month);
-  const { days, checkIns } = await loadAttendanceDays(ctx.tx, [person], from, to, now);
+  const { days, checkIns } = await loadAttendanceDays(ctx.tx, records, from, to, now);
   const own = days.get(person.id) ?? [];
+  const accounted = new Set(
+    [...days.values()]
+      .flat()
+      .filter((d) => ACCOUNTED_FOR.has(attendancePresence(d)))
+      .map((d) => d.date),
+  );
+  const elsewhere = (d: AttendanceDay) => d.status === 'absent' && accounted.has(d.date);
+  const counted = own.filter((d) => !elsewhere(d));
   const r = schema.regularisations;
   const waiting = await ctx.tx
     .select({ id: r.id, onDate: r.onDate })
@@ -186,13 +218,12 @@ export async function readMyAttendanceMonth(
     ctx.tx,
     [...checkIns.values()].map((c) => c.attendanceSiteId),
   );
-  const totals = attendanceTotals(own);
   return {
     ...base,
     employeeId: person.id,
-    days: own.map((d) => toDayDto(d, checkIns, names, waitingOn.get(d.date) ?? null)),
-    totals,
-    workingDays: workingDaysIn(totals),
+    days: own.map((d) => toDayDto(d, checkIns, names, elsewhere(d), waitingOn.get(d.date) ?? null)),
+    totals: attendanceTotals(counted),
+    ...workingDaysIn(counted),
   };
 }
 
@@ -243,7 +274,7 @@ export async function readTeamAttendanceDay(
               employeeId: p.id,
               name: p.name,
               isSelf: own.has(p.id),
-              presence: p.joinedOn > input.date ? null : attendancePresence(d),
+              presence: attendancePresence(d),
               status: d.status,
               marks: d.marks,
               firstInAt: d.firstInAt?.toISOString() ?? null,
@@ -285,8 +316,10 @@ export async function readAttendanceDayCounts(
     AttendancePresence,
     number
   >;
-  for (const [day] of days.values())
-    if (day !== undefined) byPresence[attendancePresence(day)] += 1;
+  for (const [day] of days.values()) {
+    const presence = day === undefined ? null : attendancePresence(day);
+    if (presence !== null) byPresence[presence] += 1;
+  }
   return AttendanceDayCountsDto.parse({ date: input.date, people: people.length, byPresence });
 }
 
@@ -369,6 +402,7 @@ export async function listCheckInsToReview(
       occurredAt: ev.occurredAt,
       attendanceSiteId: ev.attendanceSiteId,
       projectId: ev.projectId,
+      customerSiteId: ev.customerSiteId,
       distanceM: ev.distanceM,
       accuracyM: ev.accuracyM,
       selfieFileId: ev.selfieFileId,
@@ -415,6 +449,7 @@ export async function listCheckInsToReview(
         occurredAt: r.occurredAt.toISOString(),
         placeName: r.attendanceSiteId === null ? null : (names.get(r.attendanceSiteId) ?? null),
         atSite: r.projectId !== null,
+        noJobSite: r.projectId !== null && r.customerSiteId === null,
         distanceM: r.distanceM,
         accuracyM: r.accuracyM,
         canDecide: decides(ctx, own, person),
@@ -430,7 +465,8 @@ export async function listCheckInsToReview(
 
 /**
  * Requests to correct a day: those waiting in a company, oldest day first, for a decider (each
- * marked whether the caller may decide it); or the caller's own, newest day first.
+ * marked whether the caller may decide it); or the caller's own, newest day first, in one company
+ * of theirs when it is named.
  */
 export async function listRegularisations(
   ctx: QueryContext,
@@ -449,6 +485,7 @@ export async function listRegularisations(
         r.employeeId,
         own.map((o) => o.id),
       ),
+      input.entityId === undefined ? undefined : eq(r.entityId, input.entityId),
       after === null
         ? undefined
         : or(lt(r.onDate, after.date), and(eq(r.onDate, after.date), lt(r.id, after.id))),
@@ -532,6 +569,7 @@ export async function listAttendanceSites(
       lng: Number(row.lng),
       radiusM: row.radiusM,
       archivedAt: row.archivedAt?.toISOString() ?? null,
+      updatedAt: row.updatedAt.toISOString(),
     })),
   };
 }

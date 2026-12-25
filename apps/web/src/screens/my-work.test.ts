@@ -8,8 +8,8 @@ import { describe, expect, it } from 'vitest';
 import {
   claimsToDo,
   copyClaimHref,
+  daysToPutRight,
   dayToLookAt,
-  daysWithoutCheckOut,
   monthsToLookAt,
   myAttendanceHref,
 } from './my-work';
@@ -18,11 +18,14 @@ const TODAY = '2026-12-23';
 const day = (date: string, change: Partial<AttendanceDayDto> = {}): AttendanceDayDto => ({
   date,
   status: 'present',
+  dayOff: null,
+  presence: 'in',
   marks: [],
   firstInAt: null,
   lastOutAt: null,
   minutesWorked: null,
   checkIns: [],
+  elsewhere: false,
   waitingRegularisationId: null,
   ...change,
 });
@@ -33,6 +36,8 @@ describe('the days to look at', () => {
     expect(dayToLookAt(wrong, TODAY)).toBe('noCheckOut');
     expect(dayToLookAt({ ...wrong, waitingRegularisationId: newId() }, TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-17', { status: 'absent' }), TODAY)).toBe('absent');
+    const elsewhere = day('2026-12-17', { status: 'absent', elsewhere: true });
+    expect(dayToLookAt(elsewhere, TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-16'), TODAY)).toBeNull();
     expect(dayToLookAt(day('2026-12-24', { status: 'absent' }), TODAY)).toBeNull();
   });
@@ -45,22 +50,39 @@ describe('the days to look at', () => {
 
   it('come newest first, over the months read', () => {
     const none = { marks: ['no_check_out' as const], status: 'half_day' as const };
-    const month = (days: AttendanceDayDto[]) => ({
+    const records = [
+      { employeeId: 'a', entityId: 1 },
+      { employeeId: 'b', entityId: 3 },
+    ];
+    const month = (days: AttendanceDayDto[], employeeId: string | null = 'a') => ({
       month: days[0]?.date.slice(0, 7) ?? '',
-      records: [],
-      employeeId: 'e',
+      records,
+      employeeId,
       days,
       totals: null,
       workingDays: null,
+      leaveDays: null,
       today: '2027-01-04',
     });
-    expect(
-      daysWithoutCheckOut([
-        month([day('2027-01-01', none), day('2027-01-02', none)]),
-        month([day('2026-12-31', none), day('2026-12-30')]),
-        { ...month([day('2026-12-29', none)]), employeeId: null },
-      ]).map((d) => d.day.date),
-    ).toEqual(['2027-01-02', '2027-01-01', '2026-12-31']);
+    const absent = { status: 'absent' as const };
+    const found = daysToPutRight([
+      month([day('2027-01-01', none), day('2027-01-02', none)]),
+      month([day('2026-12-31', none), day('2026-12-30'), day('2026-12-28', absent)]),
+      // In every company of theirs, each day with the company it is of.
+      month([day('2027-01-02', absent), day('2026-12-29', none)], 'b'),
+      month([day('2026-12-29', none)], null),
+    ]);
+    const said = (days: typeof found.absent) => days.map((d) => [d.day.date, d.entityId]);
+    expect(said(found.noCheckOut)).toEqual([
+      ['2027-01-02', 1],
+      ['2027-01-01', 1],
+      ['2026-12-31', 1],
+      ['2026-12-29', 3],
+    ]);
+    expect(said(found.absent)).toEqual([
+      ['2027-01-02', 3],
+      ['2026-12-28', 1],
+    ]);
   });
 });
 

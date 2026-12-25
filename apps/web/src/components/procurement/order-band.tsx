@@ -31,8 +31,13 @@ export const stillToCome = (order: Pick<Order, 'lines'>) =>
     return qty === '0' ? [] : [{ line, qty }];
   });
 
+/** Whether the order is a draft to a vendor nothing more can be ordered from. */
+export const vendorGone = (order: Order): boolean =>
+  order.state === 'draft' && order.vendorArchived;
+
+/** How many days late the goods are; none before the order is sent, since nobody was to bring them. */
 const daysLate = (order: Order, today: string): number =>
-  order.overdue && order.expectedAt !== null
+  order.overdue && order.expectedAt !== null && order.state !== 'approved'
     ? Math.max(daysBetween(order.expectedAt, today), 1)
     : 0;
 
@@ -41,6 +46,9 @@ export async function OrderBadge({ order, today }: { order: Order; today: string
   const t = await getTranslations('buying');
   const late = daysLate(order, today);
   if (late > 0) return <StatusBadge tone="danger">{t('work.late', { days: late })}</StatusBadge>;
+  if (vendorGone(order)) {
+    return <StatusBadge tone="danger">{t('work.vendorArchived')}</StatusBadge>;
+  }
   if (ratesMissing(order)) {
     return <StatusBadge tone="warning">{t('work.ratesMissing')}</StatusBadge>;
   }
@@ -54,8 +62,9 @@ export async function OrderBadge({ order, today }: { order: Order; today: string
 /**
  * The one thing an order waits for (docs/03-roadmap-appendix/phase3.md §7.2), with its button for a
  * person who may do it, or who does: its rates, its approval, sending it, the goods, the rest of
- * them. The approval's button names the total, which only a reader of rates is ever offered. One
- * that has ended says how, and what was written down about it.
+ * them. The approval's button names the total, which only a reader of rates is ever offered. A draft
+ * to a vendor archived since can only be cancelled. One that has ended says how, and what was
+ * written down about it.
  */
 export async function OrderBand({
   order,
@@ -96,6 +105,18 @@ export async function OrderBand({
           : order.draftedByName === null
             ? t('draftedOn', { date: day })
             : t('draftedBy', { name: order.draftedByName, date: day });
+      if (vendorGone(order)) {
+        return band(
+          t('vendorArchived'),
+          t(allowed.cancel ? 'vendorArchivedCancel' : 'vendorArchivedNote', {
+            vendor: order.vendorName,
+          }),
+          allowed.cancel ? (
+            <OrderTaskButton task="cancel">{t('cancelOrder')}</OrderTaskButton>
+          ) : undefined,
+          t('vendorArchivedWho'),
+        );
+      }
       if (ratesMissing(order)) {
         return band(
           t('rates'),
@@ -150,7 +171,13 @@ export async function OrderBand({
           : order.expectedAt === null
             ? t('noDay')
             : t('due', { date: formatDate(order.expectedAt) }),
-        late > 0 ? t('lateNote') : t('receiveNote'),
+        allowed.receive
+          ? late > 0
+            ? t('lateNote')
+            : t('receiveNote')
+          : late > 0
+            ? t('lateCall')
+            : t('sentOn', { date: formatDate(order.sentAt ?? order.createdAt) }),
         allowed.receive ? (
           <Button asChild>
             <Link href={purchaseHref(order.id, 'receive')}>{t('receive')}</Link>

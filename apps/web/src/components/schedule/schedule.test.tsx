@@ -19,6 +19,7 @@ import { CompanyRow } from './company-row';
 import { ConflictList } from './conflict-list';
 import { CrewList } from './crew-list';
 import { DayColumns } from './day-columns';
+import { DayBar } from './day-bar';
 import { DayList } from './day-list';
 import { VisitBand, VisitFacts } from './visit-parts';
 import { WaitingList } from './waiting-list';
@@ -89,6 +90,7 @@ const clash = (over: Partial<ScheduleConflictDto> = {}): ScheduleConflictDto => 
   personId: RAVI,
   slotId: OTHER,
   projectNo: 'PRJ/0002',
+  customerName: null,
   unavailabilityId: null,
   unavailabilityKind: null,
   neededMin: null,
@@ -114,6 +116,8 @@ const board: ScheduleBoardDto = {
   ],
   slots: [slot],
   away: [],
+  busy: [],
+  holidays: [],
   people: [],
   crewMembers: [],
   truncated: false,
@@ -138,6 +142,19 @@ const weekOf = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = 
     <WeekTable entityId={1} board={{ ...board, days: 7, ...over }} days={days} today={DAY} />
   </DndContext>
 );
+
+const agendaOf = (over: Partial<ScheduleBoardDto> = {}, days: readonly string[] = [DAY]) => {
+  const shown = { ...board, ...over };
+  return (
+    <Agenda
+      entityId={1}
+      board={shown}
+      days={days}
+      names={names}
+      crews={Object.fromEntries(shown.crewMembers.map((crew) => [crew.crewId, crew.name]))}
+    />
+  );
+};
 
 describe('the company of the schedule', () => {
   it('is one box on a phone and a row of buttons on a computer, each with what waits there', () => {
@@ -166,9 +183,20 @@ describe('the company of the schedule', () => {
 
 describe('a clash in words', () => {
   it('names whom and with what, for each', () => {
-    const words = read(<ConflictList conflicts={[clash(), IN_TRAINING, TRAVEL]} names={names} />);
-    expect(words).toContain('This clashes with 3 other bookings');
-    expect(words).toContain('Ravi already has a visit for PRJ/0002 at this time.');
+    const gone = clash({ kind: 'cannot_go', slotId: null, projectNo: null });
+    const conflicts = [clash({ customerName: 'Gita Bai' }), IN_TRAINING, TRAVEL, gone];
+    const words = read(<ConflictList conflicts={conflicts} names={names} />);
+    expect(words).toContain('This clashes with 4 other bookings');
+    // Nobody is booked twice when it is only that somebody cannot go.
+    const alone = read(<ConflictList conflicts={[gone]} names={names} />);
+    expect(alone).toContain('Not everybody on this visit can go');
+    expect(alone).not.toContain('another booking');
+    expect(words).toContain('Ravi already has a visit for Gita Bai at this time.');
+    expect(words).toContain('Ravi no longer works here. Choose somebody else.');
+    // A customer whose details were removed has a number only.
+    expect(read(<ConflictList conflicts={[clash()]} names={names} />)).toContain(
+      'Ravi already has a visit for PRJ/0002 at this time.',
+    );
     expect(words).toContain('Ravi is in training at this time.');
     expect(words).toContain('Ravi needs 47 minutes on the road and has 16.');
   });
@@ -190,16 +218,22 @@ describe('a clash in words', () => {
       { ...slot, conflicts: [clash()] },
       { ...slot, id: OTHER, customerName: 'Suresh Jat', village: null, conflicts: [TRAVEL] },
     ];
-    const html = render(<ClashBand entityId={1} visits={visits} names={names} week={false} />);
-    expect(html).toContain('2 visits clash with another booking');
+    const html = render(<ClashBand entityId={1} visits={visits} names={names} day={DAY} />);
+    expect(html).toContain('2 visits need a look');
     expect(html).toContain('Kamla Devi, Sikar, at 10:30.');
     expect(html).not.toContain('Suresh Jat');
     expect(html).toContain('Show the next');
     expect(html).toContain(`href="/projects/schedule/1/${slot.id}"`);
-    const one = read(<ClashBand entityId={1} visits={visits.slice(0, 1)} names={names} week />);
+    const one = read(
+      <ClashBand entityId={1} visits={visits.slice(0, 1)} names={names} day={undefined} />,
+    );
     expect(one).toContain('Kamla Devi, Sikar, on 02-12-2026 at 10:30.');
     expect(one).not.toContain('Show the next');
-    expect(render(<ClashBand entityId={1} visits={[]} names={names} week />)).toBe('');
+    // One that began the evening before the day shown says so.
+    const night = visits.slice(0, 1);
+    const after = <ClashBand entityId={1} visits={night} names={names} day="2026-12-03" />;
+    expect(read(after)).toContain('Kamla Devi, Sikar, on 02-12-2026 at 10:30.');
+    expect(render(<ClashBand entityId={1} visits={[]} names={names} day={undefined} />)).toBe('');
   });
 });
 
@@ -225,7 +259,7 @@ describe('the day by the hour', () => {
 
   it('shows a crew’s visit in the column of each of its people, where it is not dragged', () => {
     const ofCrew = { ...slot, engineerId: null, crewId: CREW };
-    const crewMembers = [{ crewId: CREW, memberIds: [RAVI, ASHA] }];
+    const crewMembers = [{ crewId: CREW, name: 'Pumps', memberIds: [RAVI, ASHA] }];
     const html = render(dayOf({ slots: [ofCrew], crewMembers }));
     expect(html.match(/With the crew/g)).toHaveLength(2);
     expect(html).not.toContain('cursor-grab');
@@ -239,6 +273,68 @@ describe('the day by the hour', () => {
     );
     expect(own).not.toContain('With the crew');
     expect(own).toContain('cursor-grab');
+  });
+
+  it('says the hours of a person who is busy in another company, and nothing more of it', () => {
+    const busy = [{ personId: ASHA, startsAt: at('10:00'), endsAt: at('13:00') }];
+    const words = read(dayOf({ busy }));
+    expect(words).toMatch(/Busy in another company 10:00 to 13:00/);
+    // The head of her column no longer says that she has no visit.
+    expect(render(dayOf({ busy }))).toContain('aria-label="Asha, Busy in another company"');
+    expect(read(dayOf({ busy, slots: [] })).split('Busy in another company')).toHaveLength(3);
+    expect(read(weekOf({ busy }))).toContain('Busy in another company, 10:00 to 13:00');
+    expect(read(agendaOf({ busy }))).toContain('Asha is busy in another company, 10:00 to 13:00.');
+  });
+
+  it('puts the hour before the name on a short card beside another, and says both whole', () => {
+    const half = { startsAt: at('13:30'), endsAt: at('14:00') };
+    const two = [
+      { ...slot, ...half },
+      { ...slot, ...half, id: OTHER, customerName: 'Ramkishore Meena' },
+    ];
+    expect(read(dayOf({ slots: two }))).toMatch(/13:30 Ramkishore Meena .* 13:30 to 14:00/);
+    expect(render(dayOf({ slots: two }))).toContain(
+      'title="Ramkishore Meena, Sikar, 13:30 to 14:00"',
+    );
+    expect(read(dayOf({ slots: [{ ...slot, ...half }] }))).toContain('Kamla Devi, 13:30');
+  });
+
+  it('says both days of a visit over midnight, wherever it is shown', () => {
+    const night = { ...slot, startsAt: at('2026-12-01T23:00'), endsAt: at('02:00') };
+    expect(read(dayOf({ slots: [night] }))).toContain('01-12 23:00 to 02-12 02:00');
+    // In the week on both days; moved from the day it starts on.
+    const week = render(weekOf({ slots: [night] }));
+    expect(week.split(`href="/projects/schedule/1/${slot.id}"`)).toHaveLength(3);
+    expect(week.split('cursor-grab')).toHaveLength(2);
+    const phone = read(agendaOf({ slots: [night] }));
+    expect(phone).toContain('01-12 23:00');
+    expect(phone).toContain('02:00');
+  });
+
+  it('names the public holiday of the day and of the week', () => {
+    const holidays = [{ day: DAY, name: 'Republic Day' }];
+    expect(read(weekOf({ holidays }))).toContain('Public holiday: Republic Day');
+    expect(read(agendaOf({ holidays }, WEEK))).toContain(
+      '02-12-2026 is a public holiday: Republic Day',
+    );
+    const bar = (day: string, holiday?: string) =>
+      read(
+        <DayBar
+          address={{ entityId: 1, day, tab: 'day' }}
+          days={[day]}
+          today={DAY}
+          holiday={holiday}
+          engineers={[]}
+        />,
+      );
+    expect(bar(DAY, 'Republic Day')).toContain('Public holiday: Republic Day');
+    expect(bar('2026-12-06')).toContain('Sunday 06-12-2026');
+  });
+
+  it('names an archived crew on the phone', () => {
+    const ofCrew = { ...slot, engineerId: null, crewId: CREW };
+    const crewMembers = [{ crewId: CREW, name: 'Pumps', memberIds: [RAVI] }];
+    expect(read(agendaOf({ slots: [ofCrew], crewMembers }))).toContain('Site survey, Pumps');
   });
 
   it('a visit that is over is not dragged', () => {
@@ -280,7 +376,8 @@ describe('the week', () => {
     expect(html).toMatch(/<th scope="col"[^>]*>Wed 02-12, today<\/th>/);
     const cell = html.slice(html.indexOf(`data-cell="${RAVI}|${DAY}"`));
     expect(cell.slice(0, cell.indexOf('</td>'))).toContain('Kamla Devi');
-    expect(html.match(/Kamla Devi/g)).toHaveLength(1);
+    // Once in words; the card's title says the whole of it to the mouse.
+    expect(read(weekOf()).match(/Kamla Devi/g)).toHaveLength(1);
   });
 
   it('marks the days of an approved leave, and not the day whose midnight ends it', () => {
@@ -437,6 +534,11 @@ describe('the crews', () => {
       name: 'Pumps',
       leadId: RAVI,
       memberIds: [ASHA, RAVI],
+      members: [
+        { id: ASHA, name: 'Asha', standing: 'goes' as const },
+        { id: RAVI, name: 'Ravi', standing: 'goes' as const },
+      ],
+      visitsToCome: 1,
       archivedAt: null,
       nextVisit: {
         id: slot.id,
@@ -451,7 +553,17 @@ describe('the crews', () => {
     const words = read(
       <CrewList
         entityId={1}
-        crews={[crew, { ...crew, id: OTHER, name: 'Roofs', memberIds: [RAVI], nextVisit: null }]}
+        crews={[
+          crew,
+          {
+            ...crew,
+            id: OTHER,
+            name: 'Roofs',
+            memberIds: [RAVI],
+            nextVisit: null,
+            visitsToCome: 0,
+          },
+        ]}
         names={names}
       />,
     );
@@ -481,17 +593,22 @@ describe('one visit', () => {
     moveTo: null,
     ...over,
   });
-  const band = (seen: ScheduleVisitDto, clashing = false) => (
+  const band = (seen: ScheduleVisitDto, clashing = false, now = NOW) => (
     <VisitBand
       read={seen}
       acted={{ entityId: 1, visit: seen.visit, who: 'Ravi' }}
       clashing={clashing}
+      now={new Date(now)}
     />
   );
 
   it('its band says what it needs, or how it ended', () => {
     expect(read(band(visit()))).toContain('The time is kept, and nobody is told yet');
     expect(read(band(visit({ passed: true })))).toContain('gone by without being confirmed');
+    // Begun, it can be moved or cancelled and no longer confirmed: nobody is asked to.
+    const begun = read(band(visit(), false, Date.parse(at('10:45'))));
+    expect(begun).toContain('gone by without being confirmed');
+    expect(begun).not.toContain('Confirm it');
     expect(render(band(visit({}, { state: 'confirmed' })))).toBe('');
     expect(read(band(visit({ passed: true }, { state: 'confirmed' })))).toContain(
       'This visit should be over',
@@ -502,6 +619,20 @@ describe('one visit', () => {
     expect(
       read(band(visit({ cancelReason: 'The customer is away' }, { state: 'cancelled' }))),
     ).toContain('This visit is cancelled The customer is away');
+    // Whoever was to go has left: another hour would not mend it, another person does.
+    const left = [clash({ kind: 'cannot_go', slotId: null, projectNo: null })];
+    const gone = read(band(visit({}, { state: 'confirmed', conflicts: left }), true));
+    expect(gone).toContain('Somebody else has to go on this visit');
+    expect(gone).toContain('Choose who goes');
+    // One who has not signed in yet has not left.
+    const notYet = clash({ kind: 'no_sign_in', slotId: null, projectNo: null });
+    const waits = read(band(visit({}, { state: 'confirmed', conflicts: [notYet] }), true));
+    expect(waits).toContain('Whoever goes on this visit cannot sign in yet');
+    expect(waits).toContain('Ravi cannot sign in yet. Choose somebody else.');
+    expect(waits).toContain('Choose who goes');
+    expect(waits).not.toContain('no longer works here');
+    const both = read(band(visit({}, { state: 'confirmed', conflicts: [...left, clash()] }), true));
+    expect(both).toContain('This visit clashes with another booking');
     expect(read(band(visit({ projectState: 'on_hold' })))).toContain('is on hold');
     expect(read(band(visit({ projectState: 'completed' })))).toContain('has ended');
   });
@@ -511,7 +642,7 @@ describe('one visit', () => {
     const clashing = visit({ moveTo: at1 }, { conflicts: [clash()] });
     const words = read(band(clashing, true));
     expect(words).toContain('Ravi already has a visit for PRJ/0002 at this time.');
-    expect(words).toContain('It is not confirmed yet.');
+    expect(words).toContain('This visit is not confirmed yet.');
     expect(words).toContain('Move it to 14:00');
     const nextDay = visit({
       moveTo: {
@@ -573,7 +704,7 @@ describe('one visit', () => {
       <DayList entityId={1} read={visit({ day: day as unknown as ScheduleVisitDto['day'] })} />,
     );
     expect(words).toMatch(
-      /08:30 Busy with another visit 08:30 to 09:30 10:30 This visit 10:30 to 11:30 13:00 Suresh Jat, Chomu/,
+      /08:30 Busy in another company 08:30 to 09:30 10:30 This visit 10:30 to 11:30 13:00 Suresh Jat, Chomu/,
     );
   });
 });

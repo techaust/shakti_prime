@@ -4,6 +4,7 @@ import type { ExpenseApprovalLineDto } from '@shakti/contracts';
 import { useIsPhone } from '@shakti/ui';
 import { BesideRow, BesideRows } from '@shakti/ui/beside-row';
 import { Section } from '@shakti/ui/section';
+import { ReceiptText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Fragment, useState } from 'react';
 import { formatDate, formatRupees } from '../../screens/format';
@@ -107,6 +108,12 @@ function SpendWords({ line }: { line: ExpenseApprovalLineDto }) {
           </time>
           {`, ${job}`}
         </span>
+        {line.receiptFileId === null ? null : (
+          <span className="text-text-muted text-body-dense flex items-center gap-1">
+            <ReceiptText aria-hidden className="size-3.5 shrink-0" />
+            {t('receipt')}
+          </span>
+        )}
       </span>
       <span className="flex grow flex-col items-end gap-0.5 text-right">
         <span className="font-semibold tabular-nums">{formatRupees(line.amount)}</span>

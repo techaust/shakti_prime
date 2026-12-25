@@ -84,7 +84,7 @@ export default async function AttendanceDecisionPage({
   }
   const row = read.data;
   const [say, asks] = await Promise.all([decisionWords(), acceptWords(row)]);
-  const { what, why } = say(row);
+  const { what, before, why } = say(row);
   const about = { kind: row.kind, id: row.id, employeeName: row.employeeName, day: row.day };
   const came = row.kind === 'check_in' && (row.type === 'office_in' || row.type === 'site_in');
   return (
@@ -99,7 +99,14 @@ export default async function AttendanceDecisionPage({
       <WaitBand
         tone="you"
         title={t(row.kind === 'correction' ? 'waitsDay' : came ? 'waitsIn' : 'waitsOut')}
-        detail={row.kind === 'correction' ? `${what}.` : `${what}. ${why}`}
+        detail={
+          row.kind === 'check_in'
+            ? `${what}. ${why}`
+            : [what, before]
+                .filter((words) => words !== undefined)
+                .map((words) => `${words}.`)
+                .join(' ')
+        }
       />
       {row.kind === 'check_in' ? (
         <CheckIn row={row} came={came} />
@@ -128,7 +135,13 @@ async function CheckIn({
       <Section title={t('where')}>
         {distanceM === null || allowedM === null ? (
           <p className="text-text-muted">
-            {t(row.cause === 'no_place' ? 'noPlace' : 'nothingToMeasure')}
+            {t(
+              row.cause === 'no_place'
+                ? 'noPlace'
+                : row.cause === 'no_job_site'
+                  ? 'noJobSite'
+                  : 'nothingToMeasure',
+            )}
           </p>
         ) : (
           <WherePhoneWas
@@ -151,8 +164,18 @@ async function CheckIn({
           <Facts
             items={[
               { id: 'time', label: t('time'), value: time, numeric: true },
-              { id: 'from', label: t('from'), value: place ?? t('notKnown') },
-              { id: 'distance', label: t('distance'), value: metres(distanceM), numeric: true },
+              // At a job with no place set nothing was measured, as the sentence beside says.
+              ...(row.cause === 'no_job_site'
+                ? []
+                : [
+                    { id: 'from', label: t('from'), value: place ?? t('notKnown') },
+                    {
+                      id: 'distance',
+                      label: t('distance'),
+                      value: metres(distanceM),
+                      numeric: true,
+                    },
+                  ]),
               { id: 'accuracy', label: t('accuracy'), value: metres(accuracyM), numeric: true },
               ...(allowedM === null
                 ? []

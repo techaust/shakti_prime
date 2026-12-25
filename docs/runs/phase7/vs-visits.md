@@ -5,9 +5,9 @@
 | Branch | `feat/vs-visits` on GitHub, from `main` once `feat/vs-projects` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the screens and the journeys are written and every branch the lane names is taken in; the seven specs pass without their pictures; the full suite waits for an empty database |
-| Next step | the full security suite on an empty database, then the journeys and pictures on another, then the report |
+| Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026; the fix round on Opus 5.6 at high, seat 9, 25-12-2026 |
+| State | the review's findings are mended and checked (seat 9, 25-12-2026) |
+| Next step | the full security suite on GitHub, the pictures named in the fix round's report, then the merge |
 
 ## Brief
 Part two of [vs-projects](vs-projects.md), moved here word for word from that file. The sections "Two slices, not one", "What both must wait for", "Rules for both parts" and "How this slice runs" stand in both files, so that each is read alone. A choice the drafter made is marked **(lead to confirm)**; the answers are the rows "projects" of `visual-borders.md` §2. A function that is new in the drawing is marked **NEW**.
@@ -445,8 +445,482 @@ It holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. The merge is `e818
 - **A date is held together** by the kit's `keepDates()`, in place of this slice's own.
 - **Still wanted of the shell:** `ListFilters` wide enough for its words.
 
+#### Checks without a database, on the code after the merge
+| Check | Result |
+|---|---|
+| typecheck, lint, format, copy lint, whole | passed (lint of `apps/web/src/screens` and web's typecheck again after the last change) |
+| unit tests | contracts 382, domain 4,514, db 249, web 3,598 and 1 skipped, ui 271, tokens 218, voice 51, voice-agent 72, field 591, tally-connector 151 and 1 skipped, copy-lint 20; none failed |
+| `db:generate`, `db:docs`, `machines:docs` | nothing to write |
+| build; `js-budget` | passed; 151 pages within budget, no limit raised. After the merge an order's page (212.2 of 212) and `/projects` (192.1 of 192) were over it. The addresses in `screens/projects.ts` had brought the queue's and the schedule's along, so what builds an address is a file of its own now (`address.ts`): 211.8 and 192.0. **Neither has room to spare** |
+| `check-doc-links.py` | one bad path, not ours (`fu-label-files.md`) |
+
+Lighthouse was not run.
+
+#### The security suite, one whole green run
+On `b90eef78e`, on the empty database on 54331, first and alone, each workspace whatever the one before it gave (`turbo run test:security --concurrency=1 --continue=always`), 34 minutes: **db 3,970 passed, domain 3,749 passed, web 973 passed and 3 skipped; none failed.** This replaces the run in two parts above. What changed after it is named in the last section.
+
+#### The changed queue read at volume
+Once, on that used database: `project-board-explain.ts --keep` and `approvals-explain.ts` (10,000 made-up projects over four companies, the third run of each, under the policies). The new rule of who files, what is ready to send and what a customer owes costs nothing that can be measured.
+
+| Papers and approvals | `app_user`, now (before) | `app_reader`, now (before) |
+|---|---|---|
+| the query, *For you to do*, an Executive, four companies | 45.5 ms | 45.3 ms |
+| the query, *Waiting for others*, the same | 44.7 ms | 44.4 ms |
+| the query, *For you to do*, a Project Manager, two companies | 30.0 ms | 29.6 ms |
+| the whole read, an Executive, four companies | 48.9 ms (48.5) | 38.9 ms (48.1) |
+| the whole read, a Project Manager, two | 27.5 ms (33.8) | 28.0 ms (33.1) |
+| the whole read, a Field Engineer | 17.1 ms (16.0) | 20.7 ms (13.3) |
+| a paper beside its form | 6.2 ms (6.5) | 6.4 ms (4.4) |
+
+Differences of a few milliseconds are the machine's: another agent was working on it.
+
+### 24-12-2026, seat 7 (lane 824): desktop light on the last merge
+In the Linux image, a new database, on the code of `b90eef78e`. **By my mistake the whole of the journeys ran, not the seven specs:** Playwright compares a bare `visits` with the whole path, and this folder is called `vs-visits`. Specs are named `e2e/visits.spec.ts` from now on. The run: **708 passed, 14 skipped, 1 failed, 4 not run behind it.** The pictures it wrote for specs that are not this slice's are put back.
+
+- **The one that failed was this slice's own journey**, the Field Engineer's queue: it still expected three papers to check. By the projects' new rule they stand under *Waiting for others* with no button, since the customer is not that engineer's, and the journey now says so.
+- **It showed a fault, mended with tests:** such a paper said "Someone who may see identity and bank papers checks it", of a photo of a roof. It says "Someone who looks after this customer checks it", and the paper's own page the same in its words.
+- **The cards stood two by two**, each time broken over three lines. They stand one under the other now, as drawn, for the free times and for the kinds of a paper.
+- After it, on the used database, `document-collection` and `schedule` passed (30 with the first two of `visits`). `visits` cannot run twice: its customer has the first run's message too. **So `visit-book-free-times` is still to be made in light.**
+
+| Picture | Beside the drawing |
+|---|---|
+| `schedule-book-clash` | the free times are cards, the chosen one marked |
+| `approvals-paper` | the kinds are cards, as drawn; they end 60 px short of what stands under them, since the kit puts two side by side where there is room |
+| `approvals` | the rows' buttons are whole |
+| `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back` | the stray strips over a closed fold are gone; *Load increase*, not needed, has no tick (vs-projects, its S17) |
+| the others of the seven specs | not changed |
+
+**Scores in light:** *Book and move a visit* **9**, up from 8: the hour's box is the browser's own and may say AM and PM. *Papers and approvals* stays **8**: `ListFilters` still cuts "Papers, approvals and checks", the shell's. The others stand at 9. No other project is finished yet, so these mends call for no further verify run.
+
+### 24-12-2026, seat 7 (lane 824): desktop light, the seven specs on a new database
+Update mode, in the Linux image, on the code of `627e75dd2` (only journeys, pictures and this file changed since): **45 passed, 2 skipped, none failed.** The run wrote two pictures:
+
+- `visit-book-free-times`: committed. The free times stand one under the other with the chosen one marked, as drawn, in a narrower column than the drawing's. The score of *Book and move a visit* stays 9.
+- `orchestrator-late-notice`: **put back to `main`'s picture, not committed.** Its words, order and boxes are the same; the edges of its letters differ by a fraction of a pixel, more than the 300 pixels allowed. The run before, on the same notice, left the picture as it was, so it is not this slice's change. What moves the letters was not found: the verify run compares it with `main`'s picture, and may fail on it.
+
+### 24-12-2026, seat 7 (lane 824): desktop dark on the last merge
+The seven specs in update mode, in the Linux image, on a new database and the same code: **45 passed, 2 skipped, none failed.** Eight pictures were written, the same eight that changed in light: `visit-book-free-times`, `schedule-book-clash`, `approvals`, `approvals-paper`, `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back`. `orchestrator-late-notice` was left as it was. Each was opened beside its light one: the same parts in the same places, the chosen card, the badges and the red band told apart, nothing cut that is whole in light.
+
+**Scores in dark**, as in light: *Book and move a visit* **9** (the browser's own hour box); *Papers and approvals* **8** (`ListFilters` cuts "Papers, approvals and checks", the shell's); the others 9.
+
+### 24-12-2026, seat 7 (lane 824): the phone on the last merge
+The seven specs in update mode, in the Linux image, on a new database, on the code of `627e75dd2`: **47 passed, none failed or skipped.** Seventeen pictures were written; each was opened beside its old one, and those the prototype draws beside the drawing. `orchestrator-late-notice` was left as it was.
+
+| Pictures | What changed |
+|---|---|
+| `approvals`, `approvals-waiting` | the kit's phone rows: the customer and the time on the first line, a line between the rows, no card and no labels, as drawn. *Check* stands under its row at full width by the kit's rule; the drawing has it small, at the right |
+| `approvals-paper`, `visit-book-free-times`, `schedule-book-clash` | the choices are cards at full width, the chosen one marked, as drawn |
+| `schedule-time-away-line` | the kit's phone row; *Remove* under it at full width, at the right in the drawing |
+| `schedule-time-away`, `schedule-visit-clash`, `visit-assistant-proposal`, `project-papers` | only the page's head, which starts 28 px higher |
+| `project-answer`, `project-answer-returned`, `subsidy-steps`, `subsidy-sent-back` | the head; the stray strips over a closed fold are gone; the full sentence under *Record the answer* has its room; *Load increase*, not needed, is not filled |
+| `project-cancel-visits-dialog`, `visit-cancel-customer-told`, `visit-cancel-customer-not-told` | **a fault, mended:** the sentence about the customer stood smaller than the one above it |
+
+**The mend:** `text-sm` came into `components/projects/customer-told.tsx` (vs-projects' file) with #488, and is taken out again: on a phone it is a size below the dialog's own words, on a computer the same size. The three new pictures were not kept: the ones committed before show the sentence at its right size, and the phone's verify run proves the mend against them. In light and dark the same three dialogs hold the sentence, and no picture should change, since none did when the class came in. After it: typecheck, the lint of the folder, 107 unit tests of `projects` and `schedule`, the build and the 151 page weights pass.
+
+**Not this slice's, left as they are:**
+- *Where it goes* on the phone: the project's link stands 5 px below its label. The kit's `Facts` gives a value with a link room above and below, and its label none.
+- `approvals` ends in a strip of the phone's foot bar. That is the picture's, not the screen's: `snap()` measures the page before its masks make it 16 px longer.
+
+**Scores on the phone:** *Papers and approvals* **8** (`ListFilters` cuts the second filter and the words typed in the first; the row's button); *Book and move a visit* **9** (the browser's own hour box); *Time away* **9** (the row's button); the others 9.
+
+### 24-12-2026, seat 7 (lane 824): the verify runs on the final code
+The seven specs, in the Linux image, on the code of `e8b6692d8`, no picture written (`--update-snapshots=none`).
+
+- **Desktop light: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` with `main`'s picture among them. The 2 skipped are the phone's own checks at 320 pixels. The database was new, and its seed ran twice: the first try waited 27 minutes for the lock and was cut off by its own time limit while it seeded. That seed was left to finish, no journey had run, and the second try seeded again and ran them all. The seed is made to be run again, so the run counts (the coordinator's word).
+- **Desktop dark: 45 passed, 2 skipped, none failed**, `orchestrator-late-notice` among them, on a new database seeded once. The skipped are the same two.
+- **Phone: 47 passed, none failed or skipped**, on a new database seeded once. `project-cancel-visits-dialog`, `visit-cancel-customer-told` and `visit-cancel-customer-not-told` match the pictures committed before the class came in, so the mend is proven.
+
+### 24-12-2026, seat 7 (lane 824): done
+Built in seat 7's cloud VM, worktree slot 54331. This section is the summary; the sections above hold the detail and stay true for the tree each names.
+
+**It stands on** `feat/vs-projects` at `8fdf9e859`, which holds `main` at `63a819c69` (#488) and `feat/vs-kit-rows`. Not here: what seat 15 pushed after that, and `main` from #489 on (#490 the kit's rows, #491 `fix/fu-read-then-done`). They are for the fix round or the prep. This slice has no migration of its own.
+
+**What was built**
+- Visit schedule: the day's board, the week, time away and crews, one visit with its acts, booking and moving (`app/(bos)/projects/schedule`, `components/schedule`, `screens/schedule*.ts`, `actions/schedule.ts`, `visits.ts`). A drop asks before it moves; by keyboard and on a phone the same is done without dragging.
+- Papers and approvals: the queue in two lists, and the page that checks a paper (`app/(bos)/projects/approvals`, `components/approvals`, `screens/approvals*.ts`, `actions/approvals.ts`, `document-collection.ts`).
+- The reads and commands under them, from the early check, the help pages and the menu's two entries.
+
+**Checks on the final code**
+| Check | Result |
+|---|---|
+| The seven specs, no picture written, each project on a new database | light 45 passed, 2 skipped; dark 45 passed, 2 skipped; phone **47 passed**, the three dialogs of the mend among them |
+| typecheck, lint, format, copy lint, whole repository | passed |
+| unit tests | web 3,600 passed, 1 skipped; contracts 382; the other workspaces as in "Checks without a database", their code unchanged |
+| `check-doc-links.py` | one bad path, not ours (`fu-label-files.md`) |
+| Build; page weights | passed; 151 pages within budget, no limit raised |
+| The security suite, whole | db 3,970, domain 3,749, web 973 and 3 skipped, none failed, **on `b90eef78e`, not on the last commit.** Since then: words and layout of web components, `en.json`, a comment in `contracts`, a journey and pictures. No command, query, policy or migration |
+| Reads at volume | above, "The changed queue read at volume" and "Plans at volume" |
+| Lighthouse | **not run** |
+
+Light's database was seeded twice, since its first try was cut off while it seeded; the seed is made to be run again and no journey had run, so the run counts.
+
+**Scores against the 10/10 checklist**
+| Screen | Light | Dark | Phone | What keeps it from 10 |
+|---|---|---|---|---|
+| The day, the week | 9 | 9 | 9 | with many engineers, those with a visit may stand out of sight; a long name is cut |
+| One visit | 9 | 9 | 9 | the clash says "another booking" where the drawing names who cannot come |
+| Book, move | 9 | 9 | 9 | the hour's box is the browser's own and may say AM and PM |
+| Time away and its form | 9 | 9 | 9 | a day is typed, not picked; on a phone *Remove* stands under its row |
+| Crews | 9 | 9 | 9 | the next visit is one long link |
+| Papers and approvals | **8** | **8** | **8** | `ListFilters` cuts "Papers, approvals and checks"; on a phone *Check* stands under its row |
+| Check a paper | 9 | 9 | 9 | no *Turn* of the picture |
+
+**Papers and approvals does not pass point 10**, and it cannot be mended in this slice. The scores are the builder's own; the design skill was not in this session.
+
+**For the lead**
+1. `listProjectPeople()` is stricter than asked: whoever books visits gets names and which of them are Field Engineers, with every other role unsaid.
+2. `fix/fu-read-then-done` (#491) is not in this slice. Its screens do not yet send what they showed (`seen`): the fix round's.
+3. `/projects` weighs 192.0 of 192 kB and an order's page 211.8 of 212. The next thing added to either needs room made first.
+
+**For the others**
+| Whose | What |
+|---|---|
+| seat 15, `components/projects/customer-told.tsx` | `text-sm`, there since #488, is taken out here: on a phone the sentence about the customer was smaller than the words beside it. `feat/vs-projects` still has it |
+| seat 15 or the prep, pictures | the kit's and the projects' changes also change light pictures of `design`, `discom-packs`, `expense-approval`, `field-jobs`, `inventory-home`, `job-costs`, `project-handover`, `projects`, `qc-costs`, `salary-sheet` and `targets`; they are not made again here |
+| the kit, `Facts` | on a phone a value with a link stands 5 px below its label |
+| the kit, `PhoneRow` | a row with something at its right has its button under it at full width; the drawing has it at the right |
+| the shell, `ListFilters` | too narrow for its words, and for the search's |
+| `e2e/support/snap.ts` | it measures the page before its masks make it longer, so the phone's `approvals` ends in a strip of the foot bar |
+| `orchestrator-late-notice` | varies from run to run in light: the update run on the code of `627e75dd2` wrote it anew, its letters moved by a fraction of a pixel, while the run before that and the verify run on `e8b6692d8` matched `main`'s. It stays `main`'s; the cause was not found |
+| `packages/domain/tests/commands/schedule.test.ts` | a limit of the test, not of the product: on a much used database 9 of its 80 fail, since the board shows 200 people and earlier runs leave more |
+
+**Skills loaded:** `add-command`, `vercel-react-best-practices`, `vercel-composition-patterns`, `web-design-guidelines`.
+
+**Unfinished:** nothing of the brief but what is named above. The next step is the review.
+
 ### 24-12-2026, the lead: what a person read is what happens
 
 `fix/fu-read-then-done` has looked at every command a person starts (its run file, section 3). High rows of this area: **a visit confirmed to the customer after it was moved (tried).** On that branch the commands take `seen` and refuse, with who changed what; the helper comes first (`report: fu-read-then-done helper`). In this slice's fix round the screens send what they showed, keep what was typed, show what changed and ask again. If the round is over before the branch is there, say so in the report and leave it: the last round there does it.
 
+### 25-12-2026, the lead: the review's findings, ruled
+
+Every finding stands and is mended in this round, each high and medium one with a test that fails without the mend. First take `origin/feat/vs-projects` in (`1fc6ae422` or later: it holds `main` up to #491, its migrations are 0477 to 0479, and its pictures are final). A migration of this slice comes after its last one.
+
+- **H1:** the form sends only people who still work for the company, and names the one who left ("no longer works here, and is taken off when you save"). When that person led the crew, a new lead is asked for. An archive never checks the members.
+- **H2 and H3, with `seen` from #491:** the form sends the clashes it showed (visits and time away) and the visits of the step it showed. Under the project's lock a clash or a visit that was not among them is refused as a change since the page was read; what was typed stays, and the page then shows what is new. A reason covers only the clashes it was typed for. Test two people at once, in both orders, for a booking and for a move.
+- **M1:** the visit's own person or crew is always among the options, marked when no longer to be chosen for another visit; `main`'s `visit-form.test.tsx` is carried over, and M6's name with it.
+- **M2:** the hours `app.schedule_busy()` knows are shown on the board's column and beside the form as "Busy in another company", with the hours alone: no customer, place or company's name.
+- **M3:** people who are not active are not offered, and the command refuses them. A visit they already have stays, marked as a clash to be solved.
+- **M4:** the form says before saving whether the customer can be told, as the cancel question does; when they cannot, the same kind of notice to call is raised. `fix/fu-told-whatsapp` works on those notices now: read its branch first, use its names and add no second kind.
+- **M5:** whoever a visit is taken from is told, once, in the words of a cancelled visit.
+- **M6:** the question before an archive counts the visits still to come and leads to them; a crew with such visits is not archived until they are moved. The phone names an archived crew.
+- **M7:** saving a crew assigns its new members to the visits still to come, and tells them. A member taken off follows M5.
+- **L1, L3 to L9:** as the review proposes. L3 is a notice to whoever looks after the project. L5: those with visits first, then by name.
+- **L2:** the holiday and a Sunday are named on the day and beside each free time, and nothing is refused: pumps are mended on holidays too.
+- **`approvals-queue.ts`** follows the rule of `feat/vs-projects` on who files an identity paper, with a test.
+
+Not to weaken: `/projects` stands at 191.9 of 192 kB. If a page needs more, load its part later; no limit is raised. Then the area's suites, the journeys you touched, your scores again, and `report: vs-visits fixes`.
+
+### 25-12-2026, seat 9 (lane 1080): the fixes of the review
+
+Every finding of the review is mended as the lead ruled. Two migrations of its own come after `feat/vs-projects`' last: `0480_vs_visits_notices.sql` (two kinds of notice) and `0481_vs_visits_rls.sql` (five new definers and `app.visit_offer_busy()` again).
+
+#### Finding by finding
+`S` is `packages/domain/tests/commands/schedule.test.ts`. "Taken out" means that I took the mend out, saw the named test fail, and put it back.
+
+| | The mend | Its test | Taken out |
+|---|---|---|---|
+| H1 | The crew's form names whoever left ("… no longer works here, and is taken off when you save") and sends only the others. When the lead left, a new one is asked for. An archive checks nobody but those who join. | S "a crew is saved without a member who left"; `clash-at-save.test.tsx` "a crew somebody of has left the company" | yes |
+| H2 | `seenClashes` (every clash the form showed: visits, time away, the road) in place of `seenAway`. A reason covers only those; any other is refused by name (`schedule_conflict_unseen`, the crew's too), marked *New* on the page, and what was typed stays. | S "two people at the schedule at once": a booking and a move, both orders, two connections; `clash-at-save.test.tsx` | yes |
+| H3 | The form sends the step's visits it showed (`seen`, read by `stepVisits()`), compared under the project's lock. Another one there is told as a change, with who made it, and the next press agrees to it. A move, a confirmation and a cancellation are held to the visit as it was shown. | S: one step booked by both at once, both orders; "an older plan does not undo where a colleague moved the visit"; `visit-form.test.tsx` | yes, the booking and the move |
+| M1, M6's name | The visit's own person or crew is always offered, marked "no longer works here" or "archived", and has to be changed before the form saves. `main`'s cases stand in the new `visit-form.test.tsx`. | `visit-form.test.tsx`, 7 cases | yes |
+| M2 | "Busy in another company" with its hours on the day's column, in the week and on the phone, and in *that day* beside the form. | S "the hours of a visit in another company, and nothing else of it", on `app_user` and `app_reader`, for a person of one company | yes |
+| M3 | Whoever has no role in the company or may not sign in is not offered (forms, free times, the assistant's offers) and is refused by the command. A visit they have is a clash, `cannot_go`. | S "people who no longer work for the company", suspended and without a role | yes |
+| M4 | The form, the question that confirms and the one that moves say before the save whether the customer hears of it (`app.visit_booked_check()`, the queue's own functions). When they cannot, whoever booked it is asked to call: `visit_time_not_told`, the name `fix/fu-told-whatsapp` uses. | `apps/web/tests/visit-cancelled.test.ts`: no chat, no agreement, no template, a move, a visit cancelled first; one who is told raises nothing | yes |
+| M5 | A visit taken from somebody tells them in the words of a cancelled visit (`projects.visit.people_changed`), once. | S "who a visit is taken from and given to"; `field-notices.test.ts` | yes |
+| M6 | A crew with visits still to come is not archived (`crew_has_visits`). The question counts them and leads to the week of the next one. The phone names an archived crew. | S, beside a booking at the same moment as well; `clash-at-save.test.tsx` | yes |
+| M7 | Whoever joins a crew is put on the projects of its booked visits still to come and told; whoever is taken off is told as in M5. | S "a crew: whoever joins …"; `field-notices.test.ts` | yes |
+| L1 | A kept visit that has begun says it went by without being confirmed, and nobody is asked to confirm it. | `schedule.test.tsx` | |
+| L2 | A public holiday and the weekday are named on the day, in *that day* beside the form and beside each free time. Nothing is refused. | S "what the board says besides its visits"; `visit-form.test.tsx` | |
+| L3 | Leave approved over a visit still to come tells whoever looks after the project, once a visit and leave (`visit_person_away`). It names no person, date or type. | S, the approved leave's describe; `field-notices.test.ts` | yes |
+| L4 | A short visit beside another shows its hour first, and the mouse reads the whole in the card's title. | `schedule.test.tsx` | |
+| L5 | Those with visits first, then by name. | S | |
+| L6 | "This visit is not confirmed yet", and the other visit by its customer's name where the reader may see it. | `schedule.test.tsx`, S | |
+| L7 | "Everything". | the journeys read the filter | |
+| L8 | The days stand beside the hours of a visit over midnight. | `schedule.test.ts` | |
+| L9 | On a phone the state goes under the name when there is no room beside it. | looked at | |
+| `approvals-queue.ts` | A reader without `documents.sensitive.read` files no paper of a request that asked only for sensitive kinds, as on `feat/vs-projects`. | `approvals-queue.test.ts`, 3 cases | yes |
+
+#### What I decided myself
+- **A clash is the same clash while its facts are:** kind, person, the other visit, the kind of time away, the minutes. A visit moved so that the road is shorter by five minutes more is asked about again.
+- **The customer's name in a clash** goes to the page only: it is taken out of the audit row, and a refusal's details reach no log.
+- **M7 gives a notice for each visit**, not one for the crew, since each opens its own project.
+- **L3 is raised when leave is approved.** The daily run and a changed sign-in tell nobody: they write leave that was approved before. A visit of another company than the leave's tells nobody there; its board shows the clash.
+- **A drop on a person or a crew that can no longer go** chooses nobody in the form.
+- **"People who go on visits changed" and "A site visit given to other people"** are two names in the activity log, for two events.
+- **One change outside the slice:** `components/agents/shadow-review-sheet.tsx` held its translator to the type of the whole catalogue. With this branch's words the compiler no longer came to an end on it, so it now takes the type of its own part. No word or behaviour changed.
+
+#### The merges
+- `origin/feat/vs-projects` at `1fc6ae422`, one merge commit, `42eec4d37`, before anything was migrated. Its pictures were taken where both had changed them.
+- That branch now stands at `15fe07969` (`main` up to #493). It was not taken a second time. A trial merge, undone afterwards, shows:
+  - **Conflicts git reports:** `subsidy.spec.ts`, its picture `project-answer` in the three projects (both to be made again after the merge), and `documents-to-check.png`, which is deleted here and stays deleted.
+  - **One break that no conflict shows:** `components/home/day.tsx` leads to the schedule with `{ tab: 'board', range: 'day', view: 'crew' }`, the old address, and the typecheck of `web` stops there. It becomes `scheduleHref({ entityId, tab: 'day', day })`, since Home counts every visit of the day.
+  - With `subsidy.spec.ts` in this branch's form, that was the only type error in contracts, domain and web; the unit tests of Home, the schedule, the words and `screens` (916) and copy-lint pass.
+
+#### The join of the three `seen` branches
+- **`projects.slot.confirm`, `fix/fu-as-read-a`:** the same `SlotAsRead` and the same comparison. The conflict is in imports and comments. `seen` stays optional, since `projects.visit.book` confirms the row it has just made; that command says so with `ctx.heldToPage()`.
+- **`projects.slot.move`, `.cancel` and `projects.crew.save`, `fix/fu-as-read-b`:** the same `PlannedSlotAsRead`, `CrewAsRead` and `assertPlanAsRead()`. Take this branch's body of `schedule-slots.ts` and `schedule-crews.ts`: it holds theirs and adds `seenClashes`, the crew's lock, `people_changed` and the archive's rule. `seenAway` must be gone everywhere.
+- **`tests/held-to-page.ts` and `held-command.ts`:** take half b's, which is newer; `as-read-press.ts` is the same file.
+- **`as-read-list.test.ts` of half b:** the screens of `move`, `cancel` and `crew.save` send `seen` now, so their rows move from WAITS to ASKS, and `projects.slot.propose` joins them.
+- The other conflicts with half b (`subsidy.ts`, `request.ts`, `subsidy-gates.ts` and their suites) are `feat/vs-projects`' and not of this round.
+
+#### The join with `fix/fu-told-whatsapp`
+- **Its notice wins:** `projects.visit.time_not_told` with `peopleTold`, `app.notice_visit_call_people()`, the payload and the key. This branch's case in `notify.ts`, `app.visit_booked_by()` and `readVisitBookedBy()` go.
+- **One thing must be kept from here:** its worker asks somebody to call only where the customer was told otherwise before (`readVisitUntold`). By M4's ruling it must also ask when the customer was never told of a first booking. The three cases at the end of `visit-cancelled.test.ts` hold that.
+- **Kept from here:** `app.visit_booked_check()` and the line before the save. It calls `app.whatsapp_customer_chat()` and `app.whatsapp_milestone_template()`, whose arguments that branch keeps. `TO_BE_CALLED` there takes the place of `customerToBeCalled()` here.
+- `app.notice_visit_cancel_people()` is dropped there, so this branch's use of it must be gone first. The migrations, the list of kinds in the check of `notifications` and the words of `visit_time_not_told` clash and are joined by hand.
+
+#### The screens looked at
+Twenty-five states, each at 1280, 400 and 320 px in light and dark, on made-up visits of a day in 2098. Every picture was looked at, nothing slides sideways, and no page wrote an error. *Check a paper* had no paper left after the journeys; its screen is not changed by this round, and its committed pictures were looked at instead. The look changed these words and cards:
+- A narrow card leads with its hour, whether it is short or long.
+- "Busy in another company" is said the same way on the day, in the week, on the phone and beside the form.
+- A visit whose person left says "Somebody else has to go on this visit" and offers *Choose who goes*. A person who left is named whole under the box, and the form no longer says that they are told.
+- A time of another day has its day above it on the phone, and the line above the board says the day of a visit that began the evening before.
+
+#### Scores (light, dark, phone)
+| Screen | Seat 10 | Mine | What keeps it from 10 |
+|---|---|---|---|
+| Day and week | 8, 8, 8 | 9, 9, 9 | with many engineers a long name is cut; in the week "Busy in another company" stands above the day's visits, not among them |
+| One visit | 8, 8, 8 | 9, 9, 9 | a customer's long name takes three lines on a small phone |
+| Book and move | 7, 7, 7 | 9, 9, 9 | the hour's box is the browser's own; the box *Who goes* cuts "no longer works here", which stands whole under it |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | a day is typed, not picked |
+| Crews and their form | 6, 6, 6 | 9, 9, 9 | the next visit is one long link |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | the search box cuts its own hint, and at 320 px the filter runs past the edge and slides by itself: `ListFilters`, not of this slice |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | no *Turn* of the picture |
+
+These are the builder's own scores.
+
+#### Two mistakes of mine on the way
+- `14cff2775` went up with no subject and with two temporary files, which `a39a7d3bd` takes out.
+- `0480_vs_visits_notices.sql` first added its two widened checks without `NOT VALID`. The unit test of the migrations' rules found it, and `37ea5dfe9` mends it. A database that ran the first form refuses the second, so it has to be made afresh.
+
+#### The checks
+fresh database needed: the full suite on GitHub, for the code at `37ea5dfe9` (after it only documents changed).
+
+- **Unit tests, on the final code:** 9,806 passed in one run, 2 skipped, neither of this round.
+- **Suites on an empty database, on the final code:** four files of `packages/db` (the sweep, phase 5's isolation, the grants, the lists) 637 passed; seven of `packages/domain` 307; three of `apps/web` 81.
+- **Journeys, retries off, on a database of their own seeded once:** `visits`, `project-visits`, `schedule`, `document-collection` (the approvals with it), `subsidy`, `orchestrator`, `field-notices` and `shadow-pack`. Desktop light 47 passed and 2 skipped, dark the same, phone 49 passed; the two are the phone's own. Pictures were not compared.
+- **On the code before `37ea5dfe9`, which changed one migration only:** typecheck, whole lint, format, copy-lint, `db:generate` (nothing to add), `db:docs`, `machines:docs`, the build and the page weights. The journeys ran on that build.
+- **Page weights, no limit raised:** `/projects` 191.0 of 192, the schedule 195.8 of 213, booking 203.4 of 210, moving 199.9 of 206, a crew 193.7 of 198, the approvals 190.4 of 202.
+- **The link check** names one path, in `fu-label-files.md`, which is not of this slice.
+- **Not run:** the full security suite, Lighthouse and the comparison of pictures.
+
+#### The measurements
+`approvals-explain.ts` on 10,064 projects and 28,174 visits, `app_user` and `app_reader`, whole reads: the board of a day 21 ms; the board of a week 128 and 114 ms; the visits of a step before its booking 4 to 5 ms; whether the customer hears of a booking 1 ms; a visit that clashes 14 ms; the crews 10 to 11 ms; Waiting for a visit 23 ms; the queue of an Executive over four companies 41 to 48 ms. The new rows stand in `docs/04-architecture-appendix/lists.md`.
+
+#### The pictures to make again
+Named by reading what each shows; none was made on this machine, which wrote nothing under `__screenshots__`.
+- **All three projects:** `schedule-book-clash`, `schedule-day-clash`, `schedule-visit-clash`, `schedule-week`, `visit-book-free-times`, `approvals`, `approvals-waiting`.
+- **Desktop light and dark:** `schedule-drop-asks`.
+
+### 25-12-2026, the lead: the last mends, and this slice goes onto the collecting branch by itself
+
+1. **N1 to N6 as the check proposes,** N1 and N2 with their tests. N1: an invited or a stopped person "cannot sign in yet"; only somebody without a role or `offboarded` leaves a crew by itself.
+2. **Papers and approvals to 9:** the search hint is not cut, and at 320 px the filter stays inside the page. *Who goes* does not cut its words on a computer.
+3. **Take in `origin/join/two` by one merge commit.** It holds `main` (#494, #492), prices, projects, a person who leaves, the settings of work and people, part one of what a page showed, the clean-up of old customers and purchasing: all that merges before this slice. Its last migration is the one before yours: `node tools/integration/renumber-migrations.mjs` moves this slice's behind it. The check's list "The joins still to come" is the list to work by. Three things no conflict shows:
+   - both checks of the notice kinds hold every kind of `join/two` **and** `visit_time_not_told`, `visit_person_away`; the same for any list a migration here writes whole;
+   - `seenAway` goes, `seen` says it (`as-read-list.test.ts`: this slice's four lines move from WAITS to ASKS, and the list names every command);
+   - whoever is on the staff is asked by `app.on_staff(left_on)`, never by `employees.active`.
+   `fix/fu-as-read-b` comes into `join/two` within the hour: take it in there, not from its own branch. `fix/fu-told-whatsapp` stays outside: it follows this slice, and the lane beside you joins it here afterwards.
+4. Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-visits ready`. No further review: the lead reads the difference and GitHub runs everything.
+
+### 25-12-2026, seat 10 (lane 1125): the last mends and the join
+In work. **Fresh database needed** on 54331, the second time: `join/two` brought the company's settings with migrations 0495 to 0498, so this slice's are now 0499 and 0500 (`46c0ec6ac`, then `b74a84a49` of `join/two`, three test files). To run on it: the files of the domain that the lead's note of 14:12 names and those that merge touches.
+
+### 25-12-2026, 13:20, the lead: the suites run on GitHub
+
+Every suite, each on an empty database of its own, the build, the page weights and the journeys run now on GitHub for `9b4c03fcf`. This lane goes on with what needs no database here; the lead writes what failed into this file. The seat session makes its own database fresh only for what is changed after that commit.
+
+### 25-12-2026, 13:40, the lead: what GitHub found so far (run 51750117291)
+
+- **Unit tests:**
+  - ` FAIL  src/menu.test.ts > where every screen belongs (menu.ts) > names each entry, area, group and line once`
+  - `##[error]AssertionError: expected [ 'companies', 'pricesAndTax', …(22) ] to deeply equal [ 'companies', 'pricesAndTax', …(22) ]`
+  - `AssertionError: expected [ 'companies', 'pricesAndTax', …(22) ] to deeply equal [ 'companies', 'pricesAndTax', …(22) ]`
+- **Lint, format and copy:**
+  - `##[error]  108:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  120:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  264:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  312:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  69:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  73:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  74:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  89:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `##[error]  93:5  error  Unsafe return of a value of type `Promise<any>`  @typescript-eslint/no-unsafe-return`
+  - `✖ 9 problems (9 errors, 0 warnings)`
+- **Production build:**
+  - `- /procurement/orders/[id]/edit loads 188.1 kB of JavaScript (gzip), over its budget of 188 kB`
+  - in packages/domain/tests/commands/field-jobs.test.ts packages/domain/tests/commands/leave-withdrawal.test.ts packages/domain/tests/commands/orchestrator.test.ts packages/domain/tests/commands/project-end-visits.test.ts packages/domain/tests/commands/promotion-path.test.ts packages/domain/tests/commands/schedule.test.ts packages/domain/tests/commands/subsidy.test.ts packages/domain/tests/commands/visit-cancelled.test.ts packages/domain/tests/commands/visits.test.ts 
+
+The page of an order (188.1 kB) is `join/two`’s own and is mended by seat 17; not yours. The suites and the journeys follow.
+
+### 25-12-2026, 14:12, the lead: the whole of GitHub's run on visits
+
+Every journey of this slice passed in all three projects (what failed is `join/two`'s number box, which Stock brings, and pictures: the lead makes them). db and web: all passed. **Domain, 4,713 passed, and these are yours:**
+- `project-end-visits.test.ts`, "moved, the project cancelled …: the end first, and the visit is refused", three cases: the refusal is `changed_since_read` now where the test expects `schedule_slot_transition_not_allowed`. Which of the two is true for the person? If the visit ended with its project, "this visit was cancelled with its project" says more than "this changed"; keep the one that says it, and bring the test along.
+- `projects.test.ts`, "names the people of a company to whoever runs its projects or books its visits", on both pools: each person has one field more than expected.
+- `reader-parity.test.ts`, "covers every query the domain exports": one new read is on no list.
+- `document-collection.test.ts` is `join/two`'s and mended there.
+
+With these six and the nine lines of lint above, this slice is ready: take in `origin/join/two` once more at the end (the company settings and the domain suite in two halves came since).
+
+### 25-12-2026, 14:20, the lead: the suites run on GitHub again
+
+For `c61d44df4`, every suite on an empty database of its own, with the build, the weights and the journeys. Report `ready` with what does not depend on them; the lead reads the run and merges.
+
 ## Review
+
+### Review, seat 10 (24-12-2026)
+**Verdict: not yet.** No critical finding and no leak between companies. The messages to the customer are true in every order I tried. Three high findings stand before the merge: a crew a member has left is stuck (H1), and two people at once still end in an untrue booking and an untrue message (H2, H3, for the `seen` round). The merge must also carry a mend of `main` that this slice's new form loses (M1).
+
+How: the slice's own difference, `8fdf9e859` to the branch. "Ran" is the real commands, reads, event workers and messaging worker on this slot's database with invented people (WhatsApp stood in for), or a production build on 3032 in Chromium, signed in as a Project Manager and as an Executive. "Read" is the code only.
+
+#### Findings
+Paths: `C` is `apps/web/src/components/schedule`, `D` is `packages/domain/src`.
+
+| | What, and where | How to see it, and who suffers | Smallest mend | |
+|---|---|---|---|---|
+| **High** | | | | |
+| H1 | **A crew cannot be changed or archived once a member has left the company.** `C/crew-form.tsx` (`submit()` and `ArchiveCrew`), refused at `D/commands/projects/schedule-crews.ts:94`. The old panel had the same fault; the new page keeps it. | Take the company's role from one of three. *Save the crew* and *Archive the crew* both answer "Everyone in a crew must work for its company", and the person has no box to untick. The crew stays bookable with somebody who is gone, and only a new crew helps. | Send only members who are in `people`; let an archive skip the check of the members. If the lead left, ask for a new one. | Ran, command and screen |
+| H2 | **A reason typed for one clash covers a double booking nobody saw.** `C/visit-form.tsx:192-198` skips the check while a clash shows; `overrideFor()` (`D/commands/projects/schedule-shared.ts:559`) looks only for unseen time away. | The first person is shown "15 minutes short". A second books the same engineer at that hour. The first saves with the old reason: both visits are confirmed and both customers told. The board shows the clash afterwards. | Refuse a conflict that was not among those shown, visits as well as time away. For the `seen` round. | Ran |
+| H3 | **Two people booking the same waiting step make two visits.** `D/commands/projects/visit-book.ts`; the page's "already booked" is as old as the page. | Both saved at once: the customer had "Bob, Friday 12:00 pm" and "Ann, Friday 10:00 am", and two engineers go. | Send the visits of the step the page showed, and refuse under the project's lock when there is another. For the `seen` round. | Ran |
+| **Medium** | | | | |
+| M1 | **The move page does not show who goes when that person is no Field Engineer, or the crew is archived.** `C/who-options.tsx:17-26`, `C/visit-form.tsx`. `main` mended this in the old form (`fix/fu-small-ones`, commit `934f73181`). | *Who goes* reads "Choose who goes", yet *Move the visit* saves it for the old person without a word. For an archived crew it is refused. | Offer the visit's own person or crew as an option, with `main`'s `visit-form.test.tsx` carried over. | Ran, screen |
+| M2 | **"No other visit that day" about an engineer who is busy in another company.** `C/day-of-who.tsx:103`; the board's column says "No visit". | An engineer with a visit in the next company from 10:00 to 13:00. The words stay even beside "already has a visit at this time". A scheduler of two companies trusts them. The visit's own page has it right. | Give the board the times `app.schedule_busy()` knows, or say "No other visit for this company". | Ran, screen |
+| M3 | **A suspended engineer is offered and booked.** `engineersQuery()`, `D/queries/projects/schedule-board.ts:127`; `listProjectPeople()`. Older than the slice. | The customer is told that they come; no notice reaches anybody, and they cannot sign in. | Leave out people who are not active, and refuse them in the command. | Ran |
+| M4 | **A booking or a move the customer cannot be told of asks nobody to call.** `D/commands/notifications/notify.ts:411-462`. | A customer with no WhatsApp: the cancellation raises `visit_cancel_not_told`, the booking and the move raise nothing. The pages say only "if they may be messaged". The customer waits at the old hour. | Say on the page whether they can be told, as the cancel question does, or raise the same notice. | Ran |
+| M5 | **The engineer a visit is taken from is not told.** `app.notice_visit_people` answers the people of now. Older than the slice, but its move page says who is told. | Given from one to another, the visit goes from the first one's phone without a word. | A notice to those who were on it, or a sentence on the move page. | Ran |
+| M6 | **An archived crew's visits do not "stay as they are".** `D/commands/projects/schedule-shared.ts:270`; `archiveAsk.detail`; the phone's list. | Such a visit can be neither moved nor confirmed for its crew, and the phone's day reads "Site survey, " with nobody named. | Name the count of visits in the question and ask to move them first; take the name from the board. | Ran, screen |
+| M7 | **Somebody added to a crew with a visit already confirmed** has it on the phone without its project, and no notice. `saveCrew` does not call `app.slot_assign_people`. Older than the slice. | The engineer sees an hour and no customer or address. | Assign on save, for the visits still to come. | Ran |
+| **Low** | | | | |
+| L1 | **Kept, begun and not over:** the band says "Confirm it, and the customer and whoever goes are told", and there is no such button. `C/visit-parts.tsx:130`, `apps/web/src/screens/schedule.ts:209-212`. | A kept visit half an hour old offers *Move the visit* and *Cancel the visit* only. | Use the passed words once it has begun. | Ran, screen |
+| L2 | **Free times on a public holiday and on Sunday,** and nothing on the board says so. The finder is older; HR keeps the holidays. | 09:30 on a holiday is offered, and booked without a clash. | Name the holiday on the day and beside the time. An owner's decision. | Ran |
+| L3 | **Leave approved over a booked visit tells no scheduler.** Its only worker is `leave-event.ts`. | The clash shows on that day's and week's board and on the visit, for whoever opens them. | A notice to the project's owner. | Ran the worker; the missing notice read |
+| L4 | **Half-hour visits side by side on the board show "Ra…", with no hour.** `C/visit-card.tsx`. | 1280 px, two visits at 13:30. The full name is in the link for a screen reader. | A tooltip, or the hour in place of the name. | Ran, screen |
+| L5 | **At 1280 px five of eight engineers fit,** in the order of names, so the clash in the band can stand out of sight. | *Look at the visit* does open it. | Those with visits first. | Ran, screen |
+| L6 | **"… already has a visit for RVW/PRJ/0029 at this time. It is not confirmed yet."** `clashKept`. | "It" reads as the other visit, and a project number stands where the drawing has a place. | "This visit is not confirmed yet"; the customer's name where the reader may see it. | Ran, screen |
+| L7 | **The filter reads "Papers, approvals and c",** and runs off a phone's edge. `apps/web/src/components/approvals/queue-filters.tsx`. | Also in the committed pictures. | "Everything", or a wider box. | Ran, screen |
+| L8 | **A visit over midnight** is in the week on its first day only, and next day's board reads "23:00 to 02:00" with no word of yesterday. | A visit from 23:00 to 02:00. | The day beside the hour. | Ran, screen |
+| L9 | **With only the text doubled,** the phone's list breaks names ("Ramki shore"). | 400 px. The browser's own zoom is sound. | Let the state go under the name. | Ran, screen |
+
+#### The note's cases
+| Case | Board and week | The visit's page | The phone | The customer | One truth |
+|---|---|---|---|---|---|
+| A clash | both marked | named, a free time offered | both visits | each told their own | yes |
+| Moved twice before the messages went | the last | the last | the last | the last only | yes |
+| Moved while a message waited, and back | follows | follows | follows | the old one refused at sending; the way back told | yes |
+| Given to another engineer | follows | follows | off one, on the other | told of the new one | yes, but M5 |
+| Cancelled, customer told | gone | cancelled | gone | names the time last told | yes |
+| Cancelled, not told | gone | cancelled | gone | nothing; a notice to call | yes |
+| Booked or moved, cannot be told | follows | follows | follows | nothing, and no notice | **no, M4** |
+| Moved by two at once, both orders | the last | the last | the last | the last | yes; the first is not told (`seen`) |
+| Cancelled and moved at once, both orders | cancelled | cancelled | gone | the time last told | yes; the move is refused |
+| The same step booked by two | two visits | two pages | one each | **two messages** | **no, H3** |
+| A booking nobody saw | a clash | a clash | both | both told | **no, H2** |
+| A crew of three; one out, one in | follows | follows | off the one; on the other without its project | told once | **no, M7** |
+| A member left the company | the crew stands | still names them | not judged: they cannot sign in | not told | **no, H1** |
+| Leave under way, or approved over a visit | time away and a clash | a clash, a free time | the visit stays | nothing | yes, but L3 |
+| Midnight; 00:00 IST | both days; its own day | right | right | right day and hour | yes, but L8 |
+| A public holiday | nothing | nothing | nothing | booked | L2 |
+| An engineer of two companies | "No visit" | "Busy with another visit" (read) | not run | not run | **no, M2** |
+
+**Several companies.** Each schedule action reads one company. The three reads over all chosen companies (`scheduleCounts`, `readApprovalsQueue`, `readPaperToCheck`) are in `several-company-reads.ts`; "All companies" gives what every company's role holds, at the narrowest. A Project Manager here who is a Field Engineer next door sees less, never more, and no word says so. Read, and its suites ran.
+
+#### Scores (light, dark, phone)
+| Screen | Builder | Mine | What keeps it down |
+|---|---|---|---|
+| Day and week | 9, 9, 9 | 8, 8, 8 | L4, L5, M2, M6 |
+| One visit | 9, 9, 9 | 8, 8, 8 | L1, L6 |
+| Book and move | 9, 9, 9 | 7, 7, 7 | M1, M2, M4 |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | |
+| Crews and their form | 9, 9, 9 | 6, 6, 6 | H1, M6 |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | L7 |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | |
+
+By the checklist, points 8 and 10 are not met yet; the rest hold but for L4 and L7 (cut words). Beside the drawing the differences are the ones the builder named, and L6.
+
+#### Checked and sound
+- 14 screens at 1280, 400 and 320 px, light and dark at 1280 and 400, text doubled at both, and 640 px (a computer at 200 %): nothing slides sideways, no page error. My first rows had ids of the wrong kind and failed the board, which showed its failed state and *Try again*.
+- Keyboard: every visit and *Book* is reached in the board's order with a visible ring; the question opens on *Go back*, Escape closes it, and focus returns to its button.
+- No signal: the form and the question say nothing was saved, and keep what was typed.
+- Suites, on this database: `schedule`, `approvals-queue`, `several-company-reads` and `phase4-sweep` 147 passed; `visit-cancelled` and `leave-events` 59 passed. No test was skipped or weakened; the removed queues' cases moved to the new read.
+- Reads through `executeQuery()` by name, writes through `executeCommand()`, `screenAccess()` on the menu pages, no migration of its own, a limit in `js-budget.json` for each new page, documents and help in step with the code.
+
+#### Not checked
+- **No journey was run:** I read `schedule.spec.ts` and the changes to the others, and used their set-up to sign in. No Linux picture was compared, no axe run of my own, no Lighthouse and no `js-budget` measurement.
+- The `EXPLAIN` figures, the map, dragging by the mouse, a real phone and the field app's own screens. The Field Engineer's queue is covered by its suite only.
+- The two faults with `fix/fu-told-whatsapp`, and `seen` itself, as told.
+
+#### What the merge must watch
+- **`main`'s mends of the old schedule files:** `schedule-screen.tsx` was changed there and is deleted here, and `visit-form.tsx` conflicts. The mend is M1 (and M6's name): taking "ours" loses it.
+- `actions/result.ts` and `use-command.ts` conflict with #491 (`seen`): the new forms must send it. `en.json`, `project-visits.spec.ts`, `docs/data` and the pictures `subsidy-tab` and `discom-packs-card` conflict too.
+- Migrations 0474 to 0476 clash with `main`'s; `feat/vs-projects` already holds them as 0477 to 0479. Take that branch first. Against it the conflicts are pictures, `en.json`, `project-visits.spec.ts`, `schedule-screen.tsx` and `visit-form.tsx`.
+- `feat/vs-projects` changed who files an identity paper: `approvals-queue.ts` must follow the same rule, which no conflict will show. `/projects` stands at 192.0 of 192 kB.
+- `js-budget.json` changes, so the pull request waits for `checks-ok`.
+
+### Check of the fixes, seat 10 (25-12-2026)
+**Judged: the code at `8b38c3f5a`. Verdict: ready. No critical or high finding is open, old or new.** Every finding of the review is mended as the lead ruled. One new medium finding (N1, untrue words) is a small mend that belongs in the merge round. The branch cannot go onto `main` as it stands: the joins below come first, and one of them loses a notice of `main` without a conflict anybody would notice.
+
+How: real commands, reads, event workers and messaging worker on this slot's new database, two connections, invented people, WhatsApp stood in for; and a production build on 3031, signed in as a Project Manager and an Executive at once.
+
+#### The findings, again
+| | State | What I ran |
+|---|---|---|
+| H1 | mended | A member and then the lead without a role: saved without them, archived; on the page "… no longer works here, and is taken off when you save", and the save goes through |
+| H2 | mended | Shown a gap on the road, a colleague books that hour at the same moment: a booking and a move, both orders. The reason is refused (`schedule_conflict_unseen`), the new clash is named with its customer, and the next press saves |
+| H3 | mended | One step booked by both, six times in turns: one visit, one message, one notice. On two screens: "This changed while it was open on your screen", who changed it, None beside the new visit; what was typed stays, and a second press books a second visit |
+| M1 | mended | The person who left and the archived crew stand in *Who goes*, marked, and have to be changed |
+| M2 | mended | Hours alone on the day, the phone and beside the form, on `app_user` and `app_reader`; no customer, place or company |
+| M3 | mended as ruled | Not offered, refused, and a visit they have asks for somebody else. The ruling leaves N1 |
+| M4 | mended as ruled | No chat: said before the save, and whoever booked is asked to call, for a first booking too. N3 is left, and goes with the join |
+| M5 | mended | Given to another: the first is told once, the second once |
+| M6 | mended | Archive beside a booking, six times in turns: one of the two is refused, and no visit is left on an archived crew. The question counts the visits and leads to them |
+| M7 | mended | Joined and taken off beside a booking, a move or a cancellation, 40 times: the joiner told of every visit that stands, once, and put on its project |
+| L1 to L8 | mended | Seen on the screens; L3 through a real approval, once to the project's owner |
+| L9 | as reported | Looked at by the builder; I did not double the text again |
+
+**Two at once, both orders:** move and move, move and cancel, move and confirm: one is saved, the other is told what changed and by whom, and the customer's last message is what stands. A booking against a move of the step's visit: the later booking is told, or both stand when the booking came first. **The same press twice, or pressed again after a lost answer:** one visit, one message, one notice. A page still open under a new press is told that you changed it yourself.
+
+#### New findings
+| | What, and where | How seen, and who suffers | Smallest mend |
+|---|---|---|---|
+| **N1, medium** | **An engineer who was invited and has not signed in yet "no longer works here".** `app.people_not_going()` (`0481`, part 1) answers one thing for four states; the words are `whoLeft`, `cannotGo`, `crews.gone`, `leadGone` and `schedule_slot_person_outside`. | Ran, on the screen: three invited engineers. Their visits say "Somebody else has to go", they cannot be put on a crew, and the next save of a crew they are in takes them off. A new engineer's first week, or a sign-in stopped for a day, reads as a person who left. | Refusing them is the ruling and stays. Say "cannot sign in yet" for `invited` and `suspended`, and take only those without a role or `offboarded` off a crew by itself. |
+| **N2, low** | **No test fails without the crew's lock.** `lockCrews()`, `schedule-shared.ts`. | Ran: with it taken out `schedule.test.ts` passes, 105 of 105; my 40 saves beside a booking then gave 20 refusals and left 14 joiners untold. | One test: a crew joined while a booking for it is held open. |
+| **N3, low** | **Moved and moved back, the call is asked for once.** The key `visit_time_not_told:<visit>:<start>` in `notify.ts`. | Ran: booked at 15:00, moved to 16:00, back to 15:00 by the same person, a customer without a chat: no notice for the way back. The form does say to call. | The key of `fix/fu-told-whatsapp`, which counts the times told before. Take theirs at the join. |
+| **N4, low** | **Told twice of one visit.** The keys of `visit_assigned` hold the event, and two events tell of it. | Ran: booked for a crew, somebody joins before the queue has run: two notices of the same visit. Given away and back before the queue ran: the one in between is told it is cancelled and never knew of it. A matter of seconds. | Leave out, for `joined`, whoever the booking's own event has told. |
+| **N5, low** | **A cancel question names the old engineer** after a colleague gave the visit to somebody else. `CancelQuestion`, `visit-acts.tsx`. | Ran: it says what changed, but "Engineer" has no name and the first line still says the old one is told. It asks to open the page again, and nothing is saved. | Leave that line out once something changed. |
+| **N6, low** | "2 visits clash with another booking" also counts visits whose person left. `clash-band.tsx`. | Ran. | "2 visits need a look". |
+
+#### The database
+- **The five definers** on both pools: refused for a Project Manager of another company, an engineer, a tele-caller, a person with no permission, and one who manages here and is an engineer next door under "All companies". Each answers only for whom it is made: `people_not_going` and `visit_booked_check` for who books, the other three for the workers. They answer ids, one word or an hour: no name, address or number. `notice_visit_change_people` and `visits_of_leave` are not granted to `app_reader`, and no read calls them.
+- **`app.visit_offer_busy()`** is `main`'s latest text (`0330`) and one line more.
+- **Locks:** project, visit, crew, people, always in that order; no deadlock in 64 races.
+- **`several-company-reads.ts`:** the two new reads take one company, so they need no line; the lines that changed there came with the merge of `main`, and their reasons are true.
+
+#### Tests with the mend taken out
+Each file was put back. Failed as they should: H2 (8 cases), H3 (2), a move or cancel not held to the page (3), M1 (4), M2 (2), M3 (3), M4 (3), M5 (2), M6 (3), M7 (1), L3 (1), the sensitive papers (1). Did not fail: the crew's lock (N2). H1's own test I read only.
+
+#### The joins still to come
+None of the three branches is in yet; `main` is, up to #491, and its `seen` helper is unchanged but for what `feat/vs-projects` added.
+- **`main` has moved, and this one is silent once the numbers are changed:** its `0477_fu_erase_own.sql` added the kind `erasure_ready`. `0480_vs_visits_notices.sql` writes both checks without it, `NOT VALID`, so the migration passes and every such notice is refused from then on. Both lists have to hold `erasure_ready`, `visit_time_not_told` and `visit_person_away`.
+- `main`'s 0477 and 0478 also clash with `feat/vs-projects`' 0477 to 0479, and `fix/fu-told-whatsapp` holds 0479 to 0482.
+- **`fix/fu-told-whatsapp`:** the builder's list is right. Its `not-reached.ts` also asks for a call when a waiting message is refused later, which this branch does not do (ran: consent taken back while a booking waited, nobody asked). Keep M4's rule for a first booking with it.
+- **`fix/fu-as-read-a` and `-b`:** the same shapes (read); `schedule-slots.ts`, `schedule-crews.ts` and `schedule.test.ts` conflict, and this branch's bodies hold theirs. `seenAway` must be gone.
+- **Page limits:** none is raised. Beside today's `main` four look higher (`/hr/leave`, `/hr/attendance`, its team page, `/expenses`), because `main` has lowered them since: take `main`'s.
+
+#### Scores (light, dark, phone)
+| Screen | First | Builder | Now | What keeps it from 10 |
+|---|---|---|---|---|
+| Day and week | 8, 8, 8 | 9, 9, 9 | 9, 9, 9 | N6; at 1280 px five columns fit, and an engineer busy only elsewhere stands last |
+| One visit | 8, 8, 8 | 9, 9, 9 | 9, 9, 9 | N1's words, N5 |
+| Book and move | 7, 7, 7 | 9, 9, 9 | 9, 9, 9 | the box *Who goes* cuts its words on a computer |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 | a day is typed |
+| Crews and their form | 6, 6, 6 | 9, 9, 9 | 8, 8, 8 | N1: it takes off somebody who has not started yet |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 | the search hint is cut; at 320 px the filter runs past the edge |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 | no *Turn* |
+
+#### Checked and sound
+19 addresses at 1280 and 400 px in light and dark and at 320 px: nothing slides sideways, no page error. No signal keeps what was typed. After a refusal the focus is on what changed. `schedule`, `visit-cancelled` and `approvals-queue` ran on this database.
+
+#### Not checked
+No journey was run and no committed picture compared; no axe, Lighthouse or page weight of my own; not the `EXPLAIN` figures, the whole security suite, the map, dragging by the mouse, a real phone, or the assistant's offer to a customer (its definer read, its suite not run). Text doubled was not looked at again. The joins were tried in memory only.

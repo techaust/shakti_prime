@@ -3,6 +3,7 @@
 // code: types only.
 
 import type { Route } from 'next';
+import { addressOf } from './address';
 import { IST_OFFSET_MS, istDay } from './ist';
 import type { ScheduleTab } from './schedule';
 
@@ -27,17 +28,6 @@ export interface VisitPlace {
   at: string;
 }
 
-/** An address with the values that are named. */
-export function addressOf(
-  path: string,
-  params: Readonly<Record<string, string | undefined>>,
-): Route {
-  const q = new URLSearchParams();
-  for (const [name, value] of Object.entries(params)) if (value !== undefined) q.set(name, value);
-  const query = q.size === 0 ? '' : `?${q.toString()}`;
-  return `${path}${query}` as Route;
-}
-
 /** The address of a view of the schedule. */
 export function scheduleHref({ entityId, tab, day, who, map }: ScheduleAddress): Route {
   const dated = tab === 'day' || tab === 'week';
@@ -53,8 +43,7 @@ export function bookVisitHref(entityId: number, projectId?: string, place?: Visi
   return addressOf('/projects/schedule/new', {
     company: String(entityId),
     project: projectId,
-    who: place?.who,
-    at: place?.at,
+    ...place,
   });
 }
 

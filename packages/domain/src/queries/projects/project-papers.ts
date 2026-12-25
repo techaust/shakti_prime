@@ -73,6 +73,22 @@ async function mayFilePapers(
   return own !== undefined;
 }
 
+/**
+ * The papers asked for whose every accepted kind is an identity or bank paper, which
+ * `documents.document.file` takes only from a holder of `documents.sensitive.read`.
+ */
+function closedPapers(
+  asked: readonly { requirementKey: string; acceptedKinds: readonly string[] }[],
+): string[] {
+  const kinds = new Map<string, string[]>();
+  for (const { requirementKey, acceptedKinds } of asked) {
+    kinds.set(requirementKey, [...(kinds.get(requirementKey) ?? []), ...acceptedKinds]);
+  }
+  return [...kinds]
+    .filter(([, accepted]) => accepted.every((kind) => isSensitiveKind(kind as DocumentKind)))
+    .map(([key]) => key);
+}
+
 /** The papers filed for the project, and its customer's that belong to no single project. */
 export function filedPapersQuery(
   ctx: Pick<RequestContext, 'tx'>,
@@ -141,7 +157,11 @@ export async function readProjectPapers(
 
   const q = schema.documentRequirements;
   const asked = await ctx.tx
-    .select({ stepKey: q.stepKey, requirementKey: q.requirementKey })
+    .select({
+      stepKey: q.stepKey,
+      requirementKey: q.requirementKey,
+      acceptedKinds: q.acceptedKinds,
+    })
     .from(q)
     .where(
       and(
@@ -242,6 +262,9 @@ export async function readProjectPapers(
     ),
     toFile: waiting?.n ?? 0,
     mayFile: await mayFilePapers(ctx, project),
+    fileElsewhere: hasGrant(ctx.principal.permissions, 'documents.sensitive.read', 'own')
+      ? []
+      : closedPapers(asked),
     // As `activeProject()` takes a survey and its photos: an active project's, not sent in yet.
     surveyOpen: project.state === 'active' && survey?.state !== 'submitted',
   });

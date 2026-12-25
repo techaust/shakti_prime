@@ -4,9 +4,14 @@
 
 import type { JobCostEntryDto, SalesOrderState, Segment } from '@shakti/contracts';
 import type { Route } from 'next';
-import { JOB_COST_PERIOD_MAX_DAYS, SALES_ORDER_STATES, SEGMENTS } from './contract-values';
+import {
+  JOB_COST_PERIOD_MAX_DAYS,
+  SALES_ORDER_STATES,
+  SEARCH_MIN_CHARS,
+  SEGMENTS,
+} from './contract-values';
 import { isOneOf } from './customers';
-import { withQuery } from './grown-list';
+import { searchParam, withQuery } from './grown-list';
 import { firstDayAfter, monthOf, monthParts, previousMonth } from './stock-valuation';
 
 /** The tabs of `/finance/job-costs`: the jobs over their budget, every job, and the totals. */
@@ -28,6 +33,8 @@ export interface JobCostPlace {
   /** An engineer's id, or `none` for the jobs no engineer visited. */
   engineerId?: string | undefined;
   state?: SalesOrderState | undefined;
+  /** Part of the order's number or of the customer's name. */
+  q?: string | undefined;
   /** How many steps the list has grown by (`stepsParam`). */
   show?: string | undefined;
 }
@@ -116,6 +123,7 @@ export function jobCostPlace(
     engineerId:
       engineer !== undefined && (engineer === 'none' || UUID.test(engineer)) ? engineer : undefined,
     state: state !== undefined && isOneOf(SALES_ORDER_STATES, state) ? state : undefined,
+    q: searchParam(query.q, SEARCH_MIN_CHARS),
   };
 }
 
@@ -132,6 +140,7 @@ export function jobCostsHref(company: string | undefined, place: Partial<JobCost
     segment: place.segment,
     engineer: place.engineerId,
     state: place.state,
+    q: place.q,
     show: place.show,
   });
 }

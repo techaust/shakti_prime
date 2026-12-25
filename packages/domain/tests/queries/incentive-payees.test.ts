@@ -225,8 +225,9 @@ describe('listIncentivePayees', () => {
       // The second order pays two of her lines, and is one order.
       waitsFor: { month: true, orders: 2, settled: 0 },
     });
-    // The order paid and then owing again is waited for; the cancelled one is not.
-    expect(row(bela)?.waitsFor).toEqual({ month: false, orders: 1, settled: 0 });
+    // Taken back when its order owed again: in no figure of what waits, so nothing is waited for.
+    expect(row(bela)?.totals).toMatchObject({ waiting: '0.00', withdrawn: '30.00' });
+    expect(row(bela)?.waitsFor).toEqual({ month: false, orders: 0, settled: 0 });
     expect(row(chand)?.waitsFor).toEqual({ month: false, orders: 0, settled: 0 });
   });
 
@@ -257,7 +258,8 @@ describe('listIncentivePayees', () => {
 
   it('names no order and no customer, nor what an order owes', async () => {
     const text = JSON.stringify([await payees(hr, 'person'), await payees(hr, 'partner')]);
-    expect([customers, '777', ...orderNos].filter((x) => text.includes(x))).toEqual([]);
+    // The amount as an answer writes it: an id now and then holds three sevens.
+    expect([customers, '777.00', ...orderNos].filter((x) => text.includes(x))).toEqual([]);
   });
 });
 
@@ -283,7 +285,11 @@ describe('readIncentiveMonthSummary', () => {
   it('releases on confirming exactly what it said it would', async () => {
     const before = await summary(hr);
     await asPrincipal(hr, (context) =>
-      runCommand(confirmIncentiveMonth, { context, audit, outbox }, { entityId: E, month: MONTH }),
+      runCommand(
+        confirmIncentiveMonth,
+        { context, audit, outbox },
+        { entityId: E, month: MONTH, seen: before.onConfirm },
+      ),
     );
     const after = await summary(hr);
     expect(after.confirmed).toBe(true);

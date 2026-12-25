@@ -4,7 +4,6 @@ import type { ItemVendorDto, VendorContactDto, VendorDto, VendorQuoteDto } from 
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -19,19 +18,21 @@ import {
 import { setItemVendor } from '../../actions/procurement';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import { useOpenFile } from '../files/use-open-file';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import type { QuoteCompany } from './quote-form';
+import type { OpenOrders } from './vendor-questions';
 
 // The forms and the questions are fetched when the first one is opened, so the page carries none.
-const VendorFormDialog = dynamic(() => import('./vendor-form').then((m) => m.VendorFormDialog));
+const VendorFormDialog = asked(() => import('./vendor-form').then((m) => m.VendorFormDialog));
 const links = () => import('./vendor-links-form');
-const ContactsDialog = dynamic(() => links().then((m) => m.ContactsDialog));
-const ItemLinkDialog = dynamic(() => links().then((m) => m.ItemLinkDialog));
-const QuoteFormDialog = dynamic(() => import('./quote-form').then((m) => m.QuoteFormDialog));
+const ContactsDialog = asked(() => links().then((m) => m.ContactsDialog));
+const ItemLinkDialog = asked(() => links().then((m) => m.ItemLinkDialog));
+const QuoteFormDialog = asked(() => import('./quote-form').then((m) => m.QuoteFormDialog));
 const questions = () => import('./vendor-questions');
-const ArchiveQuestion = dynamic(() => questions().then((m) => m.ArchiveQuestion));
-const WithdrawQuestion = dynamic(() => questions().then((m) => m.WithdrawQuestion));
+const ArchiveQuestion = asked(() => questions().then((m) => m.ArchiveQuestion));
+const WithdrawQuestion = asked(() => questions().then((m) => m.WithdrawQuestion));
 
 /** What a button or a menu of the vendor's page does. */
 export type VendorTask =
@@ -39,7 +40,7 @@ export type VendorTask =
   | { do: 'quote'; itemId?: string }
   | { do: 'withdraw'; quote: Pick<VendorQuoteDto, 'id' | 'itemName'> }
   | { do: 'document'; fileId: string }
-  | { do: 'takeOff'; itemId: string; itemName: string };
+  | { do: 'addToList' | 'takeOff'; itemId: string; itemName: string };
 
 interface Tasks {
   open: (task: VendorTask, returnFocusTo: ReturnFocusTo) => void;
@@ -58,8 +59,8 @@ const TasksContext = createContext<Tasks>({
  * What the buttons of a vendor's page open, one at a time, wherever they stand on it: its details,
  * its people, an item it supplies, a quote and its document, and the questions before a quote is
  * withdrawn or the vendor archived. Each command checks again, and the page is then read anew. An
- * item is taken off without a question, since it can be added again; the page and the keyboard keep
- * their place.
+ * item is taken off without a question, since it can be added again, and one that only a quote names
+ * is added so; the page and the keyboard keep their place.
  */
 export function VendorTasks({
   vendor,
@@ -67,6 +68,7 @@ export function VendorTasks({
   items,
   quoteCompanies,
   uploadLimit,
+  openOrders,
   children,
 }: {
   vendor: VendorDto;
@@ -75,13 +77,14 @@ export function VendorTasks({
   /** The companies a quote may be recorded for; none for whoever records none. */
   quoteCompanies: readonly QuoteCompany[];
   uploadLimit: { contentTypes: readonly string[]; maxBytes: number };
+  openOrders: OpenOrders;
   children: ReactNode;
 }) {
   const t = useTranslations('procurement.vendorPage');
   const router = useRouter();
   const [task, setTask] = useState<VendorTask | undefined>();
   const [returnFocusTo, setReturnFocusTo] = useState<{ to: ReturnFocusTo }>({ to: () => [] });
-  const unlink = useCommand(setItemVendor);
+  const link = useCommand(setItemVendor);
   const doc = useOpenFile();
   const { bar: place, acted } = useKeptPlace(items);
 
@@ -94,7 +97,7 @@ export function VendorTasks({
     router.refresh();
   };
   const opened = { returnFocusTo: returnFocusTo.to, onClose, onDone };
-  const failure = unlink.failure ?? doc.failure;
+  const failure = link.failure ?? doc.failure;
   return (
     <TasksContext
       value={{
@@ -103,11 +106,12 @@ export function VendorTasks({
             doc.open(next.fileId);
             return;
           }
-          if (next.do === 'takeOff') {
-            if (unlink.pending) return;
-            unlink.run({ vendorId: vendor.id, itemId: next.itemId, supplies: false }, () => {
+          if (next.do === 'addToList' || next.do === 'takeOff') {
+            if (link.pending) return;
+            const supplies = next.do === 'addToList';
+            link.run({ vendorId: vendor.id, itemId: next.itemId, supplies }, () => {
               acted();
-              toast.success(t('takenOff', { item: next.itemName }));
+              toast.success(t(supplies ? 'added' : 'takenOff', { item: next.itemName }));
               router.refresh();
             });
             return;
@@ -147,7 +151,9 @@ export function VendorTasks({
           uploadLimit={uploadLimit}
         />
       ) : null}
-      {task?.do === 'archive' ? <ArchiveQuestion {...opened} vendor={vendor} /> : null}
+      {task?.do === 'archive' ? (
+        <ArchiveQuestion {...opened} vendor={vendor} openOrders={openOrders} />
+      ) : null}
       {task?.do === 'keepArchived' ? <ArchiveQuestion {...opened} vendor={vendor} undone /> : null}
       {task?.do === 'withdraw' ? <WithdrawQuestion {...opened} quote={task.quote} /> : null}
     </TasksContext>

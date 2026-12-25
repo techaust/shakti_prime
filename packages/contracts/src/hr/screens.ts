@@ -27,7 +27,10 @@ export const EmployeeRowDto = z
     name: z.string(),
     office: z.string().nullable(),
     joinedOn: CalendarDateSchema,
+    /** On the staff list now: no last day, or one that is not over. */
     active: z.boolean(),
+    /** Their last day, still to come while they are active. */
+    leftOn: CalendarDateSchema.nullable(),
     managerName: z.string().nullable(),
     shiftName: z.string().nullable(),
     /** The person signs in to the BOS. */
@@ -79,12 +82,17 @@ export const EmployeeSheetDto = z
     employee: EmployeeDto,
     phoneShown: z.boolean(),
     managerName: z.string().nullable(),
-    shift: ShiftDto.nullable(),
+    /** As it is read here: when it was last changed is for the form that changes it. */
+    shift: ShiftDto.omit({ updatedAt: true }).nullable(),
     /** The leave types a request for them may name: in use, of their company or the group. */
     leaveTypes: z.array(NamedChoiceDto),
-    balances: z.array(LeaveBalanceDto),
+    /** Each kind with whether it is paid: days of an unpaid one are not days they have left to take. */
+    balances: z.array(LeaveBalanceDto.extend({ isPaid: z.boolean() }).strict()),
+    /** The newest of each, with how many there are in all. */
     requests: z.array(LeaveRequestRowDto),
+    requestCount: z.number().int().min(0),
     movements: z.array(LeaveMovementRowDto),
+    movementCount: z.number().int().min(0),
   })
   .strict();
 export type EmployeeSheetDto = z.infer<typeof EmployeeSheetDto>;
@@ -125,6 +133,8 @@ export const LeaveToDecideDto = LeaveRequestRowDto.extend({
   balance: z.number(),
   /** What is left once it is approved. */
   leftAfter: z.number(),
+  /** The person's other requests of its type still waiting, in days, which `leftAfter` leaves out. */
+  otherWaitingDays: z.number().min(0),
   /**
    * The others on approved leave on some of its days, of the people the caller reads in the
    * request's company: how many, and the first few names. Never the kind of leave or a note.
@@ -156,6 +166,8 @@ export const LEAVE_SCREEN_ROWS = 100;
 export const LeaveScreenDto = z
   .object({
     own: z.array(OwnEmployeeDto),
+    /** With no record of their own in use: whether one ended, so that they have left. */
+    left: z.boolean(),
     leaveTypes: z.array(LeaveTypeChoiceDto),
     balances: z.array(LeaveBalanceDto.extend({ employeeId: IdSchema }).strict()),
     requests: z.array(LeaveRequestRowDto),

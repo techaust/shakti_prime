@@ -14,6 +14,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
 import { attendancePerson } from '../../src/hr/attendance-load';
 import { readIncentiveStatement } from '../../src/queries/hr/incentives';
@@ -47,6 +48,9 @@ let gm: Person;
 let lead: Person;
 let member: Person;
 let ruleId: string;
+
+/** A day in India so many days from now, by the clock the database reads. */
+const daysFromNow = (n: number): string => istCalendarDate(new Date(Date.now() + n * 86_400_000));
 
 const insertStaff = async (
   name: string,
@@ -179,6 +183,13 @@ beforeAll(async () => {
   });
   hrOtherCompany = await insertStaff(`Staff ${TAG} Second company`, { entityId: SECOND });
 
+  // One is on approved leave today.
+  await asMigrator(
+    (m) => m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                                         to_date, days, state, requested_by, decided_by, decided_at)
+             values (${newId()}, ${E}, ${taken}, ${leaveType}, '2026-10-14', '2026-10-15', 2,
+                     'approved', ${hrUser.id}, ${hrUser.id}, '2026-10-01T10:00:00+05:30')`,
+  );
   // The member came in late today, and has incentives of two closed months.
   await asMigrator((m) =>
     m.begin(async (tx) => {
@@ -250,6 +261,27 @@ describe('listStaff', () => {
     expect(Object.keys(gone ?? {})).not.toContain('missing');
   });
 
+  it('has somebody whose last day is still to come among who works here, until it is over', async () => {
+    const name = `Leaver ${newId().slice(-12)}`;
+    // The column of the record says no from the moment a last day is given; the day decides.
+    const id = await insertStaff(name, { leftOn: daysFromNow(30), shiftId: shift });
+    const under = (view: string) => all(hr.principal, { view, q: name });
+    const lastDay = (day: string) =>
+      asMigrator((m) => m`update employees set left_on = ${day} where id = ${id}`);
+    for (const day of [daysFromNow(30), daysFromNow(0)]) {
+      await lastDay(day);
+      expect(await under('here')).toMatchObject([{ id, leftOn: day }]);
+      expect(await under('missing')).toMatchObject([{ id, missing: ['manager', 'leave'] }]);
+      expect(await under('left')).toEqual([]);
+      expect((await figures(hr.principal, id)).missing).toEqual(['manager', 'leave']);
+    }
+    await lastDay(daysFromNow(-1));
+    expect(await under('here')).toEqual([]);
+    expect(await under('missing')).toEqual([]);
+    expect(await under('left')).toMatchObject([{ id, leftOn: daysFromNow(-1) }]);
+    expect(await figures(hr.principal, id)).not.toHaveProperty('missing');
+  });
+
   it('asks for no manager of an Executive, in the company they are one of', async () => {
     const [atTop] = await all(exec.principal, { view: 'here', q: exec.name });
     expect(atTop).toMatchObject({ id: exec.id, managerName: null, missing: [] });
@@ -301,6 +333,9 @@ describe('listStaff', () => {
     const today = (id: string) => rows.find((r) => r.id === id)?.today;
     expect(today(member.id)).toBe('late');
     expect(today(lead.id)).toBe('not_in');
+    // Leave comes first on the day itself, and nobody is missed whose hours are not known.
+    expect(today(taken)).toBe('away');
+    expect(today(bare)).toBe('no_shift');
     const later = rows.find((r) => r.name.endsWith('Later'));
     expect(later).toBeDefined();
     expect(Object.keys(later ?? {})).not.toContain('today');
@@ -312,6 +347,17 @@ describe('listStaff', () => {
     );
     const one = await createTestPrincipal('hr_admin', [SECOND], { id: hr.principal.id });
     expect(ids(await all(one, { view: 'here' }))).toEqual([hrOtherCompany]);
+  });
+
+  it('is of one company when it is asked for, its counts too, and of no other', async () => {
+    const second = await list(hr.principal, { view: 'here', entityId: SECOND });
+    expect(ids(second.rows)).toEqual([hrOtherCompany]);
+    expect(second.counts).toMatchObject({ here: 1, left: 0, missing: { any: 1 } });
+    expect(labels(await all(hr.principal, { view: 'here', entityId: E }))).toEqual(HERE);
+    expect(await refusal(list(exec.principal, { view: 'here', entityId: SECOND }))).toEqual({
+      code: 'forbidden',
+      reason: 'config_company_scope',
+    });
   });
 });
 
@@ -326,7 +372,13 @@ describe('readPersonFigures', () => {
       if (person === undefined) throw new Error('not covered');
       return (await attendanceMonthTotals(ctx.tx, [person], '2026-10', NOW)).get(member.id);
     });
-    expect(seen.attendance).toEqual({ month: '2026-10', totals: month });
+    // The 1st to the 14th without its two Sundays.
+    expect(seen.attendance).toEqual({
+      month: '2026-10',
+      totals: month,
+      workingDays: 12,
+      leaveDays: 0,
+    });
     expect(seen.attendance?.totals.late).toBe(1);
     const statement = await asPrincipal(hr.principal, (ctx) =>
       readIncentiveStatement(ctx, {

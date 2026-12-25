@@ -25,7 +25,7 @@ A machine marked **yes** under *Driven by commands* has commands that call `tran
 | Playbook directive | **yes** | 3 | 4 | 0 | [playbook-directive.md](playbook-directive.md) |
 | Tally voucher | **yes** | 5 | 8 | 7 | [tally-voucher.md](tally-voucher.md) |
 | Agent action | **yes** | 6 | 6 | 0 | [agent-action.md](agent-action.md) |
-| Inbox item | **yes** | 2 | 4 | 0 | [inbox-item.md](inbox-item.md) |
+| Inbox item | **yes** | 2 | 5 | 0 | [inbox-item.md](inbox-item.md) |
 | Knowledge Vault file | **yes** | 5 | 7 | 0 | [knowledge-file.md](knowledge-file.md) |
 | Serial | **yes** | 8 | 22 | 18 | [serial.md](serial.md) |
 | QC inspection | **yes** | 3 | 3 | 6 | [qc-inspection.md](qc-inspection.md) |
@@ -82,6 +82,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `hr.workingDaysPerMonth` | 26 |
 | `hr.graceMinutes` | 10 |
 | `hr.halfDayUnderHours` | 4 |
+| `hr.signInAfterLeaving` | tell |
 | `hr.missingCheckOut` | half_day |
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |

@@ -84,6 +84,7 @@ describe('findScheduleConflicts', () => {
         personId: ENG,
         slotId: 'other',
         projectNo: null,
+        customerName: null,
         unavailabilityId: null,
         unavailabilityKind: null,
         neededMin: null,

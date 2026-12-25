@@ -80,61 +80,68 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
       }
     >
       <LeaveStands request={r} dates={span(r.fromDate, r.toDate)} />
-      <div className="grid min-w-0 items-start gap-x-9 gap-y-7 lg:grid-cols-3">
-        <div className="min-w-0 lg:col-span-2">
-          <Suspense fallback={<Skeleton className="h-40 w-full" />}>
-            <AwayStrip
-              entityId={r.entityId}
-              around={r.fromDate}
-              today={istToday(new Date())}
-              waiting={waits ? [r] : []}
-              title={words('strip.titleOne')}
-            />
-          </Suspense>
-        </div>
-        <div className="flex min-w-0 flex-col gap-7">
-          <Section title={t('balance')}>
-            <Facts
-              items={[
-                {
-                  id: 'now',
-                  label: t('now', { type: r.leaveTypeName }),
-                  value: days(r.balance),
-                  numeric: true,
-                },
-                {
-                  id: 'this',
-                  label: t('this'),
-                  value: t('workingDays', { count: r.days }),
-                  numeric: true,
-                },
-                ...(waits
-                  ? [
-                      {
-                        id: 'then',
-                        label: t('then'),
-                        value:
-                          r.leftAfter < 0 ? (
-                            <span className="text-danger">
-                              {words('below', { over: Math.abs(r.leftAfter) })}
-                            </span>
-                          ) : (
-                            days(r.leftAfter)
-                          ),
-                        numeric: true,
-                      },
-                    ]
-                  : []),
-              ]}
-            />
-          </Section>
-          <Section title={t('reason')}>
-            {r.note === null ? (
-              <p className="text-text-muted">{t('noReason')}</p>
-            ) : (
-              <blockquote className="break-words">{r.note}</blockquote>
-            )}
-          </Section>
+      <div className="@container min-w-0">
+        <div className="grid min-w-0 items-start gap-x-9 gap-y-7 @2xl:grid-cols-3">
+          <div className="min-w-0 @2xl:col-span-2">
+            <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+              <AwayStrip
+                entityId={r.entityId}
+                around={r.fromDate}
+                today={istToday(new Date())}
+                waiting={waits ? [r] : []}
+                title={words('strip.titleOne')}
+              />
+            </Suspense>
+          </div>
+          <div className="flex min-w-0 flex-col gap-7">
+            <Section title={t('balance')}>
+              <Facts
+                items={[
+                  {
+                    id: 'now',
+                    label: t('now', { type: r.leaveTypeName }),
+                    value: days(r.balance),
+                    numeric: true,
+                  },
+                  {
+                    id: 'this',
+                    label: t('this'),
+                    value: t('workingDays', { count: r.days }),
+                    numeric: true,
+                  },
+                  ...(waits
+                    ? [
+                        {
+                          id: 'then',
+                          label: t('then'),
+                          value:
+                            r.leftAfter < 0 ? (
+                              <span className="text-danger">
+                                {words('below', { over: Math.abs(r.leftAfter) })}
+                              </span>
+                            ) : (
+                              days(r.leftAfter)
+                            ),
+                          numeric: true,
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+              {waits && r.otherWaitingDays > 0 ? (
+                <p className="text-text-muted">
+                  {words('otherWaiting', { count: r.otherWaitingDays })}
+                </p>
+              ) : null}
+            </Section>
+            <Section title={t('reason')}>
+              {r.note === null ? (
+                <p className="text-text-muted">{t('noReason')}</p>
+              ) : (
+                <blockquote className="break-words">{r.note}</blockquote>
+              )}
+            </Section>
+          </div>
         </div>
       </div>
     </Page>

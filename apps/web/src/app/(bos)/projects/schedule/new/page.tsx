@@ -12,6 +12,7 @@ import {
   scheduleCounts,
   scheduleQueue,
   visitContact,
+  visitsOfStep,
 } from '../../../../../actions/schedule';
 import { ReadFailed } from '../../../../../components/projects/read-failed';
 import { CustomerBeside } from '../../../../../components/schedule/customer-beside';
@@ -124,20 +125,22 @@ export default async function BookVisitPage({
     );
   }
   const plan = place === undefined ? undefined : planAt(place);
-  const [{ people, crews, free }, contact, check] = await Promise.all([
+  const step = { milestoneId: next.milestoneId, subsidyStage: next.subsidyStage };
+  const [{ people, crews, free }, contact, ofStep, check] = await Promise.all([
     visitFormReads({ ...ref, slotId: null, today }),
     visitContact(ref),
+    visitsOfStep({ ...ref, ...step }),
     plan === undefined ? undefined : checkScheduleVisit({ ...ref, slotId: null, ...visitOf(plan) }),
   ]);
-  if (!people.ok || !crews.ok || !free.ok) {
+  if (!people.ok || !crews.ok || !free.ok || !ofStep.ok) {
     return (
       <Page title={t('bookTitle')} back={back} width="form">
-        <ReadFailed failure={firstFailure(people, crews, free)} />
+        <ReadFailed failure={firstFailure(people, crews, free, ofStep)} />
       </Page>
     );
   }
   const booked = visits.data.open[0];
-  const { assignees, names } = visitAssignees({
+  const offered = visitAssignees({
     people: people.data.people,
     crews: crews.data.crews,
     droppedOn: place?.who,
@@ -149,19 +152,24 @@ export default async function BookVisitPage({
       target={{
         mode: 'book',
         ...ref,
-        milestoneId: next.milestoneId,
-        subsidyStage: next.subsidyStage,
+        ...step,
+        visits: ofStep.data.visits.map(({ id, startsAt, engineerId, crewId }) => ({
+          id,
+          startsAt,
+          engineerId,
+          crewId,
+        })),
       }}
       title={t('bookTitle')}
       description={<StepWords step={next} name={name} />}
       back={back}
-      plan={plan}
+      plan={plan === undefined || offered.offers(plan.who) ? plan : { ...plan, who: '' }}
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
+      holidays={free.data.holidays}
       today={today}
-      assignees={assignees}
-      names={names}
-      customer={view.data.customerName ?? t('theCustomer')}
+      assignees={offered.assignees}
+      names={offered.names}
       notice={
         booked === undefined ? undefined : (
           <NoticeBand

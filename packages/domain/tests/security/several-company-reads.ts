@@ -41,7 +41,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'across',
     reason: 'A list, a count or one record of a team’s rows, read through its `…Across` query.',
     calls: {
-      'apps/web/src/actions/agents.ts': ['inboxCount.count companyRead', 'inboxPage companyRead'],
+      'apps/web/src/actions/agents.ts': [
+        'inboxCount.count companyRead',
+        'inboxPage companyRead',
+        'inboxWaiting companyRead',
+        'listInboxDecided companyRead',
+      ],
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
@@ -145,7 +150,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/incentives.ts': [
         'listIncentiveMonth listIncentiveMonth',
         'listIncentiveMonths listIncentiveMonths',
+        'listIncentivePayees listIncentivePayees',
         'listIncentiveRules listIncentiveRules',
+        'readIncentiveMonthSummary readIncentiveMonthSummary',
         'readIncentiveStatement readIncentiveStatement',
       ],
       'apps/web/src/actions/salary-sheets.ts': [
@@ -211,11 +218,20 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     },
   },
   {
+    word: 'own rows',
+    reason:
+      'What the person’s own spoken requests made. The customer beside one stands only while the request that lists the requests reads the lead, so a colleague’s lead gives no link, as its card gives no name.',
+    calls: {
+      'apps/web/src/actions/voice.ts': ['readVoiceCommandLinks listVoiceCommandLinks'],
+    },
+  },
+  {
     word: 'no team rule',
     reason:
       'The group’s own rows, or the company’s settings: people, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
     calls: {
       'apps/web/src/actions/admin.ts': [
+        'countUsers countUsers',
         'getRoleGrants getRoleGrants',
         'inviteUser.facts invitationFacts',
         'listAuditLog queryAudit',
@@ -223,6 +239,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listRoles listRoles',
         'listUserSessions listUserSessions',
         'listUsers listUsers',
+        'readUser readUser',
       ],
       'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
       'apps/web/src/actions/catalogue.ts': [
@@ -233,9 +250,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'listDispositions listDispositions',
-        'listScoreRules listScoreRules',
-        'pipelineSettings listPipelineSettings, listLeadSources',
+        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions, requestCoversAllCompanies',
+        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -259,7 +276,6 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/org.ts': ['listEntities listEntities'],
       'apps/web/src/actions/pin-codes.ts': ['lookupPin lookupPin'],
       'apps/web/src/actions/pricing.ts': [
-        'countUnpriced countUnpriced',
         'listPriceChanges listPriceChanges',
         'listPricedItems listPricedItems',
         'listPricedKits listPricedKits',
@@ -284,15 +300,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
         'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/holidays/page.tsx': [
-        'HolidaysPage.coversGroup requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/holidays/page.tsx': ['HolidaysPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/hr/leave-types/page.tsx': [
-        'LeaveTypesPage.coversGroup requestCoversAllCompanies',
+        'LeaveTypesPage requestCoversAllCompanies',
       ],
-      'apps/web/src/app/(bos)/hr/shifts/page.tsx': [
-        'ShiftsPage.coversGroup requestCoversAllCompanies',
-      ],
+      'apps/web/src/app/(bos)/hr/shifts/page.tsx': ['ShiftsPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/procurement/vendors/[id]/page.tsx': [
         'VendorPage.coversGroup requestCoversAllCompanies',
       ],
@@ -389,12 +401,24 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
+      'The people on the staff counted by shift, for `hr.employee.write` alone: a grant that exists only over whole companies and is the same in each one of the person’s, so the count of several is the sum of the count of each, and names nobody.',
+    calls: { 'apps/web/src/actions/hr.ts': ['countShiftPeople countShiftPeople'] },
+  },
+  {
+    word: 'no team rule',
+    reason:
       'For the roles as seeded: only a grant over whole companies opens them. Each also reads orders, customers, leads or chats by their own row rule, so a role given that grant and only a team’s customers and leads would miss a teammate’s with several companies chosen.',
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
         'listReferralPartners listReferralPartners',
+        'pipelineSettings readPipelines',
+        'pipelinesToChange readPipelines',
+      ],
+      'apps/web/src/actions/dealer-credit.ts': [
+        'listDealerStandings listDealerStandings',
+        'readDealerStanding readDealerStanding',
       ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',
@@ -422,6 +446,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
+      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
+    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
+  },
+  {
+    word: 'no team rule',
+    reason:
       'A team here is the people a manager manages, found from who reports to whom and not from the team of the request.',
     calls: {
       'apps/web/src/actions/attendance.ts': [
@@ -441,10 +471,25 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'listStaff listStaff',
         'readDaysOff readDaysOff',
         'readLeaveAway readLeaveAway',
         'readLeavePreview readLeavePreview',
         'readLeaveRequest readLeaveRequest',
+        'readPersonFigures readPersonFigures',
+      ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'Who left, and what still stands in their name, is read only with grants over whole companies.',
+    calls: {
+      'apps/web/src/actions/hr.ts': [
+        'listLeftSignIns listLeftSignIns',
+        'listNightClosed listNightClosed',
+        'readEmployeeLeaving readEmployeeLeaving',
+        'readPersonStanding readPersonStanding',
       ],
     },
   },
@@ -486,12 +531,16 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'openKnowledgeFile.file openVaultFile',
         'playKnowledgeRecording.file openVaultFile',
         'readFile.file getKnowledgeFile',
+        'readText.text readKnowledgeFileText',
         'searchKnowledge.hits searchKnowledge',
       ],
       'apps/web/src/actions/playbook.ts': [
+        'countPlaybook countPlaybook',
         'draftFromVaultFile.source playbookSourcePassages',
         'listPlaybook listPlaybook',
         'listPlaybookSources listPlaybookSources',
+        'listRulesFromFile listRulesFromFile',
+        'loadPlaybookPeople loadPlaybookPeople',
         'loadPlaybookReview loadPlaybookReview',
         'recheckPlaybookReview loadPlaybookReview',
       ],
@@ -518,6 +567,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'packageLabels.due packageLabelsDue',
         'replacedFiles.due retiredFilesDue',
       ],
+      'apps/web/src/workers/hr/left-sign-ins.ts': ['runCloseLeftSignIns.standing companyStanding'],
       'apps/web/src/workers/incentive-close.ts': [
         'monthsDueByQuery incentiveMonthsDue',
         'runIncentiveClose.standing companyStanding',

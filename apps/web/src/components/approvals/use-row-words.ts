@@ -64,7 +64,9 @@ export function useRowWords(): (row: ApprovalsRowDto) => {
           badge: t('badge.paper_to_check'),
           about: t(
             row.action === null
-              ? 'about.protected'
+              ? row.sensitive
+                ? 'about.protected'
+                : 'about.othersCustomer'
               : row.senderIsCustomer
                 ? 'about.whatsapp'
                 : 'about.otherNumber',

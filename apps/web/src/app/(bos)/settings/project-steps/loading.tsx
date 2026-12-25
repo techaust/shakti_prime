@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../components/screens/screen';
+import { SettingLoading } from '../../../../components/settings-work/setting-loading';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <SettingLoading shape="list" />;
 }

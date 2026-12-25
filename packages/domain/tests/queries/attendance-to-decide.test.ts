@@ -20,7 +20,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { reviewCheckIns } from '../../src/commands/hr/check-in-reviews';
-import { approveRegularisation } from '../../src/commands/hr/regularisations';
+import { approveRegularisation, rejectRegularisation } from '../../src/commands/hr/regularisations';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
   readAttendanceDayCounts,
@@ -137,8 +137,13 @@ async function correction(
   return id;
 }
 
-const run = (who: Principal, command: AnyCommand, input: unknown): Promise<unknown> =>
-  asPrincipal(who, (context) => runCommand(command, { context, audit, outbox, now: NOW }, input));
+const run = (
+  who: Principal,
+  command: AnyCommand,
+  input: unknown,
+  now: Date = NOW,
+): Promise<unknown> =>
+  asPrincipal(who, (context) => runCommand(command, { context, audit, outbox, now }, input));
 
 const page = (
   who: Principal,
@@ -426,6 +431,70 @@ describe('readAttendanceDecision', () => {
     });
   });
 
+  it.each([
+    ['the check-in, then the check-out', '2026-11-16', { checkOut: null }, { checkIn: null }],
+    ['the check-out, then the check-in', '2026-11-17', { checkIn: null }, { checkOut: null }],
+  ])('builds one correction on another: %s', async (_name, date, first, next) => {
+    const [cameIn, left] = [`${date}T04:00:00.000Z`, `${date}T12:30:00.000Z`];
+    const ask = (which: { checkIn?: null; checkOut?: null }) =>
+      correction(second, date, { checkIn: '09:30', checkOut: '18:00', ...which });
+    const read = async (id: string) => {
+      const shown = await decision(lead.principal, 'correction', id);
+      if (shown.kind !== 'correction') throw new Error('not a correction');
+      const row = (await pages(lead.principal)).find((r) => r.id === id);
+      // The row of the queue and the page say the same of what was accepted before.
+      expect(row).toMatchObject({ accepted: shown.accepted });
+      return shown;
+    };
+    const mine = async () =>
+      (
+        await asPrincipal(second.principal, (ctx) =>
+          readMyAttendanceMonth(ctx, { month: '2026-11' }, NOW),
+        )
+      ).days.find((d) => d.date === date);
+
+    // One waiting, then refused, leaves nothing behind.
+    const refused = await ask(first);
+    expect(await read(refused)).toMatchObject({ accepted: null });
+    expect(await mine()).toMatchObject({ status: 'absent', firstInAt: null, lastOutAt: null });
+    await run(lead.principal, rejectRegularisation, { id: refused, note: 'Ask again' });
+
+    const accepted = await ask(first);
+    expect(await read(accepted)).toMatchObject({ accepted: null });
+    await run(lead.principal, approveRegularisation, { id: accepted }, new Date(NOW.getTime() - 2));
+
+    // The second one waits: the first stands, and its decider reads the day whole.
+    const onTop = await ask(next);
+    const shown = await read(onTop);
+    const before = {
+      checkInAt: 'checkOut' in first ? cameIn : null,
+      checkOutAt: 'checkOut' in first ? null : left,
+    };
+    expect(shown.accepted).toEqual(before);
+    expect(shown.before).toMatchObject({
+      status: before.checkInAt === null ? 'absent' : 'half_day',
+      firstInAt: before.checkInAt,
+      lastOutAt: before.checkOutAt,
+    });
+    expect(shown.after).toMatchObject({
+      status: 'present',
+      firstInAt: cameIn,
+      lastOutAt: left,
+      minutesWorked: 510,
+    });
+    expect(await mine()).toMatchObject({ firstInAt: before.checkInAt });
+    await run(lead.principal, approveRegularisation, { id: onTop }, new Date(NOW.getTime() - 1));
+    expect(await mine()).toMatchObject({ status: 'present', firstInAt: cameIn, lastOutAt: left });
+
+    // A time given again: what stands is named, and only it is replaced.
+    const again = await correction(second, date, { checkIn: '10:30', checkOut: null });
+    const third = await read(again);
+    expect(third.accepted).toEqual({ checkInAt: cameIn, checkOutAt: left });
+    expect(third.after).toMatchObject({ status: 'late', lastOutAt: left });
+    await run(lead.principal, rejectRegularisation, { id: again, note: 'It was 9:30' });
+    expect(await mine()).toMatchObject({ status: 'present', firstInAt: cameIn, lastOutAt: left });
+  });
+
   it('is there only for who may decide it, never the person themselves', async () => {
     const gone = { code: 'not_found', reason: 'check_in_missing' };
     expect(await refusal(decision(lead.principal, 'check_in', strangers.event))).toEqual(gone);
@@ -510,12 +579,78 @@ describe('readAttendanceDayCounts', () => {
     expect(team).toEqual({
       date: '2026-11-10',
       people: 3,
-      byPresence: { in: 1, late: 1, waiting: 1, away: 0, day_off: 0, not_in: 0 },
+      byPresence: {
+        in: 1,
+        late: 1,
+        waiting: 1,
+        away: 0,
+        day_off: 0,
+        later: 0,
+        no_shift: 0,
+        not_in: 0,
+      },
     });
     const sunday = await asPrincipal(lead.principal, (ctx) =>
       readAttendanceDayCounts(ctx, { entityId: E, date: '2026-11-08' }, NOW),
     );
     expect(sunday.byPresence.day_off).toBe(3);
+  });
+
+  it('counts on the day itself only who should be here by now as not in yet', async () => {
+    const day = async (p: Person, at: string) => {
+      const now = new Date(`${at}:00+05:30`);
+      const date = at.slice(0, 10);
+      const input = { entityId: E, date };
+      const { byPresence, people } = await asPrincipal(p.principal, (ctx) =>
+        readAttendanceDayCounts(ctx, input, now),
+      );
+      const { rows } = await asPrincipal(p.principal, (ctx) =>
+        readTeamAttendanceDay(ctx, input, now),
+      );
+      return {
+        people,
+        counts: Object.fromEntries(Object.entries(byPresence).filter(([, n]) => n > 0)),
+        of: (who: Person) => rows.find((r) => r.employeeId === who.employeeId)?.presence,
+      };
+    };
+    // One of three is on approved leave on Thursday 19 November.
+    const leaveType = newId();
+    await asMigrator(async (m) => {
+      await m`insert into leave_types (id, entity_id, name, days_per_year, carries_forward, is_paid,
+                                       created_by)
+              values (${leaveType}, ${E}, ${`Decide leave ${TAG}`}, 12, false, true,
+                      ${hr.principal.id})`;
+      await m`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+                                          to_date, days, state, requested_by, decided_by, decided_at)
+              values (${newId()}, ${E}, ${second.employeeId}, ${leaveType}, '2026-11-19',
+                      '2026-11-20', 2, 'approved', ${second.principal.id}, ${hr.principal.id},
+                      '2026-11-01T10:00:00+05:30')`;
+    });
+    const noon = await day(lead, '2026-11-19T12:00');
+    expect(noon).toMatchObject({ people: 3, counts: { away: 1, not_in: 2 } });
+    expect(noon.of(second)).toBe('away');
+    expect(noon.of(member)).toBe('not_in');
+    // Before the shift begins nobody is missing yet.
+    expect((await day(lead, '2026-11-19T08:00')).counts).toEqual({ away: 1, later: 2 });
+    // The whole team is off on Sunday, whoever comes in all the same.
+    expect((await day(lead, '2026-11-22T12:00')).counts).toEqual({ day_off: 3 });
+    await checkIn(member, '2026-11-22 10:00:00', { distance: 5, within: true, needsReview: false });
+    expect((await day(lead, '2026-11-22T12:00')).counts).toEqual({ in: 1, day_off: 2 });
+    // A check-in that waits is said on a day off as on any other day.
+    await checkIn(second, '2026-11-22 10:00:00');
+    const sunday = await day(lead, '2026-11-22T12:00');
+    expect(sunday.counts).toEqual({ in: 1, waiting: 1, day_off: 1 });
+    expect(sunday.of(second)).toBe('waiting');
+    // Nobody can say when a person with no shift should have come.
+    const setShift = (id: string | null) =>
+      asMigrator((m) => m`update employees set shift_id = ${id} where id = ${member.employeeId}`);
+    await setShift(null);
+    expect((await day(lead, '2026-11-19T12:00')).counts).toEqual({
+      away: 1,
+      no_shift: 1,
+      not_in: 1,
+    });
+    await setShift(shift);
   });
 
   it('is refused to whoever reads nobody’s attendance, and in another company', async () => {

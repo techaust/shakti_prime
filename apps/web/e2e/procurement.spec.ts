@@ -10,7 +10,7 @@ import {
   test,
 } from './support/fixtures';
 import { solidPng } from './support/png';
-import { SNAPSHOT_COMPANY, SNAPSHOT_VENDORS } from './support/users';
+import { SNAPSHOT_COMPANY, SNAPSHOT_VENDORS, STOCK_JOURNEY } from './support/users';
 
 // U1 vendors and supplier quotes (docs/03-roadmap-appendix/phase3.md §6.3). The vendor master is
 // the group's, so each project adds a vendor of its own name and records its quote for company 1;
@@ -166,6 +166,29 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expectNoAxeViolations(page);
   });
 
+  test('keeps the page when a form cannot be fetched, and opens it once the signal is back', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/procurement/vendors');
+    const add = await hydrated(button(page, 'Add a vendor'));
+    // The message's own code comes once the page is idle.
+    await page.waitForLoadState('networkidle');
+
+    await context.setOffline(true);
+    await add.click();
+    await expect(
+      page.getByText('The question did not open. Check your signal and try again.'),
+    ).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Vendors', level: 1 })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(add).toBeFocused();
+
+    await context.setOffline(false);
+    await add.click();
+    await expect(page.getByRole('dialog', { name: 'Add a vendor' })).toBeVisible();
+  });
+
   test('warns before a vendor with no GSTIN is added under a name already on the list', async ({
     page,
   }) => {
@@ -233,6 +256,8 @@ test.describe('as the Inventory Manager of company 1', () => {
     await chooseItem(page, itemForm, CABLE);
     await itemForm.getByRole('button', { name: 'Save item' }).click();
     await expect(itemForm).toBeHidden();
+    // The one item stands on the page, so the quote's form begins with it.
+    await expect(button(page, `More about ${CABLE}`)).toBeVisible();
 
     await button(page, 'Add a quote').click();
     const quote = page.getByRole('dialog', { name: `A quote from ${name}` });
@@ -249,6 +274,8 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expectNoAxeViolations(page);
     await quote.getByRole('button', { name: 'Save quote' }).click();
     await expect(quote).toBeHidden();
+    // The row's menu is of the quote once the page has been read again.
+    await expect(page.getByText('₹66.00').filter({ visible: true }).first()).toBeVisible();
     await (await hydrated(button(page, `More about ${CABLE}`))).click();
     await expect(page.getByRole('menuitem', { name: 'Open the quote' })).toBeVisible();
 
@@ -260,17 +287,45 @@ test.describe('as the Inventory Manager of company 1', () => {
     await expect(page.getByText('No quote yet').filter({ visible: true })).toBeVisible();
     await expect(page.locator('summary').getByText('Earlier quotes')).toBeVisible();
 
+    // A draft to the vendor, which stands open when the vendor is archived.
+    const vendorPage = page.url();
+    await page.getByRole('link', { name: 'New purchase order' }).filter({ visible: true }).click();
+    await page.getByRole('combobox', { name: 'Add an item' }).fill(CABLE);
+    await page.getByRole('option', { name: CABLE }).click();
+    await page.getByLabel('Quantity').fill('1,000');
+    await page.getByLabel('Rate before GST').fill('66');
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await button(page, 'Save the draft').click();
+    await expect(page.getByText('To approve', { exact: true }).first()).toBeVisible();
+    const order = page.url();
+    const number = /SS\/PO\/[\d/-]+/.exec(await page.getByRole('main').innerText())?.[0] ?? '';
+    await page.goto(vendorPage);
+    await expect(page.getByRole('link', { name: number }).filter({ visible: true })).toBeVisible();
+
     // The item goes at once, and the keyboard stays in the list it was in.
     await fromMore(page, CABLE, 'Take off the list');
     await expect(page.getByText('No items written down yet')).toBeVisible();
 
     await fromMore(page, name, 'Archive this vendor');
     const archive = page.getByRole('alertdialog', { name: `Archive ${name}?` });
+    await expect(archive.getByText(`1 order is still open with it: ${number}.`)).toBeVisible();
     await expectNoAxeViolations(page);
     await archive.getByRole('button', { name: 'Archive vendor' }).click();
     await expect(archive).toBeHidden();
     await expect(page.getByText('This vendor is archived')).toBeVisible();
     await expect(button(page, 'Add a quote')).toHaveCount(0);
+    // The draft says so, and can only be cancelled; the old link to change it leads back to it.
+    await page.goto(`${order}/edit`);
+    await expect(page).toHaveURL(order);
+    await expect(page.getByText('Vendor archived', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Approve/ })).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Change the draft' })).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await (await hydrated(button(page, 'Cancel the order'))).click();
+    const cancel = page.getByRole('alertdialog', { name: `Cancel purchase order ${number}?` });
+    await cancel.getByLabel('Reason').fill('The vendor left');
+    await cancel.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(page.getByText('This order is cancelled')).toBeVisible();
     await page.goto(`/procurement/vendors?view=archived&q=${encodeURIComponent(name)}`);
     await expect(
       page.getByRole('main').getByRole('link', { name }).filter({ visible: true }),
@@ -324,7 +379,12 @@ test.describe('as a General Manager or a Store Manager, who read no supplier rat
         await expect(
           page.getByRole('heading', { name: 'What they supply', exact: true }),
         ).toBeVisible();
-        await expect(main.getByText(CABLE).filter({ visible: true })).toBeVisible();
+        await expect(
+          page
+            .getByRole('group', { name: 'What they supply', exact: true })
+            .getByText(CABLE)
+            .filter({ visible: true }),
+        ).toBeVisible();
         // Nothing says that there is more: no rate, no quote, no total, and no word about one.
         await expect(main.getByText(/₹|\brates?\b|\bquotes?\b|total|hidden/i)).toHaveCount(0);
         await expectNoAxeViolations(page);

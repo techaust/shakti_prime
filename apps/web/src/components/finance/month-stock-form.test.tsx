@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
+import type { MonthStockValueDto } from '@shakti/contracts';
 import type { Route } from 'next';
+import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
@@ -33,7 +35,11 @@ vi.stubGlobal(
 
 const words = en.stockValuation.form;
 const href = (month: string) => `/finance/stock-valuation/new?month=${month}` as Route;
-const form = (recorded?: { version: number; tallyValue: string; note: string }) => (
+const VALUE = '4862400.00';
+const form = (
+  recorded?: { version: number; tallyValue: string; note: string },
+  value: ComponentProps<typeof MonthStockForm>['value'] = VALUE,
+) => (
   <MonthStockForm
     entityId={1}
     company="Shakti Supreme"
@@ -42,7 +48,7 @@ const form = (recorded?: { version: number; tallyValue: string; note: string }) 
       { key: '2026-11', name: 'November 2026', href: href('2026-11') },
       { key: '2026-10', name: 'October 2026', href: href('2026-10') },
     ]}
-    value="4862400.00"
+    value={value}
     recorded={recorded}
     back={{ href: '/finance/stock-valuation', label: 'Month-end stock' }}
   />
@@ -82,9 +88,59 @@ describe('recording a month', () => {
       entityId: 1,
       month: '2026-11',
       tallyValue: '4850900.00',
+      shownValue: VALUE,
     });
     await held.answer(0, { ok: true, data: {} });
     expect(router.push).toHaveBeenCalledWith('/finance/stock-valuation');
+  });
+
+  const answer: ActionResult<MonthStockValueDto> = {
+    ok: true,
+    data: {
+      entityId: 1,
+      month: '2026-11',
+      monthEnd: '2026-11-30',
+      bosValue: VALUE,
+      recorded: false,
+    },
+  };
+
+  it('is typed in while our value is being added up, and records once it is there', async () => {
+    let arrive: (value: typeof answer) => void = () => undefined;
+    await mount(form(undefined, new Promise((resolve) => (arrive = resolve))));
+    await type('tally-value', '48,50,900');
+    expect(page()).toContain(words.adding.value);
+    expect(page()).toContain(words.adding.note);
+    expect(button(words.record).disabled).toBe(true);
+    await acted(() => {
+      arrive(answer);
+    });
+    await settled();
+    expect(page()).not.toContain(words.adding.value);
+    expect(page()).toContain('₹11,500.00');
+    await click(button(words.record));
+    expect(held.action.mock.calls[0]?.[0]).toMatchObject({ shownValue: VALUE });
+    await held.answer(0, { ok: true, data: {} });
+  });
+
+  it('says when our value could not be added up, and asks for it again', async () => {
+    await mount(form(undefined, Promise.resolve({ ok: false, error: 'internal' })));
+    await settled();
+    expect(page()).toContain(words.failed.value);
+    expect(button(words.record).disabled).toBe(true);
+    await click(button(words.failed.again));
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads our value again when it is no longer the one shown', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    await mount(form());
+    await type('tally-value', '48,50,900');
+    await click(button(words.record));
+    await held.answer(0, { ok: false, error: 'stock_value_changed' });
+    expect(page()).toContain(en.errors.stock_value_changed);
+    expect(router.refresh).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('tally-value')).toHaveProperty('value', '48,50,900');
   });
 
   it('asks for a figure that is missing, and records nothing', async () => {
@@ -134,5 +190,75 @@ describe('correcting a month', () => {
       version: 2,
       reason: 'Figure retyped',
     });
+    await held.answer(0, { ok: true, data: {} });
+  });
+});
+
+describe('a month a colleague changed meanwhile', () => {
+  const theirs = {
+    what: 'month_stock' as const,
+    bosValue: '4862400.00',
+    tallyValue: '4850000.00',
+    note: 'Two pumps not billed',
+    by: 'Lata Soni',
+  };
+  const typedIn = (id: string) =>
+    (document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement).value;
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+
+  it('is said with the new figure, keeps what was typed, and is corrected from there', async () => {
+    await mount(form({ version: 2, tallyValue: '4712350.00', note: '' }));
+    await type('tally-value', '48,50,900');
+    await type('reason', 'Figure retyped');
+    await click(button(words.save));
+    await held.answer(0, {
+      ok: false,
+      error: 'stock_check_corrected',
+      moneyChanged: { ...theirs, version: 3 },
+    });
+    expect(page()).toContain(
+      'This month was corrected by Lata Soni while this page was open: it is now ₹48,50,000.00 in Tally. Nothing was saved now. The note with it: “Two pumps not billed”',
+    );
+    expect(router.refresh).not.toHaveBeenCalled();
+    expect([typedIn('tally-value'), typedIn('reason')]).toEqual(['48,50,900', 'Figure retyped']);
+    // The note, which nobody typed in, says theirs, so that saving does not take it away unseen.
+    expect(typedIn('note')).toBe(theirs.note);
+    await click(button(words.save));
+    expect(actions.reviseStockValuation.mock.calls[1]?.[0]).toMatchObject({
+      version: 3,
+      tallyValue: '4850900.00',
+      note: theirs.note,
+      reason: 'Figure retyped',
+    });
+    await held.answer(1, { ok: true, data: {} });
+  });
+
+  it('turns recording into a correction once a colleague recorded it, and asks why', async () => {
+    await mount(form());
+    await type('tally-value', '48,50,900');
+    await click(button(words.record));
+    await held.answer(0, {
+      ok: false,
+      error: 'stock_check_exists',
+      moneyChanged: { ...theirs, version: 1, note: null, by: null },
+    });
+    expect(page()).toContain(
+      'This month was recorded by a colleague while this page was open: ₹48,50,000.00 in Tally. Nothing was saved now. What you typed is still here.',
+    );
+    expect(page()).toContain('Correct November 2026');
+    expect(typedIn('tally-value')).toBe('48,50,900');
+    await click(button(words.save));
+    expect(page()).toContain(words.reasonMissing);
+    expect(actions.reviseStockValuation).not.toHaveBeenCalled();
+    await type('reason', 'Counted again');
+    await click(button(words.save));
+    expect(actions.reviseStockValuation.mock.calls[0]?.[0]).toMatchObject({
+      version: 1,
+      tallyValue: '4850900.00',
+      reason: 'Counted again',
+    });
+    await held.answer(1, { ok: true, data: {} });
   });
 });

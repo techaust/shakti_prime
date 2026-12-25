@@ -26,6 +26,7 @@ import {
   placeOf,
   placeOfMove,
   planAt,
+  plannedAsRead,
   visitActs,
   visitHref,
   visitOf,
@@ -92,16 +93,17 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
       </Page>
     );
   }
-  const { assignees, names } = visitAssignees({
+  const own = whoOf(visit.engineerId, visit.crewId);
+  const offered = visitAssignees({
     people: people.data.people,
     crews: crews.data.crews,
-    own: { who: whoOf(visit.engineerId, visit.crewId), name: who },
+    own: { who: own, name: who },
     droppedOn: place?.who,
   });
   return (
     <VisitForm
       key={`${place?.who ?? ''}:${place?.at ?? ''}`}
-      target={{ mode: 'move', ...project, slotId, confirmed: visit.state === 'confirmed' }}
+      target={{ mode: 'move', ...project, slotId, visit: plannedAsRead(visit) }}
       title={t('moveTitle')}
       description={
         <StepWords
@@ -116,13 +118,13 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
         />
       }
       back={back}
-      plan={plan}
+      plan={offered.offers(plan.who) ? plan : { ...plan, who: '' }}
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
+      holidays={free.data.holidays}
       today={today}
-      assignees={assignees}
-      names={names}
-      customer={visit.customerName ?? t('theCustomer')}
+      assignees={offered.assignees}
+      names={offered.names}
       beside={
         <CustomerBeside
           view={view.data}

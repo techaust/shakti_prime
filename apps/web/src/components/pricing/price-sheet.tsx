@@ -3,11 +3,21 @@
 import type { PriceSheetDto, PriceSheetRowDto, ReadPriceSheetInput } from '@shakti/contracts';
 import { EmptyState } from '@shakti/ui';
 import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import { createContext, use, type ReactNode } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { readPriceSheet } from '../../actions/pricing';
-import { formatRupees } from '../../screens/format';
+import { formatDateTime, formatRupees } from '../../screens/format';
 import { PRICES, recordHref, sheetHref } from '../../screens/prices';
 import { PRICE_SHEET_VIEWS } from '../../screens/contract-values';
 import type { AddressParams } from '../../screens/sales-lists';
@@ -41,17 +51,44 @@ export function TypedPricesHolder({
   asked: Pick<ReadPriceSheetInput, 'q' | 'category'>;
   children: ReactNode;
 }) {
-  const typed = useTypedPrices({ priceListId, counts, asked });
-  const guard = useLeaveGuard(typed.unsaved.length > 0);
+  const router = useRouter();
+  const onNoLongerDraft = useCallback(() => {
+    router.refresh();
+  }, [router]);
+  const typed = useTypedPrices({ priceListId, counts, asked, onNoLongerDraft });
+  // A list that is a draft no longer keeps the page, to say what was not saved.
+  const guard = useLeaveGuard(typed.unsaved.length > 0, {
+    goOnceSaved: typed.closed === undefined,
+  });
+  const patient = usePatience(guard.question !== null && typed.onlyOnTheWay);
   return (
     <Typed value={typed}>
       {children}
       <p role="status" className="sr-only">
         {typed.said}
       </p>
-      {guard.question}
+      {patient ? null : guard.question}
     </Typed>
   );
+}
+
+/** How long a page asked for waits on a save before the question about it is shown. */
+const SAVE_WAITS_MS = 1000;
+
+/** Whether what `waits` has only just begun to. */
+function usePatience(waits: boolean): boolean {
+  const [over, setOver] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => {
+      setOver(true);
+    }, SAVE_WAITS_MS);
+    return () => {
+      clearTimeout(timer);
+      setOver(false);
+    };
+  }, [waits]);
+  return waits && !over;
 }
 
 /** The views of the list, with how many each holds as the prices are saved. */
@@ -83,10 +120,55 @@ export function SheetTabs({
 /** What the draft still lacks, for whoever types it; gone with the last price. */
 export function SheetGap() {
   const t = useTranslations('priceMaster.sheet.gap');
-  const { counts } = useTyped();
-  if (counts === null || counts.not_priced === 0) return null;
+  const { counts, closed } = useTyped();
+  if (closed !== undefined || counts === null || counts.not_priced === 0) return null;
   return (
     <WaitBand tone="others" title={t('title', { count: counts.not_priced })} detail={t('detail')} />
+  );
+}
+
+/**
+ * The page's word on a list whose prices are not typed (`children`), and in its place, for whoever
+ * was typing as the list was approved or withdrawn, who did it, when, and what was not saved.
+ */
+export function SheetNotice({ children }: { children: ReactNode }) {
+  const t = useTranslations('priceMaster.sheet.closed');
+  const { closed, notSaved } = useTyped();
+  const band = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // The box the keyboard was in is gone.
+    if (closed !== undefined) band.current?.focus();
+  }, [closed]);
+  if (closed === undefined) return children;
+  const { approvedAt, approvedByName: name } = closed;
+  return (
+    <div ref={band} role="alert" tabIndex={-1} className="outline-none">
+      <NoticeBand
+        tone="failed"
+        title={
+          approvedAt === null
+            ? t('withdrawn')
+            : name === null
+              ? t('approved', { time: formatDateTime(approvedAt) })
+              : t('approvedBy', { name, time: formatDateTime(approvedAt) })
+        }
+        detail={
+          <>
+            {t(approvedAt === null ? 'withdrawnDetail' : 'detail')}
+            {notSaved.length === 0 ? null : (
+              <span className="mt-2 block">
+                {t('notSaved', { count: notSaved.length })}
+                {notSaved.map((row) => (
+                  <span key={row.id} className="text-text block break-words">
+                    {t('notSavedLine', { name: row.name, typed: row.typed })}
+                  </span>
+                ))}
+              </span>
+            )}
+          </>
+        }
+      />
+    </div>
   );
 }
 
@@ -114,7 +196,7 @@ function Change({ row, typing }: { row: PriceSheetRowDto; typing: boolean }) {
 export function PriceSheet({
   first,
   input,
-  typing,
+  typing: opened,
   listName,
 }: {
   first: PriceSheetDto;
@@ -126,6 +208,10 @@ export function PriceSheet({
   const t = useTranslations('priceMaster.sheet');
   const text = useCatalogueText();
   const prices = useTyped();
+  const { forgetRows } = prices;
+  // This page's rows are read afresh, so they stand before what was read of them on the last one.
+  useEffect(forgetRows, [forgetRows]);
+  const typing = opened && prices.closed === undefined;
   const columns: PlainTableColumn<PriceSheetRowDto>[] = [
     {
       id: 'name',
@@ -163,6 +249,7 @@ export function PriceSheet({
     {
       id: 'price',
       header: t(typing ? 'columns.typed' : 'columns.price'),
+      phonePlace: typing ? 'own' : 'end',
       align: 'end',
       numeric: true,
       cell: (row) =>
@@ -171,6 +258,9 @@ export function PriceSheet({
     {
       id: 'change',
       header: t('columns.change'),
+      phonePlace: typing ? 'end' : 'line',
+      // What a price typed changes says so itself; on a list in use it may be the word None.
+      ...(typing ? { phoneLabel: null } : {}),
       align: 'end',
       numeric: true,
       cell: (row) => <Change row={row} typing={typing} />,

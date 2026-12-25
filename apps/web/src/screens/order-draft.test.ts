@@ -1,14 +1,7 @@
 import type { VendorQuoteDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import {
-  changedLines,
-  lineProblems,
-  linesToSend,
-  quoteFor,
-  savedLine,
-  shownRate,
-  type DraftLine,
-} from './order-draft';
+import { changedLines, savedLine, shownRate, type DraftLine } from './order-draft';
+import { lineProblems, linesToSend, quotesFor, lineWrong, wrongBoxes } from './order-line-rules';
 
 const line = (over: Partial<DraftLine> = {}): DraftLine => ({
   itemId: 'cable',
@@ -20,6 +13,7 @@ const line = (over: Partial<DraftLine> = {}): DraftLine => ({
 });
 const quote = (over: Partial<VendorQuoteDto>) =>
   ({
+    id: `quote of ${over.rate ?? '68'}`,
     itemId: 'cable',
     entityId: 1,
     rate: '68.0000',
@@ -28,8 +22,8 @@ const quote = (over: Partial<VendorQuoteDto>) =>
     ...over,
   }) as VendorQuoteDto;
 
-describe('quoteFor', () => {
-  it('takes the company’s own quote before the group’s, the lowest first', () => {
+describe('quotesFor', () => {
+  it('offers the company’s own quotes before the group’s, the lowest first', () => {
     const quotes = [
       quote({ entityId: null, rate: '60.0000' }),
       quote({ rate: '70.0000' }),
@@ -40,66 +34,87 @@ describe('quoteFor', () => {
       quote({ rate: '1.0000', status: 'upcoming' }),
       quote({ rate: '1.0000', itemId: 'pipe' }),
     ];
-    expect(quoteFor(quotes, 'cable', 1)).toEqual({ rate: '68.5', validUntil: '2027-02-28' });
-    expect(quoteFor(quotes, 'cable', 3)).toEqual({ rate: '60', validUntil: '2027-01-31' });
+    const [first, ...rest] = quotesFor(quotes, 'cable', 1);
+    expect(first).toEqual({ id: 'quote of 68.5000', rate: '68.5', validUntil: '2027-02-28' });
+    expect(rest.map((q) => q.rate)).toEqual(['70', '60']);
+    expect(quotesFor(quotes, 'cable', 3).map((q) => q.rate)).toEqual(['60']);
   });
 
   it('knows no quote before a company is chosen', () => {
-    expect(quoteFor([quote({})], 'cable', undefined)).toBeUndefined();
+    expect(quotesFor([quote({})], 'cable', undefined)).toEqual([]);
   });
 });
 
 describe('a line’s rate', () => {
-  const quoted = { rate: '68', validUntil: '2027-01-31' };
-  const send = (l: DraftLine, q: typeof quoted | undefined = quoted, canRate = true) =>
-    linesToSend([l], () => q, canRate)[0];
+  const taken = { id: 'quote', rate: '68', validUntil: '2027-01-31' };
+  const send = (l: DraftLine, canRate = true) => linesToSend([l], canRate)[0];
+  const bare = { itemId: 'cable', qty: '100' };
 
-  it('shows the quote until something else is typed or saved', () => {
-    expect(shownRate(line(), quoted)).toBe('68');
-    expect(shownRate(line({ savedRate: '70' }), quoted)).toBe('70');
-    expect(shownRate(line({ savedRate: '70', typedRate: '' }), quoted)).toBe('');
-    expect(shownRate(line(), undefined)).toBe('');
+  it('is what was typed, else the quote that was taken, else the draft’s, else nothing', () => {
+    expect(shownRate(line())).toBe('');
+    expect(shownRate(line({ savedRate: '70' }))).toBe('70');
+    expect(shownRate(line({ savedRate: '70', taken }))).toBe('68');
+    expect(shownRate(line({ savedRate: '70', typedRate: '' }))).toBe('');
   });
 
-  it('is taken from the quote where it is the quote’s, and sent as typed where it is not', () => {
-    expect(send(line())).toEqual({ itemId: 'cable', qty: '100', rateFromQuote: true });
-    expect(send(line({ typedRate: '₹ 68' }))).toEqual({
-      itemId: 'cable',
-      qty: '100',
-      rateFromQuote: true,
-    });
-    expect(send(line({ typedRate: '1,066.25' }))).toEqual({
-      itemId: 'cable',
-      qty: '100',
-      rate: '1066.25',
-    });
+  it('is sent as it was typed, also when it is the quote’s, so that is the rate saved', () => {
+    expect(send(line({ typedRate: '₹ 68' }))).toEqual({ ...bare, rate: '68' });
+    expect(send(line({ typedRate: '1,066.25' }))).toEqual({ ...bare, rate: '1066.25' });
+  });
+
+  it('is taken from a quote only by a choice, which names the quote', () => {
+    expect(send(line())).toEqual(bare);
+    expect(send(line({ taken }))).toEqual({ ...bare, quoteId: 'quote' });
+    expect(send(line({ savedRate: '70', taken }))).toEqual({ ...bare, quoteId: 'quote' });
   });
 
   it('stays as the draft has it while nobody touches it, and goes when its box is emptied', () => {
-    expect(send(line({ savedRate: '70' }))).toEqual({ itemId: 'cable', qty: '100' });
-    expect(send(line({ savedRate: '70', typedRate: '' }))).toEqual({
-      itemId: 'cable',
-      qty: '100',
-      rate: null,
-    });
-    expect(send(line({ typedRate: '' }))).toEqual({ itemId: 'cable', qty: '100' });
+    expect(send(line({ savedRate: '70' }))).toEqual(bare);
+    expect(send(line({ savedRate: '70', typedRate: '' }))).toEqual({ ...bare, rate: null });
+    expect(send(line({ typedRate: '' }))).toEqual(bare);
   });
 
   it('is never sent for a person who enters no rates', () => {
-    expect(send(line({ typedRate: '70' }), quoted, false)).toEqual({ itemId: 'cable', qty: '100' });
+    expect(send(line({ typedRate: '70' }), false)).toEqual(bare);
+    expect(send(line({ taken }), false)).toEqual(bare);
   });
 });
 
 describe('lineProblems', () => {
   it('names the box that is wrong', () => {
-    expect(lineProblems(line({ qty: '' }), true)).toEqual({ qty: 'qtyMissing' });
-    expect(lineProblems(line({ qty: '0' }), true)).toEqual({ qty: 'qtyWrong' });
-    expect(lineProblems(line({ qty: '1.2345' }), true)).toEqual({ qty: 'qtyWrong' });
-    expect(lineProblems(line({ typedRate: 'sixty' }), true)).toEqual({ rate: 'rateWrong' });
-    expect(lineProblems(line({ typedRate: '0' }), true)).toEqual({ rate: 'rateWrong' });
+    const of = (over: Partial<DraftLine>, canRate = true) => lineProblems(line(over), canRate, []);
+    expect(of({ qty: '' })).toEqual({ qty: 'qtyMissing' });
+    expect(of({ qty: '0' })).toEqual({ qty: 'qtyWrong' });
+    expect(of({ qty: '1.2345' })).toEqual({ qty: 'qtyWrong' });
+    expect(of({ qty: '1,000' })).toEqual({});
+    expect(of({ typedRate: 'sixty' })).toEqual({ rate: 'rateWrong' });
+    expect(of({ typedRate: '0' })).toEqual({ rate: 'rateWrong' });
     // A draft may be saved without a rate, for one who enters it later.
-    expect(lineProblems(line({ typedRate: '' }), true)).toEqual({});
-    expect(lineProblems(line({ typedRate: 'sixty' }), false)).toEqual({});
+    expect(of({ typedRate: '' })).toEqual({});
+    expect(of({ typedRate: 'sixty' }, false)).toEqual({});
+  });
+
+  it('says that a quote that was taken is not in force any more', () => {
+    const taken = { id: 'quote', rate: '68', validUntil: '2027-01-31' };
+    expect(lineProblems(line({ taken }), true, [taken])).toEqual({});
+    expect(lineProblems(line({ taken }), true, [{ ...taken, id: 'newer' }])).toEqual({
+      rate: 'quoteGone',
+    });
+    expect(lineProblems(line({ taken: undefined, typedRate: '68' }), true, [])).toEqual({});
+  });
+});
+
+describe('wrongBoxes', () => {
+  const terms = { canRate: true, quotes: [], entityId: 1 };
+
+  it('names each wrong box in the order of the page, and the search while there is no line', () => {
+    expect(wrongBoxes([], terms)).toEqual(['order-add-item']);
+    const right = line({ itemId: 'a', qty: '2' });
+    const wrong = line({ itemId: 'b', qty: '', typedRate: 'many' });
+    expect(wrongBoxes([right], terms)).toEqual([]);
+    expect(wrongBoxes([right, wrong], terms)).toEqual(['line-qty-b', 'line-rate-b']);
+    expect(lineWrong('qty', wrong, terms)).toBe('qtyMissing');
+    expect(lineWrong('rate', right, terms)).toBeUndefined();
   });
 });
 
@@ -111,6 +126,8 @@ describe('changedLines', () => {
     expect(changedLines(before, [line({ savedRate: '70', typedRate: '70' }), pipe])).toBe(0);
     expect(changedLines(before, [line({ savedRate: '70', typedRate: '71' }), pipe])).toBe(1);
     expect(changedLines(before, [line({ savedRate: '70', qty: '5' })])).toBe(2);
+    const taken = { id: 'quote', rate: '68', validUntil: '2027-01-31' };
+    expect(changedLines(before, [line({ savedRate: '70', taken }), pipe])).toBe(1);
     expect(changedLines([], [line()])).toBe(1);
   });
 });
