@@ -111,7 +111,7 @@ export function InboxItem({
                 </Link>
               )}
             </p>
-            <p className="text-text-muted text-body-dense">
+            <p className="text-text-muted text-body-dense [&_time]:whitespace-nowrap">
               {agent === null ? null : `${t('item.suggests', { agent })}. `}
               {t.rich(
                 item.kind === 'routed_work' ? 'item.passedOn' : 'item.suggested',

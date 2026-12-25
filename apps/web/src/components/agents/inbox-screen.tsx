@@ -47,6 +47,7 @@ import {
   type InboxDraft,
   type InboxPress,
 } from '../../screens/inbox';
+import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
@@ -254,6 +255,7 @@ export function InboxScreen({
   const inOrder = groups.flatMap((g) => g.items);
   const known = chosenId === null ? undefined : list.known[chosenId];
   const chosen = known === undefined || away.has(known.id) ? undefined : known;
+  useRowInSight(chosen?.id);
   const isGone = (id: string) =>
     left.includes(id) || (opened === null && list.known[id] === undefined);
   const askedItem = asking === undefined ? undefined : list.known[asking.itemId];

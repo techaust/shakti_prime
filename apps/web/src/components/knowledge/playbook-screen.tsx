@@ -34,6 +34,7 @@ import {
   stepDirective,
   type PlaybookLook,
 } from '../../screens/playbook';
+import { useRowInSight } from '../assistants/row-in-sight';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import type { RuleWriter } from './new-rule';
@@ -116,6 +117,7 @@ export function PlaybookScreen({
     setReview(opened);
   }
   const rule = review?.directive;
+  useRowInSight(rule?.id);
   const first = new Set(page.directives.map((d) => d.id));
   const rules = [...page.directives, ...below.filter((d) => !first.has(d.id))].map((d) =>
     // The open rule is read again while its check runs, and its row follows.
