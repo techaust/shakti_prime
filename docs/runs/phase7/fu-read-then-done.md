@@ -737,3 +737,9 @@ Each through the lock. The code is that of `775be0597`; only this file changed a
 - **Green too:** typecheck; the unit tests (domain 4,550, web 3,656 and 1 skipped, contracts 392, `packages/db` 249, the kit 275); the whole lint; `format:check`; `copy-lint`; the build; `js-budget`, 139 pages within limits that are not changed.
 - **Not run:** the journeys (no screen changes here), and this branch together with any other than `main` at `23547e136`.
 - No list or search is new, so there is no `EXPLAIN`.
+
+### Review of fu-as-read-a (seat 17, lane 1081)
+
+25-12-2026, Opus 5.6 at high. **Draft: the trials run.**
+
+The full `pnpm test:security`, run here first and alone on a new empty database (GitHub has no run of this branch), passed whole: `packages/db` 3,970 in 122 files, domain 3,720 in 216, web 1,004 in 84 with 3 skipped.
