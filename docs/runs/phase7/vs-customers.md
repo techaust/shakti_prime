@@ -259,4 +259,123 @@ Approved, the write and the table of the two forms too: one form keeps for the c
 
 `feat/vs-leads` is reported ready at `33582219d` (it holds `main` up to #491; its one migration is 0477). Take it in once, before you go on with the screens, and nothing of it after that but what the lead names: only pictures still come.
 
+### 25-12-2026, seat 10 (lane 1073): done
+
+Opus 5.6 at high, in the cloud. Seat 13 built most of the screens and pushed them without a report; this report covers them too. This slice's own work is `git diff 33582219d HEAD`. **No migration, no package, no agent's file, nothing in the kit or the shell.** The skill `add-command` was loaded by seat 13; seat 10 loaded none.
+
+**What is built, point by point**
+| Point | Where | What |
+|---|---|---|
+| 9, the leads list | `leads/page.tsx`, `components/leads/leads-list.tsx`, `leads-tabs.tsx`, `screens/leads-list.ts` | views with counts by role, one row of search and filters in the address, five columns, one button a row (Give out or Call) or the reason there is none, List and Board as one switch, saved views in the header |
+| 10, the board | `leads/board/page.tsx`, `components/leads/lead-board.tsx`, `screens/lead-board.ts` | the kinds of work are views and it opens on the first with a lead; no Company box; a card has Call, its wait and initials and never a number; it is moved by its menu too |
+| 11, New lead | `components/leads/new-lead-form.tsx`, `screens/lead-form.ts`, `lead-check.ts` | one form for a call, the counter and a known customer; every wrong box at once; Save and call; asks before typed work is lost |
+| 12, the customers | `customers/page.tsx`, `components/customers/customers-list.tsx`, `customers-tabs.tsx` | With open work, Dealers, All, May be the same; what is open in the words of the customer's page |
+| 13, a customer | `customers/[accountId]/page.tsx`, `customer-screen.tsx`, `open-view.tsx`, `sales-view.tsx`, `people-view.tsx`, `history-view.tsx`, `components/documents/customer-documents.tsx`, `papers-wanted.tsx` | the header, the band, five views in the address, each reading only its part; Papers names what is missing and, with `projects.write`, asks on WhatsApp after a question, once a day |
+| 14, two that may be one | `components/duplicates/pairs-list.tsx`, `pair-screen.tsx`, `screens/pairs.ts` | a view of Customers and a page for each pair of customers or leads; `/duplicates` opens the view |
+| 15, Lead converters | `components/converters/converters-screen.tsx` | who takes leads first, the rest folded; what is held beside the limit |
+
+**Nothing lost: where today's actions and words went**
+| Before | Now |
+|---|---|
+| The walk-in form (source, consent and its version, implied kinds, stays open for the next) | the same form at `/leads/walk-in`, "At the counter" in the header; the village asked for a PIN is one of its checks |
+| Kind of customer, farm or business name, language, kind of site, PIN, source, referral code | under "More about the customer and the place" |
+| The score of a lead and why it has it | the lead's page (vs-leads) |
+| Size this lead, on the customer's page | the lead's page, one press on its line |
+| Add task, Add note, Edit details, Set price tier, Raise a claim, Add a document | the customer's More |
+| Change time and Cancel of a task | the task's own More, beside Mark done |
+| Contacts, sites, consents, tags, GST number | People and places; Add a person is new; a map point is Open map |
+| Loans; quotes with their last day; orders; projects | Quotes and orders |
+| The history | History, with a filter and a search |
+| The duplicate cards on the customer's page; Undo a merge | one line, "This may be the same as ...", with Compare; Separate them is where it was |
+| Merge, Not the same; what moves; "ask a General Manager or an Executive" | Join them, Not the same, each with a question; what moves is counted before the press |
+| "Showing the first 200 matches" | gone: the list goes on with Show more |
+| Shown customer read only, and why | the same sentence on People and places |
+
+The 17 files of the old screens and their tests are deleted. What the old tests held is held by the new ones; one had been missed, that a loan's amount shows only where it is given, and is back (`account-loans.test.tsx`).
+
+**Page weight: `main`'s limits stand.** Earlier commits of this branch had raised six of them (customers, a customer, leads, the board, New lead, the counter). All are back to `main`'s, as the lead asked, and the pages came inside:
+| Page | Was | Is | Limit |
+|---|---|---|---|
+| `/customers` | 195.8 kB | 192.2 | 193 |
+| `/customers/[accountId]` | 193.6 | 188.6 | 193 |
+| `/leads/new`, `/leads/walk-in` | 191.6 | 187.7 | 188 |
+| `/leads` | 195.6 | 192.0 | 194 |
+| `/leads/board` | 192.2 | 190.8 | 193 |
+| `/calling` | 199.1 | 198.6 | 199 |
+| `/orders/[entityId]/[orderId]` | 212.0 | 211.3 | 212 |
+
+What left the first load: `next/dynamic` where the signal's band alone used it (2 kB; React's own `lazy` does it), a failure's words and the band itself (a moment after the page, and a plain line with the same words stands in until then), the checks of New lead (if they cannot come, the server checks alone), the history's filter row (with its view), and the public pages' boxes, which every staff page carried because `FormError` stood in their file. **New lead has 0.3 kB left and Calling 0.4.** New lines, because the addresses are new: `/duplicates/[entityId]/[candidateId]` 198 (188.2 plus 5 %) and vs-leads's `/leads/[entityId]/[opportunityId]` 205. `js-budget.json` is a checks file, so the pull request needs the owner's label `checks-ok`.
+
+**Files of others, changed and named**
+- `components/calling/signal.tsx` (vs-leads): `SignalPlace` now stands in `signal-place.tsx`, which `signal.tsx` passes on; what both do is unchanged, and vs-leads's own tests of them pass untouched.
+- `components/form.tsx`: `FormError` moved to `form-error.tsx` and is passed on, as `Button` was. So the staff pages need no `fields` words any more: `client-namespaces.ts` sends them to `/settings` alone.
+- `components/screens/views-menu.tsx`: a failure's words come through `failure-later.tsx`.
+- `components/shell/page-actions.test.ts`: three pages of this slice left its list of pages still to do.
+
+**Several companies.** `customers-two-roles.test.ts` (28 cases, nine pairs of roles): a person with different roles in two companies reads, under All companies, no more on any list, count, board, pair or customer's page than each role shows by itself. Every read here is in `several-company-reads.ts`.
+
+**By hand, on a production build** (1280, 400 and 320 px, light and dark, twice the text; a customer with much, with little and with nothing): no error in the console, nothing cut but what is listed below.
+- No signal: one band; a dialog, More and Show more say it or wait; New lead keeps what was typed, says that the answer did not arrive, and saves on the next press when the signal is back; the lists read themselves again.
+- Unsaved work: a link, Back, another company and Cancel ask; Escape keeps the text.
+- Two people on one pair: the second is told that it has been dealt with, and after a reload how, with Next pair.
+- A customer joined away while open: each dialog says "We couldn't find this customer"; a reload shows the "We couldn't find this screen" page. See Open.
+
+**Differences from the drawing**
+- A row under Quotes and orders leads with its number: a quote or an order has no name of its own.
+- No "Payments on this order" block: the order's page has it. Counts stand on Open now only, since the others would be more reads.
+- Call and the person's name: "who asked" (`fix/fu-lead-asker`) is not on `main`, so nobody is said beside Call. **For the join.**
+- "Set aside" as a list, and a printed or sent follow-up at the counter: not built, as the brief and the lead say.
+- The most pressing is what waits longest, the assumption approved at the early check.
+- The papers name when each was added, not by whom: `DocumentDto` sends no person.
+- The switch List and Board stands in the filter row, as the brief says; on a phone it is a line of its own.
+
+**Missing in the kit or the shell, for the lead**
+- `nav.ts`, one line: Duplicates is still a tab beside Lead converters and stands under Leads; it is a view of Customers now, and a pair's page marks Leads in the menu.
+- At twice the text the header's buttons are cut on a phone ("New lead"), and `/leads?view=unowned` is 4 px too wide.
+- `PlainTable` keeps the button's place in a row without one at 320 px.
+- With no signal a link or a tab leaves for the browser's own error page: true of the whole app, which has no service worker.
+
+**Checks**
+Each through the lock. The code is final at `1700477da`; every commit after it is empty or this report.
+| Check | Commit | Result |
+|---|---|---|
+| typecheck: contracts, db, domain, ui, copy-lint | `5d4fa0777` | exit 0 each; nothing of theirs has changed since |
+| typecheck: web | `1700477da` | exit 0 |
+| lint: `packages/contracts`, `packages/domain/src`, `packages/domain/tests` | `5d4fa0777` | exit 0 each |
+| lint: `apps/web/src`, `e2e`, `tests` | `1700477da` | exit 0 |
+| `format:check` | `1700477da` | exit 0 |
+| `copy-lint` | `5d4fa0777` | exit 0 |
+| `db:docs`, `machines:docs` | `51f04c6f2` | the data dictionary was behind and is generated again; the rest unchanged |
+| unit tests: contracts 394, domain 4,578 | `5d4fa0777` | passed |
+| unit tests: web 3,820 passed, 1 skipped | `1700477da` | passed |
+| the security suite and `db:verify` (`integrate.sh`, its own database) | `1700477da` | waiting for its turn |
+| `pnpm --filter web build`, `js-budget` | `1700477da` | exit 0; every page inside |
+| `check-doc-links.py` | `5d4fa0777` | exit 1 for one path in `fu-label-files.md`, which is not this slice's and was so at the early check |
+
+The unit tests of db, ui, tokens and copy-lint were not run: nothing in them has changed. The plans are those of the early check: the reads have not changed since.
+
+**Journeys**, on a copy of a fresh seed each, retries off, pictures not compared (this host draws text otherwise): the slice's own (customers, leads, walk-in, duplicates, lead-forms, document-collection, documents, no-signal) in **desktop-light, desktop-dark and phone: 79 passed, 1 skipped in each**; the skipped one uploads papers and needs the reading model for masking (`OCR_LANG_PATH`), which this VM lacks. Of the screens touched from the side (calling, channels, converting, deferred-menus, error-words, handover, imports, lead-sources, loans, messages, notifications, orders-without-prices, quotes, session, shell, team-lead-across, teams, triage, uat, warranty) in desktop-light: 194 passed, 9 skipped. They ran on a build of `e988c9ab2`. After the last change of code (the size class of a failure's sentence, and the staff pages no longer sent the words of the public boxes) the own journeys but `documents`, with error-words, session and profile, ran again in desktop-light on `1700477da`: 87 passed; and customers, leads, walk-in, duplicates and lead-forms on the phone: 70 passed.
+
+**Pictures the prep makes in Linux**, light, dark and phone, one project at a time. New, without a baseline: `customer-orders`, `customer-people`, `customer-history`, `leads-new-wrong`, `duplicate-pair`. To make again: `customers-list`, `customer-account`, `customer-documents`, `duplicates`, `leads-list`, `leads-board`, `leads-new-teamLead`, `leads-new-teleCaller`, `leads-walk-in`; look also at `project-documents`, `documents-to-check`, `home-team-lead` and the screen-pop. I made none; I looked at every screen of the slice beside the drawing on this host.
+
+**Scores** against the ten points, the same in light and in dark unless said
+| Screen | Computer | Phone | What keeps it from 10 |
+|---|---|---|---|
+| Leads, list | 9 | 9 | the switch takes a line of its own on a phone; who asked |
+| Leads, board | 9 | 8.5 | a card offers Call also where the lead has no number; the lead's page says why |
+| New lead, the counter | 9.5 | 9.5 | its weight has 0.3 kB of room |
+| Customers, list | 9.5 | 9 | the views' names run past the edge on a phone and must be slid |
+| A customer | 9 | 9 | who asked; a customer with many things open is long on a phone |
+| A pair | 9 | 9 | the menu marks Leads (`nav.ts`) |
+| Lead converters | 9 | 9 | no drawing to stand beside; the tab Duplicates (`nav.ts`) |
+
+Point 7's Lighthouse was not run: CI runs it. Point 8 waits for the pictures in Linux.
+
+**Two mistakes of mine, put right.** Stopping a queued test run of mine I also stopped my own security suite after three minutes; it was run again from the start. And a helper I copied pointed at port 54331, the database of vs-assistants. It made and migrated one new, empty database there, `jseed`. None of that name had existed; nothing of theirs was read, changed or dropped. I dropped mine and gave the helper a guard for this slot's port.
+
+**Open, for the lead**
+- An old link to a customer who was joined away shows "We couldn't find this screen". Sending it on to the kept customer (`customer_merges` knows whom) is small, and no point of the brief asks for it.
+- Who asked, when `fix/fu-lead-asker` is on `main`.
+- The one line of `nav.ts`.
+
 ## Review
