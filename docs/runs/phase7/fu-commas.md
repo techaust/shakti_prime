@@ -144,3 +144,102 @@ What the ways **T**, **B**, **P** and **R** do today was run, not guessed: the f
 
 
 ## Review
+**Reviewed 25-12-2026, seat 8's cloud VM, by a seat that built none of it.** Read and run at two commits of `join/two`: `d883ece27` (this branch's own join) and `ccf86e5b8` (after `feat/vs-leads`). My probes of the readers, seven web forms, the files and the phone gave the same answers, line for line, at both, so each finding stands at both unless it says otherwise. Lines are those of `d883ece27`; where `ccf86e5b8` differs it follows after a stroke. Postgres (54333) was used at `ccf86e5b8` only.
+
+**In short.** The rule itself holds: in 43 spellings over 27 readers of the website, 24 over the phone's, and a CSV and a workbook down to `stock_movements`, no reader that uses it took a comma for something else, and what was typed stayed in every box tried. Two ways to save a number nobody meant remain, both older than this slice: a file whose comma is not in quotes (1), and a line of a return that is dropped (2). Payment terms save nothing wrong; two things there need mending (3, 4).
+
+### Findings
+
+| No. | Weight | Seen | Where | From |
+|---|---|---|---|---|
+| 1 | high | confirmed, to Postgres | `packages/domain/src/imports/parse.ts:395` | before |
+| 2 | high | confirmed | `components/returns/return-form.tsx:46`, `log-leftovers-form.tsx:52` | before |
+| 3 | medium (high by the lead's rule) | confirmed | `screens/finance.ts:58` | before |
+| 4 | medium | confirmed | `components/finance/terms-editor.tsx:169` | the join |
+| 5 | medium | confirmed | `components/converters/converters-screen.tsx:266`, `:304` | this slice |
+| 6 | medium | confirmed, but for what Chromium did before | `sizing/sizing-panel.tsx:84` / `:89`, `leads/qualification-card.tsx:172` / `:197` | this slice |
+| 7 | medium | confirmed | `components/screens/use-comma-words.ts:15` | this slice's use of it |
+| 8 | medium | confirmed in jsdom, no screen reader used | `components/screens/use-sent-commas.ts:27` | this slice |
+| 9 | medium | read only | `components/customers/customer-dialogs.tsx:434` | before |
+| 10 | low | confirmed | the tests of the sentences | this slice, and the join for the terms |
+| 11 | low | confirmed | `apps/web/src/comma-rule.test.ts:276` | the join, and this slice |
+| 12 | low | read only | `apps/web/help/general.md:15` | this slice |
+| 13 | low | confirmed | `screens/lead-sources.ts:42`, `terms-editor.tsx:80`, `apps/field/src/typed-number.ts:13` | before |
+| 14 | low | confirmed | `packages/domain/src/crm/ingest-map.ts:82` | before |
+| 15 | low | read only | two tests of the same readers; a line twice | the join |
+
+**1. A CSV whose comma is not in quotes is read as two cells, and the wrong figures go into stock.** Whoever brings opening stock from a file written by hand or by a simple export. `H,A1,SKU,7,5,100` under five headings is 7 pieces at ₹5; `1,200,80` is 1 piece at ₹200. Both rows are checked as right and are added: in `stock_movements` stood 7.000 at 5.0000 and 1.000 at 200.0000, where 7.5 at 100 and 1,200 at 80 were meant. The rest of the row lands in a made-up "Column 6", and the matching step only says that this column "has no place yet". No table, guard or test of the slice knows it. A file saved by Excel puts the quotes there itself, and one parted by semicolons or tabs is read rightly.
+- To see it: the four lines above as `plain.csv`, kind opening stock.
+- Smallest fix: in `parseImportFile()`, for a CSV, a row with more filled cells than the heading row names is a problem of that row, never a valid one, with a sentence such as "This row has more parts than the headings. Put a number with a comma in quotes, or write it without commas."
+
+**2. A line of a return or of leftovers whose number is not read is left out without a word.** Whoever records goods coming back. With "7,5" for the cable and 3 for the pipe, Record return sent one line, the pipe; the leftovers form with "1,200" and 3 did the same. Nothing is said at the box, and the cable is never in the return. The run file's table says of these boxes "refused".
+- `use-leftovers-dialog.tsx:49` has the same shape (read only).
+- Smallest fix: none here. `feat/vs-returns` takes these forms away and its `number-boxes.test.tsx` asks for this very thing (read, not run). Until it is joined the fault is live on `join/two`: do not release without it.
+
+**3. The total of the payment terms reads the boxes by another rule than the save.** `percentTotal()` uses `Number()`, the save `twoDecimals()`. With "40.000", "4e1" or "0x28" beside 60 the page says "The percentages add up to 100 %." in the quiet tone, while the press refuses that box. Nothing wrong is saved, and no comma does it: "37,5" counts as nothing and the total says 60 %. So I weigh it medium, although the lead's rule names it high.
+- Smallest fix, one line: `const n = Number(twoDecimals(value) ?? 0);`.
+
+**4. A share put right as asked is told that it is wrong.** An Executive who typed "40,5", read "Write 40.5, with a point." and does so sees, at the first digit, "Enter a percentage above 0 and up to 100, with up to two decimal places.", under a correct 40.5, until the next press. It is an alert, so a screen reader speaks over the typing. `problem()` looks at what stands in the box now, but keeps the reason of the last press. Before the join the old sentence stood there too, but did not change as one typed.
+- Smallest fix: forget a box's problem as that box changes: in `change()`, `setWrong((w) => new Map([...w].filter(([k]) => k !== at(id, 'value'))))` when `patch.value` is given. The days and the name have the same stale sentence, from before.
+
+**5. The most leads of a converter: Save does nothing and says nothing.** A team lead who writes "₹1,200", "1, 200" or "1,200 leads". `withoutCommas()` refuses it, `commaWords()` has no words for it (it takes spaces and ₹ out first, and letters are not its matter), and the form returns. No sentence, nothing sent.
+- Smallest fix: `error={wrong ? (commaWords(maxOpen, true) ?? t('dialog.maxOpenWrong')) : …}` with one new sentence, and the same for what is `NaN` ("1 200", "abc"), which goes to the server now.
+
+**6. The boxes that were `type="number"` now take letters and signs, and what is said of them helps nobody.** A caller who pastes "₹1,800" as the monthly bill, or types "1 800" or "7.5 kW", reads "Some details are missing or incorrect. Please check and try again." The schema of facts and sizings names no sentence, and a sizing leaves the unread number out, so the server hears of a missing one. What was typed stays and nothing is saved. Before this slice Chromium did not let the sign or the letter into the box (from knowledge of the browser, not run).
+- Smallest fix: when a box is not empty and its reader gives no number, say "Enter a number, such as 1200 or 7.5." before anything is sent. Take ₹ off the bill, as `moneyFromTyped()` does.
+
+**7. Of a number counted whole, "Write the number without commas." can be followed to the letter into the wrong number.** "7,5" becomes 75 and "40,5" becomes 405, which the box then saves. It is said of a depth, a bill, a roof, points, the most leads, a dealer's days, and in a file of months and days. It names no number either; nor does it for "1,250,000", where only 1250000 can be meant.
+- Smallest fix: for `whole` with a `withPoint`, a sentence of its own: "Write a whole number, such as 7 or 8."; and `withPoint`'s fellow for `1,250,000`: "Write 1250000, without commas."
+
+**8. The comma's sentence is not read out in the forms that use `useSentCommas()`.** `Field` shows an error as plain text, and a server's refusal is an alert only because `FieldFailureSentence` makes it one. In the sizing and the facts the keyboard goes to the box before the sentence is drawn: as the focus came, the box was described by nothing. Whoever presses Enter in that box already has the focus there, and hears nothing at all. In the terms it is right (`role="alert"` on the first).
+- The sentence is tied to the box by `aria-describedby`, so it is heard on coming back to it.
+- Smallest fix: `said()` gives `<span role="alert">` for the first box of the last press.
+
+**9. A customer's site with one of its two place boxes empty is saved at 0.** Latitude "28.6" with no longitude gives `{ lat: 28.6, lng: 0 }`, which the schema takes: a place in the sea off Africa. It has nothing to do with a comma, but it is a number nobody typed. "28,6" is refused.
+- Smallest fix: send `Number.NaN` for the empty one of the two, or ask for both.
+
+**10. Thirteen faults no unit test catches.** With all of them planted together at `ccf86e5b8` the whole unit suite of `web` still passed (510 files, 5,417 tests). Twelve are the comma's sentence taken away, so that the box says its general sentence again: the terms' own, joined by hand; an agent's limit; the month's stock; an incentive's amount; a warranty credit; a loan's two amounts; the price sheet's box; a vendor quote's rate; a site check; a checklist's range; a target. The other is in 11. The price sheet's box has a step in the journey `price-master`. On the phone a checklist's sentence is as bare: its whole suite passed without it.
+- Smallest fix: `comma-boxes.test.tsx` has one line per box; add these to it, the terms first.
+
+**11. What the guard does not know.**
+- `LEAVING` still lets `stock-counts.ts` take commas out, though `feat/vs-stock` is joined and the line is gone. The run file asked the joiner to remove it. With the old reader planted back the guard passed; only the readers' test failed.
+- `[...value].filter((c) => c !== ',').join('')` in `percentTotal()` passed the guard and every other test tried. The report names only `new RegExp()` and imported patterns as unseen.
+- It reads `src` folders only, so not the phone's pages in `apps/field/app` (347 lines, no reader there today).
+- Smallest fix: take `LEAVING` out; count a `filter` before a `join`; add `app` to `SOURCES`.
+
+**12. The help promises more than the boxes do.** "Commas are for thousands only, such as 1,200 … the box says how to write it." The boxes of the way **N** take no comma at all: a quote's and a direct order's quantity say "Choose an item and a quantity on every line." of "1,200", where both were given, and a referral's commission gives the server's general sentence. `feat/vs-sales` reads the two builders by the rule (read only). Still with nobody: the commission, a parcel's weight, a tax rate and its shares, a kind of leave's days, a vendor's days, a shift's minutes, the records of a breach.
+- `projects/details-form.tsx:203` reads by the rule, but says "such as 3 or 5.5" where its neighbours name the number.
+
+**13. `Number()` takes "0x10" as 16 and "1e3" as 1000** in the facts of a lead, the days of a payment ("0x1F" was sent as 31) and the phone's survey and checklist. Nobody types it by chance. Smallest fix: the pattern `measurement()` already has.
+
+**14. A website's lead still guesses at a comma with a space.** "1, 200 ft" is 1, "7 , 5 HP" is 7 and "1 200" is 1, though the comment says "not guessed". Smallest fix: leave out a number followed by a space or comma and another digit.
+
+**15. Left by the join.** `comma-readers.test.ts` and `typed-commas.test.ts` try nearly the same readers; keep one. `packages/contracts/src/index.ts` has `export * from './changed-meanwhile'` twice (harmless).
+
+### Checked and right
+- **Payment terms:** "1,5", "7,50", "1.200,50", "37,5", "40,0" and "1,00" are refused at the box with the number to write; "1,25,000" is sent as 125000.00 and "1,200.50" as 1200.50; "₹ 1,200", "1 200", "-1,200" and Devanagari digits are refused with "such as 25000 or 25000.50". What was typed stays, the box is focused and the sentence read out.
+- **The lead's facts and the sizing at `ccf86e5b8`:** both are text boxes with the comma's words again after the hand join; `type="number"` planted there is caught twice, and the stop taken out is caught. **Add a lead and Walk-in** hold no number but a PIN code and a phone, and take none by this rule. No box of Calling, Converting or a lead's page takes another.
+- **The readers:** all seven spellings of the table do what its last row says. A no-break space round a number is taken off; between thousands it is refused, but in a cost's quantity, a site check and a vendor's rate or smallest order, where "1 200" is 1200, as meant.
+- **Files:** a real 7.5 in a workbook, shown any way, is 7.5; the text "7,5", also in rich text, "1.200,50", "1,5" and "7,50" are rows to correct that name the field; a formula's 7.5 is 7.5; "₹1,200", "1 200" and Devanagari digits are "not right". With semicolons "7,5" is a row to correct and "1,200" is 1200.
+- **The phone:** the same rule and the same sentence; a refused box sends nothing. Of an older app's waiting saves, "1,200" kept as 1.2 stays unsaved and is 1200, the others count as saved, and a claim of "1,250,000" is asked for again.
+- **The join's own settlements:** `en.json` gained this slice's two sentences and lost nothing (compared key by key); the two copies of the rule are equal; `comma_unclear` and `gstin_invalid` both stand; the claim and credit forms hold both sides.
+- **Suites at `ccf86e5b8`, all passing:** the domain's opening stock and vendors on Postgres (29), the phone's whole unit suite, the tests of `src/imports` and of the lead's map, and the web tests near these forms. `tests/typed-commas.test.ts` failed 3 of 6 there, since a price is now sent with what its page showed; `bed1f27f3` on `join/two` mends it (seen, not run).
+
+### Faults planted, one at a time, each put back
+Web and domain against the tests near them, the phone against its whole suite; with nothing planted all passed.
+
+| Fault | Caught by |
+|---|---|
+| `percentTotal()` with `replaceAll(',', '')`; `twoDecimals()` by `match` and `join`; `type="number"` in the kit and on the facts; `replace` in a query | the guard |
+| the old reader of a counted quantity; a money reader by `filter` | the readers' tests, not the guard |
+| the rule loosened in both copies; one copy changed | the rule's own tests |
+| the stop taken out of the facts, the sizing and the score rules; the sentence of a converter and of an expense | `comma-kept.test.tsx`, `claim-editor.test.tsx` |
+| the sentence of a dealer's limit, days and dues, a set price, a cost's quantity, a curve and a kit | `comma-boxes.test.tsx` |
+| the phone reading the first comma as a point, forgetting an older app's save, and a spend without its sentence | the phone's tests |
+| a vendor's days not asked; `comma_unclear` as `invalid`; a lead's comma taken out | the domain's tests |
+| `percentTotal()` by `filter`; the twelve sentences of 10; a checklist's sentence on the phone | **nothing** |
+
+### Not run
+- The journeys: I cannot sign in here. I read the comma steps in `customers`, `lead-sources`, `handover`, `dealer-credit`, `expenses` and `price-master`; they check what the box says and that the text stays, and would fail if either went.
+- Chromium, a phone, a screen reader, the pictures, `js-budget`, the build, lint and typecheck; the whole security suites; anything on Postgres at `d883ece27`.
+- The forms of a dealer's credit, a loan, a warranty claim, a target, an agent's limit, a price list, an incentive and a month's stock were read, and their readers run, but I did not mount them.
