@@ -5,16 +5,16 @@ import { Button, toast } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { archiveItem, archiveKit } from '../../actions/catalogue';
+import { asked } from '../screens/asked';
 import { useCommand } from '../screens/use-command';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { PageMore } from '../shell/page-more';
 
 /** The curve's form, fetched when it is first opened. */
-const CurveFormDialog = dynamic(() => import('./curve-form').then((m) => m.CurveFormDialog));
+const CurveFormDialog = asked(() => import('./curve-form').then((m) => m.CurveFormDialog));
 
 /** What an item's page offers beside its buttons: its curve, for a pump, and to stop selling it. */
 export function ItemMore({ item }: { item: ItemDetailDto }) {

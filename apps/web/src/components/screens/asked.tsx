@@ -10,8 +10,11 @@ interface Closes {
   onClose?: () => void;
   onCancel?: () => void;
   onOpenChange?: (open: boolean) => void;
-  /** A dialog that stays on the page between its openings says here whether it is open. */
-  open?: boolean;
+  /**
+   * A dialog that stays on the page between its openings says here whether it is open: `false` is
+   * closed, and what it is open with counts as open.
+   */
+  open?: unknown;
 }
 
 /**

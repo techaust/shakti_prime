@@ -22,13 +22,14 @@ export function changedBoxes(
 
 /**
  * How many boxes of a form differ from when it was drawn, for the count of what is not saved and
- * for the question before it is left. The boxes keep their own values: only `props` goes on the
- * form, and a box put back as it was counts no more. The count follows the drawing of what was
- * typed: a date is sent by a hidden box, which holds it only then.
+ * for the question before it is left. The boxes keep their own values: only `ref` and `onInput` go
+ * on the form, each by its name, and a box put back as it was counts no more. The count follows the
+ * drawing of what was typed: a date is sent by a hidden box, which holds it only then.
  */
 export function useFormChanges(): {
   changes: number;
-  props: { ref: (form: HTMLFormElement | null) => void; onInput: () => void };
+  ref: (form: HTMLFormElement | null) => void;
+  onInput: () => void;
 } {
   const form = useRef<HTMLFormElement | null>(null);
   const drawn = useRef<Record<string, string>>({});
@@ -44,5 +45,5 @@ export function useFormChanges(): {
   useEffect(() => {
     if (form.current !== null) setChanges(changedBoxes(drawn.current, valuesOf(form.current)));
   }, [typed]);
-  return { changes, props: { ref, onInput } };
+  return { changes, ref, onInput };
 }

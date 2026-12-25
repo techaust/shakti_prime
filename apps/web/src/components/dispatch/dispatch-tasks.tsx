@@ -3,7 +3,6 @@
 import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -19,20 +18,19 @@ import type { DispatchAct } from '../../screens/dispatch';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { useOpenFile } from '../files/use-open-file';
 import { useInBrowser } from '../inventory/use-in-browser';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import type { DispatchFacts } from './dispatch-dialogs';
 import { useKeptPlace } from './use-kept-place';
 
 // Each form is fetched when it is first opened.
 const forms = () => import('./dispatch-dialogs');
-const ReadyDialog = dynamic(() => forms().then((m) => m.ReadyDialog));
-const EwayDialog = dynamic(() => forms().then((m) => m.EwayDialog));
-const DepartDialog = dynamic(() => forms().then((m) => m.DepartDialog));
-const DeliverDialog = dynamic(() => forms().then((m) => m.DeliverDialog));
-const CancelDialog = dynamic(() => forms().then((m) => m.CancelDialog));
-const LabelsDialog = dynamic(() =>
-  import('../inventory/labels-dialog').then((m) => m.LabelsDialog),
-);
+const ReadyDialog = asked(() => forms().then((m) => m.ReadyDialog));
+const EwayDialog = asked(() => forms().then((m) => m.EwayDialog));
+const DepartDialog = asked(() => forms().then((m) => m.DepartDialog));
+const DeliverDialog = asked(() => forms().then((m) => m.DeliverDialog));
+const CancelDialog = asked(() => forms().then((m) => m.CancelDialog));
+const LabelsDialog = asked(() => import('../inventory/labels-dialog').then((m) => m.LabelsDialog));
 
 type Task = DispatchAct | 'cancel' | 'labels';
 

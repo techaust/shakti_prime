@@ -13,7 +13,6 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
@@ -23,6 +22,7 @@ import { formatDate } from '../../screens/format';
 import { documentQueueHref } from '../../screens/projects';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { useOpenDocument } from '../documents/use-open-document';
+import { asked } from '../screens/asked';
 import { useQuery } from '../screens/use-command';
 import { PageMore } from '../shell/page-more';
 import { ActFailure } from './act-failure';
@@ -31,7 +31,7 @@ import { AskPapers } from './ask-papers';
 import { useStepPlace } from './use-step-place';
 
 // The filing dialog of the customer's page, which loads when a paper is filed.
-const DocumentDialog = dynamic(() =>
+const DocumentDialog = asked(() =>
   import('../documents/documents-dialogs').then((m) => m.DocumentDialog),
 );
 

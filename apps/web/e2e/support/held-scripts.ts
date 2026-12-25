@@ -1,4 +1,5 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
+import { expect } from './fixtures';
 
 /**
  * Keeps the page's scripts back, as a slow line does, until the answer is called: the server's page
@@ -46,4 +47,41 @@ export async function holdScriptsInParts(
     await route.fulfill({ response, body }).catch(() => undefined);
   });
   return { shell: shell.open, form: form.open };
+}
+
+/** Every address the browser asks for or tells of from now on, the referrers included. */
+export function addressesOf(page: Page): () => Promise<string[]> {
+  const asked: Request[] = [];
+  page.on('request', (request) => asked.push(request));
+  return async () => {
+    const seen = await Promise.all(
+      asked.map(async (request) => [
+        request.url(),
+        // A request the browser gave up has none.
+        (await request.headerValue('referer').catch(() => null)) ?? '',
+      ]),
+    );
+    return [page.url(), ...seen.flat()].map((address) => decodeURIComponent(address));
+  };
+}
+
+/** The forms sent to our server that hold a word: a page of ours sends them as an action's call. */
+export function sentWith(page: Page, word: string): Request[] {
+  const sent: Request[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && (request.postData() ?? '').includes(word))
+      sent.push(request);
+  });
+  return sent;
+}
+
+/**
+ * Presses a button again and again, as an impatient person does. A held button is dimmed, and
+ * Playwright would wait for it to be free, 20 seconds and one given-up press later.
+ */
+export async function pressAtOnce(button: Locator, times: number): Promise<void> {
+  await button.click();
+  const first = Date.now();
+  for (let press = 1; press < times; press += 1) await button.click({ force: true });
+  expect(Date.now() - first).toBeLessThan(10_000);
 }

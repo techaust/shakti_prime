@@ -579,6 +579,50 @@ describe('a form pressed before the page is ready', () => {
     expect(said()).toBe('');
   });
 
+  it.each([
+    ['goes when the page ticks and shuts a box for the choice made', true],
+    ['stops when the page ticks a box that stays open', false],
+  ])('%s', async (_what, shut) => {
+    const saved = vi.fn();
+    function Crew() {
+      const [lead, setLead] = useState('');
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved(lead);
+          }}
+        >
+          <Select
+            name="lead"
+            value={lead}
+            onChange={(e) => {
+              setLead(e.currentTarget.value);
+            }}
+          >
+            <option value="">Choose</option>
+            <option value="asha">Asha</option>
+          </Select>
+          <input
+            type="checkbox"
+            name="members"
+            checked={lead === 'asha'}
+            disabled={shut && lead === 'asha'}
+            onChange={() => undefined}
+          />
+          <Button type="submit">Save</Button>
+        </form>
+      );
+    }
+    draw(<Crew />);
+    type('lead', 'asha');
+    save().click();
+    await ready(<Crew />);
+    expect(box('members').checked).toBe(true);
+    expect(saved.mock.calls).toEqual(shut ? [['asha']] : []);
+    expect(said()).toBe(shut ? '' : WORDS.changed);
+  });
+
   it('is not pressed when the page takes the minus of a number away', async () => {
     const saved = vi.fn();
     /** Counts only what comes in. */

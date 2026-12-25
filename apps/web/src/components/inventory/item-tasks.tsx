@@ -12,21 +12,21 @@ import { Button, toast, type ReturnFocusTo } from '@shakti/ui';
 import { ChangeIcon } from '@shakti/ui/icons';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ComponentProps, type ReactNode } from 'react';
+import { asked } from '../screens/asked';
 import type { HoldChange } from './hold-change-dialog';
 import { useKeptPlace } from '../dispatch/use-kept-place';
 import type { BinStock } from './stock-dialogs';
 
 // The forms are loaded only when someone opens one.
-const AdjustDialog = dynamic(() => import('./stock-dialogs').then((m) => m.AdjustDialog));
-const MoveDialog = dynamic(() => import('./stock-dialogs').then((m) => m.MoveDialog));
-const ReverseDialog = dynamic(() => import('./stock-dialogs').then((m) => m.ReverseDialog));
-const ChangeDialog = dynamic(() => import('./hold-change-dialog').then((m) => m.ChangeDialog));
-const LevelDialog = dynamic(() => import('./level-dialogs').then((m) => m.LevelDialog));
-const RemoveLevelQuestion = dynamic(() =>
+const AdjustDialog = asked(() => import('./stock-dialogs').then((m) => m.AdjustDialog));
+const MoveDialog = asked(() => import('./stock-dialogs').then((m) => m.MoveDialog));
+const ReverseDialog = asked(() => import('./stock-dialogs').then((m) => m.ReverseDialog));
+const ChangeDialog = asked(() => import('./hold-change-dialog').then((m) => m.ChangeDialog));
+const LevelDialog = asked(() => import('./level-dialogs').then((m) => m.LevelDialog));
+const RemoveLevelQuestion = asked(() =>
   import('./level-dialogs').then((m) => m.RemoveLevelQuestion),
 );
 

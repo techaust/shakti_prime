@@ -46,7 +46,7 @@ export function MessageForm({
   const list = `/settings/whatsapp-templates?company=${String(company.id)}` as const;
   const { run, pending, failure } = useCommand(setWhatsAppMilestone);
   const failures = useFieldFailure(failure, ['templateId']);
-  const { changes, props: form } = useFormChanges();
+  const { changes, ref, onInput } = useFormChanges();
   const guard = useLeaveGuard(changes > 0);
   // The one set today may no longer fit, as after a change of its blanks; then none is chosen.
   const [chosen, setChosen] = useState(
@@ -98,7 +98,14 @@ export function MessageForm({
         </Button>
       }
     >
-      <form id={FORM} onSubmit={submit} className="flex flex-col gap-5" noValidate {...form}>
+      <form
+        id={FORM}
+        onSubmit={submit}
+        className="flex flex-col gap-5"
+        noValidate
+        ref={ref}
+        onInput={onInput}
+      >
         <Field
           id="message-template"
           label={t('template')}

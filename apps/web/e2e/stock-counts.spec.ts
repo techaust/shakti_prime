@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { addressesOf, holdScripts, pressAtOnce, sentWith } from './support/held-scripts';
 import { STOCK_COUNT_JOURNEY } from './support/users';
 
 // H3's stock count screens (docs/03-roadmap-appendix/phase3.md §7.3). The seed gives each project
@@ -264,6 +265,36 @@ test.describe('a stock count', () => {
       await chooseMore(page, MORE, 'Cancel the count');
       const cancel = page.getByRole('dialog', { name: 'Cancel this count' });
       await cancel.getByLabel('Reason').fill('Started to try the signal');
+      await cancel.getByRole('button', { name: 'Cancel the count' }).click();
+      await expect(page.getByText('Count cancelled.')).toBeVisible();
+    });
+
+    test('is counted once when Save is pressed before the page is ready', async ({ page }) => {
+      test.slow();
+      const { cable } = journey();
+      const [first] = STOCK_COUNT_JOURNEY.bins;
+      await startCount(page, first);
+      const address = page.url();
+      const addresses = addressesOf(page);
+      const sent = sentWith(page, '37.125');
+      const letThrough = await holdScripts(page);
+      await page.goto(address, { waitUntil: 'commit' });
+      const card = cardOf(page, cable.name);
+      await card.getByLabel('How many metres are here?').fill('37.125');
+      const save = page.getByRole('button', { name: /^Save( and go to the next)?$/ });
+      await pressAtOnce(save, 2);
+      expect(sent).toHaveLength(0);
+      letThrough();
+      await expect(lineIn(page, 'Counted', first, cable.name)).toContainText(
+        'You entered 37.125 metres',
+      );
+      expect(sent).toHaveLength(1);
+      for (const one of await addresses()) expect(one).not.toContain('37.125');
+
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await chooseMore(page, MORE, 'Cancel the count');
+      const cancel = page.getByRole('dialog', { name: 'Cancel this count' });
+      await cancel.getByLabel('Reason').fill('Started to try a slow line');
       await cancel.getByRole('button', { name: 'Cancel the count' }).click();
       await expect(page.getByText('Count cancelled.')).toBeVisible();
     });

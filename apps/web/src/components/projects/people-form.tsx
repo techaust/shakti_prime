@@ -15,6 +15,8 @@ import { ActFailure } from './act-failure';
 import { FormRefusal } from './changed-meanwhile';
 import { useProjectForm } from './use-project-form';
 
+const FORM = 'project-people';
+
 type Person = ProjectStaffDto['people'][number];
 
 /** Who works at the site: the list is of them until the search names somebody else. */
@@ -146,12 +148,13 @@ export function PeopleForm({
         </Button>
       }
       save={
-        <Button pending={save.pending} onClick={submit}>
+        <Button type="submit" form={FORM} pending={save.pending}>
           {t('save')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex flex-col gap-6"
         onSubmit={(event) => {

@@ -27,6 +27,7 @@ import { filesHref } from '../../screens/knowledge';
 import { apart } from '../assistants/apart';
 import { useEarly } from '../assistants/early';
 import { useOpenFile } from '../files/use-open-file';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { askBeforeLeaving } from '../screens/unsaved';
@@ -45,7 +46,7 @@ const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
 const loadMore = () => import('../shell/page-more');
 const loadQuestion = () => import('@shakti/ui/question');
 const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
-const Question = dynamic(() => loadQuestion().then((m) => m.Question));
+const Question = asked(() => loadQuestion().then((m) => m.Question));
 /** What a press opens, fetched once the page stands; a reader's page opens nothing. */
 const KEEPERS = [loadCorrect, loadMore, loadQuestion];
 const NOTHING: typeof KEEPERS = [];

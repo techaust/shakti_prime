@@ -12,7 +12,6 @@ import { CheckField } from '@shakti/ui/checkbox';
 import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { archiveIngestSource, setIngestSource } from '../../actions/lead-sources';
@@ -34,6 +33,7 @@ import {
   type SourceState,
 } from '../../screens/lead-sources';
 import { settingHref } from '../../screens/setting-address';
+import { asked } from '../screens/asked';
 import type { ConfirmCommand as ConfirmCommandType } from '../screens/confirm-dialog';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
@@ -45,9 +45,8 @@ import { PageMore } from '../shell/page-more';
 import { UncopiedKey } from './uncopied-key';
 
 /** The question before a form is disconnected, fetched when it is first asked. */
-const ConfirmCommand = dynamic(
-  () => import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
-  { loading: () => null },
+const ConfirmCommand = asked(() =>
+  import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
 ) as typeof ConfirmCommandType;
 
 const FORM = 'source-form';

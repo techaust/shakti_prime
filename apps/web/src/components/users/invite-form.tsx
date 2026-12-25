@@ -41,8 +41,8 @@ export function InviteForm({
   const [before] = useState<RoleChoices>(() => roleChoicesOf([], companies));
   const [choices, setChoices] = useState(before);
   const [needsRole, setNeedsRole] = useState(false);
-  const boxes = useFormChanges();
-  const changes = boxes.changes + changedRoles(before, choices);
+  const { changes: changedBoxes, ref, onInput } = useFormChanges();
+  const changes = changedBoxes + changedRoles(before, choices);
   const guard = useLeaveGuard(changes > 0);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -77,7 +77,14 @@ export function InviteForm({
         </Button>
       }
     >
-      <form id={FORM} onSubmit={submit} className="flex flex-col gap-5" noValidate {...boxes.props}>
+      <form
+        id={FORM}
+        onSubmit={submit}
+        className="flex flex-col gap-5"
+        noValidate
+        ref={ref}
+        onInput={onInput}
+      >
         <p className="text-text-muted">{t('intro')}</p>
         <Field id="invite-name" label={t('name')} error={fieldError('displayName')}>
           <Input name="displayName" required minLength={2} maxLength={120} autoComplete="off" />

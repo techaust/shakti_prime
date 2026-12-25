@@ -46,7 +46,7 @@ export function CompanyDetailsForm({
       : failure,
     COMPANY_FIELDS,
   );
-  const { changes, props: form } = useFormChanges();
+  const { changes, ref, onInput } = useFormChanges();
   const guard = useLeaveGuard(changes > 0);
 
   useEffect(() => {
@@ -90,7 +90,14 @@ export function CompanyDetailsForm({
         </Button>
       }
     >
-      <form id={FORM} onSubmit={submit} className="flex flex-col gap-5" noValidate {...form}>
+      <form
+        id={FORM}
+        onSubmit={submit}
+        className="flex flex-col gap-5"
+        noValidate
+        ref={ref}
+        onInput={onInput}
+      >
         <Field
           id="company-brandName"
           label={t('brandName')}

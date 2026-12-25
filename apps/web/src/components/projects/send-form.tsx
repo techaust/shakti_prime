@@ -19,6 +19,8 @@ import { Ticks, type Tick } from './ticks';
 import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
+const FORM = 'gate-send';
+
 export interface GatePapers {
   /** Each paper the approval asks for, by name, and whether it is filed. */
   list: readonly { key: string; name: string; filed: boolean }[];
@@ -112,12 +114,18 @@ export function SendForm({
         </Button>
       }
       save={
-        <Button pending={send.pending} aria-disabled={notReady || undefined} onClick={save}>
+        <Button
+          type="submit"
+          form={FORM}
+          pending={send.pending}
+          aria-disabled={notReady || undefined}
+        >
           {t(again ? 'saveAgain' : 'save')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex flex-col gap-8"
         onSubmit={(event) => {

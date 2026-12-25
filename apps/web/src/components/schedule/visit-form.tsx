@@ -52,6 +52,8 @@ import { usePageForm } from './use-page-form';
 import { useVisitFacts } from './use-visit-as-read';
 import { useWhoWords, WhoOptions } from './who-options';
 
+const FORM = 'visit-form';
+
 type FreeTime = SlotSuggestionsDto['suggestions'][number];
 type Holiday = SlotSuggestionsDto['holidays'][number];
 
@@ -376,18 +378,14 @@ export function VisitForm({
         ) : undefined
       }
       save={
-        <Button
-          pending={busy && ending === 'book'}
-          onClick={() => {
-            save('book');
-          }}
-        >
+        <Button type="submit" form={FORM} pending={busy && ending === 'book'}>
           {t(target.mode === 'book' ? 'bookIt' : 'submitMove')}
         </Button>
       }
     >
       <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-3">
         <form
+          id={FORM}
           noValidate
           className="flex min-w-0 flex-col gap-6 lg:col-span-2"
           onSubmit={(event) => {
@@ -541,8 +539,6 @@ export function VisitForm({
             // The time that was refused is no longer the one chosen.
             failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
           />
-          {/* Enter in a box of the form saves it, as the button in the header does. */}
-          <button type="submit" hidden />
         </form>
         <div className="flex min-w-0 flex-col gap-6">
           {whoName === undefined || day === '' ? null : (

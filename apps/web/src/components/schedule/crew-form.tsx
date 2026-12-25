@@ -25,6 +25,7 @@ import { ConflictList } from './conflict-list';
 import type { Names } from './use-conflict-words';
 import { usePageForm } from './use-page-form';
 
+const FORM = 'crew-form';
 const NAME_MAX = 60;
 const REASON_MAX = 300;
 
@@ -177,12 +178,13 @@ export function CrewForm({
         </Button>
       }
       save={
-        <Button pending={save.pending} onClick={submit}>
+        <Button type="submit" form={FORM} pending={save.pending}>
           {t('save')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex min-w-0 flex-col gap-6"
         onSubmit={(event) => {
@@ -278,7 +280,6 @@ export function CrewForm({
             />
           </Field>
         ) : null}
-        <button type="submit" hidden />
       </form>
       {form.question}
     </FormPage>

@@ -35,6 +35,8 @@ import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 
+const FORM = 'filed-paper';
+
 /** The choice of a kind that is not offered by itself. */
 const ANOTHER = 'another';
 const REASON_MAX = 300;
@@ -144,7 +146,7 @@ export function PaperForm({
       }
       save={
         paper.mayFile ? (
-          <Button pending={file.pending} onClick={save}>
+          <Button type="submit" form={FORM} pending={file.pending}>
             <DoneIcon aria-hidden />
             {t('file')}
           </Button>
@@ -163,6 +165,7 @@ export function PaperForm({
             <p className="text-text-muted text-body-dense">{t('hidden')}</p>
           </div>
           <form
+            id={FORM}
             noValidate
             className="flex min-w-0 flex-col gap-8"
             onSubmit={(event) => {
@@ -278,7 +281,6 @@ export function PaperForm({
               </div>
             </Section>
             <ActFailure failure={formFailure} />
-            <button type="submit" hidden />
           </form>
         </div>
       ) : (

@@ -47,6 +47,7 @@ import {
 } from '../../screens/inbox';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-words';
 import { answerLost } from '../screens/settle';
@@ -80,9 +81,9 @@ const WatchReplies = dynamic(() => import('./watch-replies').then((m) => m.Watch
 const KeysHelp = dynamic(() => import('./inbox-keys-help').then((m) => m.KeysHelp));
 
 const loadQuestion = () => import('./inbox-question');
-const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
+const InboxQuestion = asked(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
-const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
+const AddTogether = asked(() => loadTogether().then((m) => m.AddTogether));
 const loadKeys = () => import('./inbox-keyboard');
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];

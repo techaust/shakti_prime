@@ -17,6 +17,7 @@ import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
 import { usePageForm } from './use-page-form';
 
+const FORM = 'away-time';
 const NOTE_MAX = 200;
 
 /**
@@ -125,12 +126,13 @@ export function AwayForm({
         </Button>
       }
       save={
-        <Button pending={record.pending} onClick={save}>
+        <Button type="submit" form={FORM} pending={record.pending}>
           {t('submitRecord')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex min-w-0 flex-col gap-6"
         onSubmit={(event: SyntheticEvent) => {
@@ -245,7 +247,6 @@ export function AwayForm({
           />
         </Field>
         <ActFailure failure={formFailure} />
-        <button type="submit" hidden />
       </form>
       {form.question}
     </FormPage>

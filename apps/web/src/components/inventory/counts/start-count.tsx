@@ -3,11 +3,11 @@
 import { Button } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
+import { asked } from '../../screens/asked';
 import type { StartCompany, StartHub } from './start-count-dialog';
 
-const StartCountDialog = dynamic(() =>
+const StartCountDialog = asked(() =>
   import('./start-count-dialog').then((m) => m.StartCountDialog),
 );
 

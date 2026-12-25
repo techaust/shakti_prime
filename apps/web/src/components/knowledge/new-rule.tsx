@@ -3,19 +3,19 @@
 import { Button, toast } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { playbookHref } from '../../screens/playbook';
 import { useEarly } from '../assistants/early';
+import { asked } from '../screens/asked';
 
 // The page ships only the list and the rule beside it; the forms are fetched once it stands.
 const loadForm = () => import('./directive-form-dialog');
 const loadDrafting = () => import('./draft-from-file-dialog');
 const FORM = [loadForm];
 const DRAFTING = [loadDrafting];
-const DirectiveFormDialog = dynamic(() => loadForm().then((m) => m.DirectiveFormDialog));
-const DraftFromFileDialog = dynamic(() => loadDrafting().then((m) => m.DraftFromFileDialog));
+const DirectiveFormDialog = asked(() => loadForm().then((m) => m.DirectiveFormDialog));
+const DraftFromFileDialog = asked(() => loadDrafting().then((m) => m.DraftFromFileDialog));
 
 /** What a person who writes rules may choose. */
 export interface RuleWriter {

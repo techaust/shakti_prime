@@ -21,6 +21,7 @@ import { GatePack } from './gate-pack';
 import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
+const FORM = 'gate-answer';
 const PaperGaps = dynamic(() => import('../files/paper-gaps').then((m) => m.PaperGaps));
 
 type Answer = 'approved' | 'returned';
@@ -139,12 +140,13 @@ export function AnswerForm({
         </Button>
       }
       save={
-        <Button pending={pending} onClick={save}>
+        <Button type="submit" form={FORM} pending={pending}>
           {t(approved ? 'saveApproved' : 'saveReturned')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex flex-col gap-5"
         onSubmit={(event) => {

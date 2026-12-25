@@ -6,10 +6,10 @@ import { AddIcon } from '@shakti/ui/icons';
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useRef, useState, type ReactNode } from 'react';
 import { archiveBin, archiveHub } from '../../actions/inventory';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
@@ -18,9 +18,9 @@ import type { Hub } from './hub-forms';
 import { useHubBins } from './use-hub-bins';
 
 // The forms are loaded only when someone opens one.
-const HubForm = dynamic(() => import('./hub-forms').then((m) => m.HubForm));
-const BinForm = dynamic(() => import('./hub-forms').then((m) => m.BinForm));
-const LabelsDialog = dynamic(() => import('./labels-dialog').then((m) => m.LabelsDialog));
+const HubForm = asked(() => import('./hub-forms').then((m) => m.HubForm));
+const BinForm = asked(() => import('./hub-forms').then((m) => m.BinForm));
+const LabelsDialog = asked(() => import('./labels-dialog').then((m) => m.LabelsDialog));
 
 const hubHref = (hubId: string, company?: number) =>
   withQuery('/inventory/hubs', {

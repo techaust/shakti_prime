@@ -15,6 +15,7 @@ import { FormRefusal } from './changed-meanwhile';
 import { toFirstWrong } from './to-first-wrong';
 import { useProjectForm } from './use-project-form';
 
+const FORM = 'project-details';
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9/-]*$/;
 const DATES = [
   'registeredOn',
@@ -174,12 +175,13 @@ export function DetailsForm({
         </Button>
       }
       save={
-        <Button pending={save.pending} onClick={submit}>
+        <Button type="submit" form={FORM} pending={save.pending}>
           {t('save')}
         </Button>
       }
     >
       <form
+        id={FORM}
         noValidate
         className="flex flex-col gap-5"
         onSubmit={(event) => {

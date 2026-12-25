@@ -5,11 +5,11 @@ import { Button, Field, Input, StatusBadge, toast, useFocusTargets } from '@shak
 import { Fold } from '@shakti/ui/fold';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { useFormatter, useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, useTransition, type SyntheticEvent } from 'react';
 import { createIngestKey, listIngestSources, revokeIngestKey } from '../../actions/lead-sources';
 import { momentValues } from '../date-time';
+import { asked } from '../screens/asked';
 import type { ConfirmCommand as ConfirmCommandType } from '../screens/confirm-dialog';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -19,9 +19,8 @@ import type { KeyGuard as KeyGuardType } from './key-guard';
 import { useTellUncopied } from './uncopied-key';
 
 /** The question before a key is turned off, fetched when it is first asked. */
-const ConfirmCommand = dynamic(
-  () => import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
-  { loading: () => null },
+const ConfirmCommand = asked(() =>
+  import('../screens/confirm-dialog').then((m) => m.ConfirmCommand),
 ) as typeof ConfirmCommandType;
 
 /** What holds the page for a key nobody has copied, with its question's own code. */

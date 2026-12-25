@@ -6,16 +6,13 @@ import { AddIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
 import { formatDate, formatRupees } from '../../screens/format';
+import { asked } from '../screens/asked';
 import { Page } from '../shell/page';
 
 /** The form of a new rule, fetched when it is first opened. */
-const CommissionDialog = dynamic(
-  () => import('./commission-dialog').then((m) => m.CommissionDialog),
-  { loading: () => null },
-);
+const CommissionDialog = asked(() => import('./commission-dialog').then((m) => m.CommissionDialog));
 
 const ADD = 'add';
 

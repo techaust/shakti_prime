@@ -11,7 +11,13 @@ import {
   signedOut,
   test,
 } from './support/fixtures';
-import { holdScripts, holdScriptsInParts } from './support/held-scripts';
+import {
+  addressesOf,
+  holdScripts,
+  holdScriptsInParts,
+  pressAtOnce,
+  sentWith,
+} from './support/held-scripts';
 import { signInThroughScreens, submitSignIn } from './support/sign-in';
 import { E2E_PASSWORD, emailFor } from './support/users';
 
@@ -35,43 +41,6 @@ const doNotSend = (page: Page) => page.getByRole('button', { name: 'Do not send'
 function someone() {
   const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
   return { name: `Kamla Meena ${digits.slice(-6)}`, phone: digits };
-}
-
-/** Every address the browser asks for or tells of from now on, the referrers included. */
-function addressesOf(page: Page): () => Promise<string[]> {
-  const asked: Request[] = [];
-  page.on('request', (request) => asked.push(request));
-  return async () => {
-    const seen = await Promise.all(
-      asked.map(async (request) => [
-        request.url(),
-        // A request the browser gave up has none.
-        (await request.headerValue('referer').catch(() => null)) ?? '',
-      ]),
-    );
-    return [page.url(), ...seen.flat()].map((address) => decodeURIComponent(address));
-  };
-}
-
-/** The forms sent to our server that hold a word: a page of ours sends them as an action's call. */
-function sentWith(page: Page, word: string): Request[] {
-  const sent: Request[] = [];
-  page.on('request', (request) => {
-    if (request.method() === 'POST' && (request.postData() ?? '').includes(word))
-      sent.push(request);
-  });
-  return sent;
-}
-
-/**
- * Presses a button again and again, as an impatient person does. A held button is dimmed, and
- * Playwright would wait for it to be free, 20 seconds and one given-up press later.
- */
-async function pressAtOnce(button: Locator, times: number): Promise<void> {
-  await button.click();
-  const first = Date.now();
-  for (let press = 1; press < times; press += 1) await button.click({ force: true });
-  expect(Date.now() - first).toBeLessThan(10_000);
 }
 
 test.describe('a new lead on a slow line', () => {

@@ -333,10 +333,13 @@ function earlyPress(words: EarlyPressWords): void {
 
   /** Presses again for the person, unless it is no longer what they want or what they see. */
   const make = (hold: Hold) => {
+    // What the page itself ticks for a choice, and shuts, is no box of theirs: the lead of a crew
+    // among its members.
+    const now = read(hold.place).filter(([box]) => !box.disabled || hold.saw.get(box));
     const why =
       hold.path !== location.pathname
         ? words.stopped
-        : asText(hold.saw) !== asText(read(hold.place))
+        : asText(hold.saw) !== asText(now)
           ? words.changed
           : '';
     drop(hold, why);

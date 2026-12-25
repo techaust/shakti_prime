@@ -46,54 +46,29 @@ const PUBLIC_FORMS = [
 const STILL_DYNAMIC: Readonly<Record<string, string>> = {
   'components/activity/activity-screen.tsx': 'feat/vs-settings-systems',
   'components/calling/calling-screen.tsx': 'feat/vs-leads',
-  'components/catalogue/items-screen.tsx': 'feat/vs-prices',
-  'components/catalogue/kits-screen.tsx': 'feat/vs-prices',
-  'components/companies/companies-screen.tsx': 'feat/vs-settings',
   'components/converting/lead-workspace.tsx': 'feat/vs-leads',
   'components/customers/account-screen.tsx': 'feat/vs-customers',
   'components/design/component-gallery.tsx': 'feat/vs-shell-panels',
-  'components/dispatch/dispatch-actions.tsx': 'feat/vs-stock',
   'components/documents/customer-documents.tsx': 'feat/vs-customers',
   'components/duplicates/account-duplicates.tsx': 'feat/vs-customers',
   'components/duplicates/duplicates-screen.tsx': 'feat/vs-customers',
   'components/finance/order-payments-panel.tsx': 'feat/vs-sales',
-  'components/finance/payment-terms-screen.tsx': 'feat/vs-settings',
-  'components/hr/holidays-screen.tsx': 'feat/vs-settings-people',
-  'components/hr/offices-screen.tsx': 'feat/vs-settings-people',
-  'components/hr/people-screen.tsx': 'feat/vs-people-hr',
-  'components/hr/person-screen.tsx': 'feat/vs-people-hr',
-  'components/hr/salary-sheet-month-screen.tsx': 'feat/vs-people-hr',
-  'components/hr/salary-sheets-screen.tsx': 'feat/vs-people-hr',
-  'components/inventory/hubs-screen.tsx': 'feat/vs-stock',
   'components/inventory/raise-claim-button.tsx': 'feat/vs-returns',
-  'components/inventory/serial-screen.tsx': 'feat/vs-stock',
-  'components/inventory/stock-card-screen.tsx': 'feat/vs-stock',
   'components/inventory/warranty-claim-screen.tsx': 'feat/vs-returns',
-  'components/lead-sources/lead-sources-screen.tsx': 'feat/vs-settings-work',
   'components/leads/lead-board-screen.tsx': 'feat/vs-customers',
   'components/loans/order-loan-panel.tsx': 'feat/vs-sales',
-  'components/orders/dealer-credit-screen.tsx': 'feat/vs-prices',
-  'components/pipelines/pipeline-card.tsx': 'feat/vs-settings-work',
-  'components/pricing/price-master-screen.tsx': 'feat/vs-prices',
   'components/privacy/privacy-incidents-screen.tsx': 'feat/vs-settings-systems',
   'components/privacy/privacy-register-screen.tsx': 'feat/vs-settings-systems',
-  'components/procurement/receive-screen.tsx': 'feat/vs-buying',
-  'components/procurement/vendors-screen.tsx': 'feat/vs-buying',
-  'components/profile/sign-ins-panel.tsx': 'feat/vs-settings',
   'components/quotes/quote-screen.tsx': 'feat/vs-sales',
-  'components/roles/role-editor.tsx': 'feat/vs-settings',
-  'components/schedule/schedule-screen.tsx': 'feat/vs-visits',
   'components/tally/read-again-button.tsx': 'feat/vs-settings-systems',
   'components/tally/tally-connectors-screen.tsx': 'feat/vs-settings-systems',
-  'components/tax/tax-settings-screen.tsx': 'feat/vs-settings',
-  'components/whatsapp-templates/templates-screen.tsx': 'feat/vs-settings',
 };
 
 /**
  * Parts of a page that hold a dialog of their own further down. They are drawn with the page, where
  * nobody pressed for them, so there is no press to answer.
  */
-const PARTS_OF_A_PAGE = ['ReservationsPanel', 'ReferralsEditor'];
+const PARTS_OF_A_PAGE = ['ReservationsPanel', 'ReferralsEditor', 'RolesForm'];
 
 interface Source {
   name: string;
@@ -248,8 +223,37 @@ function hiddenForms(file: ts.SourceFile, all: Tag[]): string[] {
   return faults;
 }
 
-/** What is wrong with the forms of a file, if anything. */
-function formFaults({ name, file }: Source): string[] {
+/** The words a file shares with others: what it imports, and what it exports. */
+const sharedWords = (file: ts.SourceFile) =>
+  new Set([
+    ...every(file, ts.isImportSpecifier).map(({ name }) => name.text),
+    ...every(file, ts.isVariableStatement)
+      .filter((line) => line.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword))
+      .flatMap((line) =>
+        line.declarationList.declarations.map((given) => given.name.getText(file)),
+      ),
+  ]);
+
+/**
+ * The forms a kit's button of some file sends by an id that both files share by name, as a form's
+ * own file does whose button stands in the header of its page: `form={COUNT_FORM}`.
+ */
+const sentFromElsewhere = (files: Source[]): ReadonlySet<string> =>
+  new Set(
+    files.flatMap(({ file }) => {
+      const shared = sharedWords(file);
+      return tags(file)
+        .filter(
+          ({ called, at }) =>
+            called === 'Button' && at.get('type') === 'submit' && !at.has('asChild'),
+        )
+        .map(({ written }) => written.get('form') ?? '')
+        .filter((id) => shared.has(id));
+    }),
+  );
+
+/** What is wrong with the forms of a file, if anything; `elsewhere`, see `sentFromElsewhere()`. */
+function formFaults({ name, file }: Source, elsewhere: ReadonlySet<string> = new Set()): string[] {
   const all = tags(file);
   const faults = all.flatMap(({ called, at, spread }) => {
     if (at.has('formAction') || at.has('formMethod')) return ['a button that says how to send'];
@@ -287,18 +291,19 @@ function formFaults({ name, file }: Source): string[] {
     faults.push("a public page's button, which does not say that it is ready");
   // The kit's button tells the page that it is ready; drawn as something else (`asChild`) it does not.
   const buttons = all.filter(({ at }) => at.get('type') === 'submit' && !at.has('asChild'));
-  // A form's button may stand elsewhere by the form's id, or in the header of its `FormPage`.
+  // A form's button may stand elsewhere, by the form's id: in the header of its `FormPage`, say.
+  const shared = sharedWords(file);
   const alone = all.some(
     ({ called, at, written }) =>
       called === 'form' &&
       !at.has('method') &&
       !(at.has('id')
         ? buttons.some((button) => button.written.get('form') === written.get('id')) ||
+          (shared.has(written.get('id') ?? '') && elsewhere.has(written.get('id') ?? '')) ||
           buttons.some((button) => !button.at.has('form'))
         : buttons.length > 0),
   );
-  const paged = all.some(({ called }) => called === 'FormPage');
-  return alone && !paged ? [...faults, 'no submit button'] : faults;
+  return alone ? [...faults, 'no submit button'] : faults;
 }
 
 /** A file's text by its path from another one, as `import()` names it. */
@@ -404,7 +409,8 @@ describe('a form pressed before the page is ready', () => {
   });
 
   it('never sends its boxes by its address, but for the searches named here', () => {
-    expect(named(screens, formFaults)).toEqual({
+    const elsewhere = sentFromElsewhere(screens);
+    expect(named(screens, (source) => formFaults(source, elsewhere))).toEqual({
       ...Object.fromEntries(
         Object.keys(IN_THE_ADDRESS).map((name) => [name, ['its boxes go in the address']]),
       ),
@@ -413,7 +419,7 @@ describe('a form pressed before the page is ready', () => {
     expect(
       named(
         sources(kit).filter(({ name }) => name !== 'button.tsx'),
-        formFaults,
+        (source) => formFaults(source),
       ),
     ).toEqual({});
   });
@@ -561,9 +567,55 @@ describe('a form pressed before the page is ready', () => {
       '<form onSubmit={save}><Button type="submit" asChild><span>Save</span></Button></form>',
       ['no submit button'],
     ],
-    ['a page that is one form', '<FormPage><form onSubmit={save}><input /></form></FormPage>', []],
+    [
+      'a page that is one form, whose Save is not a press of the form',
+      '<FormPage save={<Button onClick={save}>Save</Button>}><form onSubmit={save} /></FormPage>',
+      ['no submit button'],
+    ],
+    [
+      'a page that is one form, whose Save names it',
+      '<FormPage save={<Button type="submit" form={ID}>Save</Button>}><form id={ID} onSubmit={save} /></FormPage>',
+      [],
+    ],
   ])('is found when it has %s', (_what, text, said, name = 'new.tsx') => {
     expect(formFaults(read(name, text))).toEqual(said);
+  });
+
+  const PAGE = 'import { ID } from \'./parts\'; <Button type="submit" form={ID}>Save</Button>';
+  it.each<[what: string, form: string, page: string, said: string[]]>([
+    [
+      'by the id both files share',
+      "import { ID } from './parts'; <form id={ID} onSubmit={save} />",
+      PAGE,
+      [],
+    ],
+    [
+      'by the id it gives away itself',
+      "export const ID = 'paper'; <form id={ID} onSubmit={save} />",
+      PAGE,
+      [],
+    ],
+    [
+      'by another id of the same name',
+      "const ID = 'paper'; <form id={ID} onSubmit={save} />",
+      PAGE,
+      ['no submit button'],
+    ],
+    [
+      "but not by one that is no kit's button",
+      "import { ID } from './parts'; <form id={ID} onSubmit={save} />",
+      'import { ID } from \'./parts\'; <button type="submit" form={ID}>Save</button>',
+      ['no submit button'],
+    ],
+    [
+      'but not by a button drawn as something else',
+      "import { ID } from './parts'; <form id={ID} onSubmit={save} />",
+      'import { ID } from \'./parts\'; <Button type="submit" form={ID} asChild><b>Save</b></Button>',
+      ['no submit button'],
+    ],
+  ])('is sent by a button of another file, %s', (_what, form, page, said) => {
+    const elsewhere = sentFromElsewhere([read('page.tsx', page)]);
+    expect(formFaults(read('form.tsx', form), elsewhere)).toEqual(said);
   });
 });
 

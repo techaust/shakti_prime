@@ -54,7 +54,7 @@ export function FormDialog({
   children: ReactNode;
 }) {
   const common = useTranslations('common');
-  const { changes, props } = useFormChanges();
+  const { changes, ref, onInput } = useFormChanges();
   const guard = useLeaveGuard(changes > 0 || changed);
   const leave = () => {
     if (!pending) guard.ask(onClose);
@@ -76,7 +76,8 @@ export function FormDialog({
           }}
           className="flex flex-col gap-4"
           noValidate
-          {...props}
+          ref={ref}
+          onInput={onInput}
         >
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>

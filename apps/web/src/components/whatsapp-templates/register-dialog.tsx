@@ -136,7 +136,7 @@ export function RegisterDialog({
   const common = useTranslations('common');
   const values = useTranslations('activity.values');
   const { run, pending, failure } = useCommand(registerWhatsAppTemplate);
-  const { changes, props: form } = useFormChanges();
+  const { changes, ref, onInput } = useFormChanges();
   const guard = useLeaveGuard(changes > 0);
   const leave = () => {
     if (!pending) guard.ask(onClose);
@@ -222,7 +222,8 @@ export function RegisterDialog({
           onSubmit={submit}
           className={asking === undefined ? 'flex flex-col gap-4' : 'hidden'}
           noValidate
-          {...form}
+          ref={ref}
+          onInput={onInput}
         >
           <Field
             id="template-name"

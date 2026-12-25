@@ -4,12 +4,12 @@ import type { DealerStandingRowDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { ChangeIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
+import { asked } from '../screens/asked';
 import type { CreditFormKind } from './credit-forms';
 
 // The forms are loaded only when someone opens one.
-const CreditFormDialog = dynamic(() => import('./credit-forms').then((m) => m.CreditFormDialog));
+const CreditFormDialog = asked(() => import('./credit-forms').then((m) => m.CreditFormDialog));
 
 /** Opens the form of a dealer's dues, or of the credit limit and days. */
 export function CreditButton({

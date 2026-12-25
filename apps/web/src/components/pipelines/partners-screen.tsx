@@ -4,24 +4,17 @@ import type { ReferralPartnerCursor, ReferralPartnerRowDto } from '@shakti/contr
 import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useState, type ReactNode } from 'react';
 import { listReferralPartners } from '../../actions/crm-settings';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { PartnersTable } from './partners-table';
 
 /** The dialogs, fetched when one is first opened. */
-const AddPartnerDialog = dynamic(
-  () => import('./partner-dialogs').then((m) => m.AddPartnerDialog),
-  {
-    loading: () => null,
-  },
-);
-const CodeDialog = dynamic(() => import('./partner-dialogs').then((m) => m.CodeDialog), {
-  loading: () => null,
-});
+const AddPartnerDialog = asked(() => import('./partner-dialogs').then((m) => m.AddPartnerDialog));
+const CodeDialog = asked(() => import('./partner-dialogs').then((m) => m.CodeDialog));
 
 /** The Add button's key among the places the focus returns to; a partner's is its own id. */
 const ADD = 'add';

@@ -7,7 +7,6 @@ import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { savePipeline } from '../../actions/crm-settings';
 import { isQualified, queueChange } from '../../screens/caller-queue';
@@ -27,6 +26,7 @@ import {
   type StageDraft,
 } from '../../screens/pipeline-settings';
 import { listed, namesOf } from '../../screens/settings-words';
+import { asked } from '../screens/asked';
 import { useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
@@ -39,9 +39,7 @@ import { FormPage } from '../shell/form-page';
 import { useQueueWords } from './queue-words';
 
 /** The tick boxes of a stage's needs, fetched when they are first opened. */
-const NeedsDialog = dynamic(() => import('./needs-dialog').then((m) => m.NeedsDialog), {
-  loading: () => null,
-});
+const NeedsDialog = asked(() => import('./needs-dialog').then((m) => m.NeedsDialog));
 
 const FORM = 'pipeline-form';
 const ADD = 'stage-add';

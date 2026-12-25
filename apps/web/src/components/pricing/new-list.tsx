@@ -4,15 +4,15 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { Button } from '@shakti/ui';
 import { AddIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { priceListHref } from '../../screens/prices';
 import { moreButton } from '../sales-lists/use-refusal';
+import { asked } from '../screens/asked';
 import { PageMore } from '../shell/page-more';
 
 /** The form of a new list, fetched when it is first opened. */
-const NewListDialog = dynamic(() => import('./new-list-dialog').then((m) => m.NewListDialog));
+const NewListDialog = asked(() => import('./new-list-dialog').then((m) => m.NewListDialog));
 
 interface Whose {
   companies: Readonly<Record<number, string>>;

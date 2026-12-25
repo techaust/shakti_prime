@@ -37,6 +37,7 @@ import {
 } from '../../screens/playbook';
 import { useEarly } from '../assistants/early';
 import { useRowInSight } from '../assistants/row-in-sight';
+import { asked } from '../screens/asked';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import type { RuleWriter } from './new-rule';
@@ -49,11 +50,11 @@ import { wordsRead } from './rule-words';
 const loadRule = () => import('./rule-pane');
 const RulePane = dynamic(() => loadRule().then((m) => m.RulePane));
 const loadQuestion = () => import('./rule-question');
-const RuleQuestion = dynamic(() => loadQuestion().then((m) => m.RuleQuestion));
+const RuleQuestion = asked(() => loadQuestion().then((m) => m.RuleQuestion));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
 const loadForm = () => import('./directive-form-dialog');
-const DirectiveFormDialog = dynamic(() => loadForm().then((m) => m.DirectiveFormDialog));
+const DirectiveFormDialog = asked(() => loadForm().then((m) => m.DirectiveFormDialog));
 const EARLY = [loadRule, loadQuestion, loadForm];
 
 /** How often a rule waiting for its conflict check is read again. */
