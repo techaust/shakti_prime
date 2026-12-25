@@ -53,6 +53,9 @@ const { FormFailure } = await import('./form-failure');
 const { OutcomesForm } = await import('../pipelines/outcomes-form');
 const { PaperMore } = await import('../documents/paper-more');
 const { WebsiteKeys } = await import('../lead-sources/website-keys');
+// What a page of keys fetches with its first key, here so that no test waits for it by chance.
+await import('../lead-sources/key-guard');
+await import('../screens/leave-question');
 
 const text = () => document.body.textContent;
 const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
