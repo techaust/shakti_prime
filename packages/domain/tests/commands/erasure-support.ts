@@ -30,6 +30,7 @@ import {
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
 import { asJustRead } from '../as-just-read';
+import { storeHolding } from '../fixtures/stored-bytes';
 
 /**
  * What the suites of an erasure on customers joined or shared build and read back
@@ -52,7 +53,11 @@ export function run<T = { id: string }>(
   input: unknown,
 ): Promise<T> {
   return asPrincipal(who, async (context): Promise<unknown> =>
-    runCommand(command, { context, audit, outbox }, await asJustRead(command.name, input)),
+    runCommand(
+      command,
+      { context, audit, outbox, fileStore: storeHolding(input) },
+      await asJustRead(command.name, input),
+    ),
   ) as Promise<T>;
 }
 

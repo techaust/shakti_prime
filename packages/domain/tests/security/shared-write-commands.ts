@@ -53,6 +53,12 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
   },
   {
     rule: 'group',
+    reason:
+      "The round of stored files deletes from every company's, so its word is for all of them.",
+    commands: ['files.round.release'],
+  },
+  {
+    rule: 'group',
     reason: 'A Tally connector and its releases serve every company.',
     commands: [
       'tally.connector.register',
