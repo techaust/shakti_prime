@@ -6,7 +6,7 @@ import { commands } from './registry';
  * What a person read is what happens (AGENTS.md §5, "What the page showed"). These commands hold a
  * press to what its page showed, and their screens do not send it yet: each is built anew on the
  * branch named. That branch sends the facts, makes them required in the contract (but for a command
- * that also runs with no page) and takes the line out. The list is empty when all have.
+ * that also runs with nothing read) and takes the line out. The list is empty when all have.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'feat/vs-visits': {
@@ -52,13 +52,14 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
 };
 
-/** Of them, those that also run with no page: `seen` stays optional there for good, and why. */
+/** Of them, those that also run with nothing read: `seen` stays optional for good, and why. */
 const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   'projects.slot.confirm': 'a visit booked from its project, in the change that proposes it',
   'crm.opportunity.stage.move': 'the result of a call, which moves its lead on',
   'crm.opportunity.assign': "an assistant's draft that a person approves, and a voice command",
   'documents.request.create': "an assistant's draft that a person approves",
-  'crm.site.upsert': 'the field app, which sends `editedAt` in its place',
+  'crm.site.upsert': 'a new site, and the field app, which sends `editedAt` in its place',
+  'projects.crew.save': 'a new crew, which nobody has read',
   'messaging.message.send': 'an approved template of the Caller Co-pilot',
   'knowledge.playbook.retire': 'a conflict settled by retiring the other rule',
 };
@@ -87,7 +88,7 @@ describe('the screens that do not send yet what they showed', () => {
     }
   });
 
-  it('names no other command as one that also runs with no page', () => {
+  it('names no other command as one that also runs with nothing read', () => {
     const waiting = Object.values(WAITS).flatMap((screens) => Object.keys(screens));
     expect(Object.keys(ALSO_WITHOUT_A_PAGE).filter((name) => !waiting.includes(name))).toEqual([]);
   });

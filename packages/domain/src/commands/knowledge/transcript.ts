@@ -94,8 +94,8 @@ export const recordKnowledgeTranscript = defineCommand({
  * file that is not a recording, while the file is being read, for an archived file, while its
  * upload has not passed its checks, and when masking makes it longer than a transcript may be
  * (`knowledge_transcript_too_long`), and when a colleague corrected it since the page was read
- * (`seen`), whose words an older page would put away. It answers the file with the transcript as kept, masked, so the screen
- * shows at once what was stored.
+ * (`seen`), whose words an older page would put away. It answers the file with the transcript as
+ * kept, masked, so the screen shows at once what was stored.
  */
 export const correctKnowledgeTranscript = defineCommand({
   name: 'knowledge.transcript.correct',
