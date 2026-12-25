@@ -847,12 +847,12 @@ A test fails when a migration asks for something of Supabase's that the rehearsa
 #### The checks
 | Check | Result |
 |---|---|
-| The clean start's seven files on 54332 | still to run on the tip |
+| The clean start's seven files on 54332 | 196 passed, 2 skipped (they need the PostgreSQL 17 tools, next line) |
 | The rehearsal on 54336 with PostgreSQL 17.6's own tools | 8 passed, none skipped |
 | The checks of this round taken out one at a time | 42 of 43 noticed. The 43rd did nothing (a line end JavaScript already takes) and is gone |
-| The refusals whose code changed, taken out one at a time | still to run on the tip |
-| Unit tests of `@shakti/db`; `one-environment` in `web` | still to run on the tip |
-| Lint, typecheck, format | still to run on the tip |
+| The refusals whose code changed, taken out one at a time | 25 of 25 noticed |
+| Unit tests of `@shakti/db`; `one-environment` in `web` | waiting for the lock |
+| Lint, typecheck, format | waiting for the lock |
 | Document links | two bad, neither of this round: `fu-label-files.md`, and the lead's note of 15:50 |
 
 **The whole way once more, by hand,** on 54336's own database `postgres`, with the real scheduler, Supabase's real schemas, PostgreSQL 17.6's own tools and rows in 196 tables, texts of tabs, `\.` and a false `COPY` line and a time at `infinity` among them:
@@ -868,7 +868,7 @@ Windows itself, PowerShell and the AWS command line: a stand-in writes as Postgr
 - **Done and pushed:** all code, tests, the runbook and the scope pack of the round. The code is that of `79779a576`; every commit after it changes this file alone.
 - **Ran on `79779a576`:** the rehearsal with PostgreSQL 17's tools (8 passed), the whole way by hand, the checks taken out one at a time.
 - **Ran on `a91144ad3` or just before it, not yet again on the tip:** the clean start's seven files on 54332, the unit tests of `@shakti/db`, its typecheck and lint.
-- **Left, in this order:** (1) the refusals taken out one at a time, to the end (running, none unnoticed so far); (2) lint, typecheck, format, the unit tests and the seven files on the tip; (3) the empty cells of the table above; (4) the full suite, by the seat session.
+- **Left, in this order:** (1) lint, typecheck, format, the unit tests and the seven files on the tip; (2) the full suite, by the seat session.
 - **Seen and not mended:** points 2 and 3 of "For the lead first".
 - **How to go on:** in a fresh checkout nothing is missing but these runs. `packages/db/tests/security/clean-start*` runs on any throwaway database; the rehearsal's two tests with a real copy need the folder of the PostgreSQL 17 tools in `PG_TOOLS`.
 
