@@ -5,7 +5,7 @@
 | Branch | `fix/fu-read-then-done` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): money, stock and rights |
-| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026; the second half of the commands by seat 11, Opus 5.6 at high, 24-12-2026, finished by seat 9, Opus 5.6 at high, 25-12-2026 |
+| Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from the reviews of `feat/vs-money`, `feat/vs-settings-people` and `feat/vs-returns`; early check and helper by seat 9, Opus 5.6 at high, 24-12-2026; the second half of the commands by seat 11, Opus 5.6 at high, 24-12-2026, finished by seat 9, Opus 5.6 at high, 25-12-2026; its mends by seat 9, Opus 5.6 at high, 25-12-2026 |
 | State | the shared helper is built (answer 1); the full suite of the merged code needs a fresh database; answers 2 to 5 wait for their lane |
 | Next step | CI on the branch, the pictures of `design-more`, the lead's review and the merge; then the command side of the 75 |
 
@@ -504,6 +504,45 @@ It may merge after one round. **M1** first: an answer waits for the chat's own t
 
 The "six failing cases" were the lead's mistake: they belong to `feat/vs-insight`, which explained and mended them.
 
+### 25-12-2026, seat 9 (lane 1115): the mends of part two
+
+In a cloud session's worktree. `main` is taken in at dc077ccf3 (#493, #494) by one merge commit; `privacy.test.ts` keeps both sides.
+
+#### Each point
+
+| Point | What it does now | Its test |
+|---|---|---|
+| **M1** | A chat is held to the message that **arrived last**, whoever wrote it, by the greatest id. One that WhatsApp brings late is told, with the time it came; nobody is named for a customer's | `messaging.test.ts`: "Do not come today.", dated a minute before the reply on the page; and the ids of a chat in the order of arrival |
+| **L1** | A dial refused for another number names nobody and no time | `click-to-dial.test.ts` |
+| **L2** | "Mark all as read" takes `seenNotices { ids, more }`: it marks those the panel drew, by id, and with `more` those older than all of them | `notifications.test.ts`: a notice dated before the newest one shown, that came after |
+| **L3** | DATABASE names the three advisory locks, at `commission_rules`, `tally_connectors` and `privacy_contacts` | |
+| **L4** | The web action's new key holds `seen` | `apps/web/tests/actions.test.ts` |
+| **L5** | The comment in `place-dial.ts` says that a dial refused there leaves no `failed` row | |
+| **L6** | The code is as it was | Eleven assertions, in the suites of the seven commands |
+
+#### Which id the Leads page sends
+
+`newestMessageId` is the **greatest id, compared as text, of all the messages of the chat the page has read**, of either side, and null where there are none. It is not the first of `messages`: that list goes by `createdAt`, which for a customer's message is WhatsApp's own time. The contract says so at `ChatAsRead`. A late message that stands below the page's first 30 is told once, and the next press passes with what it was told.
+
+#### How far the ids keep the order of arrival
+
+- **A customer's message and a person's answer:** always but for two in the same millisecond. Both ids are made by the database's clock while the chat's row is locked. A person's answer had its id from the app's clock before; `queueWhatsAppMessage()` takes it from the database now (`app.uuid_v7()`), so two machines' clocks cannot turn the order round. In one millisecond the rest of an id is chance; but the second is made only after the first has been committed.
+- **A message the platform sends by itself** (an update on an order, a reminder, papers asked for) has its id made as its function starts, before it waits for the chat. If it waits for an answer being sent, its id is the older one, and a page that shows that answer and not the update is not told of the update. It is the platform's own words, never the customer's. To close that too, seven functions of the database would make their id after the lock: a migration, so not done here.
+
+#### Seen to fail
+
+One fault at a time, put in, run and taken back: MUT_HERE
+
+#### Decided without the brief
+
+- **L2:** the ids alone would leave the older notices of a long list unread under a button that says "all". So the panel also says whether more follow, and those older than all it drew are marked. At most 500 ids: of a longer list the newest, with `more`.
+- **M1:** the refusal gives the time the message arrived, out of its id. Its `createdAt` can lie before the page was opened.
+- The query asks for the newest id as text, so that the planner reads the chat's own messages and not the key of every chat: PLAN_HERE
+
+#### Checks
+
+CHECKS_HERE
+
 ## Review
 
 ### Review, the helper (seat 15, lane 977)
@@ -659,7 +698,7 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 | `crm.contact.update` | done, eb0f31dc5 | name, email, language, and the numbers with the main one |
 | `crm.site.upsert` | done, eb0f31dc5 | the form's fields and the point on the map |
 | `crm.opportunity.assign`, `.stage.move` | done, 7e5b95b36 | whose lead it was; the stage it stood at. The name comes from the lead's timeline, since its row is saved for other reasons too |
-| `messaging.message.send` | done, 7e5b95b36 | the chat's newest message, of either side; with a template also its name and what each value stands for |
+| `messaging.message.send` | done, 7e5b95b36 | the message that arrived last in the chat, of either side, by its id; with a template also its name and what each value stands for |
 | `calls.call.dial` | done, 7e5b95b36 and 8fce2ddc2 | the last four digits beside *Call* |
 | `projects.project.assign`, `projects.subsidy.application.update` | mended by the area: 1af4d2e79 on `feat/vs-projects`, `assign-project.ts` and `subsidy-flow.ts` (`shown`) | |
 | `projects.subsidy.gate.approve` | done, 53525fbe5 | which sending of the papers was read; the load cannot change while they are out |
@@ -674,7 +713,7 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 | `hr.salary_sheet.issue` | done, 591cf7be8 | one mark of every person's row, which the check now answers (`figures`) |
 | `knowledge.playbook.approve`, `.edit`, `.retire` | done, e6aeb46f8 | the rule's words; to retire, also whether it is in force. Who, without the time: the check for clashes writes the row after each wording |
 | `knowledge.transcript.correct` | done, e6aeb46f8 | the time of the last correction; when, and not who |
-| `notifications.notice.read_all` | done, e6aeb46f8 | `seenNewestId`: nothing is refused, a notice that came since stays unread |
+| `notifications.notice.read_all` | done, e6aeb46f8 | `seenNotices`, the ids the panel drew and whether more follow: nothing is refused, a notice that came since stays unread |
 
 The rows of `feat/vs-settings-people` and `fix/fu-two-tabs` were given out before and are not of this half.
 
@@ -699,7 +738,7 @@ None of these is refused now where it was right before; the suites of the sync, 
 #### What each area does at its screen
 - **All:** the names of the facts are the contract's (`…AsRead` beside each input). Send them as the question or form was opened, make `seen` required but for the eight above, and move the line in the list (*At the join*).
 - **Visits:** done on its branch, but `seen` is still optional there for a move and a cancellation.
-- **Leads:** the newest message is the first of the thread's page. Its id can only be named, so give `useAsRead()` the reading of the chat again as its fourth argument, or what was typed is lost.
+- **Leads:** `newestMessageId` is the greatest id (as text) of all the messages the page has read, not the first of the thread's page, which goes by `createdAt`. Its id can only be named, so give `useAsRead()` the reading of the chat again as its fourth argument, or what was typed is lost.
 - **Projects:** its branch asks only for the papers a customer gives (`asked`): its question names both those and the rest (`papers`, `notAsked`), so the facts stay all that is `missing`, compared before `asked` is made of it.
 - **People and HR:** the two figures are `onConfirm` of its month's summary; `figures` comes with the check.
 - **The shell:** `markAllNoticesRead()` of `actions/notifications.ts` takes only the form's key and has to pass the id on.
@@ -723,7 +762,7 @@ Then each line moves from `WAITS` to `ASKS` with the branch whose screen sends t
 | `feat/vs-settings-systems` | `tally.connector.rotate` (both inputs, the action's and the command's), `privacy.contact.set` | |
 | `feat/vs-people-hr` | `hr.incentive.confirm_month`, `hr.salary_sheet.issue` | |
 | `feat/vs-assistants` | `knowledge.playbook.approve`, `knowledge.playbook.edit`, `knowledge.transcript.correct` | `knowledge.playbook.retire` |
-| `feat/vs-shell-panels` | `notifications.notice.read_all` (`seenNewestId`, a name the list knows) | |
+| `feat/vs-shell-panels` | `notifications.notice.read_all` (`seenNotices`, a name the list knows) | |
 
 The rows mended by the areas hold their facts under other names, which `asksFor()` does not know: `shown` (`projects.project.assign`, `projects.subsidy.application.update`), `opened` (`crm.score_rule.set`, `crm.disposition.set`, `crm.pipeline.save`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`) and `openedVersion` (`projects.template.publish`, `projects.checklist.publish`). Its pattern takes these names when those lines move. `agents.settings.save` has a `seen` in each of its values and none beside them. `crm.stage.reorder`, `crm.stage.update` and `agents.config.set` ask nothing themselves: the area's new command does it in their place, and no screen of its branch calls them any more. `projects.slot.propose` is on `ASKS` for `seenAway`, which `feat/vs-visits` replaces by `seenClashes` and an optional `seen`: it stays there, and in `ALSO_WITHOUT_A_PAGE`.
 
