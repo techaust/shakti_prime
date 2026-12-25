@@ -21,7 +21,7 @@ import {
 } from '../../actions/crm';
 import { listLeadPeople } from '../../actions/leads-page';
 import type { ActionResult } from '../../actions/result';
-import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,

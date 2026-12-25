@@ -1,26 +1,23 @@
 'use client';
 
 import type { LeadPageDto } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
-import { MessagesIcon, QuotesIcon } from '@shakti/ui/icons';
-import type { MoreItem } from '@shakti/ui/more-menu';
+import { Button, DeferredMenu } from '@shakti/ui';
+import { MessagesIcon, MoreIcon, QuotesIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import type { Route } from 'next';
 import Link from 'next/link';
 import { useRef, useState, type ReactNode, type RefObject } from 'react';
-import { customerHref } from '../../screens/customers';
 import { CallButton } from '../calling/call-button';
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import type { LeadCall } from '../calling/use-lead-call';
 import { whenHere } from '../calling/when-here';
 import { usePartOnPress } from '../screens/use-part-on-press';
-import { PageMore } from '../shell/page-more';
 import type { LeadAsk } from './answered-question';
-import type { LeadQuestion } from './lead-questions';
+import type { LeadMoreProps, MessagesPlace } from './lead-more-items';
 
 const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
-/** Fetched once the page stands, and until it is here, so that it opens should the signal go. */
-const OPENS_LATER = [whenHere(loadQuestion)];
+const loadEntries = () => import('./lead-more-items').then((m) => m.LeadMoreItems);
+/** Fetched once the page stands, and until they are here, so that they open should the signal go. */
+const OPENS_LATER = [whenHere(loadEntries), whenHere(loadQuestion)];
 
 /**
  * The questions of a lead on a page: which one is asked, its dialog, and the sentence once it is
@@ -73,8 +70,30 @@ export function useLeadQuestions(
 /** The words of the buttons and of More. */
 export const useLeadWords = () => useTranslations('leadPage.actions');
 
-/** Where a customer's messages open: here, as a tab that may be open, or on the lead's own page. */
-export type MessagesPlace = { onSelect: () => void; open: boolean } | { href: Route };
+/**
+ * More, whose entries come with its menu: as the pointer or the keyboard reaches it, or a moment
+ * after the page stands. It waits while the question that was chosen is on its way.
+ */
+function LeadMore({ waits, ...props }: LeadMoreProps & { waits: boolean }) {
+  const t = useLeadWords();
+  const shell = useTranslations('shell');
+  const label = t('more', { name: props.lead.customerName });
+  return (
+    <DeferredMenu
+      modal={false}
+      failed={shell('moreFailed')}
+      load={loadEntries}
+      pending={waits}
+      trigger={
+        <Button variant="secondary" size="icon" aria-label={label} title={label}>
+          <MoreIcon aria-hidden />
+        </Button>
+      }
+    >
+      {(menu, Entries) => <Entries menu={menu} {...props} />}
+    </DeferredMenu>
+  );
+}
 
 /**
  * What a person can do on a lead, for the page's header (docs/runs/phase7/vs-leads.md, points 2 and
@@ -103,8 +122,8 @@ export function leadHeader({
   keys: boolean;
   /** The page makes quotes in place: whether one is being made, and how to begin. */
   quote?: { making: boolean; onMake: () => void };
-  /** Calling's own entries; what an outcome does already is then left out of More. */
-  calling?: { first: MoreItem[]; last: MoreItem[] };
+  /** More of Calling: what an outcome does already is then left out. */
+  calling?: LeadMoreProps['calling'];
   /** Has the assistant write its short summary of the customer; left out while it cannot. */
   askSummary?: (() => void) | undefined;
   messages: MessagesPlace;
@@ -118,56 +137,23 @@ export function leadHeader({
 }): { primary?: ReactNode; secondary?: ReactNode; more: ReactNode } {
   const { can } = lead;
   const open = lead.state === 'open';
-  const live = open || lead.state === 'nurture';
   // While they are open here, nothing offers to open them.
   const chats = lead.counts.chats > 0 && !('open' in messages && messages.open);
   const quotes = quote !== undefined && can.quote && open;
   const calls = call.way !== 'none';
   const again = lead.state === 'lost' && lead.reopenUntil !== null && can.write;
-  const item = (question: LeadQuestion, offered: boolean, serious = false): MoreItem[] =>
-    offered
-      ? [
-          {
-            id: question,
-            label: t(question),
-            ...(serious ? { serious } : {}),
-            onSelect: () => {
-              ask(question);
-            },
-          },
-        ]
-      : [];
   const messageBeside = !quotes && !again && calls && chats && can.message;
 
-  const items: MoreItem[] = [
-    ...(calling?.first ?? []),
-    ...(askSummary === undefined
-      ? []
-      : [{ id: 'summary', label: t('summary'), onSelect: askSummary }]),
-    ...(chats && !messageBeside
-      ? [
-          {
-            id: 'message',
-            label: t(can.message ? 'message' : 'readMessages'),
-            ...('href' in messages ? messages : { onSelect: messages.onSelect }),
-          },
-        ]
-      : []),
-    // Whoever asked for no more calls gets no call back and no follow-up calls either.
-    { id: 'customer', label: t('customer'), href: customerHref(lead.accountId, lead.entityId) },
-    ...item('callBack', calling === undefined && can.write && live && !lead.consentWithdrawn),
-    ...item('move', calling === undefined && can.write && open),
-    ...item('give', can.assign && live),
-    ...item('later', can.write && open && !lead.consentWithdrawn),
-    ...item('reopen', can.write && lead.state === 'nurture'),
-    ...item('win', calling === undefined && can.write && open && lead.sold),
-    // On Calling an outcome closes a lead, but none can be given once the customer asked for no calls.
-    ...item('lose', (calling === undefined || lead.consentWithdrawn) && can.write && live, true),
-    ...(calling?.last ?? []),
-  ];
   const more = (
     <span ref={moreRef} className="flex">
-      <PageMore label={t('more', { name: lead.customerName })} items={items} pending={waits} />
+      <LeadMore
+        lead={lead}
+        calling={calling}
+        askSummary={askSummary}
+        messages={chats && !messageBeside ? messages : undefined}
+        ask={ask}
+        waits={waits}
+      />
     </span>
   );
 

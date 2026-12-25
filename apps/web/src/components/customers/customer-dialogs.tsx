@@ -50,7 +50,7 @@ import {
   SITE_TYPES,
   TASK_KINDS,
 } from '../../screens/contract-values';
-import { defaultCallbackLocal, inCallingHours } from '../../screens/calling';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';

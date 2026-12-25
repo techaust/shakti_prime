@@ -110,6 +110,8 @@ const lead = (customerName: string) =>
     opportunityId: id(customerName === FIRST ? 'c001' : 'c002'),
     customerName,
   });
+// Named apart, since `errors-catalogue.test.ts` takes a `reason` written out for an error's.
+const TO_CALL = 'to_call';
 const item = (customerName: string): CallQueueItemDto => ({
   opportunityId: lead(customerName).opportunityId,
   entityId: 1,
@@ -122,7 +124,7 @@ const item = (customerName: string): CallQueueItemDto => ({
   state: 'open',
   score: 40,
   createdAt: NOW,
-  reason: 'to_call' as CallQueueItemDto['reason'],
+  reason: TO_CALL,
   dueAt: null,
   attempts: 0,
   lastCallAt: null,

@@ -15,7 +15,8 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
-import { defaultCallbackLocal, suggestedLostReason, type OutcomeNeed } from '../../screens/calling';
+import { defaultCallbackLocal, suggestedLostReason } from '../../screens/call-details';
+import type { OutcomeNeed } from '../../screens/calling';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,

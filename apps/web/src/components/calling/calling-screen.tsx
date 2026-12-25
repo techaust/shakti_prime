@@ -7,7 +7,6 @@ import type {
   LeadPageDto,
 } from '@shakti/contracts';
 import { Skeleton, StatusBadge } from '@shakti/ui';
-import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -256,33 +255,6 @@ export function CallingScreen({
     );
   }
 
-  const first: MoreItem[] = [
-    ...(next === undefined
-      ? []
-      : [
-          {
-            id: 'skip',
-            label: t('skip'),
-            onSelect: () => {
-              open(next);
-            },
-          },
-        ]),
-  ];
-  const last: MoreItem[] =
-    lead !== null && lead.can.write && !lead.consentWithdrawn && lead.can.log
-      ? [
-          {
-            id: 'stop',
-            label: t('stopCalls'),
-            serious: true,
-            onSelect: () => {
-              questions.ask('stopCalls');
-            },
-          },
-        ]
-      : [];
-
   // One company's list says it in the address it was opened by; a list of several, on each row.
   const rowsNamed = severalCompanies && member?.entityId === undefined;
   return (
@@ -374,7 +346,14 @@ export function CallingScreen({
                   lead,
                   call,
                   keys: keysOn,
-                  calling: { first, last },
+                  calling: {
+                    onSkip:
+                      next === undefined
+                        ? undefined
+                        : () => {
+                            open(next);
+                          },
+                  },
                   askSummary: copilot.askBrief,
                   messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
                   ask: questions.ask,

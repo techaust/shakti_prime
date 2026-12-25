@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
+import type { DropdownMenuParts } from '@shakti/ui';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
-import type { LeadCall } from '../calling/use-lead-call';
-import { leadHeader, useLeadWords } from './lead-actions';
 import { leadFixture } from './lead-fixture';
+import { LeadMoreItems } from './lead-more-items';
 
 const createTask = vi.hoisted(() =>
   vi.fn<(...sent: unknown[]) => Promise<unknown>>(() =>
@@ -104,31 +105,29 @@ describe('a call back set on a lead', () => {
   );
 });
 
+/** The parts of an open menu, drawn as a plain list. */
+const MENU = {
+  DropdownMenuItem: ({ children }: { children: ReactNode }) => <li>{children}</li>,
+  DropdownMenuSeparator: () => null,
+} as unknown as DropdownMenuParts;
+
 describe('what More offers once the customer asked for no more calls', () => {
   /** The entries of More, on Calling or on a lead's page, by their words. */
   async function entries(consentWithdrawn: boolean, onCalling = true): Promise<string[]> {
-    let shown: string[] = [];
-    function Header() {
-      const { more } = leadHeader({
-        lead: leadFixture({
+    await mount(
+      <LeadMoreItems
+        menu={MENU}
+        lead={leadFixture({
           consentWithdrawn,
           can: { log: true, write: true, assign: true, quote: false, message: false },
-        }),
-        call: { way: 'none' } as LeadCall,
-        keys: true,
-        ...(onCalling ? { calling: { first: [], last: [] } } : {}),
-        messages: { href: '/messages' },
-        ask: () => undefined,
-        moreRef: { current: null },
-        words: useLeadWords(),
-      });
-      const items = (more as { props: { children: { props: { items: { label: string }[] } } } })
-        .props.children.props.items;
-      shown = items.map((item) => item.label);
-      return null;
-    }
-    await mount(<Header />);
-    return shown;
+        })}
+        calling={onCalling ? { onSkip: undefined } : undefined}
+        askSummary={undefined}
+        messages={undefined}
+        ask={() => undefined}
+      />,
+    );
+    return [...document.querySelectorAll('li')].map((entry) => entry.textContent);
   }
   const { later, lose, callBack } = en.leadPage.actions;
 
