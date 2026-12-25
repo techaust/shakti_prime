@@ -1,9 +1,11 @@
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { buttonLook } from '../components/button-look';
 import { ScreenMessage } from '../components/screens/screen-message';
 
-/** An address that leads nowhere (AUDIT M38): a plain sentence and a way back. */
+/**
+ * An address that leads nowhere (AUDIT M38): a plain sentence and a way back. The way back is a
+ * plain link, as on the error screen: both are in the first load of every page.
+ */
 export default async function NotFound() {
   const t = await getTranslations('notFound');
   return (
@@ -11,9 +13,9 @@ export default async function NotFound() {
       <ScreenMessage
         title={t('title')}
         actions={
-          <Link href="/home" className={buttonLook('primary')}>
+          <a href="/home" className={buttonLook('primary')}>
             {t('home')}
-          </Link>
+          </a>
         }
       >
         <p className="text-text-muted">{t('body')}</p>
