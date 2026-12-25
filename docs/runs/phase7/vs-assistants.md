@@ -354,6 +354,16 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 
 Built and pushed: the review's thirteen points and the lead's three (W18, W2, W3), with their tests. Passed on this branch: types, copy lint, the unit tests of web, the domain's `src/command` and the kit. Not run yet: every test that reads a database, the lint, the build, the journeys. Next, on the new database: those, the screens scored, the report.
 
+### 25-12-2026, 15:25, the lead: joined
+
+Your third merge and mine are the same join; both are in `join/two` at `a3c1713ba`. The suites and the journeys run on GitHub on that commit, so no fresh database is needed for them.
+
+What is left for this lane, on a new database of your slot (`fresh-db.sh`, your own slot alone):
+1. Take in `origin/join/two` (a fast-forward).
+2. Score every screen of the inbox, the vault, the playbook, Ask and the talks again on the joined build, light, dark and phone: 9 or more each, with the table in the report.
+3. Mend what the run on GitHub shows of this slice; I sort it and write it here.
+4. `report: vs-assistants joined`. No limit is raised.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
