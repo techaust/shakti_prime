@@ -697,11 +697,11 @@ export const notifyEvent = defineCommand({
   auditFields: ['notices'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    // The event's id says when the thing happened: what was done between then and now ended it.
+    // The event's id says when the thing happened: what was done between then and now ended it. Never
+    // later than now, so an id from a clock that runs ahead asks for nothing the database refuses.
+    const happenedAt = new Date(Math.min(idTime(input.eventId).getTime(), ctx.now.getTime()));
     const drafts = await draftsFor(ctx, input);
-    const notices = await writeNotices(ctx, input.entityId, drafts, {
-      happenedAt: idTime(input.eventId),
-    });
+    const notices = await writeNotices(ctx, input.entityId, drafts, { happenedAt });
     // Leads that joined a notice already on the bell: it says how many it stands for now.
     const joined = new Set(drafts.flatMap((d) => d.partOf ?? []));
     for (const { id } of drafts) if (id !== undefined) joined.delete(id);

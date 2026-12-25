@@ -211,6 +211,23 @@ describe('the act ends the notice', () => {
     expect(await list(who)).toHaveLength(1);
   });
 
+  it('an event whose id names a time far ahead is told as one that happened now', async () => {
+    const who = await person('tele_caller_lc');
+    const lead = await newLead(caller);
+    await assign(lead, who);
+    const event = {
+      event: 'crm.opportunity.assigned',
+      entityId: E,
+      eventId: `ff${newId().slice(2)}`,
+      opportunityId: lead,
+      ownerId: who.id,
+      assignedById: teamLead.id,
+    };
+    expect((await run<NoticeBatchDto>(workers(), notifyEvent, event)).notices).toHaveLength(1);
+    await call(who, lead);
+    expect(await count(who)).toBe(0);
+  });
+
   it('a command that works through others ends what each of them settled', async () => {
     const [who, other] = [await person('tele_caller_cc'), await person('tele_caller_lc')];
     const leads = [await newLead(caller), await newLead(caller)];

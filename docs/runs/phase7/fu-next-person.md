@@ -476,13 +476,18 @@ Before the merges, on `17fe32b7d` and an empty database, the security suites gav
 |---|---|---|
 | Security suite, db, empty database | `765b0154e` | 4,096 passed |
 | Security suite, domain, empty database | `765b0154e` | 5,570 of 5,583; the 13 are explained below |
-| The three files with those 13 | working copy that became `49fe9f52b` | pass |
+| The three files with those 13, and `notice-kinds`, empty database | `49fe9f52b` | 232 passed |
 | Security suite, web, database already used | `49fe9f52b` | 1,287 passed, 3 skipped |
 | Typecheck, domain and web | `49fe9f52b` | pass |
 | Typecheck, contracts and db | `765b0154e` | pass |
 | Unit tests, all packages | `49fe9f52b` | pass |
 | `format:check` | `49fe9f52b` | pass |
-| Lint, build, page weights | `49fe9f52b` | LINTBUILD |
+| Whole lint | `49fe9f52b` | pass |
+| Build | `49fe9f52b` | pass |
+| Page weights | `49fe9f52b` | **two over:** `/inbox` 193.1 kB of 193, `/targets` 189.6 of 189. None of this lane's words is in a file either page loads first (looked for by name; the panel loads when the bell is opened), so I take it for the merged base's. No limit was raised |
+| Domain: `notice-ends`, `notifications`, `notice-kinds`; typecheck and lint of the change | after the journeys' find below | 172 passed; pass |
+
+**The journeys' seed found a fault of mine:** an event's id says when the thing happened, and an id that names a year far ahead made the database refuse the bell. A time ahead of now counts as now; a test holds it. Ids the platform makes were never touched by it.
 
 The 13: ten of `notice-ends` failed because the suite ran after calling hours in India, where a call cannot be logged; they hold their own clock at noon now. One of `notice-ends` lacked the figures a release asks for since the sales pages. One of `field-notices` named an absence that did not exist, which my rule rightly ends at once; it writes one now. One of `home-work` was the base's, mended by `2c61ee8cf`. No rule was loosened.
 
@@ -503,7 +508,7 @@ The 13: ten of `notice-ends` failed because the suite ran after calling hours in
 #### Where it stands
 Branch `fix/fu-next-person`, code at `49fe9f52b`, with `join/two` as it was at `77cb18299` and two of its commits after that.
 - **Done:** everything of the order, its tests, and the checks of the table above.
-- **Left:** lint, build and page weights to end; the three files again alone; the journeys on a new database, none of which has run on the merged code; the whole domain suite once more on `49fe9f52b`.
+- **Left:** the journeys, none of which has run on the merged code yet; the two page weights, for `join/two`; the whole domain suite once more.
 - **The join must keep:** the last line of the runner, `endNotices`, and `databaseNoticeEnder` in `executeCommand()`; `ctx.audit()` naming the record that changed, since a bell ends by that name alone; the four lists together (`NOTICE_TYPES`, both checks of the database, `NOTICE_ENDS` with its branch in `app.notice_over()`); the key `notifications.companyLine`; my two migrations behind the last of `join/two`, as they are.
 
 ## Review
