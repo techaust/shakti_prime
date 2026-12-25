@@ -2,49 +2,37 @@
 -- come when, and the visits whose person cannot come. Both are the owner's alone; each door below
 -- them checks its caller.
 
--- 1. app.who_cannot_come(company, people, from, to): each stretch between the two times in which one
---    of the people cannot go on a visit of the company, and why:
---    'no_role'    no role in the company, or one that opens no project there;
+-- 1. app.not_at_work(company, people, from, to): each stretch between the two times in which one of
+--    the people is not at work for the company, and why:
 --    'left'       their sign-in was closed because they left, or, from the day after it on, their last
 --                 day: that of the company's own staff record, or, where it keeps none, the last of
 --                 all their records in companies in use;
 --    'no_sign_in' invited and not in yet, or stopped for now;
 --    'away'       approved leave of any company, from today on, and other time away recorded;
 --    'asked'      leave asked for and not answered.
---    Nobody who can come has a row. Of the first three states a person has one row at most.
-create function app.who_cannot_come(p_entity smallint, p_people uuid[], p_from timestamptz,
-                                    p_to timestamptz)
+--    Nobody at work has a row. Of the first two a person has one row at most.
+create function app.not_at_work(p_entity smallint, p_people uuid[], p_from timestamptz,
+                                p_to timestamptz)
   returns table (person_id uuid, why text, starts_at timestamptz, ends_at timestamptz)
   language sql stable set search_path = '' as $$
   with people as (
-    select distinct x.id from pg_catalog.unnest(p_people) as x(id)
-  ), standing as (
-    select p.id, u.status,
-           exists (select 1
-                     from public.user_entity_roles r
-                     join public.roles ro on ro.id = r.role_id and ro.archived_at is null
-                     join public.role_permissions rp on rp.role_id = ro.id
-                                                    and rp.permission_key = 'projects.read'
-                    where r.user_id = p.id and r.entity_id = p_entity) as opens
-      from people p
-      left join public.users u on u.id = p.id
-  ), whole as (
-    select s.id,
-           case when not s.opens then 'no_role'
-                when s.status in ('invited', 'suspended') then 'no_sign_in'
-                when s.status is distinct from 'active' then 'left' end as why
-      from standing s
+    select distinct x.id, u.status
+      from pg_catalog.unnest(p_people) as x(id)
+      left join public.users u on u.id = x.id
   ), last_days as (
     select e.user_id as id,
            coalesce(max(coalesce(e.left_on, 'infinity'::date)) filter (where e.entity_id = p_entity),
                     max(coalesce(e.left_on, 'infinity'::date))) as last_day
       from public.employees e
       join public.entities c on c.id = e.entity_id
-      join whole w on w.id = e.user_id and w.why is null
+      join people p on p.id = e.user_id and p.status = 'active'
      where e.entity_id = p_entity or c.archived_at is null
      group by e.user_id
   ), stretches as (
-    select w.id, w.why, p_from as starts_at, p_to as ends_at from whole w where w.why is not null
+    select p.id, case when p.status in ('invited', 'suspended') then 'no_sign_in' else 'left' end as why,
+           p_from as starts_at, p_to as ends_at
+      from people p
+     where p.status is distinct from 'active'
     union all
     select l.id, 'left', (l.last_day + 1)::timestamp at time zone 'Asia/Kolkata', p_to
       from last_days l
@@ -67,6 +55,35 @@ create function app.who_cannot_come(p_entity smallint, p_people uuid[], p_from t
     from stretches s
    where s.starts_at < p_to and s.ends_at > p_from
      and greatest(s.starts_at, p_from) < least(s.ends_at, p_to)
+$$;
+--> statement-breakpoint
+revoke execute on function app.not_at_work(smallint, uuid[], timestamptz, timestamptz)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+-- 1a. app.who_cannot_come(company, people, from, to): each stretch in which one of the people cannot
+--     go on a visit of the company: when they are not at work for it, as above, and 'no_role', with no
+--     role in the company or one that opens no project there, in place of the first two. Nobody who
+--     can come has a row, and of 'no_role', 'left' and 'no_sign_in' a person has one at most.
+create function app.who_cannot_come(p_entity smallint, p_people uuid[], p_from timestamptz,
+                                    p_to timestamptz)
+  returns table (person_id uuid, why text, starts_at timestamptz, ends_at timestamptz)
+  language sql stable set search_path = '' as $$
+  with no_role as (
+    select distinct x.id
+      from pg_catalog.unnest(p_people) as x(id)
+     where not exists (select 1
+                         from public.user_entity_roles r
+                         join public.roles ro on ro.id = r.role_id and ro.archived_at is null
+                         join public.role_permissions rp on rp.role_id = ro.id
+                                                        and rp.permission_key = 'projects.read'
+                        where r.user_id = x.id and r.entity_id = p_entity)
+  )
+  select n.id, 'no_role', p_from, p_to from no_role n
+  union all
+  select w.person_id, w.why, w.starts_at, w.ends_at
+    from app.not_at_work(p_entity, p_people, p_from, p_to) w
+   where w.why in ('away', 'asked') or w.person_id not in (select n.id from no_role n)
 $$;
 --> statement-breakpoint
 revoke execute on function app.who_cannot_come(smallint, uuid[], timestamptz, timestamptz)
@@ -503,3 +520,147 @@ begin
      order by w.uid;
 end
 $$;
+--> statement-breakpoint
+
+-- 13. app.who_decides(company, person, manager, permission): who decides a request of a person of the
+--     company now: leave (hr.leave.approve) or an expense claim (finance.expense.approve). The manager
+--     named on their staff record, whose role may decide there and who is at work this minute; else
+--     the General Managers at work; else the Executives, those at work first. What HR asks for
+--     themselves an Executive decides. Never the person, and nobody where there is nobody. It gives no
+--     right: whoever may decide by their role may still. For the doors after it, and for the notices.
+create function app.who_decides(p_entity smallint, p_person uuid, p_manager uuid, p_permission text)
+  returns table (user_id uuid, how text)
+  language sql stable set search_path = '' as $$
+  with may as (
+    select uer.user_id, ro.key as role_key,
+           exists (select 1 from public.employees m
+                    where m.id = p_manager and m.entity_id = p_entity and m.user_id = uer.user_id
+                      and app.on_staff(m.left_on)) as named
+      from public.user_entity_roles uer
+      join public.roles ro on ro.id = uer.role_id and ro.archived_at is null
+      join public.role_permissions rp on rp.role_id = ro.id and rp.permission_key = p_permission
+      join public.users u on u.id = uer.user_id and u.status = 'active'
+     where uer.entity_id = p_entity and uer.user_id is distinct from p_person
+  ), out as (
+    select w.person_id, w.why
+      from (select pg_catalog.array_agg(m.user_id) as ids from may m
+             where m.named or m.role_key in ('general_manager', 'executive')) a
+     cross join lateral app.not_at_work(p_entity, a.ids, pg_catalog.now(),
+                                        pg_catalog.now() + interval '1 second') w
+     where w.why <> 'asked'
+  ), ranked as (
+    select m.user_id,
+           case when m.named and not h.is_hr then 'manager' else m.role_key end as how,
+           case when m.named and not h.is_hr and not o.gone then 1
+                when m.role_key = 'general_manager' and not h.is_hr and not o.gone then 2
+                when m.role_key = 'executive' and not o.gone then 3
+                when m.role_key = 'executive' and not o.has_left then 4 end as rank
+      from may m
+     cross join lateral (
+            select exists (select 1 from out where out.person_id = m.user_id) as gone,
+                   exists (select 1 from out where out.person_id = m.user_id and out.why = 'left') as has_left) o
+     cross join (select exists (select 1
+                                  from public.user_entity_roles r
+                                  join public.roles ro on ro.id = r.role_id
+                                 where r.user_id = p_person and r.entity_id = p_entity
+                                   and ro.key = 'hr_admin') as is_hr) h
+  )
+  select r.user_id, r.how
+    from ranked r
+   where r.rank = (select min(x.rank) from ranked x)
+$$;
+--> statement-breakpoint
+revoke execute on function app.who_decides(smallint, uuid, uuid, text)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
+
+-- 14. app.deciders_of(permission, staff records): the answer of the rule above by name, for the person
+--     themselves, HR, whoever decides for the company or runs its claims, and the person's manager.
+--     Somebody else's record is not answered. Not why it is not the manager.
+create function app.deciders_of(p_permission text, p_employees uuid[])
+  returns table (employee_id uuid, user_id uuid, name text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null then
+    raise exception 'a person asks who decides' using errcode = '42501';
+  end if;
+  if p_permission not in ('hr.leave.approve', 'finance.expense.approve')
+     or coalesce(pg_catalog.cardinality(p_employees), 0) > 200 then
+    raise exception 'leave or an expense claim, of at most 200 people' using errcode = '22023';
+  end if;
+  return query
+    select e.id, d.user_id, pr.display_name
+      from public.employees e
+     cross join lateral app.who_decides(e.entity_id, e.user_id, e.manager_id, p_permission) d
+      join public.principals pr on pr.id = d.user_id
+     where e.id = any (p_employees)
+       and e.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+       and (e.user_id = app.user_id()
+            or app.has_perm('hr.employee.write:all')
+            or app.has_perm(p_permission || ':entity')
+            or (p_permission = 'hr.leave.approve' and app.hr_manages(e.manager_id))
+            or (p_permission = 'finance.expense.approve'
+                and (app.has_perm('finance.expense.verify:entity') or app.expense_manages(e.id))))
+     order by e.id, lower(pr.display_name), d.user_id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.deciders_of(text, uuid[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.deciders_of(text, uuid[]) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 15. app.managers_who_decide(company): for HR, who names a person's manager: of the company's staff,
+--     those whose role may decide leave, and those whose role may decide claims.
+create function app.managers_who_decide(p_entity smallint)
+  returns table (employee_id uuid, leave boolean, claims boolean)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('hr.employee.write:all') then
+    raise exception 'hr.employee.write:all is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return query
+    select e.id, bool_or(rp.permission_key = 'hr.leave.approve'),
+           bool_or(rp.permission_key = 'finance.expense.approve')
+      from public.employees e
+      join public.user_entity_roles uer on uer.user_id = e.user_id and uer.entity_id = e.entity_id
+      join public.roles ro on ro.id = uer.role_id and ro.archived_at is null
+      join public.role_permissions rp on rp.role_id = ro.id
+                                     and rp.permission_key in ('hr.leave.approve',
+                                                               'finance.expense.approve')
+     where e.entity_id = p_entity and app.on_staff(e.left_on)
+     group by e.id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.managers_who_decide(smallint) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.managers_who_decide(smallint) to app_user, app_reader;
+--> statement-breakpoint
+
+-- 16. app.decides_in_place(company): for HR, by name who decides in the company for whoever's manager
+--     may not or is not at work.
+create function app.decides_in_place(p_entity smallint)
+  returns table (user_id uuid, name text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('hr.employee.write:all') then
+    raise exception 'hr.employee.write:all is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  return query
+    select d.user_id, pr.display_name
+      from app.who_decides(p_entity, null, null, 'hr.leave.approve') d
+      join public.principals pr on pr.id = d.user_id
+     order by lower(pr.display_name), d.user_id;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.decides_in_place(smallint) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.decides_in_place(smallint) to app_user, app_reader;
