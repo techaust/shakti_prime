@@ -1130,7 +1130,7 @@ await ensureWarrantyJourneys(ids.executive ?? '');
 
 // DP1 privacy rights
 progress('the privacy journeys');
-await ensurePrivacyJourneys(ids.executive ?? '');
+await ensurePrivacyJourneys(ids.executive ?? '', ids.teleCaller ?? '');
 
 // U2: the purchase orders the journeys receive and the snapshot company's order, after the hubs.
 progress('the purchase orders');

@@ -16,6 +16,7 @@ import {
 import {
   erasePrivacyRequest,
   executeCommand,
+  listPrivacyItems,
   logPrivacyRequest,
   memoryFileStore,
   mergeCustomers,
@@ -301,10 +302,14 @@ describe('the files an erasure removed', () => {
       details: 'Asked by letter',
     });
     await executeCommand(exec, scope, startPrivacyRequest, { entityId: 1, requestId: made.id });
+    const { version } = await asPrincipal(exec, (ctx) =>
+      listPrivacyItems(ctx, { entityId: 1, requestId: made.id }),
+    );
     await executeCommand(exec, scope, erasePrivacyRequest, {
       entityId: 1,
       requestId: made.id,
       confirm: true,
+      seen: { version, choices: [] },
     });
     const [row] = await asOutboxPublisher(
       (m) => m<{ id: string; payload: DeliveredEvent['payload'] }[]>`
@@ -357,7 +362,9 @@ describe('the files an erasure removed', () => {
 
   it('lose their bytes when they were uploaded for a merged customer and never filed', async () => {
     const store = memoryFileStore('erased-files');
-    const [asks, merged] = [await whatsappCustomer(1), await whatsappCustomer(1)];
+    const asks = await whatsappCustomer(1);
+    // The same person typed in twice, by name and number: an erasure by lead takes no one else.
+    const merged = await whatsappCustomer(1, { e164: asks.e164 });
     const file = newId();
     const key = `1/customer_document/${file}.jpg`;
     await asMigrator(

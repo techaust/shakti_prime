@@ -321,6 +321,8 @@ export {
   PRIVACY_KEPT_REASONS,
   PRIVACY_EXPORT_SECTIONS,
   PRIVACY_ERASED_RECORDS,
+  PRIVACY_ITEM_KINDS,
+  PRIVACY_WAITING_RECORDS,
 } from './contract-values-by-area/privacy';
 
 // Tally's stock figure against ours.
