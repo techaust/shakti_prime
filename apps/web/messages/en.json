@@ -12577,8 +12577,7 @@
       }
     },
     "failed": {
-      "title": "This did not open",
-      "retry": "Try again"
+      "title": "This did not open"
     },
     "lost": {
       "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",

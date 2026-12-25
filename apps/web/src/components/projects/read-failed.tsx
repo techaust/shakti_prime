@@ -1,34 +1,14 @@
 'use client';
 
-import { FailedState } from '@shakti/ui/failed-state';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
-import { useTransition } from 'react';
-import { useErrorWords } from '../../i18n/use-error-words';
+import dynamic from 'next/dynamic';
 import type { CommandFailure } from '../screens/use-command';
 
-/** A part of a page that the server could not read, with the way to read it again. */
+/** Its code comes with a read that failed, so a page that was read does not carry it. */
+const Failed = dynamic(() => import('../screens/read-failed').then((m) => m.ReadFailed));
+
+/** A part of a projects page that the server could not read, with the way to read it again. */
 export function ReadFailed({ failure }: { failure: CommandFailure | undefined }) {
   const t = useTranslations('projects.failed');
-  const app = useTranslations('app');
-  const router = useRouter();
-  const [pending, startTransition] = useTransition();
-  const key = failure?.error ?? 'internal';
-  const sentence = useErrorWords(key)(key, { reference: failure?.reference });
-  return (
-    <FailedState
-      title={t('title')}
-      detail={failure?.sentence ?? sentence ?? ''}
-      {...(failure?.reference === undefined
-        ? {}
-        : { reference: app('reference', { reference: failure.reference }) })}
-      retryLabel={t('retry')}
-      pending={pending}
-      onRetry={() => {
-        startTransition(() => {
-          router.refresh();
-        });
-      }}
-    />
-  );
+  return <Failed title={t('title')} failure={failure ?? { error: 'internal', attempt: 1 }} />;
 }
