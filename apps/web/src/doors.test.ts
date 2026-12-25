@@ -25,7 +25,7 @@ import { foundEntries, OWN_SCREENS } from './screens/palette';
 // so what is left of them is what they ask of the person. A page that says "not found" is a closed
 // door: `nav.ts` and the search ask for less than the page behind them.
 
-const caller = vi.hoisted(() => ({ session: undefined as unknown }));
+const caller = vi.hoisted((): { session?: { principal: Principal; access: object } } => ({}));
 class Closed extends Error {}
 class Leads extends Error {
   constructor(readonly to: string) {
@@ -36,9 +36,8 @@ class Leads extends Error {
 vi.mock('./auth/current-principal', async (original) => ({
   ...(await original()),
   currentSession: () => Promise.resolve(caller.session),
-  currentPrincipal: () => Promise.resolve((caller.session as { principal: Principal }).principal),
-  currentPrincipalQuietly: () =>
-    Promise.resolve((caller.session as { principal: Principal }).principal),
+  currentPrincipal: () => Promise.resolve(caller.session?.principal),
+  currentPrincipalQuietly: () => Promise.resolve(caller.session?.principal),
 }));
 vi.mock('@shakti/domain', async (original) => ({
   ...(await original<object>()),
@@ -58,15 +57,21 @@ vi.mock('next/navigation', async (original) => ({
   },
 }));
 vi.mock('next-intl/server', () => ({
-  getTranslations: (namespace?: never) =>
-    Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
+  getTranslations: (namespace?: 'nav') =>
+    Promise.resolve(
+      createTranslator({
+        locale: 'en',
+        messages: en,
+        ...(namespace === undefined ? {} : { namespace }),
+      }),
+    ),
   getMessages: () => Promise.resolve(en),
   getLocale: () => Promise.resolve('en'),
 }));
 
-type PageModule = {
+interface PageModule {
   default: (props: { params: Promise<object>; searchParams: Promise<object> }) => unknown;
-};
+}
 const BOS = join(import.meta.dirname, 'app', '(bos)');
 const PAGES = readdirSync(BOS, { recursive: true, encoding: 'utf8' })
   .map((file) => file.replaceAll('\\', '/'))

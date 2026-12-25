@@ -124,16 +124,14 @@ async function wentOn(
   if (kind === undefined) return false;
   const everywhere = { ...principal, entityIds: access.entities.map((e) => e.entityId) };
   const answers = await Promise.all(
-    access.entities.map(({ entityId }) => {
+    access.entities.map(async ({ entityId }) => {
       const there = principalForEntity(everywhere, access, entityId);
-      return (
-        there !== undefined &&
-        executeQuery(
-          there,
-          { requestId, entityIds: [entityId] },
-          (ctx) => wentToColleague(ctx, { kind, id: asked.id }),
-          { name: 'findRecordElsewhere' },
-        )
+      if (there === undefined) return false;
+      return executeQuery(
+        there,
+        { requestId, entityIds: [entityId] },
+        (ctx) => wentToColleague(ctx, { kind, id: asked.id }),
+        { name: 'findRecordElsewhere' },
       );
     }),
   );
