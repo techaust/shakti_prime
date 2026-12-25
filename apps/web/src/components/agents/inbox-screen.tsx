@@ -548,6 +548,7 @@ export function InboxScreen({
                     pending={more.pending}
                     onClick={() => {
                       const { cursor } = list;
+                      if (cursor === null) return;
                       more.load(
                         () => loadActs().then((m) => m.readMore({ cursor, group, company })),
                         (page) => {
