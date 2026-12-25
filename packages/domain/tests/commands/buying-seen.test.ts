@@ -11,6 +11,7 @@ import {
   createReadyImportFile,
   createTestPrincipal,
   testPhone,
+  testGstin,
   testTag,
 } from '@shakti/db/testing';
 import { inArray } from 'drizzle-orm';
@@ -516,7 +517,7 @@ describe('imports.job.commit: the check that was read', () => {
                normalised_json #>> '{contact,name}' as name
           from import_rows where job_id = ${jobId} order by row_no limit 1`,
     );
-    await press(otherImporter, createLead, {
+    await press(await createTestPrincipal('executive'), createLead, {
       entityId: 1,
       pipelineKey: 'farmer_pumps',
       contact: { name: row?.name, phone: row?.phone },
@@ -533,6 +534,44 @@ describe('imports.job.commit: the check that was read', () => {
     });
     expect(await everything([jobId])).toEqual(stood);
     expect(await add(importer, jobId, told.now)).toMatchObject({ state: 'committing' });
+  });
+
+  it('a row that can no longer go in is told, though the columns are matched as before', async () => {
+    const [mineToo, theirsToo] = [
+      await createTestPrincipal('executive'),
+      await createTestPrincipal('executive'),
+    ];
+    const { gstin } = testGstin('08');
+    const listed = await press(theirsToo, createVendor, { name: `Seen ${tag} listed`, gstin });
+    vendors.push(String(listed.id));
+    const job = await press(mineToo, createImportJob, {
+      entityId: 1,
+      kind: 'vendors',
+      fileId: await createReadyImportFile(1, mineToo.id, { name: 'vendors.csv', size: 40 }),
+      format: 'csv',
+      columns: ['Supplier', 'GSTIN'],
+      rows: [
+        [`Seen ${tag} listed again`, gstin],
+        [`Seen ${tag} of the file`, testGstin('08').gstin],
+      ],
+    });
+    const jobId = String(job.id);
+    await press(mineToo, mapImportJob, {
+      entityId: 1,
+      jobId,
+      mapping: { columns: { vendorName: 'Supplier', gstin: 'GSTIN' } },
+      seen: { mapping: job.mapping },
+    });
+    await press(mineToo, previewImportJob, { entityId: 1, jobId });
+    const seen = await read(mineToo, importPage(jobId));
+    expect(seen).toMatchObject({ readyRows: 2 });
+
+    await press(theirsToo, archiveVendor, { vendorId: listed.id });
+    await press(theirsToo, previewImportJob, { entityId: 1, jobId });
+    const stood = await everything([jobId]);
+    const told = await toldOf(add(mineToo, jobId, seen));
+    expect(told).toMatchObject({ changed: ['readyRows'], now: { readyRows: 1 } });
+    expect(await everything([jobId])).toEqual(stood);
   });
 
   it('a new match taken back leaves the rows as they were read', async () => {
@@ -628,6 +667,22 @@ describe('the preferred vendor of an item', () => {
 
     await mark(mine, own, told.now);
     expect(await preferred()).toEqual([own]);
+  });
+
+  it('a mark a colleague gave this very vendor is told once, and taken from nobody', async () => {
+    const seen = await facts(mine, third);
+    expect(seen).toMatchObject({ isPreferred: false, preferredVendor: { id: own } });
+    await mark(theirs, third, await facts(theirs, third));
+    const told = await toldOf(mark(mine, third, seen));
+    expect(told).toMatchObject({ now: { isPreferred: true } });
+    // The form then reads that this vendor has it, and goes on with that.
+    const { vendor: name } = (await read(mine, (ctx) => getVendor(ctx, { vendorId: third }))) as {
+      vendor: { name: string };
+    };
+    const now = { ...told.now, preferredVendor: { id: third, name: name.name } };
+    expect(await mark(mine, third, now)).toMatchObject({ link: { isPreferred: true } });
+    expect(await preferred()).toEqual([third]);
+    await mark(mine, own, await facts(mine, own));
   });
 
   it('a press that takes no mark is not refused for one that moved', async () => {
