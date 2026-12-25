@@ -335,9 +335,50 @@ test.describe('as an Executive', () => {
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('a talk with no microphone, or with no signal, says what to do and leaves nothing open', async ({
+  /** What a person does when a start finds no signal: the page and its two ways on. */
+  async function noSignal(page: Page): Promise<void> {
+    const start = page.getByRole('button', { name: 'Start talking' });
+    await answerRecording(page, 'No recording');
+    await start.click();
+    await expect(
+      page.getByText('Shakti could not join the talk. Check your network, then start again.'),
+    ).toBeVisible();
+    // Still the page, with the box to type in, and the keyboard goes on where it was.
+    await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask in writing instead' })).toBeVisible();
+    await expect(page.getByRole('radio', { name: 'No recording' })).not.toBeChecked();
+    await expect(start).toBeDisabled();
+    await expect(page.getByRole('group', { name: 'Talk to Shakti' })).toBeFocused();
+  }
+
+  test('with no signal on a page just opened, a start says so and the page stays', async ({
     page,
   }) => {
+    // Nothing has failed on this page before, so nothing a failure shows was fetched for another.
+    await fakeRoom(page);
+    await openVoice(page);
+    await page.waitForLoadState('networkidle');
+    await page.context().setOffline(true);
+    await noSignal(page);
+  });
+
+  test('a talk whose signal goes keeps what was said, and the way to type', async ({ page }) => {
+    await fakeRoom(page);
+    const start = await openVoice(page);
+    await answerRecording(page, 'No recording');
+    await start.click();
+    await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
+    await worker(page, { type: 'caption', speaker: 'person', text: 'How many pumps are left?' });
+    await page.context().setOffline(true);
+    await page.evaluate(() => {
+      window.voiceConnection?.('lost');
+    });
+    await expect(page.getByText('The connection was lost', { exact: false })).toBeVisible();
+    await expect(page.getByText('How many pumps are left?')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Ask in writing instead' })).toBeVisible();
+  });
+
+  test('a talk with no microphone says what to do and leaves nothing open', async ({ page }) => {
     await fakeRoom(page);
     const start = await openVoice(page);
     const typed = page.getByRole('region', { name: 'Ask in writing instead' });
@@ -364,20 +405,6 @@ test.describe('as a General Manager', () => {
       await expect(start).toBeDisabled();
       await expect(typed).toBeVisible();
       await expectNoAxeViolations(page);
-    }
-
-    // No signal, with the BOS's own address for a talk.
-    await page.unroute('**/api/v1/voice/session');
-    await page.context().setOffline(true);
-    try {
-      await answerRecording(page, 'No recording');
-      await start.click();
-      await expect(
-        page.getByText('Shakti could not join the talk. Check your network, then start again.'),
-      ).toBeVisible();
-      await expect(start).toBeDisabled();
-    } finally {
-      await page.context().setOffline(false);
     }
   });
 

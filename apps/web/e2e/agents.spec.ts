@@ -1,5 +1,6 @@
 import { type Locator, type Page } from '@playwright/test';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -14,8 +15,10 @@ import {
   test,
 } from './support/fixtures';
 import { inboxRow, openInbox, openItem, openSuggestion, tenSeconds } from './support/inbox';
+import { signInThroughScreens } from './support/sign-in';
 import {
   EDITED_NOTE,
+  emailFor,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
   SNAPSHOT_COMPANY,
@@ -168,6 +171,62 @@ test.describe('as a tele-caller', () => {
         timeout: 2_000,
       });
     }).toPass({ timeout: 30_000 });
+  });
+});
+
+test.describe('as a tele-caller who leaves the inbox', () => {
+  test('finds her words again, has her last answer sent before she signs out, and leaves no words behind', async ({
+    page,
+  }) => {
+    // Her own sign-in, which she ends: the one the other journeys share stays as it is.
+    test.setTimeout(90_000);
+    const note = INBOX_SUGGESTIONS[projectName()].leave;
+    const words = `${note}, and its branch`;
+    await signInThroughScreens(page, emailFor('teleCaller'));
+    await openInbox(page);
+    const item = await openSuggestion(page, note, 'Call to Kavita Saini');
+    await item.getByLabel('What to do').fill(words);
+
+    // To the customer and back: she is asked, and her words are there again.
+    const asked = page.getByRole('dialog', { name: 'Leave before you send it?' });
+    await item.getByRole('link', { name: 'Open customer' }).click();
+    await expect(asked).toContainText('What you changed in “Call to Kavita Saini” is not sent.');
+    await expectNoAxeViolations(page);
+    await asked.getByRole('button', { name: 'Keep editing' }).click();
+    await expect(item.getByLabel('What to do')).toHaveValue(words);
+    await item.getByRole('link', { name: 'Open customer' }).click();
+    await asked.getByRole('button', { name: 'Leave' }).click();
+    await expect(page.getByRole('heading', { name: 'Kavita Saini', level: 1 })).toBeVisible();
+    await page.goBack();
+    await expect(item.getByLabel('What to do')).toHaveValue(words);
+
+    // With no signal the way out says what stays undone, and she may stay.
+    await item.getByRole('button', { name: 'Add task' }).click();
+    await page.context().setOffline(true);
+    const signOut = async () => {
+      await (await accountButton(page)).click();
+      await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    };
+    await signOut();
+    const unsent = page.getByRole('dialog', { name: 'Leave before this is sent?' });
+    await expect(unsent).toContainText('“Call to Kavita Saini” has not gone through.');
+    await expectNoAxeViolations(page);
+    await unsent.getByRole('button', { name: 'Keep editing' }).click();
+    await page.context().setOffline(false);
+    await page.getByRole('button', { name: 'Open it' }).click();
+    await expect(item.getByLabel('What to do')).toHaveValue(words);
+
+    // With it, the answer goes first and she is signed out after it, with no ten seconds between.
+    await item.getByRole('button', { name: 'Add task' }).click();
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+    await signOut();
+    await page.waitForURL('**/sign-in');
+    expect(await page.evaluate(() => JSON.stringify(window.sessionStorage))).not.toContain(note);
+    await signInThroughScreens(page, emailFor('teleCaller'));
+    await page.goto('/inbox');
+    await expect(page.getByRole('heading', { name: 'Agent Inbox', level: 1 })).toBeVisible();
+    await expect(inboxRow(page, /Call|Kavita/).first()).toBeVisible();
+    await expect(inboxRow(page, note)).toHaveCount(0);
   });
 });
 

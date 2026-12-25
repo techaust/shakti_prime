@@ -1441,7 +1441,8 @@ const inThreeDays = () => new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOSt
 const caller = { id: ids.teleCaller ?? '', entity: 1 };
 const callerLead = await leadId(caller.id, caller.entity, 'Kavita Saini');
 for (const project of PROJECTS) {
-  for (const title of [INBOX_SUGGESTIONS[project].approve, INBOX_SUGGESTIONS[project].edit]) {
+  const { approve, edit, leave } = INBOX_SUGGESTIONS[project];
+  for (const title of [approve, edit, leave]) {
     await suggestFollowUp({
       entityId: caller.entity,
       opportunityId: callerLead,
