@@ -239,7 +239,7 @@ Stands on `feat/vs-people` at `344b9ccf1` (it brings no migration; `pnpm db:gene
 
 **Not run:** the whole suites and all journeys on this commit, which are GitHub's. Its run `51668694971` was of `c9042f2ad`, and **no journey ran in dark there**: both dark jobs were stopped in their *Build* step at its limit of 8 minutes. The light journeys of these pages were last run here before the merge with `main`, and on GitHub in that run, where they failed on pictures alone. Finding 6's test was not run against the old code, and the refusal of finding 2 is held by the journey alone.
 
-**Pictures the prep must make,** in light, dark and phone. Every one was looked at here in at least one of the three; none is committed.
+**Pictures the prep must make,** in light, dark and phone. None is committed. Looked at here on the merged code, in dark or on a phone: `person-new`, `hr-people`, `person-leave-cut-short`, `incentive-month-hr`, `incentive-statement-hr`, `salary-sheet-months`, `salary-sheet-make-dialog` and `salary-sheet-versions`. **Not looked at on it, so for the prep to look at with care:** `leave-approve-dialog`, `leave-asked-by-approver`, `incentive-statement-own` and `salary-sheet-check-person`, and every one of them in light.
 - `hr.spec`: `person-new` (new), `hr-people`, `person-leave-cut-short`, `leave-approve-dialog`, `leave-asked-by-approver`.
 - `incentives.spec`: `incentive-month-hr` (new), `incentive-statement-hr`, `incentive-statement-own`.
 - `salary-sheet.spec`: `salary-sheet-months`, `salary-sheet-check-person`, `salary-sheet-make-dialog`, `salary-sheet-versions`.
