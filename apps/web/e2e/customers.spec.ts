@@ -277,6 +277,10 @@ test.describe('customers as a tele-caller', () => {
     await expect(load).toHaveValue('7,5');
     await expect(load).toBeFocused();
     await expectNoAxeViolations(page);
+    // A letter in the box is asked about as well, before anything is sent.
+    await load.fill('5 kW');
+    await sizing.getByRole('button', { name: 'Work out size' }).click();
+    await expect(sizing.getByRole('alert')).toHaveText('Write a number, such as 1200 or 7.5.');
     await load.fill('5');
     await sizing.getByRole('button', { name: 'Work out size' }).click();
     await expect(page.getByText('Sizing saved.')).toBeVisible();

@@ -1,24 +1,26 @@
+import type { ChecklistItem } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { spendProblems } from '../components/expenses/claim-lines';
 import en from '../../messages/en.json';
 import { paiseFromRupees } from './agents';
-import { curveNumber, kitQuantity, purchaseFactor, specNumber } from './catalogue';
+import { curveNumber, kitQuantity, purchaseFactor, readCurve, specNumber } from './catalogue';
 import { creditDaysFromTyped } from './dealer-credit';
 import { twoDecimals } from './finance';
 import { typedTarget } from './target-edits';
 import { moneyFromTyped } from './typed-money';
 import { readLevels } from './incentive-rules';
 import { quantityFromTyped } from './inventory';
+import { qualificationInput } from './lead-sources';
+import { ruleInput, wholeOrEmpty } from './pipeline-settings';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
 import { measurement } from './sizing';
 import { countedQtyFromTyped } from './stock-counts';
 import { loadFromTyped } from './subsidy';
-import { rateFromTyped } from './typed-rate';
 import { readTypedPrice } from './typed-price';
+import { rateFromTyped } from './typed-rate';
 
 const SPEC = { key: 'flow', kind: 'number', min: 0, max: 999999, decimals: 2 } as const;
-const ITEM = { key: 'v', label: 'V', kind: 'number', min: null, max: null } as Parameters<
-  typeof numberAnswer
->[1];
+const ITEM = { min: null, max: null } as ChecklistItem;
 
 /** Everything that reads a number a person types and lets commas stand in it. */
 const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
@@ -44,18 +46,76 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   'how many a kit holds': kitQuantity,
   'how much a bought unit holds': purchaseFactor,
   'the load of a connection': loadFromTyped,
+  'a whole number of a pipeline': (typed) => {
+    const whole = wholeOrEmpty(typed);
+    return Number.isNaN(whole) ? undefined : whole;
+  },
 };
 
-describe.each(Object.entries(READERS))('%s', (_name, read) => {
+describe.each(Object.entries(READERS))('%s', (name, read) => {
   it('takes the commas of thousands', () => {
     expect(read('1,25,000')).toEqual(read('125000'));
     expect(read('1,200.5')).toEqual(read('1200.5'));
-    expect(read('125000') ?? undefined).toBeDefined();
+    const plain = read('125000');
+    expect(plain ?? undefined).toBeDefined();
+    if (name !== 'a spending limit') expect(Number(plain)).toBe(125000);
   });
 
   it('never reads a comma typed for a point as nothing', () => {
-    for (const typed of ['1,5', '12,5', ',5', '1,20,00', '1,2,3', '1.200,5'])
+    const others = ['7,5', '12,34', '1,250,000', '0,75', '0,750', '1,', '1.200,50'];
+    for (const typed of ['1,5', '12,5', ',5', '1,20,00', '1,2,3', '1.200,5', ...others])
       expect(read(typed) ?? undefined, typed).toBeUndefined();
+  });
+});
+
+describe('a form of several numbers', () => {
+  it('sends a lead’s facts as they are meant, and never ten times one', () => {
+    const facts = (typed: string) =>
+      qualificationInput(
+        {
+          entityId: 1,
+          opportunityId: '01990000-0000-7000-8000-000000000001',
+          pumpDepthFt: null,
+          requiredHp: null,
+          monthlyBillRupees: null,
+          roofAreaSqFt: null,
+          sanctionedLoadKw: null,
+          discomConsumerNo: null,
+          updatedAt: null,
+        },
+        (fact) => (fact === 'requiredHp' ? typed : ''),
+      ).facts;
+    expect(facts('1,200')).toEqual({ requiredHp: 1200 });
+    // As it was typed: no number, which the command refuses. Nor is 16 what "0x10" says.
+    for (const typed of ['7,5', '0x10', '1e3', '7.5 kW']) {
+      expect(facts(typed)).toEqual({ requiredHp: typed });
+    }
+  });
+
+  it('refuses a score rule, a curve and a spend with an unclear comma', () => {
+    const rule = { rowId: 'a', factor: 'system_size', unit: 'kw', max: '' } as const;
+    const lists = { sourceCodes: [], segments: [], districts: '' };
+    expect(ruleInput({ ...rule, ...lists, min: '7,5', points: '1,2' })).toEqual({
+      factor: 'system_size',
+      match: { unit: 'kw', min: Number.NaN },
+      points: Number.NaN,
+    });
+    const from = { flow: '1,200', head: '40' };
+    expect(readCurve([from, { flow: '2,500', head: '30.5' }])).toMatchObject({ ok: true });
+    expect(readCurve([from, { flow: '2,500', head: '30,5' }])).toEqual({
+      ok: false,
+      problem: 'pointWrong',
+    });
+    const spend = {
+      id: 'a',
+      category: 'fuel' as const,
+      spentOn: '2026-12-01',
+      amount: '640,50',
+      description: 'Diesel',
+      receiptFileId: null,
+      projectId: null,
+    };
+    expect(spendProblems(spend, false)).toEqual(['amount']);
   });
 });
 

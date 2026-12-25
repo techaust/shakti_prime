@@ -82,6 +82,13 @@ describe('mapFormAnswers', () => {
     expect(read('5, or 7.5', '300.')).toMatchObject({
       qualification: { requiredHp: 5, pumpDepthFt: 300 },
     });
+    // Nor one whose comma or thousands stand apart: 1 is not what "1, 200 ft" says.
+    for (const typed of ['1, 200 ft', '7 , 5 HP', '1 200', '7 .5', '7. 5', '.5 HP']) {
+      expect(read(typed, typed), typed).toMatchObject({ qualification: undefined });
+    }
+    expect(read('5 HP, 2 pumps', '300 ft 6 inch')).toMatchObject({
+      qualification: { requiredHp: 5, pumpDepthFt: 300 },
+    });
   });
 
   it('joins a first and a last name, and records a consent only for a ticked consent question', () => {

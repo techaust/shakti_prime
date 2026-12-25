@@ -15,6 +15,7 @@ Bring in a file that fills a list in one go: leads, customers, vendors, items or
 - The check says when a row may already be on your list. Look at those rows before you add them.
 - If somebody comes onto your list while you look, nothing is added and the rows come back to you. If it happens while the rows go in, only that row comes back; the others are added.
 - Write a part of a number with a point, such as 7.5. A comma is for thousands only, such as 1,200 or 1,25,000. A row with any other comma is to correct, and says what to write.
+- In a CSV file, a comma that is not in quotes ends a column, so 1,200 can become 1 and 200. A row that gets more parts than the headings this way is never added: matching says how many rows there are, and the check lists them to correct. Write such a number as 1200.
 - Get the rows to correct as a file, correct them, and bring that file in.
 - Opening stock is added once for a company. Correct every row of its file before you add any.
 - A wrong file can be thrown away before anything is added: open it, then **More**.

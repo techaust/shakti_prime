@@ -72,6 +72,8 @@ describe('a checklist’s answers', () => {
     ['shown', { answers: {}, typed: { shown: '  ' } }, t('checklist.wrong.words')],
     ['volts', NOTHING_ANSWERED, t('checklist.wrong.number')],
     ['volts', { answers: {}, typed: { volts: 'about 400' } }, t('survey.notNumber')],
+    ['volts', { answers: {}, typed: { volts: '402,5' } }, 'Write 402.5, with a point.'],
+    ['volts', { answers: {}, typed: { volts: '0x190' } }, t('survey.notNumber')],
     [
       'volts',
       { answers: {}, typed: { volts: '4020' } },
@@ -139,6 +141,7 @@ describe('a survey’s answers', () => {
     expect(surveyWords('staticLevelM', '42.5')).toBe('42.5 metres');
     expect(surveyWords('drive', 'solar')).toBe(t('survey.choices.drive.solar'));
     expect(surveyWords('drawdownM', '')).toBe(t('survey.notAnswered'));
+    expect(surveyWords('flowLph', '1e3')).toBe('1e3 litres an hour');
   });
 
   it('still missing are the empty ones and those the survey does not take', () => {

@@ -428,7 +428,7 @@ test.describe('the qualification card as a tele-caller', () => {
     await expect(dialog.getByText('No details recorded yet.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Change details' }).click();
     await dialog.getByLabel('Pump depth (feet)').fill('320');
-    await dialog.getByLabel('Monthly electricity bill (rupees)').pressSequentially('1,800');
+    await dialog.getByLabel('Monthly electricity bill (rupees)').pressSequentially('₹1,800');
     const power = dialog.getByLabel('Pump power needed (HP)');
     await power.pressSequentially('7,5');
     await dialog.getByRole('button', { name: 'Save details' }).click();

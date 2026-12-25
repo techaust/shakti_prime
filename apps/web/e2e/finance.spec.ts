@@ -199,7 +199,15 @@ test.describe('as an Executive, Settings › Payment terms', () => {
       dialog.getByText('The percentages add up to 60 %. They must add up to 100 %.'),
     ).toBeVisible();
     await dialog.getByLabel('Payment name').last().fill('After installation');
-    await dialog.getByLabel('Percentage or amount').last().fill('40');
+    const share = dialog.getByLabel('Percentage or amount').last();
+    await share.fill('40,0');
+    await dialog.getByRole('button', { name: 'Publish version' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Write 40.0, with a point.');
+    await expect(share).toBeFocused();
+    // The sentence goes as the share is put right, and nothing is said over the typing.
+    await share.fill('4');
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await share.fill('40');
     await dialog.getByLabel('When it is due').last().selectOption({ label: 'On installation' });
     await expect(dialog.getByText('The percentages add up to 100 %.')).toBeVisible();
     await expectNoAxeViolations(page);

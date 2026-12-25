@@ -24,7 +24,10 @@ describe('the rule', () => {
     ['1,200', '1200', undefined],
     ['12,34', undefined, { withPoint: '12.34' }],
     ['1,25,000', '125000', undefined],
-    ['1,250,000', undefined, {}],
+    ['1,250,000', undefined, { without: '1250000' }],
+    ['125,000.50', undefined, { without: '125000.50' }],
+    ['1,2,3', undefined, {}],
+    ['01,200', undefined, {}],
     ['0,75', undefined, { withPoint: '0.75' }],
     ['0,750', undefined, { withPoint: '0.750' }],
     ['1,', undefined, {}],
@@ -269,14 +272,11 @@ const ALLOWED: readonly { file: string; what: string; times?: number; why: strin
   { file: 'packages/domain/src/imports/leads.ts', what: "replace(NOT_COMPARED, '')", why: LETTERS },
 ];
 
-/**
- * A place another branch puts right, allowed until it does: `feat/vs-stock` reads a counted
- * quantity by the rule. Whoever joins the two takes this out.
- */
-const LEAVING = "apps/web/src/screens/stock-counts.ts replaceAll(',', '')";
-
+/** The source of every app and package; the phone's pages stand in its `app` folder. */
 const SOURCES = ['apps', 'packages'].flatMap((group) =>
-  readdirSync(join(root, group)).map((name) => join(root, group, name, 'src')),
+  readdirSync(join(root, group)).flatMap((name) =>
+    ['src', 'app'].map((folder) => join(root, group, name, folder)),
+  ),
 );
 
 function filesIn(folder: string): string[] {
@@ -301,6 +301,8 @@ describe('a place that reads the comma of a number by itself', () => {
     'const n = parseFloat(typed);',
     'const n = Number.parseInt(typed, 10);',
     "const n = (typed.match(/\\d/g) ?? []).join('');",
+    "const n = [...typed].filter((c) => c !== ',').join('');",
+    "const n = Array.from(typed).filter((c) => /[\\d.]/.test(c)).join('');",
     "const q = sql`select replace(${typed}, ',', '')::numeric`;",
     'const box = <Input name="qty" type="number" />;',
     "const box = <Input {...{ type: 'number' }} />;",
@@ -314,6 +316,7 @@ describe('a place that reads the comma of a number by itself', () => {
     "const plain = withoutCommas(typed.replaceAll(/\\s/g, ''));",
     'const hex = parseInt(part, 16);',
     'const box = <Input name="qty" inputMode="decimal" />;',
+    "const line = [name, village].filter((part) => part !== '').join('');",
   ])('is not seen where there is none: %s', (innocent) => {
     expect(placesOf('apps/web/src/screens/planted.tsx', innocent)).toEqual([]);
   });
@@ -321,10 +324,10 @@ describe('a place that reads the comma of a number by itself', () => {
   it('is nowhere but where it may be', { timeout: 60_000 }, () => {
     const files = SOURCES.flatMap(filesIn);
     expect(files.length).toBeGreaterThan(1000);
-    const found = files.flatMap((path) =>
+    expect(files).toContain(join(root, 'apps/field/app/expenses.tsx'));
+    const places = files.flatMap((path) =>
       placesOf(relative(root, path).replaceAll('\\', '/'), readFileSync(path, 'utf8')),
     );
-    const places = found.filter((place) => place !== LEAVING);
     const allowed = ALLOWED.flatMap(({ file, what, times = 1 }) =>
       Array.from({ length: times }, () => `${file} ${what}`),
     );

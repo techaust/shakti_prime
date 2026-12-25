@@ -21,6 +21,10 @@ describe('payment terms on screen', () => {
   it('adds the percentages in hundredths, so 33.33 + 33.33 + 33.34 is exactly 100', () => {
     expect(percentTotal(['33.33', '33.33', '33.34'])).toBe(10000);
     expect(percentTotal(['50', 'x', ''])).toBe(5000);
+    // By the reader of the save, so the total never says 100 of what the press refuses.
+    expect(percentTotal(['60', '40.000'])).toBe(6000);
+    expect(percentTotal(['60', '4e1'])).toBe(6000);
+    expect(percentTotal(['60', '0x28', '40,0'])).toBe(6000);
   });
 
   it('writes a typed figure with two decimals, or refuses it', () => {

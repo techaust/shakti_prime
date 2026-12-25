@@ -81,7 +81,10 @@ const saidOf = (label: string) => {
     .map((id) => document.getElementById(id)?.textContent);
 };
 const POINT = 'Write 7.5, with a point.';
-const NO_COMMAS = 'Write the number without commas.';
+const WHOLE = 'Write a whole number, such as 7 or 8.';
+const A_NUMBER = 'Write a number, such as 1200 or 7.5.';
+/** What a screen reader speaks at once, wherever the keyboard is. */
+const spoken = () => [...document.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
 
 const LEAD = { entityId: 1, opportunityId: newId() };
 
@@ -110,9 +113,22 @@ describe('a number typed with a comma', () => {
     expect(saidOf(requiredHp)).toEqual([POINT]);
     expect(saidOf(monthlyBillRupees)).toEqual([]);
     // A depth is kept in whole feet, so no point is asked for.
-    expect(saidOf(pumpDepthFt)).toEqual([NO_COMMAS]);
+    expect(saidOf(pumpDepthFt)).toEqual([WHOLE]);
     expect(document.activeElement).toBe(box(pumpDepthFt));
     expect(actions.setLeadQualification).not.toHaveBeenCalled();
+    // The first box has the keyboard already as it is drawn, so its sentence is read out.
+    expect(spoken()).toEqual([WHOLE]);
+
+    // A letter or a sign is no number either, and a bill may carry the rupee's.
+    await type(requiredHp, '7.5 kW');
+    await type(pumpDepthFt, '0x10');
+    await type(monthlyBillRupees, '1 800');
+    await click(button(en.qualification.save));
+    expect(saidOf(requiredHp)).toEqual([A_NUMBER]);
+    expect(saidOf(pumpDepthFt)).toEqual([WHOLE]);
+    expect(saidOf(monthlyBillRupees)).toEqual([WHOLE]);
+    expect(actions.setLeadQualification).not.toHaveBeenCalled();
+    await type(monthlyBillRupees, '₹ 1,25,000');
 
     await type(requiredHp, '7.5');
     await type(pumpDepthFt, '1,200');
@@ -138,6 +154,12 @@ describe('a number typed with a comma', () => {
     expect(box(sanctionedLoadKw).value).toBe('7,5');
     expect(saidOf(sanctionedLoadKw)).toEqual([POINT]);
     expect(document.activeElement).toBe(box(sanctionedLoadKw));
+    expect(actions.recordSizing).not.toHaveBeenCalled();
+    expect(spoken()).toEqual([POINT]);
+
+    await type(sanctionedLoadKw, '7.5 kW');
+    await click(button(en.sizing.submit));
+    expect(saidOf(sanctionedLoadKw)).toEqual([A_NUMBER]);
     expect(actions.recordSizing).not.toHaveBeenCalled();
 
     await type(sanctionedLoadKw, '7.5');
@@ -173,7 +195,13 @@ describe('a number typed with a comma', () => {
     await click(button(words.saveRules));
     expect(box(words.sizeFrom).value).toBe('7,5');
     expect(saidOf(words.sizeFrom)).toEqual([POINT]);
-    expect(saidOf(words.rulePoints)).toEqual([NO_COMMAS]);
+    expect(saidOf(words.rulePoints)).toEqual([WHOLE]);
+    expect(actions.setScoreRules).not.toHaveBeenCalled();
+    await type(words.sizeFrom, 'five');
+    await type(words.rulePoints, '₹5');
+    await click(button(words.saveRules));
+    expect(saidOf(words.sizeFrom)).toEqual([A_NUMBER]);
+    expect(saidOf(words.rulePoints)).toEqual([WHOLE]);
     expect(actions.setScoreRules).not.toHaveBeenCalled();
 
     await type(words.sizeFrom, '1,200');
@@ -210,7 +238,17 @@ describe('a number typed with a comma', () => {
     await type(en.converters.dialog.maxOpen, '7,5');
     await click(button(en.converters.dialog.submit));
     expect(box(en.converters.dialog.maxOpen).value).toBe('7,5');
-    expect(saidOf(en.converters.dialog.maxOpen)).toEqual([NO_COMMAS]);
+    expect(saidOf(en.converters.dialog.maxOpen)).toEqual([WHOLE]);
+    expect(actions.saveCallerProfile).not.toHaveBeenCalled();
+    // Nothing is said of it as it is put right.
+    await type(en.converters.dialog.maxOpen, '7');
+    expect(saidOf(en.converters.dialog.maxOpen)).toEqual([]);
+    // Save never does nothing without a word.
+    for (const typed of ['₹1,200', '1, 200', '1,200 leads', '1 200', 'abc', '0x10', '40.5']) {
+      await type(en.converters.dialog.maxOpen, typed);
+      await click(button(en.converters.dialog.submit));
+      expect(saidOf(en.converters.dialog.maxOpen), typed).toEqual([WHOLE]);
+    }
     expect(actions.saveCallerProfile).not.toHaveBeenCalled();
 
     await type(en.converters.dialog.maxOpen, '1,000');

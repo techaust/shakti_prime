@@ -376,6 +376,48 @@ test.describe('as an Executive', () => {
     ).toBeVisible();
   });
 
+  test('lists a row that a comma cut in more parts than the headings, and adds none of it', async ({
+    page,
+  }) => {
+    test.slow();
+    const run = freshMobile().slice(-6);
+    const name = `vendors-cut-${run}`;
+    const sentence =
+      'This row has more parts than the headings. Write a number as 1200 or 7.5 and an address without commas, and give every column a heading.';
+    await page.goto('/imports/new?kind=vendors');
+    await uploadImport(page, `${name}.csv`, [
+      'Vendor,Town',
+      `Journey whole ${run},Ajmer`,
+      `Journey cut ${run},12, Station Road,Ajmer`,
+    ]);
+    // Said before the rows are checked, and the parts past the headings are matched to nothing.
+    await expect(page.getByText('One row has more parts than the headings')).toBeVisible();
+    await expect(page.getByLabel(/^Where “No heading/)).toHaveCount(0);
+    await noticeGone(page);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Check the rows' }).click();
+    await expect(page.getByRole('button', { name: 'Add 1 vendor' })).toBeVisible({
+      timeout: 60_000,
+    });
+    await expect(said(page, sentence)).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // The row comes back whole, each part in a column of its own.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Get the rows to correct' }).click();
+    expect((await saved(await download)).split('\r\n')).toEqual([
+      '\uFEFFVendor,Town,No heading 1,No heading 2,What to correct',
+      `Journey cut ${run},12,Station Road,Ajmer,"${sentence}"`,
+      '',
+    ]);
+
+    await (await hydrated(page.getByRole('button', { name: 'More for this import' }))).click();
+    await page.getByRole('menuitem', { name: 'Throw this import away' }).click();
+    const question = page.getByRole('alertdialog', { name: 'Throw this import away?' });
+    await question.getByRole('button', { name: 'Throw it away' }).click();
+    await expect(page).toHaveURL(/\/imports$/);
+  });
+
   test('brings the rows back when a vendor in them is added meanwhile, and says which row an undo kept', async ({
     page,
     context,

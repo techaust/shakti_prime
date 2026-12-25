@@ -225,7 +225,7 @@ test.describe('lead converters as a team lead', () => {
     await expect(dialog.getByLabel('Takes qualified leads')).toBeChecked();
     await dialog.getByLabel('Most open leads').fill('50,0');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByText('Write the number without commas.')).toBeVisible();
+    await expect(dialog.getByText('Write a whole number, such as 7 or 8.')).toBeVisible();
     await expect(dialog.getByLabel('Most open leads')).toHaveValue('50,0');
     await dialog.getByLabel('Most open leads').fill('500');
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
