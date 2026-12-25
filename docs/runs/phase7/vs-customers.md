@@ -348,7 +348,7 @@ Each through the lock. The code is final at `1700477da`; every commit after it i
 | `db:docs`, `machines:docs` | `51f04c6f2` | the data dictionary was behind and is generated again; the rest unchanged |
 | unit tests: contracts 394, domain 4,578 | `5d4fa0777` | passed |
 | unit tests: web 3,820 passed, 1 skipped | `1700477da` | passed |
-| the security suite and `db:verify` (`integrate.sh`, its own database) | `1700477da` | waiting for its turn |
+| the security suite and `db:verify` (`integrate.sh`, its own database) | `1700477da` | INTEGRATION PARTIAL, both rc=0: db 3,970, domain 3,838, web 1,004 passed and 3 skipped |
 | `pnpm --filter web build`, `js-budget` | `1700477da` | exit 0; every page inside |
 | `check-doc-links.py` | `5d4fa0777` | exit 1 for one path in `fu-label-files.md`, which is not this slice's and was so at the early check |
 
