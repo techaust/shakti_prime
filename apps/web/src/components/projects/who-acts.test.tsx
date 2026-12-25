@@ -136,11 +136,14 @@ describe('the step a project is at', () => {
     expect(without).not.toContain('Ravi Jat');
   });
 
-  it.each(['pending', 'rejected'] as const)('offers the papers to whoever sends them: %s', (state) => {
-    expect(steps(true, state)).toContain('/projects/1/p/send');
-    expect(steps(false, state)).not.toContain('/projects/1/p/send');
-    expect(steps(false, state)).toContain(
-      en.projects.steps[state === 'pending' ? 'companyToSend' : 'companyReturned'],
-    );
-  });
+  it.each(['pending', 'rejected'] as const)(
+    'offers the papers to whoever sends them: %s',
+    (state) => {
+      expect(steps(true, state)).toContain('/projects/1/p/send');
+      expect(steps(false, state)).not.toContain('/projects/1/p/send');
+      expect(steps(false, state)).toContain(
+        en.projects.steps[state === 'pending' ? 'companyToSend' : 'companyReturned'],
+      );
+    },
+  );
 });
