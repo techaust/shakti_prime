@@ -12,6 +12,54 @@ import { PROJECT_STATE_TONE, projectHref } from '../../screens/projects';
 import { wordsOf } from '../../screens/words';
 import { SoldPart } from './sold-part';
 
+type Step = NonNullable<SoldProjectDto['step']>;
+
+/** A project's step by its name, for the three kinds of steps a project has. */
+async function stepNames() {
+  const t = await getTranslations('soldOrders.projects');
+  const words = await getTranslations('projects');
+  const stages = await getTranslations('subsidy.stages');
+  const nameOf = (step: Step, flow: SoldProjectDto['flow']) => {
+    if (step.key === null) return t(flow === 'surya_ghar' ? 'notStarted' : 'stepsDone');
+    if (flow === 'surya_ghar') return stages(step.key as Parameters<typeof stages>[0]);
+    if (step.title !== null) return step.title;
+    return isOneOf(DEFAULT_PROJECT_STEPS, step.key)
+      ? words(`defaultSteps.${step.key}`)
+      : wordsOf(step.key);
+  };
+  return (step: Step, flow: SoldProjectDto['flow']) =>
+    step.key === null
+      ? nameOf(step, flow)
+      : t('stepOf', { number: step.number, total: step.total, step: nameOf(step, flow) });
+}
+
+/** A project going on that its seller sold and may not open, as one line of what is open. */
+export interface SoldGoing {
+  orderId: string;
+  title: string;
+  detail: string;
+}
+
+/** The lines of Open now for the projects going on: those the person opens stand there already. */
+export async function soldGoing(projects: readonly SoldProjectDto[]): Promise<SoldGoing[]> {
+  const t = await getTranslations('soldOrders.projects');
+  const stepName = await stepNames();
+  return projects.flatMap((p) =>
+    p.projectId !== null || p.step === null || p.waitsFor === null
+      ? []
+      : [
+          {
+            orderId: p.orderId,
+            title: t('goingOn', { soNo: p.soNo }),
+            detail: t('standing', {
+              step: stepName(p.step, p.flow),
+              waits: t(`waits.${p.waitsFor}`),
+            }),
+          },
+        ],
+  );
+}
+
 /**
  * How the projects of the orders a person sold stand (docs/runs/phase7/fu-seller-sees.md), for the
  * call of their customer: the step, what it waits for, the day of the next visit and who runs it.
@@ -29,15 +77,7 @@ export async function SoldProjects({
 }) {
   const t = await getTranslations('soldOrders.projects');
   const words = await getTranslations('projects');
-  const stages = await getTranslations('subsidy.stages');
-  const stepName = (step: NonNullable<SoldProjectDto['step']>, flow: SoldProjectDto['flow']) => {
-    if (step.key === null) return t(flow === 'surya_ghar' ? 'notStarted' : 'stepsDone');
-    if (flow === 'surya_ghar') return stages(step.key as Parameters<typeof stages>[0]);
-    if (step.title !== null) return step.title;
-    return isOneOf(DEFAULT_PROJECT_STEPS, step.key)
-      ? words(`defaultSteps.${step.key}`)
-      : wordsOf(step.key);
-  };
+  const stepName = await stepNames();
   return (
     <SoldPart
       id="sold-projects"
@@ -79,14 +119,7 @@ export async function SoldProjects({
                         {
                           id: 'step',
                           label: t('step'),
-                          value:
-                            p.step.key === null
-                              ? stepName(p.step, p.flow)
-                              : t('stepOf', {
-                                  number: p.step.number,
-                                  total: p.step.total,
-                                  step: stepName(p.step, p.flow),
-                                }),
+                          value: stepName(p.step, p.flow),
                         },
                       ]),
                   ...(p.waitsFor === null

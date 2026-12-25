@@ -26,6 +26,7 @@ import { oneOf } from '../../screens/words';
 import { PartFailure } from '../calling/signal';
 import { useCommand } from '../screens/use-command';
 import { PageMore } from '../shell/page-more';
+import type { SoldGoing } from '../sold/sold-projects';
 import { CallPerson } from './call-person';
 import { useCustomerAsk, workHref } from './customer-screen';
 import { useLeadName } from './lead-name';
@@ -44,6 +45,8 @@ export function OpenView({
   view,
   history,
   now,
+  sold = [],
+  readsAllProjects = true,
 }: {
   header: CustomerHeaderDto;
   view: CustomerOpenDto;
@@ -51,8 +54,15 @@ export function OpenView({
   history: readonly ActivityDto[];
   /** When the page was read, for what is late. */
   now: string;
+  /** The projects going on of orders the person sold and that they may not open. */
+  sold?: readonly SoldGoing[];
+  /** Without it a customer may have a project the person is not told of, so nobody says there is none. */
+  readsAllProjects?: boolean;
 }) {
   const t = useTranslations('customerPage.open');
+  const title = t(readsAllProjects ? 'title' : 'titleSome', {
+    count: view.work.length + sold.length,
+  });
   const { accountId, entityId } = header;
   const closed = view.leads.filter((lead) => lead.state === 'won' || lead.state === 'lost');
   const states = useTranslations('leads.state');
@@ -60,11 +70,11 @@ export function OpenView({
   return (
     <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-8">
-        <Section title={t('title', { count: view.work.length })}>
-          {view.work.length === 0 ? (
-            <p className="text-text-muted">{t('nothing')}</p>
+        <Section title={title}>
+          {view.work.length + sold.length === 0 ? (
+            <p className="text-text-muted">{t(readsAllProjects ? 'nothing' : 'nothingSome')}</p>
           ) : (
-            <TodoList label={t('title', { count: view.work.length })}>
+            <TodoList label={title}>
               {view.work.map((work) => {
                 const lead = view.leads.find((one) => one.id === work.id);
                 return (
@@ -77,6 +87,21 @@ export function OpenView({
                   />
                 );
               })}
+              {sold.map((project) => (
+                <TodoItem
+                  key={`sold:${project.orderId}`}
+                  icon={<ProjectsIcon />}
+                  title={
+                    <Link
+                      href={customerHref(accountId, entityId, 'orders')}
+                      className="underline-offset-4 hover:underline"
+                    >
+                      {project.title}
+                    </Link>
+                  }
+                  detail={project.detail}
+                />
+              ))}
             </TodoList>
           )}
         </Section>

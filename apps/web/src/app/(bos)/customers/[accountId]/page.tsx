@@ -2,6 +2,7 @@ import {
   hasGrant,
   TIMELINE_KINDS,
   type CustomerHeaderDto,
+  type SoldProjectsDto,
   type TimelineKind,
 } from '@shakti/contracts';
 import { UPLOAD_LIMITS } from '@shakti/domain';
@@ -24,6 +25,8 @@ import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { listAccountLoans } from '../../../../actions/loans';
 import { loadProjectPapers } from '../../../../actions/project-board';
 import { accountProjects } from '../../../../actions/projects';
+import type { ActionResult } from '../../../../actions/result';
+import { readSoldProjects, readSoldWarranty } from '../../../../actions/sold';
 import { CustomerScreen } from '../../../../components/customers/customer-screen';
 import { SalesView } from '../../../../components/customers/sales-view';
 import {
@@ -38,6 +41,8 @@ import { ErasureWaitsLine } from '../../../../components/privacy/erasure-waits-l
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureLater } from '../../../../components/screens/failure-later';
 import { Page } from '../../../../components/shell/page';
+import { soldGoing, SoldProjects, type SoldGoing } from '../../../../components/sold/sold-projects';
+import { SoldWarranty } from '../../../../components/sold/sold-warranty';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
 import { SEARCH_MIN_CHARS } from '../../../../screens/contract-values';
@@ -105,24 +110,43 @@ export default async function CustomerPage({
   const wanted = customerPageView(query.view);
   const view: CustomerPageView = wanted === 'papers' && !papers ? 'open' : wanted;
   const companies = companyNames(access);
+  // Whoever sold them an order answers for its project, and may claim its goods under warranty
+  // (docs/runs/phase7/fu-seller-sees.md); who reads every project, or handles the claims, has those.
+  const readsAllProjects = can('projects.read', 'entity');
+  const handlesClaims = hasGrant(principal.permissions, 'inventory.warranty.write', 'entity');
+  const sold =
+    !readsAllProjects && can('projects.sold.read', 'own')
+      ? await readSoldProjects(here(header.data))
+      : undefined;
+  const going = sold?.ok === true ? await soldGoing(sold.data.projects) : [];
   return (
     <CustomerScreen
-      header={header.data}
+      header={{ ...header.data, openCount: header.data.openCount + going.length }}
       view={view}
       companies={companies}
       showCompany={principal.entityIds.length > 1}
       rights={{
         papers,
-        claim: hasGrant(principal.permissions, 'inventory.warranty.write', 'entity'),
+        claim: handlesClaims,
         newLead: can('crm.lead.write', 'own') && can('crm.account.write', 'own'),
       }}
       proofLimit={header.data.canEdit ? limitOf('consent_evidence') : undefined}
       notice={header.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
     >
       {view === 'open' ? (
-        <Open header={header.data} mayCompare={can('crm.lead.merge', 'team')} />
+        <Open
+          header={header.data}
+          mayCompare={can('crm.lead.merge', 'team')}
+          going={going}
+          readsAllProjects={readsAllProjects}
+        />
       ) : view === 'orders' ? (
-        <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
+        <Sales
+          header={header.data}
+          readsProjects={can('projects.read', 'own')}
+          sold={sold}
+          claims={!handlesClaims && can('inventory.warranty.raise', 'own')}
+        />
       ) : view === 'papers' ? (
         <Papers
           header={header.data}
@@ -146,9 +170,13 @@ const here = (header: CustomerHeaderDto) => ({
 async function Open({
   header,
   mayCompare,
+  going,
+  readsAllProjects,
 }: {
   header: CustomerHeaderDto;
   mayCompare: boolean;
+  going: readonly SoldGoing[];
+  readsAllProjects: boolean;
 }): Promise<ReactNode> {
   const t = await getTranslations('pairs');
   const [open, history, pairs] = await Promise.all([
@@ -181,6 +209,8 @@ async function Open({
         view={open.data}
         history={history.ok ? history.data.items : []}
         now={new Date().toISOString()}
+        sold={going}
+        readsAllProjects={readsAllProjects}
       />
     </>
   );
@@ -189,16 +219,26 @@ async function Open({
 async function Sales({
   header,
   readsProjects,
+  sold,
+  claims,
 }: {
   header: CustomerHeaderDto;
   readsProjects: boolean;
+  /** The projects of the orders the person sold them; read for nobody who reads every project. */
+  sold: ActionResult<SoldProjectsDto> | undefined;
+  /** May raise a warranty claim for the goods they sold. */
+  claims: boolean;
 }): Promise<ReactNode> {
-  const [sales, loans, projects] = await Promise.all([
+  const [sales, loans, projects, warranty] = await Promise.all([
     loadCustomerSales(here(header)),
     listAccountLoans(here(header)),
     readsProjects ? accountProjects(here(header)) : undefined,
+    claims ? readSoldWarranty(here(header)) : undefined,
   ]);
   if (!sales.ok) return <FailureLater failure={firstFailure(sales)} />;
+  // One of theirs that they are named on stands once, with its link.
+  const shown = new Set(sold?.ok === true ? sold.data.projects.map((p) => p.projectId) : []);
+  const others = projects?.ok === true ? projects.data.filter((p) => !shown.has(p.id)) : [];
   return (
     <SalesView
       header={header}
@@ -206,9 +246,15 @@ async function Sales({
       // A reader of no loans is answered none or refused; the rest of the view stands either way.
       loans={loans.ok ? loans.data : undefined}
       projects={
-        projects?.ok === true && projects.data.length > 0 ? (
-          <AccountProjects projects={projects.data} />
-        ) : null
+        <>
+          {sold === undefined ? null : (
+            <SoldProjects entityId={header.entityId} answer={sold} showOrder />
+          )}
+          {others.length === 0 ? null : <AccountProjects projects={others} />}
+          {warranty === undefined ? null : (
+            <SoldWarranty entityId={header.entityId} answer={warranty} showOrder />
+          )}
+        </>
       }
     />
   );

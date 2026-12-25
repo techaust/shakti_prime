@@ -195,6 +195,8 @@ export const CLIENT_SCOPES = {
     // The price list of a customer (PRICE-1).
     'quotes.tier',
     'sizing',
+    // The warranty claim of whoever sold them the goods.
+    'soldOrders.warranty',
     'unsaved',
     // R3: Start a warranty claim.
     'warranty',
@@ -287,7 +289,7 @@ export const CLIENT_SCOPES = {
     'salesLists',
     'unsaved',
     // The warranty claim of whoever sold the order.
-    'soldOrders',
+    'soldOrders.warranty',
   ],
   '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects

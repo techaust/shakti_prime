@@ -38,6 +38,7 @@ import {
 import { orderProject } from '../../../../../actions/projects';
 import { getLineAvailability, listReservations } from '../../../../../actions/reservations';
 import type { ActionResult } from '../../../../../actions/result';
+import { readSoldProjects, readSoldWarranty } from '../../../../../actions/sold';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch-gates';
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
@@ -60,6 +61,8 @@ import { OrderWithoutPricesScreen } from '../../../../../components/orders/order
 import { OrderReturns } from '../../../../../components/returns/order-returns';
 import { ListFailed } from '../../../../../components/sales-lists/list-failed';
 import { Page } from '../../../../../components/shell/page';
+import { SoldProjects } from '../../../../../components/sold/sold-projects';
+import { SoldWarranty } from '../../../../../components/sold/sold-warranty';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import {
@@ -259,14 +262,46 @@ export default async function OrderPage({
       ) : open === 'history' ? (
         <HistoryView read={orderHistory(ref)} />
       ) : (
-        <ItemsView
-          order={ref}
-          state={data.state}
-          reach={reach}
-          draw={(availability) => <Lines order={data} availability={availability} />}
-        />
+        <>
+          <ItemsView
+            order={ref}
+            state={data.state}
+            reach={reach}
+            draw={(availability) => <Lines order={data} availability={availability} />}
+          />
+          {draft ? null : <SoldParts order={ref} principal={principal} />}
+        </>
       )}
     </OrderScreen>
+  );
+}
+
+/**
+ * How the order's project stands and the warranty of its goods, for whoever sold it
+ * (docs/runs/phase7/fu-seller-sees.md). Who reads every project has the project's own link, and who
+ * handles the claims has their page.
+ */
+async function SoldParts({ order, principal }: { order: OrderRef; principal: Principal }) {
+  const { permissions } = principal;
+  const [projects, warranty] = await Promise.all([
+    hasGrant(permissions, 'projects.sold.read', 'own') &&
+    !hasGrant(permissions, 'projects.read', 'entity')
+      ? readSoldProjects(order)
+      : undefined,
+    hasGrant(permissions, 'inventory.warranty.raise', 'own') &&
+    !hasGrant(permissions, 'inventory.warranty.write', 'entity')
+      ? readSoldWarranty(order)
+      : undefined,
+  ]);
+  return (
+    <>
+      {projects === undefined ? null : (
+        <SoldProjects entityId={order.entityId} answer={projects} showOrder={false} />
+      )}
+      {warranty === undefined ? null : (
+        <SoldWarranty entityId={order.entityId} answer={warranty} showOrder={false} />
+      )}
+    </>
   );
 }
 

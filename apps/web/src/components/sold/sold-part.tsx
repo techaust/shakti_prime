@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { firstFailure } from '../../screens/result';
 import type { ActionResult } from '../../actions/result';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 
 /** One part of a customer's or an order's page: its heading, and its answer, its failure or why it is empty. */
 export function SoldPart<T>({
@@ -32,7 +32,7 @@ export function SoldPart<T>({
         {actions}
       </div>
       {!answer.ok ? (
-        <FailureMessage failure={firstFailure(answer)} />
+        <FailureLater failure={firstFailure(answer)} />
       ) : nothing === null ? (
         children(answer.data)
       ) : (
