@@ -68,6 +68,7 @@ interface Records {
   cmc: string;
   project: string;
   lateStep: string;
+  visit: string;
   lead: string;
 }
 type Tx = Parameters<Parameters<Parameters<Parameters<typeof asMigrator>[0]>[0]['begin']>[1]>[0];
@@ -95,6 +96,7 @@ async function withRecords(
     cmc: newId(),
     project: newId(),
     lateStep: newId(),
+    visit: newId(),
     lead: newId(),
   };
   const tag = `reach${testTag(12)}`;
@@ -124,6 +126,10 @@ async function withRecords(
                 null, ${maker})`;
       await tx`insert into project_sla_alerts (id, entity_id, project_id, milestone_id, days_late, created_by)
         values (${r.lateStep}, ${E}, ${r.project}, ${newId()}, 4, ${maker})`;
+      await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at,
+                 state, proposed_by, confirmed_at, confirmed_by, created_by)
+        values (${r.visit}, ${E}, ${r.project}, ${newId()}, ${newId()}, '2099-01-05T04:00:00Z',
+                '2099-01-05T05:00:00Z', 'confirmed', ${maker}, now(), ${maker}, ${maker})`;
       await tx`insert into cmc_register (id, entity_id, project_id, starts_on, ends_on, term_years, created_by)
         values (${r.cmc}, ${E}, ${r.project}, '2026-01-01', '2030-12-31', 5, ${maker})`;
       await tx`insert into pipelines (id, entity_id, key, name, segment, first_contact_sla_minutes)
@@ -227,10 +233,11 @@ const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[]
       tx`select user_id from app.notice_project_people(${E}::smallint, ${r.project}::uuid)`,
     by: ['general_manager', 'project_manager'],
   },
-  'app.notice_visit_cancel_people when the platform cancelled': {
+  'app.notice_visit_call_people when the platform cancelled': {
     kinds: ['visit_cancel_not_told', 'visit_time_not_told'],
     ask: (tx, r) =>
-      tx`select user_id from app.notice_visit_cancel_people(${E}::smallint, ${r.project}::uuid, null)`,
+      tx`select user_id from app.notice_visit_call_people(${E}::smallint, ${r.project}::uuid, null,
+                                                          array[${r.visit}::uuid], '2099-01-05T04:00:00Z')`,
     by: ['general_manager', 'project_manager'],
   },
   'app.notice_sla_people': {

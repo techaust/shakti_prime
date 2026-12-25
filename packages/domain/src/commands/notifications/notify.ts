@@ -511,26 +511,8 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
       );
     }
     case 'projects.visit.time_not_told': {
-      // The customer of a visit booked or moved was not told, and expects otherwise.
+      // The customer of a visit booked or moved was not told, or one of them expects otherwise.
       return visitCallDrafts(ctx, 'visit_time_not_told', input, [input.slotId], input.changedBy);
-    }
-    case 'projects.visit.time_not_told': {
-      // The customer of a visit booked or moved was not told on WhatsApp: whoever changed it last
-      // calls them, or the project's people when that person may get no notice, and nobody when the
-      // customer was erased; once for each time the visit is given.
-      const people = (await ctx.tx.execute(
-        sql`select user_id
-              from app.notice_visit_cancel_people(${input.entityId}::smallint, ${input.projectId}::uuid,
-                                                  ${input.changedBy}::uuid)`,
-      )) as unknown as { user_id: string }[];
-      return people.map((p) => ({
-        userId: p.user_id,
-        type: 'visit_time_not_told',
-        subjectType: 'project',
-        subjectId: input.projectId,
-        payload: {},
-        dedupeKey: `visit_time_not_told:${input.slotId}:${input.startsAt}`,
-      }));
     }
     case 'projects.visit.people_changed': {
       // A confirmed visit taken from people, in the words of a cancelled one, and joined by others
