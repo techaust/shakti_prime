@@ -33,7 +33,7 @@ async function sale(
   project: { flow: 'standard' | 'surya_ghar'; done: number },
 ): Promise<string> {
   const e = j.entityId;
-  const [lead, dispatchId, projectId] = [newId(), newId(), newId()];
+  const [lead, quoteId, dispatchId, projectId] = [newId(), newId(), newId(), newId()];
   const rooftop = project.flow === 'surya_ghar';
   await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, state,
              owner_id, created_by, created_at)
@@ -42,10 +42,17 @@ async function sale(
       from pipeline_stages st join pipelines p on p.id = st.pipeline_id
      where p.key = ${s.pipeline} and p.entity_id is null and st.kind = 'won'
      order by st.position limit 1`;
+  await tx`insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, site_id, tier_id,
+             price_list_id, scheme, place_of_supply_state, supply_kind, valid_until, state, accepted_via,
+             subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by, created_at)
+    values (${quoteId}, ${e}, ${s.orderNo.replace('/SO/', '/QT/')}, '2098-99', ${lead}, ${s.account},
+            ${s.site}, ${tierId('retail')}, ${newId()}, ${rooftop ? 'pm_surya_ghar' : 'none'}, '08', 'intra',
+            '2025-01-30T05:00:00Z', 'accepted', 'whatsapp_reply', 8421.5, 0, 0, 0, 0, 0, 8421.5,
+            ${people.converter}, ${MADE})`;
   await tx`insert into sales_orders (id, entity_id, so_no, fy, quote_id, opportunity_id, account_id,
              account_type, site_id, tier_id, place_of_supply_state, supply_kind, state, subtotal, cgst,
              sgst, igst, tax_total, round_off, grand_total, confirmed_at, confirmed_by, created_by, created_at)
-    values (${s.orderId}, ${e}, ${s.orderNo}, '2098-99', ${newId()}, ${lead}, ${s.account},
+    values (${s.orderId}, ${e}, ${s.orderNo}, '2098-99', ${quoteId}, ${lead}, ${s.account},
             ${rooftop ? 'household' : 'farm'}, ${s.site}, ${tierId('retail')}, '08', 'intra', 'dispatched',
             8421.5, 0, 0, 0, 0, 0, 8421.5, ${MADE}, ${people.executive}, ${people.converter}, ${MADE})`;
   await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id, state,
