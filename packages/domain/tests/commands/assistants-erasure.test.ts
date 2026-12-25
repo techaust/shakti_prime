@@ -929,7 +929,9 @@ describe('only what is the person’s own', () => {
       expect((await placesOf(['Somebody Gone'])).length).toBeGreaterThan(0);
 
       expect(await night()).toMatchObject({ examined: 0, chats: others + 1, failedChats: 0 });
-      expect(await placesOf(['Somebody Gone', c.phone.slice(1)])).toEqual([]);
+      expect(await placesOf(['Somebody Gone'])).toEqual([]);
+      // The number stands only where the customer who had it before is on record, as they still are.
+      expect(await placesOf([c.phone.slice(1)])).toEqual(['audit_logs.input_json']);
       expect(await rowOf('whatsapp_threads', gone.talk.thread)).toMatchObject({ wa_id: null });
       expect(await rowOf('files', gone.talk.file)).toMatchObject({ bytes_pending: true });
       expect(await rowsBy('audit_logs', 'aggregate_id', gone.talk.thread)).toMatchObject([
