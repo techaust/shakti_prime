@@ -298,6 +298,16 @@ The help page on Salary sheets says of what somebody asked for in another's name
 
 **Pictures:** none of the list above changes by these three, since none holds leave HR asked for in a name, the line about another company, or the refusal. No journey was run to see it.
 
+### 25-12-2026, the lead: the last step, the join with a person who leaves
+
+The last mends are read and right. Now this slice comes onto the collecting branch, by you, since the two meet on the person's page and it is a piece of design and not only a merge.
+
+1. **Take in `origin/join/two`** by one merge commit. It holds `main`, Money and My work, a person who leaves, the settings of people, prices, projects, purchasing, both parts of what a page showed, and the chance tests. Migration 0477 moves behind its last one (resolve the conflict in `packages/db/src/testing/phase5.ts` first: `renumber-migrations.mjs` stops without a word while it stands).
+2. **The person's page has everything `fix/fu-person-leaves` gave the old one** (`docs/runs/phase7/fu-person-leaves.md`; on `join/two`: `components/hr/person-screen.tsx`, `components/leaving/`): the band *Leaves on 31-01-2027* with *Take it back*; *Mark as left* and *Change last day* with their question (when the sign-in ends and who is told, whose the leads, visits and claims are, the way to link a sign-in); *Put back on the list*, with the leave that does not come back; what still stands in the name of somebody who left; where the focus goes after each. In the page's own form: the badge and the band for the state, *More* for the acts, each question loaded when it is asked for. `person-more.tsx`'s own *Has left* goes. Every case of `person-screen.test.tsx` stands again on the new page, and `person-leaves.spec.ts` passes.
+3. **On the staff is `app.on_staff(left_on)` / `isOnStaff()`, never `employees.active`,** in every read of this slice (the staff list, the figures, the salary sheet's checks, what is missing). A test whose person "left" has a last day gone by.
+4. **`seen` on the salary sheet:** `checkSalarySheetMonth()` answers `figures` beside `totals`, and the form sends it: `hr.salary_sheet.issue`, `hr.incentive.confirm_month` and `hr.employee.update` move from WAITS to ASKS in `as-read-list.test.ts`, `seen` required. Finding 3 of the first review (two HR Admins on one form) is that rule.
+5. `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget` (the person's page stands at 210 of 210 kB on `join/two` before the last mend, so look at it early), the journeys `hr`, `person-leaves`, `people-hr`, `salary-sheets`, `incentives`, and `report: vs-people-hr joined`, with the person's page scored again. The lead reads the difference.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
