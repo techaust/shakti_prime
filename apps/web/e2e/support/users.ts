@@ -873,6 +873,13 @@ export const HR_JOURNEY = {
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
   /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
   noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
+  /** What only some may read of that person: the phone, and the words of leave that was refused. */
+  noSignInOwn: {
+    phone: '+919829000417',
+    leaveDay: '2025-05-05',
+    note: 'A treatment at the hospital in Jaipur',
+    refusal: 'Asked for after the day itself',
+  },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -955,6 +962,8 @@ export interface SeededUsers {
     leaveDays: Record<ProjectName, string>;
     /** The same for the person with no sign-in, for whom HR asks. */
     noSignInLeaveDays: Record<ProjectName, string>;
+    /** The staff record of the person with no sign-in. */
+    noSignInId: string;
   };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;

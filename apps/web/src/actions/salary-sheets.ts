@@ -6,12 +6,16 @@ import {
   ListSalarySheetsInput,
   ListSalarySheetVersionsInput,
   ReadSalarySheetContentInput,
+  ReadSalarySheetStaffInput,
+  SALARY_SHEET_WARNING_NAMES,
   SALARY_SHEET_CONTENT_TYPE,
   DomainError,
+  hasGrant,
   type Principal,
   type SalarySheetCheckDto,
   type SalarySheetContentDto,
   type SalarySheetDto,
+  type SalarySheetElsewhereDto,
   type SalarySheetMonthPageDto,
   type SalarySheetVersionsDto,
 } from '@shakti/contracts';
@@ -23,6 +27,7 @@ import {
   listSalarySheets as listQuery,
   listSalarySheetVersions as versionsQuery,
   readSalarySheetContent as contentQuery,
+  readSalarySheetStaff as staffQuery,
   recordSalarySheetFile as recordCommand,
   salarySheetKey,
   salarySheetWorkbook,
@@ -37,10 +42,18 @@ import { currentSession } from '../auth/current-principal';
 import { fileStore } from '../files/store';
 import { reportUnexpected } from '../log';
 import { formatDateTime } from '../screens/format';
-import { salarySheetFileName } from '../screens/salary-sheets';
+import { onBothStaffs, salarySheetFileName } from '../screens/salary-sheets';
 import { MONTH_KEYS, monthParts } from '../screens/stock-valuation';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, testNow, type Schema } from './support';
+import {
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInIn,
+  testNow,
+  type Schema,
+} from './support';
 
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1 points 7 and 12): HR ›
 // Salary sheet for the CA, each call in a request narrowed to the company named. Every read and
@@ -100,18 +113,53 @@ export async function checkSalarySheetMonth(
   });
 }
 
+/**
+ * Who of the month is on the staff of another company the caller views on the same day, among those
+ * they make sheets for: each company's people are read as the caller acts there, and only who stands
+ * in both is answered, never which other company nor when.
+ */
+export async function readSalarySheetElsewhere(
+  rawInput: unknown,
+): Promise<ActionResult<SalarySheetElsewhereDto>> {
+  return toResult('readSalarySheetElsewhere', async () => {
+    const { principal, input, meta } = await companyCall(ReadSalarySheetStaffInput, rawInput);
+    const staffOf = async (entityId: number) => {
+      const there = await signedInIn(entityId);
+      if (entityId !== input.entityId && !hasGrant(there.permissions, 'hr.export', 'all')) {
+        return [];
+      }
+      const { people } = await executeQuery(
+        there,
+        { entityIds: [entityId], requestId: meta.requestId },
+        (context) => staffQuery(context, { ...input, entityId }),
+        { name: 'readSalarySheetElsewhere' },
+      );
+      return people;
+    };
+    const here = await staffOf(input.entityId);
+    const others = principal.entityIds.filter((id) => id !== input.entityId);
+    const both = onBothStaffs(here, (await Promise.all(others.map(staffOf))).flat());
+    return {
+      count: both.length,
+      people: both
+        .slice(0, SALARY_SHEET_WARNING_NAMES)
+        .map(({ employeeId, name }) => ({ employeeId, name })),
+    };
+  });
+}
+
 /** What making a version or its file answers: the version, and whether its file is stored. */
 export interface SalarySheetMadeDto {
   sheet: SalarySheetDto;
   fileStored: boolean;
 }
 
-/** The workbook's words, from `hr.salarySheets.file.*`, for one version of a company's sheet. */
+/** The workbook's words, from `salarySheet.file.*`, for one version of a company's sheet. */
 async function workbookText(
   content: SalarySheetContentDto,
   companyName: string,
 ): Promise<{ text: SalarySheetWorkbookText; fileName: string }> {
-  const t = await getTranslations('hr.salarySheets.file');
+  const t = await getTranslations('salarySheet.file');
   const months = await getTranslations('stockValuation');
   const monthLabel = (month: string) => {
     const parts = monthParts(month);

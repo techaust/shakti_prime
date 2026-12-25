@@ -128,7 +128,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/incentives.ts': [
         'listIncentiveMonth listIncentiveMonth',
         'listIncentiveMonths listIncentiveMonths',
+        'listIncentivePayees listIncentivePayees',
         'listIncentiveRules listIncentiveRules',
+        'readIncentiveMonthSummary readIncentiveMonthSummary',
         'readIncentiveStatement readIncentiveStatement',
       ],
       'apps/web/src/actions/salary-sheets.ts': [
@@ -417,10 +419,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'listStaff listStaff',
         'readDaysOff readDaysOff',
         'readLeaveAway readLeaveAway',
         'readLeavePreview readLeavePreview',
         'readLeaveRequest readLeaveRequest',
+        'readPersonFigures readPersonFigures',
       ],
     },
   },
