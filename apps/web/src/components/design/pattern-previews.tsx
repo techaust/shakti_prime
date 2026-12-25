@@ -12,7 +12,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import type { DesignCopy } from './component-gallery';
 
 const WEEKDAY = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' });

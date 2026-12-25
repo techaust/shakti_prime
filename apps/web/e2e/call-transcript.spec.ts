@@ -8,6 +8,7 @@ import {
   test,
 } from './support/fixtures';
 import { leadHeading, searchFor } from './support/lead-work';
+import { historyOf } from './support/customers';
 
 // A call whose recording has no transcript (docs/runs/phase7/fu-voice-fallbacks.md, point 4): the
 // customer's page says why on the call, and the person who reads the call asks for it again. The
@@ -24,7 +25,7 @@ test.describe('a failed call transcript, as the Lead Converter', () => {
     await (await searchFor(page, name)).click();
     await expect(leadHeading(page, name)).toBeVisible();
     const customer = page.getByRole('link', { name: 'Everything so far' });
-    await page.goto((await customer.getAttribute('href')) ?? '/customers');
+    await page.goto(historyOf(await customer.getAttribute('href')));
 
     const failed = page.getByText('No transcript yet: the speech service did not answer.');
     await expect(failed).toBeVisible();

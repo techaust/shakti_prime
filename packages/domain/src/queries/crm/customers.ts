@@ -1,7 +1,6 @@
 import {
   Account360Dto,
   ActivityDto,
-  ConsentDto,
   CUSTOMER_SEARCH_MAX,
   CustomerRowDto,
   DomainError,
@@ -12,8 +11,8 @@ import {
   ListTimelineInput,
   LoadAccount360Input,
   MyTaskDto,
-  TagDto,
-  TaskDto,
+  TIMELINE_KINDS,
+  type AccountType,
   type ActivityDto as Activity,
   type ActivityType,
   type CustomerPageDto,
@@ -44,15 +43,21 @@ import {
 import { callConsentWithdrawn, callOptOut } from '../calls/consent';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { customerErasureWaits } from '../privacy/privacy';
-import { accountSalesOrders } from '../sales/list-orders';
 import {
-  accountOrdersWithoutPrices,
-  seesOrdersWithoutPrices,
-} from '../sales/orders-without-prices';
-import { accountQuotes } from '../sales/list-quotes';
+  consentsOf,
+  contactsWith,
+  customerIn,
+  customerRights,
+  leadsWith,
+  openTasksWith,
+  salesWith,
+  sitesOf,
+  tagsFor,
+  taskDto,
+  tierNameOf,
+} from './customer-parts';
+import { customerFacts } from './customer-work';
 import { containsPattern, phoneDigits, reversedDigits } from '../search-text';
-import { requestCoversAllCompanies } from '../tax/tax-settings';
-import { unreviewedSizings } from './latest-sizing';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -64,13 +69,13 @@ const CUSTOMER_SORT_KEYS: SortKeys<'name'> = {
 };
 
 /** What the customers screens' rows are read under: the customer's scope, or a lead of theirs. */
-const CUSTOMER_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
+export const CUSTOMER_READ: readonly PermissionKey[] = ['crm.account.read', 'crm.lead.read'];
 
 /**
  * Either customer read or lead read at own scope or wider opens the customers screens; an agent
  * never does (docs/07-security.md §3.3: agents work on leads without customers' names or phones).
  */
-function checkCustomerRead(ctx: Ctx): void {
+export function checkCustomerRead(ctx: Ctx): void {
   if (isAgent(ctx.principal)) {
     throw new DomainError('forbidden', 'the customers screens are for people, not agents');
   }
@@ -86,9 +91,13 @@ function checkCustomerRead(ctx: Ctx): void {
  * village holding the text, or a phone ending in the typed digits, at most 200 customers a search
  * (`CUSTOMER_SEARCH_MAX`, `truncated` when it found more). A phone shows only its last four digits in the list.
  */
-export async function listCustomers(ctx: Ctx, rawInput: unknown = {}): Promise<CustomerPageDto> {
+export async function listCustomers(
+  ctx: Ctx,
+  rawInput: unknown = {},
+  now: Date = new Date(),
+): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
-  return customerPage(input, await readCustomers(ctx, input));
+  return customerPage(input, await readCustomers(ctx, input, now));
 }
 
 /**
@@ -101,10 +110,11 @@ export async function listCustomersAcross(
   principal: Principal,
   read: CompanyRead,
   rawInput: unknown = {},
+  now: Date = new Date(),
 ): Promise<CustomerPageDto> {
   const input = parseQueryInput(ListCustomersInput, rawInput, 'crm.customers.list');
   const parts = await readAcrossCompanies(principal, CUSTOMER_READ, undefined, read, (ctx) =>
-    readCustomers(ctx, input),
+    readCustomers(ctx, input, now),
   );
   const [first] = parts;
   if (first !== undefined && parts.length === 1) return customerPage(input, first);
@@ -151,21 +161,83 @@ function customerPage(input: CustomerListInput, page: ListedCustomers): Customer
 }
 
 /** One request context's page of customers after the cursor, in order. */
-async function readCustomers(ctx: Ctx, input: CustomerListInput): Promise<ListedCustomers> {
+async function readCustomers(
+  ctx: Ctx,
+  input: CustomerListInput,
+  now: Date,
+): Promise<ListedCustomers> {
   checkCustomerRead(ctx);
   const a = schema.accounts;
   const ae = schema.accountEntities;
+  const order = customerOrder(input);
+
+  const { where: found, truncated } = await customersAmong(ctx, input);
+
+  const rows = await ctx.tx
+    .select({
+      id: ae.id,
+      accountId: a.id,
+      entityId: ae.entityId,
+      name: a.name,
+      type: a.type,
+      ownerId: ae.ownerId,
+      sortValue: sortText(order),
+    })
+    .from(ae)
+    .innerJoin(a, eq(a.id, ae.accountId))
+    .where(
+      and(
+        inArray(ae.entityId, [...ctx.entityIds]),
+        isNull(a.archivedAt),
+        found,
+        afterCursor(order, input.cursor),
+      ),
+    )
+    .orderBy(...orderTerms(order))
+    .limit(input.limit + 1);
+  const page = rows.slice(0, input.limit);
+  const items = await customerRows(ctx, page, now);
+  return {
+    rows: page.flatMap((r, n) => {
+      const item = items[n];
+      return item === undefined ? [] : [{ place: { value: r.sortValue, id: r.id }, item }];
+    }),
+    more: rows.length > input.limit,
+    truncated,
+  };
+}
+
+export interface CustomerFilters {
+  q?: string | undefined;
+  ownerId?: string | undefined;
+  type?: AccountType | undefined;
+}
+
+/**
+ * The filters of the customers list: one condition on `accounts` and `account_entities`, undefined
+ * without any, and whether the search found more than it lists. A search tests every candidate of
+ * its lookup again, under the policies; `candidates` are those, for a read that can start from them.
+ */
+export interface CustomersAmong {
+  where: SQL | undefined;
+  candidates: readonly string[] | undefined;
+  truncated: boolean;
+}
+
+/** The filters as `CustomersAmong` has them. */
+export async function customersAmong(ctx: Ctx, filters: CustomerFilters): Promise<CustomersAmong> {
+  const a = schema.accounts;
   const ac = schema.accountContacts;
   const c = schema.contacts;
   const cs = schema.customerSites;
   const ph = schema.contactPhones;
-  const order = customerOrder(input);
-
+  const { q, ownerId, type } = filters;
   let found: SQL | undefined;
+  let candidates: readonly string[] | undefined;
   let truncated = false;
-  if (input.q !== undefined) {
-    const pattern = containsPattern(input.q);
-    const digits = phoneDigits(input.q);
+  if (q !== undefined) {
+    const pattern = containsPattern(q);
+    const digits = phoneDigits(q);
     // Each test is tied to the customer row, so it runs only for the few candidates below.
     const byContact = exists(
       ctx.tx
@@ -197,104 +269,77 @@ async function readCustomers(ctx: Ctx, input: CustomerListInput): Promise<Listed
     // above under the policies, so the search finds exactly what it did without the lookup.
     const [lookup] = (await ctx.tx.execute(sql`
       select coalesce(array_agg(candidate), '{}') as ids
-        from app.customer_search_ids(${input.q}::text,
+        from app.customer_search_ids(${q}::text,
                                      ${digits === undefined ? null : reversedDigits(digits)}::text,
                                      ${CUSTOMER_SEARCH_MAX + 1}::integer) as candidate`)) as unknown as {
       ids: string[];
     }[];
     const ids = lookup?.ids ?? [];
     truncated = ids.length > CUSTOMER_SEARCH_MAX;
+    candidates = ids.length === 0 ? [NO_CUSTOMER] : ids.slice(0, CUSTOMER_SEARCH_MAX);
     found = and(
-      inArray(a.id, ids.length === 0 ? [NO_CUSTOMER] : ids.slice(0, CUSTOMER_SEARCH_MAX)),
+      inArray(a.id, [...candidates]),
       or(ilike(a.name, pattern), byContact, byVillage, byPhone),
     );
   }
-
-  const rows = await ctx.tx
-    .select({
-      id: ae.id,
-      accountId: a.id,
-      entityId: ae.entityId,
-      name: a.name,
-      type: a.type,
-      ownerId: ae.ownerId,
-      sortValue: sortText(order),
-    })
-    .from(ae)
-    .innerJoin(a, eq(a.id, ae.accountId))
-    .where(
-      and(
-        inArray(ae.entityId, [...ctx.entityIds]),
-        isNull(a.archivedAt),
-        found,
-        afterCursor(order, input.cursor),
-      ),
-    )
-    .orderBy(...orderTerms(order))
-    .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const details = await rowDetails(ctx, page);
   return {
-    rows: page.map((r) => ({
-      place: { value: r.sortValue, id: r.id },
-      item: CustomerRowDto.parse({
-        id: r.id,
-        accountId: r.accountId,
-        entityId: r.entityId,
-        name: r.name,
-        type: r.type,
-        ownerId: r.ownerId,
-        ...details(r.accountId, r.entityId, r.ownerId),
-      }),
-    })),
-    more: rows.length > input.limit,
+    where: and(
+      ownerId === undefined ? undefined : eq(schema.accountEntities.ownerId, ownerId),
+      type === undefined ? undefined : eq(a.type, type),
+      found,
+    ),
+    candidates,
     truncated,
   };
 }
 
-/** The owner contact, main phone, first site's village, owner name and open leads of a page. */
+/** The rows of one page of customers, in its order. */
+export async function customerRows(
+  ctx: Ctx,
+  page: readonly {
+    id: string;
+    accountId: string;
+    entityId: number;
+    name: string;
+    type: string;
+    ownerId: string | null;
+  }[],
+  now: Date,
+): Promise<CustomerRowDto[]> {
+  const details = await rowDetails(ctx, page);
+  const facts = await customerFacts(ctx, page, now);
+  return page.map((r) =>
+    CustomerRowDto.parse({
+      id: r.id,
+      accountId: r.accountId,
+      entityId: r.entityId,
+      name: r.name,
+      type: r.type,
+      ownerId: r.ownerId,
+      ...details(r.accountId, r.ownerId),
+      ...facts(r.accountId, r.entityId),
+    }),
+  );
+}
+
+/** The first site's village and the owner's name of a page. */
 async function rowDetails(
   ctx: Ctx,
-  page: readonly { accountId: string; entityId: number; ownerId: string | null }[],
+  page: readonly { accountId: string; ownerId: string | null }[],
 ) {
   const accountIds = [...new Set(page.map((r) => r.accountId))];
   const ownerIds = [...new Set(page.flatMap((r) => (r.ownerId === null ? [] : [r.ownerId])))];
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const ph = schema.contactPhones;
   const cs = schema.customerSites;
-  const o = schema.opportunities;
   const p = schema.principals;
-  const [contacts, villages, leads, owners] =
+  const [villages, owners] =
     accountIds.length === 0
-      ? [[], [], [], []]
+      ? [[], []]
       : await Promise.all([
-          ctx.tx
-            .select({ accountId: ac.accountId, name: c.name, phone: ph.e164 })
-            .from(ac)
-            .innerJoin(c, eq(c.id, ac.contactId))
-            .leftJoin(ph, and(eq(ph.contactId, c.id), eq(ph.isPrimary, true)))
-            .where(and(inArray(ac.accountId, accountIds), eq(ac.role, 'owner'))),
           ctx.tx
             .selectDistinctOn([cs.accountId], { accountId: cs.accountId, village: cs.village })
             .from(cs)
             .where(and(inArray(cs.accountId, accountIds), isNull(cs.archivedAt)))
             .orderBy(cs.accountId, cs.createdAt, cs.id),
-          ctx.tx
-            .select({
-              accountId: o.accountId,
-              entityId: o.entityId,
-              n: sql<number>`count(*)::int`,
-            })
-            .from(o)
-            .where(
-              and(
-                inArray(o.accountId, accountIds),
-                inArray(o.state, ['open', 'nurture']),
-                isNull(o.archivedAt),
-              ),
-            )
-            .groupBy(o.accountId, o.entityId),
           ownerIds.length === 0
             ? []
             : ctx.tx
@@ -302,16 +347,27 @@ async function rowDetails(
                 .from(p)
                 .where(inArray(p.id, ownerIds)),
         ]);
-  return (accountId: string, entityId: number, ownerId: string | null) => {
-    const contact = contacts.find((x) => x.accountId === accountId);
-    return {
-      contactName: contact?.name ?? null,
-      phoneLast4: contact?.phone == null ? null : contact.phone.slice(-4),
-      village: villages.find((x) => x.accountId === accountId)?.village ?? null,
-      ownerName: owners.find((x) => x.id === ownerId)?.name ?? null,
-      openLeads: leads.find((x) => x.accountId === accountId && x.entityId === entityId)?.n ?? 0,
-    };
-  };
+  return (accountId: string, ownerId: string | null) => ({
+    village: villages.find((x) => x.accountId === accountId)?.village ?? null,
+    ownerName: owners.find((x) => x.id === ownerId)?.name ?? null,
+  });
+}
+
+/**
+ * Whether a timeline row says the typed words: in its note, the name of who did it, the outcome of
+ * its call or the tag it names, each as the reader's own policies show it. The words around them
+ * are the screen's, so they are not looked in; a kind of row is found by its kind.
+ */
+function timelineHolds(q: string): SQL {
+  const act = schema.activities;
+  const pattern = containsPattern(q);
+  // The names are few and read once; the rows keep only their ids.
+  return sql`(${act.body} ilike ${pattern}
+    or ${schema.principals.displayName} ilike ${pattern}
+    or ${act.payloadJson} ->> 'dispositionId' = any(array(
+         select d.id::text from call_dispositions d where d.label ilike ${pattern}))
+    or ${act.payloadJson} ->> 'tagId' = any(array(
+         select t.id::text from tags t where t.name ilike ${pattern})))`;
 }
 
 /** The position after a timeline row: its time as Postgres text (microseconds kept) and id. */
@@ -323,7 +379,8 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
  * `(created_at, id)` (docs/05-database.md §7), which `activities_account_created_idx` and
  * `activities_opportunity_created_idx` serve in every monthly partition. RLS decides the rows: a
  * lead's rows with the lead, a customer's own with the customer (never to an agent through a
- * lead, 0057).
+ * lead, 0057). `kind` keeps the rows of one kind and `q` those whose words hold the text
+ * (`timelineHolds()`); both are tested on that customer's or lead's rows alone.
  */
 export async function listTimeline(
   ctx: Ctx,
@@ -364,6 +421,8 @@ export async function listTimeline(
         input.accountId === undefined
           ? eq(act.opportunityId, input.opportunityId ?? '')
           : eq(act.accountId, input.accountId),
+        input.kind === undefined ? undefined : inArray(act.type, [...TIMELINE_KINDS[input.kind]]),
+        input.q === undefined ? undefined : timelineHolds(input.q),
         only === undefined ? undefined : inArray(act.type, [...only]),
         after === undefined
           ? undefined
@@ -474,25 +533,6 @@ export async function listTimeline(
   };
 }
 
-/** The live tags that may go on a lead of the company: its own and the group's. */
-async function tagsFor(ctx: Ctx, entityId: number) {
-  const t = schema.tags;
-  const rows = await ctx.tx
-    .select()
-    .from(t)
-    .where(and(isNull(t.archivedAt), or(eq(t.entityId, entityId), isNull(t.entityId))))
-    .orderBy(asc(t.name))
-    .limit(200);
-  return rows.map((row) =>
-    TagDto.parse({
-      id: row.id,
-      entityId: row.entityId,
-      name: row.name,
-      archivedAt: null,
-    }),
-  );
-}
-
 /**
  * Account 360 (`/customers/[accountId]`, CRM-07): the customer as one company of the request
  * deals with them, the company asked for or else the first where the caller reads the customer:
@@ -503,284 +543,30 @@ async function tagsFor(ctx: Ctx, entityId: number) {
 export async function loadAccount360(ctx: Ctx, rawInput: unknown): Promise<Account360Dto> {
   const input = parseQueryInput(LoadAccount360Input, rawInput, 'crm.account.load360');
   checkCustomerRead(ctx);
-  const a = schema.accounts;
-  const ae = schema.accountEntities;
-  const relationships = await ctx.tx
-    .select({
-      entityId: ae.entityId,
-      ownerId: ae.ownerId,
-      teamId: ae.teamId,
-      account: {
-        id: a.id,
-        name: a.name,
-        type: a.type,
-        gstin: a.gstin,
-        billingStateCode: a.billingStateCode,
-        tierId: a.tierId,
-      },
-      // The tier's name for a caller who reads the price tiers; null otherwise (`pricing.read`).
-      tierName: schema.priceTiers.name,
-    })
-    .from(ae)
-    .innerJoin(a, eq(a.id, ae.accountId))
-    .leftJoin(schema.priceTiers, eq(schema.priceTiers.id, a.tierId))
-    .where(
-      and(
-        eq(ae.accountId, input.accountId),
-        inArray(ae.entityId, [...ctx.entityIds]),
-        isNull(a.archivedAt),
-      ),
-    )
-    .orderBy(asc(ae.entityId));
-  const here =
-    input.entityId === undefined
-      ? relationships[0]
-      : relationships.find((r) => r.entityId === input.entityId);
-  if (here === undefined) {
-    throw new DomainError('not_found', `account ${input.accountId} is not visible`, {
-      reason: 'account_missing',
-    });
-  }
-  const entityId = here.entityId;
+  const { here, otherEntityIds } = await customerIn(ctx, input);
+  const { entityId } = here;
   const accountId = here.account.id;
-
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const ph = schema.contactPhones;
-  const cs = schema.customerSites;
-  const o = schema.opportunities;
-  const pl = schema.pipelines;
-  const ps = schema.pipelineStages;
-  const p = schema.principals;
-  const t = schema.tasks;
-  const con = schema.consents;
-  const ot = schema.opportunityTags;
-  const tg = schema.tags;
-
-  const [
-    contacts,
-    phones,
-    sites,
-    leads,
-    tasks,
-    consents,
-    leadTags,
-    tags,
-    timeline,
-    owner,
-    callsWithdrawn,
-    optedOut,
-    erasureWaits,
-  ] = await Promise.all([
-    ctx.tx
-      .select({
-        id: c.id,
-        role: ac.role,
-        name: c.name,
-        email: c.email,
-        preferredLanguage: c.preferredLanguage,
-      })
-      .from(ac)
-      .innerJoin(c, eq(c.id, ac.contactId))
-      .where(and(eq(ac.accountId, accountId), isNull(c.archivedAt)))
-      .orderBy(sql`${ac.role} <> 'owner'`, asc(c.name)),
-    ctx.tx
-      .select({
-        id: ph.id,
-        contactId: ph.contactId,
-        e164: ph.e164,
-        isPrimary: ph.isPrimary,
-        isWhatsapp: ph.isWhatsapp,
-        isDnd: ph.isDnd,
-      })
-      .from(ph)
-      .innerJoin(ac, eq(ac.contactId, ph.contactId))
-      .where(eq(ac.accountId, accountId))
-      .orderBy(desc(ph.isPrimary), asc(ph.createdAt), asc(ph.id)),
-    ctx.tx
-      .select()
-      .from(cs)
-      .where(and(eq(cs.accountId, accountId), isNull(cs.archivedAt)))
-      .orderBy(asc(cs.createdAt), asc(cs.id)),
-    ctx.tx
-      .select({
-        id: o.id,
-        pipelineName: pl.name,
-        stageName: ps.name,
-        state: o.state,
-        ownerId: o.ownerId,
-        ownerName: p.displayName,
-        updatedAt: o.updatedAt,
-      })
-      .from(o)
-      .innerJoin(pl, eq(pl.id, o.pipelineId))
-      .innerJoin(ps, eq(ps.id, o.stageId))
-      .leftJoin(p, eq(p.id, o.ownerId))
-      .where(and(eq(o.accountId, accountId), eq(o.entityId, entityId), isNull(o.archivedAt)))
-      .orderBy(desc(o.updatedAt), desc(o.id))
-      .limit(50),
-    ctx.tx
-      .select({ task: t, assigneeName: p.displayName })
-      .from(t)
-      .leftJoin(p, eq(p.id, t.assigneeId))
-      .where(and(eq(t.accountId, accountId), eq(t.entityId, entityId), eq(t.state, 'open')))
-      .orderBy(asc(t.dueAt), asc(t.id))
-      .limit(50),
-    ctx.tx
-      .select({ consent: con, readableEvidence: schema.files.id })
-      .from(con)
-      .innerJoin(ac, eq(ac.contactId, con.contactId))
-      // The proof file under the files policies: null when the caller may not open it.
-      .leftJoin(schema.files, eq(schema.files.id, con.evidenceFileId))
-      .where(eq(ac.accountId, accountId))
-      .orderBy(desc(con.givenAt), desc(con.id)),
-    ctx.tx
-      .select({ opportunityId: ot.opportunityId, id: tg.id, name: tg.name })
-      .from(ot)
-      .innerJoin(tg, eq(tg.id, ot.tagId))
-      .innerJoin(o, eq(o.id, ot.opportunityId))
-      .where(and(eq(o.accountId, accountId), eq(ot.entityId, entityId)))
-      .orderBy(asc(tg.name)),
-    tagsFor(ctx, entityId),
-    listTimeline(ctx, { entityId, accountId }),
-    here.ownerId === null
-      ? []
-      : ctx.tx.select({ name: p.displayName }).from(p).where(eq(p.id, here.ownerId)).limit(1),
-    callConsentWithdrawn(ctx.tx, accountId),
-    callOptOut(ctx.tx, accountId),
-    customerErasureWaits(ctx.tx, accountId),
-  ]);
-
-  const coversGroup = await requestCoversAllCompanies(ctx);
-  const perms = ctx.principal.permissions;
-  const covers = (key: 'crm.account.write' | 'crm.lead.write' | 'sales.order.create') =>
-    hasGrant(perms, key, 'entity') ||
-    (hasGrant(perms, key, 'team') &&
-      here.teamId !== null &&
-      here.teamId === ctx.principal.teamId) ||
-    (hasGrant(perms, key, 'own') && here.ownerId === ctx.principal.id);
-
-  // The customer's quotes in this company, read with their leads (docs/03-roadmap-appendix/phase1.md §7.3).
-  const readsLeads = hasGrant(perms, 'crm.lead.read', 'own');
-  const quotes = readsLeads ? await accountQuotes(ctx, accountId, entityId) : [];
-  // Its orders in this company, read with their leads or, for a dealer's own order, with it; for
-  // whoever sends them without reading every one, without a price.
-  const withoutPrices = seesOrdersWithoutPrices(ctx.principal);
-  const orders = withoutPrices ? [] : await accountSalesOrders(ctx, accountId, entityId);
-  const ordersWithoutPrices = withoutPrices
-    ? await accountOrdersWithoutPrices(ctx, { entityId, accountId, limit: 20 })
-    : null;
-  const unreviewed = await unreviewedSizings(
-    ctx.tx,
-    entityId,
-    leads.map((l) => l.id),
-  );
-
+  // One transaction answers one statement at a time, so these run in turn.
+  const quotesAndOrders = await salesWith(ctx, here);
   return Account360Dto.parse({
     // The tiers' own policy lets any signed-in caller read them, so the name is kept here.
-    account: {
-      ...here.account,
-      tierName: hasGrant(perms, 'pricing.read', 'own') ? here.tierName : null,
-    },
+    account: { ...here.account, tierName: tierNameOf(ctx, here) },
     entityId,
-    otherEntityIds: relationships.map((r) => r.entityId).filter((e) => e !== entityId),
+    otherEntityIds,
     ownerId: here.ownerId,
-    ownerName: owner[0]?.name ?? null,
-    canEdit: covers('crm.account.write'),
-    canWorkLeads: hasGrant(perms, 'crm.lead.write', 'own'),
-    canManageTags: hasGrant(perms, 'crm.lead.assign', 'own'),
-    canArchiveGroupTags: hasGrant(perms, 'crm.lead.assign', 'own') && coversGroup,
-    // A tier decides every price the customer is quoted: an Executive's (`crm.account.tier.set`).
-    canSetTier: hasGrant(perms, 'pricing.write', 'all') && covers('crm.account.write'),
-    // Whether a customer is a dealer decides their credit check: the Executive's (owner, 13-10-2026).
-    canChangeDealer: hasGrant(perms, 'sales.credit.write', 'entity') && covers('crm.account.write'),
-    readsLeads,
-    canQuote: hasGrant(perms, 'sales.quote.create', 'own'),
-    quotes,
-    canOrder: here.account.type === 'dealer' && covers('sales.order.create'),
-    orders,
-    ordersWithoutPrices,
-    contacts: contacts.map((x) => ({
-      ...x,
-      phones: phones
-        .filter((q) => q.contactId === x.id)
-        .map((q) => ({
-          id: q.id,
-          e164: q.e164,
-          isPrimary: q.isPrimary,
-          isWhatsapp: q.isWhatsapp,
-          isDnd: q.isDnd,
-        })),
-    })),
-    callConsentWithdrawn: callsWithdrawn,
-    callOptOut: optedOut,
-    erasureWaits,
-    sites: sites.map((s) => ({
-      id: s.id,
-      type: s.type,
-      address: s.address,
-      village: s.village,
-      tehsil: s.tehsil,
-      district: s.district,
-      pin: s.pin,
-      pinNeedsReview: s.pinNeedsReview,
-      stateCode: s.stateCode,
-      lat: s.lat === null ? null : Number(s.lat),
-      lng: s.lng === null ? null : Number(s.lng),
-    })),
-    leads: leads.map((l) => ({
-      ...l,
-      updatedAt: l.updatedAt.toISOString(),
-      tags: leadTags
-        .filter((x) => x.opportunityId === l.id)
-        .map((x) => ({ id: x.id, name: x.name })),
-      unreviewedSizings: unreviewed
-        .filter((x) => x.opportunityId === l.id)
-        .map(({ kind, why }) => ({ kind, why })),
-    })),
-    tasks: tasks.map((x) => ({
-      ...taskDto(x.task),
-      assigneeName: x.assigneeName,
-    })),
-    consents: consents.map((x) => consentDto(x.consent, x.readableEvidence)),
-    tags,
-    timeline,
-  });
-}
-
-function taskDto(row: typeof schema.tasks.$inferSelect): TaskDto {
-  return TaskDto.parse({
-    id: row.id,
-    entityId: row.entityId,
-    opportunityId: row.opportunityId,
-    accountId: row.accountId,
-    assigneeId: row.assigneeId,
-    teamId: row.teamId,
-    kind: row.kind,
-    title: row.title,
-    routedReason: row.routedReason,
-    dueAt: row.dueAt.toISOString(),
-    state: row.state,
-    doneAt: row.doneAt?.toISOString() ?? null,
-    updatedAt: row.updatedAt.toISOString(),
-  });
-}
-
-function consentDto(
-  row: typeof schema.consents.$inferSelect,
-  readableEvidence: string | null,
-): ConsentDto {
-  return ConsentDto.parse({
-    id: row.id,
-    contactId: row.contactId,
-    channel: row.channel,
-    purpose: row.purpose,
-    source: row.source,
-    textVersion: row.textVersion,
-    givenAt: row.givenAt.toISOString(),
-    withdrawnAt: row.withdrawnAt?.toISOString() ?? null,
-    hasEvidence: row.evidenceFileId !== null,
-    evidenceFileId: readableEvidence,
+    ownerName: here.ownerName,
+    ...(await customerRights(ctx, here)),
+    ...quotesAndOrders,
+    contacts: await contactsWith(ctx, accountId),
+    callConsentWithdrawn: await callConsentWithdrawn(ctx.tx, accountId),
+    callOptOut: await callOptOut(ctx.tx, accountId),
+    erasureWaits: await customerErasureWaits(ctx.tx, accountId),
+    sites: await sitesOf(ctx, accountId),
+    leads: await leadsWith(ctx, here),
+    tasks: await openTasksWith(ctx, here),
+    consents: await consentsOf(ctx, accountId),
+    tags: await tagsFor(ctx, entityId),
+    timeline: await listTimeline(ctx, { entityId, accountId }),
   });
 }
 

@@ -378,6 +378,14 @@ export function warrantyJourneyOf(project: ProjectName) {
     freeSerial: `JWS-${tag}-F-`,
     expiredSerial: `JWS-${tag}-OLD`,
     closedClaimNo: `JRN/WC/${tag}/CLOSED`,
+    /**
+     * The claim that waits for its vendor since long ago: its number starts with this, then the
+     * seed's suffix, which the serial of the one the vendor sent (`cameSerial`) and that of one
+     * written off since (`goneSerial`) end with too.
+     */
+    lateClaimNo: `JRN/WC/${tag}/LATE-`,
+    cameSerial: `JWS-${tag}-NEW-`,
+    goneSerial: `JWS-${tag}-GONE-`,
   };
 }
 
@@ -503,7 +511,17 @@ export const SNAPSHOT_LEADS = [
  * weight of `/leads` is checked with as many leads as a page ever holds, and one more, so the page
  * offers the rest. In RCREF, where no journey reads a list of leads.
  */
-export const FULL_LEADS = { entityId: 4, perPage: 50, count: 51 } as const;
+export const FULL_LEADS = { entityId: 4, perPage: 25, count: 51 } as const;
+
+/** A lead nobody has for each project, which its journey of the leads list gives out. */
+export const UNOWNED_LEADS = {
+  entityId: 1,
+  leads: {
+    'desktop-light': { customer: 'Ratan Lal Dhaka', phoneEnding: '4421' },
+    'desktop-dark': { customer: 'Sharda Devi Dhaka', phoneEnding: '4422' },
+    phone: { customer: 'Chhotu Ram Dhaka', phoneEnding: '4423' },
+  } satisfies Record<ProjectName, { customer: string; phoneEnding: string }>,
+} as const;
 
 /**
  * The update held back in the snapshot company (Integration health), made once with a fixed id
@@ -1555,8 +1573,16 @@ export function privacyJourneyOf(project: ProjectName) {
     orderPerson: `Journey order person ${tag}`,
     // One whose order was cancelled since, so that the case can be finished.
     readyFarm: `Journey ready farm ${tag}`,
+    // fu-erase-assistants: one whose phone somebody on another customer has too, with a WhatsApp
+    // chat on it that is on neither.
+    numberFarm: `Journey number farm ${tag}`,
+    numberPerson: `Journey number person ${tag}`,
+    numberOther: `Journey same-phone person ${tag}`,
   };
 }
+
+/** What was written in the chat on the number two people have. */
+export const PRIVACY_NUMBER_CHAT = 'When will the pump for the lower field come?';
 
 /** The notes of the customer two people share; the second names the one who asks. */
 export const privacySharedNotes = (person: string) =>
@@ -1840,6 +1866,17 @@ export const RETURNS_JOURNEY = {
     'desktop-light': { sku: 'JRN-RTN-CBL-L', name: 'Journey return cable, light' },
     'desktop-dark': { sku: 'JRN-RTN-CBL-D', name: 'Journey return cable, dark' },
     phone: { sku: 'JRN-RTN-CBL-P', name: 'Journey return cable, phone' },
+  },
+  /** The second item with a serial number of the same delivery, for a return of two items. */
+  starter: {
+    'desktop-light': { sku: 'JRN-RTN-STR-L', name: 'Journey return starter, light' },
+    'desktop-dark': { sku: 'JRN-RTN-STR-D', name: 'Journey return starter, dark' },
+    phone: { sku: 'JRN-RTN-STR-P', name: 'Journey return starter, phone' },
+  },
+  starterSerial: {
+    'desktop-light': 'JRT-0111',
+    'desktop-dark': 'JRT-0211',
+    phone: 'JRT-0311',
   },
   /** The two serials the customer sends back, by project. */
   serials: {

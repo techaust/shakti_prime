@@ -16,6 +16,7 @@ import { istDayStart } from '../../numbering/financial-year';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { mergeParts, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { customersOf } from '../projects/list-projects';
 import { checkInbox, INBOX_ORDER, inboxGrants, inboxScope } from './inbox';
 import { decidable } from './inbox-rights';
 import { inboxGroup } from './inbox-waiting';
@@ -154,6 +155,11 @@ async function readDecided(
   const after = input.cursor === undefined ? undefined : decodeCursor(DecidedCursor, input.cursor);
   const from = new Date(istDayStart(now).getTime() - (INBOX_DECIDED_DAYS - 1) * DAY_MS);
   const rows = await inboxDecidedQuery(ctx, from, input.limit, after);
+  // Whose project it is, by the project's own reads.
+  const customers = await customersOf(
+    ctx,
+    rows.flatMap((r) => (r.projectNo === null ? [] : [r.subjectId])),
+  );
   return {
     rows: rows.slice(0, input.limit).map((r) => ({
       place: { value: r.doneText, id: r.id },
@@ -166,7 +172,7 @@ async function readDecided(
         edited: r.edited,
         subjectType: r.subjectType,
         subjectId: r.subjectId,
-        subjectName: r.subjectName,
+        subjectName: r.subjectName ?? customers.get(r.subjectId)?.accountName ?? null,
         accountId: r.accountId,
         projectNo: r.projectNo,
         decidedBy: r.decidedBy,

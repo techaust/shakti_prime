@@ -73,6 +73,7 @@ import { dismissDuplicate, scanDuplicates, suggestDuplicate } from '../commands/
 import { mergeCustomers, mergeLeads, unmergeCustomers } from '../commands/crm/merges';
 import { reopenOpportunity } from '../commands/crm/reopen-opportunity';
 import { recordConsent, withdrawConsent } from '../commands/crm/consent';
+import { addContact } from '../commands/crm/add-contact';
 import { addNote, updateAccount, updateContact, upsertSite } from '../commands/crm/customer';
 import { archiveTag, createTag, tagLead, untagLead } from '../commands/crm/tags';
 import { cancelTask, completeTask, createTask, rescheduleTask } from '../commands/crm/tasks';
@@ -200,6 +201,7 @@ import { adjustStock, reverseStock, transferStock } from '../commands/inventory/
 // DP1 privacy rights requests, incidents and the grievance contact
 import {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -538,7 +540,7 @@ import {
   issueSalarySheet,
   recordSalarySheetFile,
 } from '../commands/hr/salary-sheets';
-import type { AnyCommand } from './define-command';
+import type { AnyCommand, RegisteredCommand } from './define-command';
 
 /** Every command the system can perform, by name. Agents, voice and imports call through here. */
 /** Frozen: no command can be added, replaced or removed at run time (audit ARCH-1). */
@@ -622,6 +624,7 @@ export const commands = Object.freeze({
   [untagLead.name]: untagLead,
   [updateAccount.name]: updateAccount,
   [updateContact.name]: updateContact,
+  [addContact.name]: addContact,
   [upsertSite.name]: upsertSite,
   [addNote.name]: addNote,
   [recordConsent.name]: recordConsent,
@@ -987,6 +990,7 @@ export const commands = Object.freeze({
   [exportPrivacyRequest.name]: exportPrivacyRequest,
   [erasePrivacyRequest.name]: erasePrivacyRequest,
   [choosePrivacyItem.name]: choosePrivacyItem,
+  [choosePrivacyCopyChat.name]: choosePrivacyCopyChat,
   [recordPrivacyExport.name]: recordPrivacyExport,
   [expirePrivacyExports.name]: expirePrivacyExports,
   [purgeErasedFiles.name]: purgeErasedFiles,
@@ -1059,7 +1063,7 @@ export const commands = Object.freeze({
   [issueSalarySheet.name]: issueSalarySheet,
   [recordSalarySheetFile.name]: recordSalarySheetFile,
   [downloadSalarySheet.name]: downloadSalarySheet,
-} as const satisfies Record<string, AnyCommand>);
+} as const satisfies Record<string, RegisteredCommand>);
 
 /**
  * Commands a test defines to exercise the runner itself (an event that fails after it is stored,

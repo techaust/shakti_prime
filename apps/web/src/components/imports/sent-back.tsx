@@ -6,7 +6,7 @@ import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded } from '../../screens/import-wizard';
 

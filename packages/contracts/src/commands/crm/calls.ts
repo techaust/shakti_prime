@@ -156,6 +156,8 @@ export const CallQueueItemDto = z
     lastCallAt: z.iso.datetime().nullable(),
     /** A contact of the customer withdrew consent to calls: the lead cannot be called. */
     consentWithdrawn: z.boolean(),
+    /** The number is on the do-not-disturb list, by any record that holds it (`app.phone_on_dnd()`). */
+    onDnd: z.boolean(),
   })
   .strict();
 export type CallQueueItemDto = z.infer<typeof CallQueueItemDto>;

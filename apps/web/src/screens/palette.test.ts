@@ -8,11 +8,19 @@ import {
 import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
-import { NAV_ITEMS, type NavItem } from '../nav';
-import { searchReach, visibleActions, visibleNav } from './menu-access';
 import {
-  foundCount,
+  FIRST_WORDS,
+  NOT_IN_THE_PRODUCT,
+  NOT_THEIRS,
+  SCREEN_WORDS,
+} from '../../e2e/support/search-words';
+import { NAV_ITEMS, type NavItem } from '../nav';
+import { FOUND, id } from './found-records.fixture';
+import { searchReach, staffMenu, visibleActions, visibleNav } from './menu-access';
+import {
+  actionEntries,
   foundEntries,
+  listedCount,
   NAMED,
   OWN_SCREENS,
   PALETTE_ACTIONS,
@@ -22,8 +30,6 @@ import {
   type PageEntry,
 } from './palette';
 import { WORDED_IDS, wordsFor } from './palette-words';
-
-const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 const TELE_CALLER: PermissionGrant[] = [
   { key: 'crm.lead.read', scope: 'own' },
@@ -46,70 +52,7 @@ const NOTHING: RecordSearchDto = {
   vendors: [],
   serials: [],
   people: [],
-};
-const FOUND: RecordSearchDto = {
-  customers: [
-    { id: id(1), entityId: 2, name: 'Ramesh Patil', type: 'farm', village: 'Ozar' },
-    { id: id(2), entityId: 1, name: 'Shri Ramesh Pumps', type: 'dealer', village: null },
-  ],
-  quotes: [
-    {
-      id: id(4),
-      entityId: 2,
-      quoteNo: 'SMP/Q/2026-27/0012',
-      customerName: 'Ramesh Patil',
-      state: 'sent',
-    },
-  ],
-  orders: [
-    {
-      id: id(5),
-      entityId: 1,
-      soNo: 'SS/SO/2026-27/0042',
-      customerName: 'Ramesh Traders',
-      state: 'confirmed',
-    },
-  ],
-  projects: [
-    {
-      id: id(7),
-      entityId: 1,
-      projectNo: 'SS/PRJ/2026-27/0007',
-      customerName: 'Ramesh Traders',
-      state: 'active',
-    },
-  ],
-  dispatches: [
-    {
-      id: id(8),
-      entityId: 1,
-      dispatchNo: 42,
-      challanNo: 'SS/DC/2026-27/0009',
-      customerName: 'Ramesh Traders',
-      state: 'ready',
-    },
-  ],
-  purchaseOrders: [
-    {
-      id: id(9),
-      entityId: 1,
-      poNo: 'SS/PO/2026-27/0003',
-      vendorName: 'Ramesh Cables',
-      state: 'draft',
-    },
-  ],
-  vendors: [{ id: id(10), name: 'Cables by Ramesh', city: 'Jaipur' }],
-  serials: [
-    {
-      id: id(6),
-      entityId: 3,
-      serialNo: 'KSB2026A0417',
-      sku: 'PMP-5HP',
-      itemName: 'Submersible pump 5 HP',
-      state: 'in_stock',
-    },
-  ],
-  people: [{ id: id(3), displayName: 'Ramesh Kale', email: 'ramesh.kale@shakti.test' }],
+  staff: [],
 };
 
 /** A page's or an action's name, as the shell gives it from the catalogue. */
@@ -139,11 +82,18 @@ const shape = (...args: Parameters<typeof sections>) =>
 describe('the palette actions', () => {
   it('offer each action only with the grants behind it', () => {
     expect(visibleActions([]).map((a) => a.id)).toEqual([]);
-    expect(visibleActions(TELE_CALLER).map((a) => a.id)).toEqual(['new-lead']);
+    expect(visibleActions(TELE_CALLER).map((a) => a.id)).toEqual(['new-lead', 'walk-in']);
     expect(visibleActions(EXECUTIVE).map((a) => a.id)).toEqual([
       'new-lead',
+      'walk-in',
       'new-import',
       'invite',
+    ]);
+    expect(actionEntries(visibleActions(EXECUTIVE)).map((e) => e.href)).toEqual([
+      '/leads/new',
+      '/leads/walk-in',
+      '/imports/new',
+      '/admin/users?invite=1',
     ]);
   });
 
@@ -173,25 +123,29 @@ describe('the palette search', () => {
     expect(searchReach(TELE_CALLER)).toBe('records');
     expect(searchReach([{ key: 'crm.account.read', scope: 'own' }])).toBe('customers');
     expect(searchReach([{ key: 'admin.users.write', scope: 'all' }])).toBe('records');
+    expect(searchReach([{ key: 'hr.leave.approve', scope: 'team' }])).toBe('records');
     expect(searchReach([{ key: 'projects.read', scope: 'own' }])).toBe('records');
     // H4: serials, for whoever opens a serial's page; vendors for any reader of stock.
     expect(searchReach([{ key: 'inventory.stock.read', scope: 'entity' }])).toBe('records');
     expect(searchReach([{ key: 'inventory.stock.read', scope: 'own' }])).toBe('records');
   });
 
-  it('tells every role what its box finds: only an HR Admin has nothing but pages (F13)', () => {
+  it('tells every role what its box finds: an HR Admin the staff and no customer (F13)', () => {
     const reach = Object.fromEntries(
       STAFF_ROLE_KEYS.map((role) => [role, searchReach(grantsForRole(role))]),
     );
     expect(reach).toEqual({
       ...Object.fromEntries(STAFF_ROLE_KEYS.map((role) => [role, 'customers'])),
-      hr_admin: 'pages',
+      hr_admin: 'records',
     });
   });
 
-  it('counts every record found, of every kind', () => {
-    expect(foundCount(FOUND)).toBe(10);
-    expect(foundCount(NOTHING)).toBe(0);
+  it('counts what is listed: every record found, and the screens (N3)', () => {
+    const caller = grantsForRole('tele_caller_cc');
+    expect(listedCount(sections('zz', EXECUTIVE, { found: FOUND }))).toBe(11);
+    expect(listedCount(sections('zz', EXECUTIVE, { found: NOTHING }))).toBe(0);
+    // "password" lists a screen and no record: one match, and not none.
+    expect(listedCount(sections('password', caller, { found: NOTHING }))).toBe(1);
   });
 });
 
@@ -209,6 +163,7 @@ describe('a record found opens itself (F12)', () => {
       [`vendor-${id(10)}`]: `/procurement/vendors/${id(10)}`,
       [`serial-${id(6)}`]: `/inventory/serials/${id(6)}?company=3`,
       [`person-${id(3)}`]: `/admin/users/${id(3)}`,
+      [`staff-${id(11)}`]: `/hr/people/${id(11)}`,
     });
   });
 
@@ -225,6 +180,7 @@ describe('a record found opens itself (F12)', () => {
       'vendor',
       'serial',
       'person',
+      'staff',
     ]);
     expect(foundEntries('ramesh kale', FOUND)[0]?.id).toBe(`person-${id(3)}`);
     expect(
@@ -238,6 +194,16 @@ describe('a record found opens itself (F12)', () => {
     expect(first('ss/dc/2026-27/0009')[0]).toBe('dispatch');
     expect(first('42')[0]).toBe('dispatch');
     expect(first('Dispatch 42')[0]).toBe('dispatch');
+  });
+
+  it('a number is the same with other signs, the word before it, or no noughts (P4)', () => {
+    const first = (query: string) => foundEntries(query, FOUND)[0]?.kind;
+    for (const typed of ['SS SO 2026-27 0042', 'ss-so-2026-27-0042', 'SSSO2026270042']) {
+      expect(first(typed), typed).toBe('order');
+    }
+    expect(first('quote 12')).toBe('quote');
+    expect(first('PO 0003')).toBe('purchaseOrder');
+    expect(first('project no 7')).toBe('project');
   });
 });
 
@@ -258,8 +224,34 @@ describe('pageMatch', () => {
 
   it('is no match for letters spread through the name, two letters inside it, or nothing', () => {
     expect(pageMatch('scs', 'Stock counts', [])).toBeUndefined();
+    expect(pageMatch('suresh', 'Refresh rules', ['mahesh'])).toBeUndefined();
     expect(pageMatch('un', 'Stock counts', [])).toBeUndefined();
     expect(pageMatch('  ', 'Stock counts', [])).toBeUndefined();
+  });
+
+  it('reads a hyphen, a stroke and a missing space alike, and one letter wrong (P3)', () => {
+    for (const typed of ['walk-in', 'walk in', 'walkin', 'Walk in customer']) {
+      expect(pageMatch(typed, 'Walk-in customer', []), typed).toBeLessThanOrEqual(NAMED);
+    }
+    expect(pageMatch('call back', 'Calling', ['callback'])).toBe(3);
+    expect(pageMatch('e way bill', 'Dispatch', ['e-way bill'])).toBe(3);
+    for (const typed of ['passward', 'pasword', 'passsword']) {
+      expect(pageMatch(typed, 'Password and devices', []), typed).toBe(8);
+    }
+    expect(pageMatch('salry', 'Incentives', ['salary'])).toBe(8);
+    // Four letters with one wrong are another word.
+    expect(pageMatch('rake', 'Price lists', ['rate'])).toBeUndefined();
+  });
+
+  it('leaves the small words of Hinglish aside, but where they are all that was typed', () => {
+    const price = ['dealer price', 'rate'];
+    expect(pageMatch('dealer ka rate', 'Price list', price)).toBe(9);
+    expect(pageMatch('rate hai', 'Price list', price)).toBe(9);
+    expect(pageMatch('ka rate', 'Price list', price)).toBeUndefined();
+    expect(pageMatch('ka', 'Price list', price)).toBeUndefined();
+    // Only whole words: "kaka", "kesar" and "haik" are none of them.
+    expect(pageMatch('rate kaka', 'Price list', price)).toBeUndefined();
+    expect(pageMatch('ke', 'Kept leads', [])).toBe(1);
   });
 
   it('takes a plural for its singular, and leaves a word that ends in ss', () => {
@@ -270,49 +262,76 @@ describe('pageMatch', () => {
 });
 
 describe('paletteSections', () => {
-  it('holds Go to and Actions before anything is typed, without a page an action opens', () => {
-    const before = sections('', EXECUTIVE);
-    expect(before.map((s) => s.id)).toEqual(['goto', 'actions']);
-    const goto = before[0]?.entries.map((e) => e.id) ?? [];
-    expect(goto).toContain('leads');
-    expect(goto).not.toContain('leads-new');
-    // The menu's screens and no others: the palette's own are found by typing.
-    expect(goto).not.toContain('profile');
-    expect(before[1]?.entries.map((e) => e.href)).toEqual([
-      '/leads/new',
-      '/imports/new',
-      '/admin/users?invite=1',
-    ]);
+  it('lists nothing for an empty box, which has the pins and the actions of its own', () => {
+    expect(sections('', EXECUTIVE)).toEqual([]);
+    expect(sections('  ', EXECUTIVE)).toEqual([]);
   });
 
-  it('keeps every screen in Go to for a caller with no actions', () => {
-    const nav = NAV_ITEMS.filter((i) => i.id === 'leads-new' || i.id === 'home');
-    const [goto] = paletteSections({
-      query: '',
+  it('lists an action’s own page once, as the action, and as a page to whoever has no action', () => {
+    const everything = grantsForRole('executive');
+    const listed = shape('walk-in', everything, { found: NOTHING });
+    expect(listed).toEqual([['actions', ['walk-in']]]);
+    const nav = NAV_ITEMS.filter((i) => i.id === 'leads-walk-in');
+    const alone = paletteSections({
+      query: 'walk-in',
       nav,
       actions: [],
       found: undefined,
       searching: false,
       nameOf,
     });
-    expect(goto?.entries.map((e) => e.id)).toEqual(['home', 'leads-new']);
+    expect(alone.flatMap((s) => s.entries.map((e) => e.id))).toEqual(['leads-walk-in']);
   });
 
   it('puts the records found first, so Enter opens the customer and not a page (F10)', () => {
     const everything = grantsForRole('executive');
     const ram = { ...NOTHING, customers: FOUND.customers };
     expect(shape('ram', everything, { found: ram })[0]).toEqual([
-      'search',
+      'people',
       [`customer-${id(1)}`, `customer-${id(2)}`],
     ]);
     // "Suresh" offers no Incentive rules and no Visit schedule.
     expect(shape('suresh', everything, { found: NOTHING })).toEqual([]);
     // A page that only holds the letters, or answers to the word, stands below them.
     expect(shape('rations', EXECUTIVE, { found: ram })).toEqual([
-      ['search', [`customer-${id(1)}`, `customer-${id(2)}`]],
+      ['people', [`customer-${id(1)}`, `customer-${id(2)}`]],
     ]);
     const word = shape('password', everything, { found: ram });
-    expect(word.map(([section]) => section)).toEqual(['goto', 'search', 'more']);
+    // A page's own word comes before customers who are only spelt like it, never before one it names.
+    expect(word.map(([section]) => section)).toEqual(['goto', 'more', 'people']);
+    expect(shape('bank', everything, { found: ram }).map(([section]) => section)).toEqual([
+      'more',
+      'people',
+    ]);
+    const named = { ...NOTHING, customers: [{ ...FOUND.customers[0], name: 'Bank Lal' }] };
+    expect(
+      shape('bank', everything, { found: named as RecordSearchDto }).map(([section]) => section),
+    ).toEqual(['people', 'more']);
+    const village = { ...NOTHING, customers: [{ ...FOUND.customers[0], village: 'Bankpura' }] };
+    expect(
+      shape('bank', everything, { found: village as RecordSearchDto }).map(([section]) => section),
+    ).toEqual(['people', 'more']);
+  });
+
+  it('puts people and dealers before what has a number, unless the number was typed', () => {
+    const everything = grantsForRole('executive');
+    const found = (query: string) =>
+      shape(query, everything, { found: FOUND }).filter(([section]) =>
+        ['people', 'records'].includes(String(section)),
+      );
+    expect(found('zz').map(([section]) => section)).toEqual(['people', 'records']);
+    expect(found('zz')[0]?.[1]).toEqual([
+      `customer-${id(1)}`,
+      `customer-${id(2)}`,
+      `vendor-${id(10)}`,
+      `person-${id(3)}`,
+      `staff-${id(11)}`,
+    ]);
+    expect(found('ramesh').map(([section]) => section)).toEqual(['people', 'records']);
+    // The whole of a number, the end of one or a piece of it: Enter opens a record that holds it.
+    for (const typed of ['SS/PRJ/2026-27/0007', '0042', '42', '/PRJ/']) {
+      expect(found(typed)[0]?.[0], typed).toBe('records');
+    }
   });
 
   it('puts a page first when its name, or a word of it, starts with what was typed', () => {
@@ -322,7 +341,7 @@ describe('paletteSections', () => {
       expect([first?.id, first?.entries[0]?.id], typed).toEqual(['goto', 'settings-tax']);
     }
     expect(shape('invite', everything, { found: FOUND })[0]).toEqual(['actions', ['invite']]);
-    expect(shape('new lead', everything, { found: FOUND })[0]).toEqual(['actions', ['new-lead']]);
+    expect(shape('add a l', everything, { found: FOUND })[0]).toEqual(['actions', ['new-lead']]);
   });
 
   it('holds the other pages back while the search is on its way, never the named ones', () => {
@@ -346,11 +365,11 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
       'store_manager',
       'inventory_manager',
       'project_manager',
-      'field_engineer',
       'accounts',
     ],
   },
-  password: { 'change-password': STAFF_ROLE_KEYS },
+  password: { profile: STAFF_ROLE_KEYS },
+  'change password': { profile: STAFF_ROLE_KEYS },
   notification: { 'notification-settings': STAFF_ROLE_KEYS },
   'dark mode': { profile: STAFF_ROLE_KEYS },
   warehouse: {
@@ -432,11 +451,29 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
       'store_manager',
       'inventory_manager',
       'project_manager',
-      'field_engineer',
       'accounts',
     ],
   },
 };
+
+describe('the names of the menu find their screens (F6)', () => {
+  it('for every role, among the first three of the box', () => {
+    const lost = STAFF_ROLE_KEYS.flatMap((role) => {
+      const grants = grantsForRole(role);
+      const menu = staffMenu(grants, role);
+      const entries = [...menu.lines, ...menu.areas.flatMap((area) => area.entries)];
+      return entries.flatMap((entry) => {
+        const name = en.shell.menu[entry.key];
+        const found = sections(name, grants, { found: NOTHING }).flatMap((s) => s.entries);
+        const first = found.slice(0, 3).map((e) => e.id);
+        return entry.screens.some((screen) => first.includes(screen.id))
+          ? []
+          : [`${role}: ${name}`];
+      });
+    });
+    expect([...new Set(lost.map((line) => line.split(': ')[1]))]).toEqual([]);
+  });
+});
 
 describe('everyday words find the screen (F14)', () => {
   it.each(
@@ -450,6 +487,73 @@ describe('everyday words find the screen (F14)', () => {
   )('"$word" for $role: $screen', ({ word, role, screen }) => {
     const [first] = sections(word, grantsForRole(role), { found: NOTHING });
     expect(first?.entries[0]?.id).toBe(screen);
+  });
+
+  const rows = <T>(table: Partial<Record<StaffRoleKey, T>>, of: (value: T) => string[][]) =>
+    STAFF_ROLE_KEYS.flatMap((role) =>
+      table[role] === undefined ? [] : of(table[role]).map((cells) => [role, ...cells] as const),
+    );
+  const listed = (word: string, role: StaffRoleKey) =>
+    sections(word, grantsForRole(role), { found: NOTHING }).flatMap((s) =>
+      s.entries.map((e) => e.id),
+    );
+
+  it.each(rows(SCREEN_WORDS, (words) => Object.entries(words)))(
+    '%s types "%s" and finds %s among the first three (P2, P3)',
+    (role, word, screen) => {
+      expect(listed(word, role as StaffRoleKey).slice(0, 3)).toContain(screen);
+    },
+  );
+
+  /** Customers the search offers since they are spelt a little like what was typed. */
+  const LIKE: RecordSearchDto = { ...NOTHING, customers: FOUND.customers };
+
+  it.each(rows(FIRST_WORDS, (words) => Object.entries(words)))(
+    '%s types "%s" and %s stands first',
+    (role, word, screen) => {
+      expect(listed(word, role as StaffRoleKey)[0]).toBe(screen);
+    },
+  );
+
+  // A phrase is found by its words and stands below the records; a word of the screen's own above.
+  it.each(
+    rows(FIRST_WORDS, (words) =>
+      Object.entries(words).filter(([word]) => !/ (?:ka|ki|ke|hai)\b/.test(word)),
+    ),
+  )('%s types "%s" and %s stands before customers of like names', (role, word, screen) => {
+    const [first] = sections(word, grantsForRole(role as StaffRoleKey), { found: LIKE });
+    expect(first?.entries[0]?.id).toBe(screen);
+  });
+
+  it.each([
+    ['Ke', null],
+    ['Hai Ram', null],
+    ['Kailash Ka Bas', null],
+    ['Stock Ki Dukan', null],
+    ['Godown Ke Malik', null],
+    ['Ramesh Patil', 'Naya Ka Bas'],
+    ['Ramesh Patil', 'Ki Dhani'],
+  ])(
+    'leaves the customer %s of %s first: "ka", "ki", "ke" and "hai" stay in a name',
+    (name, village) => {
+      const customers = [{ ...FOUND.customers[0], name, village }] as RecordSearchDto['customers'];
+      for (const role of ['executive', 'store_manager', 'tele_caller_cc'] as const) {
+        const box = sections(village ?? name, grantsForRole(role), {
+          found: { ...NOTHING, customers },
+        });
+        expect([box[0]?.id, box[0]?.entries.map((e) => e.id)], role).toEqual([
+          'people',
+          [`customer-${id(1)}`],
+        ]);
+      }
+    },
+  );
+
+  it.each([
+    ...rows(NOT_THEIRS, (words) => words.map((word) => [word])),
+    ...rows(NOT_IN_THE_PRODUCT, (words) => words.map((word) => [word])),
+  ])('%s types "%s" and is offered no screen', (role, word) => {
+    expect(listed(word, role as StaffRoleKey)).toEqual([]);
   });
 
   it('belong to a screen or an action, in small letters', () => {

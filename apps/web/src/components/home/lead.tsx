@@ -8,7 +8,7 @@ import { cache } from 'react';
 import { teamProgress } from '../../actions/targets';
 import { callerQueueHref } from '../../screens/calling';
 import { TARGET_METRICS, TARGET_PERIODS } from '../../screens/contract-values';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { metricNumber, targetPeriods, teamStay } from '../../screens/home';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { firstFailure } from '../../screens/result';

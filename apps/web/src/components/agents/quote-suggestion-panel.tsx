@@ -66,14 +66,11 @@ export function QuoteSuggestionPanel({ item }: { item: InboxItemDto }) {
       )}
       {suggestion.preview === null ? null : (
         <>
-          {/* Beside the list the table is narrow: it scrolls, and an item's name stays readable. */}
-          <div className="min-w-0 [&_td:nth-child(2)]:min-w-44">
-            <QuoteLinesTable
-              lines={suggestion.preview.lines}
-              caption={t('linesCaption')}
-              availability={suggestion.availability ?? undefined}
-            />
-          </div>
+          <QuoteLinesTable
+            lines={suggestion.preview.lines}
+            caption={t('linesCaption')}
+            availability={suggestion.availability ?? undefined}
+          />
           <QuoteTotals
             totals={suggestion.preview.totals}
             supplyKind={suggestion.preview.supplyKind}

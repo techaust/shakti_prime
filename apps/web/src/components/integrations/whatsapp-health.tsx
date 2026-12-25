@@ -16,7 +16,7 @@ import { useTranslations } from 'next-intl';
 import { MESSAGING_REFUSALS } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
 import { LIMITS } from '../../screens/connection-limits';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { DateTime } from '../date-time';
 
 const QUALITY_TONE: Record<WhatsAppNumberHealth['quality'], StatusTone> = {

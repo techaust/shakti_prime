@@ -14,7 +14,7 @@ import Link from 'next/link';
 import type { ActionResult } from '../../actions/result';
 import { DEFAULT_PROJECT_STEPS } from '../../screens/contract-values';
 import { isOneOf } from '../../screens/customers';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { stepsAnswer } from '../../screens/report-answers';
 import { difference } from '../../screens/report-differences';
 import { wordsOf } from '../../screens/words';

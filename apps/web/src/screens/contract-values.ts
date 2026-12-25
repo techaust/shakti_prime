@@ -28,6 +28,7 @@ export {
   SITE_TYPES,
   CUSTOMER_LANGUAGES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   TASK_KINDS,
@@ -329,6 +330,9 @@ export {
 
 // The help panel.
 export { HELP_FEEDBACK_MAX_LENGTH } from './contract-values-by-area/help';
+
+// The notification centre.
+export { NOTICES_SHOWN_MAX } from './contract-values-by-area/notices';
 
 // Privacy rights.
 export {

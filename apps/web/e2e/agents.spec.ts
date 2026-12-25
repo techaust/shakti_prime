@@ -52,8 +52,9 @@ function cutShort(box: Locator): Promise<boolean> {
 
 /** How many tasks with this note the customer's page lists. */
 async function tasksWithNote(page: Page, note: string): Promise<number> {
-  await page.getByRole('heading', { name: 'Tasks' }).first().waitFor();
-  return page.getByText(` · ${note}`, { exact: false }).count();
+  // The tasks stand under what is open, and only while there are any.
+  await page.getByRole('heading', { name: /open$/, level: 2 }).waitFor();
+  return page.getByText(`: ${note}`, { exact: false }).count();
 }
 
 test.describe('as a tele-caller', () => {
@@ -91,6 +92,7 @@ test.describe('as a tele-caller', () => {
     await expect(question).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(question).toHaveCount(0);
+    await expect(item).toBeFocused();
     // R asks about leaving it, as A does about carrying it out.
     await page.keyboard.press('r');
     const leaving = page.getByRole('dialog', { name: 'Do not add?' });

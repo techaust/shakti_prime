@@ -3,7 +3,7 @@ import { Facts } from '@shakti/ui/facts';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { StockCell } from './price-cells';
 
 /**

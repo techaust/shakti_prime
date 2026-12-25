@@ -7,8 +7,8 @@ The rules that staff and the assistants follow, such as what to say about a subs
 - Read the rules in force, and where each one comes from.
 - Write a new rule, or draft rules from a file.
 - See under **To approve** which rules wait, and what each one waits for.
-- Settle a clash: retire the approved rule, or say why both can hold. An Executive does this.
-- Approve or retire a rule, if you are an Executive.
+- {knowledge.playbook.approve} Settle a clash: retire the approved rule, or say why both can hold.
+- {knowledge.playbook.approve} Approve or retire a rule.
 
 ## Good to know
 

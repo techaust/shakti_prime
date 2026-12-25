@@ -6,7 +6,7 @@ The maintenance contracts of PM Surya Ghar rooftops, a view of [Projects](/proje
 
 - See the contracts due for renewal or ended first, the soonest end on top.
 - Choose a state to see the ones running or renewed.
-- Renew a contract that is due or has ended, for 1 to 5 years, if you manage the company's projects.
+- {projects.write:entity} Renew a contract that is due or has ended, for 1 to 5 years.
 - Open a project to see its contract on its Handover tab, with its warranties and handover kit.
 
 ## Good to know

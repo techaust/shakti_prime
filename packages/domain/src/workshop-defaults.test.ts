@@ -76,6 +76,8 @@ describe('workshop defaults', () => {
           cmc: { termYears: 5, reminderDaysBefore: 30 },
         },
       },
+      // The owner, 24-12-2026: a claim with its vendor this long asks for a person.
+      warranty: { vendorAnswerDays: 15 },
       // Q1 labels
       labels: { sizeByKind: { serial: '50x25', bin: '50x25', package: '100x50' } },
       // FN1 payment milestones

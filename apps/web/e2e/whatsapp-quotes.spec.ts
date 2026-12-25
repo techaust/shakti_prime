@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -25,11 +24,6 @@ import {
 // a sized lead per project whose customer writes on WhatsApp and agreed to it, and one quote the
 // platform accepted on WhatsApp with a one-time code (`e2e/setup/whatsapp-quotes.ts`). Nothing
 // reaches WhatsApp: no number has a send key here, so a queued message waits.
-
-/** A titled part of a page (`<section aria-labelledby>`), by its heading. */
-function section(page: Page, name: string) {
-  return page.getByRole('region', { name });
-}
 
 test.describe('as an Executive, Settings › Message templates', () => {
   test.use(signedInAs('executive'));
@@ -153,7 +147,7 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
       `/customers/${lead.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
     );
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
-    await section(page, 'Leads').getByRole('link', { name: 'Make a quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
     await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '5' });
     await page.getByRole('button', { name: 'Make the quote' }).click();
     const quoteNo = await numberOnPage(page, 'quote');

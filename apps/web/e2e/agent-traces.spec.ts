@@ -48,7 +48,7 @@ test.describe('the agents’ runs, as an Executive', () => {
     await expect(run).toContainText('Make a draft quote from a sizing');
     // Both choices and the way to clear them, on the smallest phone too.
     const filters = page.getByRole('search');
-    await expect(filters.getByRole('button', { name: 'Clear them' })).toBeVisible();
+    await expect(filters.getByRole('button', { name: 'Clear' })).toBeVisible();
     await expectAllInSight(page, filters);
     await expectNoAxeViolations(page);
     await snap(page, 'agent-runs', { element: page.locator('main') });

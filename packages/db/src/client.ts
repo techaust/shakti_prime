@@ -26,14 +26,15 @@ export function sqlClient(): ReturnType<typeof postgres> {
 
 export type Db = ReturnType<typeof createDb>;
 
-function createDb() {
-  return drizzle(sqlClient(), { schema });
+/** Both pools take their client here: a second `drizzle()` with the schema is typed anew, at length. */
+function createDb(client: ReturnType<typeof postgres>) {
+  return drizzle(client, { schema });
 }
 
 let db: Db | undefined;
 
 export function rawDb(): Db {
-  db ??= createDb();
+  db ??= createDb(sqlClient());
   return db;
 }
 
@@ -59,7 +60,7 @@ export function readerDb(): Db {
     idle_timeout: 20,
     connect_timeout: 10,
   });
-  reader ??= drizzle(readerPool, { schema });
+  reader ??= createDb(readerPool);
   return reader;
 }
 

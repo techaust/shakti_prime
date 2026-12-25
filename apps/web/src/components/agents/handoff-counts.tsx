@@ -2,7 +2,7 @@ import type { ConciergeHandoffCountDto } from '@shakti/contracts';
 import { Facts } from '@shakti/ui/facts';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /**
  * The WhatsApp assistant's chats handed to the team, by reason and by whom; for a viewer who does

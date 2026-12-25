@@ -35,6 +35,10 @@ export function salesSetup() {
   };
 }
 
+/** What a form sends with its press: the total its preview showed; without one, none was seen. */
+const withTotal = (form, preview) =>
+  preview.ok ? { ...form, seen: { grandTotal: preview.data.totals.grandTotal } } : form;
+
 export function salesIteration(ids) {
   const me = ACCOUNTS.converters[(__VU - 1) % ACCOUNTS.converters.length];
   const think = Number(__ENV.LOAD_THINK_SECONDS ?? '5');
@@ -50,9 +54,9 @@ export function salesIteration(ids) {
       { itemId: ACCOUNTS.items.cableId, qty: '60' },
     ],
   };
-  callAction(me.cookie, page, ids, 'previewQuote', [quote]);
+  const priced = callAction(me.cookie, page, ids, 'previewQuote', [quote]);
   sleep(thinkTime(think));
-  callAction(me.cookie, page, ids, 'createQuote', [quote, uuid()]);
+  callAction(me.cookie, page, ids, 'createQuote', [withTotal(quote, priced), uuid()]);
   sleep(thinkTime(think));
 
   const order = {
@@ -60,8 +64,8 @@ export function salesIteration(ids) {
     accountId: me.dealerAccountId,
     lines: [{ itemId: ACCOUNTS.items.pumpId, qty: '2' }],
   };
-  callAction(me.cookie, orderPage(me), ids, 'previewOrder', [order]);
+  const totalled = callAction(me.cookie, orderPage(me), ids, 'previewOrder', [order]);
   sleep(thinkTime(think));
-  callAction(me.cookie, orderPage(me), ids, 'createOrder', [order, uuid()]);
+  callAction(me.cookie, orderPage(me), ids, 'createOrder', [withTotal(order, totalled), uuid()]);
   sleep(thinkTime(think));
 }

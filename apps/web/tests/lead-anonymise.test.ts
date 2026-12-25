@@ -199,6 +199,8 @@ describe('the anonymisation run', () => {
       joinedCustomers: 0,
       kept: 0,
       failedCustomers: 0,
+      chats: 0,
+      failedChats: 0,
       done: false,
     });
     expect(queue.published).toEqual([

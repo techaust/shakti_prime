@@ -2,14 +2,14 @@ import { DomainError, hasGrant } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { matchTier, NAME_SIMILARITY, similarityTo } from '../name-match';
-import { containsPattern, matchesBySimilarity } from '../search-text';
+import { containsPattern, matchesBySimilarity, numberText } from '../search-text';
 import { readsOrders } from './order-queries';
 import { assertVendorReader } from './vendor-read';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
- * The ⌘K search for purchase orders by any part of their number, for whoever reads a company's
+ * The ⌘K search for purchase orders by any part of their number (`numberText()`), for whoever reads a company's
  * orders (`readsOrders()`). The candidates come from the definer
  * `app.purchase_order_search_ids()`; this query reads those rows under the policies. No rate or
  * amount is read.
@@ -23,7 +23,7 @@ export function purchaseOrderSearchQuery(ctx: Ctx, input: { q: string; limit: nu
   }
   return sql`
     select p.id, p.entity_id as "entityId", p.po_no as "poNo", v.name as "vendorName", p.state
-      from app.purchase_order_search_ids(${input.q}::text, ${input.limit}::integer)
+      from app.purchase_order_search_ids(${numberText(input.q, 'purchase_order')}::text, ${input.limit}::integer)
              with ordinality as found(id, n)
       join purchase_orders p on p.id = found.id
       join vendors v on v.id = p.vendor_id

@@ -24,8 +24,9 @@
   & :is(a, button):not(.inline-flex) {
     @apply -my-3 inline-block max-w-full py-3 text-left;
   }
-  /* Two things to press never share a place. */
-  li:has(dl :is(a, button)) &:has(a, button) {
+  /* Two things to press never share a place, and a row without the second is as high as the others. */
+  li:has(dl :is(a, button)) &:has(a, button),
+  ul:has(.phone-value :is(a, button):not(.inline-flex)) &:has(a, button) {
     @apply mb-3;
   }
 }
@@ -91,6 +92,11 @@
 @utility phone-line {
   @apply text-body-dense order-last flow-root min-w-0 basis-full font-normal;
   font-size: min(var(--font-body-dense-size), 12cqi);
+  /* In a list where one row has something to press among its values, every row is as high as that
+     one, and its words stand in the middle as they do there. */
+  ul:has(.phone-value :is(a, button):not(.inline-flex)) & {
+    @apply min-h-control-phone content-center;
+  }
   & > span,
   &[data-figure]::before {
     @apply text-text-muted float-right ml-3;

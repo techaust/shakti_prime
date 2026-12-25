@@ -27,11 +27,6 @@ export interface PageProps {
   more?: ReactNode;
   /** The page's own views (`PageTabs`), in place of the tabs of its menu entry. */
   tabs?: ReactNode;
-  /**
-   * Buttons as pages drew them before the header had places for them. It goes when the last page
-   * has moved its own (`page-actions.test.ts` holds which are left).
-   */
-  actions?: ReactNode;
   width?: PageWidth;
   className?: string;
   children: ReactNode;
@@ -45,6 +40,8 @@ export interface FormHeader {
   noCount: ReactNode;
   /** A short line under the buttons; over them on a phone. */
   note?: ReactNode;
+  /** What Save could not do, at the buttons on every screen. */
+  failure: ReactNode;
   headerRef: Ref<HTMLDivElement>;
   barRef: Ref<HTMLDivElement>;
 }
@@ -64,7 +61,10 @@ export function Page(props: PageProps) {
   return <PageLayout {...props} />;
 }
 
-/** The page's header and its body, for `Page` and `FormPage` alone. */
+/**
+ * The page's header and its body, for `Page` and `FormPage` alone. How the bar of its buttons and a
+ * form's header look is in `globals.css`, so that no page carries it as a script.
+ */
 export function PageLayout({
   title,
   description,
@@ -75,23 +75,13 @@ export function PageLayout({
   more,
   tabs,
   form,
-  actions,
   width = 'full',
   className,
   children,
 }: PageProps & { form?: FormHeader }) {
   const hasBar = drawn(primary) || drawn(secondary);
   const row = (
-    // In the bar of a phone the buttons share one line, over two lines of words where they must;
-    // where large text leaves even that no room, they go one under another (`globals.css` keeps the
-    // page's foot clear of the bar then).
-    <div
-      className={cn(
-        'foot-bar:flex-nowrap foot-bar:@max-[15rem]:flex-wrap flex min-w-0 flex-wrap items-center gap-2 max-md:items-stretch',
-        // A form's stand at the end of their line, where they take two with large text.
-        form && 'md:justify-end',
-      )}
-    >
+    <div data-action-row>
       {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
       {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
       {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
@@ -105,19 +95,16 @@ export function PageLayout({
     >
       <div
         ref={form?.headerRef}
-        className={cn(
-          'flex flex-col gap-1',
-          // In sight on a long form, over the boxes that pass under it.
-          form &&
-            'form-head:bg-surface form-head:border-border form-head:sticky form-head:top-topbar form-head:z-20 form-head:-mx-2 form-head:border-b form-head:px-2 form-head:py-3',
-        )}
+        // In sight on a long form, over the boxes that pass under it.
+        data-form-head={form ? '' : undefined}
+        className="flex flex-col gap-1"
       >
         <HeaderBack back={back} />
         <div
           className={cn(
             'flex flex-wrap items-start justify-between gap-x-4 gap-y-3',
             // More alone stands beside the title, however long the line under it is.
-            !hasBar && !drawn(actions) && 'flex-nowrap',
+            !hasBar && 'flex-nowrap',
           )}
         >
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
@@ -137,32 +124,17 @@ export function PageLayout({
               <p className="text-text-muted max-w-form">{keepDates(description)}</p>
             ) : null}
           </div>
-          {drawn(actions) ? (
-            <div className="flex flex-wrap items-center gap-2">{actions}</div>
-          ) : null}
           {hasBar ? (
-            <div
-              ref={form?.barRef}
-              data-action-bar
-              className={cn(
-                'foot-bar:bg-surface foot-bar:border-border max-w-full min-w-0 shrink-0 foot-bar:fixed foot-bar:[container-type:inline-size] foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5',
-                form &&
-                  'foot-bar:flex-col foot-bar:flex-nowrap foot-bar:items-stretch flex flex-wrap items-center gap-2 md:flex-col-reverse md:items-end md:gap-1',
-                // A button may be one that this person does not get and draws nothing: More then
-                // stands beside the title, never alone in the bar.
-                'foot-bar:not-has-[[data-action]:not(:empty)]:static foot-bar:not-has-[[data-action]:not(:empty)]:[container-type:normal] foot-bar:not-has-[[data-action]:not(:empty)]:border-0 foot-bar:not-has-[[data-action]:not(:empty)]:p-0',
-              )}
-            >
+            <div ref={form?.barRef} data-action-bar={form ? 'form' : ''}>
               {form ? (
                 <>
                   <span role="status" className="md:hidden">
                     {form.count}
                   </span>
                   {drawn(form.note) ? (
-                    <p className="text-text-muted text-body-dense min-w-0 md:max-w-72 md:text-right">
-                      {form.note}
-                    </p>
+                    <p className="text-text-muted text-body-dense">{form.note}</p>
                   ) : null}
+                  {form.failure}
                   {row}
                 </>
               ) : (
@@ -180,14 +152,7 @@ export function PageLayout({
   );
 }
 
-/** One button's place: as wide as its words, and on a phone sharing the whole bar. */
+/** One button's place: as wide as its words, and on a phone sharing the whole bar (`globals.css`). */
 function ActionPlace({ children }: { children: ReactNode }) {
-  return (
-    <div
-      data-action
-      className="flex min-w-0 empty:hidden max-md:flex-auto max-md:[&>*]:h-auto max-md:[&>*]:min-h-control-phone max-md:[&>*]:min-w-0 max-md:[&>*]:flex-1 max-md:[&>*]:px-2 max-md:[&>*]:py-1 max-md:[&>*]:text-center max-md:[&>*]:whitespace-normal"
-    >
-      {children}
-    </div>
-  );
+  return <div data-action>{children}</div>;
 }
