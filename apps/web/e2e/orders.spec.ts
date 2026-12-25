@@ -6,6 +6,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   showCompany,
   signedInAs,
   snap,
@@ -313,7 +314,11 @@ test.describe('as an Executive, a dealer order over its limit', () => {
     // The page is read again already: it does not ask to be refreshed.
     await expect(page.getByText('Refresh the page', { exact: false })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await snap(page, 'order-page-changed', { mask: [recordNumbers(page)] });
+    // "Order made" is still on the page for its few seconds, and the band names a day and an hour.
+    await savedMessagesGone(page);
+    await snap(page, 'order-page-changed', {
+      mask: [recordNumbers(page), page.getByText(/^Last changed .+ by .+\.$/)],
+    });
   });
 
   test('is started from Orders by choosing the dealer', async ({ page }) => {
