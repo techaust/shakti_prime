@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { lookAgain, lostPress } from './support/sales';
 
 // The Inventory Manager opens an order made from a quote, which they read with no lead of their own:
 // from Orders, the search, the item's stock card and the dispatch, and makes its dispatch from it.
@@ -194,7 +195,13 @@ test.describe('as the Inventory Manager', () => {
     const soNo = j.orderNo[projectName()];
     await page.goto(`${orderPath()}?view=dispatch`);
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
-    await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
+    const deliver = await hydrated(tab.getByRole('button', { name: 'Deliver from here' }));
+    // Its answer is lost, and the page looks for the dispatch it made.
+    const address = `**${orderPath()}*`;
+    const pressed = lostPress(page, address);
+    await deliver.click();
+    await pressed;
+    await lookAgain(page, address, /so we don't know yet if this was saved/);
     await expect(page.getByRole('heading', { name: /^Pick dispatch \d+$/ })).toBeVisible();
     await page.getByRole('link', { name: 'Back to the dispatch' }).click();
     const title = page.getByRole('heading', { name: /^Dispatch \d+$/ });

@@ -10,7 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { numberOnPage } from './support/sales';
+import { lookAgain, lostPress, numberOnPage } from './support/sales';
 import { PROJECT_JOURNEY, PROJECTS, SNAPSHOT_COMPANY } from './support/users';
 
 // J1's project screens (docs/03-roadmap-appendix/phase4.md §6.1). The seed gives each journey
@@ -153,7 +153,11 @@ test.describe('as the Project Manager, an order with no project', () => {
     await dialog.getByLabel('Business line').selectOption({ label: 'Farmer pumps' });
     await expectNoAxeViolations(page);
     await snap(page, 'project-start-dialog', { element: dialog });
+    // Its answer is lost: the page looks for the project and opens it, and starts no second one.
+    const pressed = lostPress(page, '**/orders/*/*');
     await dialog.getByRole('button', { name: 'Start project' }).click();
+    await pressed;
+    await lookAgain(page, '**/orders/*/*', /^We don't know yet if that was saved$/);
     await expect(page.getByText('Project started.')).toBeVisible();
     // The new project's page, with its number from the company's series.
     const heading = page.getByRole('heading', { level: 1 });

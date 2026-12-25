@@ -9,7 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { lostPress, numberOnPage } from './support/sales';
+import { lookAgain, lostPress, numberOnPage } from './support/sales';
 import { seededUsers } from './support/users';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1). The seed gives
@@ -109,8 +109,7 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     await expect(unsure).toBeVisible({ timeout: 45_000 });
     await expect(page.getByText(/so we don't know yet if this was saved/)).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await page.unroute(`**${address}*`);
-    await page.getByRole('button', { name: 'Look again' }).click();
+    await lookAgain(page, `**${address}*`, /^We don't know yet if that was saved$/);
     await expect(page.getByText('Proforma issued')).toBeVisible();
     await expect(unsure).toHaveCount(0);
     await expect(standing).toHaveCount(1);

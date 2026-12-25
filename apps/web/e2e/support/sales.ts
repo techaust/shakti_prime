@@ -82,6 +82,13 @@ export function lostPress(page: Page, address: string): Promise<void> {
   });
 }
 
+/** Finds what became of a press whose answer was lost (`lostPress`), as the page offers. */
+export async function lookAgain(page: Page, address: string, unsure: RegExp): Promise<void> {
+  await expect(page.getByText(unsure)).toBeVisible({ timeout: 45_000 });
+  await page.unroute(address);
+  await page.getByRole('button', { name: 'Look again' }).click();
+}
+
 /** The number of every quote, order and project in sight: it moves with each run, so a picture masks it. */
 export const recordNumbers = (on: In): Locator =>
   on.getByText(/\b[A-Z]+\/(Q|SO|PRJ)\/\d{4}-\d{2}\/\d+/);

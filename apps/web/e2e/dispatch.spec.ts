@@ -10,6 +10,7 @@ import {
 } from './support/fixtures';
 import { solidPng } from './support/png';
 import { pdfPages } from './support/quote-pdf';
+import { lookAgain, lostPress } from './support/sales';
 import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
 
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
@@ -317,7 +318,16 @@ test.describe('a split order across two godowns', () => {
       await page.goto(order);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       const row = tab.getByRole('listitem').filter({ hasText: `${hub}:` });
-      await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
+      const deliver = await hydrated(row.getByRole('button', { name: 'Deliver from here' }));
+      if (index === 1) {
+        // Its answer is lost: the page looks for the dispatch and opens it, and makes no second one.
+        const pressed = lostPress(page, '**/orders/1/*');
+        await deliver.click();
+        await pressed;
+        await lookAgain(page, '**/orders/1/*', /^We don't know yet if that was saved$/);
+      } else {
+        await deliver.click();
+      }
       await pickAndReady(page, null);
       if (index === 0) {
         // The first is cancelled once its challan is printed; its stock stays held for the order,
