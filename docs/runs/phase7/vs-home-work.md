@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads inside one company at a time, and no new write. It becomes A if any read is made to cross companies in one statement |
 | Usage | moved whole out of [vs-home](vs-home.md) on 23-12-2026, Opus 5.6 at high; the early check on seat 1 (lane 881), Opus 5.6 at high, 24-12-2026; the screens on seat 1 (lane 952), then Opus 5.6 at high, seat 20 (lane 1099), 25-12-2026 |
-| State | the six homes are built on `main` at `7044118d4`; every check that needs no browser has run; the journeys, the look and the scores are open |
-| Next step | a new empty database on 54332 and the browser: the journeys that open Home, the look at each home and its score, then `report: vs-home-work done` |
+| State | the six homes stand on `main` at `7044118d4`, looked at and scored 9 or more; every check has passed but one journey on a phone, mended and not run again |
+| Next step | the browser, for the Project Manager's case on a phone and `home-work.spec.ts` on the new build; then `report: vs-home-work done`; the lead answers the three questions on *Not in yet* |
 
 ## Brief
 This is Part B of the brief of [vs-home](vs-home.md), moved here as it stood. It builds the homes of the Store Manager, the Inventory Manager, the Project Manager, the Field Engineer, Accounts and HR on that slice's frame. Its points keep their numbers, 13 to 19, and its reads theirs. Points 1 to 8 (the frame), the table of the reads that exist (E1 to E26), "Where a line opens", "What the drawing shows and the product cannot do", the shared rules and the review checklist are in `vs-home.md` and hold here too. Where this brief says otherwise, [the borders between the briefs](visual-borders.md) hold: section 3 there gives several of the reads below to another slice, and this one imports them.
@@ -365,7 +365,7 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | Typecheck, whole | `65c497f7f` | passed (web run anew; the other eleven unchanged since they passed on the merge) |
 | Unit tests | `65c497f7f` | passed: contracts 392, db 249, domain 4,743, ui 275, tokens 218 (from the cache), copy-lint 20, voice 51, voice-agent 72, field 702, tally-connector 151 (1 skipped), web 4,362 (1 skipped) |
 | `pnpm test:security`, whole, 54332 | `65c497f7f` | **green**, ended 05:18 UTC: db 4,000 passed (124 files); domain 4,257 (237); web 1,081, 3 skipped (88) |
-| `pnpm lint`, whole | `65c497f7f` | **two errors, in two tests** (`links.test.ts`, `screens/home-work.test.ts`); mended in `0896f2dbf` where both were linted again, clean, and their tests passed. Neither the whole lint nor the typecheck was run a second time after it: the lock was with the other builder; they come first in the next round |
+| `pnpm lint`, whole | `65c497f7f` | two errors in two tests, mended in `0896f2dbf`; passed on the last code, below |
 | Build | `65c497f7f` | passed |
 | `js-budget` | `65c497f7f` | `/home` 183.9 of 185 kB. The command fails on five pages of the areas: an order 212.4 of 212, kits 195.5 of 195, `/projects` 193.0 of 192, a purchase order's edit 188.4 and its new page 188.2 of 188 |
 | `format:check`; copy lint | `65c497f7f`; `0896f2dbf` | passed |
@@ -373,7 +373,9 @@ Run `51644778669`, every suite on its own empty database: db and web passed; dom
 | `db:generate`, `db:docs`, `machines:docs` | `815f1dfe9` | nothing left to change |
 | `home.spec.ts`, `home-work.spec.ts` (and `inventory-home.spec.ts`), light, dark and phone, pictures not compared | `8ba06fe6e` | 99 passed, **1 failed**: the Project Manager's on a phone, mended in `a398a90cf`, not run again |
 | The 21 files that open Home beside them, the same way | `8ba06fe6e` | 567 passed, 31 skipped by their own rule for a project, none failed |
-@FINAL@
+| **On the last code:** typecheck, whole lint, `format:check`, build; copy lint on its texts | `a398a90cf` | passed |
+| Unit tests of `web` | `a398a90cf` | 4,369 passed, 1 skipped |
+| `js-budget` | `a398a90cf` | `/home` 183.9 of 185 kB; the same five pages of the areas over |
 
 No file of the database, the domain or the contracts changed after `65c497f7f`, so the security suite was not run again.
 
