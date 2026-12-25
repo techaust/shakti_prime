@@ -89,6 +89,7 @@ export {
   INDIA_TODAY,
   didNothing,
   isNothing,
+  noticeRow,
   isPersonOwn,
   observeTables,
   ownProject,

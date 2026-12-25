@@ -358,6 +358,24 @@ export const DEFAULT_ARGUMENT_NAMES: SweepArgumentNames = [
 /** Today in India, the day the definers and guards count by: the server's own day is UTC's. */
 export const INDIA_TODAY = sql`(now() at time zone 'Asia/Kolkata')::date`;
 
+/**
+ * A notice of a kind as a value, for a function that takes the row itself: about a record nobody
+ * has, and `sparse` with nothing but its kind, as no table would hold it.
+ */
+export function noticeRow(type: string, person?: string | null, sparse = false): SQL {
+  const facts = {
+    id: newId(),
+    user_id: person ?? newId(),
+    entity_id: 1,
+    subject_type: 'opportunity',
+    subject_id: newId(),
+    payload_json: {},
+    dedupe_key: `${type}:${newId()}`,
+    created_at: new Date().toISOString(),
+  };
+  return sql`jsonb_populate_record(null::public.notifications, ${JSON.stringify(sparse ? { type } : { ...facts, type })}::jsonb)`;
+}
+
 /** An argument naming one of `records`, by the parameter's name and type. */
 export function argumentFor(
   param: SweepParam,
@@ -393,6 +411,8 @@ export function argumentFor(
       return sql`'{}'::timestamptz[]`;
     case 'jsonb':
       return sql`'{}'::jsonb`;
+    case 'notifications':
+      return noticeRow('lead_assigned', records.person);
     default:
       throw new Error(`no argument for ${param.type}`);
   }

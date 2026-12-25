@@ -1,4 +1,9 @@
-import { newId, PERMISSION_KEYS, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import {
+  newId,
+  NOTICE_TYPES,
+  PERMISSION_KEYS,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { sql, type SQL } from 'drizzle-orm';
 import type postgres from 'postgres';
@@ -8,6 +13,7 @@ import {
   asMigrator,
   closeDb,
   definerShapes,
+  noticeRow,
   withoutContext,
   type SweepDefinerShape,
 } from '../../src/testing/index';
@@ -132,11 +138,15 @@ beforeAll(async () => {
 
 const dialect = new PgDialect();
 
+/** A function to ask, with arguments of its own where a test gives them. */
+type Asked = SweepDefinerShape & { args?: readonly SQL[] };
+
 /** `select app.x(...)` with its arguments written in, as the probe runs it. */
-function callOf(shape: SweepDefinerShape): string {
+function callOf(shape: Asked): string {
   // A text that names a permission names one the caller holds, so the function gets past its first
   // question; any other word would answer false every time.
   const args =
+    shape.args ??
     ARGUMENTS[shape.fn] ??
     shape.params.map((p) =>
       p.type === 'text' && p.name.includes('perm') ? sql`'crm.lead.write'` : argumentFor(p, {}),
@@ -186,7 +196,7 @@ interface Answer {
 }
 
 /** Asks each function in every kind of request; `planted` makes a function of the test's own first. */
-async function probeAll(asked: readonly SweepDefinerShape[], planted = ''): Promise<Answer[]> {
+async function probeAll(asked: readonly Asked[], planted = ''): Promise<Answer[]> {
   const calls = asked.map((s) => ({ fn: s.fn, q: callOf(s) }));
   return asMigrator((m) =>
     m.begin(async (tx) => {
@@ -267,6 +277,21 @@ describe('every yes-or-no function of app', () => {
       held: 'at team scope',
       answer: 'null',
     });
+  });
+
+  it('decides every kind of notice, whole or with nothing but its kind', async () => {
+    // One function with a branch for each kind: the probe above passes one kind only.
+    const [over] = shapes.filter((s) => s.name === 'app.notice_over');
+    if (over === undefined) throw new Error('app.notice_over() is not there');
+    const asked = [...NOTICE_TYPES, 'a_kind_of_a_later_branch'].flatMap((type) =>
+      [false, true].map((sparse) => ({
+        ...over,
+        fn: `${type}${sparse ? ' alone' : ''}`,
+        args: [noticeRow(type, null, sparse)],
+      })),
+    );
+    const undecided = (await probeAll(asked)).filter((a) => !/^(true|false)$/.test(a.answer));
+    expect(undecided).toEqual([]);
   });
 
   it('names above only functions that are there', () => {
