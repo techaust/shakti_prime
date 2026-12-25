@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): personal details in an address |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from `feat/vs-leads`' report; built on seat 8, the fix round on seats 4 and 6 (lanes 1008, 1084, 1124), Opus 5.6 at high, from 24-12-2026 |
-| State | N1 to N5 built and `join/two` at 187def5d7 taken in, the new pages under the rule (seat 3, lane 1177); all checks pass but two that wait for a fresh database: web's suites, and the changed pages on the phone |
-| Next step | those two (the commands are at the end of the report of lane 1177), then the lead reads the difference; the change of password's missing word in a slice of its own |
+| State | N1 to N5 built and `join/two` at 187def5d7 taken in, the new pages under the rule (seat 3, lane 1177); all checks pass but one that waits for a fresh database: the changed pages on the phone |
+| Next step | that one (the commands are at the end of the report of lane 1177), then the lead reads the difference; the change of password's missing word in a slice of its own |
 
 ## Brief
 **What was found, by reading:** a staff form built as `<form onSubmit>` has no `method`. When somebody presses Save before the page's scripts have arrived (a slow phone), the browser sends the form itself, as a plain page load, **with the name and the phone number in the address.** An address stands in the browser's history, in the server's log and in the referrer.
@@ -338,7 +338,7 @@ The code is in `packages/ui/src/early-press.ts` (the page's first script), `form
 | 35 files of the pages whose dialogs and Save buttons changed, light | the same | 264 passed, 8 skipped (the files' own), 1 failed: see below |
 | The same on the phone | | **not run: it wants a fresh database.** After the light run the seed stops at the sizing assistant's suggestion ("ended filtered, not proposed"), since those journeys change prices, and the sign-ins with a code then fail (18 passed, 10 failed, 245 did not run). That says nothing about the pages |
 | `check-doc-links.py` | | two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them |
-| `pnpm exec turbo run test:security --concurrency=1 --filter=web` | | **not run: it wants a database of its own** |
+| `pnpm exec turbo run test:security --concurrency=1 --filter=web` | a5911193f, on a new database of its own | 90 files; 1,110 passed, 3 skipped (the suites' own), none failed |
 
 **One journey fails that is `join/two`'s own:** `handover.spec.ts:144` looks for "Open the customer to deal with it, then mark it as done here."; the inbox says "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done." The sentence and the part that draws it are as at 187def5d7. I left the journey.
 
@@ -357,10 +357,9 @@ The code is in `packages/ui/src/early-press.ts` (the page's first script), `form
 **Not run:** Lighthouse, a real phone, Safari and Firefox, the whole journeys in all projects.
 
 **For the lead**
-- **Two databases are wanted,** each new, or one after the other on this lane's port 54332. From the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
-  1. Web's suites: `pnpm exec turbo run test:security --concurrency=1 --filter=web`.
-  2. The phone: `pnpm db:migrate && pnpm db:seed && pnpm --filter web e2e:seed`, `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` if `apps/web/.next` is gone, then in `apps/web` `pnpm exec playwright test --project=phone --ignore-snapshots --retries=0` with the 35 files: `ask`, `agents`, `autonomy`, `knowledge`, `knowledge-audio`, `playbook`, `catalogue`, `dealer-credit`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `schedule`, `project-visits`, `projects`, `subsidy`, `triage`, `document-collection`, `lead-sources`, `pipelines`, `settings-pipeline-save`, `price-master`, `settings-company`, `settings-people`, `settings-safety`, `labels`, `leave-guard`, `procurement`, `purchase-orders`, `profile`, `handover`, `deferred-menus`, `loans`, `returns`, `content-policy`, each as `e2e/<name>.spec`.
-  3. Then this table's two lines, State and Next step, and `report: fu-early-press joined`.
+- **A new database is wanted** on this lane's port 54332 for the last piece. From the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
+  1. The phone: `pnpm db:migrate && pnpm db:seed && pnpm --filter web e2e:seed`, `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` if `apps/web/.next` is gone, then in `apps/web` `pnpm exec playwright test --project=phone --ignore-snapshots --retries=0` with the 35 files: `ask`, `agents`, `autonomy`, `knowledge`, `knowledge-audio`, `playbook`, `catalogue`, `dealer-credit`, `dispatch`, `dispatch-gates`, `inventory`, `inventory-home`, `schedule`, `project-visits`, `projects`, `subsidy`, `triage`, `document-collection`, `lead-sources`, `pipelines`, `settings-pipeline-save`, `price-master`, `settings-company`, `settings-people`, `settings-safety`, `labels`, `leave-guard`, `procurement`, `purchase-orders`, `profile`, `handover`, `deferred-menus`, `loans`, `returns`, `content-policy`, each as `e2e/<name>.spec`.
+  2. Then this table's line, State and Next step, and `report: fu-early-press joined`.
 - **Early presses that still say nothing** are of buttons outside a form (the first check's note), and of a button the server draws switched off, as *Ask* is while its box is empty: what was typed counts, and the button comes on when the page is here.
 - **`onDemand()`** (`components/companies/on-demand.tsx`) does what `asked()` does, without the word that the question is opening and without one at a time. The rule holds; the two could be one.
 - **N6** is not built, as it was not in your word. No file on the joined tree has more forms than buttons, but for those that share one footer, and none has the public button under another name.
