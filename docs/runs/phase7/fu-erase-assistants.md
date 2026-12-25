@@ -5,9 +5,9 @@
 | Branch | `fix/fu-erase-assistants` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by definers and a nightly job |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026 |
-| State | brief drafted |
-| Next step | the lead settles the choices marked below; the build waits for `fix/fu-erase-own` and `fix/fu-joined-retention` on `main`; production waits for the build |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 7 (lane 757), Opus 5.6 at high, 23-12-2026; built by seat 8 (lane 1044), Opus 5.6 at high, 24 and 25-12-2026 |
+| State | early check: the definers, their tests, the screens and the words are written; one point of the brief is not reached (test 8, below); journeys, build and the whole suite not run |
+| Next step | a fresh database for the renumbered base, then the build, the page budgets, the journeys and the whole suite; `report: fu-erase-assistants done` |
 
 ## Brief
 **The lead, 23-12-2026** (his answer to the fifth question of `fu-erase-own`): "A slice of its own, before production: the text of the assistants' drafts, a lead's facts in `agent_actions` and the words of our own WhatsApp messages."
@@ -191,5 +191,51 @@ Every mark (lead to confirm) stands as recommended, the two sentences on the pag
 `fix/fu-joined-retention` has reported its fixes (3e3fa4685) and `fix/fu-erase-own` its own (090a9e74d); both are in their last check. **Build now, on both:** merge `origin/main`, then the erasure, then the retention, and write every function they and you redefine from the text that stands after those merges. What the two checks still change is taken in before `done`. R5 of the retention's review (drafts, and the texts we sent on WhatsApp, which go with the customer at 24 months, the lead's decision of 24-12-2026) is built here. The owner's rule stands beside it: WhatsApp files go at 24 months.
 
 One thing above all: the erasure asked for and the nightly clean-up empty the same list from **one** place, so the next thing somebody adds cannot be in one and not in the other. `report: fu-erase-assistants early check` with the definers and their tests first.
+
+### 25-12-2026, seat 8: early check
+
+Ran in the cloud, on `fix/fu-erase-own` (`bebcbaa22`) and `fix/fu-joined-retention` (`db5edd482`), with `main` at #493.
+
+**Built.** One function, `app.erase_assistant_words()`, empties what the assistants wrote and what was said on WhatsApp. `app.erase_privacy_subject()` and `app.anonymise_stale_leads()` each call it once and hold no list of their own. The four guards open only to empty, only for a row named in the transaction. Two triggers refuse a suggestion, and leave out a trace, about records already gone. The audit trail no longer takes the words (`record-run.ts`, `inbox.ts`). The person's copy shows a template's label and values. The case page says what was not searched; an emptied message says so.
+
+**One place, shown.** `two-ways.test.ts` reads both functions' SQL. Given a new column or a new table in only one of the two, it fails and names it; given it in the one function, it passes.
+
+**Not reached: the brief's test 8, a chat with no customer.** It was written, and failed after the migration as before it. A chat with no customer may hold no `contact_phone_id` (`whatsapp_threads_customer_check`), and the erasure looks for chats by that column only, so it neither erases such a chat nor names it as what may be theirs. The person's number, their words and ours, and the suggestion and trace on it stay. Who a chat belongs to is the erasure slice's to say, so nothing was built for it. The test in its place covers a chat of the person's number on **another** customer, which does go; it is not the brief's test 8, and it has not been run on the code before.
+
+**Seen to fail on the code before:** `assistants-erasure.test.ts` 24 of 32 (the 8 others passed there); `two-ways.test.ts` 4; the edit case of `agents.test.ts`. **Not seen to fail there:** `assistant-words.test.ts` (12 cases), whose fixture stopped before any case ran, twice.
+
+**After the migration** (at the first form of it, before the parents were taken in again): `assistants-erasure`, `shared-erasure`, `privacy`, the retention, concierge, inbox and agents' suites of `@shakti/domain`, 801 passed, 1 failed; `assistant-words` with the registers, 26 passed, 2 failed. The three are mended in the text and **not run again**:
+- the summary's guard let a message with no summary take one that held only a name: the migration was wrong, and is mended;
+- `assistant-words` counted three messages where its fixture has four;
+- `joined-retention.test.ts` (that slice's) compares the two ways' files. An erasure now sends a file deleted before back to the sweep for its last digits, so the test runs the sweep first and also compares what the checks found. Changed by this slice's intent; nothing it asserted is gone.
+
+The web suites were not run: the migration had been edited, and they refuse a database that does not match. Unit tests: contracts 392, db 249, domain 4,557, web 3,720 passed, 1 skipped. Lint: 8 errors in four files of `contracts`, `db` and `domain`, mended with `--fix` on those files; `apps/web` clean. All of this was before the merge; typecheck after it waits for the lock.
+
+**Changed that the brief does not list:** `app.in_lead_anonymise_scope()` compares as a uuid, so it reads an index: a clean-up of 250 customers took 15.7 to 16.9 s before that and 9.2 s after. `LEAD_RETENTION_BATCH` is 75, not 250: 225 customers, the most a batch of joined customers may reach, take 8.2 s (made-up rows, 60 messages and 10 suggestions each).
+
+**Lines for the slices beside this one** (compared body by body with the latest earlier text, after the last merge):
+
+| Body | Its text before | Out / in | Also changed by |
+|---|---|---|---|
+| `app.erase_privacy_subject()` | the erasure | 14 / 12 | `fix/fu-lead-asker` |
+| `app.privacy_export_records()` | the erasure | 0 / 7 | `fix/fu-lead-asker`; `fix/fu-field-server` (one line, attendance's `withinSite`) |
+| `app.anonymise_stale_leads()` | the retention | 15 / 5 | nobody found |
+| `app.whatsapp_messages_guard()` | `main` | 11 / 4 | nobody found |
+| `app.drop_anonymised_agent_traces()` | `main` | 3 / 8 | nobody found |
+| `app.drop_voice_note()`, `app.whatsapp_expire_media()` | `main` | 2 / 5, 3 / 4 | nobody found |
+| `app.agent_actions_append_only()`, `app.whatsapp_media_summary_guard()` | `main` | 3 / 3, 1 / 3 | nobody found |
+| `app.whatsapp_claim_send()` | `main` | 0 / 2 | `fix/fu-told-whatsapp`, which writes it anew |
+| `app.in_lead_anonymise_scope()` | `main` | 1 / 2 | nobody found |
+
+**At the merge with `fix/fu-told-whatsapp`:** its `app.whatsapp_claim_send()` does not ask whether the chat still has a number. If its text lands after this slice's, a waiting answer to a STOP is taken to be sent after the person was erased, and Git shows no conflict. Whoever merges second keeps its text and adds `t.wa_id is not null` for every kind of message; `assistant-words.test.ts` ("a message still waiting is not taken to be sent, not even the answer to a STOP") is written to fail without it.
+
+"Nobody found" is a search of the new migrations of every branch on GitHub not yet on `main`, 25-12-2026. `feat/vs-areas` holds the erasure's own text, unchanged.
+
+New: `app.assistant_word_keys()`, `app.erase_assistant_words()`, `app.records_gone()`, `app.agent_actions_refuse_gone()`, `app.agent_run_traces_skip_gone()`. This slice does not touch `app.privacy_shared_records()`. The two test mends `fix/fu-lead-asker` found in the erasure's tests stand here too.
+
+**Questions for the lead.**
+1. The chat with no customer: who builds it, and does it go, or is it asked about?
+2. The brief's words "files, theirs and ours" are not used: a quote's PDF sent on WhatsApp is kept, so the dialog says the messages go, theirs and ours, and the files they sent.
+3. The answer written to the person does not carry the paragraph on what was not searched; only the case page does, and not for staff.
 
 ## Review
