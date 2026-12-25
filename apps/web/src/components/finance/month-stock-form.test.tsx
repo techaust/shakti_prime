@@ -152,15 +152,13 @@ describe('recording a month', () => {
   });
 
   it('says a lost answer in sight, and keeps what was typed', async () => {
-    const seen = vi.fn();
-    Element.prototype.scrollIntoView = seen;
     await mount(form());
     await type('tally-value', '48,50,900');
     await click(button(words.record));
-    expect(seen).not.toHaveBeenCalled();
+    const atSave = () => document.querySelector('[data-action-bar="form"] [role="alert"]');
+    expect(atSave()).toBeNull();
     await held.answer(0, { ok: false, error: 'connection_lost' });
-    expect(page()).toContain(en.errors.connection_lost);
-    expect(seen).toHaveBeenCalledTimes(1);
+    expect(atSave()?.textContent).toBe(en.errors.connection_lost);
     expect(document.getElementById('tally-value')).toHaveProperty('value', '48,50,900');
     expect(router.push).not.toHaveBeenCalled();
   });

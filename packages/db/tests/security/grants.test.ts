@@ -811,6 +811,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.order_dispatch_payment_gate(uuid)',
       'app.order_finance_readable(uuid)',
       // An order's lines without a price, for whoever dispatches it (with its list and search below).
+      'app.order_history_without_prices(uuid)',
       'app.order_lines_without_prices(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
@@ -819,11 +820,16 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.order_search_without_prices(text,integer)',
+      'app.order_view_counts_without_prices(smallint,text,boolean,uuid[],text)',
+      'app.order_view_without_prices(text,smallint,text,boolean,uuid[],text,timestamp with time zone,uuid,integer)',
       'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // A company's package label files past their 30 days, which the hourly files sweep deletes,
       // the worker's only.
       'app.package_labels_due(text,timestamp with time zone,integer)',
+      // Whether a pair of customers can be joined only with a company outside the request, for the
+      // pair's page.
+      'app.pair_needs_other_company(uuid,uuid)',
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
@@ -837,12 +843,15 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // fu-phone-empty: which of a person's phones were emptied under a colleague's sign-in, for the
       // person's list of phones: ids alone, by the phones' own read rule.
       'app.phones_emptied_with_another(uuid)',
+      // Whether a number is on the do-not-disturb list by any record that holds it, for the lists.
+      'app.phone_on_dnd(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
       // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_copy_chats(smallint,uuid)',
       'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
@@ -884,6 +893,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A company's replaced proof pages and guides the hourly files sweep deletes again, the
       // worker's only.
       'app.retired_files_due(text,timestamp with time zone,integer)',
+      // The search of Returns and leftovers by a customer's name, for whom its rows name them.
+      'app.returned_from_customer(text)',
       // HR4: a month's people, attendance facts and money for the sheet for the CA, a version's
       // claims and where the months begin, each with hr.export for the company, checked inside.
       'app.salary_sheet_attendance(smallint,date)',
@@ -898,6 +909,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.scheduled_jobs()',
       // Why nobody reviewed a sizing outside its limits, for the lead's readers.
       'app.sizing_review_gap(uuid)',
+      // And the chats matched to no customer, which the same dry run counts.
+      'app.stale_chats(smallint,integer,integer)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',
@@ -960,6 +973,9 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.visit_replies_of_ended_projects(uuid[])',
       // Talk to Shakti's spend, the sums only, for whoever reads the agents' runs.
       'app.voice_spend(timestamp with time zone,timestamp with time zone)',
+      // Whose each warranty claim is, and the claims a customer's name finds, for the claims' readers.
+      'app.warranty_claim_customers(uuid[])',
+      'app.warranty_claims_of_customer(text)',
       // Integration Health's webhook counts and failed rows (P5).
       'app.webhook_health(integer)',
       // The company of a WhatsApp delivery, and the companies of a template, found before the

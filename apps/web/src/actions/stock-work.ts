@@ -1,7 +1,6 @@
 'use server';
 
 import {
-  EntityIdSchema,
   type CountDifferencesDto,
   type CountTabsDto,
   type CountWorkPageDto,
@@ -38,44 +37,14 @@ import {
   readPickBins as readPickBinsQuery,
   readStockTabs as readStockTabsQuery,
 } from '@shakti/domain';
-import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn, signedInIn } from './support';
+import type { ActionResult } from './result';
+import { readAsHeld as read } from './support';
 
 // Thin wrappers (docs/06-api.md §4) for the reads of the stock, dispatch and stock count screens
 // (vs-stock): request context → query → DTO. A read that names a company runs in a request narrowed
 // to it, with the rights the caller's role holds there, as its page reads them; a list without one
 // reads every company of the caller's request, with the rights held in each of them. Each query checks its input
 // and the caller's rights. A rate and a value at cost come in answers of their own, never in a list.
-
-type Request = Parameters<typeof executeQuery>;
-
-/** The company an input names, which narrows the request; a list may leave it out. */
-function companyOf(rawInput: unknown): number | undefined {
-  if (typeof rawInput !== 'object' || rawInput === null || !('entityId' in rawInput)) {
-    return undefined;
-  }
-  return parseInput(EntityIdSchema.optional(), rawInput.entityId);
-}
-
-/**
- * Runs one read for the signed-in person: in the company its input names, with the rights they hold
- * there and no others, or over every company they view.
- */
-async function read<T>(
-  name: string,
-  rawInput: unknown,
-  run: (who: Request[0], within: Request[1]) => Promise<T>,
-): Promise<ActionResult<T>> {
-  return toResult(name, async () => {
-    const entityId = companyOf(rawInput);
-    const principal = entityId === undefined ? await signedIn() : await signedInIn(entityId);
-    const { requestId } = await requestMeta();
-    return run(principal, {
-      requestId,
-      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
-    });
-  });
-}
 
 /** The hubs in use by name, for a filter or a picker. */
 export async function listHubNames(): Promise<ActionResult<HubNamesDto>> {

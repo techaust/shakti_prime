@@ -59,18 +59,8 @@ export async function creditFactsOf(
   };
 }
 
-/**
- * Whether what a held order waited for has come in since (the dealer paid, or has a higher limit):
- * the same check the confirmation runs, asked without confirming, so the order page offers Confirm
- * again only when it would pass. Answers false for a caller who may not confirm this order.
- */
-export async function creditHoldLifted(
-  tx: RequestTx,
-  order: CreditOrder,
-  accountType: AccountType,
-  now: Date,
-): Promise<boolean> {
-  // The same rule as `app.may_confirm_order()`, which the position below refuses with an error.
+/** Whether the caller may confirm this order: the same rule as `app.may_confirm_order()`. */
+export async function mayConfirmOrder(tx: RequestTx, orderId: string): Promise<boolean> {
   const [caller] = (await tx.execute(
     sql`select case when so.opportunity_id is not null
                     then (select app.scope_ok('sales.order.confirm', o.owner_id, o.team_id)
@@ -79,8 +69,22 @@ export async function creditHoldLifted(
                             from public.account_entities ae
                            where ae.account_id = so.account_id and ae.entity_id = so.entity_id)
                end as may
-          from public.sales_orders so where so.id = ${order.id}::uuid`,
+          from public.sales_orders so where so.id = ${orderId}::uuid`,
   )) as unknown as { may: boolean | null }[];
-  if (caller?.may !== true) return false;
+  return caller?.may === true;
+}
+
+/**
+ * Whether what a held order waited for has come in since (the dealer paid, or has a higher limit):
+ * the same check the confirmation runs, asked without confirming, so the order page offers Confirm
+ * again only when it would pass. For a caller who may confirm the order or enters the dealers'
+ * credit, whom the position answers.
+ */
+export async function creditHoldLifted(
+  tx: RequestTx,
+  order: CreditOrder,
+  accountType: AccountType,
+  now: Date,
+): Promise<boolean> {
   return !creditCheck(await creditFactsOf(tx, order, accountType), null, now).blocked;
 }

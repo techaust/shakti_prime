@@ -29,14 +29,24 @@ import {
   heldOrdersOfSql,
   listDealerStandings,
 } from '../../src/queries/sales/dealer-standings';
+import { orderDealersQuery } from '../../src/queries/sales/order-dealers';
 import { orderSearchQuery, salesOrderListQuery } from '../../src/queries/sales/list-orders';
+import { orderProjectQuery, orderStockHeldQuery } from '../../src/queries/sales/order-cancel-ends';
+import { unconfirmedOrdersQuery } from '../../src/queries/sales/order-facts';
 import {
   orderHistoryQuery,
   orderPaidQuery,
   orderPapersQuery,
+  orderViewSizesQuery,
 } from '../../src/queries/sales/order-record';
-import { orderViewCountsQuery, orderViewQuery } from '../../src/queries/sales/order-views';
+import {
+  orderViewCountsQuery,
+  orderViewCountsWithoutPricesQuery,
+  orderViewQuery,
+  orderViewWithoutPricesQuery,
+} from '../../src/queries/sales/order-views';
 import { orderPageQuery } from '../../src/queries/sales/orders-without-prices';
+import { salespeopleQuery } from '../../src/queries/sales/salespeople';
 
 const ENTITY = 2;
 const LEADS = 2000;
@@ -337,6 +347,8 @@ async function main(): Promise<void> {
   await cleanUp();
   const team = await createTestTeam(ENTITY, 'explain orders team');
   const lc = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
+  // A Store Manager reads no payments: the gate asks whether they read the order.
+  const store = await createTestPrincipal('store_manager', [ENTITY], { teamId: team });
   const other = await createTestPrincipal('tele_caller_lc', [ENTITY], { teamId: team });
   const exec = await createTestPrincipal('executive');
   const gm = await createTestPrincipal('general_manager', [ENTITY]);
@@ -548,6 +560,7 @@ async function main(): Promise<void> {
     ['Executive', exec, [1, 2, 3, 4]],
     ['Sales Team Lead', lead, [ENTITY]],
     ['Lead Converter', lc, [ENTITY]],
+    ['Store Manager', store, [ENTITY]],
   ] as const) {
     const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
     for (const view of ORDER_VIEWS) {
@@ -572,6 +585,45 @@ async function main(): Promise<void> {
       orderViewCountsQuery(scoped(ctx), ListOrderViewInput.parse({}), null),
     );
   }
+  // The same views for whoever sends the goods, from their definers.
+  for (const view of ORDER_VIEWS) {
+    await explainSql(`/orders?view=${view} without prices, Inventory Manager`, im, () =>
+      orderViewWithoutPricesQuery(ListOrderViewInput.parse({ view }), null),
+    );
+  }
+  await explainSql('the counts of the four views without prices, Inventory Manager', im, () =>
+    orderViewCountsWithoutPricesQuery(ListOrderViewInput.parse({}), null),
+  );
+  // Who a dealer's order is for: the first dealers by name, and those a search found.
+  const dealers = await asMigrator(
+    (m) => m<{ id: string }[]>`
+      select id from accounts where name like 'EXPLO dealer %' order by id limit 50`,
+  );
+  for (const [who, principal, entityIds] of [
+    ['Executive', exec, [1, 2, 3, 4]],
+    ['Sales Team Lead', lead, [ENTITY]],
+    ['Lead Converter', lc, [ENTITY]],
+  ] as const) {
+    const scoped = (ctx: RequestContext) => ({ ...ctx, entityIds: [...entityIds] });
+    await explainSql(`/orders/new, the dealers by name, ${who}`, principal, (ctx) =>
+      orderDealersQuery(scoped(ctx), null),
+    );
+    await explainSql(`/orders/new, 50 dealers found, ${who}`, principal, (ctx) =>
+      orderDealersQuery(
+        scoped(ctx),
+        dealers.map((d) => d.id),
+      ),
+    );
+  }
+  // Whose quotes and orders a list may be kept to, for whoever reads other people's.
+  for (const [who, principal] of [
+    ['Executive', exec],
+    ['Sales Team Lead', lead],
+  ] as const) {
+    await explain(`the salespeople to choose from, ${who}`, principal, (ctx) =>
+      salespeopleQuery(ctx),
+    );
+  }
   // One order opened: its History, what is paid and its Papers.
   const [sent] = await asMigrator(
     (m) => m<{ id: string }[]>`
@@ -587,7 +639,16 @@ async function main(): Promise<void> {
     await explainSql(`an order's history, ${who}`, principal, () => orderHistoryQuery(opened));
     await explainSql(`an order's paid sum, ${who}`, principal, () => orderPaidQuery(opened));
     await explainSql(`an order's papers, ${who}`, principal, () => orderPapersQuery(opened));
+    await explainSql(`the counts beside an order's views, ${who}`, principal, () =>
+      orderViewSizesQuery(opened),
+    );
   }
+  // The question before a cancellation, and the dealer's orders that the form names.
+  await explainSql('the stock a cancellation frees', exec, () => orderStockHeldQuery(opened));
+  await explainSql('the project a cancellation ends', exec, () => orderProjectQuery(opened));
+  await explain("a dealer's orders not confirmed yet, Lead Converter", lc, (ctx) =>
+    unconfirmedOrdersQuery(ctx, { entityId: ENTITY, accountId: dealers[0]?.id ?? '' }),
+  );
   await explainStandings('200 dealers entered by hand', accounts);
   await fillTally(exec.id);
   await explainStandings("200 dealers in Tally's books", accounts);

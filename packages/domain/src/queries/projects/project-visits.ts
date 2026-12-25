@@ -19,7 +19,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, gt, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { stepVisits, subsidyVisitOpen } from '../../commands/projects/schedule-shared';
-import { callOptOut } from '../calls/consent';
+import { callOptOut, phoneOnDndSql } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
 
 /**
@@ -296,7 +296,7 @@ export async function visitContact(
   const c = schema.contacts;
   const ph = schema.contactPhones;
   const [phone] = await ctx.tx
-    .select({ e164: ph.e164, isDnd: ph.isDnd })
+    .select({ e164: ph.e164, isDnd: phoneOnDndSql(ph.id) })
     .from(ac)
     .innerJoin(c, eq(c.id, ac.contactId))
     .innerJoin(ph, eq(ph.contactId, ac.contactId))

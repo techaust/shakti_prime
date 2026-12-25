@@ -55,19 +55,31 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/converting.ts': ['loadConvertingTeam companyRead'],
       'apps/web/src/actions/crm.ts': [
+        'listBoardLeads companyRead',
+        'listBoardStageLeads companyRead',
         'listCustomers companyRead',
-        'listLeads read',
         'listMyTasks companyRead',
+      ],
+      'apps/web/src/actions/customers.ts': [
+        'countCustomerViews companyRead',
+        'listCustomersWithWork companyRead',
       ],
       'apps/web/src/actions/duplicates.ts': [
         'listAccountDuplicates companyRead',
         'listDuplicates companyRead',
+        'loadDuplicatePair companyRead',
       ],
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
+      'apps/web/src/actions/leads-list.ts': [
+        'countBoardKinds companyRead',
+        'countLeadViews companyRead',
+        'listLeadRows companyRead',
+      ],
       'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
-      'apps/web/src/actions/orders.ts': ['listOrders read'],
-      'apps/web/src/actions/quotes.ts': ['listQuotes read'],
+      'apps/web/src/actions/orders.ts': ['listOrderDealers read', 'listOrderView read'],
+      'apps/web/src/actions/quotes.ts': ['listQuoteLeads read', 'listQuoteView read'],
+      'apps/web/src/actions/return-work.ts': ['findClaimCustomers.pages companyRead'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
       'packages/domain/src/ai/ask/tools.ts': [
@@ -92,6 +104,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
+      'apps/web/src/actions/customers.ts': [
+        'loadCustomerHeader loadCustomerHeader',
+        'loadCustomerOpen loadCustomerOpen',
+        'loadCustomerPeople loadCustomerPeople',
+        'loadCustomerSales loadCustomerSales',
+      ],
       'apps/web/src/actions/leads-page.ts': [
         'customerHolder loadCustomerHolder',
         'leadPage loadLeadPage',
@@ -114,7 +132,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
       'apps/web/src/actions/home-day.ts': [
-        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeOwnVisits, homeDispatches',
         'homeOrdersMonth homeOrdersByDay',
         'homePastDues homePastDue',
         'homePeopleToday homePeople',
@@ -124,11 +142,28 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'homeWaiting whereAllowed',
         'homeWeeks homeWeek',
       ],
+      'apps/web/src/actions/home-work.ts': [
+        'homeDealersOver homeDealersOverLimit',
+        'homeFieldDay homeOwnVisits, currentVisit, isOver, comingVisit, whereAllowed, homeJob',
+        'homeGoodsIn homeGoodsIn',
+        'homeGoodsOut listDispatchWork, countOf, readInventoryHome',
+        'homeLeaves homeLeaveAsked',
+        'homeMoneyDay homeMoneyWork, whereAllowed, readTallyLastRead',
+        'homeOpenCounts listCountWork, countOf, readCountTabs',
+        'homeOwnWork whereAllowed, readMyAttendanceMonth, istDay, getMyExpenses',
+        'homeRunningLow listRunningLow',
+        'homeStaffToday homePeople, homeRolesOf',
+        'homeStages readProjectBoard',
+        'homeStore listDispatchWork, readInventoryHome',
+        'homeTeamToday homePeople',
+        'homeWhoToAsk homeWhoToAsk',
+        'monthEnd previousMonth, istDay, whereAllowed, readTallyWorkCounts, listIncentiveMonths, listSalarySheets, homeHadStock',
+        'schedule homeSchedule',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
         'homeCash.companies homeCash',
-        'homeCredit homeCredit',
         'homeMargins.companies homeMargins',
         'homePipeline homePipeline',
         'homeResponseTimes homeResponseTimes',
@@ -160,32 +195,26 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/calling.ts': ['queuePage listCallQueue'],
       'apps/web/src/actions/converting.ts': ['board loadConvertingBoard'],
-      'apps/web/src/actions/crm.ts': [
-        'listBoardLeads listBoardLeads',
-        'listBoardStageLeads listBoardStageLeads',
-      ],
       'apps/web/src/actions/targets.ts': ['teamProgress teamProgress'],
     },
   },
   {
     word: 'own rows',
     reason:
-      'The person’s own notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
+      'The person’s own notices, conversations, sign-ins, expenses and settings, the file they are uploading, or what became of their own press.',
     calls: {
       'apps/web/src/actions/ask.ts': ['listAskConversations listAskConversations'],
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
       'apps/web/src/actions/field.ts': ['listMobileDevices listMobileDevices'],
       'apps/web/src/actions/files.ts': ['fileStatus.file getFile'],
-      'apps/web/src/actions/handover.ts': [
-        'ownPresence loadOwnPresence',
-        'ownPresences loadOwnPresences',
-      ],
+      'apps/web/src/actions/handover.ts': ['ownPresences loadOwnPresences'],
       'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
-        'notificationSettings loadNotificationSettings',
+        'notificationSettings loadNotificationSettings, loadNoticeTypesReached',
         'pushBrowser loadPushBrowser',
       ],
+      'apps/web/src/actions/press.ts': ['pressOutcome readPressOutcome'],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],
       'apps/web/src/actions/sign-ins.ts': ['listOwnSignIns listOwnSignIns'],
       'apps/web/src/actions/voice.ts': ['readVoiceToday voiceToday, readVoiceStopped'],
@@ -355,7 +384,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/inventory.ts': ['listHubs listHubs'],
       'apps/web/src/actions/labels.ts': ['resolveScannedCode resolveScannedCode'],
-      'apps/web/src/actions/orders.ts': ['listOrdersWithoutPrices listOrdersWithoutPrices'],
+      'apps/web/src/actions/orders.ts': ['listOrderViewWithoutPrices listOrderViewWithoutPrices'],
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',
@@ -369,10 +398,20 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listPurchaseOrders listPurchaseOrders',
         'listReorderRules listReorderRules',
       ],
+      // A return's customer comes with its dispatch, from `app.dispatch_order_facts()`. The hubs, the
+      // vendors and the bins of a claim are the group's rows.
+      'apps/web/src/actions/return-work.ts': [
+        'listReturnWork listReturnWork',
+        'readClaimBins getHub',
+        'readClaimLog readClaimLog',
+        'readClaimTabs readClaimTabs',
+        'readClaimVendors listVendors',
+        'readCompanyHubs listHubNames',
+        'readReturnTabs readReturnTabs',
+        'readReturnWaiters readReturnWaiters',
+        'readReturnedItemBins listStockBalances',
+      ],
       'apps/web/src/actions/returns.ts': [
-        'findDeliveredDispatch findDeliveredDispatch',
-        'listReturns listReturns',
-        'listSurplus listSurplus',
         'listSurplusSuggestions listSurplusSuggestions',
         'readReturnSheet readReturnSheet',
         'readReturnSource readReturnSource',
@@ -394,6 +433,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readPickBins readPickBins',
         'readStockTabs readStockTabs',
       ],
+      'apps/web/src/actions/warranty.ts': ['readWarrantyClaimCosts readWarrantyClaimCosts'],
       'apps/web/src/app/(bos)/procurement/orders/[id]/pdf/route.ts': ['GET getPurchaseOrderPdf'],
     },
   },
@@ -428,8 +468,16 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/inventory-reports.ts': ['readBackorders readBackorders'],
       'apps/web/src/actions/job-costs.ts': ['readJobCostSummary readJobCostSummary'],
       'apps/web/src/actions/lead-sources.ts': ['unownedIngestLeads listUnownedIngestLeads'],
+      // The order a delivery or a leftover came from, and a claim's customer and place.
+      'apps/web/src/actions/return-work.ts': [
+        'listClaimWork listClaimWork',
+        'listCustomerProducts.readAs listCustomerProducts',
+        'listLeftovers listLeftovers',
+        'listReturnSources listReturnSources',
+      ],
       'apps/web/src/actions/stock-work.ts': ['readItemOrders readItemOrders'],
       'apps/web/src/actions/voice.ts': ['readVoiceCommands listVoiceCommands'],
+      'apps/web/src/actions/warranty.ts': ['getWarrantyClaim getWarrantyClaim'],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.whatsapp readWhatsAppCounts',
       ],
@@ -484,6 +532,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readEmployeeLeaving readEmployeeLeaving',
         'readPersonStanding readPersonStanding',
       ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'The people whose quotes and orders a list may be kept to: a team lead’s by the teams they lead in each company, not by the team of the request.',
+    calls: {
+      'apps/web/src/actions/orders.ts': ['listSalespeople listSalespeople'],
     },
   },
   {

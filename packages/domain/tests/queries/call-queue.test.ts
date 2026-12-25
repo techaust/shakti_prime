@@ -199,6 +199,21 @@ describe('listCallQueue', () => {
     expect(page.items.find((i) => i.customerName === 'Late lead')?.consentWithdrawn).toBe(true);
     expect(page.items.find((i) => i.customerName === 'Due lead')?.consentWithdrawn).toBe(false);
     expect(page.items.every((i) => /^\d{4}$/.test(i.phoneLast4 ?? ''))).toBe(true);
+    // A number on the do-not-disturb list says so in the queue, also by another customer's record.
+    expect(page.items.map((i) => i.onDnd)).toEqual(page.items.map(() => false));
+    const other = newId();
+    await asMigrator(async (m) => {
+      await m`insert into contacts (id, name, created_by) values (${other}, 'Queue other', ${caller.id})`;
+      await m`insert into contact_phones (id, contact_id, e164, is_dnd, created_by)
+              select ${newId()}, ${other}, p.e164, true, ${caller.id}
+                from opportunities o
+                join account_contacts ac on ac.account_id = o.account_id
+                join contact_phones p on p.contact_id = ac.contact_id
+               where o.id = ${leads.due ?? ''}`;
+    });
+    const again = await asPrincipal(caller, (ctx) => listCallQueue(ctx, {}, AS_OF));
+    expect(again.items.flatMap((i) => (i.onDnd ? [i.customerName] : []))).toEqual(['Due lead']);
+    await asMigrator((m) => m`delete from contact_phones where contact_id = ${other}`);
     expect(page.asOf).toBe(AS_OF.toISOString());
   });
 

@@ -18,10 +18,11 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { acceptQuote } from '../../actions/orders';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
+import { formatRupees } from '../../screens/format';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
 
 /**
  * Record acceptance (docs/03-roadmap-appendix/phase1.md §8.3, SAL-05), loaded on first use by the quote page:
@@ -46,7 +47,7 @@ export function AcceptDialog({
   const files = useTranslations('files');
   const sayError = useSayError();
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(acceptQuote);
+  const { run, pending, failure } = useRecordCommand(acceptQuote, { onUnsure: onCancel });
   const [signed, setSigned] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
   const recorded = useRef<string | undefined>(undefined);
@@ -73,7 +74,7 @@ export function AcceptDialog({
         {
           checking: files('uploader.checking'),
           checkingLong: t('checkingLong'),
-          ready: t('ready'),
+          ready: t('ready', { name: file.name }),
           failed: files('uploader.failed'),
           error: sayError,
         },
@@ -105,8 +106,13 @@ export function AcceptDialog({
       <DialogContent closeLabel={closeLabel}>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
-            <DialogTitle>{t('title')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
+            <DialogTitle>{t('title', { number: quote.quoteNo })}</DialogTitle>
+            <DialogDescription>
+              {t('intro', {
+                name: quote.customerName,
+                total: formatRupees(quote.totals.grandTotal),
+              })}
+            </DialogDescription>
           </DialogHeader>
           <Uploader
             id={`signed-copy-${quote.id}`}

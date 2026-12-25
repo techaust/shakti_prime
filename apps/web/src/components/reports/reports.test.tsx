@@ -320,30 +320,29 @@ describe('job costs against budget', () => {
     expect(page).not.toMatch(/Not yet|After the invoice/);
   });
 
-  const lineOf = (over: Partial<JobCostGroupDto> = {}) =>
-    ({
-      key: 'farmer_pumps',
-      name: null,
-      jobs: 12,
-      costs: {
-        material: '338000.00',
-        labour: '46000.00',
-        expense: '0.00',
-        warranty: '0.00',
-        other: '0.00',
-      },
-      totalCost: '384000.00',
-      budget: '300000.00',
-      budgetedMaterial: '290000.00',
-      variance: '-10000.00',
-      revenue: '495000.00',
-      margin: '111000.00',
-      marginShareBp: 2242,
-      noRevenueJobs: 0,
-      creditedJobs: 0,
-      budgetIncompleteJobs: 0,
-      ...over,
-    }) as JobCostGroupDto;
+  const lineOf = (over: Partial<JobCostGroupDto> = {}): JobCostGroupDto => ({
+    key: 'farmer_pumps',
+    name: null,
+    jobs: 12,
+    costs: {
+      material: '338000.00',
+      labour: '46000.00',
+      expense: '0.00',
+      warranty: '0.00',
+      other: '0.00',
+    },
+    totalCost: '384000.00',
+    budget: '300000.00',
+    budgetedMaterial: '290000.00',
+    variance: '-10000.00',
+    revenue: '495000.00',
+    margin: '111000.00',
+    marginShareBp: 2242,
+    noRevenueJobs: 0,
+    creditedJobs: 0,
+    budgetIncompleteJobs: 0,
+    ...over,
+  });
   const added = (group: JobCostGroupDto) => (
     <JobsReport
       report={

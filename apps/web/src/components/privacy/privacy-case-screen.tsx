@@ -46,6 +46,7 @@ export function PrivacyCaseScreen({
   waits,
   told,
   companies,
+  askDays,
   canWrite,
   today,
 }: {
@@ -56,12 +57,14 @@ export function PrivacyCaseScreen({
   before: PrivacyItemsDto | undefined;
   /** What waits for an order and what was written since, drawn on the server. */
   waits: ReactNode;
-  /** What the case tells of its erasure, drawn on the server. */
+  /** What the case tells of its erasure, or of what its copy leaves out, drawn on the server. */
   told: ReactNode;
   /** The viewer's companies by name. */
   companies: Readonly<Record<number, string>>;
   /** Today in India, as the server read it. */
   today: string;
+  /** The days a question to the assistant is kept after it was last used. */
+  askDays: number;
   canWrite: boolean;
 }) {
   const t = useTranslations('privacy');
@@ -242,6 +245,7 @@ export function PrivacyCaseScreen({
               </Button>
             ) : null}
           </div>
+          {told}
         </Section>
       ) : null}
       {request.kind === 'erasure' ? (
@@ -261,6 +265,7 @@ export function PrivacyCaseScreen({
       ) : null}
       {open?.kind === 'answer' && dialogs !== undefined ? (
         <dialogs.AnswerDialog
+          askDays={askDays}
           {...ref}
           erasure={request.erasure}
           returnFocusTo={open.returnFocusTo}

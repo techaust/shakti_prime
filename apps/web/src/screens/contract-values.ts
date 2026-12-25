@@ -28,6 +28,7 @@ export {
   SITE_TYPES,
   CUSTOMER_LANGUAGES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   TASK_KINDS,
@@ -82,6 +83,8 @@ export {
   CMC_RENEW_YEARS_MAX,
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
@@ -92,6 +95,7 @@ export {
   COMMISSION_ACCRUAL_STATES,
   SUBSIDY_SCHEMES,
   QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT,
 } from './contract-values-by-area/sales';
 
 // Lead sources and incoming messages.
@@ -326,6 +330,9 @@ export {
 
 // The help panel.
 export { HELP_FEEDBACK_MAX_LENGTH } from './contract-values-by-area/help';
+
+// The notification centre.
+export { NOTICES_SHOWN_MAX } from './contract-values-by-area/notices';
 
 // Privacy rights.
 export {

@@ -109,11 +109,11 @@ const COUNTS: FigureList = {
   caption: 'Open counts',
   empty: /^(No count matches|No count is open)$/,
 };
-const CLAIMS: FigureList = {
+const CLAIMS = {
   heading: 'Warranty claims',
-  caption: 'Warranty claims, newest first',
-  empty: /^No warranty claims here\.$/,
+  empty: /^(No claim matches what you chose|No claim waits for a vendor)$/,
 };
+const WITH_US = { ...CLAIMS, caption: 'Claims that need something from us' };
 
 /** Each figure on the home, then the list it opens. */
 const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
@@ -130,10 +130,10 @@ const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Stock counts not started$/, COUNTS],
   [/Stock counts being counted$/, COUNTS],
   [/Stock counts in review$/, COUNTS],
-  [/Claims raised$/, CLAIMS],
-  [/Claims with the serial identified$/, CLAIMS],
-  [/Claims with a replacement given$/, CLAIMS],
-  [/Claims with the supplier$/, CLAIMS],
+  [/Claims raised$/, WITH_US],
+  [/Claims with the serial identified$/, WITH_US],
+  [/Claims with a replacement given$/, WITH_US],
+  [/Claims with the supplier$/, { ...CLAIMS, caption: 'Claims that wait for a vendor' }],
   [/Running low$/, { ...STOCK, caption: 'Items running low, the most pressing first' }],
   [/No movement in \d+ days$/, { ...STOCK, caption: 'Stock by item' }],
   [/Held in quarantine$/, { ...STOCK, caption: 'Stock by item' }],
@@ -146,11 +146,10 @@ test.describe('the Inventory home', () => {
     test('shows each figure as a link to the list it counts, and each count matches', async ({
       page,
     }) => {
-      // Seventeen figures, each read on the home and again on its list.
+      // Seventeen figures, each read here and again on its list. Home names only what needs a hand
+      // (`home-work.spec.ts`); the whole set stands here.
       test.setTimeout(180_000);
-      await page.goto('/home');
-      const section = page.getByRole('region', { name: 'Inventory overview' });
-      await expect(section).toBeVisible();
+      await page.goto('/inventory');
       // The stock health figures come after the page.
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main')).not.toContainText('₹');
@@ -161,7 +160,7 @@ test.describe('the Inventory home', () => {
       // again until it agrees.
       for (const [label, list] of FIGURE_LISTS) {
         await expect(async () => {
-          await page.goto('/home');
+          await page.goto('/inventory');
           await unfold(page, label);
           const link = figure(page, label);
           await expect(link).toBeVisible();
@@ -193,9 +192,7 @@ test.describe('the Inventory home', () => {
       ).toBeVisible();
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expectNoAxeViolations(page);
-      await (
-        await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
-      ).click();
+      await (await hydrated(page.getByRole('button', { name: /^Find a / }).first())).click();
       const palette = page.getByRole('dialog');
       await palette.getByRole('combobox').fill(serial.slice(-4));
       const hit = palette.getByRole('option', { name: new RegExp(serial) });

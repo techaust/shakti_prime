@@ -1,8 +1,10 @@
-// What a person was shown of a purchase order, a delivery or a stock count, which its approval or
-// its post names (docs/03-roadmap-appendix/phase3.md §7.2, §7.3), read as the person who sends it.
+// What a person was shown of a purchase order, a delivery, a stock count or a return, which its
+// approval, its post or its step names (docs/03-roadmap-appendix/phase3.md §7.2, §7.3), read as the
+// person who sends it.
 import type { Principal } from '@shakti/contracts';
 import { asMigrator, asPrincipal, principalFor } from '@shakti/db/testing';
 import { getStockCountReview } from '../../src/queries/inventory/counts';
+import { readReturnSheet } from '../../src/queries/inventory/returns';
 import { getPurchaseOrder, getReceiveGoods } from '../../src/queries/procurement/order-queries';
 
 /** The input of `procurement.po.approve` for the order as `reader` reads it now. */
@@ -37,4 +39,25 @@ export async function receivedSeen(purchaseOrderId: string) {
     (ctx) => getReceiveGoods(ctx, { purchaseOrderId }),
   );
   return { received };
+}
+
+/** What the page of a return shows of it, as `inventory.return.update` takes it. */
+export const returnShown =
+  (entityId: number, returnId: string) => async (ctx: Parameters<typeof readReturnSheet>[0]) => {
+    const { reason, lines } = await readReturnSheet(ctx, { entityId, returnId });
+    return {
+      reason,
+      lines: lines.map(({ itemId, qty, binCode, serials }) => ({
+        itemId,
+        qty,
+        binCode,
+        serialNos: serials.map((s) => s.serialNo),
+      })),
+    };
+  };
+
+/** The input of `inventory.return.receive` and `.send` for the return as `reader` reads it now. */
+export async function returnSeen(reader: Principal, entityId: number, returnId: string) {
+  const { lines } = await asPrincipal(reader, returnShown(entityId, returnId));
+  return { entityId, returnId, seen: { lines } };
 }

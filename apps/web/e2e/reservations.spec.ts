@@ -5,6 +5,7 @@ import {
   hydrated,
   projectName,
   rowOf,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
@@ -18,8 +19,8 @@ import { RESERVATION_JOURNEY, STOCK_JOURNEY, seededUsers } from './support/users
 // card and extends it; the Lead Converter reads the third and sees each line's status, never a
 // count. No quantity here is a client figure.
 
-const LINES = 'Items on this order';
-const HOLDS = 'Stock held for orders';
+const LINES = 'Items';
+const HOLDS = 'Held for orders';
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 
 test.describe('as the General Manager, an order’s stock', () => {
@@ -45,13 +46,14 @@ test.describe('as the General Manager, an order’s stock', () => {
     await expect(page.getByRole('heading', { name: HOLDS })).toBeVisible();
     const holds = dataGrid(page, HOLDS);
     await expect(rowOf(holds, item.name)).toContainText(
-      `${STOCK_JOURNEY.hub.name} · ${STOCK_JOURNEY.bins[0]}`,
+      `${STOCK_JOURNEY.hub.name}, bin ${STOCK_JOURNEY.bins[0]}`,
     );
     await expect(rowOf(holds, item.name)).toContainText(String(RESERVATION_JOURNEY.orderQty));
     await expect(rowOf(lines, item.name)).toContainText(
       `${String(RESERVATION_JOURNEY.orderQty)} held`,
     );
     await expectNoAxeViolations(page);
+    await savedMessagesGone(page);
     await snap(page, 'reservations-order-holds', {
       element: page.locator('section[aria-labelledby="reservations-heading"]'),
     });
@@ -69,7 +71,7 @@ test.describe('as the Inventory Manager, an item’s holds', () => {
       `/inventory/stock/${String(RESERVATION_JOURNEY.entityId)}/${seed.items[projectName()]}`,
     );
     await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible();
-    const holds = dataGrid(page, 'Held for orders');
+    const holds = dataGrid(page, HOLDS);
     const row = rowOf(holds, soNo);
     await expect(row).toContainText(`${STOCK_JOURNEY.hub.name}, bin ${STOCK_JOURNEY.bins[0]}`);
     await expectNoAxeViolations(page);
@@ -111,7 +113,7 @@ test.describe('as a Lead Converter, an order’s availability', () => {
     );
     const lines = dataGrid(page, LINES);
     await expect(rowOf(lines, item.name)).toContainText('In stock');
-    await expect(rowOf(lines, item.name)).not.toContainText(/free|held|waiting|dispatched/);
+    await expect(rowOf(lines, item.name)).not.toContainText(/free|held|waiting|sent|dispatched/);
     await expect(page.getByRole('heading', { name: HOLDS })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'reservations-converter-lines', { element: lines });

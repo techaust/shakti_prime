@@ -62,6 +62,7 @@ import { ensureDocumentCollectionJourneys } from './document-collection';
 import { deliverWaitingEvents } from './deliver-waiting';
 import { ensureFinanceJourneys } from './finance';
 import { ensureFullLeads } from './full-leads';
+import { ensureUnownedLeads } from './unowned-leads';
 import { ensureReconciliationJourneys } from './reconciliation';
 import { ensureTallyCheckJourneys } from './tally-checks';
 import { ensureTeamDayJourney, LONG_AGO } from './team-day';
@@ -103,6 +104,7 @@ import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
 import { ensurePersonLeavesJourney } from './person-leaves';
+import { ensureHomeWorkJourney } from './home-work';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -161,6 +163,7 @@ import {
   E2E_PASSWORD,
   emailFor,
   HOME_JOURNEY,
+  HOME_WORK_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
   PERSON_LEAVES_JOURNEY,
@@ -1029,6 +1032,9 @@ await ensureLead(
 progress('a full page of leads');
 await ensureFullLeads(ids.fullListCaller ?? '');
 
+progress('the leads nobody has');
+await ensureUnownedLeads(ids.executive ?? '');
+
 progress('the tele-caller’s calls today');
 // Two calls the tele-caller logged today on her lead: the home page's progress counts them
 // (targets.spec.ts).
@@ -1106,7 +1112,7 @@ progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
-const orders = await ensureOrderJourneys(ids.executive ?? '');
+const orders = await ensureOrderJourneys(ids.executive ?? '', ids.storeManager ?? '');
 await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
@@ -1602,6 +1608,23 @@ const homeAt = await ensureHomeJourney({
     HOME_JOURNEY.entityId,
   ]),
   third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
+const { engineers } = HOME_WORK_JOURNEY.projects;
+await ensureHomeWorkJourney(homeAt, {
+  store: ids.homeStore ?? '',
+  stores: ids.homeStores ?? '',
+  projects: ids.homeProjects ?? '',
+  engineer: ids.homeEngineer ?? '',
+  accounts: ids.homeAccounts ?? '',
+  hr: ids.homeHr ?? '',
+  executive: ids.homeExecutive ?? '',
+  second: await ensureUser(emailFor('home-engineer-2'), engineers.second, 'field_engineer', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-engineer-3'), engineers.third, 'field_engineer', [
     HOME_JOURNEY.entityId,
   ]),
 });

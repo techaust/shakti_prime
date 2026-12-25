@@ -201,6 +201,7 @@ describe('a number typed with a comma', () => {
     await show(
       <ConvertersScreen
         initial={[person]}
+        held={{}}
         entityId={1}
         companies={{ 1: 'Shakti Supreme' }}
         inTeam

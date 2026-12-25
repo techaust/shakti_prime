@@ -31,7 +31,9 @@ import {
   unfoldList,
 } from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
+import { addItem, expectTotal, itemSearch } from './support/sales';
 import { emailFor } from './support/users';
+import { historyOf } from './support/customers';
 
 // The Lead Converter workspace (PRD TEL-03, docs/03-roadmap-appendix/phase1.md §9). The seed gives each project
 // a converter of its own, not a handover target, with three rooftop leads at Qualified
@@ -136,14 +138,12 @@ test.describe('converting as a Lead Converter', () => {
 
     // The quote: Q opens the builder of the lead in place; nothing leaves the screen.
     await press(page, 'q', async () => {
-      await expect(page.getByLabel('Item or kit')).toBeVisible({ timeout: 1_000 });
+      await expect(itemSearch(page)).toBeVisible({ timeout: 1_000 });
     });
-    await page.getByLabel('Item or kit').selectOption({ label: CONVERTING_ITEM.option });
-    await page.getByLabel('Quantity').fill('5');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
-    const preview = page.getByRole('region', { name: 'The quote as it will be made' });
+    await expect(page.getByRole('tab', { name: 'Quote', selected: true })).toBeVisible();
+    await addItem(page, { ...CONVERTING_ITEM, quantity: '5' });
     // Five modules at ₹12,000 with 12% GST: ₹60,000 and ₹7,200 of tax.
-    await expect(preview.getByText('₹67,200.00').filter({ visible: true }).first()).toBeVisible();
+    await expectTotal(page, '₹67,200.00');
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Make the quote' }).click();
     const made = page.getByRole('status').filter({ hasText: /^Quote .+ is made\./ });
@@ -370,9 +370,9 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
     });
     try {
       const own = await executive.newPage();
-      await own.goto(customer ?? '/customers');
+      await own.goto(historyOf(customer));
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(1);
-      await own.goto(otherCustomer ?? '/customers');
+      await own.goto(historyOf(otherCustomer));
       await expect(own.getByText('Call result: Not reachable')).toHaveCount(1);
       await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
     } finally {
@@ -522,7 +522,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
         [firstCustomer, 2],
         [secondCustomer, 1],
       ] as const) {
-        await own.goto(href ?? '/customers');
+        await own.goto(historyOf(href));
         await expect(own.getByRole('button', { name: 'Play recording' })).toHaveCount(recordings);
       }
     } finally {

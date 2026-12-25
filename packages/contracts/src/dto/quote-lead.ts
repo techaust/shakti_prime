@@ -19,6 +19,13 @@ export const QuoteLeadRowDto = z
     pipelineName: z.string(),
     ownerName: z.string().nullable(),
     gaps: z.array(QuoteGapSchema),
+    /** The newest size of the kind the work needs, and the day it was worked out. */
+    size: z
+      .object({ hp: z.number().nullable(), kwp: z.number().nullable(), at: z.iso.datetime() })
+      .strict()
+      .nullable(),
+    /** The price list the quote is made from, by its tier's name. */
+    tierName: z.string().nullable(),
   })
   .strict();
 export type QuoteLeadRowDto = z.infer<typeof QuoteLeadRowDto>;

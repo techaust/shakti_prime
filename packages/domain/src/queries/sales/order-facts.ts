@@ -1,19 +1,20 @@
 import {
-  CreateSalesOrderInput,
   DomainError,
   PRICED_SEARCH_LIMIT,
   PricedSearchDto,
   SalesOrderBuilderDto,
   SalesOrderBuilderInput,
+  SalesOrderDraftInput,
   SalesOrderPreviewDto,
   SearchOrderItemsInput,
+  UNCONFIRMED_ORDERS_SHOWN,
   type PlaceOfSupply,
   type QuoteChoiceDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
+import { checkPermission, checkPerson, isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { priceQuote, type PricedQuote } from '../../sales/quote-pricing';
 import { transition } from '../../state-machines/define-machine';
@@ -30,8 +31,8 @@ import {
   type QuoteReadContext,
 } from './quote-facts';
 
-/** A dealer's order as `CreateSalesOrderInput` parses it. */
-export type DealerOrderInput = z.output<typeof CreateSalesOrderInput>;
+/** A dealer's order as `SalesOrderDraftInput` parses it. */
+export type DealerOrderInput = z.output<typeof SalesOrderDraftInput>;
 
 /** The dealer an order is made for, with its company, as the caller reads them. */
 export interface OrderDealer {
@@ -246,10 +247,9 @@ export async function searchOrderItems(
   checkPermission(ctx.principal, 'sales.order.create', 'own');
   const { priceListId } = await dealerPricing(ctx, input, now);
   return PricedSearchDto.parse({
-    choices:
-      priceListId === null
-        ? []
-        : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, false),
+    ...(priceListId === null
+      ? { choices: [], more: false }
+      : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, false)),
     kitsOffered: false,
   });
 }
@@ -274,6 +274,44 @@ async function dealerPricing(
   return { dealer, tier, priceListId, today };
 }
 
+/** The dealer's orders in one company that are not confirmed yet (`sales_orders_account_idx`). */
+export function unconfirmedOrdersQuery(
+  ctx: Pick<RequestContext, 'tx'>,
+  dealer: Pick<OrderDealer, 'accountId' | 'entityId'>,
+) {
+  const so = schema.salesOrders;
+  return ctx.tx
+    .select({ id: so.id, soNo: so.soNo, createdAt: so.createdAt, grandTotal: so.grandTotal })
+    .from(so)
+    .where(
+      and(
+        eq(so.accountId, dealer.accountId),
+        eq(so.entityId, dealer.entityId),
+        eq(so.state, 'draft'),
+      ),
+    )
+    .orderBy(desc(so.createdAt), desc(so.id))
+    .limit(UNCONFIRMED_ORDERS_SHOWN + 1);
+}
+
+/**
+ * Those orders, the ones held for credit among them, as the caller reads them: one made a moment
+ * ago whose answer was lost is among them, in any tab.
+ */
+async function unconfirmedOrders(
+  ctx: BuilderContext,
+  dealer: OrderDealer,
+): Promise<SalesOrderBuilderDto['unconfirmed']> {
+  if (isAgent(ctx.principal)) return { orders: [], more: false };
+  const rows = await unconfirmedOrdersQuery(ctx, dealer);
+  return {
+    orders: rows
+      .slice(0, UNCONFIRMED_ORDERS_SHOWN)
+      .map((row) => ({ ...row, createdAt: row.createdAt.toISOString() })),
+    more: rows.length > UNCONFIRMED_ORDERS_SHOWN,
+  };
+}
+
 /** The form's facts, with the choices `choicesOn` takes from the dealer's list. */
 async function formOf(
   ctx: BuilderContext,
@@ -289,6 +327,7 @@ async function formOf(
     tierName: tier?.name ?? null,
     priceListId,
     choices: priceListId === null ? [] : await choicesOn(priceListId),
+    unconfirmed: await unconfirmedOrders(ctx, dealer),
     today,
   });
 }
@@ -299,7 +338,7 @@ export async function previewSalesOrder(
   rawInput: unknown,
   now: Date = new Date(),
 ): Promise<SalesOrderPreviewDto> {
-  const input = parseQueryInput(CreateSalesOrderInput, rawInput, 'sales.order.preview');
+  const input = parseQueryInput(SalesOrderDraftInput, rawInput, 'sales.order.preview');
   checkPermission(ctx.principal, 'sales.order.create', 'own');
   const built = await buildDealerOrder({ ...ctx, now }, input);
   return SalesOrderPreviewDto.parse({

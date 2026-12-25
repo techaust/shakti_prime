@@ -18,7 +18,8 @@ export function converterKey(project: ProjectName): string {
  */
 export const CONVERTING_ITEM = {
   /** The option the quote form shows for it. */
-  option: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00',
+  find: 'JRN-MOD',
+  name: 'Solar module 540 Wp',
 } as const;
 
 /**

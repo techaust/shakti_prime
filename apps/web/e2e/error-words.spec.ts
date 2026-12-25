@@ -8,6 +8,7 @@ import {
   signedOut,
   test,
 } from './support/fixtures';
+import { fillLead, openMore, saveButton } from './support/new-lead';
 
 // The error sentences are in one file the browser keeps (`src/i18n/error-words.ts`): no page
 // carries them, and a failure is never without its words, whatever becomes of that file.
@@ -36,18 +37,15 @@ const PAGES = [
   '/admin/users',
 ];
 
-/** The add-a-lead form with a number the server refuses under its field. */
+/** The New lead form with a referral code the server refuses under its box. */
 async function refusedLead(page: Page) {
   await page.goto('/leads/new');
-  const save = await hydrated(page.getByRole('button', { name: 'Save lead' }));
-  await page.getByLabel('Customer name').fill('Mohan Lal');
-  const mobile = page.getByLabel('Mobile number');
-  await mobile.fill('12345');
-  const company = page.getByLabel('Company', { exact: true });
-  if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
-  await page.getByLabel('Line of business').selectOption({ index: 1 });
-  await page.getByLabel('Type of customer').selectOption({ label: 'Farm' });
-  return { save, mobile, said: page.locator('[role="alert"]').filter({ hasText: /\S/ }) };
+  const save = await hydrated(saveButton(page));
+  await fillLead(page, { name: 'Mohan Lal' });
+  await openMore(page);
+  const code = page.getByLabel('Referral code');
+  await code.fill('NOSUCH99');
+  return { save, code, said: page.locator('[role="alert"]').filter({ hasText: /\S/ }) };
 }
 
 test.describe('the file of error sentences', () => {
@@ -126,15 +124,15 @@ test.describe('a refused press', () => {
       await held;
       await route.continue();
     });
-    const { save, mobile, said } = await refusedLead(page);
+    const { save, code, said } = await refusedLead(page);
     const answered = page.waitForResponse((r) => r.request().method() === 'POST');
     await save.click();
     await answered;
     // The words are on their way: no empty box, no key, and the press still counts as running.
     await expect(said).toHaveCount(0);
     release();
-    await expect(said).toHaveText(sentence('phone_invalid'));
-    await expect(mobile).toBeFocused();
+    await expect(said).toHaveText(sentence('referral_code_unknown'));
+    await expect(code).toBeFocused();
     await expectNoAxeViolations(page);
   });
 
@@ -143,13 +141,13 @@ test.describe('a refused press', () => {
   }) => {
     const block = (route: Route) => route.abort('internetdisconnected');
     await page.route(FILE, block);
-    const { save, mobile, said } = await refusedLead(page);
+    const { save, code, said } = await refusedLead(page);
     await save.click();
     await expect(said).toHaveText(sentence('not_saved'));
-    await expect(mobile).toBeFocused();
+    await expect(code).toBeFocused();
     await page.unroute(FILE, block);
     await save.click();
-    await expect(said).toHaveText(sentence('phone_invalid'));
+    await expect(said).toHaveText(sentence('referral_code_unknown'));
   });
 
   test('says the short sentence when the file is stuck on a slow line', async ({ page }) => {

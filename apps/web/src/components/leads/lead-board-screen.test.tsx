@@ -35,6 +35,9 @@ const lead: BoardLeadDto = {
   stageSince: NOW,
   size: null,
   sold: false,
+  waitsFor: null,
+  mayCall: true,
+  callBlock: null,
   updatedAt: NOW,
 };
 const board: LeadBoardDto = {
@@ -43,7 +46,21 @@ const board: LeadBoardDto = {
   items: [lead],
   counts: [{ stageId: fresh.id, count: 1 }],
   more: [],
+  searchCapped: false,
 };
+
+const show = (initial = board) =>
+  mount(
+    <LeadBoardScreen
+      initial={initial}
+      stages={[fresh, contacted, sized]}
+      pipelineKey="pumps"
+      filters={{}}
+      show="open"
+      companies={undefined}
+      can={{ write: true, assign: false }}
+    />,
+  );
 
 const column = (of: PipelineStageDto) =>
   [...document.querySelectorAll('section')].find((one) =>
@@ -69,18 +86,7 @@ afterEach(async () => {
 
 describe('a card dragged to another stage', () => {
   it('goes from the stage it stands in, and to where a colleague moved it meanwhile', async () => {
-    await mount(
-      <LeadBoardScreen
-        initial={board}
-        stages={[fresh, contacted, sized]}
-        pipelines={[{ key: 'pumps', name: 'Farmer Pumps' }]}
-        pipelineKey="pumps"
-        companies={[{ id: 1, name: 'Shakti Supreme' }]}
-        entityId={undefined}
-        show="open"
-        can={{ write: true, assign: false }}
-      />,
-    );
+    await show();
     move.mockResolvedValueOnce({
       ok: false,
       error: 'changed_since_read',
@@ -115,5 +121,33 @@ describe('a card dragged to another stage', () => {
     expect(move.mock.calls[1]?.[0]).toMatchObject({ seen: { stageId: contacted.id } });
     expect(column(sized)?.textContent).toContain(lead.customerName);
     expect(document.body.textContent).not.toContain(en.common.changed.heading);
+  });
+});
+
+describe('a card of the board', () => {
+  const call = () => document.querySelector(`[aria-label="Call ${lead.customerName}"]`);
+  const showCard = async (card: Partial<BoardLeadDto>) => {
+    await unmount();
+    await show({ ...board, items: [{ ...lead, ...card }] });
+  };
+
+  it('has Call where the customer may be called', async () => {
+    await showCard({});
+    expect(call()).not.toBeNull();
+    await showCard({ mayCall: false });
+    expect(call()).toBeNull();
+  });
+
+  it.each([
+    ['consent_withdrawn', 'Asked us not to call'],
+    ['on_dnd', 'On the do not disturb list'],
+    ['no_number', 'No phone number'],
+  ] as const)('has the reason and no Call where they may not: %s', async (callBlock, words) => {
+    await showCard({ callBlock });
+    expect(document.body.textContent).toContain(words);
+    expect(call()).toBeNull();
+    // Whoever makes no calls is told nothing about them.
+    await showCard({ callBlock, mayCall: false });
+    expect(document.body.textContent).not.toContain(words);
   });
 });

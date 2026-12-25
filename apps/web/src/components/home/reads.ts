@@ -2,6 +2,17 @@ import { cache } from 'react';
 import { inboxCount } from '../../actions/agents';
 import { homeCaller } from '../../actions/home';
 import { homeDayLanes, homeSteps, homeTeamQueues, homeWaiting } from '../../actions/home-day';
+import {
+  homeFieldDay,
+  homeGoodsIn,
+  homeLeaves,
+  homeMoneyDay,
+  homeOwnWork,
+  homeRunningLow,
+  homeScheduleToday,
+  homeStaffToday,
+  homeStore,
+} from '../../actions/home-work';
 import { testNow } from '../../actions/support';
 import { stepsOf } from '../../screens/home-day';
 
@@ -21,3 +32,14 @@ export const readSteps = cache(async () => {
   const [boards, now] = await Promise.all([homeSteps(), readNow()]);
   return boards.ok ? { ok: true as const, data: stepsOf(boards.data, now) } : boards;
 });
+
+// The homes of the work (docs/runs/phase7/vs-home-work.md).
+export const readGoodsIn = cache(homeGoodsIn);
+export const readRunningLow = cache(homeRunningLow);
+export const readStore = cache(homeStore);
+export const readScheduleToday = cache(homeScheduleToday);
+export const readFieldDay = cache(homeFieldDay);
+export const readOwnWork = cache(homeOwnWork);
+export const readMoneyDay = cache(homeMoneyDay);
+export const readLeaves = cache(homeLeaves);
+export const readStaffToday = cache(homeStaffToday);

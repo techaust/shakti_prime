@@ -188,8 +188,11 @@ describe('where every screen belongs (menu.ts)', () => {
       for (const href of [entry.href ?? '', ...(entry.under ?? [])]) {
         const page = join(import.meta.dirname, 'app', '(bos)', href, 'page.tsx');
         expect(existsSync(page), href).toBe(true);
+        // The vendors open for an engineer too, whose search finds them without this entry.
         expect(readFileSync(page, 'utf8'), href).toContain(
-          `screenAccess(navRequires('${entry.screens[0] ?? ''}'))`,
+          href === '/procurement/vendors'
+            ? 'screenAccess(VENDORS_REQUIRE)'
+            : `screenAccess(navRequires('${entry.screens[0] ?? ''}'))`,
         );
       }
     }
@@ -267,7 +270,7 @@ describe('the menu of each role, with the grants it is given at first', () => {
       expect(
         lost.map((item) => item.id),
         role,
-      ).toEqual(role === 'field_engineer' ? ['procurement'] : []);
+      ).toEqual([]);
     }
   });
 });

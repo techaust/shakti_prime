@@ -2,6 +2,7 @@
 
 import { Sheet, SheetContent, SheetTitle, type ReturnFocusTo } from '@shakti/ui';
 import type { ReactNode } from 'react';
+import { useBackCloses } from './back-closes';
 
 /**
  * The phone menu's sheet (docs/08-design-system.md §5), loaded by the shell when the menu is first
@@ -25,6 +26,9 @@ export function PhoneMenu({
   returnFocusTo: ReturnFocusTo;
   children: ReactNode;
 }) {
+  useBackCloses(open, () => {
+    onOpenChange(false);
+  });
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent

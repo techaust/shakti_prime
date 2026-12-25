@@ -475,7 +475,7 @@ Seat 14 stands still at its account's limit; its journeys and suites were runnin
 
 ### 25-12-2026, seat 9 (lane 1195): the last join
 
-- **Taken in:** `origin/join/two` at `ae6dfae50` by one merge commit, `dda4ab6e7`.
+- **Taken in:** `origin/join/two` at `ae6dfae50` by one merge commit, `dda4ab6e7`, and once more at `36084b790` (every screen area and the menu panels).
 
 | Clash | How it is settled |
 |---|---|

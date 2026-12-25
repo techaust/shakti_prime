@@ -5,8 +5,8 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { createDispatch } from '../../actions/dispatch';
 import { pickHref } from '../../screens/dispatch';
-import { SaveFailure } from '../screens/save-failure';
-import { useCommand } from '../screens/use-command';
+import { FailureMessage } from '../screens/failure';
+import { useRecord, useRecordCommand } from '../screens/record-watch';
 
 /**
  * Make a dispatch of the order from a hub holding its stock (`inventory.dispatch.create`): a
@@ -24,7 +24,19 @@ export function MakeDispatch({
 }) {
   const t = useTranslations('dispatch.order');
   const router = useRouter();
-  const create = useCommand(createDispatch);
+  const common = useTranslations('common.record');
+  const create = useRecordCommand(createDispatch, {
+    place: `dispatch:${salesOrderId}`,
+    onEarlier: (answer) => {
+      open(answer, true);
+    },
+  });
+  const held = useRecord().standing !== 'known' || create.unsure;
+
+  function open(answer: { dispatchId: string; dispatchNo: number | string }, earlier: boolean) {
+    toast.success(t(earlier ? 'madeEarlier' : 'made', { number: answer.dispatchNo }));
+    router.push(pickHref(answer.dispatchId));
+  }
   return (
     <div className="flex flex-col gap-2">
       <ul className="flex flex-col gap-2">
@@ -38,11 +50,9 @@ export function MakeDispatch({
                 key={kind}
                 variant={kind === 'delivery' ? 'primary' : 'secondary'}
                 pending={create.pending}
+                disabled={held}
                 onClick={() => {
-                  create.run({ entityId, kind, salesOrderId, hubId: hub.hubId }, (answer) => {
-                    toast.success(t('made', { number: answer.dispatchNo }));
-                    router.push(pickHref(answer.dispatchId));
-                  });
+                  create.run({ entityId, kind, salesOrderId, hubId: hub.hubId }, open);
                 }}
               >
                 {kind === 'delivery' ? t('makeDelivery') : t('makeCollection')}
@@ -51,7 +61,20 @@ export function MakeDispatch({
           </li>
         ))}
       </ul>
-      {create.failure === undefined ? null : <SaveFailure failure={create.failure} />}
+      {create.failure === undefined ? null : <FailureMessage failure={create.failure} />}
+      {/* Where no notice of the page looks for it (an order without its prices). */}
+      {create.failure !== undefined && create.unsure ? (
+        <Button
+          variant="secondary"
+          className="self-start"
+          pending={create.pending}
+          onClick={() => {
+            create.lookAgain(open);
+          }}
+        >
+          {common('lookAgain')}
+        </Button>
+      ) : null}
     </div>
   );
 }

@@ -42,13 +42,15 @@ export function isAnswered(
 /**
  * The chat after its newest page was read again. The earlier pages a person opened stay, with what
  * a new message pushed off the newest page put on top of them; only when more came than one page
- * holds do they go, since what lies between was not read.
+ * holds do they go, since what lies between was not read, or when the customer's records were erased
+ * meanwhile, and the number with them: their words then leave the screen too.
  */
 export function readAgain(shown: ShownChat | undefined, view: ThreadViewDto): ShownChat {
   const fresh = new Set(view.messages.map((message) => message.id));
   if (
     shown === undefined ||
     shown.earlier.length === 0 ||
+    (view.thread.number === null && shown.view.thread.number !== null) ||
     !shown.view.messages.some((message) => fresh.has(message.id))
   ) {
     return { view, earlier: [], cursor: view.nextCursor };

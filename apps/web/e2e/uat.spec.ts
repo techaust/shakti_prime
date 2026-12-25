@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import {
   dataGrid,
+  rowOf,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -9,9 +10,10 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { freshMobile, heldLine, openLead, saveAnyway, sendHeld } from './support/lead-work';
+import { heldLine, openLead, saveAnyway, sendHeld } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { solidPng } from './support/png';
+import { addItem, expectTotal, numberOnPage, quotationReady, recordSent } from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
   QUOTE_TIER,
@@ -19,6 +21,8 @@ import {
   storageStatePath,
   type SignedInRole,
 } from './support/users';
+import { chooseMore, openCustomer, openView } from './support/customers';
+import { fillLead, openMore, saveButton, saveNewLead } from './support/new-lead';
 
 // The role journeys of the UAT packs (docs/13-client-packs/uat, docs/03-roadmap-appendix/phase1.md
 // §10): each crosses the screens one role works on, and hands over to the next role where the
@@ -43,9 +47,8 @@ async function press(page: Page, key: string, until: () => Promise<void>): Promi
   }).toPass();
 }
 
-/** The quote builder's word for a customer with no price tier yet. */
-const TIER_MISSING =
-  "This customer has no price tier yet. Ask an Executive to set it on the customer's page.";
+/** The quote builder's word for a customer with no price list yet. */
+const TIER_MISSING = 'No price list is chosen for this customer';
 
 /** S opens the lead's sizing on the rooftop's figures; they are typed and Enter saves. */
 async function sizeRooftop(page: Page): Promise<void> {
@@ -58,15 +61,6 @@ async function sizeRooftop(page: Page): Promise<void> {
   await page.getByLabel('Sanctioned load (kW)').fill('5');
   await page.keyboard.press('Enter');
   await expect(page.getByText('Sizing saved.').first()).toBeVisible();
-}
-
-/** Finds a customer on Customers and opens their page. */
-async function openCustomer(page: Page, name: string): Promise<void> {
-  await page.goto('/customers');
-  await page.getByRole('searchbox', { name: 'Find a customer' }).fill(name);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await dataGrid(page, 'Customers').getByRole('link', { name }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 
 test.describe('UAT: a Cold Caller qualifies a lead and the Lead Converter takes it on', () => {
@@ -87,12 +81,9 @@ test.describe('UAT: a Cold Caller qualifies a lead and the Lead Converter takes 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.goto('/leads/new');
-    await page.getByLabel('Customer name').fill(name);
-    await page.getByLabel('Mobile number').fill(freshMobile());
-    await page.getByLabel('Line of business').selectOption({ label: 'Residential Rooftop' });
-    await page.getByLabel('Type of customer').selectOption({ label: 'Household' });
+    await fillLead(page, { name, wants: 'Residential Rooftop' });
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save lead' }).click();
+    await saveButton(page).click();
     await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
 
     // Calling: 8 is Qualified. (The number to dial is read in calling.spec.ts.)
@@ -145,28 +136,34 @@ test.describe('UAT: a Store Manager serves a walk-in customer', () => {
     test.setTimeout(120_000);
     const name = fresh('Kamla Devi Kumawat');
     await page.goto('/leads/walk-in');
-    await expect(page.getByRole('heading', { name: 'Walk-in customer', level: 1 })).toBeVisible();
-    await page.getByLabel('Customer name').fill(name);
-    await page.getByLabel('Mobile number').fill(freshMobile());
-    await page.getByLabel('Interested in').selectOption({ label: 'Residential Rooftop' });
-    await page.getByLabel('PIN code').fill('302001');
-    await page.getByLabel('Village or town').fill('Chomu');
-    await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save walk-in' }).click();
     await expect(
-      page.getByText(`Walk-in saved for ${name}. The form is ready for the next customer.`),
+      page.getByRole('heading', { name: 'New lead at the counter', level: 1 }),
+    ).toBeVisible();
+    await fillLead(page, { name, wants: 'Residential Rooftop' });
+    await page.getByLabel('Village or town').fill('Chomu');
+    await openMore(page);
+    await page.getByLabel('PIN code').fill('302001');
+    await expectNoAxeViolations(page);
+    await saveButton(page).click();
+    await expect(
+      page.getByText(`Lead saved for ${name}. The form is ready for the next customer.`),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The customer's page: a note on the timeline.
+    // The customer's page: a note, which the history then holds.
     await openCustomer(page, name);
-    const history = page.getByRole('region', { name: 'History' });
-    await history.getByRole('button', { name: 'Add note' }).click();
+    await chooseMore(page, name, 'Write a note');
     const note = page.getByRole('dialog');
     await note
       .getByLabel('Note', { exact: true })
       .fill('Wants a 5 HP pump before the sowing season');
     await note.getByRole('button', { name: 'Add', exact: true }).click();
-    await expect(history.getByText('Wants a 5 HP pump before the sowing season')).toBeVisible();
+    await expect(note).toBeHidden();
+    await openView(page, 'History');
+    await expect(
+      page
+        .getByRole('list', { name: 'History' })
+        .getByText('Wants a 5 HP pump before the sowing season'),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
 
     // The same lead in the converting workspace, where the quote is made.
@@ -197,59 +194,45 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
 
     // The enquiry, in the journeys' company, whose price list the seed keeps.
     const name = fresh('Om Prakash Sharma');
-    await page.goto('/leads/new');
-    // A choice made before the page's scripts are there leaves the lines of business as they were.
-    const company = await hydrated(page.getByLabel('Company', { exact: true }));
-    await company.selectOption({ label: QUOTE_JOURNEY_COMPANY.name });
-    await page.getByLabel('Customer name').fill(name);
-    await page.getByLabel('Mobile number').fill(freshMobile());
-    await page.getByLabel('Line of business').selectOption({ label: 'Residential Rooftop' });
-    await page.getByLabel('Type of customer').selectOption({ label: 'Household' });
-    await page.getByRole('button', { name: 'Save lead' }).click();
-    await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
+    await saveNewLead(page, {
+      name,
+      wants: 'Residential Rooftop',
+      company: QUOTE_JOURNEY_COMPANY.name,
+    });
 
-    // The customer's page: the price tier, then the sizing.
+    // The customer's page: the price list they buy from.
     await openCustomer(page, name);
-    await page.getByRole('button', { name: 'Set price tier' }).click();
+    await chooseMore(page, name, 'Change the price list');
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Price tier').selectOption({ label: QUOTE_TIER });
     await dialog.getByRole('button', { name: 'Save the tier' }).click();
     await expect(page.getByText('Price tier saved.')).toBeVisible();
-    const leadsPart = page.getByRole('region', { name: 'Leads' });
-    await leadsPart.getByRole('button', { name: 'Size this lead' }).click();
-    const sizing = page.getByRole('region', { name: 'Sizing' });
-    await sizing.getByRole('tab', { name: 'Rooftop solar' }).click();
-    await sizing.getByLabel('Units used a month (kWh)').fill('300');
-    await sizing.getByLabel('Shade-free roof area (m²)').fill('40');
-    await sizing.getByLabel('Sanctioned load (kW)').fill('5');
-    await sizing.getByRole('button', { name: 'Work out size' }).click();
-    await expect(page.getByText('Sizing saved.').first()).toBeVisible();
     await expectNoAxeViolations(page);
 
+    // The lead's own page, where it is sized.
+    const customerPage = page.url();
+    await page.getByRole('link', { name: 'Open the lead' }).click();
+    await page.goto(`${new URL(page.url()).pathname}?tab=size`);
+    await (await hydrated(page.getByLabel('Units used a month (kWh)'))).fill('300');
+    await page.getByLabel('Shade-free roof area (m²)').fill('40');
+    await page.getByLabel('Sanctioned load (kW)').fill('5');
+    await page.getByRole('button', { name: 'Work out size' }).click();
+    await expect(page.getByText('Sizing saved.').first()).toBeVisible();
+    await expectNoAxeViolations(page);
+    await page.goto(customerPage);
+
     // The quote, priced from the tier's list, printed, sent, then accepted by the signed copy.
-    await leadsPart.getByRole('link', { name: 'Make a quote' }).click();
-    await expect(page.getByRole('heading', { name: `Quote for ${name}`, level: 1 })).toBeVisible();
-    await page
-      .getByLabel('Item or kit')
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('2');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
     await expect(
-      page
-        .getByRole('region', { name: 'The quote as it will be made' })
-        .getByText('₹26,880.00')
-        .filter({ visible: true })
-        .first(),
+      page.getByRole('heading', { name: `New quote for ${name}`, level: 1 }),
     ).toBeVisible();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '2' });
+    await expectTotal(page, '₹26,880.00');
     await page.getByRole('button', { name: 'Make the quote' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/Q\// })).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByText('The quote document is ready.')).toBeVisible({ timeout: 60_000 });
-    // Handed over and recorded, in the send dialog (docs/03-roadmap-appendix/phase2.md §7.1).
-    await page.getByRole('button', { name: 'Send the quote' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Record as sent' }).click();
-    await expect(page.getByText('Quote marked as sent.')).toBeVisible();
+    expect(await numberOnPage(page, 'quote')).toContain('/Q/');
+    await quotationReady(page);
+    // Handed over and recorded, in the send question (docs/03-roadmap-appendix/phase2.md §7.1).
+    await recordSent(page);
     await page.getByRole('button', { name: 'Record acceptance' }).click();
     const accept = page.getByRole('dialog');
     await accept.locator('input[type="file"]').setInputFiles({
@@ -257,22 +240,26 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
       mimeType: 'image/png',
       buffer: solidPng(320, 200, [240, 240, 235]),
     });
-    await expect(accept.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
+    await expect(accept.getByText(/^The signed copy is ready: /)).toBeVisible({ timeout: 45_000 });
     await accept.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order /)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // The order, confirmed: the credit check passes a household, and the lead is won.
-    await page.getByRole('link', { name: /\/SO\// }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/SO\// })).toBeVisible({
-      timeout: 30_000,
-    });
+    await page.getByRole('link', { name: 'Open the order' }).click();
+    await expect(page).toHaveURL(/\/orders\//, { timeout: 30_000 });
+    expect(await numberOnPage(page, 'order')).toContain('/SO/');
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('Order confirmed.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name }).click();
+    await page
+      .getByRole('region', { name: 'Customer' })
+      .getByRole('link', { name, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 30_000 });
-    await expect(leadsPart.getByText('Won', { exact: true })).toBeVisible();
+    await (await hydrated(page.getByText('Closed leads'))).click();
+    await expect(page.getByText(', Won')).toBeVisible();
 
     // The day's record: the Activity log and whether everything works.
     await page.goto('/admin/activity');
@@ -400,44 +387,35 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     // The Executive makes the dealer's order; confirming it is held, naming the limit.
     await page.goto(`/customers/${dealer.accountId}?company=${company}`);
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
-    await page
-      .getByRole('region', { name: 'Orders' })
-      .getByRole('link', { name: 'New dealer order' })
-      .click();
-    await page
-      .getByLabel('Item', { exact: true })
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('1');
-    await page.getByRole('button', { name: 'Work out the order' }).click();
+    await page.getByRole('link', { name: 'New dealer order' }).click();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '1' });
+    await expectTotal(page, '₹13,440.00');
+    // The form says beforehand that the credit check will hold it.
     await expect(
-      page
-        .getByRole('region', { name: 'The order as it will be made' })
-        .getByText('₹13,440.00')
-        .filter({ visible: true })
-        .first(),
+      page.getByText('This order will be held. An Executive must release it.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Make the order' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/SO\// })).toBeVisible({
-      timeout: 30_000,
-    });
+    const orderNo = await numberOnPage(page, 'order');
     await page.getByRole('button', { name: 'Confirm the order' }).click();
-    await expect(page.getByText('This order is held for credit.')).toBeVisible();
-    await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
+    await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
+    await expect(page.getByText(/their credit limit is ₹1,000\.00\./)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Accounts reads the held orders from the count on its home, and opens this one.
-    const orderNo = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
     await accounts.goto('/home');
-    await accounts.getByRole('link', { name: /held for credit, open the list$/ }).click();
-    await expect(accounts).toHaveURL(/\/orders\?show=held$/);
+    await accounts.getByRole('link', { name: /held for credit$/ }).click();
+    await expect(accounts).toHaveURL(/\/orders(\?show=held$|\/)/);
     await expectNoAxeViolations(accounts);
-    await dataGrid(accounts, 'Orders').getByRole('link', { name: orderNo }).click();
+    await rowOf(dataGrid(accounts, 'Orders'), orderNo)
+      .getByRole('link', { name: dealer.name })
+      .click();
     // Accounts cannot release it; only the Executive may, with a reason.
     await expect(accounts).toHaveURL(page.url());
-    await expect(accounts.getByText('This order is held for credit.')).toBeVisible();
+    await expect(accounts.getByText('This order waits for a credit decision')).toBeVisible();
+    await expect(accounts.getByText('An Executive decides')).toBeVisible();
     await expect(accounts.getByRole('button', { name: 'Release the hold' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Release the hold' }).click();
-    const release = page.getByRole('dialog');
+    const release = page.getByRole('alertdialog');
     await release.getByLabel('Why it is released').fill('Dealer paid by cheque at the counter');
     await release.getByRole('button', { name: 'Release the hold' }).click();
     await expect(page.getByText('Credit hold released. Confirm the order now.')).toBeVisible();

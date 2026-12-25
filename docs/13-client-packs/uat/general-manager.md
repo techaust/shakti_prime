@@ -9,7 +9,7 @@ The General Manager runs one company: its leads and teams, first calls running l
 | 1 | Open **Home**. | First calls still waiting past their pipeline's limit, those made late in the last 30 days, and open leads by stage for your company. | ☐ Pass ☐ Fail |
 | 2 | Open **Leads** and switch to the board. | Your company's leads in columns by stage; no lead of another company appears. | ☐ Pass ☐ Fail |
 | 3 | Open one lead and assign it to a caller of your company. | The lead shows its new owner, and the timeline records the change. | ☐ Pass ☐ Fail |
-| 4 | Open **Duplicates**. | Pairs of customers or leads that may be one, each with why it was suggested. | ☐ Pass ☐ Fail |
+| 4 | Open **Customers** and choose **May be the same**. | Pairs of customers or leads that may be one, each with what the two have in common; **Compare** puts them side by side. | ☐ Pass ☐ Fail |
 | 5 | Open one pair and choose that they are not the same. | The pair leaves the list. | ☐ Pass ☐ Fail |
 | 6 | Open **Imports** and upload a small customers file prepared for the test. | The columns are offered for matching to the BOS's fields. | ☐ Pass ☐ Fail |
 | 7 | Match the columns, choose **Check the rows**. | Each row is ready, needs correcting with a reason, or is repeated in the file. | ☐ Pass ☐ Fail |

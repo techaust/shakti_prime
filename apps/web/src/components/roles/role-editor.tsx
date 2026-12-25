@@ -186,6 +186,8 @@ export function RoleEditor({
           {t('reset')}
         </Button>
       }
+      // Said in the question that lists the changes.
+      failure={null}
       save={
         <Button
           ref={saveButton}

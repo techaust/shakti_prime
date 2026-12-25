@@ -13,7 +13,7 @@ The Sales Team Lead looks after one team of callers: their queues and targets, a
 | 5 | Open one lead of a caller of your team and assign it to another caller of your team. | The lead shows its new owner; the timeline records the change. | ☐ Pass ☐ Fail |
 | 6 | Open **Calling**. | Your own queue, and the team's queues you may look into. | ☐ Pass ☐ Fail |
 | 7 | Open **Converting** and choose My team, then one person. | That person's leads on the converting board. | ☐ Pass ☐ Fail |
-| 8 | Open **Lead converters**. | The people of your team who take qualified leads, with their presence and the most leads each takes. | ☐ Pass ☐ Fail |
+| 8 | Open **Lead converters**. | The people of your team who take qualified leads, first, with their presence and how many open leads each holds of the most they take. | ☐ Pass ☐ Fail |
 
 **Tested by** (role and company): ______  **Date:** ______  **Steps passed:** ___ of 8
 

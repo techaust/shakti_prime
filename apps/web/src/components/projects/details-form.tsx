@@ -191,6 +191,7 @@ export function DetailsForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} underForm />}
       save={
         <Button pending={save.pending} onClick={submit}>
           {t('save')}
@@ -242,7 +243,6 @@ export function DetailsForm({
         ) : null}
         <div className="grid gap-5 sm:grid-cols-2">{DATES.map(day)}</div>
         {changed === undefined ? null : <ChangedFacts {...changed} />}
-        <ActFailure failure={formFailure} underForm />
       </form>
       {form.question}
     </FormPage>

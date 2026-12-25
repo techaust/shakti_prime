@@ -10,6 +10,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/sales';
 import { takeOutOfUse } from './support/settings';
 import { QUOTE_JOURNEY_COMPANY, seededUsers } from './support/users';
 
@@ -32,6 +33,12 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
     test.slow();
     const seed = seededUsers().loans.orders[projectName()];
     await page.goto(`/orders/${String(QUOTE_JOURNEY_COMPANY.entityId)}/${seed.orderId}`);
+    // An order not confirmed yet has nothing to pay, so it has no Payments view until a loan is
+    // recorded: that starts from More.
+    const views = page.getByRole('navigation', { name: 'Views of this order' });
+    await expect(views.getByRole('link', { name: 'Payments' })).toHaveCount(0);
+    await pickMore(page, 'Record a loan');
+    await expect(views.getByRole('link', { name: 'Payments' })).toBeVisible();
     const loan = section(page, 'Loan');
     await expect(loan.getByText('No loan is recorded for this order.')).toBeVisible();
     await expect(loan.getByText('Dispatch does not wait for a loan')).toBeVisible();
@@ -78,9 +85,9 @@ test.describe("as a General Manager, a customer's loan on an order", () => {
     await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'order-loan-paid-out', { element: loan });
 
-    // Account 360 lists the loan with its order.
+    // The customer's Quotes and orders list the loan with its order.
     await page.goto(
-      `/customers/${seed.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
+      `/customers/${seed.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}&view=orders`,
     );
     const loans = section(page, 'Loans');
     await expect(loans.getByText('Paid out', { exact: true }).first()).toBeVisible();

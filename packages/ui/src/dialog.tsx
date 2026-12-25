@@ -27,11 +27,14 @@ export function DialogOverlay({
 }
 
 /** The close button's accessible name comes from the caller's catalogue. */
-function CloseButton({ label }: { label: string }) {
+function CloseButton({ label, className }: { label: string; className?: string | undefined }) {
   return (
     <DialogPrimitive.Close
       aria-label={label}
-      className="text-text-muted hover:bg-highlight hover:text-text absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md max-md:size-control-phone"
+      className={cn(
+        'text-text-muted hover:bg-highlight hover:text-text absolute top-3 right-3 inline-flex size-8 items-center justify-center rounded-md max-md:size-control-phone',
+        className,
+      )}
     >
       <X aria-hidden className="size-4" />
     </DialogPrimitive.Close>
@@ -129,7 +132,12 @@ export function SheetContent({
         )}
       >
         {children}
-        <CloseButton label={closeLabel} />
+        {/* A panel at the right keeps its cross in sight while what it holds scrolls: the window's
+            corner is its own. On a computer it stands clear of the scroll bar. */}
+        <CloseButton
+          label={closeLabel}
+          className={side === 'right' ? 'bg-surface fixed md:right-4' : undefined}
+        />
       </DialogPrimitive.Content>
     </DialogPrimitive.Portal>
   );

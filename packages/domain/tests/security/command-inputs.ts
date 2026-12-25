@@ -107,7 +107,12 @@ export const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.create': { entityId: 1, orderId: newId(), lenderId: newId(), amount: '1000.00' },
   'crm.loan.sanction': { entityId: 1, loanId: newId(), sanctionedAmount: '1000.00' },
   'crm.loan.disburse': { entityId: 1, loanId: newId() },
-  'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
+  'crm.loan.reject': {
+    entityId: 1,
+    loanId: newId(),
+    reason: 'Refused',
+    seen: { state: 'applied' },
+  },
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 
@@ -145,7 +150,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
   // changes its autonomy or stops agents.
   'agents.config.set': {
@@ -352,7 +357,12 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
-  'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
+  'sales.credit.release': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused release',
+    seen: { owesWithOrder: '1000.00', limit: null, creditDays: null, oldestInvoiceNo: null },
+  },
   'sales.dealer_terms.set': {
     entityId: 1,
     accountId: newId(),
@@ -486,6 +496,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     recordIds: [newId()],
     choice: 'keep',
   },
+  'privacy.request.copy_chat.choose': {
+    entityId: 1,
+    requestId: newId(),
+    threadId: newId(),
+    choice: 'theirs',
+    seen: { at: '2026-11-30T05:00:00.000Z' },
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -529,6 +546,14 @@ const J5_VISIT_AS_READ = {
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // A second person of a customer is added by the person who spoke with them.
+  'crm.contact.add': {
+    entityId: 1,
+    accountId: newId(),
+    name: 'Refused second person',
+    role: 'family',
+    phone: '9800000000',
+  },
   ...PIPELINE_SAVE_INPUTS,
   // vs-buying: an import is thrown away by a person, as one is started by a person.
   'imports.job.discard': { entityId: 1, jobId: newId() },
@@ -680,8 +705,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     returnId: newId(),
     kind: 'supplier',
     reason: 'Refused return',
+    seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -690,7 +716,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     qty: '1',
     note: 'Refused write-off',
   },
-  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.send': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.cancel': {
     entityId: 1,
     returnId: newId(),
@@ -709,7 +735,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     lineId: newId(),
     lots: [{ lotId: newId(), qty: '1' }],
   },
-  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId(), seen: { qty: '0.000' } },
   'inventory.surplus.scrap': {
     entityId: 1,
     lotId: newId(),
@@ -790,7 +816,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     account: { type: 'farm' },
   },
   'notifications.notice.read': { ids: [newId()] },
-  'notifications.notice.read_all': {},
+  'notifications.notice.read_all': { seenNotices: { ids: [newId()], more: true } },
   'notifications.preferences.set': { types: [], quietFrom: null, quietTo: null },
   'notifications.push.subscribe': {
     endpoint: 'https://fcm.googleapis.com/fcm/send/refused',
@@ -819,7 +845,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
   'catalogue.item.restore': { itemId: newId() },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   'crm.sizing.record': {
     entityId: 1,
     opportunityId: newId(),
@@ -859,9 +885,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     accountId: newId(),
     lines: [{ itemId: newId(), qty: '1' }],
+    seen: { grandTotal: '1000.00' },
   },
   'sales.order.confirm': { entityId: 1, orderId: newId() },
-  'sales.order.cancel': { entityId: 1, orderId: newId(), reason: 'Refused cancel' },
+  'sales.order.cancel': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused cancel',
+    seen: { state: 'draft' },
+  },
   ...Object.fromEntries(
     [
       'knowledge.playbook.draft',
@@ -1300,6 +1332,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.export',
       'privacy.request.erase',
       'privacy.request.item.choose',
+      'privacy.request.copy_chat.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',

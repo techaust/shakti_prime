@@ -56,12 +56,26 @@ export async function quoteReadinessOf(
   return new Map([...facts].map(([id, lead]) => [id, quoteReadiness(lead, now)]));
 }
 
+/** What the rule asks of a lead, and what a person reads beside it of its size and its prices. */
+export type QuoteLeadFacts = QuoteReadinessFacts & {
+  readonly sized: {
+    readonly hp: number | null;
+    readonly kwp: number | null;
+    readonly at: Date;
+  } | null;
+  readonly tierName: string | null;
+};
+
+/** A number of a stored size, or null: an older engine's result may not have it. */
+const figure = (value: string | null): number | null =>
+  value !== null && Number.isFinite(Number(value)) ? Number(value) : null;
+
 /** What the rule asks of each lead the person may quote, in five reads of the bounded set. */
 export async function quoteReadinessFactsOf(
   ctx: Ctx,
   input: { leadIds: readonly string[] },
   now: Date,
-): Promise<ReadonlyMap<string, QuoteReadinessFacts>> {
+): Promise<ReadonlyMap<string, QuoteLeadFacts>> {
   if (isAgent(ctx.principal)) {
     throw new DomainError('forbidden', 'who a quote can be made for is for people, not agents');
   }
@@ -140,6 +154,11 @@ export async function quoteReadinessFactsOf(
               : pricedOn.has(`${pumpId}:${priceListId}`)),
           tierId,
           priceListId,
+          sized:
+            size === undefined
+              ? null
+              : { hp: figure(size.hp), kwp: figure(size.kwp), at: size.createdAt },
+          tierName: lead.tierName,
         },
       ] as const;
     }),
@@ -177,6 +196,7 @@ export function quotableLeadsQuery(ctx: Ctx, ids: readonly string[]) {
       stagePosition: ps.position,
       qualifiedPosition: qualified.position,
       tierId: t.id,
+      tierName: t.name,
     })
     .from(o)
     .innerJoin(p, eq(p.id, o.pipelineId))
@@ -215,6 +235,11 @@ export function newestSizesQuery(ctx: Ctx, ids: readonly string[]) {
       engineVersion: s.engineVersion,
       inBounds: s.inBounds,
       itemId: s.itemId,
+      createdAt: s.createdAt,
+      hp: sql<string | null>`${s.resultJson} #>> '{power,standardHp}'`,
+      kwp: sql<
+        string | null
+      >`coalesce(${s.resultJson} #>> '{rooftop,recommendedKwp}', ${s.resultJson} #>> '{solar,arrayKwp}')`,
     })
     .from(s)
     .innerJoin(p, and(eq(p.id, s.createdBy), eq(p.kind, 'user')))
