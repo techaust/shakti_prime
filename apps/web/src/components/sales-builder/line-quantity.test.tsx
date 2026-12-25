@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, click, mount, unmount } from '../../testing/mount';
-import { lineOf, type DraftLine } from './draft-lines';
+import { lineOf } from './draft-lines';
 import { LineEditor } from './line-editor';
 
 const words = en.salesBuilder;
@@ -17,12 +17,11 @@ const choice = (unit: QuoteChoiceDto['unit']): QuoteChoiceDto => ({
   price: '12000.00',
 });
 
-/** What the document would be made of. */
-let line: DraftLine;
+/** What the line was last given, which the document would be made of. */
+let given: string | undefined;
 
 function Line({ unit, checked }: { unit: QuoteChoiceDto['unit']; checked: boolean }) {
   const [held, setHeld] = useState(() => lineOf(1, choice(unit), '1'));
-  line = held;
   return (
     <LineEditor
       form="f"
@@ -33,6 +32,7 @@ function Line({ unit, checked }: { unit: QuoteChoiceDto['unit']; checked: boolea
       stock={undefined}
       old={false}
       onChange={(change) => {
+        given = change.qty;
         setHeld((before) => ({ ...before, ...change }));
       }}
       onRemove={() => undefined}
@@ -75,7 +75,7 @@ describe('the quantity of a line', () => {
     ] as const) {
       await typeIn(typed);
       expect(box().value, typed).toBe(typed);
-      expect(line.qty, typed).toBe(typed);
+      expect(given, typed).toBe(typed);
       expect(said(), typed).toContain(sentence);
     }
     for (const typed of ['1,000', '1,00,000', '3']) {
@@ -101,10 +101,10 @@ describe('the quantity of a line', () => {
     await mount(<Line unit="nos" checked />);
     await typeIn('1,000');
     await press(words.more.replace('{name}', 'Pump 5 HP'));
-    expect([box().value, line.qty]).toEqual(['1001', '1001']);
+    expect([box().value, given]).toEqual(['1001', '1001']);
     await typeIn('2.5');
     await press(words.less.replace('{name}', 'Pump 5 HP'));
-    expect([box().value, line.qty]).toEqual(['2', '2']);
+    expect([box().value, given]).toEqual(['2', '2']);
   });
 
   it('says of a length how many decimals it takes', async () => {
