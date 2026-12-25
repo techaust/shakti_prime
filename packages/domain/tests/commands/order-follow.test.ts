@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { followOrder } from '../../src/commands/finance/order-follow';
 import { reconcileVouchers, unlinkVoucher } from '../../src/commands/finance/reconciliation';
+import { cancelDispatch } from '../../src/commands/inventory/dispatch';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
 import { readOrdersToFollow } from '../../src/queries/finance/orders-to-follow';
 import { readCustomerDues } from '../../src/queries/finance/payments-due';
@@ -98,6 +99,32 @@ async function letGo(order: LifeOrder): Promise<void> {
               where sales_order_id = ${order.id} and state = 'pending'`,
   );
 }
+
+describe('a payment before dispatch', () => {
+  it('falls due as the first part of the goods stands ready, all of it, and stays due if that is cancelled', async () => {
+    const farmer = await customer(w, 'Goods stand ready');
+    const o = await confirmed(w, '40000.00', { steps: HALVES, accountId: farmer });
+    await tally(w, 'receipt', '20000.00', o);
+    expect(await asked(farmer, o)).toEqual({ owed: '0.00', reminders: [] });
+    const d = await ready(w, o, 1);
+    // The platform is told as the dispatch is marked ready, once, and of an order's goods alone.
+    const told = await asMigrator(
+      (m) => m<{ payload: Record<string, unknown> }[]>`
+        select payload_json as payload from outbox_events
+         where type = 'inventory.dispatch.readied' and aggregate_id = ${d}`,
+    );
+    expect(told.map((e) => e.payload)).toEqual([{ dispatchId: d, salesOrderId: o.id }]);
+    await follow(o);
+    expect(await asked(farmer, o)).toEqual({ owed: '20000.00', reminders: ['20000.00'] });
+    await press(w.manager, cancelDispatch, {
+      entityId: E,
+      dispatchId: d,
+      reason: 'The van broke down',
+    });
+    await follow(o);
+    expect(await asked(farmer, o)).toEqual({ owed: '20000.00', reminders: ['20000.00'] });
+  });
+});
 
 describe('a payment paid in part before its day', () => {
   it('falls due on its day for what is left, and is reminded', async () => {

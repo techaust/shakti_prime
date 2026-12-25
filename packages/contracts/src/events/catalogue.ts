@@ -488,6 +488,13 @@ const eventCatalogue = {
       .strict(),
   },
   // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1).
+  'inventory.dispatch.readied': {
+    meaning:
+      'The goods of an order stand picked and packed: the payment the customer makes before they leave falls due, so that it stands in Payments due and is reminded.',
+    emittedBy: ['inventory.dispatch.ready'],
+    subscribed: true,
+    payload: z.object({ dispatchId: IdSchema, salesOrderId: IdSchema }).strict(),
+  },
   'inventory.dispatch.departed': {
     meaning:
       "A dispatch left its hub through the e-way bill gate: a delivery's customer gets the dispatched WhatsApp message, once, and the people on its project are told on their phones and in Notifications.",

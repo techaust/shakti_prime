@@ -300,6 +300,15 @@ export const readyDispatch = defineCommand({
       },
     });
     requestChallanPrint(ctx, d, row.challanId, CHALLAN_PDF_AS_READY);
+    if (d.salesOrderId !== null) {
+      ctx.emit({
+        type: 'inventory.dispatch.readied',
+        entityId: d.entityId,
+        aggregateType: 'dispatch',
+        aggregateId: d.id,
+        payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
+      });
+    }
     return changed(ctx, d);
   },
 });

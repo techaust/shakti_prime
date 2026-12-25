@@ -632,18 +632,18 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
       opportunity_id: 'a lead’s id, with no personal value of its own',
     },
   },
+  {
+    // What Accounts did with money an order had no use for, in their words: kept with its payments.
+    table: 'order_money_settlements',
+    keeps: { note: 'how the money was settled, kept as proof with the payments' },
+    customer: kept('payments', 'payments', out('no_personal_value')),
+  },
   { table: 'outbox_events', customer: ownRule('outbox_purge', out('no_personal_value')) },
   { table: 'payment_milestone_templates', holds: SETTING },
   { table: 'payment_milestones', customer: kept('payments', 'payments', part('payments')) },
   {
     table: 'payment_reminders',
     customer: kept('payment_reminders', 'payments', part('payments')),
-  },
-  {
-    // What Accounts did with money an order had no use for, in their words: kept with its payments.
-    table: 'order_money_settlements',
-    keeps: { note: 'how the money was settled, kept as proof with the payments' },
-    customer: kept('payments', 'payments', out('no_personal_value')),
   },
   { table: 'payments', customer: kept('payments', 'payments', part('payments')) },
   { table: 'permissions', holds: SETTING },

@@ -4,7 +4,7 @@ import {
   PaymentsDueWorkerBody,
   PaymentsDueWorkerResponse,
 } from '@shakti/contracts';
-import { executeCommand, followOrder, istCalendarDate } from '@shakti/domain';
+import { executeCommand, followOrder, istCalendarDate, memoryKeyValue } from '@shakti/domain';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
@@ -31,6 +31,7 @@ vi.mock('@upstash/qstash', async (original) => ({
 }));
 
 const { POST } = await import('../src/app/api/v1/workers/finance/payments-due/route');
+const { deliverEvent } = await import('../src/workers/events/deliver');
 const { paymentsDueRunId, runPaymentsDue } = await import('../src/workers/payments-due');
 
 // The morning look for payments whose day has come, outside a Next.js request
@@ -160,6 +161,38 @@ describe('POST /api/v1/workers/finance/payments-due', () => {
     const at = (cron: string) => Number(cron.split(' ')[1]) * 60 + Number(cron.split(' ')[0]);
     expect(at(JOB_SCHEDULES['payments-due'])).toBeLessThan(at(JOB_SCHEDULES['payment-reminders']));
   });
+});
+
+describe('a step of the goods or of the loan', () => {
+  it.each([
+    ['inventory.dispatch.readied', { dispatchId: newId() }],
+    ['inventory.dispatch.delivered', { dispatchId: newId(), orderComplete: false }],
+    ['crm.loan.sanctioned', { accountId: newId(), state: 'sanctioned' }],
+    ['crm.loan.disbursed', { accountId: newId(), state: 'disbursed' }],
+  ])(
+    '%s brings the order’s payment due, and a second delivery changes nothing',
+    async (type, facts) => {
+      const { milestoneId, orderId } = await forgotten();
+      const deliver = async () => {
+        const { outcome } = await deliverEvent(
+          {
+            id: newId(),
+            sequence: '1',
+            type,
+            entityId: E,
+            aggregateType: 'sales_order',
+            aggregateId: orderId,
+            payload: { ...facts, salesOrderId: orderId, v: 1 },
+          },
+          { keyValue: memoryKeyValue(), requestId: newId() },
+        );
+        expect(outcome).toBe('done');
+        expect(await stateOf(milestoneId)).toBe('due');
+      };
+      await deliver();
+      await deliver();
+    },
+  );
 });
 
 describe('the look', () => {

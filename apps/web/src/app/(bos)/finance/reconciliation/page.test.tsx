@@ -1,8 +1,10 @@
 import {
   newId,
   type LinkedVoucherDto,
+  type MoneyToGiveBackRowDto,
   type PermissionGrant,
   type ReconQueueItemDto,
+  type ReceiptRestDto,
   type ReconVoucherDto,
 } from '@shakti/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +22,11 @@ const tally = vi.hoisted(() => ({
   readTallyLastRead: vi.fn(),
   readReconVoucher: vi.fn(),
   searchReconOrders: vi.fn(),
+  listMoneyToGiveBack: vi.fn(),
+  readReceiptRest: vi.fn(),
+  linkRest: vi.fn(),
+  settleOrderMoney: vi.fn(),
+  unsettleOrderMoney: vi.fn(),
   linkVoucher: vi.fn(),
   unlinkVoucher: vi.fn(),
 }));
@@ -50,6 +57,7 @@ vi.mock('../../../../actions/reconciliation', () => tally);
 const { default: RecordsPage } = await import('./page');
 const { recordWords } = await import('../../../../components/finance/tally-record');
 const { default: FindPage } = await import('./[voucherId]/page');
+const { default: LeftOverPage } = await import('./[voucherId]/left-over/page');
 
 const MATCHES: PermissionGrant[] = [
   { key: 'finance.recon.write', scope: 'entity' },
@@ -108,6 +116,7 @@ beforeEach(() => {
       heldChecks: 1,
       monthsToRecord: { months: 1, oldest: '2026-11' },
       matched: 1204,
+      toGiveBack: 3,
     }),
   );
   tally.readTallyLastRead.mockReturnValue(
@@ -127,14 +136,21 @@ describe('the records to match', () => {
     expect(page).toContain('Find another order');
   });
 
-  it('says when it settles all, and offers no Match for more than the order owes', async () => {
+  it('says when it settles all, and what a receipt beyond what is owed leaves to give back', async () => {
     queue({ ...record, amount: '36500.00' });
     expect(await records()).toContain('This settles all that is still owed on it.');
     queue({ ...record, amount: '40000.00' });
+    const over = await records();
+    expect(over).toContain(
+      'It owes ₹36,500.00. The ₹3,500.00 beyond that then waits under To give back.',
+    );
+    expect(over).toContain('aria-label="Match Receipt RCT-0412 to order SO-1179"');
+    // A credit note of more than is owed lowers nothing.
+    queue({ ...record, type: 'credit_note', amount: '40000.00' });
     const page = await records();
     expect(page).toContain('It owes only ₹36,500.00, less than this record.');
     expect(page).not.toContain('aria-label="Match ');
-    expect(page).toContain('aria-label="Find the order for Receipt RCT-0412"');
+    expect(page).toContain('aria-label="Find the order for Credit note RCT-0412"');
   });
 
   it('says in the question what the row says is then paid', async () => {
@@ -274,6 +290,8 @@ describe('the records matched', () => {
     refType: 'sales_order',
     method: 'gstin',
     applied: '40000.00',
+    over: '0.00',
+    rest: false,
     linkedAt: '2026-12-03T10:00:00.000000Z',
   };
 
@@ -291,6 +309,151 @@ describe('the records matched', () => {
   it('says so when nothing is matched yet', async () => {
     tally.listLinkedVouchers.mockReturnValue(ok({ items: [], nextCursor: null }));
     expect(await records({ view: 'matched' })).toContain('No record is matched yet');
+  });
+});
+
+describe('a receipt that two orders took', () => {
+  const half: LinkedVoucherDto = {
+    voucherId: newId(),
+    entityId: 1,
+    type: 'receipt',
+    voucherNo: 'RCT-0370',
+    voucherDate: '2026-12-03',
+    partyName: 'Geeta Sharma',
+    amount: '40000.00',
+    linkId: newId(),
+    orderId: order,
+    soNo: 'SO-1120',
+    refType: 'sales_order',
+    method: 'buyer_order_no',
+    applied: '30000.00',
+    over: '10000.00',
+    rest: false,
+    linkedAt: '2026-12-03T10:00:00.000000Z',
+  };
+
+  it('says how much of it each used, and what undoing either does', async () => {
+    tally.listLinkedVouchers.mockReturnValue(ok({ items: [half], nextCursor: null }));
+    expect(await records({ view: 'matched' })).toContain('₹30,000.00 of it used here');
+    const words = await recordWords();
+    expect(words.undo(half).words.detail).toContain('What it left over goes from To give back');
+    const rest = words.undo({ ...half, applied: '10000.00', over: '0.00', rest: true });
+    expect(rest.words.detail).toContain('The ₹10,000.00 then waits under To give back.');
+    expect(rest.words.detail).not.toContain('waits to be matched again');
+  });
+});
+
+describe('the money to give back', () => {
+  const SETTLES: PermissionGrant[] = [
+    ...MATCHES,
+    { key: 'finance.payment.write', scope: 'entity' },
+  ];
+  const rest = {
+    voucherId: newId(),
+    linkId: newId(),
+    voucherNo: 'RCT-0412',
+    voucherDate: '2026-12-22',
+    left: '5000.00',
+  };
+  const row: MoneyToGiveBackRowDto = {
+    orderId: order,
+    soNo: 'SO-1120',
+    orderState: 'cancelled',
+    accountId: newId(),
+    customerName: 'Geeta Sharma',
+    owed: '30000.00',
+    since: '2026-12-03T20:00:00.000Z',
+    rests: [],
+  };
+  const money = (...items: MoneyToGiveBackRowDto[]) => {
+    tally.listMoneyToGiveBack.mockReturnValue(ok({ items, nextCursor: null }));
+  };
+
+  it('is a tab for who sees to payments, and nowhere for anybody else', async () => {
+    expect(await records()).not.toContain('To give back');
+    await expect(records({ view: 'give-back' })).rejects.toThrow('not found');
+    expect(tally.listMoneyToGiveBack).not.toHaveBeenCalled();
+    as(SETTLES);
+    expect(await records()).toContain('href="/finance/reconciliation?view=give-back"');
+  });
+
+  it('says who paid, how much, why and since when, and what can be done', async () => {
+    as(SETTLES);
+    money(row, {
+      ...row,
+      orderId: newId(),
+      soNo: 'SO-1121',
+      orderState: 'confirmed',
+      owed: '5000.00',
+      rests: [rest],
+    });
+    const page = await records({ view: 'give-back', company: '1' });
+    expect(page).toContain('Geeta Sharma');
+    expect(page).toContain('₹30,000.00');
+    expect(page).toContain('The order was cancelled');
+    expect(page).toContain('04-12-2026');
+    expect(page).toContain('aria-label="Settle the money of order SO-1120"');
+    expect(page).toContain('More was paid than the order owed');
+    expect(page).toContain(`/finance/reconciliation/${rest.voucherId}/left-over`);
+    expect(page).toContain('aria-label="Use what Receipt RCT-0412 left over for another order"');
+  });
+
+  it('asks for a settlement to be taken back when more is settled than was paid', async () => {
+    as(SETTLES);
+    money({ ...row, owed: '-500.00' });
+    const page = await records({ view: 'give-back' });
+    expect(page).toContain('More is recorded as settled than was paid');
+    expect(page).not.toContain('aria-label="Settle');
+  });
+
+  it('is calm with nothing to give back, and says so of a search', async () => {
+    as(SETTLES);
+    money();
+    expect(await records({ view: 'give-back' })).toContain('No money waits to be given back');
+    expect(await records({ view: 'give-back', q: 'zzz' })).toContain(
+      'No customer or order found for “zzz”',
+    );
+  });
+
+  const leftOver = async () =>
+    pageMarkup(
+      await LeftOverPage({
+        params: Promise.resolve({ voucherId: rest.voucherId }),
+        searchParams: Promise.resolve({}),
+      }),
+    );
+  const receipt: ReceiptRestDto = {
+    ...rest,
+    orderId: order,
+    soNo: 'SO-1120',
+    customerName: 'Geeta Sharma',
+    orders: [
+      {
+        orderId: newId(),
+        soNo: 'SO-1190',
+        orderState: 'confirmed',
+        customerName: 'Geeta Sharma',
+        village: null,
+        owed: '9000.00',
+        dueNow: '0.00',
+        payment: null,
+      },
+    ],
+    more: false,
+  };
+
+  it('offers what a receipt left over to the customer’s other orders', async () => {
+    as(SETTLES);
+    tally.readReceiptRest.mockReturnValue(ok(receipt));
+    const page = await leftOver();
+    expect(page).toContain('matched to order SO-1120 of Geeta Sharma and left ₹5,000.00 over.');
+    expect(page).toContain('aria-label="Use what Receipt RCT-0412 left over for order SO-1190"');
+    tally.readReceiptRest.mockReturnValue(ok({ ...receipt, orders: [] }));
+    expect(await leftOver()).toContain('No other order of this customer owes anything');
+    tally.readReceiptRest.mockResolvedValue({ ok: false, error: 'receipt_rest_missing' });
+    expect(await leftOver()).toContain('Nothing of this receipt is left over');
+    as(MATCHES);
+    await expect(leftOver()).rejects.toThrow('not found');
   });
 });
 
@@ -343,12 +506,17 @@ describe('finding the order of one record', () => {
     expect(page).not.toContain('Orders that owe about this much');
   });
 
-  it('has no button on an order that owes less than the record, and says why', async () => {
+  it('has no button on an order that owes less than a credit note, and says why', async () => {
     const small = { ...near, owed: '500.00', dueNow: '500.00', payment: null };
-    tally.readReconVoucher.mockReturnValue(ok({ ...data, near: [small] }));
+    tally.readReconVoucher.mockReturnValue(
+      ok({ voucher: { ...data.voucher, type: 'credit_note' }, near: [small] }),
+    );
     const page = await find();
     expect(page).toContain('It owes only ₹500.00, less than this record.');
     expect(page).not.toContain('aria-label="Match ');
+    // A receipt pays what is owed, and the rest of it waits to be given back.
+    tally.readReconVoucher.mockReturnValue(ok({ ...data, near: [small] }));
+    expect(await find()).toContain('aria-label="Match Receipt RCT-0412 to order SO-1163"');
   });
 
   it('searches the open orders, and says when more match or none does', async () => {

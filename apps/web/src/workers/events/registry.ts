@@ -243,7 +243,9 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       if (message[0].status === 'rejected') throw message[0].reason;
     },
   },
-  // fu-goods-and-money: an order whose invoice came first is invoiced, and closed when it is paid.
+  // fu-goods-and-money: what is paid before the goods leave falls due as they stand ready, and an
+  // order whose invoice came first is invoiced as they arrive, and closed when it is paid.
+  'inventory.dispatch.readied': { ordering: 'every', handle: orderMoved },
   'inventory.dispatch.delivered': { ordering: 'every', handle: orderMoved },
   // J1: a confirmed order that needs installing also gets its project (docs/03-roadmap-appendix/
   // phase4.md §6.1), drafted first, since it waits on no outside service; once per order.

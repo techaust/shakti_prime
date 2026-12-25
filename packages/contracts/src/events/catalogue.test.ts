@@ -90,6 +90,9 @@ describe('the event catalogue', () => {
         'help.feedback.submitted',
         // D2: a delivery that left sends its milestone; an e-way bill lapsing or lapsed is told.
         'inventory.dispatch.departed',
+        // fu-goods-and-money: an order's money follows its goods as they stand ready.
+        'inventory.dispatch.readied',
+        'inventory.dispatch.delivered',
         'inventory.eway.alert',
         // H2: stock into a bin and ended holds go to the fill; a hold ending soon is told. U2: the
         // reorder check after a stock issue or loss.

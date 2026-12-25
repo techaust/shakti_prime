@@ -4,6 +4,7 @@ import {
   ListMoneyToGiveBackInput,
   MoneyToGiveBackCountDto,
   MoneyToGiveBackPageDto,
+  type MoneyToGiveBackRowDto,
   OrderMoneyDto,
   ReadOrderMoneyInput,
   ReadReceiptRestInput,
@@ -90,17 +91,22 @@ export function moneyToGiveBackQuery(input: z.output<typeof ListMoneyToGiveBackI
 export async function listMoneyToGiveBack(ctx: Ctx, raw: unknown): Promise<MoneyToGiveBackPageDto> {
   const input = parseQueryInput(ListMoneyToGiveBackInput, raw, 'finance.order.money.list');
   requireSettler(ctx, input.entityId);
-  const rows = (await ctx.tx.execute(moneyToGiveBackQuery(input))) as unknown as {
+  const rows = (await ctx.tx.execute(
+    moneyToGiveBackQuery(input),
+  )) as unknown as (MoneyToGiveBackRowDto & {
     at: string;
-    orderId: string;
-    since: string | null;
-  }[];
+  })[];
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return MoneyToGiveBackPageDto.parse({
     items: page.map((row) => ({
-      ...row,
-      at: undefined,
+      orderId: row.orderId,
+      soNo: row.soNo,
+      orderState: row.orderState,
+      accountId: row.accountId,
+      customerName: row.customerName,
+      owed: row.owed,
+      rests: row.rests,
       since: row.since === null ? null : new Date(row.since).toISOString(),
     })),
     nextCursor:
