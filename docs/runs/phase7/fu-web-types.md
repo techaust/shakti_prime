@@ -111,4 +111,40 @@ Both end at `NODE_OPTIONS=--max-old-space-size=4096` through `pnpm --filter web 
 
 **Left as ruled:** `apps/web/tests` is checked in both passes. Without it the second took about 260 MiB less on the tree of lane 1202, and no file would be lost. Not run: the whole unit suite of `web`, `next build`.
 
+### 25-12-2026, seat 19 (cloud): the weight of the pages
+
+**One shared cause, one mend: `eaeebb1a2`.** The root error screen and the root "not found" screen stand in the first load of all 201 pages, and each brought a copy of Next.js's own link there, beside the one the frame has. Both go home by a plain link now, as the last-resort error screen does. Every staff page is 6.5 kB lighter, every public page 3.2 kB. The words, the look and the address are the same; the way home loads the home screen afresh.
+
+In bytes: `f8fc46d0b` is `join/two` (`082b53011`) in this branch without the mend, `eaeebb1a2` is the same with it.
+
+| Page | `f8fc46d0b` | `eaeebb1a2` | Limit | Room |
+|---|---|---|---|---|
+| `/calling` | 198,429 | 191,910 | 196,000 | 4,090 |
+| `/leads/board` | 194,120 | 187,588 | 193,000 | 5,412 |
+| `/leads/new` | 189,047 | 182,513 | 188,000 | 5,487 |
+| `/leads/walk-in` | 189,047 | 182,513 | 188,000 | 5,487 |
+| `/admin/privacy/[id]` | 189,737 | 183,208 | 189,000 | 5,792 |
+| `/targets` | 189,690 | 183,157 | 189,000 | 5,843 |
+| `/inbox` | 193,544 | 187,013 | 193,000 | 5,987 |
+| `/converting` | 200,380 | 193,855 | 200,000 | 6,145 |
+| `/admin/agents/runs` | 183,358 | 176,826 | 183,000 | 6,174 |
+| `/inventory/returns` | 184,092 | 177,559 | 184,000 | 6,441 |
+| `/settings/notifications` | 188,015 | 181,478 | 188,000 | 6,522 |
+
+No page is over its limit, and none is nearer to it than before. No page has under 500 bytes of room: the least is Calling's, so the 0.2 to 0.6 kB of `fix/fu-two-tabs` fit everywhere. No limit is raised.
+
+**What made the pages grow.** The copies are old: the build of 23-12-2026 (`fu-hr-leave`) has them already. The joins only used up what room was left. From `vs-returns` to `c86718c39` with one commit the frame grew by 348 bytes (the tab's name kept while the next page comes, more words for errors), and by 319 more with the panels; the rest is each page's own: the groups of choices and the changes' foot on Targets (4.6 kB), one call sent at a time and the last one held on the Agent Inbox (0.4 kB). `/inbox` and `/targets` had little room to begin with.
+
+**So that it does not come back:** `app/error.test.tsx` holds both screens to a plain link.
+
+**Where to look when a page is short again** (measured, not mended, since no page needs it now): the merging of class names with the buttons is 6.2 kB of the frame, the shell itself 6 kB, the messages' formatter 4.3 kB.
+
+**Checks so far:** the build and `js-budget` pass. The rest runs.
+
+**Where it stands**
+- Done and pushed: the merge `f8fc46d0b` and the mend `eaeebb1a2`. The mend needs `join/two` with the panels under it.
+- Half done: nothing in the code. The last run of the unit tests and of the two passes of the typecheck on this commit is on its way.
+- Next: the journeys `access`, `shell` and `privacy` on this build (`apps/web/.next` of this worktree), which the seat runs; then `fix/fu-two-tabs`, and measure again.
+- How to measure: `pnpm build`, then `pnpm --filter web js-budget`. For what a page carries: `apps/web/.next/diagnostics/route-bundle-stats.json` names each page's `firstLoadChunkPaths`; a module's number (`,747231,`) found in two files of one page is loaded twice.
+
 ## Review
