@@ -8,7 +8,7 @@ import {
 } from '@shakti/domain';
 import { after } from 'next/server';
 import { AWS_DEFAULT_REGION } from '../aws-region';
-import { onHostedPlatform } from '../hosting';
+import { onHostedPlatform, SITE_ORIGIN } from '../hosting';
 import { logger } from '../log';
 import { sesMailer } from '../mail/ses-mailer';
 import { fcmConfigProblems } from '../notifications/fcm';
@@ -35,7 +35,12 @@ export interface AuthDeps {
   background?: (task: Promise<unknown>) => void;
 }
 
-/** Variables a hosted deployment cannot run without (docs/07-security.md §2). */
+/**
+ * Variables a hosted deployment cannot run without (docs/07-security.md §2). What has a sentence of
+ * its own below, because more than its absence can be wrong, is not repeated here. Left out on
+ * purpose: `DATABASE_URL_READER`, `DATABASE_URL_WEBHOOKS` and the Supabase address, without which
+ * the app reads on its own login, keeps the webhook routes shut and asks for new calls by itself.
+ */
 const PRODUCTION_ENV = [
   'BOS_ENVIRONMENT',
   'BETTER_AUTH_SECRET',
@@ -45,7 +50,14 @@ const PRODUCTION_ENV = [
   'UPSTASH_REDIS_REST_URL',
   'UPSTASH_REDIS_REST_TOKEN',
   'MAILER',
+  'DATABASE_URL',
+  'DATABASE_URL_AUTH',
   'DATABASE_URL_OUTBOX',
+  // Every pool refuses a hosted database it cannot check against its certificate.
+  'DATABASE_CA_CERT',
+  // The customers' documents, and the key that seals them and the bank details.
+  'FILES_BUCKET',
+  'FILES_KMS_KEY_ID',
   'QSTASH_TOKEN',
   'QSTASH_CURRENT_SIGNING_KEY',
   'QSTASH_NEXT_SIGNING_KEY',
@@ -58,13 +70,15 @@ const PUBLISHED_SECRETS = new Set([
   'test-only-secret-test-only-secret-test-only-secret',
 ]);
 const MIN_SECRET_LENGTH = 32;
+/** No real value of a required variable is shorter: one that is, is a slip of the hand. */
+const MIN_VALUE_LENGTH = 8;
 /**
  * The one hosted environment there is (DECISIONS, 20-12-2026). A hosted runtime under any other name
  * refuses to start, so nothing softer than production's rules can be reached on a hosted site.
  */
 const HOSTED_ENVIRONMENT = 'production';
-/** Cloudflare's published Turnstile test keys, which pass or fail every visitor. */
-const TURNSTILE_TEST_KEY = /^[123]x0+AA$/;
+/** Cloudflare's published Turnstile test keys, which pass, fail or ask every visitor. */
+const TURNSTILE_TEST_KEY = /^[123]x0+[ABF]{2}$/;
 
 /**
  * `BOS_ENVIRONMENT=local` marks a production build started on a developer's machine or a CI
@@ -109,23 +123,35 @@ export function hostedRuntime(env: NodeJS.ProcessEnv = process.env): boolean {
 /** The problems that stop a hosted deployment from starting; empty when it may start. */
 export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): string[] {
   const problems: string[] = [];
-  const missing = PRODUCTION_ENV.filter((name) => env[name] === undefined || env[name] === '');
+  // Blanks alone are no value, and blanks around one do not make it longer or another.
+  const given = (name: string) => (env[name] ?? '').trim();
+  const missing = PRODUCTION_ENV.filter((name) => given(name) === '');
   if (missing.length > 0) problems.push(`missing ${missing.join(', ')}`);
+  // `MAILER` and the name of the environment are held to their one value below.
+  const cut = [...PRODUCTION_ENV, 'SES_FROM', 'SENTRY_DSN', 'BACKUP_BUCKET'].filter(
+    (name) =>
+      !['MAILER', 'BOS_ENVIRONMENT', 'BETTER_AUTH_URL', 'BETTER_AUTH_SECRET'].includes(name) &&
+      given(name) !== '' &&
+      given(name).length < MIN_VALUE_LENGTH,
+  );
+  if (cut.length > 0) problems.push(`too short to be a real value: ${cut.join(', ')}`);
 
-  const secret = env.BETTER_AUTH_SECRET ?? '';
+  const secret = given('BETTER_AUTH_SECRET');
   if (secret !== '' && (secret.length < MIN_SECRET_LENGTH || PUBLISHED_SECRETS.has(secret))) {
     problems.push(
       `BETTER_AUTH_SECRET must be a private value of at least ${String(MIN_SECRET_LENGTH)} characters`,
     );
   }
   const environment = env.BOS_ENVIRONMENT ?? '';
-  if (environment !== '' && environment !== HOSTED_ENVIRONMENT) {
+  if (environment.trim() !== '' && environment !== HOSTED_ENVIRONMENT) {
     problems.push(`BOS_ENVIRONMENT must be ${HOSTED_ENVIRONMENT}: there is no other hosted one`);
   }
-  const url = env.BETTER_AUTH_URL ?? '';
-  if (url !== '' && !url.startsWith('https://')) problems.push('BETTER_AUTH_URL must use https');
+  // Links in mails, the sign-in cookies' site and the field app's tokens all come from it.
+  if (given('BETTER_AUTH_URL') !== '' && env.BETTER_AUTH_URL !== SITE_ORIGIN) {
+    problems.push(`BETTER_AUTH_URL must be ${SITE_ORIGIN}: there is no other hosted site`);
+  }
   for (const name of ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY'] as const) {
-    if (TURNSTILE_TEST_KEY.test(env[name] ?? '')) {
+    if (TURNSTILE_TEST_KEY.test(given(name))) {
       problems.push(`${name} is a Cloudflare test key, which turns the bot check off`);
     }
   }
@@ -134,18 +160,18 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
   // in a log opens the account (AUDIT M9).
   const mailer = env.MAILER ?? '';
   if (mailer === 'ses') {
-    if ((env.SES_FROM ?? '') === '') problems.push('MAILER=ses needs SES_FROM');
-  } else if (mailer !== '') {
+    if (given('SES_FROM') === '') problems.push('MAILER=ses needs SES_FROM');
+  } else if (mailer.trim() !== '') {
     problems.push(`MAILER=${mailer} is not a mail provider; production needs ses`);
   }
   // Production reports its failures and alerts to the owner through Sentry; without a DSN no
   // alert is ever sent (audit 2026-10, OPS-4).
-  if ((env.SENTRY_DSN ?? '').trim() === '') {
+  if (given('SENTRY_DSN') === '') {
     problems.push('SENTRY_DSN is required in production, or no failure or alert reaches the owner');
   }
   // The hourly jobs check reads the age of production's newest database copy there; without it no
   // one is told when the copies stop (docs/05-database.md §10).
-  if ((env.BACKUP_BUCKET ?? '').trim() === '') {
+  if (given('BACKUP_BUCKET') === '') {
     problems.push(
       'BACKUP_BUCKET is required in production, or no one is told when the copies stop',
     );
@@ -158,7 +184,7 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
   // segment) are compared directly, so a short one could be guessed (phase 2 design §5.1). Unset,
   // the route is off.
   for (const name of ['GOOGLE_LEADFORM_KEY', 'EXOTEL_INCOMING_SECRET'] as const) {
-    const value = env[name] ?? '';
+    const value = given(name);
     if (value !== '' && value.length < MIN_SECRET_LENGTH) {
       problems.push(`${name} must be at least ${String(MIN_SECRET_LENGTH)} characters when set`);
     }
@@ -166,7 +192,7 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
   // The secret of a WhatsApp quote's Accept button (phase 2 design §7.1): a short one could be
   // guessed and would let anyone make a button that accepts a quote. Unset, no quote goes by
   // WhatsApp.
-  const buttonSecret = env.WHATSAPP_BUTTON_SECRET ?? '';
+  const buttonSecret = given('WHATSAPP_BUTTON_SECRET');
   if (buttonSecret !== '' && buttonSecret.length < MIN_SECRET_LENGTH) {
     problems.push(
       `WHATSAPP_BUTTON_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters when set`,
@@ -177,7 +203,7 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
   problems.push(...mobileKeyProblems(env));
   // One half alone is already named by mobileKeyProblems(); production refuses neither.
   const keyNames = [MOBILE_KEY_ENV.private, MOBILE_KEY_ENV.public];
-  if (keyNames.every((name) => (env[name] ?? '').trim() === '')) {
+  if (keyNames.every((name) => given(name) === '')) {
     problems.push(
       `${keyNames.join(' and ')} must be set in production, or the field app cannot sign in`,
     );

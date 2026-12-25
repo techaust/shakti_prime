@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
+import en from '../../../messages/en.json';
+import { isShortError } from '../../i18n/short-errors';
+import { SITE_CLOSED } from '../../site-shut';
 import { answerLost, mayBeSaved, settle } from './settle';
 
 afterEach(() => {
@@ -30,6 +33,21 @@ describe('settle', () => {
       ok: false,
       error: 'connection_lost',
     });
+  });
+
+  it('says that the site is closed when that is why the call failed, with a sentence every page has', async () => {
+    const answer = await settle<number>(() => Promise.reject(new Error(SITE_CLOSED)));
+    expect(answer).toEqual({ ok: false, error: 'site_closed_save' });
+    expect(en.errors.site_closed_save).toBe(
+      'The site is closed for a short while. What you typed is still here. Try again in a few minutes.',
+    );
+    // The file of sentences is shut with the site.
+    expect(isShortError('site_closed_save')).toBe(true);
+    // No route ran, so nothing was saved.
+    expect([answerLost, mayBeSaved].map((ask) => ask({ error: 'site_closed_save' }))).toEqual([
+      false,
+      false,
+    ]);
   });
 
   it('answers the internal sentence when the call throws before it starts', async () => {

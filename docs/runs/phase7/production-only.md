@@ -689,6 +689,19 @@ If keeping the copy for 30 days needs a line in `infra/aws/backups.yaml`, write 
 - **`CLAUDE.md` line 137 and the skill `migrate-hosted`:** the lead changes them with this slice's pull request.
 - **Now:** seats 18 and 1 review part one, each with their own half. Nothing more is built here until both are in. Part two (the documents of section 1, and what the last merges bring) comes after the last area has merged.
 
+### 25-12-2026, the lead: seat 1's review, ruled
+
+The way of testing is exemplary. **All of E1 to E17 are mended in this slice,** in two rounds.
+
+**Now (nothing of what empties is touched; seats 18 and 14 are still at that):**
+- **E1.** The release's build alone installs its packages flat (`nodeLinker: hoisted`, given to that one install; the lockfile, the repository's own install and every other job stay as they are). Show it in a clean copy: the frozen lockfile, the adapter's build to its end, the packed server started and asked for the health address, a page and an API route, with the same versions as the ordinary install (list the two and compare). If the flat install changes a version or lets a package import what it does not declare, say so and stop.
+  **And it is seen before a release:** a job of its own in CI makes that build whenever `package.json`, the lockfile, `next.config`, `proxy.ts`, `amplify.jsonc`, `release.yml` or the job itself changes, and on `main` once a day by the clock and not at every push, since the minutes and the machines are few. It is no required check at first: say in the report what would make it one.
+- **E2** first of the rest. **E6** with the look before the migration. **E7** whole: the list names everything the server cannot work without, trimmed first, and the address must be the one site. **E9:** all twelve guards get their case. **E10:** the proxy gives the answer itself, and `/closed` goes. **E11, E14, E16** (the measure belongs to the load test, the line to the design). **E8:** the field app's words too, and for a save on the website a sentence of its own, *The site is closed for a short while. What you typed is still here. Try again in a few minutes.*
+
+**With part two (the documents, and what the last merges bring):** E3, E4, E5, E12, E13, E15, E17, the two PostgreSQL 17 tests as a step, and DATABASE §10. E3: part 4 asks *make a new one?*, and the step reads back that the version is newer. E12: no password on a command line, ever.
+
+The changed workflow files stand each in a commit of its own, with one line that says what the owner reads in it.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
@@ -907,3 +920,84 @@ The owner starts the tool on Windows. PostgreSQL's own Windows build prints the 
 *Fix:* look for what stands on the app's tables from outside its schemas (`pg_depend`, `pg_constraint`), with the strangers.
 
 **Cut so far, on a whole database of the app** (every migration, rows in 189 tables), the whole tool through a proxy that counts what it sends: a whole run sends 9,225 statements. Another session, asked before each of them, saw 36 states and no other: full and marked; emptied, noted and barred; the 32 steps of the dropping; the migrator's empty table; made again. Each of the 605 statements up to the emptying's commit was cut twice (never sent; sent, its answer lost), 1,210 cuts: 1,209 left everything as before, line for line, and the lost answer of the commit left the note and the barred logins.
+
+### Part one, one hosted name, seat 1, lane 1117, 25-12-2026
+
+Reviewer: Opus 5.6 at high. Read at `2caa9e3b2` against `main` (`f89d5d880`). Everything ran on 127.0.0.1, with the slice's own database on 54331 and a built server on 3031; no request left the VM. *Run*, *looked at* or *read* says how each finding was established. The trials were made in a throwaway copy; no file of the slice was changed but this section.
+
+**Verdict.** The one hosted name, the shut site, the workflows and the guards on a hosted database hold. **E2 is mended before part two is called done**; E3 to E5 are lines of DEPLOY and one script, and go with part two. None of these holds up the documents part. **E1 is older than this slice and does not block its merge, but no release can be built until it is solved:** the lead decides where.
+
+#### Findings, ranked
+
+| | Severity | Where | What is wrong, and how it shows | Fix | Evidence |
+|---|---|---|---|---|---|
+| E1 | high, older than the slice | `release.yml`, step *Build* (`pnpm exec adapter-nextjs build`); `apps/web/src/proxy.ts` as a Node proxy | Amplify's adapter stops after `next build`: "middleware asset … `@opentelemetry/api` is a directory link the middleware compute cannot package: the package sits in … a pnpm store". The first release would stop at *Build*, with production's database untouched, and nothing could ever be deployed | A choice for the lead: a flat install for the release's build alone (`nodeLinker: hoisted`), or an adapter that packs pnpm's links. Then CI runs the adapter's build, so it is seen before a release | Run twice, on this branch and on `main`: the same error. In a copy whose `node_modules` came from this worktree; not run in CI |
+| E2 | medium, **mend first** | `apps/web/scripts/demo-data-target.ts`, `madeUpDataTarget()` (the `local` branch) | A database at a `localhost` address is never asked for its marks. With the mark of go-live on it, the demo data went in whole (11 people, 5 customers, 6 leads) and so did the load seed (3 people), also through a tunnel with the login `app_user.<project>`. The lead's rule is that neither can run once the group has started. For whom: the owner or the lead with a tunnel to production, or with a copy of it on this computer | Read the marks for a local address too and refuse when `live`; the pre-launch mark stays unasked there. One call and one test | Run |
+| E3 | medium | DEPLOY §6 steps 9 and 10; `set-production-secrets.ps1` | (a) "The vault's own value is taken out first": no script can take a value out of the vault. If it is left, part 4 puts the **old** sign-in secret back and says *done*, and step 9's reading back (*closed* still) does not notice. (b) The script reads back the field app's two keys but no part makes or asks for them; point 1 of the brief says it does. By hand, a key must be written as escaped text inside the JSON file of part 9. The first release meets the same. (c) Part 9 refuses an empty value, so it cannot take the vendors' values out; the step does not say where that is done | Part 4 asks "make a new one?" and keeps the old value under another name in the vault; a part that makes the field app's pair; step 10 names the Secrets Manager console. Read back that the secret has a newer version than step 1 | Read |
+| E4 | medium | DEPLOY §6, steps 1 and 12 | `aws amplifygen3 var set …` is given with no folder. The command reads the app from `apps/web/amplify.jsonc`, as `production-lib.ps1` and `release.yml` say, and both run it there. In a new PowerShell window it does not know the app | "In the folder `apps\web`", or a small script that shuts and opens through `Set-PlainVariable`, which also keeps the 3 KB check | Read |
+| E5 | medium | DEPLOY §2 steps 2 and 10, §5; DATABASE §10; the skill `migrate-hosted` | The commands for the workflows no longer fit them: a release started with `-f seed=true` alone lacks the required `backup`, and `-f environment=…` names an input that is gone, so GitHub refuses each. `release.yml` sends the owner to DEPLOY §2 for the copy, and §2 says nothing of it. The brief wanted §5 changed in the same commit | Part two, before the first run of either | Read |
+| E6 | low | `release.yml`, *A copy made just before this release* | The copy's age is looked at once, before the first approval. The approval of the migration may come a day later, and "re-run the failed job within a day" migrates without a new look. Copies are kept about a day, so the way back may be gone by then | The same look again just before the migration, or a line in DEPLOY: older than two hours at the second approval, start again | Read |
+| E7 | low, older | `apps/web/src/auth/deps.ts`, `productionConfigProblems()` | A hosted server starts with `DATABASE_URL`, `DATABASE_URL_AUTH`, the certificate or the files bucket missing; with a blank or one letter in the Redis, QStash or Turnstile values; with forty blanks as the sign-in secret; with Cloudflare's other published site keys (those that end in `AB`, `BB` and `FF`); and with `https://localhost` or the dropped site as its address. *Production is ready* then stops the release for the database, not for the rest | Trim before looking; add the two addresses, the certificate and the bucket to the list; the site key's pattern takes `[ABF]{2}`; the address must be the one site | Run, table below |
+| E8 | low | `closed-answer.ts`; `apps/field/messages/en.json` | Not everybody is told that the site is closed. A signed-in person who saves a form reads "Something went wrong on our side. Please try again in a minute."; so does a phone, since the field app's words have no `site_closed`. Nothing is lost: the form keeps what was typed | `site_closed` in the field app's words; for the website, say in DEPLOY that the testers are told before | Run; looked at |
+| E9 | low | `site-shut.test.ts`, `release-workflows.test.ts`, `tools/load` | 12 guards that no test notices when they are taken out (list below) | One case each; the two of the shut site first, since their test says "whatever the method or headers" | Run |
+| E10 | low | `proxy.ts`, `closedAddress()` | The closed answer is a rewrite to a whole address. With `next start -H 127.0.0.1` Next.js takes it for another site and asks itself without end: every page and route hangs, and only the health address answers. Not so without `-H`, nor in Amplify's adapter, which takes the path alone | Let the proxy give the answer itself; the route `/closed` and its header then go | Run |
+| E11 | low | `release.yml`, *What production serves now* and *Production serves this commit* | Both read the health address with `curl -f`, which gives nothing for 503, though the shut site names its commit on purpose. A release made while the site is shut skips the look for a commit nobody approved, waits 20 minutes and ends red | Without `-f`; the last step may then say "shut" and stop there | Run against a stand-in |
+| E12 | low | DEPLOY §6, for Windows PowerShell 5.1 | (a) The way back puts the database password on a command line, where the window's history keeps it; the scripts promise never to. (b) `pg_restore` and `pnpm` as typed: PostgreSQL's installer adds no PATH, and `pnpm` is a `.ps1`, which Windows refuses until the owner allows it. (c) Step 5 installs packages inside the hour that began at step 3. (d) `clean-start.ps1` takes a path in quotation marks for no file; `set-production-secrets.ps1` strips them | A hidden prompt into `$env:PGPASSWORD`; `pnpm.cmd` and the tools' folder; step 5 before step 3; one `.Trim` | Read |
+| E13 | low | DEPLOY §6 step 14 | "The lead: the demo data's loader and the load seed refuse it": the lead holds no address of production. And to try the loaders is to rely on the guard under test | The lead reads the two marks in the SQL editor | Read |
+| E14 | low | `apps/web/tests/measures/g2.ts` | `webhooks` sends up to 500 made-up deliveries a second to the hosted site on a flag alone. There is no other hosted site now, so after go-live it would fill the group's inbox. It needs the vendors' values, which few hold | Refuse the site unless its database carries the mark, or leave `webhooks` to this computer | Read |
+| E15 | low | DEPLOY §6 | A tester's phone keeps the work of the test time. After the clean start it is never sent, since it belongs to a person who is gone, and the phone says for good that another person's changes wait | A step: each tester removes the app and installs it again | Read |
+| E16 | low | `proxy.ts`, `matcher` | On Amplify the proxy is a server of its own that loads the secrets when it starts. From now on every API call, delivery and job passes through it, with its body; on `main` only pages did | Measure it with the load test; a line in the design | Read in the adapter |
+| E17 | low | `infra/aws/backups.yaml` | On `main` the rule of one day covered the whole bucket. A copy put under a mistyped name in place of `clean-start/` is now kept for good | Step 4 reads back the key as well as the day | Read |
+
+**Asked by the lead:** DEPLOY §6 does not name the two tests that need PostgreSQL 17's tools as a step. Part two adds it.
+
+#### The start, on the built server
+Each value alone, all others good; a refusing server answers 500 to every request.
+
+| Refused | Started |
+|---|---|
+| The names dev, staging, preview, trial, prod, test, Production, PRODUCTION, `production` with a blank after it, a blank, nothing, and `local` on a hosted platform or with an https address | `production` alone |
+| Missing: the sign-in secret, the address, both Turnstile values, both Redis values, the mailer, the sender, Sentry, the copies' bucket, either field key, the outbox address, the three QStash values | Missing: the app's, the sign-in's and the reader's database address, the certificate, the files bucket and its key, Supabase's address |
+| Published or test values: the example's and CI's sign-in secret, Cloudflare's keys that end in `AA`, the example's WhatsApp phrase, the development field key, the fake AI | Cloudflare's other site keys; the example's sign-in secret with a blank after it |
+| Short or odd: a short sign-in secret, a short Google phrase, field keys of two pairs, an http address, a wrong name of the secret; mail to a log or to the console | One letter for Turnstile, Redis, QStash, Sentry, the bucket, the sender or a database address |
+
+Nothing that `main` required of production is optional now: the list is the same and four conditions became stricter.
+
+#### The shut site
+213 addresses, eleven methods, five callers (nobody, a signed-in person, a signed delivery of QStash, a screen's action, a part of a page): 11,715 requests.
+- **No route ran and the database counted no write.** A person gets the page, a program the envelope with `Retry-After: 600`, the health address its own form. Unknown methods get 400 or 500 from Next.js itself. A request for a part of a page is first sent to its own address, and is closed there.
+- A real form of Google's: 503 and no row while shut, 200 and one row when open.
+- 43 ways round it: 36 addresses (other spellings, `..`, doubled strokes, coded letters, the image service, the static folder, the local file store) and seven headers, most of them ones that Next.js uses inside itself. None got through. The build's static files and the icon are served, as meant.
+- **Amplify's own code,** given the built proxy: every address by seven methods goes to `/closed`, but for the health address. So the proxy does stand before the API routes there, once E1 is solved.
+- A phone keeps its work: `site_closed` ends no sign-in, and it asks again after ten minutes. The Tally connector and the voice worker try again on any 5xx.
+- The page was looked at on a phone's width, light and dark: in order.
+
+#### The workflows against `main`, line by line
+
+| File | What changed | Weaker? |
+|---|---|---|
+| `migrate.yml` | The choice and preview's job are gone. Production's job keeps its environment, its group, its tag check, its pinned action and its secrets; `if:` lost only the choice | no |
+| The action, the pull request's template | Words | no |
+| `load-test.yml` | The address is in the file and no input; environment `load-test`; `main` only, ingestion refused, one secret, `contents: read`, the same pins. It now goes to production, as the owner decided (O2) | the guard on the address is replaced by the file's age, project and first session; each refuses |
+| `release.yml` | One required input, read through `env:`, and one step in *Ready to release*. No job, right, environment, group or pin changed | no; see E6 |
+| `app.yaml`, `files.yaml` | Preview's values, rule and address are gone. Both roles are as they were | narrower |
+| `backups.yaml` | The rule for `clean-start/`; the copying role may not write there and the app's role may not list it | no; see E17 |
+
+Who may start them is as on `main`: by hand, and nothing on a push. GitHub makes an environment that is missing, without a reviewer: a run of `load-test.yml` after its environment is deleted stops at the empty accounts file, before any request.
+
+#### The demo data and the load seed
+Through a stand-in for the hosted address (encrypted, with its own certificate) to the local database: no mark, the live mark beside the pre-launch one, *started fresh* with the pre-launch mark set again, words on the schema `app`, and the live mark alone each refused the demo data, the stock audit's rehearsal, `prepare` and `accounts`, with no row written. With the pre-launch mark alone the demo data and `prepare` went in, so the refusals were the mark's. Another project and another certificate refused. The accounts file: old, from the future, without its project or time, or for another site, each refused.
+
+#### Guards taken out one at a time
+Noticed, 30: the four of the start (another name, Sentry, the bucket, mail to a log); six of the shut site; the six of the demo data; the file's age and project; the copy's age and *none*; approval, `main` and environment of the three workflows; the backups' lock, days and role; preview back in `app.yaml`; a second environment in `amplify.jsonc`.
+
+**Noticed by no test, 12:** the shut site open for one method, or for a part of a page; the load seed that asks for no mark, or takes any bucket; the load run without its look at the file, its first session, its ban on other names or on redirects; `load-test.yml` started by a push, with more rights, or with an action that is not pinned; `migrate.yml` with more rights.
+
+**The tests removed:** each row of the report's table was compared with what stands now, and each rule is covered. Not in that table: the cases for preview's stack in `infra-template.test.ts` and for a malformed `PREVIEW_PROJECT_REF` in the drill's test, whose subject is gone.
+
+#### Not checked
+- The journeys: not run and no sign-in tried. No journey covers the shut site; `uat.spec.ts` and `fixtures.ts` changed in words only.
+- The full security suite, the whole-repository lint, the typecheck and the page budgets: the report's counts were not repeated. 142 unit tests of the files that bear on these points passed, before the trials.
+- PowerShell: no Windows here. The scripts and DEPLOY's commands were read against the rules of 5.1. No `&&`, no `curl`; the scripts are plain ASCII with Windows line ends, `list.txt` is written as ASCII, and the date and the quoting of step 4 are right.
+- k6 is not in this VM: its scripts were read, and their checks run in Node.
+- Anything hosted, and what empties the database, which is seat 18's.

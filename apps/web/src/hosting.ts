@@ -10,3 +10,6 @@ export function onHostedPlatform(env: NodeJS.ProcessEnv = process.env): boolean 
     (value) => value !== undefined && value !== '',
   );
 }
+
+/** The one hosted site there is, at its one address. */
+export const SITE_ORIGIN = 'https://shaktiprime.com';

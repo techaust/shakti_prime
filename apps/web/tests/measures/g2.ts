@@ -14,9 +14,13 @@
 // The voice turn timing runs in the worker's own workspace:
 //   pnpm --filter @shakti/voice-agent exec tsx src/measure-turns.ts
 // A base address other than this machine's is refused without --hosted-run-approved: a run on
-// the hosted site is the owner's go-ahead, never part of a slice. Nothing here runs in CI.
+// the hosted site is the owner's go-ahead, never part of a slice. Whatever the flag, a measure that
+// writes asks the database first (`scripts/measures/target.ts`): the hosted one must carry the
+// owner's mark for made-up data, its project named with --pre-launch-ref and its addresses set, so
+// nothing goes there once the group works in it. Nothing here runs in CI.
 // Usage: pnpm --filter web exec tsx tests/measures/g2.ts <measure|all> [--base-url <url>]
 //        [--port <n>] [--rounds <n>] [--rates 20,50,100] [--seconds <n>] [--graph-ms <n>]
+//        [--pre-launch-ref <project ref>]
 //        [--out <file.json>] [--queue stand-in] [--providers meta_whatsapp,exotel_incoming,…]
 // `--queue stand-in` holds processing off: the server publishes each stored delivery to a local
 // queue stand-in, as a hosted server publishes to QStash, so the answer time alone is measured.
@@ -24,7 +28,9 @@ import { closeWebhookDb } from '@shakti/db/webhooks';
 import { closeDb } from '@shakti/db/testing';
 import { writeFileSync } from 'node:fs';
 import { cpus, totalmem } from 'node:os';
+import { DemoTargetRefused } from '../../scripts/demo-data-target';
 import { markdownTable, type TableRow } from '../../scripts/measures/stats';
+import { assertMeasureTarget, onThisMachine } from '../../scripts/measures/target';
 import { TEST_WEBHOOK_ENV, type WebhookSigningEnv } from '../../src/webhooks/signed-deliveries';
 import {
   DIAL_TARGET_MS,
@@ -75,9 +81,7 @@ const chosen: readonly Measure[] = asked === 'all' ? MEASURES : [asked as Measur
 
 loadRootEnv();
 const baseUrl = option('base-url');
-const local =
-  baseUrl === undefined || ['localhost', '127.0.0.1', '[::1]'].includes(new URL(baseUrl).hostname);
-if (!local && !flag('hosted-run-approved')) {
+if (!onThisMachine(baseUrl) && !flag('hosted-run-approved')) {
   console.error(
     'a run against a hosted site is the owner’s go-ahead: pass --hosted-run-approved only with it',
   );
@@ -172,6 +176,23 @@ function popSetup(): PopSetup {
     dialWhom: env('G2_POP_DIAL_WHOM'),
     callFrom: env('G2_POP_CALL_FROM'),
   };
+}
+
+// Every measure but `outbox`, which has a stand-in alone, writes where it runs.
+if (chosen.some((m) => m !== 'outbox')) {
+  try {
+    await assertMeasureTarget(
+      process.env,
+      { baseUrl, preLaunchRef: option('pre-launch-ref') },
+      (line) => {
+        console.error(line);
+      },
+    );
+  } catch (error) {
+    if (!(error instanceof DemoTargetRefused)) throw error;
+    console.error(`refused: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 const report: Record<string, unknown> = {

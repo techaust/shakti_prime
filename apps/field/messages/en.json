@@ -154,6 +154,7 @@
     "rate_limited_wait": "Too many tries. Wait {minutes, plural, one {# minute} other {# minutes}} before you try again.",
     "offline": "No internet connection. Check your signal and try again.",
     "integration_unavailable": "Signing in isn't working right now. Try again in a few minutes.",
+    "site_closed": "The site is closed for a short while. Try again in a few minutes.",
     "validation_failed": "Check the email and password and try again.",
     "unexpected": "Something went wrong on our side. Try again in a few minutes."
   },

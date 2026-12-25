@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { describe, expect, it } from 'vitest';
+import { publicErrorKeys } from '../../auth/public-errors';
 import { NO_ANSWER, settleForm } from './settle-form';
 
 describe('settleForm', () => {
@@ -13,6 +14,15 @@ describe('settleForm', () => {
     await expect(
       settleForm(() => Promise.reject(new TypeError('Failed to fetch'))),
     ).resolves.toEqual({ error: NO_ANSWER });
+  });
+
+  it('says that the site is closed when that is why the call failed', async () => {
+    await expect(settleForm(() => Promise.reject(new Error('site_closed')))).resolves.toEqual({
+      error: 'site_closed_save',
+    });
+    for (const groups of [['signIn'], ['setPassword'], ['twoFactor']]) {
+      expect(publicErrorKeys(groups)).toContain('site_closed_save');
+    }
   });
 
   it('lets a redirect through: signing in ends in one', async () => {

@@ -12,7 +12,7 @@
 //
 // The environment comes from the repository's .env, as for every script: the database package
 // loads it when imported and opens no connection before the first query, so the target is
-// decided below, and a hosted database asked for its mark, before anything is written.
+// decided below, and the database asked what it holds (its mark), before anything is written.
 import { defaultAuthDeps } from '../src/auth/deps';
 import { firstExecutive } from '../src/auth/operator-principal';
 import { invalidatePrincipal } from '../src/auth/session-principal';

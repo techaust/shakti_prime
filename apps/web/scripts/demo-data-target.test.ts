@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { NotForMadeUpData } from '@shakti/db/made-up-data';
-import { DemoTargetRefused, demoTarget, madeUpDataTarget } from './demo-data-target';
+import {
+  DemoTargetRefused,
+  demoTarget,
+  madeUpDataTarget,
+  type AskTheDatabase,
+} from './demo-data-target';
 
 const PRE_LAUNCH = 'abcdefghijklmnopqrst';
 // A project the person running the loader names to keep it out (made up here).
@@ -178,9 +183,12 @@ describe('madeUpDataTarget', () => {
   it('asks a hosted database for its mark, and says the project and the mark before anything is written', async () => {
     lines.length = 0;
     const asked: string[] = [];
-    const target = await madeUpDataTarget(hosted(PRE_LAUNCH), PRE_LAUNCH, say, (url) => {
-      asked.push(url);
-      return Promise.resolve();
+    const target = await madeUpDataTarget(hosted(PRE_LAUNCH), PRE_LAUNCH, say, {
+      madeUpOnly: (url) => {
+        asked.push(url);
+        return Promise.resolve();
+      },
+      notLive: () => Promise.reject(new Error('asked for the go-live mark alone')),
     });
     expect(target).toEqual({ kind: 'hosted', projectRef: PRE_LAUNCH });
     expect(asked).toEqual([hosted(PRE_LAUNCH).DATABASE_URL]);
@@ -191,7 +199,10 @@ describe('madeUpDataTarget', () => {
 
   it('refuses, and says nothing, when the database does not say so or cannot be asked', async () => {
     lines.length = 0;
-    const ask = () => Promise.reject(new NotForMadeUpData('made-up data never goes there'));
+    const ask: AskTheDatabase = {
+      madeUpOnly: () => Promise.reject(new NotForMadeUpData('made-up data never goes there')),
+      notLive: () => Promise.reject(new Error('asked for the go-live mark alone')),
+    };
     await expect(madeUpDataTarget(hosted(PRE_LAUNCH), PRE_LAUNCH, say, ask)).rejects.toThrow(
       DemoTargetRefused,
     );
@@ -202,9 +213,51 @@ describe('madeUpDataTarget', () => {
     );
   });
 
-  it('asks no database on this machine, and none at an address that is refused', async () => {
-    const ask = () => Promise.reject(new Error('asked'));
-    await madeUpDataTarget(local, undefined, say, ask);
+  // A database at an address of this machine may be production's own, through a tunnel, or a copy of
+  // it: it is asked whether the group works in it, and nothing else, since no local one carries the
+  // pre-launch mark.
+  it('asks every database at an address of this machine whether the group works in it', async () => {
+    lines.length = 0;
+    const asked: string[] = [];
+    const ask: AskTheDatabase = {
+      madeUpOnly: () => Promise.reject(new Error('asked for the pre-launch mark')),
+      notLive: (url) => {
+        asked.push(url);
+        return Promise.resolve();
+      },
+    };
+    const tunnel = 'postgres://outbox_publisher:pw@127.0.0.1:6543/postgres';
+    const env = { ...local, DATABASE_URL_OUTBOX: tunnel };
+    expect(await madeUpDataTarget(env, undefined, say, ask)).toEqual({ kind: 'local' });
+    // `localhost` and 127.0.0.1 can be two servers, so each is asked; the same one is asked once.
+    expect(asked).toEqual([local.DATABASE_URL, local.DATABASE_URL_AUTH, tunnel]);
+    expect(lines).toEqual(['target: the database on this machine']);
+  });
+
+  it('refuses one at an address of this machine that the group works in, or that cannot be asked', async () => {
+    lines.length = 0;
+    const tunnel = 'postgres://outbox_publisher:pw@127.0.0.1:6543/postgres';
+    const ask: AskTheDatabase = {
+      madeUpOnly: () => Promise.reject(new Error('asked for the pre-launch mark')),
+      notLive: (url) =>
+        url === tunnel
+          ? Promise.reject(new NotForMadeUpData('the group works in it'))
+          : Promise.resolve(),
+    };
+    await expect(
+      madeUpDataTarget({ ...local, DATABASE_URL_OUTBOX: tunnel }, undefined, say, ask),
+    ).rejects.toThrow(DemoTargetRefused);
+    // Nothing listens on port 1.
+    const nobody = 'postgres://app_user:pw@127.0.0.1:1/postgres';
+    await expect(
+      madeUpDataTarget({ ...local, DATABASE_URL: nobody }, undefined, say),
+    ).rejects.toThrow(/could not be asked/);
+    expect(lines).toEqual([]);
+  });
+
+  it('asks none at an address that is refused', async () => {
+    const asked = () => Promise.reject(new Error('asked'));
+    const ask: AskTheDatabase = { madeUpOnly: asked, notLive: asked };
     await expect(madeUpDataTarget(hosted(PRE_LAUNCH), undefined, say, ask)).rejects.toThrow(
       DemoTargetRefused,
     );

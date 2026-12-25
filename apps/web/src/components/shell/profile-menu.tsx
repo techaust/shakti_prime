@@ -22,7 +22,7 @@ import { signOut } from '../../actions/auth';
 import type { ErrorKey } from '../../i18n/types';
 import { isTheme, THEMES } from '../../screens/theme-values';
 import { useSayError } from '../../i18n/use-error-words';
-import { connectionDropped } from '../screens/settle';
+import { noAnswerKey } from '../screens/settle';
 import { useContrastChoice, useForgetThemeOnThisDevice, useThemeChoice } from '../theme';
 import type { CompanyOption } from './menu-triggers';
 import { leavePage } from './leave-page';
@@ -163,7 +163,7 @@ export function ProfileItems({
             forgetTheme();
             throw signedOut;
           }
-          toast.error(sayError(connectionDropped(error) ? 'connection_lost' : 'internal'));
+          toast.error(sayError(noAnswerKey(error)));
           stayed();
         }
       });

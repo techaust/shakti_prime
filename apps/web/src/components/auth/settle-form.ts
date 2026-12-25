@@ -2,6 +2,7 @@
 
 import { unstable_rethrow } from 'next/navigation';
 import type { FormState } from '../../actions/auth';
+import { SITE_CLOSED } from '../../site-shut';
 
 /** The state of a form whose answer never arrived; `FormNotice` says it in words. */
 export const NO_ANSWER = 'no_answer';
@@ -19,6 +20,7 @@ export async function settleForm<S extends FormState>(
     return await call();
   } catch (error) {
     unstable_rethrow(error);
-    return { error: NO_ANSWER };
+    const closed = error instanceof Error && error.message === SITE_CLOSED;
+    return { error: closed ? 'site_closed_save' : NO_ANSWER };
   }
 }
