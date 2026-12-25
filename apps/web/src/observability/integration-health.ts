@@ -27,7 +27,7 @@ import {
 import { logger } from '../log';
 import { readDeliveryCheck, rememberProbe } from '../workers/events/probe';
 import { takesWebhooks } from '../webhooks/providers';
-import { lastRefusals, refusedLastDay } from '../webhooks/refusals';
+import { lastRefusals, refusedLately } from '../webhooks/refusals';
 import { lastPublisherRun } from '../workers/outbox';
 
 /**
@@ -125,7 +125,7 @@ export async function readIntegrationHealth(
     store.read('refused', () =>
       Promise.all(
         WEBHOOK_PROVIDERS.map(async (p) => ({
-          lastDay: await refusedLastDay(keyValue, p, now),
+          ...(await refusedLately(keyValue, p, now)),
           at: await lastRefusals(keyValue, p),
         })),
       ),
@@ -142,13 +142,13 @@ export async function readIntegrationHealth(
         return {
           ...p,
           configured: takesWebhooks(p.provider),
-          refused24h: turnedAway?.lastDay.all ?? 0,
-          refusedWrong24h: turnedAway?.lastDay.wrong ?? 0,
+          refused24h: turnedAway?.lastDay ?? 0,
+          turnedAwayLately: turnedAway?.mayBeMissing ?? 0,
           refusedAt: turnedAway?.at ?? [],
         };
       }),
       failed: stored.failed,
-      unknownNumber: stored.unknownNumber,
+      reachedNobody: stored.reachedNobody,
     },
     deadLetters: outbox.deadLetters,
     connectors: connectors.linked,

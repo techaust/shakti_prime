@@ -1,3 +1,5 @@
+import type { WebhookSetAside } from '@shakti/contracts';
+
 // Integration Health's reading of the outbox (docs/03-roadmap-appendix/phase1.md §5.2). Pure functions, so the
 // screen and its tests share them.
 
@@ -55,22 +57,20 @@ export const CHECK_POLL_TRIES = 20;
  * Why a message from another system failed, as the page names it (phase 2 design §5.1): the
  * backbone's own codes, and `other` for a code a provider's handler gives.
  */
-const WEBHOOK_REASONS = [
-  'payload_unreadable',
-  'handler_failed',
-  'too_many_attempts',
+const WEBHOOK_REASONS = {
+  payload_unreadable: true,
+  handler_failed: true,
+  too_many_attempts: true,
   // A lead form's delivery set aside by its handler until the form is connected (I1).
-  'form_unmapped',
-  'form_map_incomplete',
-  'page_token_missing',
-  'page_token_refused',
-  'lead_unreadable',
-  'lead_fetch_refused',
-] as const;
-export type WebhookReasonKey = (typeof WEBHOOK_REASONS)[number] | 'other';
+  form_unmapped: true,
+  form_map_incomplete: true,
+  page_token_missing: true,
+  page_token_refused: true,
+  lead_unreadable: true,
+  lead_fetch_refused: true,
+} as const satisfies Record<WebhookSetAside, true>;
+export type WebhookReasonKey = WebhookSetAside | 'other';
 
 export function webhookReason(code: string): WebhookReasonKey {
-  return (WEBHOOK_REASONS as readonly string[]).includes(code)
-    ? (code as WebhookReasonKey)
-    : 'other';
+  return Object.hasOwn(WEBHOOK_REASONS, code) ? (code as WebhookSetAside) : 'other';
 }

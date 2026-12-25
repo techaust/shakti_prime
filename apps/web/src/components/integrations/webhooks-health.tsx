@@ -2,7 +2,7 @@
 
 import type {
   FailedWebhook,
-  UnknownNumberWebhook,
+  ReachedNobodyWebhook,
   WebhookHealth,
   WebhookProviderHealth,
 } from '@shakti/contracts';
@@ -20,8 +20,8 @@ import { useCommand } from '../screens/use-command';
  * Integration health › Messages from other systems (docs/03-roadmap-appendix/phase2.md §5.1): per
  * system the last day's messages received, handled, failed and turned away, those waiting and the
  * oldest; then the failed ones, newest first, with Process again on those this person may put back
- * while acting for the companies chosen (ADR 0016), and the WhatsApp messages to a number no company
- * has here, which stay in sight after the first page has let them go. Counts and times change from minute to minute,
+ * while acting for the companies chosen (ADR 0016), and the messages and calls that reached nobody,
+ * each with why, which stay in sight after the first page has let them go. Counts and times change from minute to minute,
  * so screenshots mask them.
  */
 export function WebhooksHealth({
@@ -158,12 +158,17 @@ export function WebhooksHealth({
     },
   ];
 
-  const unknownColumns: DataGridColumn<UnknownNumberWebhook>[] = [
+  const nobodyColumns: DataGridColumn<ReachedNobodyWebhook>[] = [
+    { id: 'source', header: t('columns.source'), cell: (r) => source(r.provider), primary: true },
+    {
+      id: 'reason',
+      header: t('columns.reason'),
+      cell: (r) => <span data-dynamic>{t(`webhooks.nobodyWhy.${r.cause}`)}</span>,
+    },
     {
       id: 'receivedAt',
       header: t('columns.receivedAt'),
       cell: (r) => <DateTime value={r.receivedAt} />,
-      primary: true,
     },
     {
       id: 'messages',
@@ -210,19 +215,19 @@ export function WebhooksHealth({
         empty={<EmptyState message={t('webhooks.empty')} />}
       />
       <FailureMessage failure={replay.failure} />
-      {initial.unknownNumber.total === 0 ? null : (
+      {initial.reachedNobody.total === 0 ? null : (
         <>
           <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
-            <h3 className="font-medium">{t('webhooks.unknownHeading')}</h3>
+            <h3 className="font-medium">{t('webhooks.nobodyHeading')}</h3>
             <span data-dynamic className="text-text-muted">
-              {t('webhooks.unknownTotal', { count: initial.unknownNumber.total })}
+              {t('webhooks.nobodyTotal', { count: initial.reachedNobody.total })}
             </span>
           </div>
-          <p className="text-text-muted">{t('webhooks.unknownIntro')}</p>
+          <p className="text-text-muted">{t('webhooks.nobodyIntro')}</p>
           <DataGrid
-            caption={t('webhooks.unknownCaption')}
-            columns={unknownColumns}
-            rows={initial.unknownNumber.items}
+            caption={t('webhooks.nobodyCaption')}
+            columns={nobodyColumns}
+            rows={initial.reachedNobody.items}
             rowKey={(r) => r.inboxId}
             empty={null}
           />

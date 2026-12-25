@@ -12,8 +12,8 @@ export const LIMITS = {
   provenFor: DAY,
   /** Messages with a wrong secret one after another, with none let in between: ours is wrong. */
   turnedAwayInARow: 3,
-  /** So many of them in the last 24 hours are told of, though one was let in since. */
-  turnedAwayInADay: 3,
+  /** So many turned away in the last days (`LOST_FOR_DAYS`) are told of, though one was let in since. */
+  turnedAwayLately: 3,
   /** How long each system may be silent and still be quiet rather than unknown. */
   quietFor: { whatsapp: 3 * DAY, calls: 3 * DAY, forms: 14 * DAY, voice: 14 * DAY },
   /** A shop closes Tally at night; closed for longer, somebody has to look. */

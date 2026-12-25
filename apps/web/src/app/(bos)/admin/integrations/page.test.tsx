@@ -170,16 +170,39 @@ describe('Is everything working?', () => {
     expect(page).toMatch(/href="\/admin\/integrations\/details#integrations-webhooks"/);
   });
 
+  it('says No over calls that reached nobody, behind others that came in, and what to do', async () => {
+    const lost = (cause: 'number_unknown' | 'number_shared' | 'call_unreadable', count = 9) =>
+      over(
+        provider('exotel_incoming', {
+          failures: [{ cause, count, oldestAt: minutesAgo(40 * 60), again: [] }],
+        }),
+      );
+    const unknown = await lost('number_unknown');
+    expect(answerOf(unknown)).toMatch(/^No\. Calls needs a person\./);
+    expect(unknown).toContain('9 calls came to a number no company has here');
+    expect(unknown).toContain('The first came in <time');
+    expect(unknown).toContain(
+      'In the last 3 days. Nobody here saw them. The list of the calling service shows who called and which number: call them back. Then add the number to its company in Settings, under Companies, or ask the developer to have it switched off.',
+    );
+    expect(unknown).toMatch(/href="\/settings\/companies"[^>]*>Open Companies</);
+    const shared = await lost('number_shared', 1);
+    expect(shared).toContain('1 call came to a number that more than one company has');
+    expect(shared).toMatch(/href="\/settings\/companies"[^>]*>Open Companies</);
+    const unreadable = await lost('call_unreadable');
+    expect(unreadable).toContain('9 calls came in that could not be read');
+    for (const page of [unknown, shared, unreadable]) expect(page).not.toContain('Yes.');
+  });
+
   it('names what was turned away though it works again, and where to fetch it', async () => {
     const page = await over(
       provider('google_leadform', {
         refused24h: 30,
-        refusedWrong24h: 30,
+        turnedAwayLately: 30,
         refusedAt: [minutesAgo(30), minutesAgo(31), minutesAgo(32)],
       }),
     );
     expect(answerOf(page)).toMatch(
-      /^Yes\. All 8 connections that are set up work\. Some messages were turned away in the last 24 hours\. See What to do\./,
+      /^Yes\. All 8 connections that are set up work\. Some messages were turned away in the last 3 days\. See What to do\./,
     );
     expect(page).toContain('Google forms: 30 messages were turned away');
     expect(page).toContain('Look for the leads in Google Ads, under the form');

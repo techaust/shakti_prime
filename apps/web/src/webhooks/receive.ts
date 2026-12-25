@@ -12,7 +12,7 @@ import { workerFailure } from '../workers/route-answers';
 import { processWebhook } from '../workers/webhooks/process';
 import { metaChallenge } from './checks';
 import type { Delivery, WebhookEnv, WebhookVerifier } from './providers';
-import { countRefusal } from './refusals';
+import { countRefusal, type TurnedAway } from './refusals';
 
 /** What a webhook route reaches beyond the request; tests pass their own. */
 export interface WebhookDeps {
@@ -80,6 +80,12 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
   });
 }
 
+/**
+ * The systems that do not send a delivery again when it is answered 503: a customer's call is told
+ * of while it goes on, and the call then goes its way.
+ */
+const SENT_ONCE: ReadonlySet<WebhookProvider> = new Set(['exotel_incoming']);
+
 /** The longest provider event id kept; a longer one is keyed on the stored payload's checksum. */
 const EVENT_ID_MAX = 200;
 
@@ -146,13 +152,13 @@ export interface ReceiveOptions {
  * order:
  * 1. the provider's secrets and the receiver's connection, else `503 integration_unavailable`
  *    before the body is read (production until the final phase, question 13);
- * 2. the body read once, up to the provider's cap, else `400 validation_failed`;
+ * 2. the body read once, up to the provider's cap, else `400 validation_failed`, counted as below;
  * 3. the provider's check, else `401 unauthorized`, counted per provider and hour in the
- *    key-value store, and nothing stored;
+ *    key-value store (`refusals.ts`), and nothing stored;
  * 4. the delivery stored once as `webhook_receiver` (`app.webhook_receive()`), with the identity
  *    numbers a person typed in it masked (`WebhookVerifier.maskText`) and the checksum of what is
  *    stored (`storedChecksum()`), keyed on the provider's event id or that checksum, else `503` so
- *    the provider delivers it again;
+ *    the provider delivers it again, and counted where it does not (`SENT_ONCE`);
  * 5. a new row published to the worker with its id as the deduplication id (a failed publish is
  *    logged and the sweep publishes the row later), or, with no queue (locally and in CI),
  *    processed in this process after the answer; a repeat is answered and not published again;
@@ -174,12 +180,23 @@ export function receiveWebhook<S>(
       return refuse('integration_unavailable', requestId);
     }
 
+    const now = deps.now();
+    // One that is not counted is turned away all the same.
+    const countLetGo = async (problem: TurnedAway) => {
+      try {
+        await countRefusal(deps.keyValue(), provider, problem, now);
+      } catch (error) {
+        logger.log('warn', 'webhooks.refusal_not_counted', { requestId, provider, error });
+      }
+    };
+
     const raw =
       options.source === 'query'
         ? new TextEncoder().encode(new URL(request.url).search.slice(1))
         : await readBytesWithin(request, verify.maxBytes);
     if (raw === undefined || raw.byteLength > verify.maxBytes) {
       logger.log('warn', 'webhooks.too_large', { requestId, provider });
+      await countLetGo('too_large');
       return refuse('validation_failed', requestId);
     }
     const delivery: Delivery = {
@@ -190,15 +207,10 @@ export function receiveWebhook<S>(
       params: await paramsOf(context),
     };
 
-    const now = deps.now();
     const check = await verify.check(delivery, secrets, now);
     if (!check.ok) {
       logger.log('warn', 'webhooks.refused', { requestId, provider, problem: check.problem });
-      try {
-        await countRefusal(deps.keyValue(), provider, check.problem, now);
-      } catch (error) {
-        logger.log('warn', 'webhooks.refusal_not_counted', { requestId, provider, error });
-      }
+      await countLetGo(check.problem);
       return refuse('unauthorized', requestId);
     }
 
@@ -214,6 +226,7 @@ export function receiveWebhook<S>(
       stored = await within(deps.store(provider, eventId, kept, sha256), STORE_BUDGET_MS);
     } catch (error) {
       logger.log('error', 'webhooks.store_failed', { requestId, provider, error });
+      if (SENT_ONCE.has(provider)) await countLetGo('not_stored');
       return refuse('integration_unavailable', requestId);
     }
 

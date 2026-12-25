@@ -1,4 +1,4 @@
-import type { IntegrationHealthResponse } from '@shakti/contracts';
+import { LOST_FOR_DAYS, type IntegrationHealthResponse } from '@shakti/contracts';
 import { Button, StatusBadge, type StatusTone } from '@shakti/ui';
 import { LeadsIcon, MessagesIcon, TallyIcon, WentWrongIcon } from '@shakti/ui/icons';
 import { PlainTable } from '@shakti/ui/plain-table';
@@ -32,11 +32,13 @@ const STATE_TONE = {
 const LEADS_TO = {
   settings_missing: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
   turned_away: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
-  turned_away_today: {
+  turned_away_lately: {
     href: '/admin/integrations/details#integrations-webhooks',
     label: 'details',
   },
   number_unknown: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
+  number_shared: { href: '/settings/companies', label: 'companies' },
+  call_unreadable: { href: '/admin/integrations/details#integrations-webhooks', label: 'details' },
   form_not_connected: { href: '/settings/lead-sources', label: 'connect' },
   form_not_matched: { href: '/settings/lead-sources', label: 'match' },
   page_access: { href: '/settings/lead-sources', label: 'page' },
@@ -65,8 +67,10 @@ const LEADS_TO = {
 /** What the time beside a line is of; "Since" where nothing says more. */
 const SINCE = {
   settings_missing: 'lastIn',
-  turned_away_today: 'lastOne',
+  turned_away_lately: 'lastOne',
   number_unknown: 'first',
+  number_shared: 'first',
+  call_unreadable: 'first',
   form_not_connected: 'first',
   form_not_matched: 'first',
   page_access: 'first',
@@ -127,6 +131,7 @@ export async function ConnectionsOverview({
                 title={t(`problem.${task.problem}`, {
                   ...wordsOf(task, companies),
                   connection: t(`names.${task.connection}`),
+                  system: task.connection,
                 })}
                 {...(task.since === null
                   ? {}
@@ -142,6 +147,7 @@ export async function ConnectionsOverview({
                     {t(`detail.${task.problem}`, {
                       connection: t(`names.${task.connection}`),
                       system: task.connection,
+                      days: LOST_FOR_DAYS,
                       count: task.companies.length,
                       companies: namesOf(task.companies),
                     })}
@@ -254,7 +260,11 @@ async function Act({
       <SendHeldAgain first={first} ids={(health?.deadLetters.items ?? []).map((e) => e.eventId)} />
     );
   }
-  const { href, label } = LEADS_TO[task.problem];
+  // A company's own number for calls is a setting; WhatsApp's is the developer's to connect.
+  const { href, label } =
+    task.problem === 'number_unknown' && task.connection === 'calls'
+      ? LEADS_TO.number_shared
+      : LEADS_TO[task.problem];
   return (
     <Button asChild variant={first ? 'primary' : 'secondary'}>
       <Link href={href}>{t(`open.${label}`)}</Link>

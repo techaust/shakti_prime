@@ -1,4 +1,4 @@
-import type { WebhookErrorCode, WebhookProvider } from '@shakti/contracts';
+import type { WebhookErrorCode, WebhookNote, WebhookProvider } from '@shakti/contracts';
 import type { WebhookPayload } from './contracts';
 import { handleGoogleLeadform, handleMetaLeadgen } from './lead-forms';
 import { handleExotelIncoming } from './exotel-incoming';
@@ -14,22 +14,25 @@ export interface WebhookHandlerContext {
   attempts: number;
 }
 
+/** The systems of which one delivery may be of several companies, so that it is filed under none. */
+type OfSeveralCompanies = 'meta_whatsapp' | 'livekit';
+
 /**
  * The outcome of a handler: the company the delivery belongs to, when it names one, recorded on
- * the row. A handler makes each item it records idempotent by the provider's own id, since a
- * delivery is processed once but its items may arrive again in another delivery.
+ * the row, and a code the row keeps. A handler makes each item it records idempotent by the
+ * provider's own id, since a delivery is processed once but its items may arrive again in another
+ * delivery.
+ * - With `failed`, why it was set aside for good (a lead form nobody has connected yet), shown on
+ *   Integration health's failed list with Process again. Any code asks for a person.
+ * - Handled, a note of `WEBHOOK_NOTES`, whose table says what the page of the connections makes of
+ *   it. One that reached no company has to say why: without a word it would count as a message
+ *   that went through, and what a customer sent would be lost under a Yes.
  */
-export interface WebhookHandled {
-  entityId: number | null;
-  /**
-   * A code the row keeps: with `failed`, why the handler set the delivery aside for good (a lead
-   * form nobody has connected yet), shown on Integration health's failed list with Process again;
-   * without it, a note on a processed row (a provider's test lead, which makes nothing; a WhatsApp
-   * number of no company, `whatsapp_number_unknown`).
-   */
-  code?: WebhookErrorCode;
-  failed?: boolean;
-}
+export type WebhookHandled<P extends WebhookProvider = WebhookProvider> =
+  | { entityId: number; code?: WebhookNote; failed?: false }
+  | { entityId: null; code: WebhookNote; failed?: false }
+  | { entityId: number | null; code: WebhookErrorCode; failed: true }
+  | (P extends OfSeveralCompanies ? { entityId: null; code?: undefined; failed?: false } : never);
 
 /**
  * A provider's handler (docs/03-roadmap-appendix/phase2.md §5.1). It acts only through domain
@@ -40,7 +43,7 @@ export interface WebhookHandled {
 export type WebhookHandler<P extends WebhookProvider> = (
   payload: WebhookPayload<P>,
   context: WebhookHandlerContext,
-) => Promise<WebhookHandled>;
+) => Promise<WebhookHandled<P>>;
 
 export type WebhookHandlers = { readonly [P in WebhookProvider]?: WebhookHandler<P> };
 

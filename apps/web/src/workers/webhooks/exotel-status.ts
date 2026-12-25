@@ -77,7 +77,7 @@ function referenceOf(payload: ExotelCallStatusWebhook): string | undefined {
  * as `system:workers` with the platform-only `calls.process`:
  * 1. the call is found by the reference the signed status address carried and the CallSid
  *    (`app.provider_call_for_report()`); a report of no call of ours, or of a call that holds
- *    another CallSid, records nothing;
+ *    another CallSid, records nothing (`call_report_unmatched`);
  * 2. the status is recorded in the call's company (`calls.provider_call.record`), which takes the
  *    CallSid when the dial could not, moves the status only forward (a repeated or late report
  *    changes nothing back) and announces the end (`calls.dial.completed`);
@@ -92,11 +92,11 @@ export function exotelStatusHandler(deps: ExotelStatusDeps = defaultDeps) {
   return async (
     payload: ExotelCallStatusWebhook,
     context: Pick<WebhookHandlerContext, 'requestId'>,
-  ): Promise<WebhookHandled> => {
+  ): Promise<WebhookHandled<'exotel_status'>> => {
     const { requestId } = context;
     const ref = referenceOf(payload);
     const sid = ProviderCallSidSchema.safeParse(payload.CallSid);
-    if (ref === undefined || !sid.success) return { entityId: null };
+    if (ref === undefined || !sid.success) return { entityId: null, code: 'call_report_unmatched' };
     const found = await executeQuery(
       systemWorkersPrincipal(null),
       { entityIds: [], requestId },
@@ -105,7 +105,7 @@ export function exotelStatusHandler(deps: ExotelStatusDeps = defaultDeps) {
     );
     if (found === undefined) {
       logger.log('warn', 'calls.status_unmatched', { requestId, providerCallId: ref });
-      return { entityId: null };
+      return { entityId: null, code: 'call_report_unmatched' };
     }
     const entityId = found.entityId;
     const workers = systemWorkersPrincipal(entityId);

@@ -1,3 +1,4 @@
+import { LOST_FOR_DAYS } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { integrationHealth } from '../../../../actions/integrations';
@@ -65,7 +66,7 @@ async function Answer({ verdict }: { verdict: ConnectionsVerdict }) {
     ),
   });
   // It works again, and what was turned away meanwhile is still not here.
-  const missed = verdict.lost ? [t('answer.lost')] : [];
+  const missed = verdict.lost ? [t('answer.lost', { days: LOST_FOR_DAYS })] : [];
   const words = () => {
     if (checkedAt === null) return [t('answer.notRead')];
     if (answer === 'none') return [t('answer.none')];

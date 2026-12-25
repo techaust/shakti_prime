@@ -1,4 +1,4 @@
-import { newId, type WebhookProvider } from '@shakti/contracts';
+import { LOST_FOR_DAYS, newId, type WebhookProvider } from '@shakti/contracts';
 import { isAadhaarNumber, verhoeffCheckDigit } from '@shakti/contracts/masking';
 import { memoryKeyValue } from '@shakti/domain';
 import { createHash } from 'node:crypto';
@@ -8,7 +8,7 @@ import googleLeadform from './fixtures/google-leadform.json';
 import type { QStashConfig } from '../workers/qstash';
 import { WEBHOOK_BODY_MAX_BYTES, WEBHOOK_VERIFIERS, type WebhookEnv } from './providers';
 import { metaHandshake, receiveWebhook, storedChecksum, type WebhookDeps } from './receive';
-import { lastRefusals, refusedKey, refusedLastDay } from './refusals';
+import { lastRefusals, refusedKey, refusedLately } from './refusals';
 import {
   everyProvider,
   exotelIncomingDelivery,
@@ -293,7 +293,10 @@ describe('receiveWebhook', () => {
       expect(h.rows.size).toBe(0);
       expect(h.published).toEqual([]);
       expect(await h.keyValue.get(refusedKey(d.provider, NOW))).toBe('1');
-      expect(await refusedLastDay(h.keyValue, d.provider, NOW)).toEqual({ all: 1, wrong: 1 });
+      expect(await refusedLately(h.keyValue, d.provider, NOW)).toEqual({
+        lastDay: 1,
+        mayBeMissing: 1,
+      });
       expect(await lastRefusals(h.keyValue, d.provider)).toEqual([NOW.toISOString()]);
     }
   });
@@ -317,7 +320,10 @@ describe('receiveWebhook', () => {
           status: 401,
         });
       }
-      expect(await refusedLastDay(h.keyValue, d.provider, NOW)).toEqual({ all: 3, wrong: 0 });
+      expect(await refusedLately(h.keyValue, d.provider, NOW)).toEqual({
+        lastDay: 3,
+        mayBeMissing: 0,
+      });
       expect(await lastRefusals(h.keyValue, d.provider)).toEqual([]);
     }
   });
@@ -345,7 +351,7 @@ describe('receiveWebhook', () => {
     expect((await call(d, noReceiver)).status).toBe(503);
   });
 
-  it('refuses a body over the cap with 400 before checking it', async () => {
+  it('refuses a body over the cap with 400 before checking it, and counts it as a stranger’s', async () => {
     const h = harness();
     const big = JSON.stringify({ lead_id: 'x', padding: 'p'.repeat(WEBHOOK_BODY_MAX_BYTES) });
     const answer = await route(
@@ -353,7 +359,11 @@ describe('receiveWebhook', () => {
       h,
     )(new Request(`${TEST_ORIGIN}/api/v1/webhooks/google/leadform`, { method: 'POST', body: big }));
     expect(answer.status).toBe(400);
-    expect(await h.keyValue.get(refusedKey('google_leadform', NOW))).toBeNull();
+    expect(await refusedLately(h.keyValue, 'google_leadform', NOW)).toEqual({
+      lastDay: 1,
+      mayBeMissing: 0,
+    });
+    expect(await lastRefusals(h.keyValue, 'google_leadform')).toEqual([]);
   });
 
   it('answers 503 when the delivery cannot be stored, so the provider sends it again', async () => {
@@ -361,6 +371,37 @@ describe('receiveWebhook', () => {
     const answer = await call(whatsappDelivery(), h);
     expect(answer.status).toBe(503);
     expect(h.published).toEqual([]);
+  });
+
+  it('counts what could not be stored as missing only where it is never sent again', async () => {
+    for (const d of await everyProvider(NOW)) {
+      const h = harness({ store: () => Promise.reject(new Error('statement timeout')) });
+      expect((await call(d, h)).status).toBe(503);
+      const lost = d.provider === 'exotel_incoming' ? 1 : 0;
+      expect(await refusedLately(h.keyValue, d.provider, NOW), d.provider).toEqual({
+        lastDay: lost,
+        mayBeMissing: lost,
+      });
+      // The secret was right, so nothing says that it is wrong.
+      expect(await lastRefusals(h.keyValue, d.provider)).toEqual([]);
+    }
+  });
+
+  it('knows on Monday what was turned away on Saturday, and no longer on Tuesday', async () => {
+    // The store forgets by its own clock, as the counts would be forgotten.
+    let clock = NOW.getTime();
+    const keyValue = memoryKeyValue(() => clock);
+    const h = harness({ keyValue: () => keyValue });
+    const [wrong] = (await everyProvider(NOW)).filter((d) => d.provider === 'google_leadform');
+    if (wrong === undefined) throw new Error('expected the lead form’s delivery');
+    for (let i = 0; i < 4; i += 1) await call(wrong, h, true);
+    const after = (hours: number) => {
+      clock = NOW.getTime() + hours * 3_600_000;
+      return refusedLately(keyValue, 'google_leadform', new Date(clock));
+    };
+    expect(await after(40)).toEqual({ lastDay: 0, mayBeMissing: 4 });
+    expect(await after(LOST_FOR_DAYS * 24 - 1)).toEqual({ lastDay: 0, mayBeMissing: 4 });
+    expect(await after(LOST_FOR_DAYS * 24 + 1)).toEqual({ lastDay: 0, mayBeMissing: 0 });
   });
 
   it('answers 503 within 2 seconds when the store does not answer in its share', async () => {

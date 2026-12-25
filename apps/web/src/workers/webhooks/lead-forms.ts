@@ -4,6 +4,7 @@ import type {
   IngestSourceProvider,
   LeadAttribution,
   MetaLeadDetails,
+  WebhookSetAside,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -192,11 +193,11 @@ export function metaLeadgenHandler(deps: () => LeadFormDeps = defaultDeps) {
   return async function handleMetaLeadgen(
     payload: WebhookPayload<'meta_leadgen'>,
     context: WebhookHandlerContext,
-  ): Promise<WebhookHandled> {
+  ): Promise<WebhookHandled<'meta_leadgen'>> {
     const { meta, cipher } = deps();
     const { requestId } = context;
     let entityId: number | null = null;
-    let setAside: string | undefined;
+    let setAside: WebhookSetAside | undefined;
     for (const entry of payload.entry) {
       for (const change of entry.changes) {
         const value = change.value;
@@ -261,7 +262,10 @@ export function metaLeadgenHandler(deps: () => LeadFormDeps = defaultDeps) {
         if (code !== undefined) setAside ??= code;
       }
     }
-    return setAside === undefined ? { entityId } : { entityId, code: setAside, failed: true };
+    if (setAside !== undefined) return { entityId, code: setAside, failed: true };
+    // Nothing in it named a lead, so there was nothing to read.
+    if (entityId === null) return { entityId, code: 'payload_unreadable', failed: true };
+    return { entityId };
   };
 }
 
@@ -269,7 +273,7 @@ export function googleLeadformHandler() {
   return async function handleGoogleLeadform(
     payload: WebhookPayload<'google_leadform'>,
     context: WebhookHandlerContext,
-  ): Promise<WebhookHandled> {
+  ): Promise<WebhookHandled<'google_leadform'>> {
     const { requestId } = context;
     const formId = String(payload.form_id);
     const source = await lookUpSource('google_leadform', formId, requestId);

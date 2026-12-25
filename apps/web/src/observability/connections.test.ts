@@ -132,15 +132,15 @@ function messageLines(connection: Sender): Lines {
       },
     ],
     // C: one message let in wiped out every refusal before it.
-    turned_away_today: [
+    turned_away_lately: [
       {
-        name: 'thirty turned away today, and one let in since',
+        name: 'thirty turned away since Saturday, and one let in since',
         change: one({
           refused24h: 34,
-          refusedWrong24h: 30,
+          turnedAwayLately: 30,
           refusedAt: [minutesAgo(21), minutesAgo(22), minutesAgo(23)],
         }),
-        task: { problem: 'turned_away_today', count: 30, since: minutesAgo(21) },
+        task: { problem: 'turned_away_lately', count: 30, since: minutesAgo(21) },
       },
     ],
     turned_away: [
@@ -187,7 +187,7 @@ function messageLines(connection: Sender): Lines {
       // E: strangers' posts to a public address, with no secret at all.
       {
         name: 'ninety strangers posted without a secret',
-        change: one({ refused24h: 90, refusedWrong24h: 0, refusedAt: [] }),
+        change: one({ refused24h: 90, turnedAwayLately: 0, refusedAt: [] }),
         at: minutesAgo(19),
       },
       {
@@ -306,7 +306,24 @@ const LINES: Record<Connection, Lines> = {
   },
   facebook_forms: formLines('facebook_forms'),
   google_forms: formLines('google_forms'),
-  calls: messageLines('calls'),
+  calls: {
+    ...messageLines('calls'),
+    // L: nine calls to a new line, behind one that came in.
+    ...Object.fromEntries(
+      (['number_unknown', 'number_shared', 'call_unreadable'] as const).map((cause) => [
+        cause,
+        [
+          {
+            name: `calls lost for ${cause}`,
+            change: providers(['exotel_incoming'], {
+              failures: [{ cause, count: 9, oldestAt: minutesAgo(2 * DAY), again: [] }],
+            }),
+            task: { problem: cause, count: 9, since: minutesAgo(2 * DAY) },
+          },
+        ],
+      ]),
+    ),
+  },
   voice: {
     ...messageLines('voice'),
     stopped_by_person: [

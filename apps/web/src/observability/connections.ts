@@ -52,10 +52,13 @@ export type ConnectionProblem =
   | 'settings_missing'
   /** Its last messages were turned away at their check: the secret does not match. */
   | 'turned_away'
-  /** Many were turned away in the last day, though one was let in since. */
-  | 'turned_away_today'
-  /** WhatsApp messages came to a number no company has here, so nobody saw them. */
+  /** Many were turned away in the last days, though one was let in since. */
+  | 'turned_away_lately'
+  /** Messages or calls came to a number no company has here, or two have, so nobody saw them. */
   | 'number_unknown'
+  | 'number_shared'
+  /** Calls came in that do not say which number was called. */
+  | 'call_unreadable'
   /** Leads wait: nobody connected their form, its questions are not matched, or Facebook refuses. */
   | 'form_not_connected'
   | 'form_not_matched'
@@ -244,7 +247,7 @@ const turnedAway = (p: WebhookProviderHealth) => {
   return p.refusedAt.filter((t) => letIn === null || byTime(t, letIn) > 0);
 };
 
-/** The failed messages of one cause, whatever their age. */
+/** The messages of one cause: those that failed, whatever their age, or that reached nobody lately. */
 function failedFor(
   connection: Connection,
   id: ConnectionProblem,
@@ -305,16 +308,16 @@ const messagesAsk = (connection: Connection): Rule[] => [
   },
   {
     answer: 'was_lost',
-    id: 'turned_away_today',
+    id: 'turned_away_lately',
     tasks: (world) => {
       const some = heard(world, connection).filter(
-        (p) => p.refusedWrong24h >= LIMITS.turnedAwayInADay && !refusing(p),
+        (p) => p.turnedAwayLately >= LIMITS.turnedAwayLately && !refusing(p),
       );
       return some.length === 0
         ? []
         : [
-            task(connection, 'turned_away_today', {
-              count: some.reduce((n, p) => n + p.refusedWrong24h, 0),
+            task(connection, 'turned_away_lately', {
+              count: some.reduce((n, p) => n + p.turnedAwayLately, 0),
               since: latest(some.flatMap((p) => p.refusedAt)),
             }),
           ];
@@ -760,6 +763,9 @@ export const PROOFS: Readonly<Record<Connection, readonly Rule[]>> = {
   google_forms: formRules('google_forms'),
   calls: [
     ...messagesAsk('calls'),
+    failedFor('calls', 'number_unknown', 'number_unknown'),
+    failedFor('calls', 'number_shared', 'number_shared'),
+    failedFor('calls', 'call_unreadable', 'call_unreadable'),
     noSettings('calls'),
     ...messagesShow('calls', LIMITS.quietFor.calls),
   ],
@@ -879,7 +885,7 @@ export function connectionsVerdict(health: Health | null): ConnectionsVerdict {
     checkedAt: health?.generatedAt ?? null,
     total: rows.length - named.not_set_up.length,
     named,
-    lost: all.some((t) => t.problem === 'turned_away_today'),
+    lost: all.some((t) => t.problem === 'turned_away_lately'),
     tasks: [
       ...tally.filter(silent),
       ...tally.filter((t) => !silent(t)),

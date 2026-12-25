@@ -65,13 +65,14 @@ export function voiceRecordOf(payload: LiveKitWebhook): RecordVoiceSessionInput 
  * The `livekit` handler (docs/03-roadmap-appendix/phase2.md §7.5), run by the webhook worker as
  * `system:workers` with the platform-only `voice.session.record`, with no company, since a session
  * may cover several. A delivery is stored once by LiveKit's event id (`webhook_inbox`), and the
- * record only moves forward, so a repeated or late event changes nothing. Logs carry ids and
+ * record only moves forward, so a repeated or late event changes nothing. A session that is not here
+ * is noted `voice_session_unknown`. Logs carry ids and
  * outcomes only.
  */
 export async function handleLiveKit(
   payload: LiveKitWebhook,
   context: Pick<WebhookHandlerContext, 'requestId'>,
-): Promise<WebhookHandled> {
+): Promise<WebhookHandled<'livekit'>> {
   const input = voiceRecordOf(payload);
   if (input === undefined) return { entityId: null };
   const recorded = await executeCommand(
@@ -88,5 +89,6 @@ export async function handleLiveKit(
       filesLinked: recorded.filesLinked,
     });
   }
+  if (recorded.outcome === 'missing') return { entityId: null, code: 'voice_session_unknown' };
   return { entityId: null };
 }

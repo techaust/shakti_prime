@@ -82,7 +82,7 @@ export function exotelIncomingHandler(deps: ExotelIncomingDeps = defaultExotelIn
   return async (
     payload: ExotelIncomingWebhook,
     context: Pick<WebhookHandlerContext, 'requestId'>,
-  ): Promise<WebhookHandled> => {
+  ): Promise<WebhookHandled<'exotel_incoming'>> => {
     const { requestId } = context;
     const sid = ProviderCallSidSchema.safeParse(payload.CallSid);
     const dialled = normaliseIndianPhone(payload.CallTo);

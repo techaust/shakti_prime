@@ -278,7 +278,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
   return async (
     payload: WhatsAppWebhook,
     context: WebhookHandlerContext,
-  ): Promise<WebhookHandled> => {
+  ): Promise<WebhookHandled<'meta_whatsapp'>> => {
     const companies = new Set<number>();
     let unknown = false;
     // Messages to such a number are lost though the delivery is handled, whoever else it reached.
@@ -377,10 +377,10 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
       }
     }
     const [only] = companies;
-    return {
-      entityId: companies.size === 1 && only !== undefined ? only : null,
-      ...(unseen || (unknown && companies.size === 0) ? { code: 'whatsapp_number_unknown' } : {}),
-    };
+    const entityId = companies.size === 1 && only !== undefined ? only : null;
+    return unseen || (unknown && companies.size === 0)
+      ? { entityId, code: 'whatsapp_number_unknown' }
+      : { entityId };
   };
 
   async function handleMessage(
