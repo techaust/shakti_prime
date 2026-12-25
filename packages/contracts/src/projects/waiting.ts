@@ -9,7 +9,7 @@ import { DocumentRequestSendOutcomeSchema } from '../documents/collection';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectFlowSchema, ProjectSegmentSchema, ProjectStateSchema } from './enums';
 import { CmcRegisterLineDto, CmcStateSchema } from './handover';
-import { StepKeySchema } from './projects';
+import { ProjectPeopleAsRead, StepKeySchema } from './projects';
 import { ProjectPersonDto } from './reads';
 import { SubsidyGateKeySchema } from './subsidy';
 
@@ -352,6 +352,11 @@ export const ProjectPapersDto = z
     stepKey: StepKeySchema.nullable(),
     neededNow: z.array(NeededPaperDto),
     neededLater: z.array(NeededPaperDto),
+    /**
+     * Of the current step and each later one, every paper it still lacks: also one that stands
+     * above under an earlier step, since an ask for the step's papers names them all.
+     */
+    missingOf: z.record(StepKeySchema, z.array(DocumentRequirementKeySchema)),
     /** The papers the reader may open, the newest first. */
     filed: z.array(FiledPaperDto),
     /** Asked for and filed, but not this reader's to open: that it is filed, and no more. */
@@ -409,6 +414,8 @@ export const ProjectStaffDto = z
     more: z.boolean(),
     /** The day in India of the project's next visit, which `away` speaks of. */
     visitDay: z.iso.date().nullable(),
+    /** Who runs the project and who is on it, as the save sends them back. */
+    now: ProjectPeopleAsRead,
   })
   .strict();
 export type ProjectStaffDto = z.infer<typeof ProjectStaffDto>;

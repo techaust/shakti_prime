@@ -15,6 +15,7 @@ const NOTHING: RecordSearchDto = {
   vendors: [],
   serials: [],
   people: [],
+  staff: [],
 };
 const t = createTranslator({ locale: 'en', messages, namespace: 'paletteFound' });
 const words = (found: Partial<RecordSearchDto>) =>
@@ -44,15 +45,21 @@ describe('what the search box says of a record found', () => {
     expect(hint(null, null)?.hint).toBe('Between hubs');
   });
 
-  it('a vendor with the city, a project with its customer, and a team member', () => {
+  it('a vendor with the city, a project with its customer, a team member and one of the staff', () => {
     expect(
       words({
         vendors: [{ id: id(3), name: 'Jaipur Pumps', city: 'Jaipur' }],
         people: [{ id: id(4), displayName: 'Neha Saini', email: 'neha@shakti.test' }],
+        staff: [
+          { id: id(5), entityId: 1, name: 'Neha Saini', office: 'Jaipur office' },
+          { id: id(6), entityId: 1, name: 'Mohan Saini', office: null },
+        ],
       }),
     ).toEqual([
       { label: 'Jaipur Pumps', hint: 'Vendor in Jaipur' },
       { label: 'Neha Saini', hint: 'Team member' },
+      { label: 'Neha Saini', hint: 'Staff, Jaipur office' },
+      { label: 'Mohan Saini', hint: 'Staff' },
     ]);
   });
 });

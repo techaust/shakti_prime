@@ -142,6 +142,7 @@ describe('the page of People', () => {
     employeeId: id(8),
     backOnStaff: false,
     stillClosed: true,
+    canChangeAccess: true,
   };
   const screen = async (
     view: 'needs_you' | 'working',
@@ -345,6 +346,14 @@ describe('a person’s own page', () => {
     expect(words(alone)).toContain('Asha Devi left on 01-12-2026');
     expect(alone).not.toMatch(pressable('Suspend'));
     expect(alone.match(/choose All companies/gi)).toHaveLength(1);
+  });
+
+  it('offers nothing to an Executive who left on their own page, and says whom to ask', () => {
+    const own = page({ leftSignIn: LEFT }, user.id);
+    expect(words(own)).toContain('Asha Devi left on 01-12-2026');
+    expect(words(own)).toContain('Ask another Executive.');
+    expect(own).not.toMatch(pressable('Suspend'));
+    expect(own).not.toContain('Suspend them');
   });
 
   it('sends the invitation again to somebody still invited, from their page', () => {

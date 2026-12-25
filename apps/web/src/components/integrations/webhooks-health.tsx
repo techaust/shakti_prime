@@ -1,7 +1,12 @@
 'use client';
 
-import type { FailedWebhook, WebhookHealth, WebhookProviderHealth } from '@shakti/contracts';
-import { Button, DataGrid, EmptyState, StatusBadge, toast, type DataGridColumn } from '@shakti/ui';
+import type {
+  FailedWebhook,
+  UnknownNumberWebhook,
+  WebhookHealth,
+  WebhookProviderHealth,
+} from '@shakti/contracts';
+import { Button, DataGrid, EmptyState, toast, type DataGridColumn } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { processWebhookAgain } from '../../actions/integrations';
@@ -15,10 +20,18 @@ import { useCommand } from '../screens/use-command';
  * Integration health › Messages from other systems (docs/03-roadmap-appendix/phase2.md §5.1): per
  * system the last day's messages received, handled, failed and turned away, those waiting and the
  * oldest; then the failed ones, newest first, with Process again on those this person may put back
- * while acting for the companies chosen (ADR 0016). Counts and times change from minute to minute,
+ * while acting for the companies chosen (ADR 0016), and the WhatsApp messages to a number no company
+ * has here, which stay in sight after the first page has let them go. Counts and times change from minute to minute,
  * so screenshots mask them.
  */
-export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
+export function WebhooksHealth({
+  initial,
+  refusedUnread,
+}: {
+  initial: WebhookHealth;
+  /** How many were turned away could not be read, so no count stands there. */
+  refusedUnread: boolean;
+}) {
   const t = useTranslations('integrations');
   const [rows, setRows] = useState(initial.failed.items);
   const [total, setTotal] = useState(initial.failed.total);
@@ -29,6 +42,28 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
 
   const providerColumns: DataGridColumn<WebhookProviderHealth>[] = [
     { id: 'source', header: t('columns.source'), cell: (r) => source(r.provider), primary: true },
+    {
+      id: 'last',
+      header: t('columns.lastHandled'),
+      cell: (r) => (
+        <span data-dynamic>
+          {r.lastProcessedAt !== null ? (
+            <DateTime value={r.lastProcessedAt} />
+          ) : (
+            <span className="text-text-muted">
+              {t(
+                r.configured || r.lastReceivedAt !== null
+                  ? 'webhooks.neverHandled'
+                  : 'webhooks.notSetUp',
+              )}
+            </span>
+          )}
+          {r.configured || r.lastReceivedAt === null ? null : (
+            <span className="text-danger block">{t('webhooks.settingMissing')}</span>
+          )}
+        </span>
+      ),
+    },
     {
       id: 'received',
       header: t('columns.received'),
@@ -45,7 +80,7 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
     {
       id: 'refused',
       header: t('columns.refused'),
-      cell: (r) => count(r.refused24h),
+      cell: (r) => (refusedUnread ? t('notRead') : count(r.refused24h)),
       numeric: true,
     },
     { id: 'waiting', header: t('columns.waiting'), cell: (r) => count(r.waiting), numeric: true },
@@ -54,7 +89,11 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
       header: t('columns.since'),
       cell: (r) => (
         <span data-dynamic>
-          {r.oldestWaitingAt === null ? '' : <DateTime value={r.oldestWaitingAt} />}
+          {r.oldestWaitingAt === null ? (
+            <span className="text-text-muted">{t('nothingWaits')}</span>
+          ) : (
+            <DateTime value={r.oldestWaitingAt} />
+          )}
         </span>
       ),
     },
@@ -68,10 +107,8 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
       // data-dynamic: a row handled again comes back with its new reason and tries, so
       // screenshots mask both.
       cell: (r) => (
-        <span data-dynamic>
-          <StatusBadge tone="danger">
-            {t(`webhooks.reasons.${webhookReason(r.errorCode)}`)}
-          </StatusBadge>
+        <span data-dynamic className="text-danger">
+          {t(`webhooks.reasons.${webhookReason(r.errorCode)}`)}
         </span>
       ),
     },
@@ -121,6 +158,21 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
     },
   ];
 
+  const unknownColumns: DataGridColumn<UnknownNumberWebhook>[] = [
+    {
+      id: 'receivedAt',
+      header: t('columns.receivedAt'),
+      cell: (r) => <DateTime value={r.receivedAt} />,
+      primary: true,
+    },
+    {
+      id: 'messages',
+      header: t('columns.messages'),
+      cell: (r) => count(r.messages),
+      numeric: true,
+    },
+  ];
+
   return (
     <section aria-labelledby="integrations-webhooks" className="flex flex-col gap-3">
       <h2 id="integrations-webhooks" className="text-h3">
@@ -135,7 +187,8 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
         // Every system has a row, with zeros when nothing came in.
         empty={null}
       />
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+      {/* Further from the list it follows than from what it heads. */}
+      <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
         <h3 id="integrations-webhooks-failed" className="font-medium">
           {t('webhooks.failedHeading')}
         </h3>
@@ -157,6 +210,24 @@ export function WebhooksHealth({ initial }: { initial: WebhookHealth }) {
         empty={<EmptyState message={t('webhooks.empty')} />}
       />
       <FailureMessage failure={replay.failure} />
+      {initial.unknownNumber.total === 0 ? null : (
+        <>
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-4">
+            <h3 className="font-medium">{t('webhooks.unknownHeading')}</h3>
+            <span data-dynamic className="text-text-muted">
+              {t('webhooks.unknownTotal', { count: initial.unknownNumber.total })}
+            </span>
+          </div>
+          <p className="text-text-muted">{t('webhooks.unknownIntro')}</p>
+          <DataGrid
+            caption={t('webhooks.unknownCaption')}
+            columns={unknownColumns}
+            rows={initial.unknownNumber.items}
+            rowKey={(r) => r.inboxId}
+            empty={null}
+          />
+        </>
+      )}
     </section>
   );
 }

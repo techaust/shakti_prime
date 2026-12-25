@@ -176,6 +176,7 @@ export function CrewForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} />}
       save={
         <Button pending={save.pending} onClick={submit}>
           {t('save')}
@@ -265,7 +266,6 @@ export function CrewForm({
         </fieldset>
         <ConflictList of="crew" conflicts={clashes} before={before} names={names} />
         {asRead.changed === undefined ? null : <ChangedFacts {...asRead.changed} />}
-        <ActFailure failure={formFailure} />
         {clashing ? (
           <Field id="crew-reason" label={t('clashReason')} helper={t('clashReasonHelper')}>
             <Textarea

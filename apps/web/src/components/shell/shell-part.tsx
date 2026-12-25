@@ -58,7 +58,8 @@ export function usePartFailure(name: ShellPartName, again: () => void) {
 
 /**
  * A part of the shell fetched when it is first opened, so its code is in no page's first load.
- * `draw` gives the part once it is here. When it cannot be fetched, or fails while drawn, it is
+ * `draw` gives the part once it is here, and until then its button shows that it is on its way
+ * (`waiting`), since a weak signal takes seconds. When it cannot be fetched, or fails while drawn, it is
  * closed and a message says so and offers to try again, until it opens or is closed; the page
  * stays as it is, with whatever was typed in it.
  */
@@ -87,7 +88,7 @@ export function useShellPart<P extends object>(
         <Part {...props} />
       </PartBoundary>
     );
-  return { open, setOpen, show, draw };
+  return { open, setOpen, show, draw, waiting: open && Part === undefined };
 }
 
 /** Starts a part's download a moment before it is asked for; a failure is said when it is opened. */

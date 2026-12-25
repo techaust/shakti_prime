@@ -134,6 +134,7 @@ export function UploadForm({
       description={description}
       back={back}
       changes={0}
+      failure={<FailureMessage failure={start.failure} />}
       save={
         <Button type="submit" form={FORM} pending={start.pending || opening}>
           {t('submit')}
@@ -225,7 +226,6 @@ export function UploadForm({
             {t('fileMissing')}
           </p>
         ) : null}
-        <FailureMessage failure={start.failure} />
       </form>
       {guard.question}
     </FormPage>

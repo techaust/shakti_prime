@@ -4,44 +4,46 @@ import type {
   TargetMetric,
   TargetPeriod,
 } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/commas';
-import { TARGET_METRICS, TARGET_PERIODS } from './contract-values';
+import { TARGET_PERIODS } from './contract-values';
 import { formatDate } from './format';
 
-/** The parts of the home page a role adds to the shortcuts (docs/03-roadmap-appendix/phase1.md §9). */
-// H4: the Inventory Manager's section, the Inventory home's figures.
+/**
+ * The home of each role (docs/03-roadmap-appendix/phase1.md §9), in the order a person of several
+ * sees them. Every role has one, which opens on the person's day.
+ */
 export const HOME_SECTIONS = [
   'caller',
   'converter',
   'lead',
   'manager',
-  'accounts',
   'executive',
+  'store',
   'inventory',
+  'project',
+  'field',
+  'accounts',
+  'hr',
 ] as const;
 export type HomeSection = (typeof HOME_SECTIONS)[number];
 
-const SECTION_OF_ROLE: Partial<Record<StaffRoleKey, HomeSection>> = {
+const SECTION_OF_ROLE: Record<StaffRoleKey, HomeSection> = {
   tele_caller_cc: 'caller',
   tele_caller_lc: 'converter',
   sales_team_lead: 'lead',
   general_manager: 'manager',
-  accounts: 'accounts',
   executive: 'executive',
-  // H4
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  store_manager: 'store',
   inventory_manager: 'inventory',
+  project_manager: 'project',
+  field_engineer: 'field',
+  accounts: 'accounts',
+  hr_admin: 'hr',
 };
 
-/**
- * The sections whose home opens on the person's day (docs/runs/phase7/vs-home.md, Part A). The
- * other roles keep their figures and the menu's cards until Part B (`vs-home-work`) gives them one.
- */
-export const DAY_SECTIONS = ['caller', 'converter', 'lead', 'manager', 'executive'] as const;
-export type DaySection = (typeof DAY_SECTIONS)[number];
-
-export function daySections(sections: readonly HomeSection[]): DaySection[] {
-  return DAY_SECTIONS.filter((section) => sections.includes(section));
-}
+/** Every section opens on the day (docs/runs/phase7/vs-home.md, Part A, and vs-home-work.md, Part B). */
+export const DAY_SECTIONS = HOME_SECTIONS;
+export type DaySection = HomeSection;
 
 /** The views of the General Manager's and the Executive's home: their day, figures and stock. */
 export type HomeView = 'day' | 'figures' | 'inventory';
@@ -58,8 +60,7 @@ export function dayView(
 
 /**
  * The sections of the home page for the roles a person holds in the companies being viewed, in the
- * page's order: a person with several roles sees the sections of each, once. A role with no
- * section of its own (Store, Project, Field, HR) adds none and keeps the shortcuts.
+ * page's order: a person with several roles sees the sections of each, once.
  */
 export function homeSections(roles: readonly StaffRoleKey[]): HomeSection[] {
   const held = new Set(roles.map((role) => SECTION_OF_ROLE[role]));
@@ -138,28 +139,4 @@ export function teamStay({
   return joined === left
     ? { words: 'oneDay', date: joined }
     : { words: 'between', from: joined, to: left };
-}
-
-/** The metrics in the order the screens list them. */
-export const METRIC_ORDER: readonly TargetMetric[] = TARGET_METRICS;
-
-/**
- * The value of the Targets form's "For" choice, `scope:id`, and back: one field names both
- * whether it is a person or a team and which.
- */
-export function subjectValue(scope: 'caller' | 'team', id: string): string {
-  return `${scope}:${id}`;
-}
-
-export function parseSubject(value: string): { scope: 'caller' | 'team'; id: string } | undefined {
-  const [scope, id] = value.split(':');
-  if ((scope !== 'caller' && scope !== 'team') || id === undefined || id === '') return undefined;
-  return { scope, id };
-}
-
-/** A typed target figure: digits with up to two decimals, or nothing for the form to refuse. */
-export function parseTargetValue(typed: string): number | undefined {
-  const text = withoutCommas(typed) ?? '';
-  if (!/^\d{1,7}(\.\d{1,2})?$/.test(text)) return undefined;
-  return Number(text);
 }

@@ -52,7 +52,7 @@ const soNo = `W${tag}/SO/1`;
 let im: Principal;
 let gm: Principal;
 
-const { getOrder, getOrderWithoutPrices, listOrders, listOrdersWithoutPrices } =
+const { getOrder, getOrderWithoutPrices, listOrderView, listOrderViewWithoutPrices } =
   await import('../src/actions/orders');
 const { searchPalette } = await import('../src/actions/search');
 
@@ -146,7 +146,7 @@ describe('the Inventory Manager’s answers on Orders', () => {
     });
     as(gm);
     const full = leaks([
-      await listOrders({ q: `W${tag}`, limit: 50 }),
+      await listOrderView({ view: 'all', q: `W${tag}`, limit: 50 }),
       await getOrder({ entityId: E, orderId: ids.order }),
     ]);
     // The walk sees money where there is some.
@@ -165,19 +165,21 @@ describe('the Inventory Manager’s answers on Orders', () => {
     const words = Object.entries(palette.data.words);
     const ofCustomer = ([id]: [string, unknown]) => id.startsWith('customer-');
     const answers = [
-      await listOrdersWithoutPrices({ q: `W${tag}`, limit: 50 }),
+      await listOrderViewWithoutPrices({ view: 'all', q: `W${tag}`, limit: 50 }),
       await getOrderWithoutPrices({ entityId: E, orderId: ids.order }),
       { ok: true, data: { found: rest, words: words.filter((w) => !ofCustomer(w)) } },
-      // The full reads answer this order to nobody without its lead.
-      await listOrders({ q: `W${tag}`, limit: 50 }),
+      // The full views are refused to whoever reads no order's amounts, and the order is not there.
+      await listOrderView({ view: 'all', q: `W${tag}`, limit: 50 }),
       await getOrder({ entityId: E, orderId: ids.order }),
       await getOrderWithoutPrices({ entityId: 1, orderId: ids.elsewhere }),
-      await listOrdersWithoutPrices({ q: 'x' }),
+      await listOrderViewWithoutPrices({ q: 'x' }),
     ];
-    expect(answers.map((a) => a.ok)).toEqual([true, true, true, true, false, false, false]);
-    expect(answers[0]).toMatchObject({ data: { items: [{ id: ids.order }] } });
+    expect(answers.map((a) => a.ok)).toEqual([true, true, true, false, false, false, false]);
+    expect(answers[0]).toMatchObject({
+      data: { items: [{ id: ids.order, wait: 'payment' }], counts: { attention: 1, all: 1 } },
+    });
     expect(answers[2]).toMatchObject({ data: { found: { orders: [{ id: ids.order, soNo }] } } });
-    expect(answers[3]).toMatchObject({ data: { items: [] } });
+    expect(answers[3]).toMatchObject({ error: 'forbidden' });
     expect(leaks(answers)).toEqual([]);
     const customer = leaks({ customers, words: words.filter(ofCustomer) });
     expect(customer.filter((x) => x !== ids.account)).toEqual([]);
@@ -186,7 +188,7 @@ describe('the Inventory Manager’s answers on Orders', () => {
   it('refuses the form without prices to a role that sends no goods', async () => {
     for (const role of ['store_manager', 'tele_caller_lc', 'accounts', 'hr_admin'] as const) {
       as(await createTestPrincipal(role, [E]));
-      expect(await listOrdersWithoutPrices({ limit: 5 })).toMatchObject({ error: 'forbidden' });
+      expect(await listOrderViewWithoutPrices({ limit: 5 })).toMatchObject({ error: 'forbidden' });
       expect(await getOrderWithoutPrices({ entityId: E, orderId: ids.order })).toMatchObject({
         error: 'forbidden',
       });

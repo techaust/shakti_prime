@@ -291,17 +291,15 @@ describe('a claim that cannot be saved', () => {
     expect(times(sentence)).toBe(0);
   });
 
-  it('says anything about no one spend once, under them all', async () => {
-    const seen: string[] = [];
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-      seen.push(this.textContent);
-    });
+  it('says anything about no one spend once, at Save', async () => {
     await save();
     await refuse(0, 'expense_receipt_used');
     await settled();
     expect(times(en.errors.expense_receipt_used)).toBe(1);
-    // Save stands at the foot of a phone's screen, so the sentence is brought into sight.
-    expect(seen).toEqual([en.errors.expense_receipt_used]);
+    // Save stands at the foot of a phone's screen, so the sentence stands beside it, in sight.
+    expect(document.querySelector('[data-action-bar="form"] [role="alert"]')?.textContent).toBe(
+      en.errors.expense_receipt_used,
+    );
     expect([1, 2, 3].some((n) => says(n, en.errors.expense_receipt_used))).toBe(false);
     expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, true, true]);
   });
@@ -609,5 +607,24 @@ describe('a claim that still lacks something', () => {
     expect(document.body.textContent).toContain('3 spends₹300.00');
     await type(`${spend(1)}-amount`, '1,240.50');
     expect(document.body.textContent).toContain('3 spends₹1,440.50');
+  });
+});
+
+describe('an amount typed with a comma', () => {
+  it('stays as it was typed and says how to write it, and is never kept as ten times as much', async () => {
+    await type(`${spend(1)}-amount`, '640,50');
+    await type(`${spend(2)}-amount`, '1,25,000');
+    await save();
+    expect(says(1, 'Write 640.50, with a point.')).toBe(true);
+    expect((document.getElementById(`${spend(1)}-amount`) as HTMLInputElement).value).toBe(
+      '640,50',
+    );
+    expect(says(2, 'Write')).toBe(false);
+    expect(create.action).not.toHaveBeenCalled();
+    await type(`${spend(1)}-amount`, '640.50');
+    await save();
+    expect(create.action.mock.calls[0]?.[0]).toMatchObject({
+      lines: [{ amount: '640.50' }, { amount: '125000.00' }, { amount: '100.00' }],
+    });
   });
 });

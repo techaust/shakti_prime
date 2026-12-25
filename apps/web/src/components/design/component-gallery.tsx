@@ -164,7 +164,7 @@ export function ComponentGallery({
   const palette: PaletteGroup[] = [
     {
       id: 'goto',
-      heading: shell('paletteGoto'),
+      heading: shell('paletteScreens'),
       items: screens.map((item) => {
         return {
           id: item.id,
@@ -368,7 +368,9 @@ export function ComponentGallery({
               groups={palette}
               title={shell('paletteTitle')}
               inputLabel={shell('paletteInput')}
-              emptyLabel={shell('paletteEmpty')}
+              closeLabel={shell('paletteClose')}
+              openLabel={shell('paletteOpen')}
+              empty={shell('paletteHintPages')}
               query={query}
               onQueryChange={setQuery}
             />

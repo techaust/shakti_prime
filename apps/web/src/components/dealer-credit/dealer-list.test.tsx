@@ -30,6 +30,7 @@ const dealer = (over: Partial<DealerStandingRowDto>): DealerStandingRowDto => ({
   oldestUnpaidAgeDays: null,
   lateDays: null,
   heldOrders: 0,
+  readyOrders: 0,
   fromTally: false,
   ...over,
 });

@@ -14,7 +14,7 @@ The Executive sees every company and sets the group up: people and roles, prices
 | 6 | Open **Prices and tax**. | Each item's GST rate with the date it applies from. | ☐ Pass ☐ Fail |
 | 7 | Open **Pipelines**, choose one pipeline and look at its stages and call outcomes. | The stages in order with their rules, and the call outcomes with their next step. | ☐ Pass ☐ Fail |
 | 8 | Open **Orders** and open an order held for credit. | The order says why it is held (over the limit, an unpaid invoice past the credit days, or no limit set). | ☐ Pass ☐ Fail |
-| 9 | Choose **Release the hold**, give a reason and release it. | The order shows "Credit hold released" with your name and reason, and can now be confirmed once. | ☐ Pass ☐ Fail |
+| 9 | Choose **Release the hold**, give a reason and release it. | The order says the hold was released, with your name and reason, and can now be confirmed once. | ☐ Pass ☐ Fail |
 | 10 | Open **Activity log** for today. | The release is listed with your name, the order and the time. | ☐ Pass ☐ Fail |
 | 11 | Open **Integration health**. | The waiting and failed messages per kind, and AI spend per agent for today and this month. | ☐ Pass ☐ Fail |
 | 12 | Open **Agents** and then **Triage proposals**. | Each agent's autonomy and limits; the Triage agent's proposals beside what people did. | ☐ Pass ☐ Fail |

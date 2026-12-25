@@ -88,6 +88,11 @@ export const NightClosedDto = z
     backOnStaff: z.boolean(),
     /** Their sign-in is still closed, which an Executive opens. */
     stillClosed: z.boolean(),
+    /**
+     * As `UserDto.canChangeAccess`, for a reader who manages people: whether every company they work
+     * in is in the request, which *Reactivate* needs. Never true for HR alone.
+     */
+    canChangeAccess: z.boolean(),
   })
   .strict();
 export type NightClosedDto = z.infer<typeof NightClosedDto>;

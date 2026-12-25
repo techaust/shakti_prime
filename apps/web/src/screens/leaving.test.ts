@@ -12,6 +12,7 @@ import {
 } from './leaving';
 
 const USER = '01990000-0000-7000-8000-00000000e001';
+const READER = '01990000-0000-7000-8000-00000000e009';
 const RECORD = '01990000-0000-7000-8000-00000000e002';
 const COMPANIES = { 1: 'First', 2: 'Second', 3: 'Third' };
 
@@ -79,15 +80,21 @@ const left = (over: Partial<LeftSignInDto> = {}): LeftSignInDto => ({
 
 describe('what an Executive does about somebody who left', () => {
   it('suspends them, or changes their roles where another company has them at work', () => {
-    expect(leftStep(left())).toBe('suspend');
-    expect(leftStep(left({ onStaffElsewhere: true }))).toBe('roles');
+    expect(leftStep(left(), READER)).toBe('suspend');
+    expect(leftStep(left({ onStaffElsewhere: true }), READER)).toBe('roles');
   });
 
   it('views every company they work in first', () => {
-    expect(leftStep(left({ canChangeAccess: false }))).toBe('every_company');
-    expect(leftStep(left({ canChangeAccess: false, onStaffElsewhere: true }))).toBe(
+    expect(leftStep(left({ canChangeAccess: false }), READER)).toBe('every_company');
+    expect(leftStep(left({ canChangeAccess: false, onStaffElsewhere: true }), READER)).toBe(
       'every_company',
     );
+  });
+
+  it('asks another Executive where it is they who left, whatever companies are viewed', () => {
+    for (const over of [{}, { onStaffElsewhere: true }, { canChangeAccess: false }]) {
+      expect(leftStep(left(over), USER)).toBe('another_executive');
+    }
   });
 
   it('reads the day only where a record of theirs is read', () => {
@@ -126,6 +133,7 @@ describe('whose sign-in the night closed', () => {
     employeeId,
     backOnStaff: false,
     stillClosed: true,
+    canChangeAccess: true,
   });
 
   it('is a line for each staff record, and one line for a person with none here', () => {

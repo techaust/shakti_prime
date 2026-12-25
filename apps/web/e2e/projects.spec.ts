@@ -12,6 +12,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { lookAgain, lostPress, numberOnPage } from './support/sales';
 import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
 import {
   FIELD_NOTICES_JOURNEY,
@@ -30,7 +31,7 @@ import {
 // order per journey project, of a customer of its own, has no project: the Project Manager starts
 // one from the order page and finds it on Account 360. No name or number here is client data.
 
-const NOT_HERE = 'This project is not here';
+const NOT_HERE = "We couldn't find this project";
 const NAME = `${PROJECT_JOURNEY.customer}, ${PROJECT_JOURNEY.village}`;
 const company = PROJECT_JOURNEY.entityId;
 
@@ -373,7 +374,7 @@ test.describe('as the Project Manager, the views of the list', () => {
     await page.goto(projectHref(company, '01990000-0000-7000-8000-0000e2ffffff'));
     await expect(page.getByRole('heading', { name: NOT_HERE })).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name: 'Back to Projects' }).click();
+    await page.getByRole('link', { name: 'Go to Projects' }).click();
     await expect(page.getByRole('heading', { name: 'Projects', level: 1 })).toBeVisible();
   });
 });
@@ -381,26 +382,33 @@ test.describe('as the Project Manager, the views of the list', () => {
 test.describe('as the Project Manager, an order with no project', () => {
   test.use(signedInAs('projectManager'));
 
-  test('starts its project from the order page, then finds it on Account 360', async ({ page }) => {
+  test('starts its project from the order page, then finds it on the customer’s page', async ({
+    page,
+  }) => {
     const project = projectName();
     const start = PROJECT_JOURNEY.start;
     const soNo = start.soNo[project];
-    const customerPage = `/customers/${start.accountIds[project]}?company=${String(PROJECT_JOURNEY.entityId)}`;
+    const customerPage = `/customers/${start.accountIds[project]}?company=${String(PROJECT_JOURNEY.entityId)}&view=orders`;
 
-    // Account 360 before: no project with this company yet.
+    // The customer's page before: no project with this company yet, so nothing is said of any.
     await page.goto(customerPage);
     const section = page.getByRole('region', { name: 'Projects' });
-    await expect(section.getByText('No projects with this company yet.')).toBeVisible();
+    await expect(rowOf(dataGrid(page, 'Quotes and orders'), soNo)).toBeVisible();
+    await expect(section).toHaveCount(0);
 
     await page.goto(`/orders/${String(PROJECT_JOURNEY.entityId)}/${start.orderIds[project]}`);
-    await expect(page.getByRole('heading', { name: soNo, level: 1 })).toBeVisible();
+    expect(await numberOnPage(page, 'order')).toBe(soNo);
     await (await hydrated(page.getByRole('button', { name: 'Start project' }))).click();
     const dialog = page.getByRole('dialog', { name: `Start a project for ${soNo}` });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Business line').selectOption({ label: 'Farmer pumps' });
     await expectNoAxeViolations(page);
     await snap(page, 'project-start-dialog', { element: dialog });
+    // Its answer is lost: the page looks for the project and opens it, and starts no second one.
+    const pressed = lostPress(page, '**/orders/*/*');
     await dialog.getByRole('button', { name: 'Start project' }).click();
+    await pressed;
+    await lookAgain(page, '**/orders/*/*', /^We don't know yet if that was saved$/);
     await expect(page.getByText('Project started.')).toBeVisible();
     // The new project's page, with its number from the company's series.
     await expect(page.getByRole('heading', { level: 1 })).toContainText(start.customer);
@@ -415,7 +423,7 @@ test.describe('as the Project Manager, an order with no project', () => {
     await expect(page.getByRole('link', { name: `Project ${projectNo}` })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start project' })).toHaveCount(0);
 
-    // Account 360 lists it with its status and current step.
+    // The customer's page lists it with its status and current step.
     await page.goto(customerPage);
     await expect(section.getByRole('link', { name: projectNo })).toBeVisible();
     await expect(section).toContainText('In progress');

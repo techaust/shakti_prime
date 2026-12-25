@@ -72,7 +72,7 @@ export function RowList({
   const common = useTranslations('common');
   const [shown, setShown] = useState(first);
   const { load, pending, failure } = useQuery<ImportRowPage>();
-  const { finding } = useRowSentences(kind);
+  const { finding } = useRowSentences(kind, job.mapping);
   const naming = ROW_NAMING[kind];
   const value = (row: ImportRowDto, field: (typeof naming)['first' | 'second']) =>
     rowValue(row, job.mapping, field) || (
@@ -89,7 +89,7 @@ export function RowList({
   const found = (row: ImportRowDto): { text: string; wrong: boolean }[] => [
     ...left(row),
     ...rowFindings(row, shown.customers, shown.vendors).map((f) => ({
-      text: finding(f),
+      text: finding(f, row),
       wrong: f.kind === 'error',
     })),
   ];

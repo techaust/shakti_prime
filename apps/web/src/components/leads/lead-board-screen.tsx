@@ -4,6 +4,7 @@ import type {
   BoardLeadDto,
   BoardStagePageDto,
   LeadBoardDto,
+  ListBoardLeadsInput,
   OpportunityDto,
   PipelineStageDto,
 } from '@shakti/contracts';
@@ -12,8 +13,6 @@ import {
   BoardColumn,
   Button,
   DeferredMenu,
-  Field,
-  Select,
   StatusBadge,
   toast,
   useFocusTargets,
@@ -23,21 +22,18 @@ import {
   type FocusTargets,
   type StatusTone,
 } from '@shakti/ui';
-import { Ellipsis } from 'lucide-react';
+import { CallIcon, MoreIcon } from '@shakti/ui/icons';
+import { RadioField } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { useState, type ComponentProps, type DragEvent, type ReactNode } from 'react';
 import { listBoardStageLeads, moveOpportunityStage } from '../../actions/crm';
 import {
   appendStagePage,
   applyChange,
-  BOARD_SHOW,
   boardColumns,
-  boardHref,
   cardActions,
-  daysSince,
   formatCount,
   moveDecision,
   stageCursor,
@@ -45,18 +41,25 @@ import {
   statesFor,
   type BoardColumn as StageColumn,
   type BoardShow,
+  daysSince,
 } from '../../screens/lead-board';
-import { customerHref } from '../../screens/customers';
+import { formatDateTime } from '../../screens/format';
+import { leadPageHref } from '../../screens/lead-page';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
-import type { DialogKind } from './board-dialogs';
+import { usePart } from '../screens/use-part';
+import { useAnswerWords } from './answer-words';
+import type { LeadQuestion } from './lead-questions';
+import { useSizeWords } from './size-words';
+import { WaitBadge } from './wait-badge';
 
-/** A card's dialogs (move, assign, nurture, lose, win, reopen), fetched when one first opens. */
-const BoardDialog = dynamic(() => import('./board-dialogs').then((m) => m.BoardDialog));
+/** The questions of a card's menu, fetched when one is first asked. */
+const loadQuestions = () => import('./lead-questions').then((m) => m.LeadQuestionDialog);
 // A lead's qualification details, loaded when a card's menu first opens them.
-const QualificationDialog = dynamic(() =>
-  import('./qualification-card').then((m) => m.QualificationDialog),
-);
+const loadDetails = () => import('./qualification-card').then((m) => m.QualificationDialog);
+
+/** What a colleague moved between the page and a drop, fetched with the first such answer. */
+const MovedMeanwhile = dynamic(() => import('./moved-meanwhile').then((m) => m.MovedMeanwhile));
 
 const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
   open: 'accent',
@@ -66,44 +69,44 @@ const STATE_TONE: Record<BoardLeadDto['state'], StatusTone> = {
 };
 
 /**
- * The leads board (docs/08-design-system.md §6): one column per stage in stage order with its colour bar and
- * count, cards with the customer, village, age, owner and SLA dot. A card moves by dragging it to
- * another column or through its menu, which also parks, reopens, closes and assigns the lead. Every
- * change goes through the opportunity actions; a refusal shows the sentence the command answers.
- * Below `md` one column shows at a time, picked with the stage switcher.
+ * The leads board (docs/08-design-system.md §6; docs/runs/phase7/vs-customers.md, point 10): one column
+ * per stage with its count, and a card for each lead with its place, its size, what it waits for,
+ * who has it and its Call, which opens the lead: no phone number is in the board, and a customer who
+ * may not be called has no Call and the reason. A card moves by
+ * dragging it to another column or through its menu, which also gives out, closes and opens a lead
+ * again. Every change goes through the lead's commands; a refusal shows the sentence they answer.
+ * Below `md` one column shows at a time, picked above it, and nothing speaks of dragging.
  */
 export function LeadBoardScreen({
   initial,
   stages,
-  pipelines,
   pipelineKey,
-  companies,
-  entityId,
+  filters,
   show,
+  companies,
   can,
 }: {
   initial: LeadBoardDto;
   stages: PipelineStageDto[];
-  pipelines: { key: string; name: string }[];
   pipelineKey: string;
-  /** The companies to choose from; the picker shows only when there is more than one. */
-  companies: { id: number; name: string }[];
-  entityId: number | undefined;
+  /** The search and the person the board was read with. */
+  filters: Pick<ListBoardLeadsInput, 'ownerId' | 'q'>;
   show: BoardShow;
+  /** The companies' names while several are viewed. */
+  companies: Readonly<Record<number, string>> | undefined;
   can: { write: boolean; assign: boolean };
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
-  const router = useRouter();
-  // One clock for every card's age, read when the board opens.
-  const [now] = useState(() => new Date());
+  const answered = useAnswerWords();
   const states = statesFor(show);
   const [board, setBoard] = useState(initial);
-  const [dialog, setDialog] = useState<{ kind: DialogKind; lead: BoardLeadDto } | undefined>();
+  const [dialog, setDialog] = useState<{ kind: LeadQuestion; lead: BoardLeadDto } | undefined>();
   const [details, setDetails] = useState<BoardLeadDto | undefined>();
   const [dragging, setDragging] = useState<string | undefined>();
   const [over, setOver] = useState<string | undefined>();
-  const [showDropFailure, setShowDropFailure] = useState(false);
+  // The card that was dropped last, as the board showed it then: what became of it is said here.
+  const [dropped, setDropped] = useState<BoardLeadDto>();
   // A lead dropped on Won before anything was sold: why, and how many times, so it is read again.
   const [unsold, setUnsold] = useState(0);
   const move = useCommand(moveOpportunityStage);
@@ -117,6 +120,8 @@ export function LeadBoardScreen({
   const actionButtons = useFocusTargets<string>();
   const columnSections = useFocusTargets<string>();
   const boardRegion = useFocusTargets<'board'>();
+  const { Part: LeadQuestionDialog, ...questions } = usePart(loadQuestions);
+  const { Part: QualificationDialog, ...qualification } = usePart(loadDetails);
   const [boardBox, boardScrolls] = useScrolls();
   const returnFocusTo = (lead: BoardLeadDto) => () => [
     actionButtons.get(lead.id),
@@ -125,23 +130,13 @@ export function LeadBoardScreen({
     boardRegion.get('board'),
   ];
 
-  function go(change: { entityId?: number; pipelineKey?: string; show?: BoardShow }) {
-    router.push(
-      boardHref({
-        entityId: change.entityId ?? entityId,
-        pipelineKey: change.pipelineKey ?? pipelineKey,
-        show: change.show ?? show,
-      }),
-    );
-  }
-
   /** The next page of one stage, after the cards it shows; the board keeps its filter. */
   function loadMore(stageId: string, cursor: string) {
     setLoadingStage(stageId);
     more.load(
       () =>
         listBoardStageLeads({
-          ...(entityId === undefined ? {} : { entityId }),
+          ...filters,
           pipelineKey,
           states,
           stageId,
@@ -157,10 +152,13 @@ export function LeadBoardScreen({
     setBoard((b) => applyChange(b, result, states, ownerName));
   }
 
-  function open(kind: DialogKind, lead: BoardLeadDto) {
-    setShowDropFailure(false);
+  function open(kind: LeadQuestion, lead: BoardLeadDto) {
+    setDropped(undefined);
     setUnsold(0);
-    setDialog({ kind, lead });
+    // Asked from a card's menu, or by letting a card go on the board.
+    questions.open(boardRegion.get('board'), () => {
+      setDialog({ kind, lead });
+    });
   }
 
   function close() {
@@ -179,16 +177,34 @@ export function LeadBoardScreen({
     }
     if (decision === 'none') return;
     if (decision === 'unsold') {
-      setShowDropFailure(false);
+      setDropped(undefined);
       setUnsold((times) => times + 1);
       return;
     }
     setUnsold(0);
-    setShowDropFailure(true);
-    move.run({ entityId: lead.entityId, opportunityId: lead.id, stageId: stage.id }, (result) => {
-      changed(result);
-      toast.success(t('moveDialog.done', { name: lead.customerName, stage: stage.name }));
-    });
+    setDropped(lead);
+    move.run(
+      {
+        entityId: lead.entityId,
+        opportunityId: lead.id,
+        stageId: stage.id,
+        seen: { stageId: lead.stageId },
+      },
+      (result) => {
+        changed(result);
+        toast.success(t('moveDialog.done', { name: lead.customerName, stage: stage.name }));
+      },
+      {
+        // A colleague moved it on: its card goes where the lead is, to be dragged from there.
+        onFailed: ({ asRead }) => {
+          const stageId = asRead?.now.stageId;
+          if (typeof stageId !== 'string') return;
+          setBoard((b) =>
+            applyChange(b, { ...lead, stageId, updatedAt: asRead?.at ?? lead.updatedAt }, states),
+          );
+        },
+      },
+    );
   }
 
   function dropZone(
@@ -220,76 +236,32 @@ export function LeadBoardScreen({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div
-        role="group"
-        aria-label={t('filters')}
-        className="grid gap-3 sm:grid-cols-2 md:flex md:flex-wrap md:items-end"
-      >
-        {companies.length > 1 ? (
-          <Field id="board-company" label={t('company')} className="md:w-56">
-            <Select
-              value={entityId === undefined ? '' : String(entityId)}
-              onChange={(e) => {
-                go({ entityId: Number(e.target.value) });
-              }}
-            >
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        ) : null}
-        <Field id="board-pipeline" label={t('pipeline')} className="md:w-56">
-          <Select
-            value={pipelineKey}
-            onChange={(e) => {
-              go({ pipelineKey: e.target.value });
-            }}
-          >
-            {pipelines.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.name}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="board-show" label={t('show')} className="md:w-56">
-          <Select
-            value={show}
-            onChange={(e) => {
-              go({ show: e.target.value as BoardShow });
-            }}
-          >
-            {BOARD_SHOW.map((s) => (
-              <option key={s} value={s}>
-                {t(`showOption.${s}`)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="board-stage" label={t('stage')} className="md:hidden">
-          <Select
-            value={phoneStage ?? ''}
-            onChange={(e) => {
-              setPhoneStage(e.target.value);
-            }}
-          >
-            {columns.map((c) => (
-              <option key={c.stage.id} value={c.stage.id}>
-                {t('stageOption', {
-                  stage: c.stage.name,
-                  count: c.count,
-                  shown: formatCount(c.count),
-                })}
-              </option>
-            ))}
-          </Select>
-        </Field>
+      <div className="md:hidden">
+        <RadioField
+          name="board-stage"
+          legend={t('stage')}
+          legendHidden
+          look="chips"
+          value={phoneStage}
+          onValueChange={setPhoneStage}
+          options={columns.map((c) => ({
+            value: c.stage.id,
+            label: `${c.stage.name} ${formatCount(c.count)}`,
+          }))}
+        />
       </div>
 
-      {showDropFailure ? <FailureMessage failure={move.failure} /> : null}
+      {dropped === undefined || move.failure === undefined ? null : move.failure.asRead ===
+        undefined ? (
+        <FailureMessage failure={move.failure} />
+      ) : move.pending ? null : (
+        <MovedMeanwhile
+          name={dropped.customerName}
+          stageId={dropped.stageId}
+          stageNames={stageNames}
+          failure={move.failure}
+        />
+      )}
       {unsold === 0 ? null : (
         <FailureMessage failure={{ error: 'win_needs_order', attempt: unsold }} />
       )}
@@ -328,7 +300,7 @@ export function LeadBoardScreen({
                 key={lead.id}
                 lead={lead}
                 showState={show !== 'open'}
-                now={now}
+                company={companies?.[lead.entityId]}
                 draggable={can.write && lead.state === 'open' && !move.pending}
                 onDragStart={() => {
                   setDragging(lead.id);
@@ -347,7 +319,9 @@ export function LeadBoardScreen({
                       open(kind, lead);
                     }}
                     onDetails={() => {
-                      setDetails(lead);
+                      qualification.open(boardRegion.get('board'), () => {
+                        setDetails(lead);
+                      });
                     }}
                   />
                 }
@@ -357,7 +331,9 @@ export function LeadBoardScreen({
         ))}
       </div>
 
-      {details === undefined ? null : (
+      {can.write ? <p className="text-text-muted max-md:hidden">{t('dragHint')}</p> : null}
+
+      {details === undefined || QualificationDialog === undefined ? null : (
         <QualificationDialog
           entityId={details.entityId}
           opportunityId={details.id}
@@ -370,23 +346,31 @@ export function LeadBoardScreen({
           }}
         />
       )}
-      {dialog === undefined ? null : (
-        <BoardDialog
-          kind={dialog.kind}
-          lead={dialog.lead}
+      {dialog === undefined || LeadQuestionDialog === undefined ? null : (
+        <LeadQuestionDialog
+          question={dialog.kind}
+          lead={{
+            ...dialog.lead,
+            opportunityId: dialog.lead.id,
+            owner:
+              dialog.lead.ownerId === null
+                ? null
+                : { id: dialog.lead.ownerId, name: dialog.lead.ownerName },
+          }}
           stages={stages}
-          closeLabel={common('close')}
           returnFocusTo={returnFocusTo(dialog.lead)}
           onCancel={close}
-          onDone={(result, ownerName) => {
-            const name = dialog.lead.customerName;
-            const message =
-              dialog.kind === 'move'
-                ? t('moveDialog.done', { name, stage: stageNames.get(result.stageId) ?? '' })
-                : dialog.kind === 'assign'
-                  ? t('assignDialog.done', { name, person: ownerName ?? '' })
-                  : t(`${dialog.kind}Dialog.done`, { name });
-            done(message)(result, ownerName);
+          onAnswered={(answer) => {
+            // A card's menu sets no call back, whose answer is the only one without the lead.
+            if (!('lead' in answer)) return;
+            const { stageId } = answer.lead;
+            const message = answered(
+              answer,
+              dialog.lead,
+              stageNames.get(stageId) ?? '',
+              formatDateTime,
+            );
+            done(message)(answer.lead, answer.question === 'give' ? answer.ownerName : undefined);
           }}
         />
       )}
@@ -421,7 +405,7 @@ function Column({
   sectionRef: ComponentProps<'section'>['ref'];
   children: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const { stage, count, cards } = column;
   const loadMore: BoardLoadMore | undefined =
@@ -458,13 +442,13 @@ function Column({
 }
 
 /**
- * A lead card: customer, village, the size of its newest sizing and how long it has been in its
- * stage, age, owner and the SLA dot when a rule covers the lead.
+ * A lead card: who, where and what size, how long it has stood in its stage, what it waits for and
+ * whose it is, with its Call; or why the customer may not be called.
  */
 function Card({
   lead,
   showState,
-  now,
+  company,
   draggable,
   onDragStart,
   onDragEnd,
@@ -472,45 +456,45 @@ function Card({
 }: {
   lead: BoardLeadDto;
   showState: boolean;
-  now: Date;
+  company: string | undefined;
   draggable: boolean;
   onDragStart: () => void;
   onDragEnd: () => void;
   menu: ReactNode;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const leads = useTranslations('leads');
-  const days = daysSince(lead.stateChangedAt, now);
-  const inStage = daysSince(lead.stageSince, now);
-  const size =
-    lead.size === null
-      ? null
-      : lead.size.hp !== null
-        ? t('size.hp', { hp: formatCount(lead.size.hp) })
-        : lead.size.kwp !== null
-          ? t('size.kwp', { kwp: formatCount(lead.size.kwp) })
-          : null;
-  const ageKey = lead.state === 'open' ? 'open' : lead.state === 'nurture' ? 'nurture' : 'closed';
+  const list = useTranslations('leadsList');
+  const size = useSizeWords();
+  const [now] = useState(() => new Date());
+  const days = daysSince(lead.stageSince, now);
+  const href = leadPageHref(lead.entityId, lead.id);
+  const place = [lead.village ?? t('villageUnknown'), size(lead.size), company]
+    .filter((part) => part !== undefined)
+    .join(', ');
   return (
     <BoardCard
       title={
         <Link
-          href={customerHref(lead.accountId, lead.entityId)}
-          className="hover:underline focus-visible:underline"
+          href={href}
+          className="hover:underline focus-visible:underline max-md:-my-3 max-md:inline-block max-md:py-3"
         >
           {lead.customerName}
         </Link>
       }
-      subtitle={lead.village ?? t('villageUnknown')}
-      detail={
-        <>
-          {size === null ? null : <>{size} · </>}
-          <time dateTime={lead.stageSince}>
-            {t('inStage', { count: inStage, shown: formatCount(inStage) })}
-          </time>
-        </>
+      subtitle={place}
+      menu={
+        <span className="-mt-1 -mr-1 flex shrink-0">
+          {lead.mayCall && lead.callBlock === null ? (
+            <Button asChild variant="ghost" size="icon">
+              <Link href={href} aria-label={list('callName', { name: lead.customerName })}>
+                <CallIcon aria-hidden />
+              </Link>
+            </Button>
+          ) : null}
+          {menu}
+        </span>
       }
-      menu={menu}
       badge={
         showState ? (
           <StatusBadge tone={STATE_TONE[lead.state]} className="self-start">
@@ -518,15 +502,26 @@ function Card({
           </StatusBadge>
         ) : undefined
       }
-      age={
-        // Since when the lead is in this state, as a time for assistive technology.
-        <time dateTime={lead.stateChangedAt}>
-          {t(`age.${ageKey}`, { count: days, shown: formatCount(days) })}
-        </time>
+      detail={
+        <>
+          <span suppressHydrationWarning>
+            {t('inStage', { count: days, shown: formatCount(days) })}
+          </span>
+          {/* In the place of Call, as the list says it. */}
+          {lead.mayCall && lead.callBlock !== null ? (
+            <span className="block">{list(`cannotCall.${lead.callBlock}`)}</span>
+          ) : null}
+        </>
       }
-      owner={lead.ownerName === null ? t('noOwner') : t('owner', { name: lead.ownerName })}
+      age={lead.waitsFor === null ? '' : <WaitBadge wait={lead.waitsFor} />}
+      owner={
+        lead.ownerName === null ? (
+          <span className="text-danger font-medium">{list('nobody')}</span>
+        ) : (
+          <span className="sr-only">{t('owner', { name: lead.ownerName })}</span>
+        )
+      }
       ownerName={lead.ownerName ?? undefined}
-      sla={lead.sla === null ? undefined : { tone: lead.sla, label: t(`sla.${lead.sla}`) }}
       dragId={draggable ? lead.id : undefined}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
@@ -548,15 +543,15 @@ function CardMenu({
   label: string;
   /** Files the Actions button, so focus comes back to it when the dialog closes. */
   focusTargets: FocusTargets<string>;
-  onOpen: (kind: DialogKind) => void;
+  onOpen: (kind: LeadQuestion) => void;
   /** Opens the lead's qualification details, which anyone who sees the card may read. */
   onDetails: () => void;
 }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const common = useTranslations('common');
   const qualification = useTranslations('qualification');
   const actions = cardActions(lead, can);
-  const item = (menu: DropdownMenuParts, kind: DialogKind, text: string) => (
+  const item = (menu: DropdownMenuParts, kind: LeadQuestion, text: string) => (
     <menu.DropdownMenuItem
       onSelect={() => {
         onOpen(kind);
@@ -571,14 +566,8 @@ function CardMenu({
       modal={false}
       failed={common('openFailed')}
       trigger={
-        <Button
-          ref={focusTargets.ref(lead.id)}
-          variant="ghost"
-          size="icon"
-          aria-label={label}
-          className="-mt-1 -mr-1 shrink-0"
-        >
-          <Ellipsis aria-hidden />
+        <Button ref={focusTargets.ref(lead.id)} variant="ghost" size="icon" aria-label={label}>
+          <MoreIcon aria-hidden />
         </Button>
       }
     >
@@ -588,8 +577,8 @@ function CardMenu({
             {qualification('show')}
           </menu.DropdownMenuItem>
           {actions.move ? item(menu, 'move', t('menuMove')) : null}
-          {actions.assign ? item(menu, 'assign', t('menuAssign')) : null}
-          {actions.nurture ? item(menu, 'nurture', t('menuNurture')) : null}
+          {actions.assign ? item(menu, 'give', t('menuAssign')) : null}
+          {actions.nurture ? item(menu, 'later', t('menuNurture')) : null}
           {actions.reopen ? item(menu, 'reopen', t('menuReopen')) : null}
           {actions.win || actions.lose ? <menu.DropdownMenuSeparator /> : null}
           {actions.win ? item(menu, 'win', t('menuWin')) : null}

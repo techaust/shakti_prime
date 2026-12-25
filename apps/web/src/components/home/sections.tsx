@@ -1,16 +1,12 @@
 import type {
-  CreditHomeDto,
   PipelineStagesDto,
   ResponseTimeDto,
   SalesOverviewDto,
   SalesTotalDto,
 } from '@shakti/contracts';
-import { Button, CardList, EmptyState } from '@shakti/ui';
+import { CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
-import type { HomeReach } from '../../screens/home-waiting';
-import { ordersHref } from '../../screens/order-filter';
 import { ScrollTable } from './scroll-table';
 import { HomeBlock, Stat } from './progress';
 
@@ -113,60 +109,6 @@ export async function ManagerSection({
         <PipelineBlocks pipelines={pipelines} companies={companies} showCompany={showCompany} />
       </HomeBlock>
     </>
-  );
-}
-
-/** Accounts: dealer credit at a glance, with a way to the dealers. */
-export async function AccountsSection({
-  credit,
-  companies,
-  reach,
-}: {
-  credit: readonly CreditHomeDto[];
-  companies: Record<number, string>;
-  reach: HomeReach;
-}) {
-  const t = await getTranslations('home.accounts');
-  return (
-    <HomeBlock
-      id="home-accounts-credit"
-      title={t('heading')}
-      actions={
-        reach.page('accounts', 'dealer-credit') ? (
-          <Button asChild variant="secondary">
-            <Link href="/dealer-credit">{t('open')}</Link>
-          </Button>
-        ) : undefined
-      }
-    >
-      {credit.map((c) => (
-        <div key={c.entityId} className="@container flex flex-col gap-2">
-          <Company show={credit.length > 1} name={companies[c.entityId]} />
-          <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-3">
-            <Stat
-              label={t('held')}
-              value={
-                // The orders page holds every company viewed, so one company's figure is its list
-                // only while that company is viewed alone.
-                reach.viewed.length === 1 && reach.opens(c.entityId, 'orders') ? (
-                  <Link
-                    href={ordersHref('held')}
-                    aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}
-                    className="text-accent-text hover:underline"
-                  >
-                    {formatCount(c.heldOrders)}
-                  </Link>
-                ) : (
-                  formatCount(c.heldOrders)
-                )
-              }
-            />
-            <Stat label={t('overLimit')} value={formatCount(c.dealersOverLimit)} />
-            <Stat label={t('overdue')} value={formatCount(c.overdueInvoices)} />
-          </dl>
-        </div>
-      ))}
-    </HomeBlock>
   );
 }
 

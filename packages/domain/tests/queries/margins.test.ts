@@ -26,6 +26,7 @@ import {
 } from '../../src/queries/hr/incentives';
 import {
   readIncentiveStatements,
+  readJobCostsAgainstBudget,
   readJobCostVariance,
   readsEveryStatement,
 } from '../../src/queries/reports/index';
@@ -276,6 +277,73 @@ describe('the job-cost variance', () => {
       code: 'validation_failed',
       details: { reason: 'report_period_too_long' },
     });
+  });
+});
+
+// docs/runs/phase7/vs-insight.md point 5: the job costs page's order and its one sentence.
+describe('the job costs against budget', () => {
+  const page = (who: Principal, filters: Record<string, unknown>) =>
+    as(who, (ctx) => readJobCostsAgainstBudget(ctx, { entityId: E, period: 'dates', filters }));
+
+  it('lists the jobs over budget first, the furthest over first, and says what they come to', async () => {
+    const { j1, j2, j3, j4, j5, j6 } = data.jobs;
+    for (const role of ['executive', 'accounts'] as const) {
+      const who = data.people[role];
+      const { answer, budget } = await page(who, data.june);
+      // J1 is 1,000 over and J5 500; the rest stand newest first, as the report lists them.
+      expect(answer.rows.map((r) => r.orderId)).toEqual([j1, j5, j6, j4, j3, j2]);
+      // J2's budget left an item out, and J3, J4 and J6 have none: neither over nor under.
+      expect(budget).toEqual({ jobs: 6, over: 2, overBy: '1500.00', withoutFullBudget: 4 });
+      // The same rows and totals as the report and its download, in another order.
+      const report = await as(who, (ctx) =>
+        readJobCostVariance(ctx, { entityId: E, ...data.june }),
+      );
+      const byId = (rows: readonly JobCostRowDto[]) =>
+        [...rows].sort((a, b) => a.orderId.localeCompare(b.orderId));
+      expect(byId(answer.rows)).toEqual(byId(report.rows));
+      expect(answer.totals).toEqual(report.totals);
+      expect(report.rows.map((r) => r.orderId)).toEqual([j6, j5, j4, j3, j2, j1]);
+    }
+  });
+
+  it('counts within the business line asked for, and says nothing over the views that add up', async () => {
+    const who = data.people.accounts;
+    const line = await page(who, { ...data.june, segment: 'commercial_epc' });
+    expect(line.budget).toEqual({ jobs: 1, over: 0, overBy: '0.00', withoutFullBudget: 1 });
+    for (const view of ['segment', 'engineer'] as const) {
+      const added = await page(who, { ...data.june, view });
+      expect(added.budget).toBeNull();
+      expect(added.answer).toEqual(
+        await as(who, (ctx) => readJobCostVariance(ctx, { entityId: E, ...data.june, view })),
+      );
+    }
+  });
+
+  it('counts the jobs it read when there are more', async () => {
+    const { answer, budget } = await page(data.people.executive, data.february);
+    expect(answer.truncated).toBe(true);
+    expect(answer.totals.jobs).toBe(CAP + 1);
+    expect(budget).toEqual({
+      jobs: CAP,
+      over: CAP,
+      overBy: `${String(CAP * 20)}.00`,
+      withoutFullBudget: 0,
+    });
+  });
+
+  it('is refused, its count and its sentence with it, to everyone the report is refused to', async () => {
+    const refused: [string, Principal][] = [
+      ['another company', principalFor('accounts', [data.otherEntityId])],
+      ['no reports.read', withoutGrant(data.people.accounts, 'reports.read')],
+      ['no finance.cost.read', withoutGrant(data.people.accounts, 'finance.cost.read')],
+      ['no finance.cost.read', withoutGrant(data.people.executive, 'finance.cost.read')],
+      ['no finance.read', withoutGrant(data.people.accounts, 'finance.read')],
+      ['hr admin', data.people.hr_admin],
+      ...outsiders().map((who): [string, Principal] => [who.roleKey, who]),
+    ];
+    for (const [label, who] of refused) {
+      await expect(page(who, data.june), label).rejects.toMatchObject({ code: 'forbidden' });
+    }
   });
 });
 

@@ -159,6 +159,9 @@ export const PRIVACY_EXPORT_COLUMNS: Readonly<
     ['direction', 'code'],
     ['kind', 'code'],
     ['text', 'text'],
+    // A message we sent by a template: the template's name, and what was filled into it.
+    ['template', 'name'],
+    ['templateValues', 'text'],
     ['at', 'time'],
   ],
   // The files the person sent on WhatsApp, each in the archive's folder under the name written.

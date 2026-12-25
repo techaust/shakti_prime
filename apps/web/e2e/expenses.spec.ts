@@ -64,6 +64,11 @@ test.describe('your claims', () => {
 
     await page.getByText('Fuel', { exact: true }).click();
     await expect(page.getByRole('radio', { name: 'Fuel' })).toBeChecked();
+    // A comma typed for the point is asked for again, never read as a hundred times the amount.
+    await page.getByLabel('Amount in rupees').fill('640,50');
+    await send.click();
+    await expect(page.getByText('Write 640.50, with a point.')).toBeVisible();
+    await expect(page.getByLabel('Amount in rupees')).toHaveValue('640,50');
     await page.getByLabel('Amount in rupees').fill(amount);
     await page.getByLabel('What did you buy or pay for?').fill('Diesel for the office generator');
     await send.click();

@@ -257,6 +257,7 @@ export async function readCopilotFacts(
     quotes,
     whatsapp: {
       chat: thread?.opted_out === false,
+      ...(thread === undefined ? {} : { threadId: thread.thread_id }),
       consents,
     },
     ...(job.transcript === undefined ? {} : { transcript: job.transcript }),

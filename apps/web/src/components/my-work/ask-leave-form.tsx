@@ -16,8 +16,7 @@ import { readLeavePreview, requestLeave } from '../../actions/hr';
 import { dayWithName, monthName, monthOfDay } from '../../screens/calendar-days';
 import { MY_LEAVE_HREF } from '../../screens/my-work';
 import { MonthCalendar, MonthSteps } from '../hr/month-calendar';
-import { useFieldFailure } from '../screens/failure';
-import { FormFailure } from '../screens/form-failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
@@ -154,6 +153,7 @@ export function AskLeaveForm({
           <Link href={MY_LEAVE_HREF}>{common('cancel')}</Link>
         </Button>
       }
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending} disabled={kinds.length === 0}>
           {preview.answer === undefined || preview.answer.days === 0
@@ -284,7 +284,6 @@ export function AskLeaveForm({
             </Field>
           </>
         )}
-        <FormFailure failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

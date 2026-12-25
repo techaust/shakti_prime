@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  callingHoursTurn,
   callLogRefusal,
   checkDial,
   DIAL_REFUSALS,
@@ -62,6 +63,15 @@ describe('TRAI calling hours, 09:00 to 21:00 IST', () => {
     );
     const open = ist('2026-09-28T10:00:00');
     expect(nextCallingWindowStart(open)).toBe(open);
+  });
+
+  it.each([
+    ['2026-09-28T07:15:20', '2026-09-28T09:00:00'],
+    ['2026-09-28T09:00:00', '2026-09-28T21:00:00'],
+    ['2026-09-28T20:59:59', '2026-09-28T21:00:00'],
+    ['2026-09-28T21:00:00', '2026-09-29T09:00:00'],
+  ])('names when the hours turn next: from %s it is %s', (from, turn) => {
+    expect(callingHoursTurn(ist(from)).toISOString()).toBe(ist(turn).toISOString());
   });
 });
 

@@ -1,6 +1,6 @@
 {
-  "id": "455e929b-e3d6-4893-9a31-77aeac257a55",
-  "prevId": "670568e8-3d1e-44dc-99c7-01234aa054d8",
+  "id": "c4a204af-1796-4bf2-bedd-379088a9509a",
+  "prevId": "e5d576d5-fc71-4886-8fbe-c081adcdddc2",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -13976,56 +13976,6 @@
           "method": "btree",
           "with": {}
         },
-        "files_field_ready_idx": {
-          "name": "files_field_ready_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt') and \"files\".\"status\" = 'ready' and \"files\".\"deleted_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "files_unused_kept_idx": {
-          "name": "files_unused_kept_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"files\".\"status\" = 'rejected' and \"files\".\"deleted_at\" is null and \"files\".\"scan_result\" ->> 'rejectReason' = 'file_unused'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "files_import_kept_idx": {
           "name": "files_import_kept_idx",
           "columns": [
@@ -14227,10 +14177,6 @@
         "files_package_label_never_replaced_check": {
           "name": "files_package_label_never_replaced_check",
           "value": "\"files\".\"purpose\" <> 'package_label_sheet' or (\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_replaced'"
-        },
-        "files_unused_purpose_check": {
-          "name": "files_unused_purpose_check",
-          "value": "(\"files\".\"scan_result\" ->> 'rejectReason') is distinct from 'file_unused' or \"files\".\"purpose\" in ('survey_photo', 'qc_photo', 'arrival_photo', 'signature', 'attendance_selfie', 'expense_receipt')"
         },
         "files_bytes_pending_check": {
           "name": "files_bytes_pending_check",
@@ -30390,21 +30336,6 @@
           "isUnique": false,
           "concurrently": false,
           "method": "btree",
-          "with": {}
-        },
-        "qc_inspections_photos_idx": {
-          "name": "qc_inspections_photos_idx",
-          "columns": [
-            {
-              "expression": "photo_file_ids",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "gin",
           "with": {}
         }
       },
@@ -48697,6 +48628,33 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_threads_entity_latest_idx": {
+          "name": "whatsapp_threads_entity_latest_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

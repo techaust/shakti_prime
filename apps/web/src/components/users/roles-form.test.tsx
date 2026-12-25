@@ -1,12 +1,32 @@
 // @vitest-environment jsdom
-import { TeamOptionsDto, UserDto, type PersonRowDto, type UserPageDto } from '@shakti/contracts';
+import {
+  PersonDto,
+  TeamOptionsDto,
+  UserDto,
+  type LeftSignInDto,
+  type PersonRowDto,
+  type UserPageDto,
+} from '@shakti/contracts';
 import { useState, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
+import {
+  button,
+  choose,
+  click,
+  field,
+  mount,
+  select,
+  settled,
+  type,
+  unmount,
+} from '../../testing/mount';
 import { ReactivateQuestion } from '../leaving/reactivate-question';
 import { SuspendQuestion } from '../leaving/suspend-question';
+import { askBeforeLeaving } from '../screens/unsaved';
+import { InviteForm } from './invite-form';
 import { PeopleTable } from './people-table';
 import { PersonQuestion } from './person-question';
+import { PersonScreen } from './person-screen';
 import { RolesForm } from './roles-form';
 
 const countOpenLeads = vi.hoisted(() => vi.fn());
@@ -22,6 +42,7 @@ const actions = vi.hoisted(() => ({
   clearSignInLock: vi.fn(),
 }));
 vi.mock('../../actions/admin', () => actions);
+vi.mock('../../actions/field', () => ({}));
 const listCallerProfiles = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/handover', () => ({
   listCallerProfiles,
@@ -97,6 +118,68 @@ describe('taking a person’s access to a company away (M2)', () => {
   });
 });
 
+describe('a form that is saved and still stands until the next page is here', () => {
+  const companies = [{ id: 1, name: 'Shakti Supreme' }];
+  const teamOptions = TeamOptionsDto.parse({
+    teams: [],
+    rolesNeedingTeam: [],
+    rolesNeedingTarget: [],
+  });
+  /** A company chosen at the top, as the switcher does it: held while something is unsaved. */
+  const chosen = async () => {
+    const go = vi.fn();
+    askBeforeLeaving(go);
+    await settled();
+    return go;
+  };
+
+  it('lets a company be chosen at once after roles are saved, and sends them once', async () => {
+    countOpenLeads.mockResolvedValue({ ok: true, data: [] });
+    actions.setUserRoles.mockResolvedValue({ ok: true, data: user });
+    await mount(
+      <RolesForm
+        user={user}
+        companies={[...companies, { id: 2, name: 'Shakti Motor Pumps' }]}
+        roleKeys={['accounts']}
+        teamOptions={teamOptions}
+      />,
+    );
+    await choose(select('change-role-2'), '');
+    expect(await chosen()).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      expect(text()).toContain('Leave without saving?');
+    });
+    await click(button('Keep editing'));
+    await click(button('Save roles'));
+    await settled();
+    expect(router.push).toHaveBeenLastCalledWith(`/admin/users/${user.id}`);
+    // The router has not brought the person's page yet.
+    expect(text()).toContain('Change roles for Asha Devi');
+    expect(await chosen()).toHaveBeenCalledOnce();
+    expect(text()).not.toContain('Leave without saving?');
+    expect(text()).not.toContain('1 change not saved');
+    await click(button('Save roles'));
+    expect(actions.setUserRoles).toHaveBeenCalledOnce();
+  });
+
+  it('does so after an invitation too, and sends no second one', async () => {
+    actions.inviteUser.mockReset();
+    actions.inviteUser.mockResolvedValue({ ok: true, data: user });
+    await mount(
+      <InviteForm companies={companies} roleKeys={['accounts']} teamOptions={teamOptions} />,
+    );
+    await type(field('invite-name'), 'Asha Devi');
+    await type(field('invite-email'), 'asha@shakti.test');
+    await choose(select('invite-role-1'), 'accounts');
+    await click(button('Send invitation'));
+    await settled();
+    expect(router.push).toHaveBeenLastCalledWith('/admin/users');
+    expect(await chosen()).toHaveBeenCalledOnce();
+    await click(button('Send invitation'));
+    expect(actions.inviteUser).toHaveBeenCalledOnce();
+  });
+});
+
 /** The question in the page, once its code has come. */
 async function asked(node: ReactNode, title: string): Promise<void> {
   await mount(node);
@@ -152,6 +235,58 @@ describe('suspending a person', () => {
     expect(await suspend(false)).toEqual({ userId: user.id, seen: { onStaffElsewhere: false } });
     await unmount();
     expect(await suspend()).toEqual({ userId: user.id });
+  });
+
+  /** Opens the question from the person's own page and presses it: what is sent. */
+  const fromThePage = async (leftSignIn: LeftSignInDto | null) => {
+    actions.suspendUser.mockReset();
+    actions.suspendUser.mockResolvedValue({ ok: true, data: user });
+    await mount(
+      <PersonScreen
+        person={PersonDto.parse({ user, needs: [], leftSignIn, openLeads: [] })}
+        selfId={id(7)}
+        companies={[
+          { id: 1, name: 'Shakti Supreme' },
+          { id: 2, name: 'Shakti Motor Pumps' },
+        ]}
+        teamOptions={TeamOptionsDto.parse({
+          teams: [],
+          rolesNeedingTeam: [],
+          rolesNeedingTarget: [],
+        })}
+        sessions={{ data: [], failure: undefined }}
+        currentSessionId={undefined}
+        phones={undefined}
+        standing={undefined}
+        links={{}}
+        now="2026-12-24T05:30:00.000Z"
+        canOpenRoles
+      />,
+    );
+    await click(button('Suspend'));
+    await vi.waitFor(async () => {
+      await settled();
+      expect(text()).toContain('Suspend Asha Devi?');
+    });
+    const question = document.querySelector('[role="alertdialog"]');
+    if (question === null) throw new Error('no question');
+    await click(button('Suspend', question));
+    return actions.suspendUser.mock.calls[0]?.[0] as unknown;
+  };
+
+  it('sends from their own page what that page showed, so whoever HR put back since is not suspended', async () => {
+    const left: LeftSignInDto = {
+      userId: user.id,
+      name: 'Asha Devi',
+      companies: [{ entityId: 1, roleKey: 'accounts', employeeId: id(8), leftOn: '2026-12-01' }],
+      onStaffElsewhere: false,
+      takenOff: false,
+      canChangeAccess: true,
+    };
+    expect(await fromThePage(left)).toEqual({
+      userId: user.id,
+      seen: { onStaffElsewhere: false },
+    });
   });
 });
 

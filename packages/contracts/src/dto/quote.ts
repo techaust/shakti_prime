@@ -10,6 +10,7 @@ import {
   StateCodeSchema,
   SupplyKindSchema,
 } from '../tax/engine';
+import { LastChangeDto } from './last-change';
 import { SearchTextSchema } from './search-text';
 
 /**
@@ -135,6 +136,9 @@ export const QuoteDto = z
     createdAt: z.iso.datetime(),
     createdByName: z.string().nullable(),
     stateChangedAt: z.iso.datetime(),
+    lastChange: LastChangeDto,
+    /** When it was sent; null for a draft and for a quote sent before the time was kept. */
+    sentAt: z.iso.datetime().nullable(),
     /** What the caller may do with it now (the commands check again). */
     canSend: z.boolean(),
     canRequote: z.boolean(),
@@ -296,6 +300,8 @@ export const QuoteBuilderDto = z
      */
     worksContractOffered: z.boolean(),
     choices: z.array(QuoteChoiceDto),
+    /** A quote of this lead that is made and not sent yet: the newest, if there is one. */
+    unsentQuote: z.object({ id: IdSchema, quoteNo: z.string() }).strict().nullable(),
     /** Today in IST, the day the prices and rates are read for. */
     today: CalendarDateSchema,
   })
@@ -327,6 +333,8 @@ export type SearchQuoteItemsInput = z.input<typeof SearchQuoteItemsInput>;
 export const PricedSearchDto = z
   .object({
     choices: z.array(QuoteChoiceDto).max(PRICED_SEARCH_LIMIT),
+    /** More match than are shown, so the person types more of the name. */
+    more: z.boolean(),
     /** False where a kit line would be refused, so none is among the choices (PRICE-4). */
     kitsOffered: z.boolean(),
   })

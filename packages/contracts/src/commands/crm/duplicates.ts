@@ -229,6 +229,45 @@ export const DuplicateRowDto = z
   .strict();
 export type DuplicateRowDto = z.infer<typeof DuplicateRowDto>;
 
+/** One pair on a page of its own (vs-customers point 14). */
+export const LoadDuplicatePairInput = z
+  .object({ entityId: EntityIdSchema, candidateId: IdSchema })
+  .strict();
+export type LoadDuplicatePairInput = z.infer<typeof LoadDuplicatePairInput>;
+
+/** What helps to tell the two customers of a pair apart, beside their cards. */
+export const DuplicateSideFactsDto = z
+  .object({
+    /** Who looks after the customer in the pair's company. */
+    lookedAfterBy: z.string().nullable(),
+    /** The last call logged with them there, or their last chat message, whichever is newer. */
+    lastContactAt: z.iso.datetime().nullable(),
+    /** The papers the reader may see; null for a reader of none. */
+    papers: Count.nullable(),
+  })
+  .strict();
+export type DuplicateSideFactsDto = z.infer<typeof DuplicateSideFactsDto>;
+
+export const DuplicatePairDto = z
+  .object({
+    pair: DuplicateRowDto,
+    /**
+     * A customer of the pair is with a company outside the reader's request, so that the join would
+     * be refused (`merge_other_company`); the page says so in the place of its button.
+     */
+    otherCompany: z.boolean(),
+    facts: z.object({ first: DuplicateSideFactsDto, second: DuplicateSideFactsDto }).strict(),
+    /** Its place among the open pairs the reader sees; null once the pair is answered. */
+    place: z
+      .object({ number: z.number().int().min(1), of: z.number().int().min(1) })
+      .strict()
+      .nullable(),
+    /** The open pair to look at after this one, the first again after the last; null without one. */
+    next: z.object({ entityId: EntityIdSchema, candidateId: IdSchema }).strict().nullable(),
+  })
+  .strict();
+export type DuplicatePairDto = z.infer<typeof DuplicatePairDto>;
+
 /** `/duplicates`: open candidates the caller sees in the request's companies, surest first. */
 export const ListDuplicatesInput = z
   .object({

@@ -273,7 +273,7 @@ export async function homeTeamCallbacks(
 
 /**
  * The chats waiting for a reply that the person may answer (`messaging.send`): the messages
- * list's own condition (`listWaitingThreads`), so both hold the same chats.
+ * list's own condition (`listChatsAcross` of those that wait), so both hold the same chats.
  */
 const chatsWaitingSql = (entityId: number): SQL => sql`
   select t.id, coalesce(t.last_inbound_at, t.created_at) as at

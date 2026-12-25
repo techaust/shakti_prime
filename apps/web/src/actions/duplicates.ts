@@ -6,6 +6,7 @@ import {
   hasGrant,
   ListAccountDuplicatesInput,
   ListDuplicatesInput,
+  LoadDuplicatePairInput,
   MergeCustomersInput,
   MergeLeadsInput,
   PreviewCustomerMergeInput,
@@ -15,6 +16,7 @@ import {
   type CustomerMergePreviewDto,
   type DuplicateCandidateDto,
   type DuplicatePageDto,
+  type DuplicatePairDto,
   type LeadMergeDto,
   type Principal,
 } from '@shakti/contracts';
@@ -27,6 +29,7 @@ import {
   leadPairScope,
   listAccountDuplicatesAcross,
   listDuplicatesAcross,
+  loadDuplicatePairAcross,
   mergeCustomers as mergeCustomersCommand,
   mergeLeads as mergeLeadsCommand,
   unmergeCustomers as unmergeCustomersCommand,
@@ -58,7 +61,23 @@ export async function listDuplicates(rawInput: unknown): Promise<ActionResult<Du
   });
 }
 
-/** The duplicate cards of one customer in one company, for Account 360. */
+/** One pair on its own page, with its place among the reader's open pairs and the next one. */
+export async function loadDuplicatePair(
+  rawInput: unknown,
+): Promise<ActionResult<DuplicatePairDto>> {
+  return toResult('loadDuplicatePair', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LoadDuplicatePairInput, rawInput);
+    const { requestId } = await requestMeta();
+    return loadDuplicatePairAcross(
+      principal,
+      companyRead(principal, requestId, 'loadDuplicatePair'),
+      input,
+    );
+  });
+}
+
+/** The duplicate cards of one customer in one company, for their page. */
 export async function listAccountDuplicates(
   rawInput: unknown,
 ): Promise<ActionResult<AccountDuplicatesDto>> {

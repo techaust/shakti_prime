@@ -12,7 +12,6 @@ import {
   type OfficeClaim,
 } from '../capture/claims';
 import type { ChecklistDraft, SignatureDraft, SurveyDraft } from '../capture/draft-kinds';
-import { numberOf } from '../capture/draft-kinds';
 import { changeDraft, draftsWritten, keptDrafts } from '../capture/drafts';
 import {
   addSurveyPhoto,
@@ -23,6 +22,7 @@ import {
   submitSurvey,
 } from '../jobs/job-actions';
 import type { OutboxModel } from '../sync/models';
+import { numberTyped } from '../typed-number';
 import { SYNC_TABLES } from '../sync/schema';
 import {
   atOffice,
@@ -300,17 +300,17 @@ const checklist: Scene = {
   open: (phone) => phone.kept.some((d) => d.kind.startsWith('checklist')),
 };
 
-/** As the person types them, a decimal comma among them. */
+/** As the person types them. */
 const ANSWERS: Readonly<Record<string, string>> = {
   pumpType: 'submersible',
   drive: 'grid',
   pipeMaterial: 'hdpe',
   staticLevelM: '30',
-  drawdownM: '4,5',
+  drawdownM: '4.5',
   deliveryHeightM: '2',
   pipeLengthM: '40',
   pipeInnerDiameterMm: '50',
-  flowLph: '5000',
+  flowLph: '5,000',
 };
 const survey: Scene = {
   async act(app, task) {
@@ -347,7 +347,7 @@ const survey: Scene = {
         ...ids,
         surveyId,
         answers: Object.fromEntries(
-          Object.entries(typed).map(([f, { text }]) => [f, numberOf(text) ?? text]),
+          Object.entries(typed).map(([f, { text }]) => [f, numberTyped(text) ?? text]),
         ),
         edited,
         editedAt: Object.fromEntries(Object.entries(typed).map(([f, { at }]) => [f, at])),

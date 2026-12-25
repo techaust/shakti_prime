@@ -185,6 +185,13 @@ export function PipelineForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={
+        <FormFailure
+          failure={formFailure}
+          setting="pipeline"
+          fieldName={(field) => t(BOX_LABEL[field as (typeof BOXES)[number]])}
+        />
+      }
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('savePipeline')}
@@ -192,11 +199,6 @@ export function PipelineForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-8">
-        <FormFailure
-          failure={formFailure}
-          setting="pipeline"
-          fieldName={(field) => t(BOX_LABEL[field as (typeof BOXES)[number]])}
-        />
         <Section title={t('stages')} note={t('closingNote')}>
           <MovableRows
             prefix="stage"

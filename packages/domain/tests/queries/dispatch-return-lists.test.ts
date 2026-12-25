@@ -1,9 +1,10 @@
-import { newId, type Principal } from '@shakti/contracts';
+import { newId, type Principal, TAB_COUNT_LIMIT } from '@shakti/contracts';
 import { asMigrator, asPrincipal, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { listDispatches } from '../../src/queries/inventory/dispatch';
-import { listReturns } from '../../src/queries/inventory/returns';
+import { listReturnWork, readReturnTabs } from '../../src/queries/inventory/return-work';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { everyPage } from '../stock/work-fixture';
 
 // The dispatch and return lists reach their oldest row (inventory finding 3 of the audit of
 // 23-12-2026): a section that is work to do reads oldest first and says how many it holds, and
@@ -76,6 +77,7 @@ beforeAll(async () => {
           cancel_reason: state === 'cancelled' ? 'Oldest first' : null,
           created_by: exec.id,
           created_at: at(n),
+          state_changed_at: at(n),
         }));
         await tx`insert into stock_returns ${tx(rows)}`;
       }
@@ -143,43 +145,31 @@ describe('the lists of work reach their oldest row', () => {
     expect(page.waiting).toBeNull();
   });
 
-  it('open returns: oldest first, each once, with how many are open, of the kind asked for', async () => {
-    const read = (kind?: 'customer' | 'supplier') =>
-      readAll((after) =>
+  const returnsOf = async (view: 'to_do' | 'finished', kind?: 'customer' | 'supplier') =>
+    (
+      await everyPage((cursor) =>
         asPrincipal(manager, (ctx) =>
-          listReturns(ctx, {
-            entityId: ENTITY,
-            view: 'open',
-            limit: 50,
-            ...(kind === undefined ? {} : { kind }),
-            ...(after === null ? {} : { after }),
-          }),
+          listReturnWork(ctx, { entityId: ENTITY, view, kind, limit: 50, cursor }),
         ),
-      );
-    const all = await read();
-    expect(all.ids.slice(0, ROWS)).toEqual(oldestFirst(open));
-    expect(new Set(all.ids).size).toBe(all.ids.length);
-    expect(all.waiting[0]).toBe(all.ids.length);
-    const customers = await read('customer');
-    expect(customers.waiting[0]).toBe(customers.ids.length);
-    const suppliers = await read('supplier');
-    expect(suppliers.waiting[0]).toBe(suppliers.ids.length);
-    expect(customers.ids.length + suppliers.ids.length).toBe(all.ids.length);
+      )
+    ).map((r) => r.id);
+  const returnTabs = () => asPrincipal(manager, (ctx) => readReturnTabs(ctx, { entityId: ENTITY }));
+
+  it('returns to do: oldest first, each once, counted by their tab, of the kind asked for', async () => {
+    const all = await returnsOf('to_do');
+    expect(all.slice(0, ROWS)).toEqual(oldestFirst(open));
+    expect(new Set(all).size).toBe(all.length);
+    expect((await returnTabs()).toDo).toBe(Math.min(all.length, TAB_COUNT_LIMIT));
+    const customers = await returnsOf('to_do', 'customer');
+    const suppliers = await returnsOf('to_do', 'supplier');
+    expect([...customers, ...suppliers].sort()).toEqual([...all].sort());
   });
 
-  it('cancelled returns stay newest first and are not counted, and the oldest is still reached', async () => {
-    const all = await readAll((after) =>
-      asPrincipal(manager, (ctx) =>
-        listReturns(ctx, {
-          entityId: ENTITY,
-          view: 'cancelled',
-          limit: 50,
-          ...(after === null ? {} : { after }),
-        }),
-      ),
-    );
-    expect(all.ids.slice(-ROWS)).toEqual(oldestFirst(cancelled).reverse());
-    expect(all.waiting.every((n) => n === null)).toBe(true);
+  it('finished returns stay newest first, and the oldest is still reached', async () => {
+    const all = await returnsOf('finished');
+    expect(all.slice(-ROWS)).toEqual(oldestFirst(cancelled).reverse());
+    expect(new Set(all).size).toBe(all.length);
+    expect((await returnTabs()).finished).toBe(Math.min(all.length, TAB_COUNT_LIMIT));
   });
 
   it('answers nothing of another company', async () => {
@@ -187,7 +177,7 @@ describe('the lists of work reach their oldest row', () => {
       asPrincipal(manager, (ctx) => listDispatches(ctx, { entityId: 1, view: 'to_pick' })),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await expect(
-      asPrincipal(manager, (ctx) => listReturns(ctx, { entityId: 1, view: 'open' })),
+      asPrincipal(manager, (ctx) => listReturnWork(ctx, { entityId: 1, view: 'to_do' })),
     ).rejects.toMatchObject({ code: 'forbidden' });
   });
 });

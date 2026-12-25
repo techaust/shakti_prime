@@ -41,7 +41,7 @@ export function UnownedLeads({
   ];
   return (
     <section aria-labelledby="unowned-leads" className="flex flex-col gap-3">
-      <h2 id="unowned-leads" className="text-h2">
+      <h2 id="unowned-leads" className="text-h3">
         {t('heading')}
       </h2>
       <p className="text-text-muted text-sm">{t('intro')}</p>

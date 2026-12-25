@@ -1,5 +1,6 @@
-import { numberOf, type ChecklistDraft } from '../capture/draft-kinds';
+import type { ChecklistDraft } from '../capture/draft-kinds';
 import { t } from '../i18n';
+import { commaWords, numberTyped } from '../typed-number';
 import type { ChecklistAnswer } from './job-actions';
 import type { checklistOf, JobRecords } from './job-records';
 
@@ -43,8 +44,8 @@ export function problemOf(item: ChecklistItem, draft: ChecklistDraft): string | 
       return typed.trim() === '' ? t('checklist.wrong.words') : undefined;
     case 'number': {
       if (typed.trim() === '') return t('checklist.wrong.number');
-      const value = numberOf(typed);
-      if (value === undefined) return t('survey.notNumber');
+      const value = numberTyped(typed);
+      if (value === undefined) return commaWords(typed) ?? t('survey.notNumber');
       return (item.min !== null && value < item.min) || (item.max !== null && value > item.max)
         ? boundsOf(item, 'wrong')
         : undefined;
@@ -68,7 +69,7 @@ export function answersOf(
     const typed = (draft.typed[item.key] ?? '').trim();
     const value =
       item.kind === 'number'
-        ? numberOf(typed)
+        ? numberTyped(typed)
         : item.kind === 'text'
           ? typed
           : draft.answers[item.key];

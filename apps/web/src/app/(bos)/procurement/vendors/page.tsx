@@ -13,7 +13,7 @@ import { VendorList } from '../../../../components/procurement/vendor-list';
 import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
 import { PageMore } from '../../../../components/shell/page-more';
-import { navRequires } from '../../../../nav';
+import { VENDORS_REQUIRE } from '../../../../nav';
 import { screenAccess, screenTitle } from '../../../../screens/access';
 import {
   addressId,
@@ -30,10 +30,7 @@ import { firstFailure } from '../../../../screens/result';
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(
-    navRequires('procurement'),
-    (await getTranslations('buying.vendors'))('title'),
-  );
+  return screenTitle(VENDORS_REQUIRE, (await getTranslations('buying.vendors'))('title'));
 }
 
 const oneOf = <T extends string>(list: readonly T[], value: string | undefined): T | undefined =>
@@ -50,7 +47,7 @@ export default async function VendorsPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { can } = await screenAccess(navRequires('procurement'));
+  const { can } = await screenAccess(VENDORS_REQUIRE);
   const query = await searchParams;
   const vendor = addressId(query.vendor);
   if (vendor !== undefined) redirect(vendorHref(vendor));

@@ -76,13 +76,14 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `stock.reservationHoldDays` | 15 |
 | `stock.reservationReminderDays` | 2 |
 | `stock.noMovementDays` | 180 |
+| `warranty.vendorAnswerDays` | 15 |
 | `hr.workdayStart` | 09:30 |
 | `hr.workdayEnd` | 18:00 |
 | `hr.lunchMinutes` | 30 |
 | `hr.workingDaysPerMonth` | 26 |
 | `hr.graceMinutes` | 10 |
 | `hr.halfDayUnderHours` | 4 |
-| `hr.signInAfterLeaving` | tell |
+| `hr.signInAfterLeaving` | close |
 | `hr.missingCheckOut` | half_day |
 | `hr.leaveTypes` | none |
 | `hr.holidays` | none |

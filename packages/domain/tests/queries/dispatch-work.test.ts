@@ -576,6 +576,7 @@ describe('the holds that take a loan turned down, panels not checked or a day go
       entityId: ONE,
       loanId: loan.id,
       reason: 'Income papers short',
+      seen: { state: 'applied' },
     });
     // Panels of a subsidised job with no serial number, which nobody can have checked.
     const [panels, panelsOrder] = await readied(ONE, '1000.00');

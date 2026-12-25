@@ -25,7 +25,7 @@ import { homeWords, rupees } from './words';
 // the same day, each company beside the others, the money past its date and the projects past theirs.
 
 const readOrders = cache(homeOrdersMonth);
-const readPastDue = cache(homePastDues);
+const readPastDue = cache((section: 'executive' | 'accounts') => homePastDues(section));
 const readLate = cache(homeProjectsLate);
 
 const LAKH = 100_000;
@@ -103,7 +103,11 @@ export async function OrdersConfirmed({ reach }: { reach: HomeReach }) {
 }
 
 export async function CompaniesTable({ companies }: { companies: Record<number, string> }) {
-  const [months, dues, late] = await Promise.all([readOrders(), readPastDue(), readLate()]);
+  const [months, dues, late] = await Promise.all([
+    readOrders(),
+    readPastDue('executive'),
+    readLate(),
+  ]);
   if (!months.ok || !dues.ok || !late.ok) {
     return <FailedPart part="companies" failure={firstFailure(months, dues, late)} />;
   }
@@ -181,8 +185,9 @@ export async function CompaniesTable({ companies }: { companies: Record<number, 
   );
 }
 
-export async function MoneyToComeIn() {
-  const dues = await readPastDue();
+/** The money past its date, for the Executive or for Accounts, in the companies of that role. */
+export async function MoneyToComeIn({ section }: { section: 'executive' | 'accounts' }) {
+  const dues = await readPastDue(section);
   if (!dues.ok) return <FailedPart part="money" failure={firstFailure(dues)} />;
   const due = addPastDue(dues.data);
   const oldest = due?.buckets.at(-1);
@@ -224,7 +229,7 @@ export async function MoneyToComeIn() {
             emptyText={t('empty')}
           />
           <Button asChild size="sm" variant="secondary" className="mt-1 self-start">
-            <Link href={homeListHref('customers_past_due')}>{t('who')}</Link>
+            <Link href={homeListHref('customers_past_due', { figureOf: section })}>{t('who')}</Link>
           </Button>
         </>
       )}

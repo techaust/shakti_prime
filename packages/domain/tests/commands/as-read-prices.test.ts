@@ -1,5 +1,5 @@
 // What a person read of the prices, a dealer's terms and the catalogue is what happens
-// (`assertAsRead()` in the six commands of those screens), on real Postgres: the page read as one
+// (`assertAsRead()` in the seven commands of those screens), on real Postgres: the page read as one
 // person, another's change committed by the real command, then the press. Values are test data.
 import {
   AsReadChange,
@@ -29,6 +29,8 @@ import { setDealerTerms } from '../../src/commands/sales/dealer-credit';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { getItem, getKit } from '../../src/queries/catalogue/catalogue-queries';
 import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
+import { asShown } from '../as-shown';
+import { expectHeldToPage } from '../held-to-page';
 import { heldCommand, meets } from '../held-command';
 
 const tag = testTag(8);
@@ -73,8 +75,13 @@ afterAll(async () => {
   await closeDb();
 });
 
-const act = <T>(person: Principal, command: AnyCommand, input: unknown): Promise<T> =>
-  executeCommand(person, {}, command, input as never) as Promise<T>;
+/** A press; one that gives no `seen` is made on a page opened just now. */
+const act = async <T>(person: Principal, command: AnyCommand, input: unknown): Promise<T> =>
+  (await executeCommand(person, {}, command, await asShown(person, command, input))) as T;
+
+/** Such a press, with its transaction kept open. */
+const held = async (person: Principal, command: AnyCommand, input: unknown) =>
+  heldCommand(person, command, await asShown(person, command, input));
 
 let made = 0;
 const sku = () => `AR-${tag.toUpperCase()}-${String((made += 1))}`;
@@ -195,7 +202,7 @@ describe('pricing.list.approve', () => {
   it('waits for a price that is being saved, wherever it is set, and is held to it', async () => {
     const list = await draft(50);
     const seen = await pageOf(reader, list.id);
-    const saving = await heldCommand(other, setPrice, {
+    const saving = await held(other, setPrice, {
       priceListId: list.id,
       itemId: pump.id,
       price: '870.00',
@@ -257,11 +264,136 @@ describe('pricing.list.archive', () => {
 
   it('waits for an approval that is being saved, and is held to it', async () => {
     const list = await draft(120);
-    const approving = await heldCommand(other, approvePriceList, { priceListId: list.id });
+    const approving = await held(other, approvePriceList, { priceListId: list.id });
     const met = await meets(approving, () =>
       act(reader, archivePriceList, { priceListId: list.id, seen: { state: 'draft' } }),
     );
     expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+});
+
+describe('pricing.price.set', () => {
+  const draft = (days: number) =>
+    act<PriceListDto>(reader, createPriceList, { tierCode: tier.code, effectiveFrom: day(days) });
+  /** What the page shows beside the box of one price. */
+  const beside =
+    (priceListId: string, rowId: string) => (ctx: Parameters<typeof readPriceSheet>[0]) =>
+      readPriceSheet(ctx, { priceListId, view: 'all', rowId, limit: 1 }).then((sheet) => ({
+        state: sheet.list.state,
+        price: sheet.items[0]?.price ?? null,
+      }));
+  /** The price, its history and what was sent of it, which a refused press leaves alone. */
+  const recordOf = (priceListId: string) => () =>
+    asMigrator(async (m) => ({
+      prices:
+        await m`select * from price_list_items where price_list_id = ${priceListId} order by id`,
+      history: await m`
+        select l.* from price_change_log l join price_list_items i on i.id = l.price_list_item_id
+         where i.price_list_id = ${priceListId} order by l.id`,
+      events: await m`
+        select id from outbox_events
+         where payload_json ->> 'priceListId' = ${priceListId} order by id`,
+    }));
+  const setting = (priceListId: string, value: string, itemId: string) => ({
+    priceListId,
+    itemId,
+    price: value,
+  });
+
+  it('does not write over a price another person set since, the first one too', async () => {
+    const list = await draft(210);
+    const item = await newItem('cable');
+    const { seen, told, answer } = await expectHeldToPage({
+      reader,
+      page: beside(list.id, item.id),
+      first: {
+        by: other,
+        command: setPrice,
+        input: { ...setting(list.id, '950.00', item.id), seen: { state: 'draft', price: null } },
+      },
+      second: {
+        by: other,
+        command: setPrice,
+        input: {
+          ...setting(list.id, '960.00', item.id),
+          seen: { state: 'draft', price: '950.00' },
+        },
+      },
+      press: (shown) =>
+        act<{ price: string }>(reader, setPrice, {
+          ...setting(list.id, '900.00', item.id),
+          seen: shown,
+        }),
+      record: recordOf(list.id),
+    });
+    expect(seen).toEqual({ state: 'draft', price: null });
+    expect(told).toMatchObject({ changed: ['price'], by: byOther, now: { price: '950.00' } });
+    expect(answer.price).toBe('900.00');
+  });
+
+  it('of two first prices at once the second is told of the first', async () => {
+    const list = await draft(220);
+    const { id: kitId } = await act<KitDetailDto>(reader, createKit, {
+      sku: sku(),
+      name: `As read priced ${tag}`,
+      components: [{ itemId: pump.id, qty: '1' }],
+    });
+    const seen = { state: 'draft', price: null };
+    const first = { priceListId: list.id, kitId, price: '100.00', seen };
+    const saving = await heldCommand(other, setPrice, first);
+    const met = await meets(saving, () => act(reader, setPrice, { ...first, price: '200.00' }));
+    expect(met).toMatchObject({ waited: true, refused: 'changed_since_read' });
+  });
+
+  it('puts no price meant for a draft on a list approved since, and names who approved it', async () => {
+    const list = await draft(230);
+    const item = await newItem('cable');
+    await act(reader, setPrice, setting(list.id, '100.00', item.id));
+    const seen = { state: 'draft', price: '100.00' };
+    await act(other, approvePriceList, { priceListId: list.id });
+    const stood = await recordOf(list.id)();
+    const error: unknown = await act(reader, setPrice, {
+      ...setting(list.id, '5.00', item.id),
+      seen,
+    }).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      code: 'conflict',
+      details: {
+        reason: 'price_list_not_draft',
+        asRead: { changed: ['state'], by: byOther, now: { state: 'scheduled' } },
+      },
+    });
+    expect(await recordOf(list.id)()).toEqual(stood);
+    const now = { state: 'scheduled', price: '100.00' };
+    await act(reader, setPrice, { ...setting(list.id, '110.00', item.id), seen: now });
+  });
+
+  it('is not held up by a price of another item of the list', async () => {
+    const list = await draft(240);
+    const [mine, theirs] = [await newItem('cable'), await newItem('cable')];
+    const saving = await held(other, setPrice, setting(list.id, '7.00', theirs.id));
+    const met = await meets(saving, () => act(reader, setPrice, setting(list.id, '8.00', mine.id)));
+    expect(met).toMatchObject({ waited: false, refused: undefined });
+  });
+
+  it('tells who may not set or read prices, or not of this list, nothing of the price', async () => {
+    const list = await draft(250);
+    const stale = { ...setting(list.id, '1.00', pump.id), seen: { state: 'draft', price: '2.00' } };
+    const press = (person: Principal) => act(person, setPrice, stale);
+    await toldNothing(press(await createTestPrincipal('general_manager')));
+    await toldNothing(press(await createTestPrincipal('executive', [1])));
+    const without = await createTestPrincipal('executive', undefined, {
+      permissions: reader.permissions.filter((g) => g.key !== 'pricing.read'),
+    });
+    await toldNothing(press(without));
+    const store = await createTestPrincipal('inventory_manager');
+    const given = await createTestPrincipal('inventory_manager', undefined, {
+      permissions: [
+        ...store.permissions,
+        ...reader.permissions.filter((g) => /^pricing\.(read|write)$/.test(g.key)),
+      ],
+    });
+    await toldNothing(press(given));
   });
 });
 
@@ -298,7 +430,7 @@ describe('sales.dealer_terms.set', () => {
 
   it('waits for terms that are being saved, though no row stands to lock', async () => {
     const now = { creditLimit: '200000.00', creditDays: 30 };
-    const saving = await heldCommand(other, setDealerTerms, terms('300000.00', 45));
+    const saving = await held(other, setDealerTerms, terms('300000.00', 45));
     const met = await meets(saving, () =>
       act(reader, setDealerTerms, { ...terms('250000.00', 30), seen: now }),
     );
@@ -389,7 +521,7 @@ describe('catalogue.item.update', () => {
 
   it('waits for a change that is being saved, and is held to it', async () => {
     const seen = asForm(await read(cable.id));
-    const saving = await heldCommand(other, updateItem, {
+    const saving = await held(other, updateItem, {
       itemId: cable.id,
       ...typed(seen),
       hsn: '7413',
@@ -501,7 +633,7 @@ describe('catalogue.kit.update', () => {
     const kit = await kitOf();
     const seen = asForm(kit);
     const base = { kitId: kit.id, sku: kit.sku };
-    const saving = await heldCommand(other, updateKit, {
+    const saving = await held(other, updateKit, {
       ...base,
       name: 'As read other name',
       components: holds(kit),
@@ -538,7 +670,7 @@ describe('catalogue.pump_curve.set', () => {
 
   it('waits for a curve that is being saved, and tells others nothing', async () => {
     const seen = { curve: points('58.00') };
-    const saving = await heldCommand(other, setPumpCurve, {
+    const saving = await held(other, setPumpCurve, {
       itemId: pump.id,
       points: points('70.00'),
     });

@@ -515,9 +515,9 @@ async function insertAll(
     values (${g.transferNoEway}, ${E}, 777777.77)`;
   await dispatch(g.collect, 'collect', 'ready', -DAY, { value: small });
   await dispatch(g.withEway, 'delivery', 'ready', -30 * MINUTE, { value: '300000.00' });
-  await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, linked_ref_type,
+  await tx`insert into eway_bills (id, entity_id, dispatch_id, ewb_no, valid_from, valid_until, vehicle_no, linked_ref_type,
                                    linked_ref, recorded_by)
-    values (${newId()}, ${E}, ${g.withEway}, '291000000001', ${t(-HOUR)}, ${t(DAY)}, 'challan', 'HD', ${by})`;
+    values (${newId()}, ${E}, ${g.withEway}, '291000000001', ${t(-HOUR)}, ${t(DAY)}, 'RJ14AB1234', 'challan', 'HD', ${by})`;
   await dispatch(g.draft, 'delivery', 'draft', -HOUR);
   await dispatch(g.lastWeek, 'delivery', 'delivered', -8 * DAY, {
     value: small,

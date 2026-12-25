@@ -1,6 +1,5 @@
 import type { InventoryHomeFigure } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
-import type { Route } from 'next';
 import Link from 'next/link';
 import { readInventoryHome } from '../../actions/inventory-reports';
 import { FIGURE_GROUPS, figureHref, LATER_GROUP } from '../../screens/inventory-home';
@@ -113,10 +112,7 @@ export async function InventoryHome({
             <FoldedFigures figures={shown} names={zero} />
             {FIGURE_GROUPS.filter((g) => g.id === LATER_GROUP).map(drawGroup)}
             <p>
-              <Link
-                href={`/inventory/reports?company=${String(company.entityId)}` as Route}
-                className="text-accent-text underline-offset-4 hover:underline"
-              >
+              <Link href="/reports" className="text-accent-text underline-offset-4 hover:underline">
                 {t('reportsLink')}
               </Link>
             </p>

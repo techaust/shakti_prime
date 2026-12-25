@@ -59,7 +59,13 @@ export default async function PeoplePage({
   if (search.invite === '1') {
     const teams = await listTeamOptions();
     return teams.ok ? (
-      <InviteForm companies={companies} roleKeys={[...STAFF_ROLE_KEYS]} teamOptions={teams.data} />
+      <InviteForm
+        // Another company chosen at the top starts it afresh: what one form sent is not the next's.
+        key={principal.entityIds.join()}
+        companies={companies}
+        roleKeys={[...STAFF_ROLE_KEYS]}
+        teamOptions={teams.data}
+      />
     ) : (
       <PeopleFrame canOpenRoles={canOpenRoles}>
         <ReadFailed failure={firstFailure(teams)} />

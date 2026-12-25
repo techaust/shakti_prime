@@ -128,6 +128,7 @@ describe('what keeps a ready dispatch from leaving', () => {
       entityId: E,
       loanId: loan.id,
       reason: 'Income papers short',
+      seen: { state: 'applied' },
     });
     await recordBill(dispatchId);
     const left = await holdsFor(w.manager, dispatchId);
@@ -234,6 +235,7 @@ describe('what keeps a ready dispatch from leaving', () => {
       entityId: E,
       loanId: loan.id,
       reason: 'Income papers short',
+      seen: { state: 'applied' },
     });
     await run(w.exec, waiveLoanGates, {
       entityId: E,
