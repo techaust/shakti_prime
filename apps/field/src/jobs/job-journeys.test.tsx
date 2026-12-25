@@ -237,7 +237,7 @@ describe('a day at a job', () => {
       await press(t('jobs.main.survey'));
       const field = (key: string) => t(`survey.fields.${key}` as Parameters<typeof t>[0]);
       await type(field('staticLevelM'), '42');
-      await type(field('drawdownM'), '6,5');
+      await type(field('drawdownM'), '6.5');
       await fireEvent.press(screen.getByRole('radio', { name: t('survey.choices.drive.solar') }));
       expect(screen.getByText(t('survey.count', { done: 3, total: 9 }))).toBeTruthy();
       await phone.phoneBack();

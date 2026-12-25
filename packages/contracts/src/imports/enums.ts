@@ -342,6 +342,8 @@ export const ImportRowErrorCodeSchema = z.enum([
   'required',
   'invalid',
   'too_long',
+  // A number whose comma groups no thousands, "7,5": it is asked for again, never read as 75.
+  'comma_unclear',
   'phone_invalid',
   'pipeline_unknown',
   'source_unknown',

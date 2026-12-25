@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { formatDate, formatRupees, formatTime, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees, formatTime } from '../../screens/format';
 import { istDate } from '../../screens/attendance';
 import { istToday } from '../../screens/ist';
 import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
