@@ -763,9 +763,11 @@ function Row({
   const place = [company, words.projectOf(item)].filter(Boolean).join(', ');
   return (
     <>
-      {/* The dates stand in one column, however long the names beside them are. */}
-      <span className="flex min-w-0 items-baseline justify-between gap-x-3">
-        <span className="line-clamp-2 min-w-0 font-medium break-words">{words.whom(item)}</span>
+      {/* The dates stand in one column; at twice the text each goes under its name instead. */}
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+        <span className="line-clamp-2 min-w-0 flex-[1_1_7rem] font-medium break-words">
+          {words.whom(item)}
+        </span>
         <span className="text-text-muted text-caption shrink-0 tabular-nums">
           <DateTime value={whenOf(item)} />
         </span>

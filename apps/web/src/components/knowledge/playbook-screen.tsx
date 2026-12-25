@@ -280,8 +280,10 @@ export function PlaybookScreen({
                       scroll={false}
                       data-first={!named && d.id === rule?.id ? '' : undefined}
                     >
-                      <span className="flex min-w-0 items-baseline justify-between gap-3">
-                        <span className="min-w-0 font-medium break-words">{d.title}</span>
+                      <span className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                        <span className="min-w-0 flex-[1_1_7rem] font-medium break-words">
+                          {d.title}
+                        </span>
                         <time
                           dateTime={d.createdAt}
                           className="text-text-muted text-caption shrink-0 tabular-nums"
