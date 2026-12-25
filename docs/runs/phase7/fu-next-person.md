@@ -486,6 +486,8 @@ Before the merges, on `17fe32b7d` and an empty database, the security suites gav
 | Build | `49fe9f52b` | pass |
 | Page weights | `49fe9f52b` | **two over:** `/inbox` 193.1 kB of 193, `/targets` 189.6 of 189. None of this lane's words is in a file either page loads first (looked for by name; the panel loads when the bell is opened), so I take it for the merged base's. No limit was raised |
 | Domain: `notice-ends`, `notifications`, `notice-kinds`; typecheck and lint of the change | after the journeys' find below | 172 passed; pass |
+| Build and the journeys' seed | `2f581a7b6` | pass |
+| Journeys in light, dark and phone, pictures not compared: `notifications`, `shell`, `chief-briefing`, `orchestrator`, `field-notices` | `2f581a7b6` | 230 passed, 27 skipped by their own rule |
 
 **The journeys' seed found a fault of mine:** an event's id says when the thing happened, and an id that names a year far ahead made the database refuse the bell. A time ahead of now counts as now; a test holds it. Ids the platform makes were never touched by it.
 
@@ -508,7 +510,7 @@ The 13: ten of `notice-ends` failed because the suite ran after calling hours in
 #### Where it stands
 Branch `fix/fu-next-person`, code at `49fe9f52b`, with `join/two` as it was at `77cb18299` and two of its commits after that.
 - **Done:** everything of the order, its tests, and the checks of the table above.
-- **Left:** the journeys, none of which has run on the merged code yet; the two page weights, for `join/two`; the whole domain suite once more.
+- **Left:** the other journeys that ring or count a bell; the two page weights, for `join/two`; the whole domain suite once more.
 - **The join must keep:** the last line of the runner, `endNotices`, and `databaseNoticeEnder` in `executeCommand()`; `ctx.audit()` naming the record that changed, since a bell ends by that name alone; the four lists together (`NOTICE_TYPES`, both checks of the database, `NOTICE_ENDS` with its branch in `app.notice_over()`); the key `notifications.companyLine`; my two migrations behind the last of `join/two`, as they are.
 
 ## Review
