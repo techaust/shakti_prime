@@ -235,6 +235,7 @@ describe('what keeps a ready dispatch from leaving', () => {
       entityId: E,
       loanId: loan.id,
       reason: 'Income papers short',
+      seen: { state: 'applied' },
     });
     await run(w.exec, waiveLoanGates, {
       entityId: E,
