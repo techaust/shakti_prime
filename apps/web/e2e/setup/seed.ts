@@ -102,6 +102,7 @@ import { ensurePrivacyJourneys } from './privacy';
 import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
+import { ensurePersonLeavesJourney } from './person-leaves';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -162,6 +163,7 @@ import {
   HOME_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
+  PERSON_LEAVES_JOURNEY,
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
@@ -932,6 +934,19 @@ await ensureTeamLeadAcross({
   lead: acrossLeadId,
   callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
 });
+
+progress('the people whose sign-in the night closed');
+const closedAtNight = {} as Record<ProjectName, string>;
+for (const project of PROJECTS) {
+  closedAtNight[project] = await ensureUser(
+    emailFor(`closed-at-night-${project}`),
+    PERSON_LEAVES_JOURNEY.closed[project],
+    // Not the role whose holders a picture counts (roles.spec.ts).
+    'accounts',
+    [PERSON_LEAVES_JOURNEY.company.entityId, PERSON_LEAVES_JOURNEY.other.entityId],
+  );
+}
+await ensurePersonLeavesJourney(closedAtNight, ids.executive ?? '');
 
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run

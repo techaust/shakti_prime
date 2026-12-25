@@ -9812,7 +9812,7 @@
     "leftLine": "{name} left on {date}.",
     "leftNoDay": "{name} has left.",
     "leftTakenOff": "{name} may have left. Their sign-in was taken off a staff record that has ended.",
-    "leftOpen": "They can still sign in.",
+    "leftOpen": "They can still sign in. Open this to see what to do.",
     "leftClosed": "Their sign-in is closed now.",
     "orderLine": "Order {orderNo}",
     "types": {
@@ -10189,7 +10189,7 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day has come and their sign-in is still open. Tap to open People, then suspend them or take away their role."
+      "body": "A person's last day is over and their sign-in is still open. Tap to open People, then suspend them or take away their role."
     },
     "feedback_received": {
       "title": "New feedback",
@@ -20409,6 +20409,7 @@
       "takenOff": "Their sign-in was taken off a staff record that ended on {date}. Suspend them if they no longer work here.",
       "takenOffNoDay": "Their sign-in was taken off a staff record that has ended. Suspend them if they no longer work here.",
       "everyCompany": "Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+      "own": "You can't change your own access. Ask another Executive.",
       "suspend": "Suspend",
       "suspendLabel": "Suspend {name}",
       "changeRoles": "Change roles",
@@ -20419,7 +20420,7 @@
       "heading": "Sign-ins closed because they left",
       "note": "In the last 7 days. If one still works here, put them back.",
       "left": "Marked as left in {company}. Their sign-in is closed.",
-      "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
+      "leftOpen": "Marked as left in {company}. Their sign-in is open again, and closes tonight unless they are put back.",
       "returned": "Back on the staff list. Their sign-in is still closed.",
       "returnedAsk": "Back on the staff list. Ask an Executive to reactivate their sign-in.",
       "putBack": "Put back",
@@ -20441,7 +20442,7 @@
     "reactivate": {
       "title": "Reactivate {name}?",
       "intro": "They can sign in again with their own password and the roles they have now. If they never set a password, send them the invitation again.",
-      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
+      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too. Until then their sign-in closes again each night, unless they are an Executive.",
       "submit": "Reactivate",
       "done": "{name} can sign in again.",
       "doneInvited": "{name} is invited again. Send them the invitation from their page in People."
@@ -20472,12 +20473,14 @@
       "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
       "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but not undo the days between: those stay without check-ins.",
       "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
-      "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
+      "signInClosesItself": "Their sign-in closes by itself in the night after their last day, or tonight if that day is over. It stays open while another company has them on its staff list. For an Executive, another Executive closes it.",
       "signInClosed": "Their sign-in is closed already.",
-      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or no one is told to close it.",
+      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or it stays open and no one is told to close it.",
       "signInUnread": "Their sign-in could not be checked. If they can sign in, ask an Executive to suspend them.",
+      "signInUnreadClosesItself": "Their sign-in could not be checked. Reload the page to see when it closes.",
       "linkSignIn": "Link their sign-in",
       "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
+      "nobodyCloses": "No other Executive works here. If they are an Executive, no one would close their sign-in, so make another person an Executive before they go.",
       "standing": "Still in their name:",
       "standingLine": "{what}: {where}",
       "standingUnread": "An Executive also sees what is not shown here, such as open leads and teams.",

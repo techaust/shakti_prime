@@ -214,6 +214,7 @@ vi.mock('../../../actions/hr', () => ({
         employeeId: id(e.entityId * 1000 + 63),
         backOnStaff: false,
         stillClosed: true,
+        canChangeAccess: true,
       })),
     }),
 }));
