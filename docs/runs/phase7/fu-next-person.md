@@ -348,7 +348,7 @@ Tier A: two reviews at the end of cut 1.
 
 ### 25-12-2026, seat 20 (lane 1149): cut 1, the mechanism and the corrections
 
-**Built, on the base `a0fca11eb` of `join/two`.** A bell ends by the act that settles it. Opus 5.6 at high, seat 20 (lane 1149). No new kind, no new event, no right changed. **Neither type check is rewritten here.**
+**Built, with `join/two` taken in twice at the end (`241cf5805`, then `77cb18299`).** A bell ends by the act that settles it. Opus 5.6 at high, seat 20 (lane 1149). No new kind, no new event, no right changed. **Neither type check is rewritten here.**
 
 #### What a person sees differently
 - A lead called, a hold released, a chat answered, a visit moved: the bell counts it no more, for everybody who was told, whoever did it. The panel keeps it and says **Done**; an alert that had not left is not sent.
@@ -361,7 +361,7 @@ Tier A: two reviews at the end of cut 1.
 #### What is built
 | No. | What | Where | Test |
 |---|---|---|---|
-| 1 | A bell ends by the act, in the act's own transaction. The runner hands every record a command changed (what it audits, inner commands' too) to `app.end_notices()` as its last statement. Whether a notice is over is worked out from the records in one function, `app.notice_over()`. So a command of a later branch ends bells without a line of its own | `notifications/notice-ends.ts`, `command/run-command.ts`, `command/execute.ts`, migration 0500 | `notice-kinds.test.ts`, `notice-ends.test.ts` |
+| 1 | A bell ends by the act, in the act's own transaction. The runner hands every record a command changed (what it audits, inner commands' too) to `app.end_notices()` as its last statement. Whether a notice is over is worked out from the records in one function, `app.notice_over()`. So a command of a later branch ends bells without a line of its own | `notifications/notice-ends.ts`, `command/run-command.ts`, `command/execute.ts`, migrations 0522 and 0523 | `notice-kinds.test.ts`, `notice-ends.test.ts` |
 | 1 | Nothing is written that is over already: an event that comes late, or while the act is going on, tells nobody | `app.write_notices()` | `notice-ends.test.ts`, "two at the same moment" |
 | 1 | The scan ends what no act ends: a day gone by, a role taken away, a job's change | `app.end_notices_over()`, `scanNotices` | `notice-kinds.test.ts`, "told by a role" |
 | 1 | A push is asked for once more right before it leaves | `app.notice_push_due()`, `deliver-notices.ts` | `apps/web/tests/notifications.test.ts`, `notice-ends.test.ts` |
@@ -398,13 +398,15 @@ Other words that were or became untrue are mended: the settings' "Everything is 
 | `material_dispatched` | arrived |
 | `visit_assigned` | over, moved, cancelled, somebody else's |
 | `qc_rejected` | filled in again, project over, person off it |
+| `visit_person_away` | somebody else goes, another day, cancelled or over, or the person is not away then |
+| `project_site_missing` | the project has its site, is closed, or is somebody else's |
 | `project_order_cancelled` | the project closed |
 | `project_step_late` | the step done, or answered |
 | `cmc_year_due`, `cmc_ending` | renewed or ended; the first also when a visit is booked |
 | `erasure_ready` | finished, or it waits again |
 | `left_can_sign_in` | sign-in closed, role gone, back on the list, another last day |
 | `first_call_late` | by the scan, with the last late lead |
-| `feedback_received`, `agent_demoted`, `visit_cancelled`, `visit_cancel_not_told` | a click: nothing records that it is done |
+| `feedback_received`, `agent_demoted`, `visit_cancelled`, `visit_cancel_not_told`, `visit_time_not_told` | a click: nothing records that it is done |
 | `reorder_drafted`, `chief_briefing`, `agent_acted` | told no more |
 | any other | a click |
 
@@ -430,16 +432,26 @@ A bell told by a role ends for who lost the role. A thing undone and done again 
 #### At volume
 200,000 notices, 42,000 leads, 40,000 bells waiting in one company (`spike:notifications`): the bell's count 0.3 ms, the panel 17, 7 and 5 ms, an act 1.5 ms once its plan is made (about 20 ms on a new connection), 500 leads at once 34 ms, the scan's look at every waiting bell 0.5 s, the late first calls 24 ms. The first draft of the panel's read took 367 ms; the measure found it.
 
-#### For the join with `ca380416e`, read and not merged
-- A trial merge names ten conflicts: `en.json`, `phase1.md`, `05-database.md`, the three generated documents, the snapshots 0499 and 0500, the journal and `notify.ts`.
-- My two migrations move behind `0503`. None of `0499` to `0503` redefines a function that mine redefine.
-- `0499_vs_visits_notices.sql` adds `visit_time_not_told` and `visit_person_away` to both type checks and keeps all 35. Mine touch neither check, so nothing is lost.
-- Until they are taught, both **end by a click**, and nothing breaks. `notice-kinds.test.ts`, "is named in NOTICE_ENDS", will ask for both. Their lines:
-  - `visit_time_not_told: { by: 'click', why: 'Nothing records the call that tells the customer.' }`
-  - `visit_person_away: { by: 'act', over: 'Somebody else is on the visit, it is another day, or it is cancelled.', acts: ['projects.slot.move', 'projects.slot.cancel', …] }`, with a branch in `app.notice_over()` by the visit and the absence in its reason, and a case.
-- **One clash no conflict shows:** `projects.visit.people_changed` writes `visit_assigned` with an empty payload. It needs `{ slotId, startsAt }`, or that bell ends by a click.
-- `NOTICE_TYPES` is held by an alert list too: a kind that is not in `ALERTED_AT_FIRST` rings no alert. `visit_time_not_told` belongs there, by the table's "visits".
-- `feat/vs-shell-panels` draws the panel anew: `noticeTitle()` gives its row the sentence, `endedAt` the word Done. Its suite still asks three definers that nobody calls any more (`app.notice_reorder_people()`, `app.notice_briefing_people()`, `app.notice_late_first_calls()`); I left them, to be dropped with those lines.
+#### The two merges of `join/two`
+Two merge commits, `06e353e7b` and `765b0154e`. My migrations stand behind its last, with later times and new snapshots. `en.json` was compared key by key against both sides. What git did not show:
+- **Three kinds came in** and have their ends now, each with its case: `visit_person_away`, `project_site_missing`, and `visit_time_not_told`, which ends by a click because nothing records that call, and which rings an alert at first as the table's "visits".
+- `projects.visit.people_changed` told who joined a crew of a visit without naming the visit. It names it, so that bell ends with the visit.
+- `projects.crew.save` names the crew alone in the audit trail. `app.notice_subjects()` follows a crew to its visits now.
+- Two sentences said again that a person is told each time an assistant acts by itself. They are true again.
+- The line "In {company}" was removed there as unused; the bell that counts uses it.
+- Returns, claims, leftovers and late questions bring no kind of notice, and no bell hangs on what they change. None of the migrations that came in redefines a function of mine.
+- **`project_site_missing` can end today only with the project, or with another person to run it: no command enters a project's site.** That command is what is missing.
+- Homes for the work roles: no bell says otherwise than a line there. "Somebody on a visit will be on leave" is still to become "cannot come", with the next lane, as the table says.
+
+Taken alone, `git cherry-pick -x`: `b74a84a49` (three tests), `f4627676f` (`home-waiting.ts`) and `2c61ee8cf` (`home-work.test.ts`). A later merge meets them twice.
+
+#### The next merge, read and not made: `join/two` at `c86718c39`
+It has migrations to `0525`. Conflicts, and what to keep:
+- `en.json`: both sides, key by key. **`lead-ingest.test.ts`:** both; mine is the part from "The Sales Team Lead is told what it is", with its four imports.
+- The two generated documents: made again by `pnpm db:docs`. The snapshots 0522 and 0523 and the journal: theirs, then `renumber-migrations.mjs`, which moves mine to 0526 and 0527.
+- **`fix/fu-erase-assistants`** brings no kind and no new act a bell hangs on. It redefines `app.erase_privacy_subject()`, `app.anonymise_stale_leads()` and `app.privacy_export_records()`, none of them mine. It removes chats by a job: a `whatsapp_reply_waiting` bell of one ends by the audit row `whatsapp_thread`, or by the next scan.
+- **`feat/vs-customers`** brings no kind. `crm.contact.add` names a `contact`, on which no bell hangs. The merge of customers names what it did before.
+- `feat/vs-shell-panels`, still to join, draws the panel anew: `noticeTitle()` gives its row the sentence, `endedAt` the word Done. Its suite asks three definers nobody calls any more (`app.notice_reorder_people()`, `app.notice_briefing_people()`, `app.notice_late_first_calls()`); I left them, to be dropped with those lines.
 
 #### What the lane of the new kinds finds ready
 One line in `NOTICE_ENDS`, one branch in `app.notice_over()`, one case. `happenedAt` is taken from the event's id, so a late event is judged by when it happened. `count` for a bell that counts. The rule of the turn is untouched: a kind told by a role asks `app.notice_role()`, where W38's answer can go.
@@ -458,22 +470,21 @@ One line in `NOTICE_ENDS`, one branch in `app.notice_over()`, one case. `happene
 7. The scan looks at unread bells alone. One that was read and is then settled by a job, not by a person's command, does not say Done.
 
 #### Checks
-Each on the branch's own base, with `b74a84a49` of `join/two` taken alone (`git cherry-pick -x`, three test files), so the later merge meets it twice.
+Before the merges, on `17fe32b7d` and an empty database, the security suites gave: db 4,059 passed; domain 4,830 of 4,831, the one `customer-edits`, the base's; web 1,072 passed. After them:
 
-| Check | Result |
-|---|---|
-| Typecheck: contracts, db, domain, web | passed |
-| Whole lint | nothing in this lane's files; two warnings in `settings-safety.spec.ts`, mended by `b74a84a49`; to run once more |
-| `format:check`, `copy-lint` | passed |
-| `db:generate`, `db:docs`, `machines:docs` | nothing to migrate, no change |
-| Unit tests, all packages | passed but one: `src/tax/periods.test.ts`, the base's, too slow under load; alone it passes, and `9a8b1eb61` on `join/two` mends it |
-| Build | passed |
-| `js-budget` | 189 pages inside their limits, none raised |
-| Security, db, on a used database | 4,054 passed; `right-deciders.test.ts` asked for a notice as a row and has it now, for every kind |
-| Security, domain, on a used database | 4,816 passed, 6 failed. The base's: `customer-edits.test.ts`, mended by `a5d84ba9d` on `join/two`, not taken here. This lane's, mended and passed alone: `customer-merge-coverage`, `dispatch`, `reservations`, `phase3-isolation`. `home.test.ts`: a pipeline left by a run I had stopped; passes |
-| Security, web, on a used database | 1,072 passed |
-| Whole `pnpm test:security` on an empty database | to run |
-| Journeys | to run |
+| Check | Commit | Result |
+|---|---|---|
+| Security suite, db, empty database | `765b0154e` | 4,096 passed |
+| Security suite, domain, empty database | `765b0154e` | 5,570 of 5,583; the 13 are explained below |
+| The three files with those 13 | working copy that became `49fe9f52b` | pass |
+| Security suite, web, database already used | `49fe9f52b` | 1,287 passed, 3 skipped |
+| Typecheck, domain and web | `49fe9f52b` | pass |
+| Typecheck, contracts and db | `765b0154e` | pass |
+| Unit tests, all packages | `49fe9f52b` | pass |
+| `format:check` | `49fe9f52b` | pass |
+| Lint, build, page weights | `49fe9f52b` | LINTBUILD |
+
+The 13: ten of `notice-ends` failed because the suite ran after calling hours in India, where a call cannot be logged; they hold their own clock at noon now. One of `notice-ends` lacked the figures a release asks for since the sales pages. One of `field-notices` named an absence that did not exist, which my rule rightly ends at once; it writes one now. One of `home-work` was the base's, mended by `2c61ee8cf`. No rule was loosened.
 
 **Each rule seen to fail:** 25 changes to the SQL and 10 to the TypeScript, each a rule taken out, each failed at least one test. Four survived at first; a test was added for three, and one was a condition that said nothing and went.
 
@@ -488,5 +499,11 @@ Each on the branch's own base, with `b74a84a49` of `join/two` taken alone (`git 
 #### Questions
 1. **Should a new lead ring an alert at first?** *I recommend yes:* its first call has a limit in minutes, which is the rule's own measure, and one line in `ALERTED_AT_FIRST` does it. The list as approved does not name it, so I left it out.
 2. **What says to a lead's owner that an assistant acted, until cut 2?** *I recommend* nothing in between: no kind of action works alone before an Executive signs it off, and the question now says that nobody is told each time.
+
+#### Where it stands
+Branch `fix/fu-next-person`, code at `49fe9f52b`, with `join/two` as it was at `77cb18299` and two of its commits after that.
+- **Done:** everything of the order, its tests, and the checks of the table above.
+- **Left:** lint, build and page weights to end; the three files again alone; the journeys on a new database, none of which has run on the merged code; the whole domain suite once more on `49fe9f52b`.
+- **The join must keep:** the last line of the runner, `endNotices`, and `databaseNoticeEnder` in `executeCommand()`; `ctx.audit()` naming the record that changed, since a bell ends by that name alone; the four lists together (`NOTICE_TYPES`, both checks of the database, `NOTICE_ENDS` with its branch in `app.notice_over()`); the key `notifications.companyLine`; my two migrations behind the last of `join/two`, as they are.
 
 ## Review
