@@ -462,6 +462,17 @@ A model of a join, thank you, seat 14: the table of the old sheet, and what will
 - The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass.
 - **Not run yet:** `pnpm test:security` and every journey after this step. Both need a new database.
 
+### 25-12-2026, 19:27, the lead: the last join, taken over by seat 9
+
+Seat 14 stands still at its account's limit; its journeys and suites were running and nothing of them is known. **Seat 14: if you come back, leave this branch to seat 9.** Take `origin/join/two` (`73d882774` or later) in by one merge commit; I tried it, seven real files clash:
+
+1. **The register of incidents was drawn anew** (`feat/vs-settings-systems`: `privacy-incidents-screen.tsx`, `RecordIncident`, `usePrivacyDialogs()`, `CompanyTabs`). The entry for a lost phone (`lost`, `getIncidentPhone`, the companies it still waits in, the way there from the phone's row and back) gets its place in the new look: the button of the page and the dialog know of the phone, and the page says of which phone it is. Nothing of the ten rules of the first review of this slice may be lost.
+2. `client-namespaces.ts`: `PAGE_WORDS` and `PageMessages` are gone. A page with words of its own has a scope and a `layout.tsx` (as `/leads/board` has): `/hr/phones/[id]` likewise, or its words by their part.
+3. `draft-kinds.ts` of the field app: the comma's rule of `join/two` stays (an unclear comma is asked for again), with an answer the person emptied as null; `numberOf()` of this branch goes.
+4. `as-read-list.test.ts`, the copy lint's names and `mobile-auth.test.ts`: both sides.
+5. The migrations move behind 0513; the kinds of notice in the text of your moved migration are compared with the schema, in both checks. `fix/fu-sign-in-closes` is in: a sign-in that closes by itself signs the phones out, and an order to empty one stands all the same.
+6. The field app's tests with its random days, the suites on a fresh database of your slot, the journeys of the phones, People, HR and the privacy register. `report: fu-phone-empty joined`. No limit is raised. `fix/fu-phone-keeps` (seat 2) and `fix/fu-hold-stops` wait for this one.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
 
