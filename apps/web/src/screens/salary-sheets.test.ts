@@ -26,8 +26,9 @@ describe('the salary sheet pages’ addresses', () => {
   });
 
   it('downloads a version by the company and the version', () => {
-    expect(salarySheetFileHref(3, '2026-09', '0190a0b0-0000-7000-8000-000000000001')).toBe(
-      '/hr/salary-sheets/2026-09/file?company=3&sheet=0190a0b0-0000-7000-8000-000000000001',
+    const sheetId = '0190a0b0-0000-7000-8000-000000000001';
+    expect(salarySheetFileHref({ entityId: 3, month: '2026-09', sheetId }, 'asha')).toBe(
+      `/hr/salary-sheets/2026-09/file?company=3&sheet=${sheetId}&drawnFor=asha`,
     );
   });
 });

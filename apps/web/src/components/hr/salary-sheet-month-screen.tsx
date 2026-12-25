@@ -30,6 +30,7 @@ import {
   salarySheetsHref,
 } from '../../screens/salary-sheets';
 import { FailureMessage } from '../screens/failure';
+import { useOpenedFor } from '../screens/opened-for';
 import { useCommand } from '../screens/use-command';
 
 const MakeSheetDialog = dynamic(() =>
@@ -81,6 +82,7 @@ export function SalarySheetMonthScreen({
 }) {
   const t = useTranslations('hr.salarySheets');
   const router = useRouter();
+  const openedFor = useOpenedFor();
   const remake = useCommand(makeSalarySheetFile);
   const [making, setMaking] = useState<{ returnFocusTo: ReturnFocusTo } | undefined>();
   const makeButton = useRef<HTMLButtonElement>(null);
@@ -116,7 +118,10 @@ export function SalarySheetMonthScreen({
             {/* The address answers a download by itself. The link does not ask for one: a browser
                 would then save the sign-in page as the file when the sign-in has ended. */}
             <a
-              href={salarySheetFileHref(entityId, month, v.id)}
+              href={salarySheetFileHref(
+                { entityId, month, sheetId: v.id },
+                openedFor?.person ?? '',
+              )}
               aria-label={t('downloadLabel', { version: v.version })}
             >
               {t('download')}

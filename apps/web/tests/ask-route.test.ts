@@ -84,7 +84,7 @@ function ask(body: unknown, headers: Record<string, string> = {}): Request {
     headers: {
       origin: ISSUER,
       'content-type': 'application/json',
-      ...openedForHeader([1]),
+      ...openedForHeader({ person: gm.id, companies: [1] }),
       ...headers,
     },
     body: typeof body === 'string' ? body : JSON.stringify(body),

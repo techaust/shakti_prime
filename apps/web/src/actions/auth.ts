@@ -254,15 +254,6 @@ export async function changePassword(
   _prev: SetPasswordState,
   formData: FormData,
 ): Promise<SetPasswordState> {
-  let userId: string;
-  try {
-    const session = await currentSession();
-    if (!session || session.blocked !== undefined) return { error: 'unauthorized' };
-    ({ userId } = session.session);
-    assertOwnForm(userId, formData);
-  } catch (e) {
-    return failure('changePassword', e);
-  }
   const next = field(formData, 'newPassword');
   if (next !== field(formData, 'confirm')) return { error: 'password_mismatch', field: 'confirm' };
   if (!PasswordSchema.safeParse(next).success) {
@@ -272,6 +263,9 @@ export async function changePassword(
     };
   }
   try {
+    const session = await currentSession();
+    if (!session || session.blocked !== undefined) return { error: 'unauthorized' };
+    assertOwnForm(session.session.userId, formData);
     await auth.api.changePassword({
       body: {
         currentPassword: field(formData, 'currentPassword'),
@@ -280,7 +274,7 @@ export async function changePassword(
       },
       headers: await headers(),
     });
-    await forgetPrincipal(userId);
+    await forgetPrincipal(session.session.userId);
   } catch (e) {
     return failure('changePassword', e, {
       ...passwordFields('newPassword'),

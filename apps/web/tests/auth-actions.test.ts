@@ -4,6 +4,8 @@ import { memoryKeyValue, memoryMailer } from '@shakti/domain';
 import { createHmac } from 'node:crypto';
 import type * as NextServer from 'next/server';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newId } from '@shakti/contracts';
+import { fromPageOf } from './support/from-page';
 
 // The sign-in and account form actions of `actions/auth.ts`, driven as the screens call them,
 // outside a Next.js request: the request headers, cookies and redirect are stand-ins, and the
@@ -396,7 +398,12 @@ describe('changePassword', () => {
     await expect(
       changePassword(
         {},
-        form({ ...fields, currentPassword: 'not the password', confirm: fields.newPassword }),
+        form({
+          ...fields,
+          currentPassword: 'not the password',
+          confirm: fields.newPassword,
+          drawnFor: user.id,
+        }),
       ),
     ).resolves.toEqual({ error: 'password_incorrect', field: 'currentPassword' });
   });
@@ -408,9 +415,41 @@ describe('changePassword', () => {
     await expect(
       changePassword(
         {},
-        form({ currentPassword: GOOD_PASSWORD, newPassword: next, confirm: next }),
+        form({
+          currentPassword: GOOD_PASSWORD,
+          newPassword: next,
+          confirm: next,
+          drawnFor: user.id,
+        }),
       ),
     ).resolves.toEqual({ done: true });
+  });
+
+  it('tries no password of a person whose page is still open for the one who signed in since', async () => {
+    const user = await personWithPassword('tele_caller_cc');
+    setRequest(await sessionCookie(user.email));
+    const trail = () =>
+      asMigrator(
+        (m) =>
+          m`select command, outcome from audit_logs where actor_principal_id = ${user.id} order by id`,
+      );
+    const before = await trail();
+    const next = 'kharif sowing 2027 canal';
+    for (const drawnFor of [newId(), '']) {
+      for (const currentPassword of [GOOD_PASSWORD, 'the password of the first person']) {
+        await expect(
+          changePassword({}, form({ currentPassword, newPassword: next, confirm: next, drawnFor })),
+        ).resolves.toEqual({ error: 'person_changed' });
+      }
+      await expect(
+        endOwnSession(
+          { sessionId: newId(), currentPassword: 'the password of the first person' },
+          { key: newId(), person: drawnFor, openedFor: [1] },
+        ),
+      ).resolves.toMatchObject({ ok: false, error: 'person_changed' });
+    }
+    // Neither a wrong try on the second person's account nor a word of theirs in the trail.
+    expect(await trail()).toEqual(before);
   });
 });
 
@@ -423,7 +462,9 @@ describe('endOwnSession (SR1-L1)', () => {
     expect(sessionId).not.toBe('');
     for (const currentPassword of [GOOD_PASSWORD, 'not the password']) {
       setRequest(cookie);
-      await expect(endOwnSession({ sessionId, currentPassword })).resolves.toMatchObject({
+      await expect(
+        endOwnSession({ sessionId, currentPassword }, fromPageOf({ id: user.id, entityIds: [1] })),
+      ).resolves.toMatchObject({
         ok: false,
         error: 'session_is_current',
       });

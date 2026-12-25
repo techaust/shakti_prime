@@ -3,6 +3,7 @@ import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import { asMigrator, closeDb, createTestPrincipal, testPhone, testTag } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The duplicate actions outside a Next.js request, as in list-actions.test.ts: the headers and
 // the signed-in caller are stand-ins; the commands, queries and database are real. A customer is
@@ -77,21 +78,27 @@ async function crossCompanyPair(n: string) {
   const name = `Across ${n} ${tag}`;
   request.principal = caller1;
   const first = ok(
-    await createLead({
-      entityId: 1,
-      pipelineKey: 'farmer_pumps',
-      contact: { name, phone: number },
-      account: { type: 'farm' },
-    }),
+    await createLead(
+      {
+        entityId: 1,
+        pipelineKey: 'farmer_pumps',
+        contact: { name, phone: number },
+        account: { type: 'farm' },
+      },
+      fromPageOf(request.principal),
+    ),
   );
   request.principal = caller2;
   const second = ok(
-    await createLead({
-      entityId: 2,
-      pipelineKey: 'farmer_pumps',
-      contact: { name, phone: number },
-      account: { type: 'farm' },
-    }),
+    await createLead(
+      {
+        entityId: 2,
+        pipelineKey: 'farmer_pumps',
+        contact: { name, phone: number },
+        account: { type: 'farm' },
+      },
+      fromPageOf(request.principal),
+    ),
   );
   const [card] = await asMigrator(
     (m) => m<{ id: string; entity_id: number }[]>`
@@ -109,7 +116,7 @@ describe('the duplicate actions for a customer with two companies', () => {
     const input = { entityId: 2, keptAccountId: pair.first, mergedAccountId: pair.second };
 
     request.principal = gm1;
-    expect(await mergeCustomers({ ...input, entityId: 1 })).toEqual({
+    expect(await mergeCustomers({ ...input, entityId: 1 }, fromPageOf(request.principal))).toEqual({
       ok: false,
       error: 'merge_other_company',
     });
@@ -122,12 +129,16 @@ describe('the duplicate actions for a customer with two companies', () => {
       leads: 1,
       relationships: 1,
     });
-    const merged = ok(await mergeCustomers({ ...input, candidateId: pair.cardId }));
+    const merged = ok(
+      await mergeCustomers({ ...input, candidateId: pair.cardId }, fromPageOf(request.principal)),
+    );
     expect(merged.moved).toMatchObject({ leads: 1, relationships: 1 });
     // The kept customer's page in company 1 offers the undo.
     const cards = ok(await listAccountDuplicates({ entityId: 1, accountId: pair.first }));
     expect(cards.merges.map((m) => m.id)).toContain(merged.id);
-    const undone = ok(await unmergeCustomers({ entityId: 2, mergeId: merged.id }));
+    const undone = ok(
+      await unmergeCustomers({ entityId: 2, mergeId: merged.id }, fromPageOf(request.principal)),
+    );
     expect(undone.moved).toEqual(merged.moved);
     const [row] = await asMigrator(
       (m) => m<{ archived: boolean; state: string }[]>`
@@ -140,7 +151,14 @@ describe('the duplicate actions for a customer with two companies', () => {
   it('let an Executive of both set a card aside', async () => {
     const pair = await crossCompanyPair('dismiss');
     request.principal = exec;
-    expect(ok(await dismissDuplicate({ entityId: 2, candidateId: pair.cardId }))).toMatchObject({
+    expect(
+      ok(
+        await dismissDuplicate(
+          { entityId: 2, candidateId: pair.cardId },
+          fromPageOf(request.principal),
+        ),
+      ),
+    ).toMatchObject({
       state: 'dismissed',
     });
   });

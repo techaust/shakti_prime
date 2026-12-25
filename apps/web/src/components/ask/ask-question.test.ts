@@ -27,11 +27,15 @@ function answers(chunks: string[], init: ResponseInit = {}) {
 
 async function ask() {
   const heard: unknown[] = [];
-  await askQuestion(input, [1, 2], {
-    onLookup: (lookup) => heard.push(['lookup', lookup]),
-    onAnswer: (answer) => heard.push(['answer', answer]),
-    onFailure: (error) => heard.push(['failure', error]),
-  });
+  await askQuestion(
+    input,
+    { person: 'asha', companies: [1, 2] },
+    {
+      onLookup: (lookup) => heard.push(['lookup', lookup]),
+      onAnswer: (answer) => heard.push(['answer', answer]),
+      onFailure: (error) => heard.push(['failure', error]),
+    },
+  );
   return heard;
 }
 

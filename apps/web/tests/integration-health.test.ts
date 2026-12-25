@@ -16,6 +16,7 @@ import {
 } from '@shakti/db/testing';
 import { memoryKeyValue } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The actions outside a Next.js request: the headers and the signed-in caller are stand-ins; the
 // commands, the definer and the database are real.
@@ -226,7 +227,7 @@ describe('the Integration Health actions', () => {
   });
 
   it('runs the delivery check, which arrives in this process where no queue is configured', async () => {
-    const started = await runDeliveryCheck({}, newId());
+    const started = await runDeliveryCheck({}, fromPageOf(request.principal, newId()));
     if (!started.ok) throw new Error(`the check did not start: ${started.error}`);
     expect(['waiting', 'arrived']).toContain(started.data.state);
     const status = await deliveryCheck({
@@ -240,7 +241,10 @@ describe('the Integration Health actions', () => {
 
   it('refuses the delivery check to a manager, and a check it cannot read', async () => {
     request.principal = manager;
-    expect(await runDeliveryCheck({}, newId())).toEqual({ ok: false, error: 'forbidden' });
+    expect(await runDeliveryCheck({}, fromPageOf(request.principal, newId()))).toEqual({
+      ok: false,
+      error: 'forbidden',
+    });
     expect(
       await deliveryCheck({ probeId: newId(), requestedAt: new Date().toISOString() }),
     ).toEqual({ ok: false, error: 'forbidden' });

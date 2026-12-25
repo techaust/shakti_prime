@@ -18,6 +18,7 @@ import {
 import type { Env } from './keys';
 import { newSigningKeyJson } from './test-keys';
 import { verifyRealtimeToken } from './token';
+import { openedForHeader } from '../opened-for';
 
 const ISSUER = 'https://bos.shakti.test';
 const TOKEN_URL = `${ISSUER}/api/v1/realtime/token`;
@@ -41,7 +42,14 @@ async function env(withKeys = true): Promise<Env> {
   };
 }
 
-function post(headers: Record<string, string> = { origin: ISSUER }): Request {
+/** A page of the BOS, which says whose it is. */
+const pageOf = (id: string) => ({
+  origin: ISSUER,
+  ...openedForHeader({ person: id, companies: [2] }),
+});
+const FROM_PAGE = pageOf(person.id);
+
+function post(headers: Record<string, string> = FROM_PAGE): Request {
   return new Request(TOKEN_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...headers },
@@ -107,7 +115,7 @@ describe('POST /api/v1/realtime/token', () => {
     };
     const platform = await issueRealtimeToken(
       post({
-        origin: ISSUER,
+        ...FROM_PAGE,
         'x-amz-cf-id': 'rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
         'x-request-id': 'mine',
       }),
@@ -117,7 +125,7 @@ describe('POST /api/v1/realtime/token', () => {
       'rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==',
     );
     expect(issued.at(-1)?.requestId).toBe('rt1Q4rgb7XiVGOHms_BGlTAC4KyHmureZmBNrjGdRLiNIQ==');
-    const given = await issueRealtimeToken(post({ origin: ISSUER, 'x-request-id': 'rt-2' }), deps);
+    const given = await issueRealtimeToken(post({ ...FROM_PAGE, 'x-request-id': 'rt-2' }), deps);
     expect(given.headers.get('x-request-id')).toBe('rt-2');
     const refused = await issueRealtimeToken(post({ 'x-request-id': 'rt-3' }), deps);
     expect(refused.status).toBe(403);
@@ -158,7 +166,7 @@ describe('POST /api/v1/realtime/token', () => {
       issueRealtimeToken(
         new Request(TOKEN_URL, {
           method: 'POST',
-          headers: { origin: ISSUER, 'content-type': 'application/json' },
+          headers: { ...FROM_PAGE, 'content-type': 'application/json' },
           body,
         }),
         { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
@@ -207,7 +215,7 @@ describe('POST /api/v1/realtime/token', () => {
     const streamed = await issueRealtimeToken(
       new Request(TOKEN_URL, {
         method: 'POST',
-        headers: { origin: ISSUER, 'content-type': 'application/json' },
+        headers: { ...FROM_PAGE, 'content-type': 'application/json' },
         body: endless,
         duplex: 'half',
       } as RequestInit),
@@ -225,7 +233,7 @@ describe('POST /api/v1/realtime/token', () => {
       const response = await issueRealtimeToken(
         new Request(TOKEN_URL, {
           method: 'POST',
-          headers: { origin: ISSUER, ...headers },
+          headers: { ...FROM_PAGE, ...headers },
           body: '{}',
         }),
         { principal: () => Promise.resolve(person), issue, keyValue: memoryKeyValue(), env: vars },
@@ -265,7 +273,7 @@ describe('POST /api/v1/realtime/token', () => {
     const vars = await env();
     const keyValue = memoryKeyValue();
     const callAs = (caller: Principal) =>
-      issueRealtimeToken(post(), {
+      issueRealtimeToken(post(pageOf(caller.id)), {
         principal: () => Promise.resolve(caller),
         issue,
         keyValue,
@@ -353,7 +361,7 @@ describe('POST /api/v1/realtime/token', () => {
     await issueRealtimeToken(
       new Request(TOKEN_URL, {
         method: 'POST',
-        headers: { origin: ISSUER, 'content-type': 'application/json' },
+        headers: { ...FROM_PAGE, 'content-type': 'application/json' },
         body: '[]',
       }),
       {

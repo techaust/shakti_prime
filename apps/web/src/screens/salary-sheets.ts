@@ -2,6 +2,7 @@
 // addresses and the parts of the address they read. Pure functions, so the pages, the download
 // route and their tests share them; a month is `YYYY-MM`, as the contracts take it.
 
+import { DRAWN_FOR_FIELD } from '../opened-for';
 import type { Route } from 'next';
 
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -30,9 +31,19 @@ export function salarySheetMonthHref(
   return `/hr/salary-sheets/${month}?${params.toString()}` as Route;
 }
 
-/** A version's stored workbook, answered as an attachment by the download route. */
-export function salarySheetFileHref(entityId: number, month: string, sheetId: string): string {
-  const params = new URLSearchParams({ company: String(entityId), sheet: sheetId });
+/**
+ * A version's stored workbook, answered as an attachment by the download route. The address says
+ * whose page it is on, as the download is kept in the trail (docs/07-security.md §3.1).
+ */
+export function salarySheetFileHref(
+  { entityId, month, sheetId }: { entityId: number; month: string; sheetId: string },
+  person: string,
+): string {
+  const params = new URLSearchParams({
+    company: String(entityId),
+    sheet: sheetId,
+    [DRAWN_FOR_FIELD]: person,
+  });
   return `/hr/salary-sheets/${month}/file?${params.toString()}`;
 }
 

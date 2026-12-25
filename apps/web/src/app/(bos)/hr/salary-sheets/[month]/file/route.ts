@@ -1,8 +1,10 @@
 import { DomainError } from '@shakti/contracts';
 import { downloadSalarySheet, executeCommand } from '@shakti/domain';
-import { commandOptions, requestMeta } from '../../../../../../actions/support';
+import { redirect } from 'next/navigation';
+import { callerOptions, requestMeta } from '../../../../../../actions/support';
 import { downloadCaller } from '../../../../../../auth/download-caller';
 import { noFile } from '../../../../../../files/no-file';
+import { DRAWN_FOR_FIELD } from '../../../../../../opened-for';
 import { fileStore } from '../../../../../../files/store';
 import { companyParam } from '../../../../../../screens/customers';
 import { salarySheetMonthParam } from '../../../../../../screens/salary-sheets';
@@ -18,7 +20,7 @@ function disposition(name: string): string {
 }
 
 /**
- * `GET /hr/salary-sheets/{month}/file?company={id}&sheet={id}`: a version of a company's salary
+ * `GET /hr/salary-sheets/{month}/file?company={id}&sheet={id}&drawnFor={id}`: a version of a company's salary
  * sheet for the CA (HR4, docs/03-roadmap-appendix/phase5.md §9.1 point 7), as the BOS stored it
  * when the version was made. `hr.salary_sheet.download` checks `hr.export` for the company and puts
  * the download on the audit trail; the bytes are then read from the store and answered as an
@@ -39,6 +41,9 @@ export async function GET(
     return noFile();
   }
   const principal = await downloadCaller(request);
+  // A page of somebody who was signed in before, or an address kept from elsewhere: the trail would
+  // say that this person took the file. They are shown the month's page, and may press there.
+  if (query.get(DRAWN_FOR_FIELD) !== principal.id) redirect(`/hr/salary-sheets/${validMonth}`);
   if (!principal.entityIds.includes(entityId)) return noFile();
   const meta = await requestMeta();
   let file;
@@ -48,7 +53,7 @@ export async function GET(
       { entityIds: [entityId], requestId: meta.requestId },
       downloadSalarySheet,
       { entityId, month: validMonth, sheetId },
-      commandOptions(meta),
+      { ...callerOptions(meta), drawnFor: query.get(DRAWN_FOR_FIELD) },
     );
   } catch (e) {
     if (

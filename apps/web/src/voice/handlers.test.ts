@@ -127,7 +127,11 @@ function sessionDeps(vars: Env, over: Partial<SessionRouteDeps> = {}) {
 function startRequest(body: unknown, headers: Record<string, string> = { origin: ISSUER }) {
   return new Request(`${ISSUER}/api/v1/voice/session`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...openedForHeader([1, 2]), ...headers },
+    headers: {
+      'content-type': 'application/json',
+      ...openedForHeader({ person: person.id, companies: [1, 2] }),
+      ...headers,
+    },
     body: JSON.stringify(body),
   });
 }

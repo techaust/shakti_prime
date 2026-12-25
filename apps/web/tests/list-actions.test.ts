@@ -10,6 +10,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The list actions outside a Next.js request, as in actions.test.ts: the headers and the
 // signed-in caller are stand-ins; the queries and the database are real.
@@ -131,12 +132,15 @@ describe('listBoardStageLeads', () => {
     const ids: string[] = [];
     for (const n of [1, 2, 3]) {
       const lead = ok(
-        await createLead({
-          entityId: 1,
-          pipelineKey: 'farmer_pumps',
-          contact: { name: `Stage page ${tag} ${String(n)}`, phone: phone() },
-          account: { type: 'farm' },
-        }),
+        await createLead(
+          {
+            entityId: 1,
+            pipelineKey: 'farmer_pumps',
+            contact: { name: `Stage page ${tag} ${String(n)}`, phone: phone() },
+            account: { type: 'farm' },
+          },
+          fromPageOf(request.principal),
+        ),
       );
       ids.push(lead.id);
     }

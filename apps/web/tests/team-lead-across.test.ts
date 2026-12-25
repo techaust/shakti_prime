@@ -11,6 +11,7 @@ import {
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
+import { fromPageOf } from './support/from-page';
 
 // What the screens of a team lead of two companies ask with All companies chosen (AUDIT M24), at
 // the server actions themselves: each picks the scope its query is read or its change is made in.
@@ -161,14 +162,24 @@ describe('a team lead of two companies with All companies chosen', () => {
     };
     const ofAll = { ...f.lead, entityIds: everywhere };
     expect(await canArchive(ofAll)).toBe(true);
-    const tag = ok(await createTag({ entityId: null, name: `T ${f.tag}` }, crypto.randomUUID()));
+    const tag = ok(
+      await createTag(
+        { entityId: null, name: `T ${f.tag}` },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
+    );
     // Some of the companies, or one, are not the group: neither offered nor allowed.
     for (const who of [f.lead, inCompany(1)]) {
       expect(await canArchive(who)).toBe(false);
-      expect(await archiveTag({ tagId: tag.id }, crypto.randomUUID())).toMatchObject({ ok: false });
+      expect(
+        await archiveTag({ tagId: tag.id }, fromPageOf(request.principal, crypto.randomUUID())),
+      ).toMatchObject({ ok: false });
     }
     request.principal = ofAll;
-    expect(ok(await archiveTag({ tagId: tag.id }, crypto.randomUUID())).archivedAt).not.toBeNull();
+    expect(
+      ok(await archiveTag({ tagId: tag.id }, fromPageOf(request.principal, crypto.randomUUID())))
+        .archivedAt,
+    ).not.toBeNull();
   });
 
   it('opens a teammate’s quote, and names the customer, the quote and the order in a notice', async () => {
@@ -269,11 +280,19 @@ describe('the duplicates of a team lead of two companies with All companies chos
 
     request.principal = f.lead;
     const merged = ok(
-      await mergeCustomers({ ...pair('A2', 'A'), candidateId: f.cards.aa2 }, crypto.randomUUID()),
+      await mergeCustomers(
+        { ...pair('A2', 'A'), candidateId: f.cards.aa2 },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
     );
     expect(merged.moved).toMatchObject({ contacts: 1, sites: 1, leads: 2, tasks: 1 });
     expect(await accountOf(f.leads.A)).toBe(f.customers.A2);
-    ok(await unmergeCustomers({ entityId: 1, mergeId: merged.id }, crypto.randomUUID()));
+    ok(
+      await unmergeCustomers(
+        { entityId: 1, mergeId: merged.id },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
+    );
     expect(await accountOf(f.leads.A)).toBe(f.customers.A);
   });
 
@@ -289,20 +308,29 @@ describe('the duplicates of a team lead of two companies with All companies chos
       ['M', 'X'],
       ['A', 'B'],
     ] as const) {
-      const result = await mergeCustomers(pair(kept, merged), crypto.randomUUID());
+      const result = await mergeCustomers(
+        pair(kept, merged),
+        fromPageOf(request.principal, crypto.randomUUID()),
+      );
       expect(result, `${kept} and ${merged}`).toMatchObject(askManager);
     }
     // From the card, as the screen sends it, which the whole request does not show the lead.
     const carded = { ...pair('A', 'S'), candidateId: f.cards.as };
-    expect(await mergeCustomers(carded, crypto.randomUUID())).toMatchObject(askManager);
+    expect(
+      await mergeCustomers(carded, fromPageOf(request.principal, crypto.randomUUID())),
+    ).toMatchObject(askManager);
     // With company 1 chosen the shared pair is in another company too, which is what they read: all
     // companies help with a customer of their own there, and a manager with any other.
     request.principal = inCompany(1);
-    expect(await mergeCustomers(pair('A', 'S'), crypto.randomUUID())).toMatchObject({
+    expect(
+      await mergeCustomers(pair('A', 'S'), fromPageOf(request.principal, crypto.randomUUID())),
+    ).toMatchObject({
       error: 'merge_other_company_lead',
     });
     expect(en.errors.merge_other_company_lead).toMatch(/ask a General Manager or an Executive/);
-    expect(await mergeCustomers(pair('A', 'X'), crypto.randomUUID())).toMatchObject(askManager);
+    expect(
+      await mergeCustomers(pair('A', 'X'), fromPageOf(request.principal, crypto.randomUUID())),
+    ).toMatchObject(askManager);
     for (const [lead, customer] of [
       ['A', 'A'],
       ['X', 'X'],
@@ -313,9 +341,16 @@ describe('the duplicates of a team lead of two companies with All companies chos
     }
     // What the sentence says is true: a General Manager of both companies merges the pair.
     request.principal = await createTestPrincipal('general_manager', [1, 2]);
-    const done = ok(await mergeCustomers(pair('A', 'S'), crypto.randomUUID()));
+    const done = ok(
+      await mergeCustomers(pair('A', 'S'), fromPageOf(request.principal, crypto.randomUUID())),
+    );
     expect(await accountOf(f.leads.S2)).toBe(f.customers.A);
-    ok(await unmergeCustomers({ entityId: 1, mergeId: done.id }, crypto.randomUUID()));
+    ok(
+      await unmergeCustomers(
+        { entityId: 1, mergeId: done.id },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
+    );
     expect(await accountOf(f.leads.S2)).toBe(f.customers.S);
   });
 
@@ -327,16 +362,29 @@ describe('the duplicates of a team lead of two companies with All companies chos
       mergedOpportunityId: f.leads.again,
       candidateId: f.cards.leads,
     };
-    expect(ok(await mergeLeads(leads, crypto.randomUUID()))).toMatchObject({
+    expect(
+      ok(await mergeLeads(leads, fromPageOf(request.principal, crypto.randomUUID()))),
+    ).toMatchObject({
       keptOpportunityId: f.leads.A,
     });
     const own = ok(
-      await mergeCustomers({ ...pair('M', 'N'), candidateId: f.cards.mn }, crypto.randomUUID()),
+      await mergeCustomers(
+        { ...pair('M', 'N'), candidateId: f.cards.mn },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
     );
-    ok(await unmergeCustomers({ entityId: 1, mergeId: own.id }, crypto.randomUUID()));
+    ok(
+      await unmergeCustomers(
+        { entityId: 1, mergeId: own.id },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      ),
+    );
 
     const dismiss = (candidateId: string) =>
-      dismissDuplicate({ entityId: 1, candidateId }, crypto.randomUUID());
+      dismissDuplicate(
+        { entityId: 1, candidateId },
+        fromPageOf(request.principal, crypto.randomUUID()),
+      );
     expect(ok(await dismiss(f.cards.aa2)).state).toBe('dismissed');
     expect(ok(await dismiss(f.cards.as)).state).toBe('dismissed');
     // Cards they do not see: with another team's customer, and with the other company's.

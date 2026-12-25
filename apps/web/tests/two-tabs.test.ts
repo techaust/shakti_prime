@@ -69,7 +69,7 @@ const { newSigningKeyJson } = await import('../src/realtime/test-keys');
 
 const ISSUER = 'http://localhost:3000';
 /** What a form sends beside its input: its key, and the companies its page was drawn for. */
-const sent = (openedFor: number[]) => ({ key: newId(), openedFor });
+const sent = (openedFor: number[]) => ({ key: newId(), openedFor, person: browser.person });
 
 let person: TestUser;
 let single: TestUser;
@@ -258,7 +258,7 @@ describe('a question to the assistant and a talk opened for the first company', 
         headers: {
           origin: ISSUER,
           'content-type': 'application/json',
-          ...openedForHeader(companies),
+          ...openedForHeader({ person: browser.person, companies }),
         },
         body: JSON.stringify({ question: 'How many leads came in this week?' }),
       }),
@@ -301,7 +301,7 @@ describe('a question to the assistant and a talk opened for the first company', 
           headers: {
             origin: ISSUER,
             'content-type': 'application/json',
-            ...openedForHeader(companies),
+            ...openedForHeader({ person: browser.person, companies }),
           },
           body: JSON.stringify({ mode: 'ask', consentRecording: false }),
         }),
@@ -360,9 +360,9 @@ describe('the companies a page says it was drawn for', () => {
       });
       expect(await markAllNoticesRead(undefined, unsaid)).toMatchObject({ ok: false });
     }
-    expect(
-      await sendFeedback({ screen: 'leads', text }, { key: 'x', openedFor: [1] }),
-    ).toMatchObject({ ok: false, error: 'validation_failed' });
+    expect(await sendFeedback({ screen: 'leads', text }, { ...sent([1]), key: 'x' })).toMatchObject(
+      { ok: false, error: 'validation_failed' },
+    );
     expect(await feedbackIn(text)).toEqual([1]);
   });
 

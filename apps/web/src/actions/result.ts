@@ -124,7 +124,7 @@ export function actionFailure(
 /** Runs an action's body and answers its result: the data, or the failure as a catalogue key. */
 export function toResult<T>(action: string, run: () => Promise<T>): Promise<ActionResult<T>> {
   const answer: { person?: string } = {};
-  return answering.run(answer, async () => {
+  return answering.run(answer, async (): Promise<ActionResult<T>> => {
     try {
       return { ok: true, data: await run(), ...answer };
     } catch (e) {

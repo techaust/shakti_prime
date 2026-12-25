@@ -7,6 +7,7 @@ import {
 import { asMigrator, closeDb, createTestPrincipal } from '@shakti/db/testing';
 import { guideFileIds, memoryFileStore, uploadKey, type FileStore } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The help panel's request for a role guide outside a Next.js request (HP1,
 // docs/03-roadmap-appendix/phase7.md §4), as list-actions.test.ts runs its actions: the headers,
@@ -37,7 +38,7 @@ const { guideEdition } = await import('../src/print/guide-edition');
 const ENTITY = 2;
 let ids: string[];
 /** What the panel sends beside its input. */
-const sent = () => ({ key: newId(), openedFor: [ENTITY] });
+const sent = () => fromPageOf(state.principal, newId());
 
 /** The guide's print number `print`, stored in `bucket`. */
 const printed = (print: number, bucket: string) => {

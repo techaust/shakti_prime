@@ -1,6 +1,7 @@
 import type { Principal } from '@shakti/contracts';
 import { closeDb, createTestUser, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // Taking new leads in the person's menu: what `savePresence` keeps for a company, `ownPresences`
 // answers for every company in view. The caller's session is the stand-in.
@@ -26,7 +27,9 @@ beforeEach(() => {
 describe('ownPresences', () => {
   it('answers each company in view with what the person last chose there', async () => {
     request.principal = person;
-    expect(await savePresence({ entityId: 4, presence: 'present' })).toMatchObject({ ok: true });
+    expect(
+      await savePresence({ entityId: 4, presence: 'present' }, fromPageOf(request.principal)),
+    ).toMatchObject({ ok: true });
     expect(await ownPresences()).toEqual({
       ok: true,
       data: [

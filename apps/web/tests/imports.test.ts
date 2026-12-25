@@ -30,6 +30,7 @@ import {
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CORRECTIONS_PAGE, correctionsCsv } from '../src/screens/import-corrections';
+import { fromPageOf } from './support/from-page';
 
 // The import actions and worker outside a Next.js request, as in `actions.test.ts`: the request
 // headers, the signed-in caller, the file store and the queue client are stand-ins; the commands,
@@ -201,15 +202,20 @@ const mapping = {
 /** A started import of a CSV file. */
 async function startedJob(csv: string, name = 'fair-leads.csv'): Promise<ImportJobDto> {
   const fileId = await uploaded(csv, { name });
-  return ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+  return ok(
+    await startImport(
+      { entityId: 1, kind: 'leads', fileId },
+      fromPageOf(request.principal, newId()),
+    ),
+  );
 }
 
 /** Uploads a CSV of the given names and takes it through mapping and preview. */
 async function previewedJob(names: string[]): Promise<ImportJobDto> {
   const csv = `Name,Mobile,Village\n${names.map((n) => `${n},${phone()},Jhunjhunu`).join('\n')}\n`;
   const job = await startedJob(csv);
-  ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
-  return ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+  ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)));
+  return ok(await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)));
 }
 
 async function liveLeads(jobId: string): Promise<number> {
@@ -232,7 +238,7 @@ describe('an import file on the pre-signed upload', () => {
         size: IMPORT_LIMITS.maxFileBytes + 1,
         sha256: 'a'.repeat(64),
       },
-      newId(),
+      fromPageOf(request.principal, newId()),
     );
     expect(result).toMatchObject({ ok: false, error: 'file_too_large' });
   });
@@ -246,12 +252,15 @@ describe('an import file on the pre-signed upload', () => {
       size: 10,
       sha256: 'a'.repeat(64),
     };
-    expect(await startUpload(photo, newId())).toMatchObject({
+    expect(await startUpload(photo, fromPageOf(request.principal, newId()))).toMatchObject({
       ok: false,
       error: 'validation_failed',
     });
     expect(
-      await startUpload({ ...photo, purpose: 'consent_evidence', contentType: CSV }, newId()),
+      await startUpload(
+        { ...photo, purpose: 'consent_evidence', contentType: CSV },
+        fromPageOf(request.principal, newId()),
+      ),
     ).toMatchObject({ ok: false, error: 'validation_failed' });
   });
 
@@ -266,7 +275,12 @@ describe('an import file on the pre-signed upload', () => {
       status: 'rejected',
       scan_result: { rejectReason: 'file_unreadable' },
     });
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_unreadable',
     });
@@ -275,7 +289,12 @@ describe('an import file on the pre-signed upload', () => {
   it('refuses someone who may not import, before the file is read', async () => {
     const fileId = await uploaded(`Name,Mobile\nRam,${phone()}\n`);
     request.principal = principalFor('tele_caller_cc', [1]);
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'forbidden',
     });
@@ -290,7 +309,12 @@ describe('an import file on the pre-signed upload', () => {
         select status, scan_result from files where id = ${fileId}`,
     );
     expect(row).toMatchObject({ status: 'ready', scan_result: { sanitising: 'sheet_checked' } });
-    const job = ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+    const job = ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(job).toMatchObject({
       state: 'uploaded',
       kind: 'leads',
@@ -303,7 +327,12 @@ describe('an import file on the pre-signed upload', () => {
   it('starts a customers file in a request for the companies the person works in', async () => {
     const csv = `Customer,Mobile No,Village\nDhanni,${phone()},Sikar\nPushpa,${phone()},Churu\n`;
     const fileId = await uploaded(csv, { name: 'customers.csv' });
-    const job = ok(await startImport({ entityId: 1, kind: 'accounts', fileId }, newId()));
+    const job = ok(
+      await startImport(
+        { entityId: 1, kind: 'accounts', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(job).toMatchObject({ kind: 'accounts', format: 'csv', totalRows: 2 });
     expect(job.columns).toEqual(['Customer', 'Mobile No', 'Village']);
     const rows = ok(await listImportRows({ entityId: 1, jobId: job.id }));
@@ -315,7 +344,12 @@ describe('an import file on the pre-signed upload', () => {
       name: 'customers.xlsx',
       contentType: XLSX,
     });
-    expect(await startImport({ entityId: 1, kind: 'accounts', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'accounts', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_unreadable',
     });
@@ -323,7 +357,12 @@ describe('an import file on the pre-signed upload', () => {
 
   it('asks again later for a file still in its checks', async () => {
     const fileId = await uploaded(`Name,Mobile\nKishan,${phone()}\n`, { check: false });
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_not_ready',
     });
@@ -332,33 +371,65 @@ describe('an import file on the pre-signed upload', () => {
       principal: checker,
       hosted: false,
     });
-    ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+    ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(await jobsOf(fileId)).toBe(1);
   });
 
   it('starts one job from one file, and adds the same content only once', async () => {
     const csv = `Name,Mobile,Village\nHari,${phone()},Jhunjhunu\n`;
     const fileId = await uploaded(csv);
-    const first = ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    const first = ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_duplicate',
     });
     // The first job added nothing yet, so the same list uploaded again may start beside it.
     const second = ok(
-      await startImport({ entityId: 1, kind: 'leads', fileId: await uploaded(csv) }, newId()),
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId: await uploaded(csv) },
+        fromPageOf(request.principal, newId()),
+      ),
     );
     for (const job of [first, second]) {
-      ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
-      ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+      ok(
+        await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)),
+      );
+      ok(await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)));
     }
-    expect(ok(await commitImportJob({ entityId: 1, jobId: first.id }, newId()))).toMatchObject({
+    expect(
+      ok(
+        await commitImportJob(
+          { entityId: 1, jobId: first.id },
+          fromPageOf(request.principal, newId()),
+        ),
+      ),
+    ).toMatchObject({
       state: 'committed',
       committedRows: 1,
     });
     // Once the first has added its rows, the second is refused at its commit, and another upload
     // of the list at its start.
-    expect(await commitImportJob({ entityId: 1, jobId: second.id }, newId())).toEqual({
+    expect(
+      await commitImportJob(
+        { entityId: 1, jobId: second.id },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_duplicate',
     });
@@ -368,7 +439,12 @@ describe('an import file on the pre-signed upload', () => {
     });
     expect(await liveLeads(second.id)).toBe(0);
     const again = await uploaded(csv);
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId: again }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId: again },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_duplicate',
     });
@@ -378,7 +454,12 @@ describe('an import file on the pre-signed upload', () => {
   it("refuses to start an import from a colleague's upload", async () => {
     const colleague = await createTestPrincipal('general_manager', [1]);
     const fileId = await uploaded(`Name,Mobile\nNot Mine,${phone()}\n`, { as: colleague });
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_missing',
     });
@@ -389,23 +470,41 @@ describe('an import file on the pre-signed upload', () => {
     const fileId = await uploaded(`Name,Mobile\nSundar,${phone()}\n`);
     const kept = files;
     request.store = memoryFileStore();
-    const gone = await startImport({ entityId: 1, kind: 'leads', fileId }, newId());
+    const gone = await startImport(
+      { entityId: 1, kind: 'leads', fileId },
+      fromPageOf(request.principal, newId()),
+    );
     expect(gone).toMatchObject({ ok: false, error: 'import_store_failed' });
     expect(gone.ok ? undefined : gone.reference).toEqual(expect.any(String));
     request.store = undefined;
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toMatchObject({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toMatchObject({
       ok: false,
       error: 'files_unavailable',
     });
     request.store = kept;
-    ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+    ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
   });
 
   it('offers the PIN code list only to a request for every company', async () => {
     const fileId = await uploaded('PIN,Office,District\n332001,Sikar H.O,Sikar\n', {
       name: 'pin-codes.csv',
     });
-    expect(await startImport({ entityId: 1, kind: 'pin_codes', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'pin_codes', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_needs_all_companies',
     });
@@ -470,7 +569,12 @@ describe('one import and the saved column matchings', () => {
   it('lists a matching saved from a job, and refuses someone who may not import', async () => {
     const job = await startedJob(`Name,Mobile,Village\nGanga,${phone()},Sikar\n`);
     const name = `Fair leads ${newId()}`;
-    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping, saveAsTemplate: { name } }));
+    ok(
+      await mapImportJob(
+        { entityId: 1, jobId: job.id, mapping, saveAsTemplate: { name } },
+        fromPageOf(request.principal),
+      ),
+    );
     const templates = ok(await listImportTemplates({ entityId: 1, kind: 'leads' }));
     expect(templates.find((t) => t.name === name)).toMatchObject({ kind: 'leads', mapping });
 
@@ -491,12 +595,19 @@ describe('an import from start to finish, with no queue', () => {
     const previewed = await previewedJob(['Bhanwar', 'Kamla', 'Ramesh']);
     expect(previewed).toMatchObject({ state: 'previewed', validRows: 3 });
 
-    const committed = ok(await commitImportJob({ entityId: 1, jobId: previewed.id }, newId()));
+    const committed = ok(
+      await commitImportJob(
+        { entityId: 1, jobId: previewed.id },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(committed).toMatchObject({ state: 'committed', committedRows: 3 });
     expect(await liveLeads(previewed.id)).toBe(3);
     expect(request.published).toEqual([]);
 
-    const rolled = ok(await rollbackImportJob({ entityId: 1, jobId: previewed.id }));
+    const rolled = ok(
+      await rollbackImportJob({ entityId: 1, jobId: previewed.id }, fromPageOf(request.principal)),
+    );
     expect(rolled.state).toBe('rolled_back');
     expect(await liveLeads(previewed.id)).toBe(0);
   });
@@ -528,23 +639,40 @@ describe('a customers file whose number belongs to a customer of another of the 
       name: 'customers.csv',
       as: importer,
     });
-    const job = ok(await startImport({ entityId: 1, kind: 'accounts', fileId }, newId()));
-    ok(
-      await mapImportJob({
-        entityId: 1,
-        jobId: job.id,
-        mapping: {
-          columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
-          defaults: { accountType: 'farm', siteType: 'borewell' },
-        },
-      }),
+    const job = ok(
+      await startImport(
+        { entityId: 1, kind: 'accounts', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
     );
-    const previewed = ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+    ok(
+      await mapImportJob(
+        {
+          entityId: 1,
+          jobId: job.id,
+          mapping: {
+            columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
+            defaults: { accountType: 'farm', siteType: 'borewell' },
+          },
+        },
+        fromPageOf(request.principal),
+      ),
+    );
+    const previewed = ok(
+      await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)),
+    );
     // The customer was seen through company 3, so the worker acts for it too.
     expect(previewed.entityIds).toEqual([1, 3]);
 
     // With no queue, the commit runs the worker (`runImportCommit`) in this process.
-    expect(ok(await commitImportJob({ entityId: 1, jobId: job.id }, newId()))).toMatchObject({
+    expect(
+      ok(
+        await commitImportJob(
+          { entityId: 1, jobId: job.id },
+          fromPageOf(request.principal, newId()),
+        ),
+      ),
+    ).toMatchObject({
       state: 'committed',
       committedRows: 1,
     });
@@ -608,7 +736,12 @@ describe('an import keeps no identity number, and not what its file said for lon
       `Bhagwati,${phone()},Sikar,${spaced(aadhaar)},"Ward 2, near the tank"\n` +
       `Kailash,${phone()},Churu,,"Plot 7, UID ${inAddress}"\n`;
     const fileId = await uploaded(csv, { name: 'subsidy-list.csv' });
-    const job = ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+    const job = ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(job).toMatchObject({
       columns: ['Name', 'Mobile', 'Village', 'Address'],
       leftOutColumns: ['Aadhaar card'],
@@ -623,13 +756,23 @@ describe('an import keeps no identity number, and not what its file said for lon
 
     // A second import, only uploaded, keeps its file for the open period.
     const openFile = await uploaded(`Name,Mobile\nSarla,${phone()}\n`, { name: 'open.csv' });
-    ok(await startImport({ entityId: 1, kind: 'leads', fileId: openFile }, newId()));
-
-    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
-    ok(await previewImportJob({ entityId: 1, jobId: job.id }));
-    expect(ok(await commitImportJob({ entityId: 1, jobId: job.id }, newId())).state).toBe(
-      'committed',
+    ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId: openFile },
+        fromPageOf(request.principal, newId()),
+      ),
     );
+
+    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)));
+    ok(await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)));
+    expect(
+      ok(
+        await commitImportJob(
+          { entityId: 1, jobId: job.id },
+          fromPageOf(request.principal, newId()),
+        ),
+      ).state,
+    ).toBe('committed');
     const reconciled = ok(await getImportReconciliation({ entityId: 1, jobId: job.id }));
     const { key } = await storedFile(fileId);
     expect(files.objects.has(key)).toBe(true);
@@ -652,7 +795,12 @@ describe('an import keeps no identity number, and not what its file said for lon
     expect(after.file.deletedAt).not.toBeNull();
     expect(after.purgedAt).toBeNull();
     // A deleted file starts nothing.
-    expect(await startImport({ entityId: 1, kind: 'leads', fileId }, newId())).toEqual({
+    expect(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    ).toEqual({
       ok: false,
       error: 'import_file_missing',
     });
@@ -669,7 +817,9 @@ describe('an import keeps no identity number, and not what its file said for lon
       ['committed', {}],
     ]);
     // A finished job says its state; only one left before adding is refused as cleared.
-    expect(await mapImportJob({ entityId: 1, jobId: job.id, mapping })).toEqual({
+    expect(
+      await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)),
+    ).toEqual({
       ok: false,
       error: 'import_job_state',
     });
@@ -686,8 +836,10 @@ describe('the rows to correct, as the screen downloads them (visual audit P27)',
         `Wrong number,12345,Churu,${aadhaar},"=1+1 UID ${inNotes}"\n`,
       'to-correct.csv',
     );
-    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
-    expect(ok(await previewImportJob({ entityId: 1, jobId: job.id }))).toMatchObject({
+    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)));
+    expect(
+      ok(await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal))),
+    ).toMatchObject({
       validRows: 1,
       invalidRows: 1,
     });
@@ -717,8 +869,15 @@ describe('the rows to correct, as the screen downloads them (visual audit P27)',
     const perPipeline = { ...mapping, columns: { ...mapping.columns, pipelineKey: 'Pipeline' } };
     const checked = async (csv: string, name: string) => {
       const job = await startedJob(csv, name);
-      ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping: perPipeline }));
-      const previewed = ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+      ok(
+        await mapImportJob(
+          { entityId: 1, jobId: job.id, mapping: perPipeline },
+          fromPageOf(request.principal),
+        ),
+      );
+      const previewed = ok(
+        await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)),
+      );
       const rows = ok(await listImportRows({ entityId: 1, jobId: job.id }));
       return { job, previewed, rows };
     };
@@ -742,9 +901,14 @@ describe('the rows to correct, as the screen downloads them (visual audit P27)',
 describe('the one-off pass over imports made before the identity rule (audit SEC-1)', () => {
   it('leaves no Aadhaar number in an earlier job after one sweep, and its reconciliation stays', async () => {
     const job = await previewedJob(['Mangilal', 'Santosh']);
-    expect(ok(await commitImportJob({ entityId: 1, jobId: job.id }, newId())).state).toBe(
-      'committed',
-    );
+    expect(
+      ok(
+        await commitImportJob(
+          { entityId: 1, jobId: job.id },
+          fromPageOf(request.principal, newId()),
+        ),
+      ).state,
+    ).toBe('committed');
     const reconciled = ok(await getImportReconciliation({ entityId: 1, jobId: job.id }));
     // As the import stored it before the rule: the client's Aadhaar column in every row.
     const numbers = [0, 1].map(
@@ -783,7 +947,12 @@ describe('the import purge after review (14-10-2026)', () => {
     const fileId = await uploaded(`Name,Mobile\nSarla,${phone()}\n`, {
       name: 'rekha_234567890124.csv',
     });
-    const job = ok(await startImport({ entityId: 1, kind: 'leads', fileId }, newId()));
+    const job = ok(
+      await startImport(
+        { entityId: 1, kind: 'leads', fileId },
+        fromPageOf(request.principal, newId()),
+      ),
+    );
     expect(job.file.name).toBe('rekha_XXXXXXXX0124.csv');
   });
 
@@ -792,13 +961,13 @@ describe('the import purge after review (14-10-2026)', () => {
     const good = ok(
       await startImport(
         { entityId: 1, kind: 'leads', fileId: await uploaded(`Name,Mobile\nKamla,${phone()}\n`) },
-        newId(),
+        fromPageOf(request.principal, newId()),
       ),
     );
     const broken = ok(
       await startImport(
         { entityId: 1, kind: 'leads', fileId: await uploaded(`Name,Mobile\nBhola,${phone()}\n`) },
-        newId(),
+        fromPageOf(request.principal, newId()),
       ),
     );
     await asMigrator(
@@ -1100,11 +1269,11 @@ describe('POST /api/v1/workers/imports/commit', () => {
             as: importer,
           }),
         },
-        newId(),
+        fromPageOf(request.principal, newId()),
       ),
     );
-    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }));
-    ok(await previewImportJob({ entityId: 1, jobId: job.id }));
+    ok(await mapImportJob({ entityId: 1, jobId: job.id, mapping }, fromPageOf(request.principal)));
+    ok(await previewImportJob({ entityId: 1, jobId: job.id }, fromPageOf(request.principal)));
     await executeCommand(importer, { entityIds: [1] }, commitImportJobCommand, {
       entityId: 1,
       jobId: job.id,

@@ -23,6 +23,7 @@ import { join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import sharp from 'sharp';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The upload actions, routes and file checks outside a Next.js request, as in `imports.test.ts`:
 // the request headers, the signed-in caller and the file store are stand-ins; the commands, the
@@ -192,7 +193,7 @@ describe('an upload from a screen, end to end on the development store', () => {
         size: bytes.length,
         sha256,
       },
-      newId(),
+      fromPageOf(request.principal, newId()),
     );
     if (!started.ok) throw new Error(started.error);
     const slot = FilePresignResponse.parse(started.data);
@@ -210,7 +211,10 @@ describe('an upload from a screen, end to end on the development store', () => {
     );
     expect(put.status).toBe(200);
 
-    const finished = await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId());
+    const finished = await finishUpload(
+      { fileId: slot.fileId, purpose: 'entity_logo' },
+      fromPageOf(request.principal, newId()),
+    );
     expect(finished).toMatchObject({ ok: true, data: { status: 'scanning' } });
 
     const store = request.store;
@@ -234,14 +238,20 @@ describe('an upload from a screen, end to end on the development store', () => {
     // The uploader's repeat of the complete (its first answer lost on the way, F4) is answered as
     // the file stands: the checked copy is not compared again, and nothing changes.
     expect(
-      await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
+      await finishUpload(
+        { fileId: slot.fileId, purpose: 'entity_logo' },
+        fromPageOf(request.principal, newId()),
+      ),
     ).toMatchObject({ ok: true, data: { id: slot.fileId, status: 'ready' } });
     expect((await row(slot.fileId)).key).toBe(stored.key);
     // Anyone else's is not answered so: it is refused, as before.
     const uploader = request.principal;
     request.principal = await createTestPrincipal('executive', [1]);
     expect(
-      await finishUpload({ fileId: slot.fileId, purpose: 'entity_logo' }, newId()),
+      await finishUpload(
+        { fileId: slot.fileId, purpose: 'entity_logo' },
+        fromPageOf(request.principal, newId()),
+      ),
     ).toMatchObject({ ok: false });
     request.principal = uploader;
 
@@ -255,41 +265,55 @@ describe('an upload from a screen, end to end on the development store', () => {
   });
 
   it('refuses the upload before any byte when the purpose does not take it', async () => {
-    const result = await startUpload({
-      entityId: 1,
-      purpose: 'entity_logo',
-      name: 'Logo.pdf',
-      contentType: 'application/pdf',
-      size: 10,
-      sha256: 'a'.repeat(64),
-    });
+    const result = await startUpload(
+      {
+        entityId: 1,
+        purpose: 'entity_logo',
+        name: 'Logo.pdf',
+        contentType: 'application/pdf',
+        size: 10,
+        sha256: 'a'.repeat(64),
+      },
+      fromPageOf(request.principal),
+    );
     expect(result).toEqual({ ok: false, error: 'file_type_not_allowed' });
   });
 
   it('answers unavailable on a deployment without a file store', async () => {
     request.store = undefined;
-    const result = await startUpload({
-      entityId: 1,
-      purpose: 'entity_logo',
-      name: 'Logo.png',
-      contentType: 'image/png',
-      size: 10,
-      sha256: 'a'.repeat(64),
-    });
+    const result = await startUpload(
+      {
+        entityId: 1,
+        purpose: 'entity_logo',
+        name: 'Logo.png',
+        contentType: 'image/png',
+        size: 10,
+        sha256: 'a'.repeat(64),
+      },
+      fromPageOf(request.principal),
+    );
     expect(result).toMatchObject({ ok: false, error: 'files_unavailable' });
   });
 
   it('refuses to complete an upload whose bytes never landed', async () => {
-    const started = await startUpload({
-      entityId: 1,
-      purpose: 'letterhead',
-      name: 'Letterhead.png',
-      contentType: 'image/png',
-      size: 10,
-      sha256: 'a'.repeat(64),
-    });
+    const started = await startUpload(
+      {
+        entityId: 1,
+        purpose: 'letterhead',
+        name: 'Letterhead.png',
+        contentType: 'image/png',
+        size: 10,
+        sha256: 'a'.repeat(64),
+      },
+      fromPageOf(request.principal),
+    );
     if (!started.ok) throw new Error(started.error);
-    expect(await finishUpload({ fileId: started.data.fileId, purpose: 'letterhead' })).toEqual({
+    expect(
+      await finishUpload(
+        { fileId: started.data.fileId, purpose: 'letterhead' },
+        fromPageOf(request.principal),
+      ),
+    ).toEqual({
       ok: false,
       error: 'file_upload_mismatch',
     });
@@ -299,11 +323,20 @@ describe('an upload from a screen, end to end on the development store', () => {
     request.principal = await createTestPrincipal('executive', [1]);
     const input = { entityId: 1, purpose: 'entity_logo', name: 'x.png', contentType: 'image/png' };
     for (let i = 0; i < FILE_ROUTE_CAP.max; i += 1) {
-      const within = i % 2 === 0 ? await startUpload(input) : await finishUpload({});
+      const within =
+        i % 2 === 0
+          ? await startUpload(input, fromPageOf(request.principal))
+          : await finishUpload({}, fromPageOf(request.principal));
       expect(within).toMatchObject({ ok: false, error: 'validation_failed' });
     }
-    expect(await startUpload(input)).toMatchObject({ ok: false, error: 'rate_limited' });
-    expect(await finishUpload({})).toMatchObject({ ok: false, error: 'rate_limited' });
+    expect(await startUpload(input, fromPageOf(request.principal))).toMatchObject({
+      ok: false,
+      error: 'rate_limited',
+    });
+    expect(await finishUpload({}, fromPageOf(request.principal))).toMatchObject({
+      ok: false,
+      error: 'rate_limited',
+    });
   });
 
   it('opens no file kept in another store than this one', async () => {
@@ -340,14 +373,17 @@ describe('an upload from a screen, end to end on the development store', () => {
   });
 
   it('opens no file that is not ready', async () => {
-    const started = await startUpload({
-      entityId: 1,
-      purpose: 'letterhead',
-      name: 'Letterhead.png',
-      contentType: 'image/png',
-      size: 10,
-      sha256: 'a'.repeat(64),
-    });
+    const started = await startUpload(
+      {
+        entityId: 1,
+        purpose: 'letterhead',
+        name: 'Letterhead.png',
+        contentType: 'image/png',
+        size: 10,
+        sha256: 'a'.repeat(64),
+      },
+      fromPageOf(request.principal),
+    );
     if (!started.ok) throw new Error(started.error);
     expect(await openFile(started.data.fileId)).toEqual({ ok: false, error: 'file_missing' });
   });
@@ -392,7 +428,10 @@ describe('an upload from a screen, end to end on the development store', () => {
     // The same person may see the file, and gets no address of it without its record.
     expect(await openFile(fileId)).toEqual({ ok: false, error: 'file_missing' });
     expect(await openings()).toBe(0);
-    const opened = await openDocument({ entityId: 1, documentId: document.id });
+    const opened = await openDocument(
+      { entityId: 1, documentId: document.id },
+      fromPageOf(request.principal),
+    );
     if (!opened.ok) throw new Error(opened.error);
     // Its kind, so a page never tries a PDF as a picture first and signs it twice.
     expect(opened.data.contentType).toBe('application/pdf');

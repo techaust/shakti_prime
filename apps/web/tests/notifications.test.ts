@@ -29,6 +29,7 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // The notify worker, its scan and the forms' routed enquiries outside a Next.js request
 // (docs/03-roadmap-appendix/phase1.md §8.1): the queue client, the request headers and the signed-in caller
@@ -174,13 +175,16 @@ function ok<T>(result: { ok: true; data: T } | { ok: false; error: string }): T 
 async function lead(principal: Principal, number = phone()) {
   request.principal = principal;
   const made = ok(
-    await createLead({
-      entityId: 1,
-      pipelineKey: 'farmer_pumps',
-      contact: { name: `Notify customer ${RUN}`, phone: number },
-      account: { type: 'farm' },
-      site: { type: 'borewell', village: 'Notify village' },
-    }),
+    await createLead(
+      {
+        entityId: 1,
+        pipelineKey: 'farmer_pumps',
+        contact: { name: `Notify customer ${RUN}`, phone: number },
+        account: { type: 'farm' },
+        site: { type: 'borewell', village: 'Notify village' },
+      },
+      fromPageOf(request.principal),
+    ),
   );
   return made;
 }
@@ -534,12 +538,15 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     await lead(owner, number);
     request.principal = colleague;
     const routed = ok(
-      await takeEnquiry({
-        entityId: 1,
-        pipelineKey: 'farmer_pumps',
-        contact: { name: `Notify customer ${RUN}`, phone: number },
-        account: { type: 'farm' },
-      }),
+      await takeEnquiry(
+        {
+          entityId: 1,
+          pipelineKey: 'farmer_pumps',
+          contact: { name: `Notify customer ${RUN}`, phone: number },
+          account: { type: 'farm' },
+        },
+        fromPageOf(request.principal),
+      ),
     );
     expect(routed).toMatchObject({ outcome: 'routed', colleagueName: 'Neha Owner' });
     if (routed.outcome !== 'routed') throw new Error('expected a routed enquiry');
@@ -552,12 +559,15 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     expect(told.map((n) => [n.user_id, n.type])).toEqual([[owner.id, 'enquiry_routed']]);
     // The plain createLead action still refuses it, as an import row is refused.
     expect(
-      await createLead({
-        entityId: 1,
-        pipelineKey: 'farmer_pumps',
-        contact: { name: `Notify customer ${RUN}`, phone: number },
-        account: { type: 'farm' },
-      }),
+      await createLead(
+        {
+          entityId: 1,
+          pipelineKey: 'farmer_pumps',
+          contact: { name: `Notify customer ${RUN}`, phone: number },
+          account: { type: 'farm' },
+        },
+        fromPageOf(request.principal),
+      ),
     ).toMatchObject({ ok: false, error: 'customer_held_by_colleague' });
   });
 
@@ -572,8 +582,8 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
       contact: { name: `Notify customer ${RUN}`, phone: number },
       account: { type: 'farm' as const },
     };
-    const first = ok(await takeEnquiry(form, key));
-    const second = ok(await takeEnquiry(form, key));
+    const first = ok(await takeEnquiry(form, fromPageOf(request.principal, key)));
+    const second = ok(await takeEnquiry(form, fromPageOf(request.principal, key)));
     expect(first).toMatchObject({ outcome: 'routed', colleagueName: 'Neha Owner' });
     expect(second).toEqual(first);
     if (first.outcome !== 'routed') throw new Error('expected a routed enquiry');
@@ -609,10 +619,13 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     );
     expect(ok(await noticeCount()).unread).toBeGreaterThanOrEqual(0);
     ok(
-      await markAllNoticesRead(undefined, {
-        key: newId(),
-        openedFor: [...request.principal.entityIds],
-      }),
+      await markAllNoticesRead(
+        undefined,
+        fromPageOf(request.principal, {
+          key: newId(),
+          openedFor: [...request.principal.entityIds],
+        }),
+      ),
     );
     expect(ok(await noticeCount())).toEqual({ unread: 0 });
     const settings = ok(
@@ -622,7 +635,7 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
           quietFrom: '22:00',
           quietTo: '07:00',
         },
-        newId(),
+        fromPageOf(request.principal, newId()),
       ),
     );
     expect(settings).toMatchObject({ quietFrom: '22:00', quietTo: '07:00' });
@@ -632,7 +645,10 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
       push: false,
     });
     expect(
-      await saveNotificationSettings({ types: [], quietFrom: '22:00', quietTo: null }, newId()),
+      await saveNotificationSettings(
+        { types: [], quietFrom: '22:00', quietTo: null },
+        fromPageOf(request.principal, newId()),
+      ),
     ).toMatchObject({ ok: false, error: 'quiet_hours_incomplete', field: 'quietTo' });
   });
 
@@ -643,11 +659,11 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     ok(
       await subscribePush(
         { endpoint: browser, keys: { p256dh: 'B'.repeat(87), auth: 'A'.repeat(22) } },
-        newId(),
+        fromPageOf(request.principal, newId()),
       ),
     );
     expect(ok(await pushBrowser({ endpoint: browser }))).toEqual({ subscribed: true });
-    ok(await unsubscribePush({ endpoint: browser }, newId()));
+    ok(await unsubscribePush({ endpoint: browser }, fromPageOf(request.principal, newId())));
     expect(ok(await pushBrowser({ endpoint: browser }))).toEqual({ subscribed: false });
   });
 });

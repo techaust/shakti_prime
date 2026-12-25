@@ -100,6 +100,15 @@ describe('a download opened after the sign-in ended', () => {
     nothingRead();
   });
 
+  it('takes no salary sheet for the person signed in from a page of somebody else', async () => {
+    session.caller = () => Promise.resolve({ id: 'birju', entityIds: [1] } as unknown as Principal);
+    const sheet = DOWNLOADS[0];
+    for (const said of ['', '&drawnFor=asha', '&drawnFor=']) {
+      expect(await open({ ...sheet, address: sheet.address + said } as never)).toBe(sheet.back);
+    }
+    nothingRead();
+  });
+
   it.each(DOWNLOADS)('says from $file when the sign-in could not be looked up', async (d) => {
     const down = new Error('the database is away');
     session.caller = () => Promise.reject(down);

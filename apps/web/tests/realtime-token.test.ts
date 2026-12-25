@@ -1,5 +1,5 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { ErrorEnvelope } from '@shakti/contracts';
+import { ErrorEnvelope, newId } from '@shakti/contracts';
 import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
 import { memoryKeyValue, memoryMailer } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { issueGrantThroughCommand } from '../src/realtime/issue';
 import type { Env } from '../src/realtime/keys';
 import { newSigningKeyJson } from '../src/realtime/test-keys';
 import { verifyRealtimeToken } from '../src/realtime/token';
+import { openedForHeader } from '../src/opened-for';
 
 // A real session on real Postgres (auth_service and app_user), resolved the way currentPrincipal()
 // resolves it, handed to the token route. Keys are made at test time; nothing leaves the machine.
@@ -94,15 +95,19 @@ function principalFrom(cookie: string | undefined, activeEntity?: number) {
     );
 }
 
-const call = (
+/** As the browser's channel asks (`browserChannelHost`), from a page of the person signed in or `of`. */
+const call = async (
   principal: ReturnType<typeof principalFrom>,
   headers: Record<string, string> = { origin: ISSUER },
-) =>
-  // As the browser's channel asks (`browserChannelHost`): an empty JSON object, said to be JSON.
-  issueRealtimeToken(
+  of?: string,
+) => {
+  const signedIn = await principal().catch(() => undefined);
+  const page = { person: of ?? signedIn?.id ?? '', companies: [1] };
+  // An empty JSON object, said to be JSON.
+  return issueRealtimeToken(
     new Request(`${ISSUER}/api/v1/realtime/token`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...headers },
+      headers: { 'content-type': 'application/json', ...openedForHeader(page), ...headers },
       body: '{}',
     }),
     {
@@ -113,6 +118,7 @@ const call = (
       now: () => clock,
     },
   );
+};
 
 /** How many tokens the audit trail shows issued to this person. */
 async function tokensAuditedFor(userId: string): Promise<number> {
@@ -218,6 +224,17 @@ describe('POST /api/v1/realtime/token with a real session', () => {
     expect(response.status).toBe(403);
     expect(ErrorEnvelope.parse(await response.json()).error.code).toBe('forbidden');
     expect(await tokensAuditedFor(user.id)).toBe(0);
+  });
+
+  it('gives a page of somebody else no token of the person who signed in after it was drawn', async () => {
+    const { user, cookie } = await signedInCookie([{ entityId: 1, roleKey: 'tele_caller_cc' }]);
+    const response = await call(principalFrom(cookie), { origin: ISSUER }, newId());
+    expect(response.status).toBe(403);
+    expect(ErrorEnvelope.parse(await response.json()).error.details).toEqual({
+      reason: 'person_changed',
+    });
+    expect(await tokensAuditedFor(user.id)).toBe(0);
+    expect((await call(principalFrom(cookie))).status).toBe(200);
   });
 
   it('caps the tokens one person is issued, so the Activity log cannot be flooded', async () => {

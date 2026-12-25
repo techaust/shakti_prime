@@ -13,6 +13,7 @@ import {
 } from '@shakti/db/testing';
 import { memoryFileStore } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { fromPageOf } from './support/from-page';
 
 // A customer's voice note (docs/07-security.md §8), heard by whoever reads its chat: opened only
 // through its own audited action, never as any file is, and removed by the calls' hourly sweep. The
@@ -85,13 +86,15 @@ describe('a customer’s voice note', () => {
     const input = { entityId: 1, messageId: note.messageId };
 
     request.principal = customer.owner;
-    const opened = await openVoiceNote(input);
+    const opened = await openVoiceNote(input, undefined, fromPageOf(request.principal));
     expect(opened).toEqual({ ok: true, data: { url: expect.any(String) as string } });
-    expect(await openVoiceNote(input, true)).toMatchObject({ ok: true });
+    expect(await openVoiceNote(input, true, fromPageOf(request.principal))).toMatchObject({
+      ok: true,
+    });
     expect(await listens(note)).toBe(2);
 
     request.principal = otherCaller;
-    expect((await openVoiceNote(input)).ok).toBe(false);
+    expect((await openVoiceNote(input, undefined, fromPageOf(request.principal))).ok).toBe(false);
     expect(await listens(note)).toBe(2);
   });
 
@@ -103,10 +106,22 @@ describe('a customer’s voice note', () => {
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
       entityTeams: [{ entityId: 1, teamId: customer.teamId }],
     });
-    expect(await openVoiceNote({ entityId: 1, messageId: note.messageId })).toMatchObject({
+    expect(
+      await openVoiceNote(
+        { entityId: 1, messageId: note.messageId },
+        undefined,
+        fromPageOf(request.principal),
+      ),
+    ).toMatchObject({
       ok: true,
     });
-    expect(await openVoiceNote({ entityId: 2, messageId: note.messageId })).toMatchObject({
+    expect(
+      await openVoiceNote(
+        { entityId: 2, messageId: note.messageId },
+        undefined,
+        fromPageOf(request.principal),
+      ),
+    ).toMatchObject({
       ok: false,
       error: 'recording_missing',
     });
