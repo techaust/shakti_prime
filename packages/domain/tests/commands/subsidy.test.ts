@@ -1161,7 +1161,6 @@ describe('papers sent again since they were read (AGENTS.md §5)', () => {
       projectId,
       ownerId: manager.id,
       assigneeIds: [engineer.id],
-      shown: { ownerId: null, assigneeIds: [] },
     });
     await fileSurvey(order);
     await run(engineer, updateSubsidyApplication, {
