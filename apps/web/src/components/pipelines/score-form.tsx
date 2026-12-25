@@ -11,16 +11,17 @@ import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { AddIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
-import { commaProblem } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { setScoreRules } from '../../actions/crm-settings';
 import { SCORE_FACTORS, SEGMENTS, SYSTEM_SIZE_UNITS } from '../../screens/contract-values';
 import {
+  decimalOrUndefined,
   emptyRule,
   rowsChanged,
   ruleDraft,
   scoreRulesInput,
+  wholeOrEmpty,
   type RuleDraft,
 } from '../../screens/pipeline-settings';
 import { useFieldFailure } from '../screens/failure';
@@ -67,7 +68,7 @@ export function ScoreForm({
   const focusNext = useFocusNext();
   const save = useCommand(setScoreRules);
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
-  /** Whether the last press found a comma that cannot be taken, so that each such box says so. */
+  /** Whether the last press found a box that holds no number, so that each such box says so. */
   const [asked, setAsked] = useState(false);
   const { fieldError, formFailure } = useFieldFailure(
     save.failure,
@@ -81,10 +82,10 @@ export function ScoreForm({
       toast(t('nothingToSave'));
       return;
     }
-    const comma = form.find((d) => wrongComma(d) !== undefined);
-    setAsked(comma !== undefined);
-    if (comma !== undefined) {
-      document.getElementById(place(comma.rowId, wrongComma(comma) ?? 'points'))?.focus();
+    const wrong = form.find((d) => wrongBox(d) !== undefined);
+    setAsked(wrong !== undefined);
+    if (wrong !== undefined) {
+      document.getElementById(place(wrong.rowId, wrongBox(wrong) ?? 'points'))?.focus();
       return;
     }
     setSentRows(form.map((d) => d.rowId));
@@ -170,11 +171,18 @@ export function ScoreForm({
   );
 }
 
-/** The first box of a rule that holds a number whose comma cannot be taken. */
-function wrongComma(d: RuleDraft): 'points' | 'min' | 'max' | undefined {
+type NumberBox = 'points' | 'min' | 'max';
+/** Whether a box is counted whole: points and days are, a size is not. */
+const isWhole = (d: RuleDraft, box: NumberBox) => box === 'points' || d.factor === 'age_days';
+/** Whether something stands in a box that is no number; an empty one is the command's to judge. */
+const holdsNone = (d: RuleDraft, box: NumberBox) =>
+  Number.isNaN(isWhole(d, box) ? wholeOrEmpty(d[box]) : decimalOrUndefined(d[box]));
+
+/** The first box of a rule that holds no number, though something was typed. */
+function wrongBox(d: RuleDraft): NumberBox | undefined {
   const ranged = d.factor === 'system_size' || d.factor === 'age_days';
   const boxes = ranged ? (['points', 'min', 'max'] as const) : (['points'] as const);
-  return boxes.find((box) => commaProblem(d[box]) !== undefined);
+  return boxes.find((box) => holdsNone(d, box));
 }
 
 function toggle<T>(list: readonly T[], item: T, on: boolean): T[] {
@@ -193,7 +201,7 @@ function RuleRow({
   draft: RuleDraft;
   number: number;
   sources: readonly LeadSourceDto[];
-  /** Whether a box says how to write a number whose comma cannot be taken. */
+  /** Whether a box says how to write the number it does not hold. */
   asked: boolean;
   /** Why the rule was not taken, under what it looks at. */
   refused: ReactNode;
@@ -205,7 +213,12 @@ function RuleRow({
   const id = (part: string) => place(d.rowId, part);
   const legend = t('ruleLegend', { position: number });
   const commaWords = useCommaWords();
-  const comma = (typed: string, whole: boolean) => (asked ? commaWords(typed, whole) : undefined);
+  const words = useTranslations('common.number');
+  const wrong = (box: NumberBox) => {
+    if (!asked || !holdsNone(d, box)) return undefined;
+    const whole = isWhole(d, box);
+    return commaWords(d[box], whole) ?? words(whole ? 'whole' : 'figure');
+  };
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="sr-only">{legend}</legend>
@@ -228,7 +241,7 @@ function RuleRow({
           id={id('points')}
           label={t('rulePoints')}
           helper={t('pointsHelper')}
-          error={comma(d.points, true)}
+          error={wrong('points')}
         >
           <Input
             autoComplete="off"
@@ -294,7 +307,7 @@ function RuleRow({
             id={id('min')}
             label={d.factor === 'age_days' ? t('ageFrom') : t('sizeFrom')}
             helper={t('rangeHelper')}
-            error={comma(d.min, d.factor === 'age_days')}
+            error={wrong('min')}
           >
             <Input
               inputMode="decimal"
@@ -308,7 +321,7 @@ function RuleRow({
           <Field
             id={id('max')}
             label={d.factor === 'age_days' ? t('ageTo') : t('sizeTo')}
-            error={comma(d.max, d.factor === 'age_days')}
+            error={wrong('max')}
           >
             <Input
               inputMode="decimal"

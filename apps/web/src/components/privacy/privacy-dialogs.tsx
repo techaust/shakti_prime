@@ -709,7 +709,7 @@ export function RecordIncidentDialog({
     const data = new FormData(e.currentTarget);
     const detectedAt = instantFromLocal(formText(data, 'detectedAt'));
     const nature = formText(data, 'nature');
-    const records = Number(formText(data, 'recordsAffected'));
+    const records = formText(data, 'recordsAffected');
     if (detectedAt === undefined) {
       setProblem('at');
       return;
@@ -718,12 +718,12 @@ export function RecordIncidentDialog({
       setProblem('nature');
       return;
     }
-    if (!Number.isInteger(records) || records < 0 || records > 1_000_000) {
+    if (!/^\d+$/.test(records) || Number(records) > 1_000_000) {
       setProblem('records');
       return;
     }
     setProblem(undefined);
-    run({ entityId, detectedAt, nature, recordsAffected: records }, (made) => {
+    run({ entityId, detectedAt, nature, recordsAffected: Number(records) }, (made) => {
       toast.success(t('incidentRecorded'));
       onRecorded(made.id);
     });

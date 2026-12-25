@@ -41,7 +41,7 @@ export function wholeOrEmpty(text: string): number | null {
 }
 
 /** A decimal typed in a box, as a number; undefined when empty. */
-function decimalOrUndefined(text: string): number | undefined {
+export function decimalOrUndefined(text: string): number | undefined {
   const t = withoutCommas(text);
   if (t === '') return undefined;
   return t !== undefined && /^\d+(\.\d+)?$/.test(t) ? Number(t) : Number.NaN;

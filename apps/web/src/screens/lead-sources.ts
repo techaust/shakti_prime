@@ -12,8 +12,23 @@ import type {
   LeadQualificationDto,
   LeadQualificationFact,
 } from '@shakti/contracts';
-import { withoutCommas } from '@shakti/ui/commas';
 import { INGEST_FIELD_TARGETS, LEAD_QUALIFICATION_FACTS } from './contract-values';
+import { measurement } from './sizing';
+
+/** The facts that are numbers, and of those the ones kept whole. */
+export const NUMBER_FACTS = LEAD_QUALIFICATION_FACTS.filter((fact) => fact !== 'discomConsumerNo');
+export const WHOLE_FACTS: ReadonlySet<LeadQualificationFact> = new Set([
+  'pumpDepthFt',
+  'monthlyBillRupees',
+  'roofAreaSqFt',
+]);
+
+/** A fact typed as a number, a bill with the rupee's sign or without; else undefined. */
+export function factNumber(fact: LeadQualificationFact, typed: string): number | undefined {
+  const plain = typed.trim();
+  const n = measurement(fact === 'monthlyBillRupees' ? plain.replace(/^₹/, '') : plain);
+  return n !== undefined && WHOLE_FACTS.has(fact) && !Number.isInteger(n) ? undefined : n;
+}
 
 /**
  * The card's save: only the facts the form changed, a cleared box as `null`, a number as a number.
@@ -39,8 +54,7 @@ export function qualificationInput(
       if (typed !== before) facts[fact] = typed;
       continue;
     }
-    const n = Number(withoutCommas(typed) ?? Number.NaN);
-    const value = Number.isFinite(n) ? n : typed;
+    const value = factNumber(fact, typed) ?? typed;
     if (value !== before) facts[fact] = value;
   }
   return { entityId: current.entityId, opportunityId: current.opportunityId, facts };

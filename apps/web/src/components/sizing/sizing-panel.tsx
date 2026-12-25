@@ -14,6 +14,7 @@ import {
 import {
   buildSizingInput,
   isStale,
+  measurement,
   nextTab,
   PUMP_MEASUREMENTS,
   ROOFTOP_MEASUREMENTS,
@@ -69,7 +70,7 @@ function SizingForm({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
-    if (commas.stops(e.currentTarget, numbers)) return;
+    if (commas.stops(e.currentTarget, numbers, (_, typed) => measurement(typed))) return;
     run(
       buildSizingInput(kind, lead, (name) => formText(data, name)),
       (saved) => {
@@ -80,7 +81,7 @@ function SizingForm({
     );
   }
 
-  const measurement = (name: Measurement, label: string, helper?: string) => (
+  const asked = (name: Measurement, label: string, helper?: string) => (
     <Field
       key={name}
       id={`${id}-${name}`}
@@ -151,7 +152,7 @@ function SizingForm({
               </div>
               <div className="grid gap-4 @sm:grid-cols-2">
                 {PUMP_MEASUREMENTS.map((name) =>
-                  measurement(
+                  asked(
                     name,
                     t(`pump.${name}`),
                     name === 'staticLevelM' ? t('pump.staticLevelHelper') : undefined,
@@ -179,13 +180,13 @@ function SizingForm({
             </>
           ) : (
             <div className="grid gap-4 @sm:grid-cols-2 @3xl:grid-cols-3">
-              {measurement(
+              {asked(
                 'monthlyUnitsKwh',
                 t('rooftop.monthlyUnitsKwh'),
                 t('rooftop.monthlyUnitsHelper'),
               )}
-              {measurement('roofAreaSqm', t('rooftop.roofAreaSqm'))}
-              {measurement(
+              {asked('roofAreaSqm', t('rooftop.roofAreaSqm'))}
+              {asked(
                 'sanctionedLoadKw',
                 t('rooftop.sanctionedLoadKw'),
                 t('rooftop.sanctionedLoadHelper'),

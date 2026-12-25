@@ -11,6 +11,7 @@ import { formatDate } from '../../screens/format';
 import { loadFromTyped } from '../../screens/subsidy';
 import { useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -96,6 +97,7 @@ export function DetailsForm({
     followUntouched,
   );
   const { values, set } = form;
+  const commaWords = useCommaWords();
   const { fieldError, formFailure } = useFieldFailure(otherFailure, Object.keys(values));
   const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
   const locked = flow.sanctionedLoadLockedAt !== null;
@@ -218,7 +220,7 @@ export function DetailsForm({
                 ? 'sanctionedLoadUnderReview'
                 : 'sanctionedLoadHelper',
           )}
-          error={error('sanctionedLoadKw', t('loadWrong'))}
+          error={error('sanctionedLoadKw', commaWords(values.sanctionedLoadKw) ?? t('loadWrong'))}
         >
           <Input
             inputMode="decimal"

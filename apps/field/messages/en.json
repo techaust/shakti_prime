@@ -29,6 +29,7 @@
   },
   "number": {
     "withPoint": "Write {number}, with a point.",
+    "without": "Write {number}, without commas.",
     "noCommas": "Write the number without commas."
   },
   "unlock": {

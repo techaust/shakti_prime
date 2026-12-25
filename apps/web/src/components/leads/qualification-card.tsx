@@ -19,7 +19,12 @@ import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { leadQualification, setLeadQualification } from '../../actions/lead-sources';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
 import { formatCount } from '../../screens/format';
-import { qualificationInput } from '../../screens/lead-sources';
+import {
+  factNumber,
+  NUMBER_FACTS,
+  qualificationInput,
+  WHOLE_FACTS,
+} from '../../screens/lead-sources';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -125,14 +130,6 @@ function FactList({ facts }: { facts: LeadQualificationDto }) {
   );
 }
 
-/** The facts that are numbers, and of those the ones kept whole. */
-const NUMBERS = LEAD_QUALIFICATION_FACTS.filter((fact) => fact !== 'discomConsumerNo');
-const WHOLE: ReadonlySet<LeadQualificationFact> = new Set([
-  'pumpDepthFt',
-  'monthlyBillRupees',
-  'roofAreaSqFt',
-]);
-
 function QualificationForm({
   facts,
   startAt,
@@ -165,7 +162,7 @@ function QualificationForm({
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
-    if (commas.stops(e.currentTarget, NUMBERS)) return;
+    if (commas.stops(e.currentTarget, NUMBER_FACTS, factNumber)) return;
     run(
       qualificationInput(facts, (name) => formText(data, name)),
       (saved) => {
@@ -194,7 +191,7 @@ function QualificationForm({
                 key={fact}
                 id={`${id}-${fact}`}
                 label={t(`facts.${fact}`)}
-                error={commas.said(fact, WHOLE.has(fact)) ?? fieldError(`facts.${fact}`)}
+                error={commas.said(fact, WHOLE_FACTS.has(fact)) ?? fieldError(`facts.${fact}`)}
               >
                 {fact === 'discomConsumerNo' ? (
                   <Input

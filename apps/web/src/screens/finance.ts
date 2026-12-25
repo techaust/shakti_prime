@@ -55,8 +55,7 @@ export function stepKeys(labels: readonly string[]): string[] {
  */
 export function percentTotal(values: readonly string[]): number {
   return values.reduce((sum, value) => {
-    const n = Number(value);
-    return Number.isFinite(n) && n > 0 ? sum + Math.round(n * 100) : sum;
+    return sum + Math.round(Number(twoDecimals(value) ?? 0) * 100);
   }, 0);
 }
 

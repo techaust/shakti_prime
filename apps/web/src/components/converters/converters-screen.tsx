@@ -263,8 +263,9 @@ function ProfileForm({
     e.preventDefault();
     if (pending) return;
     const cap = withoutCommas(maxOpen);
-    setWrong(cap === undefined);
-    if (cap === undefined) return;
+    const reads = cap !== undefined && /^\d*$/.test(cap);
+    setWrong(!reads);
+    if (!reads) return;
     run(
       {
         entityId,
@@ -301,7 +302,9 @@ function ProfileForm({
         id="converter-max-open"
         label={t('dialog.maxOpen')}
         helper={t('dialog.maxOpenHelper')}
-        error={wrong ? commaWords(maxOpen, true) : fieldError('maxOpen')}
+        error={
+          wrong ? (commaWords(maxOpen, true) ?? common('number.whole')) : fieldError('maxOpen')
+        }
       >
         <Input
           inputMode="numeric"
@@ -309,6 +312,7 @@ function ProfileForm({
           value={maxOpen}
           onChange={(e) => {
             setMaxOpen(e.currentTarget.value);
+            setWrong(false);
           }}
         />
       </Field>

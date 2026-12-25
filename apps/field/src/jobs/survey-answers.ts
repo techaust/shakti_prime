@@ -1,7 +1,7 @@
 import { PumpSizingInputs, RooftopSizingInputs } from '@shakti/contracts';
 import { SURVEY_CHOICES, surveyAnswer, type SurveyDraft } from '../capture/draft-kinds';
 import { t, type MessageKey } from '../i18n';
-import { commaWords } from '../typed-number';
+import { commaWords, numberTyped } from '../typed-number';
 import type { LocalSurvey } from './job-records';
 
 /** The fields of each kind that a survey answers before it is submitted (`SURVEY_FIELDS`). */
@@ -60,8 +60,8 @@ export function surveyWords(field: string, text: string): string {
   if (SURVEY_CHOICES[field] !== undefined) {
     return t(`survey.choices.${field}.${text}` as MessageKey);
   }
-  const value = Number(text);
-  return [Number.isFinite(value) ? amount(value) : text, surveyUnit(field)]
+  const value = numberTyped(text);
+  return [value === undefined ? text : amount(value), surveyUnit(field)]
     .filter((part) => part !== undefined)
     .join(' ');
 }

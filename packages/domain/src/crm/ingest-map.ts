@@ -76,11 +76,15 @@ const FACT_TARGETS: readonly LeadQualificationFact[] = [
 
 /**
  * A number as a form writes it ("1,200 ft", "7.5 HP"): its first number, or undefined. A customer
- * types these, so one with a comma that groups no thousands ("7,5 HP") is left out too, not guessed.
+ * types these, so one with a comma that groups no thousands ("7,5 HP") is left out too, not guessed;
+ * and so is one that may go on after a space ("1, 200 ft", "1 200") or begins with its point (".5").
  */
 function numberIn(value: string): number | undefined {
   const match = /\d+(?:[.,]\d+)*/.exec(value);
-  const digits = match === null ? undefined : withoutCommas(match[0]);
+  if (match === null) return undefined;
+  const goesOn = /^\s*[.,]?\s*\d/.test(value.slice(match.index + match[0].length));
+  const beginsEarlier = /(?:^|\s)[.,]$/.test(value.slice(0, match.index));
+  const digits = goesOn || beginsEarlier ? undefined : withoutCommas(match[0]);
   if (digits === undefined) return undefined;
   const n = Number(digits);
   return Number.isFinite(n) ? n : undefined;

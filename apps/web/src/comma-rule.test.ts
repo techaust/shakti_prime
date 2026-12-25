@@ -73,7 +73,8 @@ function takesCommas(call: ts.CallExpression, constants: ReadonlyMap<string, ts.
       ts.isCallExpression(list) &&
       ts.isPropertyAccessExpression(list.expression) &&
       ((list.expression.name.text === 'split' && changes(list.arguments[0], '', constants)) ||
-        list.expression.name.text === 'match')
+        list.expression.name.text === 'match' ||
+        (list.expression.name.text === 'filter' && picksDigits(list.arguments[0])))
     );
   }
   if (name !== 'replace' && name !== 'replaceAll') return false;
@@ -83,6 +84,10 @@ function takesCommas(call: ts.CallExpression, constants: ReadonlyMap<string, ts.
     constants,
   );
 }
+
+/** Whether the choice of a `filter` is about commas or digits: `c !== ','`, `/[\d.]/.test(c)`. */
+const picksDigits = (choice: ts.Expression | undefined) =>
+  choice !== undefined && /['"`],['"`]|\\d|0-9/.test(choice.getText());
 
 /** Whether replacing `pattern` joins the digits on either side of a comma, or parts them by a point. */
 function changes(

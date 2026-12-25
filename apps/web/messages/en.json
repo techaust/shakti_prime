@@ -3454,6 +3454,9 @@
     "firstShown": "The first {count, number} are shown. Search or filter to find the others.",
     "number": {
       "withPoint": "Write {number}, with a point.",
+      "without": "Write {number}, without commas.",
+      "whole": "Write a whole number, such as 7 or 8.",
+      "figure": "Write a number, such as 1200 or 7.5.",
       "noCommas": "Write the number without commas."
     },
     "findTheRest": "The list ends here. Search to find the rest.",

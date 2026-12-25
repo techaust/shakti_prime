@@ -53,11 +53,23 @@ function rowsOf(steps: readonly MilestoneStep[]): Row[] {
   }));
 }
 
+/** What is wrong with the payments together, and so may be right once one is added or removed. */
+const OF_ALL: ReadonlySet<string> = new Set(['payment_shares_not_whole', 'last_payment_not_share']);
+
 /** The boxes of a payment that can be wrong, and the sentence each then shows. */
 type Box = 'label' | 'kind' | 'value' | 'days';
 type Problems = ReadonlyMap<string, string>;
 /** The box's own name in the form: its control is `step-<this>`. */
 const at = (id: number, box: Box) => `${String(id)}-${box}`;
+
+/** The boxes a change of a payment may put right: what is wrong with a figure depends on its kind. */
+const MENDS: Partial<Record<keyof Row, readonly Box[]>> = {
+  label: ['label'],
+  kind: ['kind', 'value'],
+  value: ['value'],
+  dueRule: ['days'],
+  dueDays: ['days'],
+};
 
 /**
  * What is wrong with the payments as they were typed, by box, in the words the server would use
@@ -77,14 +89,8 @@ export function wrongTerms(rows: readonly Row[]): Problems {
     if (row.kind === 'amount' && figure <= 0) {
       wrong.set(at(row.id, 'value'), 'payment_amount_invalid');
     }
-    const days = Number(row.dueDays);
-    if (
-      row.dueRule === 'days_after_invoice' &&
-      (row.dueDays.trim() === '' ||
-        !Number.isInteger(days) ||
-        days < 1 ||
-        days > MILESTONE_DUE_DAYS_MAX)
-    ) {
+    const days = /^\d{1,3}$/.test(row.dueDays.trim()) ? Number(row.dueDays) : 0;
+    if (row.dueRule === 'days_after_invoice' && (days < 1 || days > MILESTONE_DUE_DAYS_MAX)) {
       wrong.set(at(row.id, 'days'), 'payment_days_invalid');
     }
     if (index === rows.length - 1 && row.kind === 'amount') {
@@ -160,7 +166,8 @@ export function TermsEditor({
   const [wrong, setWrong] = useState<Problems>(new Map());
   const sentence = useErrorWords(wrong.size > 0 ? true : undefined);
   const commaWords = useCommaWords();
-  const [firstWrong] = wrong.keys();
+  /** The box that was sent to at the last press: its sentence alone is read out. */
+  const [firstWrong, setFirstWrong] = useState<string | undefined>();
   const problem = (id: number, box: Box) => {
     const reason = wrong.get(at(id, box));
     if (reason === undefined) return undefined;
@@ -174,8 +181,19 @@ export function TermsEditor({
   const total = percentTotal(rows.filter((r) => r.kind === 'percent').map((r) => r.value));
   const totalText = (total / 100).toFixed(2).replace(/\.00$/, '');
 
+  /** What was wrong at the last press is no longer said of the boxes that changed since. */
+  const forget = (changed: (box: string, reason: string) => boolean) => {
+    setWrong((now) => new Map([...now].filter(([box, reason]) => !changed(box, reason))));
+  };
   const change = (id: number, patch: Partial<Row>) => {
     setRows((current) => current.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    const mended = (Object.keys(patch) as (keyof Row)[]).flatMap((key) => MENDS[key] ?? []);
+    const boxes = mended.map((box) => at(id, box));
+    // The sum is that of every share, so a change of one may put it right.
+    const summed = mended.includes('value');
+    forget(
+      (box, reason) => boxes.includes(box) || (summed && reason === 'payment_shares_not_whole'),
+    );
   };
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -184,6 +202,7 @@ export function TermsEditor({
     const found = wrongTerms(rows);
     setWrong(found);
     const [first] = found.keys();
+    setFirstWrong(first);
     if (first !== undefined) {
       document.getElementById(`step-${first}`)?.focus();
       return;
@@ -315,6 +334,9 @@ export function TermsEditor({
                   aria-label={t('terms.removeNamed', { number: index + 1 })}
                   onClick={() => {
                     setRows((current) => current.filter((r) => r.id !== row.id));
+                    forget(
+                      (box, reason) => box.startsWith(`${String(row.id)}-`) || OF_ALL.has(reason),
+                    );
                   }}
                 >
                   {t('terms.remove')}
@@ -341,6 +363,7 @@ export function TermsEditor({
                 },
               ]);
               setNextId((n) => n + 1);
+              forget((_, reason) => OF_ALL.has(reason));
             }}
           >
             <AddIcon aria-hidden />

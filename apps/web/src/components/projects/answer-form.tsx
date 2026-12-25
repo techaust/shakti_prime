@@ -17,6 +17,7 @@ import { formatDateTime } from '../../screens/format';
 import { loadFromTyped } from '../../screens/subsidy';
 import { useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -149,6 +150,7 @@ export function AnswerForm({
 
   const sentWith = load === null ? '' : String(Number(load));
   const said = (key: Problem) => (problem === key ? t(`wrong.${key}`, { load: sentWith }) : null);
+  const commaWords = useCommaWords();
   return (
     <FormPage
       title={t('title')}
@@ -233,7 +235,12 @@ export function AnswerForm({
                 id="answer-load"
                 label={t('load')}
                 helper={t('loadSentWith', { load: sentWith })}
-                error={said('load') ?? said('loadDiffers') ?? fieldError('sanctionedLoadKw')}
+                error={
+                  (problem === 'load' ? commaWords(values.load) : null) ??
+                  said('load') ??
+                  said('loadDiffers') ??
+                  fieldError('sanctionedLoadKw')
+                }
               >
                 <Input
                   inputMode="decimal"

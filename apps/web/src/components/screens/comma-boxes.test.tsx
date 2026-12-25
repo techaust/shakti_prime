@@ -197,7 +197,7 @@ const SHARE = {
 const terms = (...steps: Partial<MilestoneStep>[]) => (
   <TermsEditor
     company={{ id: 1, name: 'Shakti Supreme' }}
-    segment="solar_pump"
+    segment="farmer_pumps"
     initial={steps.map((step, i) => ({ key: `k${String(i)}`, ...SHARE, ...step }))}
   />
 );
@@ -387,7 +387,7 @@ const BOXES: Record<string, Box> = {
       <ChecklistForm
         entityId={1}
         company="Shakti Supreme"
-        segment="solar_pump"
+        segment="farmer_pumps"
         stepKey="civil"
         step="Civil work"
         title="Civil work"
@@ -652,7 +652,10 @@ describe('the records of a breach', () => {
       />,
     );
     await typeIn(boxOf('incident-detected'), '2026-12-01T10:00');
-    await typeIn(boxOf('incident-nature'), 'A laptop was lost');
+    await typeIn(
+      document.getElementById('incident-nature') as HTMLTextAreaElement,
+      'A laptop was lost',
+    );
     for (const typed of ['', '0x10', '1e3', '1,5', '3.0']) {
       await typeIn(boxOf('incident-records'), typed);
       await click(button(words.incidentSubmit));
