@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high; the role fix by seat 18 (lane 1123) |
-| State | lane 1123, 25-12-2026: ready. The lead's list is in, `join/two` once at `b74a84a49`, and the checks ran; two domain tests fail by the join alone and are mended on `join/two` |
-| Next step | the lead: a check of the fixes with the scores, then the prep (the newer `join/two`, the payment gate with `feat/vs-stock`, the baselines) |
+| State | lane 1176, 25-12-2026: on Stock, `join/two` once at `187def5d7`; the last journeys and suites are running |
+| Next step | the builder: `report: vs-sales joined`; then the prep, with the newer `join/two` and the baselines |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -767,6 +767,78 @@ A very careful round, thank you, seat 18. I tried the join with `join/two` as it
 4. The journeys follow Stock's picking (*Pick 1 of n*, *Save*, *Mark it ready*) and the assistants' inbox (`support/inbox`: `openQuote`, `inboxRow`, *Change it in the quote builder*) with your lost presses in them.
 5. `as-read-list.test.ts`: both sides' lines stay. `app.on_staff()`, never `employees.active`. No limit is raised.
 6. The whole checks, the suites, the journeys of orders, quotes, dispatch, reservations, sizing and Home. `report: vs-sales joined`. `fix/fu-goods-and-money` waits for this one with the dealer's days.
+
+### 25-12-2026, seat 18, lane 1176: the role fix, onto Stock (in the cloud, worktree `vs-sales`, Opus 5.6 at high)
+
+**The join.** `origin/join/two` was taken in once, at **`187def5d7`** (merge commit `6ff7fdf6e`). It stood at `6333f82e7` when the merge began; while it was open `join/two` got one commit more, which mends four suites, and the merge took that too. This slice's migrations are now **`0511_order_views_without_prices_rls`** and **`0512_credit_release_position`**, behind `0510`.
+
+#### The six points
+| # | What was done | Held by |
+|---|---|---|
+| 1 | `app.order_dispatch_payment_gate()` keeps who is answered (who sends, who reads payments, the person who reads the order, null for another company) and ends in `return app.order_payment_gate_now(p_order);`. The rule is written nowhere else. `readsPaymentGate()` takes the person, and Stock's callers in `dispatch-gates.ts` give it | `five-buyers.test.ts` (5), new |
+| 2 | *Make a dispatch* looks for a lost answer by its key; its test is Stock's, made stricter. All three sentences stand in `SHORT_ERROR_KEYS` | `make-dispatch.test.tsx` (2) |
+| 3 | One table of the stock held, `components/inventory/holds-table.tsx`, on the item's page and on the order's, with Stock's words, dialogs and rule for *Extend* on the row. The order's page shows the item, its line and its place in the first column. The old panel's words and `BackordersPanel`, which no page drew, are gone | `reservations-panel.test.tsx` (4), new; `stock-work.test.ts` holds both reads to one rule for "ends soon"; `reservations.spec.ts` |
+| 4 | The journeys go by Stock's picking and the assistants' inbox, with the lost presses in them | `orders-without-prices`, `sizing-agent` |
+| 5 | Both sides' lines stand in `as-read-list.test.ts`. This slice reads no `employees.active`. No limit was raised | the test; `js-budget` |
+| 6 | Below | |
+
+**A lost answer, which way is for what.** `SaveFailure` with `answer_lost` is for a form or a question that sends its key again with every try, so trying again is safe and is what it offers. `record-watch` with `answer_unknown` and `answer_not_saved` is for a press on a record's page that makes or moves the record: it first looks for the press by its key, and offers nothing else until it knows.
+
+#### The gate, read back from the migrated database (54332)
+- The function's text is the migration's. `app.order_payment_gate_now()`, `app.order_loan_gate_now()`, `app.order_person_reads()` and `app.order_wait()` can be run by their owner alone; asked for `app_user`, `app_reader`, `readonly_reporter`, `anon`, `authenticated`, `authenticator`, `auth_service`, `app_backup` and `public`, `has_function_privilege` says no for the first of them. `app.order_dispatch_payment_gate()` is `app_user`'s and `app_reader`'s, as before.
+- **The rest of slice-integration §10:** the two migrations redefine two functions that stand on `join/two`, the gate and `app.dealer_credit_position()`. The latter was last written in 0482, and 0512 differs from that only by who may ask. No check, foreign key or policy is redefined.
+
+#### Found by the work, and mended
+1. **Home said another thing than the sheet.** A ready dispatch that a payment, a loan or the panels hold read *To come* on Home's line of the day; only a missing e-way bill made it *Cannot leave*. `homeDispatches()` now asks `dispatchHoldsOf()`, as the Dispatch list does. This is Home's file (`queries/home/goods.ts`); the lead's point 1 names Home.
+2. **The joined gate was four times slower for a team lead.** With the look for the order and the question who reads it in one condition, the database planned it anew for each order: Orders on the way 923 ms and the counts 925 ms. In two steps they are 183 and 199 ms, as before the join.
+3. On a phone the code and the place under an item held for an order were drawn bold; they are plain now.
+4. Two tests of Stock turned a loan down without what its form showed (`seen`), which this slice asks for. They send it now.
+
+**Seen failing:** with the rule changed for dealers in the gate alone, the two dealers of `five-buyers.test.ts` fail; with Home as it was, all four of its first cases do.
+
+#### Checks
+| Check | Result |
+|---|---|
+| `pnpm typecheck`; `pnpm lint`, whole; `format:check`; `copy-lint` | 12 of 12; clean; clean; clean |
+| Document links | 3 bad: `fu-label-files.md`, `vs-assistants.md`, and the lead's link above to `fu-goods-and-money.md`, which is on its own branch |
+| Unit tests | web 5,258 (1 skipped), domain 4,867, contracts 403, ui 309, db 259, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20 |
+| `db:generate`, `db:docs`, `machines:docs` | no change left |
+| Build, `js-budget` | 199 pages within budget: an order 192.3 of 212, a quote 196.3 of 208, the forms 182.2 of 190 and 191, Quotes 187.7 of 192, Orders 187.2 of 193, Dealer credit 189.5 of 193, Home 182.4 of 185, an item 186.4 of 213 |
+| `pnpm test:security --continue` on 54332 | **db 4,068 passed; web 1,110 passed, 3 skipped; domain 5,015 passed, 34 failed in 11 files, 1 unhandled error** |
+
+**The domain suite is not whole on this branch.** `customer-edits.test.ts` and `projects.test.ts` are green. Of the 34:
+- **2 were this slice's** (`dispatch-holds`, `dispatch-work`): point 4 above, mended; both files pass.
+- **32, and the unhandled error, are the assistants' on `join/two`** (`agent-refusals` 19, `playbook` 3, `playbook-check` 1, `handover`, `knowledge-audio` and `teams-work` 2 each, `teams`, `inbox-reads` and `shared-writes` 1 each). `join/two` has mended them since, in `d49054674`. One is a real fault here until then: a lead that has routed work in an inbox cannot be given to somebody else. With that commit's changes to `packages` laid over this branch for one run, all 11 files passed, 326 tests; they were taken out again, since the join is once.
+- **On the final text of 0511 (`28ad3b508`)** only the 4 db and 10 domain files that name the gate have run: 522 and 193 passed. The whole suite above ran before it. The other files that reach the gate run again next.
+
+**Journeys,** each project on its own fresh database, one after another, at the first run of the build at `8d76eadd9`, before the gate's second step and the phone's lines under an item:
+
+| Light | Dark | Phone |
+|---|---|---|
+| 178 passed, 10 skipped | 119 passed | 119 passed |
+
+15 files (orders, quotes, dispatch, reservations, sizing-agent, home, sales-start, dispatch-gates, orders-without-prices, projects, finance, whatsapp-quotes, dealer-credit, loans, uat), in light also `shell` and `leave-guard`.
+
+**Still to do at this push:** `reservations` and `orders-without-prices` ran again on the last build, on the databases already used. In light and in dark 34 passed, 1 failed and 3 did not run; phone is still running. The one that failed sends its order off for good, the seed does not make that order again, and the first run had sent it. It runs again where its order is unsent.
+
+**Plans at volume,** nothing else running: Orders on the way 158 ms (Executive), 183 (Sales Team Lead), 31 (Lead Converter); the counts of the four views 189, 199 and 23 ms, without prices 112 ms; *Needs attention* 30, 30 and 39 ms. Home's dispatches 47.0 ms at the median with the two new statements of 2.5 and 2.4 ms by `dispatches_id_entity_unique` (39.2 and 54.2 ms in `vs-home`'s report). Home's held orders 20.9 ms.
+
+#### Pictures (none committed)
+- **New, in all three projects (28):** `orders`: order-builder-held, order-builder-unconfirmed, order-cancel-question, order-release-question, order-page-changed, -dispatch, -held, -history, -items, -papers, -payments, quote-accept-question, quote-page-accepted. `quotes`: quote-builder-error, quote-builder-filled, quote-page-replaced, -sent, -withdrawn, quote-send-question, quotes-follow-up-empty. `sales-start`: quote-start, quote-builder-offline, -refused, -unsent, -unsure, quote-page-ran-out, quotes-follow-up. `sizing-agent`: sizing-suggestion-decided.
+- **Changed (15):** orders-list, order-builder, order-page, quotes-list, quote-builder, quote-page, order-without-prices, finance-order-payments-accounts and -converter, order-loan-paid-out, reservations-order-holds, reservations-converter-lines, sizing-suggestion-builder, sizing-suggestion-card, quote-send-dialog. `reservations-order-holds` is this lane's: Stock's words, *Held for orders*.
+- **Differ as well, not by this slice as far as I can tell:** projects-engineer and imports-row-counts in size or by 6 % and more, shell `settings` in light by 1 %, and small differences on most others.
+
+#### Decisions the list did not settle
+1. "One panel, both pages" is one table with one set of buttons and dialogs. The first column differs: for whom on the item's page, which item on the order's.
+2. On Home *Cannot leave* now also covers a bill that names no vehicle, is not valid yet or has lapsed, as the sheet does.
+3. A Store Manager who reads the order is told of the payment by name, as the gate's rule for a person who reads the order says; of any other order they are told that Accounts sees to it, as Stock has it.
+4. The gate's second step was mended in 0511 itself, which is on no other branch. The four local databases that had it already were given the new function and the file's new mark by hand; no fresh database has run the final file yet.
+
+#### For the prep, and open
+- `join/two` stands past `187def5d7` (the assistants' mends, prices as read, commas). This branch needs it for the 32 tests above.
+- The server action `listItemBackorders` (`actions/reservations.ts`) has no caller left; it had none on `join/two` either.
+- `fix/fu-goods-and-money` changes the answer for dealers: `five-buyers.test.ts` then wants its dealers' cases written anew.
+- Not run: Lighthouse, a voice reader, a real phone. The screens are not scored again.
 
 ## Review
 

@@ -70,12 +70,12 @@ export function ReservationsPanel({
             first: (
               <span className="flex flex-col">
                 <span className="break-words">{hold.itemName}</span>
-                <span className="text-text-muted text-xs">
+                <span className="text-text-muted text-xs font-normal">
                   {hold.linePosition === null
                     ? hold.sku
                     : `${hold.sku} · ${t('line', { position: hold.linePosition })}`}
                 </span>
-                <span className="text-text-muted text-xs">{place(hold)}</span>
+                <span className="text-text-muted text-xs font-normal">{place(hold)}</span>
               </span>
             ),
           }))}
