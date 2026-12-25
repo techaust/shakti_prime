@@ -4,7 +4,7 @@
 // three days, and a home with a rooftop project that waits for the electricity company. Each comes
 // from a lead of that project's converter, who is named on none of the projects. A run starts with
 // no claim raised. Every name, number and amount is a test value for this journey alone.
-import { newId } from '@shakti/contracts';
+import { newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { SOLD_ORDER_JOURNEY as j } from '../sold-orders-fixtures';
 import { PROJECTS } from '../support/users';
@@ -161,10 +161,11 @@ export async function ensureSoldOrderJourneys(
           'net_metering',
         ].entries()) {
           const state = (['approved', 'submitted', 'pending'] as const)[position] ?? 'pending';
+          // Whoever approves is never who submitted, and the converter is named on nothing of it.
           await tx`insert into subsidy_gates (id, entity_id, application_id, project_id, gate, position, state,
                      submitted_at, submitted_by, decided_at, decided_by)
             values (${newId()}, ${e}, ${application}, ${rooftop}, ${gate}, ${position + 1}, ${state},
-                    ${state === 'pending' ? null : MADE}, ${state === 'pending' ? null : executive},
+                    ${state === 'pending' ? null : MADE}, ${state === 'pending' ? null : SYSTEM_WORKERS_PRINCIPAL_ID},
                     ${state === 'approved' ? MADE : null}, ${state === 'approved' ? executive : null})`;
         }
       }
