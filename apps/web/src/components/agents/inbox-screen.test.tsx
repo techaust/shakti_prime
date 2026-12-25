@@ -297,6 +297,17 @@ describe('the address', () => {
     expect(page()).toContain(words.list.gone);
   });
 
+  it('names a kind nobody knows: every kind is shown, and no filter says otherwise', async () => {
+    goTo('/inbox?kind=no.such.kind');
+    await mount(screen([ASHA, BINA]));
+    // With one kind in one company there is nothing to filter by.
+    await vi.waitFor(() => {
+      expect(listed()).toEqual(['Asha', 'Bina']);
+    });
+    await pass(200);
+    expect(document.querySelector('[role="search"]')).toBeNull();
+  });
+
   it('names an item that could not be read: it says why, and never that it is gone', async () => {
     goTo(`/inbox?item=${CHETAN.id}`);
     const openedFailure = { error: 'internal' as const, sentence: en.errors.internal, attempt: 0 };

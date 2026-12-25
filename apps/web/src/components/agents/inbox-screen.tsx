@@ -34,6 +34,7 @@ import {
   emptyBox,
   groupOf,
   groupsOf,
+  inboxAddress,
   inboxHref,
   kindOf,
   lesserDecision,
@@ -170,8 +171,8 @@ export function InboxScreen({
   const router = useRouter();
   const params = useSearchParams();
   const chosenId = params.get('item');
-  const group = params.get('kind') ?? undefined;
-  const company = params.get('company') ?? undefined;
+  // As the server read them: a kind it does not know is no filter.
+  const { group, company } = inboxAddress(Object.fromEntries(params));
   const choice = `${group ?? ''}:${company ?? ''}`;
   const [list, setList] = useState<InboxList>(() => startList(initial, choice, opened));
   if (list.from !== initial) setList(refreshList(list, initial, choice, opened));
@@ -253,8 +254,7 @@ export function InboxScreen({
     ...(hold.held === null ? [] : [hold.held.input.itemId]),
   ]);
   const shown = list.items.filter((i) => !away.has(i.id));
-  const companyFilter = company === undefined ? undefined : Number(company);
-  const groups = groupsOf(shown, list.cursor === null ? [] : counts, companyFilter);
+  const groups = groupsOf(shown, list.cursor === null ? [] : counts, company);
   const inOrder = groups.flatMap((g) => g.items);
   const known = chosenId === null ? undefined : list.known[chosenId];
   const chosen = known === undefined || away.has(known.id) ? undefined : known;
@@ -408,7 +408,7 @@ export function InboxScreen({
                     value: g,
                     label: t('filters.kindCount', {
                       kind: t(`kinds.${kindOf(g)}.heading`),
-                      count: openOf(counts, { group: g, company: companyFilter }),
+                      count: openOf(counts, { group: g, company }),
                     }),
                   }),
                 ),
@@ -477,8 +477,8 @@ export function InboxScreen({
                       <BesideRow key={item.id} id={item.id} chosen={item.id === chosen?.id}>
                         <Link
                           href={inboxHref({
-                            group: group,
-                            company: companyFilter,
+                            group,
+                            company,
                             item: item.id,
                           })}
                           prefetch={false}
@@ -511,7 +511,7 @@ export function InboxScreen({
                             limit: PAGE_SIZE,
                             cursor,
                             ...(group === undefined ? {} : { group }),
-                            ...(companyFilter === undefined ? {} : { entityId: companyFilter }),
+                            ...(company === undefined ? {} : { entityId: company }),
                           }),
                         (page) => {
                           setList((now) => (now.cursor === cursor ? addPage(now, page) : now));
