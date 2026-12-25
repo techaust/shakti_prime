@@ -881,3 +881,61 @@ The first review scored the screens; I found no scores of its own by the ten poi
 A stock hold and the later steps of a dispatch with a lost answer; *Start project* and *Make a dispatch* beyond the table; the refusal because somebody else was first at every act (seen for cancel, withdraw, a proforma, a loan and quote again); WhatsApp delivery itself, only the queue; the form inside Converting; a screen reader; Lighthouse; the drawing; the journeys in the other projects; the whole security suite, lint, typecheck and copy lint. The data's fixes are the other seat's.
 
 The database on 54331 is used up by this check and wants to be made fresh before the baselines.
+
+### 25-12-2026, seat 2 (lane 1113): the check of the data
+
+Seen on 5da4c9feb (the code of 5b0880c03), on a new, empty database. Tried through the real commands and queries, under each role's own context, races on two connections.
+
+**Verdict: for the data, yes.** Findings 2 to 7 are mended. I found nothing critical, high or medium, and nothing here blocks the merge; three low ones are new. Finding 1 stays the prep's.
+
+#### Findings 2 to 7
+| # | Now | How it was seen |
+|---|---|---|
+| 2 | mended | Shown 67,200.00, list approved, pressed: refused with 84,000.00, nothing stored, for an order and a quote. An order held open while the list is approved, 12 times: made at 67,200.00. Both at once, 40 times: 14 made at 67,200.00, 26 refused, none at another total. The same for a quote, 36 times: either held open, or both at once (5 made, 19 refused) |
+| 3 | mended | Read 26,880.00 against 20,000.00, another order released and confirmed: refused with 67,200.00, still held. Confirmation first and held open, 6 times: the release waited and was refused. Release first, 6 times: the confirmation waited, both stand. Two releases and a confirmation at once, 40 times: released once in 29, refused in 11, never twice. Thirteen presses on one dealer at once, 10 times: no deadlock |
+| 4 | mended | Both orders held open, 5 times each, and 40 times at once: 22 cancelled and never confirmed, 18 confirmed and the cancellation refused |
+| 5 | mended in the data | The question and the box give one figure, for every held order made here. The words on the page are seat 10's |
+| 6 | mended | Company check out of the counts: 2 tests red; out of the history: 1; out of the list: 2 |
+| 7 | mended | The hold's figures reach the Executive, the General Manager, the team lead, the lead caller and the Store Manager for dealers whose box they read. Project Manager, cold caller, Field Engineer, Accounts: "waits", no figure. Inventory Manager, HR: no order. No voice session. 377 exported reads called in 14 shapes by 8 roles (42,224 calls, 14,711 answered): no figure to anyone else; Accounts see theirs on their own page of dealer credit |
+
+#### New findings (none blocks)
+| # | Weight | Where | Case | Mend |
+|---|---|---|---|---|
+| D1 | low, run | `packages/domain/src/queries/sales/order-credit.ts:122` and `:86` | A role that an Executive gives `sales.credit.release` and that makes no orders cannot release any more. Accounts: `canRelease` is true and the hold's figures are shown, but the read of today's figures is refused for want of `sales.order.create`, so the page offers no release (the command itself, sent the right figures, passes). Project Manager: the command is refused too (`42501` from `app.dealer_credit_position()`). `main`'s command reads no figures. No role as seeded is touched | For a held order and whoever decides releases, ask `sales.credit.release` before `sales.order.create`; let the position answer that permission too, or say in SECURITY that a release needs the right to make orders |
+| D2 | low, read | `apps/web/src/actions/support.ts:119` | A page from before this version sends no `seen`. The runner answers "Refresh the page and try again" for it, but `parseInput()` refuses first, as `validation_failed`: "Some details are missing or incorrect". Nothing is made. It comes with this round for the three sales commands, whose `seen` is now required | The runner's rule (every issue is under `seen`) in `parseInput()` too, from one shared function |
+| D3 | low, run | `0478_order_views_without_prices_rls.sql`, `app.order_dispatch_payment_gate()` | With its company check (and the one of `app.order_person_reads()`) taken out, only the check of another function taken out beside them was noticed: 3,981 of 3,982 db tests and 1,939 of 1,939 domain tests in 96 files stayed green. The code is right; `main`'s tests are among those that stayed green, so they do not hold it either. The prep rewrites this very function | One line in `packages/db/tests/security/finance.test.ts`: a dispatcher of another company gets null |
+
+For the prep, not a fault here: `main`'s Home (`packages/domain/src/queries/home/orders.ts`, `homeHeldOrders()`) tells why an order is held to whoever reads the company's leads and customers, so also to the Project Manager and Accounts; read, not run. SECURITY's new sentence says the reason goes to nobody else. One of the two gives way at the merge.
+
+#### The two definers
+- **`app.dealer_credit_position()`**: the body moved to `app.dealer_credit_figures()` line for line, the caller's check the same. Beside `main`'s text under another name: 106,848 calls (each role as a person, a voice session, an agent and the workers with its grants, the real agents, no grants; both pools; two companies), not one difference.
+- **`app.order_dispatch_payment_gate()`**: 99,216 calls beside `main`'s. It differs only for persons who are the cold caller, Store Manager or Field Engineer: open or clear for an order they read, nothing for another. No voice session, agent or worker gets an answer it did not have; no order of another company is answered.
+- No request: both refuse. The helpers (`dealer_credit_figures`, `order_person_reads`, `order_wait`) can be run by no request role.
+- Watched by a test: the person check of the gate, who reads the order, and the company, person and reach of `app.dealer_order_credit()`; the company of the position (`phase5-isolation`).
+
+#### Figures, by my own sum in paise
+6,042 asks of the box, 318 answered, for exactly the people who should be: owed, owed with the order, left, over, the invoice, its age and the hold all agree. Limits missing, no entry, entries of one day, orders confirmed a second before and after an entry and either side of midnight in India are among them.
+
+#### `seen`, an older page, a repeated press, a lost answer
+- No `seen`, null, or a malformed one: refused by the runner with "refresh", nothing made.
+- The same key again after the list changed gives the first order, one stored. The same key with another total: refused.
+- Refused, its answer lost, asked by its key: "none"; pressed again with the same key and the new total: made, and found.
+- A refusal gives figures only to who may read them: every role but the Executive is refused a release before any figure; the total is told to who could preview it.
+- The activity log keeps the figures a release was read at. Its readers (Executive, General Manager, Accounts) may read them elsewhere already.
+- By the lead's word the total alone is held: 12,000.40 for 12,000.00 a piece passes where the rounded total stays the same.
+- An unpaid invoice of 60 letters, of twelve digits, in Hindi, or as `007`: each release passes.
+
+#### `approvedAsProposed`
+One place sets it, `agents.inbox.approve` (`commands/agents/inbox.ts:225`). So a person's press does reach it without a total by one way: Approve on the Agent Inbox card, open point 1 of the report. Approving with changes needs the total. From outside the runner it cannot be said: as an option or in the input it is refused, and so are a person, a voice session and the workers that send no total.
+
+#### What the prep must do for finding 1
+Unchanged by the fixes: both migrations are word for word as reviewed. But `main` now has its own 0477 and 0478 (`fu_erase_own`), so both move after them, and `feat/vs-stock`'s gate is now 0491, still with the old two callers. The three callers go into whichever comes last. `feat/vs-prices`, `feat/vs-home-work`, `feat/vs-stock` and `feat/vs-areas` carry the credit migration word for word; one is enough. DATABASE names these functions' migrations 0459 and 0460.
+
+#### The fixes taken out, one by one
+Each turned a test red: the dealer's lock in the release (1), the larger debt (2), a person's quote without a total (2), an approval with changes without one (1), the check of a quote's total (3), of an order's (3), the filter of the hold's figures (1), a voice session as decider (1), the lock that tells "running" from "none" (1).
+
+#### Suites
+Unchanged code and database, at the end: domain 17 files, 405 passed (as read, orders, quotes, the Sizing agent, a press, the views and the record of an order, both pools, `tests/security`); db 5 files, 600 passed (dealer credit, finance, orders without prices, grants, phase 5 isolation). My scripts are removed and every function stands as migrated.
+
+#### Not checked
+The screens (seat 10); the code of lane 1123, which has begun since; a release beside a limit or an outstanding entered in the same moment (open point 3); a dealer whose figure comes from Tally, beyond the existing test; `main`'s Home by a run.
