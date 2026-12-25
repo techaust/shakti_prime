@@ -6,6 +6,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestTeam,
+  createTestUser,
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -163,7 +164,12 @@ describe('an expense', () => {
   });
 
   it('is kept as it was meant, and asked for again with an unclear comma', async () => {
-    request.principal = await createTestPrincipal('accounts', [E]);
+    const person = await createTestUser([{ entityId: E, roleKey: 'accounts' }]);
+    await asMigrator(
+      (m) => m`insert into employees (id, entity_id, user_id, name, joined_on, created_by)
+               values (${newId()}, ${E}, ${person.id}, ${`Commas ${tag}`}, '2026-01-01', ${person.id})`,
+    );
+    request.principal = await createTestPrincipal('accounts', [E], { id: person.id });
     for (const typed of UNCLEAR) {
       expect(spendProblems(spend(typed), false), typed).toEqual(['amount']);
       await expect(

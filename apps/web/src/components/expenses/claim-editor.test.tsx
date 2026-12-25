@@ -431,3 +431,22 @@ describe('a claim that still lacks something', () => {
     expect(document.body.textContent).toContain('3 spends₹1,440.50');
   });
 });
+
+describe('an amount typed with a comma', () => {
+  it('stays as it was typed and says how to write it, and is never kept as ten times as much', async () => {
+    await type(`${spend(1)}-amount`, '640,50');
+    await type(`${spend(2)}-amount`, '1,25,000');
+    await save();
+    expect(says(1, 'Write 640.50, with a point.')).toBe(true);
+    expect((document.getElementById(`${spend(1)}-amount`) as HTMLInputElement).value).toBe(
+      '640,50',
+    );
+    expect(says(2, 'Write')).toBe(false);
+    expect(create.action).not.toHaveBeenCalled();
+    await type(`${spend(1)}-amount`, '640.50');
+    await save();
+    expect(create.action.mock.calls[0]?.[0]).toMatchObject({
+      lines: [{ amount: '640.50' }, { amount: '125000.00' }, { amount: '100.00' }],
+    });
+  });
+});
