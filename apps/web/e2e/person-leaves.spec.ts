@@ -81,6 +81,8 @@ async function pressedWithoutSignal(page: Page, button: Locator, opens: Locator)
 async function listed(page: Page, view: 'here' | 'left'): Promise<Locator> {
   await page.goto(`/hr/people?view=${view}`);
   await (await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))).fill(name);
+  // The list is drawn again as the search takes the address: a press before that is lost.
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === name);
   const list = view === 'left' ? 'People who have left' : 'Everyone who works here';
   return rowOf(dataGrid(page, list), name);
 }
