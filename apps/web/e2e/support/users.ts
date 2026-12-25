@@ -1262,7 +1262,8 @@ export function lostPhoneOf(project: ProjectName, by: keyof typeof FIELD_PHONES.
   const { model, digit } = FIELD_PHONES.lost[by];
   const deviceId = FIELD_PHONES.owners[project].deviceId.replace(/f01/, `f0${digit}`);
   return {
-    model,
+    // A colleague's `shared` phone stands on the same page as one's own: each has its own model.
+    model: by === 'shared' ? `${model} ${String(PROJECTS.indexOf(project) + 1)}G` : model,
     deviceId,
     refreshToken: `made-up-${by}-${project}-`.padEnd(43, 'x').slice(0, 43),
     waiting: { changes: 5, photos: 2 },
