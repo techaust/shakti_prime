@@ -378,6 +378,20 @@ Point 7's Lighthouse was not run: CI runs it. Point 8 waits for the pictures in 
 - Who asked, when `fix/fu-lead-asker` is on `main`.
 - The one line of `nav.ts`.
 
+### 25-12-2026, the lead: seat 14's findings, ruled
+
+**Mended in this slice before it merges, each with a test that fails without it:** D1, D2, D3, D4, S1, S2, S4, S5, S6, S7, S8, S9, R1.
+
+- **D2:** do-not-disturb is asked by the number, across every holder of it, as consent is: in the one read every list uses, in one statement, measured on the large seed. The register is still asked at the dial.
+- **S1:** *Add a tag* asks which lead when there is more than one, each by its kind of work, its village and its day; with one there is no question. A closed lead can be given a tag as before.
+- **S2:** the last four digits stand in the row beside the name, in both lists, for whoever gets them today. A field no screen shows is no longer sent.
+- **S3:** each person's own Call comes with `fix/fu-lead-asker`, which says who asked. Here the button names whom it rings (*Call Ramesh*), and the others' lines have none.
+- **S9:** in the kit: two main buttons that do not fit side by side stand under one another, at every width and text size. Look at every page that uses the header's buttons.
+- **D5:** the screen is right: a chat is for whoever reads the customer's leads. The server following it is a slice of its own (`fu-chat-readers`), since other areas ask for chats too; write in "Nothing lost" who no longer sees them and why.
+- **D6:** stays as on `main`. The Project Manager, Accounts and the stores ring customers about visits, payments and goods, and the brief's rule is for lists and boards, which carry the last four digits at most. Say so in the report; the client is asked who may see a whole number.
+
+Seat 5's look at the data (lane 1111) goes on beside this; its findings of medium or more join this list. Every screen is scored again at the end: none under 9.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
