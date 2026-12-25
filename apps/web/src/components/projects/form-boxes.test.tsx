@@ -4,7 +4,16 @@ import type { Route } from 'next';
 import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import {
+  acted,
+  again as drawAgain,
+  button,
+  click,
+  mount,
+  settled,
+  typeIn,
+  unmount,
+} from '../../testing/mount';
 import { AnswerForm } from './answer-form';
 import { ChargeForm } from './charge-form';
 import { DetailsForm } from './details-form';
@@ -445,6 +454,107 @@ describe('an answer to papers that were sent again meanwhile', () => {
     await settled();
     expect(document.body.textContent).toContain(answer.loadless);
     expect(button(answer.saveReturned)).toBeDefined();
+  });
+});
+
+describe('an answer is of the sending its form was opened on', () => {
+  const { answer } = en.projects;
+  const changed = en.common.changed;
+  const refused = (submittedAt: string) => ({
+    ok: false,
+    error: 'changed_since_read',
+    asRead: {
+      changed: ['submittedAt'],
+      by: { kind: 'person', name: 'Ravi' },
+      at: submittedAt,
+      now: { submittedAt },
+    },
+  });
+  const page = (submittedAt: string) => (
+    <AnswerForm
+      project={project}
+      gate={{ id: id(2), gate: 'portal_registration', submittedAt }}
+      own={false}
+      load="5.00"
+      papers={{ missing: '', href: '/projects' }}
+      sent=""
+      today={TODAY}
+      back={back}
+    />
+  );
+  const later = '2026-12-23T09:30:00.000Z';
+  const told = () => document.activeElement?.textContent ?? '';
+  const giveBack = async (reason: string) => {
+    await choose(answer.returned);
+    const box = document.querySelector('textarea');
+    if (box === null) throw new Error('no box for what they said');
+    await typeIn(box, reason);
+  };
+  beforeEach(() => {
+    for (const action of [actions.approveSubsidyGate, actions.rejectSubsidyGate]) {
+      action.mockReset().mockResolvedValue({ ok: true, data: {} });
+    }
+    refresh.mockReset();
+  });
+
+  it('though the page has been read again under it, before anything was pressed', async () => {
+    await mount(page(SENT_AT));
+    await drawAgain(page(later));
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(sent(actions.approveSubsidyGate)).toMatchObject({ seen: { submittedAt: SENT_AT } });
+  });
+
+  it('a return too: it is told of the new papers, keeps the reason, and passes next', async () => {
+    actions.rejectSubsidyGate.mockResolvedValueOnce(refused(later));
+    await mount(page(SENT_AT));
+    await giveBack('The bill is of another meter');
+    await click(button(answer.saveReturned));
+    await settled();
+    expect(sent(actions.rejectSubsidyGate)).toMatchObject({ seen: { submittedAt: SENT_AT } });
+    expect(told()).toContain(changed.heading);
+    expect(told()).toContain('Ravi');
+    expect(told()).toContain(`${answer.papersSent}${changed.was}20-12-2026 10:30`);
+    expect(refresh).toHaveBeenCalledOnce();
+    await drawAgain(page(later));
+    await click(button(answer.saveReturned));
+    await settled();
+    expect(sent(actions.rejectSubsidyGate)).toMatchObject({
+      reason: 'The bill is of another meter',
+      seen: { submittedAt: later },
+    });
+  });
+
+  it('whoever was told of them with one answer may give the other, and is not told twice', async () => {
+    actions.approveSubsidyGate.mockResolvedValueOnce(refused(later));
+    await mount(page(SENT_AT));
+    await click(button(answer.saveApproved));
+    await settled();
+    await giveBack('The new bill is no better');
+    expect(document.body.textContent).toContain(changed.heading);
+    await click(button(answer.saveReturned));
+    await settled();
+    expect(sent(actions.rejectSubsidyGate)).toMatchObject({ seen: { submittedAt: later } });
+  });
+
+  it('says another failure under the answer it was for, and no other', async () => {
+    actions.approveSubsidyGate.mockResolvedValueOnce({ ok: false, error: 'documents_missing' });
+    await mount(page(SENT_AT));
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(document.body.textContent).toContain(en.errors.documents_missing);
+    await choose(answer.returned);
+    expect(document.body.textContent).not.toContain(en.errors.documents_missing);
+  });
+
+  it('says "Sent again" where both sendings were in one minute', async () => {
+    actions.approveSubsidyGate.mockResolvedValueOnce(refused('2026-12-20T05:00:40.000Z'));
+    await mount(page(SENT_AT));
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(told()).toContain(
+      `${answer.papersSent}${changed.was}20-12-2026 10:30${changed.now}${answer.sentAgain}`,
+    );
   });
 });
 

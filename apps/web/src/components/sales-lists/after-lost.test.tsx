@@ -6,9 +6,10 @@ import type {
   PricesOnListsDto,
 } from '@shakti/contracts';
 import type * as Ui from '@shakti/ui';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
+import { acted, button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
 import { CurveFormDialog } from '../catalogue/curve-form';
 import { ItemForm } from '../catalogue/item-form';
 import { KitForm } from '../catalogue/kit-form';
@@ -361,6 +362,131 @@ it('Set a price: says what changed on that list alone, keeps what was typed, and
     seen: now,
   });
   expect(said).toHaveBeenCalledOnce();
+});
+
+describe('Set a price, while the page behind it is read again', () => {
+  const words = en.priceMaster.setPrice;
+  const LIVE = { ...LISTS[1], id: 'live' };
+  type Lists = PricesOnListsDto['lists'];
+  /** The page of a pump on one list, which `router.refresh()` reads again with `then` as its price. */
+  async function onList(state: 'draft' | 'live', then: string) {
+    const list = { ...(state === 'draft' ? LISTS[0] : LIVE), price: '100.00' };
+    function PricePage() {
+      const [price, setPrice] = useState('100.00');
+      router.refresh.mockImplementation(() => {
+        setPrice(then);
+      });
+      return (
+        <SetPriceButton
+          target={{ key: { itemId: 'cable' }, name: 'Cable', unit: 'metre' }}
+          lists={[{ ...list, price }] as unknown as Lists}
+          companies={{}}
+        />
+      );
+    }
+    await mount(<PricePage />);
+    await click(button(words.button));
+    await fill('price', '90');
+    const submit = state === 'draft' ? words.submit : words.submitLive;
+    // The answer is lost, and the page is read again behind the form.
+    await send(submit);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    return submit;
+  }
+  afterEach(() => {
+    router.refresh.mockReset();
+  });
+  const form = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+
+  it.each(['draft', 'live'] as const)(
+    'is held to what the form was opened with, on a list that is %s',
+    async (state) => {
+      const submit = await onList(state, '95.00');
+      const now = { state, price: '95.00' };
+      const by = { kind: 'person', name: 'Asha Rao' };
+      sent.mockResolvedValueOnce({
+        ok: false,
+        error: 'changed_since_read',
+        asRead: { changed: ['price'], by, at: '2026-12-24T05:30:00.000Z', now },
+      });
+      await send(submit);
+      const [first, second] = sent.mock.calls;
+      expect(first?.[0]).toMatchObject({ price: '90.00', seen: { state, price: '100.00' } });
+      // The same press in every word, so the server takes the two for one.
+      expect(second).toEqual(first);
+      expect(form()).toContain('Asha Rao');
+      expect(form()).toContain(`${words.price}What you read₹100.00Now₹95.00`);
+      expect(said).not.toHaveBeenCalled();
+      sent.mockResolvedValue({ ok: true, data: { price: '90.00' } });
+      await send(submit);
+      expect(sent.mock.calls[2]?.[0]).toMatchObject({ price: '90.00', seen: now });
+      expect(sent.mock.calls[2]?.[1]).not.toBe(second?.[1]);
+      expect(said).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['draft', 'live'] as const)(
+    'saves once what was saved though its answer was lost, on a list that is %s',
+    async (state) => {
+      const submit = await onList(state, '90.00');
+      sent.mockResolvedValue({ ok: true, data: { price: '90.00' } });
+      stands.mockResolvedValue({ ok: true, data: { items: [{ price: '90.00' }] } });
+      await send(submit);
+      expect(sent).toHaveBeenCalledTimes(2);
+      expect(sent.mock.calls[1]).toEqual(sent.mock.calls[0]);
+      expect(said).toHaveBeenCalledOnce();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+    },
+  );
+});
+
+it('Set a price: what was told of one list is not said of another that reads the same', async () => {
+  const [draft] = LISTS;
+  await mount(
+    <SetPriceButton
+      target={{ key: { itemId: 'cable' }, name: 'Cable', unit: 'metre' }}
+      lists={[draft, { ...draft, id: 'later' }] as unknown as PricesOnListsDto['lists']}
+      companies={{}}
+    />,
+  );
+  await click(button(en.priceMaster.setPrice.button));
+  await fill('price', '901');
+  sent.mockResolvedValueOnce({
+    ok: false,
+    error: 'changed_since_read',
+    asRead: {
+      changed: ['price'],
+      by: { kind: 'person', name: 'Asha Rao' },
+      at: '2026-12-24T05:30:00.000Z',
+      now: { state: 'draft', price: '950.00' },
+    },
+  });
+  await send(en.priceMaster.setPrice.submit);
+  const page = () => document.querySelector('[role="dialog"]')?.textContent ?? '';
+  expect(page()).toContain('Asha Rao');
+  await choose(select('set-price-list'), 'later');
+  expect(page()).not.toContain('Asha Rao');
+  sent.mockResolvedValueOnce({ ok: true, data: { price: '901.00' } });
+  await send(en.priceMaster.setPrice.submit);
+  expect(sent.mock.calls[1]?.[0]).toMatchObject({
+    priceListId: 'later',
+    seen: { state: 'draft', price: '6460.00' },
+  });
+});
+
+it('Set a price: the page is read again as the form closes, once it was told of a change', async () => {
+  const words = en.priceMaster.setPrice;
+  await setPrice();
+  await click(button(words.button));
+  await click(button(en.common.cancel));
+  expect(router.refresh).not.toHaveBeenCalled();
+  await click(button(words.button));
+  await fill('price', '901');
+  sent.mockResolvedValueOnce({ ok: false, error: 'price_list_closed' });
+  await send(words.submit);
+  expect(router.refresh).not.toHaveBeenCalled();
+  await click(button(en.common.cancel));
+  expect(router.refresh).toHaveBeenCalledOnce();
 });
 
 it.each([

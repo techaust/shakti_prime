@@ -88,11 +88,11 @@ export async function unmount(): Promise<void> {
   document.body.replaceChildren();
 }
 
-/** Presses a key on whatever holds the focus. */
-export async function press(key: string): Promise<void> {
+/** Presses a key on whatever holds the focus; `repeat` as a key that is held down goes on. */
+export async function press(key: string, repeat = false): Promise<void> {
   await acted(() => {
     (document.activeElement ?? document.body).dispatchEvent(
-      new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      new KeyboardEvent('keydown', { key, repeat, bubbles: true, cancelable: true }),
     );
   });
 }

@@ -98,6 +98,20 @@ describe('useAsRead', () => {
     await order.leave();
   });
 
+  it('says in its own words that a fact changed where both values read alike', async () => {
+    const minutes = { label: 'Sent', show: () => '24-12-2026 16:50', alike: 'Sent again' };
+    const order = await mount({ page, words: { ...words, pumps: minutes } });
+    await order.render({ page, words: { ...words, pumps: minutes }, failure: refusal(1) });
+    expect(order.current().changed?.facts[0]?.values).toEqual({
+      was: '24-12-2026 16:50',
+      now: 'Sent again',
+    });
+    const said = { ...words, pumps: { ...words.pumps, alike: 'Sent again' } };
+    await order.render({ page, words: said, failure: refusal(1) });
+    expect(nowOf(order.current().changed)).toEqual([['pumps', '60 pumps']]);
+    await order.leave();
+  });
+
   it('keeps showing what it sends when a later press fails for another reason', async () => {
     const order = await mount({ page });
     await order.render({ page, failure: refusal(1) });

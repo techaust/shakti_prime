@@ -301,8 +301,16 @@ describe('against what the database holds', () => {
   let readsLost: boolean;
   /** Whom a refusal names. */
   let by: AsReadChange['by'];
+  /** How far the page's clock is ahead: a person takes a moment to read what a box says. */
+  let ahead: number;
+  const aSecondLater = () => {
+    ahead += 1000;
+  };
 
   beforeEach(() => {
+    ahead = 0;
+    const now = performance.now.bind(performance);
+    vi.spyOn(performance, 'now').mockImplementation(() => now() + ahead);
     stored = Object.fromEntries(rows.map((r) => [r.id, r.price]));
     list = { state: 'draft', effectiveFrom: '2027-01-01', approvedAt: null };
     answered = new Map();
@@ -337,6 +345,10 @@ describe('against what the database holds', () => {
       const data = sheet(items, undefined, list, list.approvedAt === null ? null : 'Asha Rao');
       return Promise.resolve({ ok: true, data });
     });
+  });
+
+  afterEach(() => {
+    vi.mocked(performance.now).mockRestore();
   });
 
   async function enter(n: number, value: string) {
@@ -467,9 +479,100 @@ describe('against what the database holds', () => {
     await acted(() => {
       box(2).focus();
     });
+    aSecondLater();
     await press('Enter');
     await settled();
     expect(inDatabase(2)).toBe('777.00');
+  });
+
+  describe('told of another price in the last box, which Enter does not leave', () => {
+    beforeEach(async () => {
+      await type(3, '90');
+      stored[rows[2].id] = '95.00';
+      await press('Enter');
+      await settled();
+      expect(document.activeElement).toBe(box(3));
+      expect(rowOf(3)).toContain('Asha Rao set it to ₹95.00 while you had it open.');
+    });
+    const stands = () => [inDatabase(3), box(3).value, failed(3)];
+    const kept = ['95.00', '90', true];
+
+    it('takes no second Enter for an answer in its first second', async () => {
+      await press('Enter');
+      ahead += 900;
+      await press('Enter');
+      await settled();
+      expect(stands()).toEqual(kept);
+      expect(actions.setPrice).toHaveBeenCalledOnce();
+      ahead += 100;
+      await press('Enter');
+      await settled();
+      expect(inDatabase(3)).toBe('90.00');
+      expect(rowOf(3)).toContain(words.saved);
+    });
+
+    it('takes no Enter that is held down, however long', async () => {
+      for (let n = 0; n < 3; n += 1) {
+        aSecondLater();
+        await press('Enter', true);
+      }
+      await settled();
+      expect(stands()).toEqual(kept);
+      expect(actions.setPrice).toHaveBeenCalledOnce();
+    });
+
+    it('says it again when typing on took the words away at once', async () => {
+      await enter(3, '905');
+      expect(stands()).toEqual(['95.00', '905', true]);
+      expect(rowOf(3)).toContain('Asha Rao set it to ₹95.00 while you had it open.');
+      // Read, and another typed: that is the answer.
+      aSecondLater();
+      await enter(3, '96');
+      expect(inDatabase(3)).toBe('96.00');
+    });
+
+    it('saves at once on Try again, but not on the second of a double click', async () => {
+      await acted(() => {
+        button(words.tryAgain, table()).dispatchEvent(
+          new MouseEvent('click', { bubbles: true, detail: 2 }),
+        );
+      });
+      await settled();
+      expect(stands()).toEqual(kept);
+      await click(button(words.tryAgain, table()));
+      await settled();
+      expect(inDatabase(3)).toBe('90.00');
+    });
+  });
+
+  it('an Enter held down saves the one price, and goes no further than the next box', async () => {
+    await type(1, '10');
+    await press('Enter');
+    await press('Enter', true);
+    await press('Enter', true);
+    await settled();
+    expect(inDatabase(1)).toBe('10.00');
+    expect(document.activeElement).toBe(box(2));
+  });
+
+  it('sends a lost price again as it first went, though the box was put back meanwhile', async () => {
+    loses = 'the answer';
+    readsLost = true;
+    await enter(2, '777');
+    loses = 'nothing';
+    readsLost = false;
+    await acted(() => {
+      box(2).focus();
+    });
+    await press('Escape');
+    await settled();
+    expect(box(2).value).toBe('777');
+    await enter(2, '777');
+    const [first, second, ...more] = vi.mocked(actions.setPrice).mock.calls;
+    expect(first?.[0]).toMatchObject({ seen: { state: 'draft', price: '200.00' } });
+    expect(second).toEqual(first);
+    expect(more).toEqual([]);
+    expect(rowOf(2)).toContain(words.saved);
   });
 
   it('asks anew of a price set while another was typed over the one being saved', async () => {
@@ -499,6 +602,7 @@ describe('against what the database holds', () => {
     expect(rowOf(1)).toContain('Asha Rao set it to ₹50.00 while you had it open.');
     by = { kind: 'self' };
     stored[rows[0].id] = '60.00';
+    aSecondLater();
     await enter(1, '11');
     expect(rowOf(1)).toContain('You changed it from ₹50.00 to ₹60.00 on another page.');
     await acted(() => {
