@@ -52,6 +52,7 @@ import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { listDocumentQueue, waitingDocumentCounts } from '../../src/queries/documents/queue';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { stageMissingDocuments } from '../../src/queries/projects/subsidy';
 import { readBefore, toldOf } from '../as-read-press';
 
 const E = 3;
@@ -400,13 +401,10 @@ describe('documents.request.create', () => {
     const customer = await customerProject();
     await filePaper(customer, 'electricity_bill');
     await filePaper(customer, 'site_photo', 'site_photos');
-    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => {
-      const papers = await readProjectPapers(ctx, {
-        entityId: E,
-        projectId: customer.projectId,
-      });
-      return { requirementKeys: papers.neededNow.map((n) => n.requirementKey) };
-    };
+    // What the page names as needed for the step, by the read it takes it from.
+    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => ({
+      requirementKeys: await stageMissingDocuments(ctx.tx, customer.projectId, 'survey'),
+    });
     const [bill] = await asMigrator(
       (m) => m<{ id: string }[]>`select id from documents
                 where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
