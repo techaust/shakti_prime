@@ -640,15 +640,15 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 
 ### fu-as-read-b, seat 11 (lane 1031)
 
-24-12-2026, Opus 5.6 at high. **The command side of this half stands:** 22 commands hold a press to what its page showed, each with a test on two connections, and what the areas had mended already is left to them and named. No screen sends the facts yet, since every one of them is built anew on an area's branch: `seen` stays optional, and [`as-read-waits.test.ts`](../../../packages/domain/src/command/as-read-waits.test.ts) names the 23 presses with their screens and branches. No migration, no new sentence, no agent's prompt, tool or eval set, no change of the helper.
+24-12-2026, Opus 5.6 at high; finished on 25-12-2026 by seat 9 (lane 1091), Opus 5.6 at high: `main` at 23547e136 taken in, every row read again against the code and the areas' heads of that day, the join tried, the checks run. **The command side of this half stands:** 22 commands hold a press to what its page showed, each with a test on two connections, and what the areas had mended already is left to them and named. No row is open. No screen on `main` sends the facts yet, since every one of them is built anew on an area's branch: `seen` stays optional, and [`as-read-waits.test.ts`](../../../packages/domain/src/command/as-read-waits.test.ts) names the 23 presses with their screens and branches. No migration, no new sentence, no agent's prompt, tool or eval set, no change of the helper.
 
 #### The rows
 
 | Row | State | What the page sends; who changed it |
 |---|---|---|
 | `projects.slot.confirm` | mended by half a: 1d8764adb and 85ac7fa7a on `fix/fu-as-read-a`, `schedule-slots.ts`. The same lines stand here | when, and who goes |
-| `projects.slot.move`, `.cancel` | done, af78c4877 | the same, and proposed or booked: a booked one is told to the customer |
-| `projects.crew.save` | done, af78c4877 | name, lead, people in any order, on the board or not |
+| `projects.slot.move`, `.cancel` | done, af78c4877; `feat/vs-visits` holds the same lines since 45d53eab4, and its forms send them | the same, and proposed or booked: a booked one is told to the customer |
+| `projects.crew.save` | done, af78c4877; on `feat/vs-visits` as well | name, lead, people in any order, on the board or not |
 | `crm.account.update` | done, eb0f31dc5 | name, type, GSTIN, billing state |
 | `crm.contact.update` | done, eb0f31dc5 | name, email, language, and the numbers with the main one |
 | `crm.site.upsert` | done, eb0f31dc5 | the form's fields and the point on the map |
@@ -672,33 +672,72 @@ Sales and Prices are built by their own slices. `seen` stays optional until the 
 
 The rows of `feat/vs-settings-people` and `fix/fu-two-tabs` were given out before and are not of this half.
 
+**Looked at again on 25-12-2026.** Each mend left to an area still stands at its head: `feat/vs-projects` 6df8b9ddd, `feat/vs-settings-work` a447dfd52, `feat/vs-settings-systems` 207ea0ca4. Only `feat/vs-visits` (f86633735) has since taken up rows of this half: the four of the schedule, with the facts and names of this branch, and a check of its own for `projects.slot.propose`. Customers (c86a9c4f0), Leads (851232fdf), Assistants (3854369b2), People and HR (78e074007) and the shell's panels (7a1983fe0) hold none of their rows. Where a refusal names somebody, every command and every function of the database that changes the row writes who did it, by reading, so the name is right.
+
 #### Who calls them
 **A person from a page alone:** all but these.
 
 | Command | Also run by, with nothing to send |
 |---|---|
 | `projects.slot.confirm` | `projects.visit.book`, in the change that proposes the visit |
-| `crm.site.upsert` | the field app's sync, which keeps its own `editedAt`; the demonstration data |
+| `projects.crew.save` | the same form for a new crew, which nobody has read |
+| `crm.site.upsert` | the same form for a new site; the field app's sync, which keeps its own `editedAt`; the demonstration data |
 | `crm.opportunity.assign` | Triage, by itself or approved; a voice command; `crm.lead.reassign_all`; the demonstration data |
 | `crm.opportunity.stage.move` | `calls.call.log`, whose result moves the lead on; the demonstration data |
 | `messaging.message.send` | `messaging.template.request`, the Co-pilot's approved template. The Concierge's reply queues by its own way and is not held to it |
 | `documents.request.create` | the Orchestrator's draft, when a person approves it |
 | `knowledge.playbook.retire` | `knowledge.playbook.resolve_conflict` |
 
-None of these is refused now where it was right before; the suites of the sync, the assistants, the voice commands and the call results ran green. **For these seven `seen` stays optional for good**, also when their screens send it. Half a's list counts `projects.slot.confirm` and `crm.opportunity.stage.move` among those that become required: one line each is due there at the join.
+None of these is refused now where it was right before; the suites of the sync, the assistants, the voice commands and the call results ran green. **For these eight `seen` stays optional for good**, also when their screens send it. The seed of the journeys approves a playbook rule itself (`apps/web/e2e/setup/seed.ts`), and has to send its words once `feat/vs-assistants` makes them required.
 
 #### What each area does at its screen
-- **All:** the names of the facts are the contract's (`…AsRead` beside each input). Send them as the question or form was opened, make `seen` required but for the seven above, and take the line out of `as-read-waits.test.ts`.
-- **Visits:** a crew from the board is `archived: false`.
+- **All:** the names of the facts are the contract's (`…AsRead` beside each input). Send them as the question or form was opened, make `seen` required but for the eight above, and move the line in the list (*At the join*).
+- **Visits:** done on its branch, but `seen` is still optional there for a move and a cancellation.
 - **Leads:** the newest message is the first of the thread's page. Its id can only be named, so give `useAsRead()` the reading of the chat again as its fourth argument, or what was typed is lost.
-- **Projects:** its branch asks only for the papers a customer gives (`asked`): the press is to be compared with what its page names, `asked` or all that is `missing`.
+- **Projects:** its branch asks only for the papers a customer gives (`asked`): its question names both those and the rest (`papers`, `notAsked`), so the facts stay all that is `missing`, compared before `asked` is made of it.
 - **People and HR:** the two figures are `onConfirm` of its month's summary; `figures` comes with the check.
 - **The shell:** `markAllNoticesRead()` of `actions/notifications.ts` takes only the form's key and has to pass the id on.
 
+#### At the join
+**The two lists: `as-read-list.test.ts` of the first half stays, `as-read-waits.test.ts` goes out.** The 23 lines of this half are in it already, each under `WAITS`, and it passes over the commands of this branch as it is (tried). Three changes to it are due at the join itself:
+
+1. `feat/vs-shell` is on `main`; the line of `notifications.notice.read_all` goes under `feat/vs-shell-panels`.
+2. `ALSO_WITHOUT_A_PAGE` takes `projects.crew.save`, with a reason such as *it also makes a new one, which nobody has read*, or the list asks for a required `seen` that a new crew cannot send. The other seven stand there.
+3. `shapeOf()` reads one shape alone. The input of `messaging.message.send` has two, text and template, and reads as empty: on `ASKS` it fails with "the input has no `seen`" (tried). `shapesOf()` of `as-read-waits.test.ts` reads each; take it along, and ask for the facts of every shape.
+
+Then each line moves from `WAITS` to `ASKS` with the branch whose screen sends the facts:
+
+| Branch | Moves, and `.optional()` comes off | Moves, and stays optional |
+|---|---|---|
+| `feat/vs-visits` | `projects.slot.move`, `projects.slot.cancel` | `projects.slot.confirm`, `projects.crew.save` |
+| `feat/vs-customers` | `crm.account.update`, `crm.contact.update` | `crm.site.upsert` |
+| `feat/vs-leads` | `calls.call.dial` | `crm.opportunity.assign`, `crm.opportunity.stage.move`, `messaging.message.send` |
+| `feat/vs-projects` | `projects.subsidy.gate.approve` | `documents.request.create` |
+| `feat/vs-settings-work` | `crm.commission_rule.set` | |
+| `feat/vs-settings-systems` | `tally.connector.rotate` (both inputs, the action's and the command's), `privacy.contact.set` | |
+| `feat/vs-people-hr` | `hr.incentive.confirm_month`, `hr.salary_sheet.issue` | |
+| `feat/vs-assistants` | `knowledge.playbook.approve`, `knowledge.playbook.edit`, `knowledge.transcript.correct` | `knowledge.playbook.retire` |
+| `feat/vs-shell-panels` | `notifications.notice.read_all` (`seenNewestId`, a name the list knows) | |
+
+The rows mended by the areas hold their facts under other names, which `asksFor()` does not know: `shown` (`projects.project.assign`, `projects.subsidy.application.update`), `opened` (`crm.score_rule.set`, `crm.disposition.set`, `crm.pipeline.save`, `crm.source.set`, `crm.referral_partner.set`, `documents.requirement.set`) and `openedVersion` (`projects.template.publish`, `projects.checklist.publish`). Its pattern takes these names when those lines move. `agents.settings.save` has a `seen` in each of its values and none beside them. `crm.stage.reorder`, `crm.stage.update` and `agents.config.set` ask nothing themselves: the area's new command asks in their place, and their lines need a word on who still calls them. `projects.slot.propose` is on `ASKS` for `seenAway`, which `feat/vs-visits` replaces by `seenClashes` and an optional `seen`: it stays there, and in `ALSO_WITHOUT_A_PAGE`.
+
 #### For the lead
-1. **A gap beside the helper, for seat 9 or you.** Your third mend (N3) stands in `checkedInput()`, which a press from a page does not reach first: `parseInput()` (`apps/web/src/actions/support.ts:119`) refuses a `seen` of another form before it as `validation_failed`, so the person reads "Some details are missing or incorrect. Please check and try again." and not the sentence that asks to refresh. By reading. The mend is the same line there: every issue under `seen` answers `conflict`.
-2. **What will conflict,** by trial merges against what each branch had with this one's start. Half a: `schedule.test.ts` alone (both blocks stay). `feat/vs-projects`, and `feat/vs-visits` which holds it: the contract and command of the gate (`ApproveSubsidyGateInput` exists on both: one input with both sets of fields), `documents/request.ts` and two suites. `feat/vs-settings-work`: `config.ts`, `referrals.ts`, one suite. `feat/vs-people-hr`: the salary sheet's contract, command and query. `phase5.ts` of the tests with the three branches of people. `feat/vs-settings-systems`: one suite. Customers, Leads, Assistants, the shell and `main`: nothing.
-3. `feat/vs-projects` compares the load of an approval too. With `submittedAt` held to, that is a second guard and does no harm.
+1. **The gap in `parseInput()`,** which seat 11 found by reading, is mended with its test on `fix/fu-as-read-a` (`apps/web/src/actions/support.ts`). It is not mended here a second time, so on this branch alone facts of another form still answer "Some details are missing or incorrect. Please check and try again."
+2. `feat/vs-projects` compares the load of an approval too. With `submittedAt` held to, that is a second guard and does no harm.
+3. **What conflicts,** by trial merges of 25-12-2026 with the heads above, less what each branch has with `main` already. No branch was merged and run with this one.
+
+| Branch | Where | What to keep |
+|---|---|---|
+| `fix/fu-as-read-a` (5a0161e38) | `schedule.test.ts`; this file | the import of `expectHeldToPage` and both blocks; both reports. `held-command.ts` merges by itself, with this half's cipher |
+| `feat/vs-visits` | `schedule-slots.ts`, `schedule-crews.ts`, `schedule.test.ts`, and the five of `feat/vs-projects`, which it holds | theirs in the two commands: every line of this branch but a comment stands there |
+| `feat/vs-projects` | `subsidy.ts` of the contracts, `subsidy-gates.ts`, `documents/request.ts`, two suites | one `ApproveSubsidyGateInput` with their two fields and `seen`; both comments; in the request this check first, then their `asked` |
+| `feat/vs-settings-work` | `config.ts`, `referrals.ts`, one suite | `lastDay` in place of `effectiveTo`, beside `seen`; this branch's read of the open rule, so `lt` drops out of the imports |
+| `feat/vs-people-hr` | the salary sheet's contract, command and query, `phase5.ts`, `incentives.test.ts` | `figures` beside `totals`; their `salarySheetMonth(ctx, …)`, then this check |
+| `feat/vs-settings-systems` | `tally.test.ts` | both |
+| `feat/vs-settings` | `held-command.ts` | theirs, which takes more and fits this half's calls |
+| `feat/vs-people`, `feat/vs-settings-people`; `feat/vs-money`; `fix/fu-erase-own` | `phase5.ts` and `incentives.test.ts`; `incentives.test.ts`; `privacy.test.ts` | both |
+
+Customers, Leads, Assistants, the shell's panels, Stock, Buying, Sales, Prices, Returns, `fix/fu-two-tabs` and `fix/fu-field-server`: nothing. `feat/vs-home-work` has what `feat/vs-projects` has, and `phase5.ts`.
 
 #### Decided without the brief
 1. `calls.call.dial` takes the last four digits and not the number's id. No page holds the id, and a call by id would ring the old number in silence where a colleague had just put another first. The press is told of the new digits before the calling rules, which would speak of a number the page never showed.
@@ -717,4 +756,5 @@ None of these is refused now where it was right before; the suites of the sync, 
 | Check | On | Result |
 |---|---|---|
 | `pnpm test:security`, on 54336, empty before | `8fce2ddc2` | db 3,970 passed; domain 3,702 passed; web 981 passed, 3 skipped |
-REST_HERE
+
+The checks on the merged code (58bc54587) are running.
