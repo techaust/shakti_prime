@@ -15,11 +15,6 @@
   @apply flex max-w-max min-w-0 grow basis-32 flex-wrap items-center gap-x-2.5 gap-y-1;
 }
 
-/* A form's buttons beside its title: with large text they stand on two lines, never cut. */
-@utility page-buttons {
-  @apply flex max-w-full items-center gap-2 max-md:items-stretch md:flex-wrap md:justify-end;
-}
-
 /* The root keeps the browser's text size, so a user's own setting is respected and every rem
    (Tailwind spacing, control heights) keeps its designed size (docs/08-design-system.md §3). */
 html {

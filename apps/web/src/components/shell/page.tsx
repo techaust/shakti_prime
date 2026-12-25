@@ -85,7 +85,13 @@ export function PageLayout({
     // In the bar of a phone the buttons share one line, over two lines of words where they must;
     // where large text leaves even that no room, they go one under another (`globals.css` keeps the
     // page's foot clear of the bar then).
-    <div className="foot-bar:flex-nowrap foot-bar:@max-[15rem]:flex-wrap flex min-w-0 flex-wrap items-center gap-2 max-md:items-stretch">
+    <div
+      className={cn(
+        'foot-bar:flex-nowrap foot-bar:@max-[15rem]:flex-wrap flex min-w-0 flex-wrap items-center gap-2 max-md:items-stretch',
+        // A form's stand at the end of their line, where they take two with large text.
+        form && 'md:justify-end',
+      )}
+    >
       {drawn(secondary) ? <ActionPlace>{secondary}</ActionPlace> : null}
       {drawn(primary) ? <ActionPlace>{primary}</ActionPlace> : null}
       {drawn(more) ? <div className="flex shrink-0 items-center">{more}</div> : null}
