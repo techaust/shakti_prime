@@ -40,7 +40,8 @@ export interface WaitingClaim {
 
 /**
  * Where a claim stands: only on this phone, as something in it is not complete; waiting for a choice
- * between this phone's and the office's; waiting here to go for approval; or as the office has it, a draft that waits to reach it among them.
+ * between this phone's and the office's; waiting here to go for approval; or as the office has it, a
+ * draft that waits to reach it among them.
  */
 export type ClaimStanding = 'onPhone' | 'toChoose' | 'toSend' | SyncExpenseClaimRecord['state'];
 
@@ -364,7 +365,7 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<boolean>
     if (problem !== undefined) throw new Error(`the claim is not ready: ${problem}`);
     // Two commands: were the phone full between them, the draft knows that the first is kept.
     await save(engine, now);
-    await submitClaim(engine, { id, entityId: claim.entityId });
+    await submitClaim(engine, { id, entityId: claim.entityId, lines: claim.lines });
     changeDraft<ClaimWork>(engine, formOf(id), () => undefined);
     return true;
   });

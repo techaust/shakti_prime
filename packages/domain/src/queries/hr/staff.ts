@@ -104,7 +104,8 @@ function staffPageSql(ctx: Ctx, input: z.output<typeof ListStaffInput>): SQL {
              ${settles ? sql`case when app.on_staff(e.left_on) then ${lackingArray} end` : sql`null::text[]`}
                as missing
         from employees e
-       where ${search}),
+       where ${search}
+         and ${input.entityId === undefined ? sql`true` : sql`e.entity_id = ${input.entityId}`}),
     page as (
       select f.* from found f
        where ${inView[input.view]} ${after}
@@ -143,6 +144,11 @@ export async function listStaff(
   at: Date = new Date(),
 ): Promise<StaffPageDto> {
   const input = parseQueryInput(ListStaffInput, rawInput, 'hr.staff.list');
+  if (input.entityId !== undefined && !ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'company outside the request scope', {
+      reason: 'config_company_scope',
+    });
+  }
   if (input.view === 'missing') checkPermission(ctx.principal, 'hr.employee.write', 'all');
   const [found] = (await ctx.tx.execute(staffPageSql(ctx, input))) as unknown as {
     counts: StaffCounts;

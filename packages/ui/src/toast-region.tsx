@@ -15,8 +15,11 @@ export interface ToasterProps {
   onGone?: () => void;
 }
 
+/** Clear of the app's top bar on a phone, whose search, notices and menu stay in reach. */
+const UNDER_THE_BAR = { top: 'calc(var(--topbar-height) + 0.5rem)' };
+
 /**
- * Where toasts appear (docs/08-design-system.md §6): bottom-right on desktop, at the top on phones, where the
+ * Where toasts appear (docs/08-design-system.md §6): bottom-right on desktop, under the top bar on phones, where the
  * keyboard and the thumb do not cover them. Colours come from the tokens; the region is announced
  * politely by screen readers. `toast.tsx` loads this module after the page (Sonner is not part of
  * any screen's first load).
@@ -33,6 +36,8 @@ export function ToastRegion({ theme = 'system', label, onReady, onGone }: Toaste
     <Sonner
       theme={theme}
       position={phone ? 'top-center' : 'bottom-right'}
+      // Sonner takes the second on the smallest screens and the first on the rest.
+      {...(phone ? { offset: UNDER_THE_BAR, mobileOffset: UNDER_THE_BAR } : {})}
       duration={TOAST_DURATION_MS}
       richColors
       containerAriaLabel={label}

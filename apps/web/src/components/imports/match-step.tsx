@@ -11,7 +11,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { mapImportJob, previewImportJob } from '../../actions/imports';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { jobHref } from '../../screens/import-file';
 import {
   buildMapInput,
@@ -234,6 +234,7 @@ export function MatchStep({
       back={{ href: IMPORTS_PATH, label: imports('back') }}
       width="detail"
       changes={sent ? 0 : changes}
+      failure={<FailureMessage failure={map.failure ?? preview.failure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -378,7 +379,6 @@ export function MatchStep({
             ) : null}
           </div>
         )}
-        <FailureMessage failure={map.failure ?? preview.failure} />
       </form>
       <PrivacyNotes job={job} columnsShown />
       {guard.question}

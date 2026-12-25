@@ -1,5 +1,5 @@
 import type { CopilotPanelDto } from '@shakti/contracts';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { COPILOT_JOURNEY, COPILOT_LEADS } from './copilot-fixtures';
 import { CONVERTING_LEADS, converterKey, type ConvertingLead } from './converting-fixtures';
 import {
@@ -8,12 +8,13 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
-  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { openRecord } from './support/assistants';
 import { heldSends } from './support/held-sends';
+import { expectOpen, leadHeading, openLead, searchFor, unfoldList } from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor, QUOTE_JOURNEY_COMPANY, type ProjectName } from './support/users';
 
@@ -31,34 +32,12 @@ const OTHER_PROJECT: Record<ProjectName, ProjectName> = {
   phone: 'desktop-light',
 };
 
-const panel = (page: Page) => page.getByRole('region', { name: 'Co-pilot' });
+const panel = (page: Page) => page.getByRole('region', { name: 'Call notes' });
 
 // In order, one test after the other: the report counts what the callers did with the
 // suggestions, and the tele-caller's journey approves one and rejects another, so the report's
 // picture is the same only when it always comes after that journey.
 test.describe.configure({ mode: 'serial' });
-
-/** Finds a lead through the workspace's search; answers the hit that opens it. */
-async function searchFor(page: Page, name: string): Promise<Locator> {
-  const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
-  await search.fill(name);
-  await search.press('Enter');
-  const hit = page.getByRole('list', { name: 'Leads found' }).getByRole('button').first();
-  await expect(hit).toContainText(name);
-  return hit;
-}
-
-/** Opens a lead in the Cold Caller workspace through its search; the workspace has the keyboard. */
-async function openInWorkspace(page: Page, name: string): Promise<void> {
-  await page.goto('/calling');
-  await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
-  const hit = await searchFor(page, name);
-  await hit.focus();
-  await page.keyboard.press('Enter');
-  const heading = page.getByRole('heading', { name, level: 2 });
-  await expect(heading).toBeVisible();
-  await expect(heading).toBeFocused();
-}
 
 test.describe('the Caller Co-pilot as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
@@ -69,7 +48,8 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     page,
   }) => {
     const sends = await heldSends(page, '/calling');
-    await openInWorkspace(page, COPILOT_LEADS[projectName()]);
+    await page.goto('/calling');
+    await openLead(page, COPILOT_LEADS[projectName()]);
     const copilot = panel(page);
     await expect(copilot.getByText(COPILOT_JOURNEY.brief)).toBeVisible();
     await expect(copilot.getByText(COPILOT_JOURNEY.summary)).toBeVisible();
@@ -81,7 +61,7 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
 
     // The suggested outcome is marked among the outcomes, and nothing is saved.
     const marked = page.getByText(
-      'The highlighted call result is the one the Co-pilot suggests. You choose.',
+      'The highlighted call result is the one the assistant suggests. You choose.',
     );
     await expect(marked).toBeVisible();
     const noteId = await marked.getAttribute('id');
@@ -91,7 +71,7 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
         .getByRole('region', { name: 'How did the call go?' })
         .locator(`[aria-describedby="${noteId}"]`),
     ).toHaveCount(1);
-    await expect(page.getByText(/Tries without an answer/)).toHaveCount(0);
+    await expect(page.getByText('Tries without an answer')).toHaveCount(0);
 
     const suggestions = copilot.getByRole('listitem');
     await expect(suggestions).toHaveCount(2);
@@ -108,19 +88,19 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
 
     // Another lead is on its way: neither key decides on the lead being left, and the buttons are
     // off. It does not load, so the panel takes its keys back.
-    const buttons = copilot.getByRole('button', { name: /^(Approve|Reject|Ask for a brief)/ });
+    const buttons = copilot.getByRole('button', { name: /^(Approve|Reject)/ });
     const toOther = await searchFor(page, COPILOT_LEADS[OTHER_PROJECT[projectName()]]);
-    await expect(copilot.locator('button:enabled')).toHaveCount(5);
+    await expect(copilot.locator('button:enabled')).toHaveCount(4);
     sends.holdOtherLeads();
     await toOther.focus();
     await page.keyboard.press('Enter');
     await sends.held();
-    await expect(buttons).toHaveCount(5);
+    await expect(buttons).toHaveCount(4);
     await expect(copilot.locator('button:enabled')).toHaveCount(0);
     await page.keyboard.press('a');
     await page.keyboard.press('r');
     await sends.drop();
-    await expect(copilot.locator('button:enabled')).toHaveCount(5);
+    await expect(copilot.locator('button:enabled')).toHaveCount(4);
     await expect(suggestions).toHaveCount(2);
 
     // A approves the first suggestion (the follow-up), R rejects the next (the facts).
@@ -130,35 +110,46 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     await expect(copilot.getByText(COPILOT_JOURNEY.followUp)).toHaveCount(0);
     await page.locator('body').press('r');
     await expect(page.getByText('Rejected. Nothing was changed.')).toBeVisible();
-    await expect(copilot.getByText('No suggestions are waiting.')).toBeVisible();
+    await expect(suggestions).toHaveCount(0);
     // The page sends one thing after another, so a key taken on the lead being left would have been
     // sent before these two.
     expect(sends.decisions()).toHaveLength(2);
 
     // The brief is two hours old, so a new one may be asked for, once.
-    const ask = copilot.getByRole('button', { name: 'Ask for a brief' });
-    await expect(ask).toBeEnabled();
+    const more = page.getByRole('button', { name: `More for ${COPILOT_LEADS[projectName()]}` });
+    const ask = page.getByRole('menuitem', { name: 'Ask for a short summary' });
+    await more.click();
     await ask.click();
-    await expect(page.getByText('The Co-pilot is writing a brief.', { exact: true })).toBeVisible();
-    await expect(ask).toBeDisabled();
+    await expect(
+      page.getByText('The assistant is writing a brief.', { exact: true }),
+    ).toBeVisible();
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Open the customer' })).toBeVisible();
+    await expect(ask).toHaveCount(0);
+    await page.keyboard.press('Escape');
     await expectNoAxeViolations(page);
   });
 });
 
 test.describe('the Caller Co-pilot as a Lead Converter', () => {
-  test('shows its panel beside the calls of a lead on Converting', async ({ page }) => {
+  test('takes no room on Converting while it has nothing to say, and can be asked', async ({
+    page,
+  }) => {
     await signInThroughScreens(page, emailFor(converterKey(projectName())));
     await page.goto('/converting');
     const name = CONVERTING_LEADS.held.name;
+    await unfoldList(page);
     await page
-      .getByRole('region', { name: 'Your leads' })
+      .getByRole('listitem')
       .getByRole('button', { name: new RegExp(name) })
       .click();
-    await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
-    const copilot = panel(page);
-    await expect(copilot.getByRole('heading', { name: 'Before you call' })).toBeVisible();
-    await expect(copilot.getByText('No summary of a recorded call yet.')).toBeVisible();
-    await expect(copilot.getByText('No suggestions are waiting.')).toBeVisible();
+    await expect(leadHeading(page, name)).toBeVisible();
+    // The seed gives this lead neither a brief nor a suggestion: nothing takes room for it, and one
+    // can be asked for.
+    await expect(panel(page)).toHaveCount(0);
+    const more = page.getByRole('button', { name: `More for ${name}` });
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Ask for a short summary' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 
@@ -205,17 +196,19 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
     await page.goto('/converting');
     const lead = (key: ConvertingLead) =>
       page
-        .getByRole('region', { name: 'Your leads' })
-        .getByRole('button', { name: new RegExp(CONVERTING_LEADS[key].name) });
-    const heading = (key: ConvertingLead) =>
-      page.getByRole('heading', { name: CONVERTING_LEADS[key].name, level: 2 });
+        .getByRole('listitem')
+        .getByRole('button', { name: new RegExp(CONVERTING_LEADS[key].name) })
+        .first();
+    const heading = (key: ConvertingLead) => leadHeading(page, CONVERTING_LEADS[key].name);
+    await unfoldList(page);
     await (await hydrated(lead('held'))).click();
-    await expect(heading('held')).toBeFocused();
+    await expectOpen(page, CONVERTING_LEADS.held.name);
     const copilot = panel(page);
     const enabled = copilot.locator('button:enabled');
     await expect(copilot.getByText(COPILOT_JOURNEY.followUp)).toBeVisible();
     await expect(copilot.getByRole('button', { name: /^Approve/ })).toBeEnabled();
 
+    await unfoldList(page);
     sends.holdOtherLeads();
     await lead('expiring').click();
     await sends.held();
@@ -231,7 +224,10 @@ test.describe('the Caller Co-pilot as a Lead Converter', () => {
     await expect(copilot.getByRole('button', { name: /^Approve/ })).toBeEnabled();
     await page.keyboard.press('a');
     await expect.poll(() => sends.decisions().length).toBeGreaterThan(0);
-    await expect(copilot.getByRole('alert')).toBeVisible();
+    // The answer never came: the page says it, in sight of the suggestion, and says it once.
+    const said = page.getByRole('alert').filter({ hasText: 'There is no signal' });
+    await expect(said).toHaveCount(1);
+    await expect(said).toBeInViewport();
     expect(sends.decisions()).toHaveLength(1);
     await expectNoAxeViolations(page);
   });
@@ -241,12 +237,7 @@ test.describe('the Co-pilot report as an Executive', () => {
   test.use(signedInAs('executive'));
 
   test('shows the summaries callers did not see, beside what they saved', async ({ page }) => {
-    await page.goto('/admin/agents');
-    await showCompany(page, 'Shakti Supreme');
-    await page.getByRole('link', { name: 'Co-pilot report' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'What the Co-pilot suggested', level: 1 }),
-    ).toBeVisible();
+    await openRecord(page, 'Shakti Supreme', 'Call notes');
     await expect(page.getByRole('heading', { name: 'How often callers agreed' })).toBeVisible();
     // The seed's summaries written under Needs approval were seen by the callers: left out.
     await expect(

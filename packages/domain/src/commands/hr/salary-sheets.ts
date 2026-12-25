@@ -92,16 +92,14 @@ export const issueSalarySheet = defineCommand({
         reason: 'salary_sheet_reason_needed',
       });
     }
-    const month = await salarySheetMonth(ctx.tx, input.entityId, input.month, ctx.now);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { figures: markOf(month.lines) },
-        dto: SalarySheetAsRead,
-        // Days, leave, incentives and claims are changed by many people: no one of them is named.
-        by: {},
-      });
-    }
+    const month = await salarySheetMonth(ctx, input.entityId, input.month, ctx.now);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { figures: markOf(month.lines) },
+      dto: SalarySheetAsRead,
+      // Days, leave, incentives and claims are changed by many people: no one of them is named.
+      by: {},
+    });
     if (month.warnings.payeesNotOnStaff.length > 0) {
       throw new DomainError('validation_failed', 'a payee of the month is not on the staff list', {
         reason: 'salary_sheet_payee_not_on_staff',

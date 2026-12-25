@@ -105,7 +105,7 @@ export async function loadDemoGoods(
     const itemId = idOf(key);
     const { curve } = await r.read('demoData.item', (ctx) => getItem(ctx, { itemId }));
     if (curve.length > 0) continue;
-    await r.run(setPumpCurve, { itemId, points });
+    await r.run(setPumpCurve, { itemId, points, seen: { curve } });
     log(`the curve of ${key}`);
   }
 

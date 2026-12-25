@@ -16,11 +16,16 @@ import {
   requestGuide as requestGuideCommand,
   submitFeedback,
 } from '@shakti/domain';
+import type { AbstractIntlMessages } from 'next-intl';
+import { currentSession } from '../auth/current-principal';
 import { requireFileStore } from '../files/uploads';
 import { guideEdition } from '../print/guide-edition';
 import { screenHelp } from '../help/content';
-import type { HelpBlock } from '../help/markdown';
+import { helpFor, type HelpBlock } from '../help/markdown';
+import { helpReader } from '../help/reader';
 import { helpScreenOf, isHelpScreen } from '../help/registry';
+import { panelWords } from '../i18n/panel-words';
+import { visibleNav } from '../screens/menu-access';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
@@ -31,11 +36,15 @@ export interface HelpView {
   title: string;
   blocks: HelpBlock[];
   guide: boolean;
+  /** The panel's own words, which no page carries. */
+  words: AbstractIntlMessages;
 }
 
 /**
  * The help of the screen at `pathname` (its menu item's, or the general help), read from the
  * repository's Markdown and checked on the server; the panel draws its blocks as React elements.
+ * A line that is about another role, or leads to a screen that is not in the caller's menu, is left
+ * out here, so the browser is never sent it.
  * The path only picks a name of the registry, never a file.
  */
 export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView>> {
@@ -43,11 +52,19 @@ export async function loadHelp(pathname: unknown): Promise<ActionResult<HelpView
     const principal = await signedIn();
     const screen = helpScreenOf(typeof pathname === 'string' ? pathname : '');
     const help = await screenHelp(screen);
+    const roles = (await currentSession())?.access.entities ?? [];
+    const holds = helpReader(
+      principal.permissions,
+      roles.filter((r) => principal.entityIds.includes(r.entityId)).map((r) => r.roleKey),
+    );
+    const menu = visibleNav(principal.permissions).map((item): string => item.href);
+    const opens = (href: string) => menu.includes(href);
     return {
       screen,
       title: help.title,
-      blocks: help.blocks,
+      blocks: helpFor(help.blocks, holds, opens),
       guide: guideFor(principal.roleKey) !== undefined,
+      words: panelWords('help'),
     };
   });
 }

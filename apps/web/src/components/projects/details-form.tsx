@@ -1,21 +1,24 @@
 'use client';
 
-import type { SubsidyFlowDto } from '@shakti/contracts';
+import type { SubsidyDetailsAsRead, SubsidyFlowDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { CheckField } from '@shakti/ui/checkbox';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { updateSubsidyApplication } from '../../actions/subsidy';
+import { formatDate } from '../../screens/format';
+import { loadFromTyped } from '../../screens/subsidy';
 import { useFieldFailure } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
-import { FormRefusal } from './changed-meanwhile';
+import { ActFailure } from './act-failure';
 import { toFirstWrong } from './to-first-wrong';
-import { useProjectForm } from './use-project-form';
+import { followUntouched, useProjectForm } from './use-project-form';
 
 const REFERENCE = /^[A-Za-z0-9][A-Za-z0-9/-]*$/;
-const LOAD = /^\d{1,6}(\.\d{1,2})?$/;
 const DATES = [
   'registeredOn',
   'feasibilityApprovedOn',
@@ -23,16 +26,10 @@ const DATES = [
   'inspectedOn',
 ] as const;
 type DateKey = (typeof DATES)[number];
-/** What the form holds, each with its label under the same key. */
-type DetailKey =
-  | DateKey
-  | 'portalApplicationNo'
-  | 'consumerNo'
-  | 'discom'
-  | 'sanctionedLoadKw'
-  | 'loadEnhancementRequired';
 /** What stands for a date typed and not a real one, until it is put right. */
 const NOT_A_DATE = 'wrong';
+
+const dayOf = (day: string | null) => day && formatDate(day);
 
 const orNull = (value: string) => (value.trim() === '' ? null : value.trim());
 
@@ -54,22 +51,52 @@ export function DetailsForm({
   const words = useTranslations('projects.details');
   const goBack = useTranslations('projects')('goBack');
   const save = useCommand(updateSubsidyApplication);
+  // The form saves every field, so it sends each as it read it.
+  const { seen, changed, otherFailure } = useAsRead<SubsidyDetailsAsRead>(
+    {
+      portalApplicationNo: flow.portalApplicationNo,
+      consumerNo: flow.consumerNo,
+      discom: flow.discom,
+      sanctionedLoadKw: flow.sanctionedLoadKw,
+      loadEnhancementRequired: flow.loadEnhancementRequired,
+      registeredOn: flow.registeredOn,
+      feasibilityApprovedOn: flow.feasibilityApprovedOn,
+      netMeterInstalledOn: flow.netMeterInstalledOn,
+      inspectedOn: flow.inspectedOn,
+    },
+    save.failure,
+    {
+      portalApplicationNo: { label: t('portalApplicationNo'), show: (no) => no },
+      consumerNo: { label: t('consumerNo'), show: (no) => no },
+      discom: { label: t('discom'), show: (name) => name },
+      sanctionedLoadKw: { label: t('sanctionedLoadKw'), show: (load) => Number(load) },
+      loadEnhancementRequired: {
+        label: t('loadEnhancementRequired'),
+        show: (required) => t(required ? 'yes' : 'no'),
+      },
+      registeredOn: { label: t('registeredOn'), show: dayOf },
+      feasibilityApprovedOn: { label: t('feasibilityApprovedOn'), show: dayOf },
+      netMeterInstalledOn: { label: t('netMeterInstalledOn'), show: dayOf },
+      inspectedOn: { label: t('inspectedOn'), show: dayOf },
+    },
+  );
   const form = useProjectForm(
     {
-      portalApplicationNo: flow.portalApplicationNo ?? '',
-      consumerNo: flow.consumerNo ?? '',
-      discom: flow.discom ?? '',
-      sanctionedLoadKw: flow.sanctionedLoadKw === null ? '' : String(Number(flow.sanctionedLoadKw)),
-      loadEnhancementRequired: flow.loadEnhancementRequired,
-      registeredOn: flow.registeredOn ?? '',
-      feasibilityApprovedOn: flow.feasibilityApprovedOn ?? '',
-      netMeterInstalledOn: flow.netMeterInstalledOn ?? '',
-      inspectedOn: flow.inspectedOn ?? '',
+      portalApplicationNo: seen.portalApplicationNo ?? '',
+      consumerNo: seen.consumerNo ?? '',
+      discom: seen.discom ?? '',
+      sanctionedLoadKw: seen.sanctionedLoadKw === null ? '' : String(Number(seen.sanctionedLoadKw)),
+      loadEnhancementRequired: seen.loadEnhancementRequired,
+      registeredOn: seen.registeredOn ?? '',
+      feasibilityApprovedOn: seen.feasibilityApprovedOn ?? '',
+      netMeterInstalledOn: seen.netMeterInstalledOn ?? '',
+      inspectedOn: seen.inspectedOn ?? '',
     },
     back.href,
+    followUntouched,
   );
   const { values, set } = form;
-  const { fieldError, formFailure } = useFieldFailure(save.failure, Object.keys(values));
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, Object.keys(values));
   const [wrong, setWrong] = useState<ReadonlySet<string>>(new Set());
   const locked = flow.sanctionedLoadLockedAt !== null;
   const underReview =
@@ -83,10 +110,9 @@ export function DetailsForm({
       const value = orNull(values[key]);
       if (value !== null && !REFERENCE.test(value)) bad.add(key);
     }
-    const load = orNull(values.sanctionedLoadKw);
-    if (!frozen && load !== null && (!LOAD.test(load) || Number(load) <= 0)) {
-      bad.add('sanctionedLoadKw');
-    }
+    const typedLoad = orNull(values.sanctionedLoadKw);
+    const load = typedLoad === null ? null : loadFromTyped(typedLoad);
+    if (!frozen && load === undefined) bad.add('sanctionedLoadKw');
     for (const key of DATES) if (values[key] === NOT_A_DATE) bad.add(key);
     setWrong(bad);
     if (bad.size > 0) {
@@ -100,24 +126,13 @@ export function DetailsForm({
         portalApplicationNo: orNull(values.portalApplicationNo),
         consumerNo: orNull(values.consumerNo),
         discom: orNull(values.discom),
-        sanctionedLoadKw: frozen ? flow.sanctionedLoadKw : load,
+        sanctionedLoadKw: frozen ? seen.sanctionedLoadKw : load,
         loadEnhancementRequired: values.loadEnhancementRequired,
         registeredOn: orNull(values.registeredOn),
         feasibilityApprovedOn: orNull(values.feasibilityApprovedOn),
         netMeterInstalledOn: orNull(values.netMeterInstalledOn),
         inspectedOn: orNull(values.inspectedOn),
-        // Refused when any of it is another by now, with who changed what.
-        shown: {
-          portalApplicationNo: flow.portalApplicationNo,
-          consumerNo: flow.consumerNo,
-          discom: flow.discom,
-          sanctionedLoadKw: flow.sanctionedLoadKw,
-          loadEnhancementRequired: flow.loadEnhancementRequired,
-          registeredOn: flow.registeredOn,
-          feasibilityApprovedOn: flow.feasibilityApprovedOn,
-          netMeterInstalledOn: flow.netMeterInstalledOn,
-          inspectedOn: flow.inspectedOn,
-        },
+        seen,
       },
       () => {
         toast.success(words('done'));
@@ -155,6 +170,8 @@ export function DetailsForm({
   const day = (key: DateKey) => (
     <Field key={key} id={`details-${key}`} label={t(key)} error={error(key, t('dateWrong'))}>
       <DateInput
+        // It keeps what was typed itself, so it is drawn afresh with another day to start from.
+        key={seen[key]}
         {...(values[key] === '' || values[key] === NOT_A_DATE ? {} : { defaultValue: values[key] })}
         onValueChange={(iso, typed) => {
           change({ [key]: iso ?? (typed === '' ? '' : NOT_A_DATE) });
@@ -174,6 +191,7 @@ export function DetailsForm({
           {goBack}
         </Button>
       }
+      failure={<ActFailure failure={formFailure} underForm />}
       save={
         <Button pending={save.pending} onClick={submit}>
           {t('save')}
@@ -224,7 +242,7 @@ export function DetailsForm({
           />
         ) : null}
         <div className="grid gap-5 sm:grid-cols-2">{DATES.map(day)}</div>
-        <FormRefusal failure={formFailure} fieldName={(field) => t(field as DetailKey)} />
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
       </form>
       {form.question}
     </FormPage>

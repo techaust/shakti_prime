@@ -20,18 +20,18 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { readDealerStanding } from '../../actions/dealer-credit';
 import { recordDealerOutstanding, setDealerTerms } from '../../actions/orders';
-import { formatRupees, moneyFromTyped } from '../../screens/format';
+import { creditDaysFromTyped } from '../../screens/dealer-credit';
+import { formatRupees } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { FollowingInput } from '../catalogue/following';
 import { useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useAsRead } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 export type CreditFormKind = 'terms' | 'dues';
-
-/** Whole days a field holds: digits only, or nothing. */
-const DAYS = /^\d{1,4}$/;
 
 /**
  * The two forms of Dealer credit, loaded when one is opened: the credit limit and days, or what
@@ -117,6 +117,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
   });
   const { fieldError, formFailure } = useFieldFailure(otherFailure, ['creditLimit', 'creditDays']);
   const [problem, setProblem] = useState<'limit' | 'days' | undefined>();
+  const commas = useSentCommas();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -124,12 +125,14 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
     const data = new FormData(e.currentTarget);
     const limitText = formText(data, 'creditLimit');
     const daysText = formText(data, 'creditDays');
+    commas.keep(e.currentTarget, ['creditLimit', 'creditDays']);
     const creditLimit = limitText === '' ? null : moneyFromTyped(limitText);
     if (creditLimit === undefined) {
       setProblem('limit');
       return;
     }
-    if (daysText !== '' && !DAYS.test(daysText)) {
+    const creditDays = daysText === '' ? null : creditDaysFromTyped(daysText);
+    if (creditDays === undefined) {
       setProblem('days');
       return;
     }
@@ -138,7 +141,7 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
       entityId: dealer.entityId,
       accountId: dealer.accountId,
       creditLimit,
-      creditDays: daysText === '' ? null : Number(daysText),
+      creditDays,
       seen,
     };
     run(input, {
@@ -163,7 +166,11 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
         id="dealer-credit-limit"
         label={t('limit')}
         helper={t('limitHelper')}
-        error={problem === 'limit' ? t('limitInvalid') : fieldError('creditLimit')}
+        error={
+          problem === 'limit'
+            ? (commas.said('creditLimit') ?? t('limitInvalid'))
+            : fieldError('creditLimit')
+        }
       >
         <FollowingInput
           name="creditLimit"
@@ -177,13 +184,17 @@ function TermsForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: 
         id="dealer-credit-days"
         label={t('days')}
         helper={t('daysHelper')}
-        error={problem === 'days' ? t('daysInvalid') : fieldError('creditDays')}
+        error={
+          problem === 'days'
+            ? (commas.said('creditDays', true) ?? t('daysInvalid'))
+            : fieldError('creditDays')
+        }
       >
         <FollowingInput
           name="creditDays"
           inputMode="numeric"
           autoComplete="off"
-          maxLength={4}
+          maxLength={5}
           stands={seen.creditDays === null ? '' : String(seen.creditDays)}
         />
       </Field>
@@ -215,12 +226,14 @@ function DuesForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: F
   const [problem, setProblem] = useState<
     'amount' | 'date' | 'invoiceDate' | 'invoice' | undefined
   >();
+  const commas = useSentCommas();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
     const data = new FormData(e.currentTarget);
     const outstanding = moneyFromTyped(formText(data, 'outstanding'));
+    commas.keep(e.currentTarget, ['outstanding']);
     const asOf = formText(data, 'asOf');
     const invoiceDate = formText(data, 'oldestUnpaidInvoiceDate');
     const invoice = formText(data, 'oldestUnpaidInvoiceNo');
@@ -271,7 +284,11 @@ function DuesForm({ dealer, company, onType, onClose, onSaved, onMaybeSaved }: F
       <Field
         id="dealer-outstanding-amount"
         label={t('amount')}
-        error={problem === 'amount' ? t('amountInvalid') : fieldError('outstanding')}
+        error={
+          problem === 'amount'
+            ? (commas.said('outstanding') ?? t('amountInvalid'))
+            : fieldError('outstanding')
+        }
       >
         <Input name="outstanding" inputMode="decimal" autoComplete="off" maxLength={20} />
       </Field>

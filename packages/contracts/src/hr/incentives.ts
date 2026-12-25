@@ -216,7 +216,7 @@ export const ConfirmIncentiveMonthInput = z
   .object({
     entityId: EntityIdSchema,
     month: IncentiveMonthSchema,
-    seen: IncentiveMonthAsRead.strict().optional(),
+    seen: IncentiveMonthAsRead.strict(),
   })
   .strict();
 export type ConfirmIncentiveMonthInput = z.input<typeof ConfirmIncentiveMonthInput>;

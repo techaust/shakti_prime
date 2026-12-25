@@ -14,7 +14,7 @@ import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 if (typeof window !== 'undefined') import('./leave-question').catch(() => undefined);
 
 /** The part of the browser's Navigation API this uses; an older browser has no `navigation`. */
-interface BrowserNavigation {
+interface BrowserNavigation extends EventTarget {
   currentEntry: { index: number } | null;
 }
 
@@ -23,6 +23,9 @@ interface BrowserNavigation {
  * or Forward however often they are pressed, by whatever else calls `askBeforeLeaving()`
  * (`unsaved.ts`), and by closing or reloading the tab, where the browser asks in its own words
  * (Safari on an iPhone is known not to).
+ *
+ * `words` ask it where nobody knows whether the changes are saved (`usePress()`): they may be, and
+ * the words say where to look.
  *
  * The screen shows `question` anywhere outside a form. For what drops the changes without leaving
  * the page (another company's list, a Back to list button) it calls `ask` with what to do then,
@@ -33,6 +36,10 @@ interface BrowserNavigation {
  * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
  * button on the second Back, so either loses the changes to a person who presses Back twice.
  *
+ * A page that keeps its choices in the address passes `within`, which says of an address whether
+ * the changes are still there: a move to one is no leaving, and the router hears it. Hand in a
+ * function that stays the same.
+ *
  * A page that saves by itself passes `goOnceSaved`: when nothing is unsaved any more, what was
  * asked for goes ahead without an answer, as nothing is lost by it.
  */
@@ -41,10 +48,12 @@ export function useLeaveGuard(
   {
     goOnceSaved = false,
     words,
+    within,
   }: {
     goOnceSaved?: boolean;
     /** The question's own words, where what is lost is no change of a form. */
     words?: LeaveWords | undefined;
+    within?: ((address: URL) => boolean) | undefined;
   } = {},
 ): {
   ask: (leave: () => void) => void;
@@ -97,13 +106,31 @@ export function useLeaveGuard(
     const address = () => window.location.href.split('#')[0];
     const page = address();
     let home = place();
+    let returning = false;
     const listeners = new AbortController();
     const { signal } = listeners;
+
+    // An address the page gives itself is a place on it too.
+    if (within !== undefined) {
+      navigation?.addEventListener(
+        'currententrychange',
+        (event) => {
+          if ((event as { navigationType?: string }).navigationType !== 'traverse') home = place();
+        },
+        { signal },
+      );
+    }
 
     window.addEventListener(
       HISTORY_MOVE,
       (event) => {
         if (part.givenUp || event.defaultPrevented) return;
+        if (within?.(new URL(window.location.href)) === true) {
+          home = place();
+          if (returning) event.preventDefault();
+          returning = false;
+          return;
+        }
         event.preventDefault();
         if (address() === page) {
           // Returned, which the router need not hear, as it never heard the page was left; or moved
@@ -113,6 +140,7 @@ export function useLeaveGuard(
         }
         // Without the Navigation API Forward cannot be told from Back, so it is taken for it.
         const by = place() - home || -1;
+        returning = true;
         window.history.go(-by);
         askBeforeLeaving(() => {
           window.history.go(by);
@@ -126,7 +154,7 @@ export function useLeaveGuard(
         const link =
           event.target instanceof Element && event.target.closest<HTMLAnchorElement>('a[href]');
         const to = link && !part.givenUp && leavesFor(event, link, window.location);
-        if (!to) return;
+        if (!to || within?.(new URL(to, window.location.href)) === true) return;
         // The link still hears the click, so a menu that closes on one closes; it goes nowhere.
         event.preventDefault();
         askBeforeLeaving(() => {
@@ -147,7 +175,7 @@ export function useLeaveGuard(
       unsavedParts.delete(part);
       setLeaving(undefined);
     };
-  }, [unsaved, router]);
+  }, [unsaved, router, within]);
 
   // `leaving` is still what was asked for in the drawing that finds nothing unsaved; the clean-up
   // above takes it away for the next one.

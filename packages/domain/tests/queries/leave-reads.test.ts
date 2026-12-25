@@ -1,4 +1,5 @@
 import {
+  EmployeeFormFacts,
   LEAVE_AWAY_DAYS_MAX,
   newId,
   type EmployeeDto,
@@ -226,7 +227,7 @@ describe('readLeavePreview', () => {
     expect({ shown: shown.days, stored }).toEqual({ shown: days, stored: days });
   });
 
-  const onShift = (to: ShiftDto) =>
+  const onShift = (to: ShiftDto, from: ShiftDto) =>
     run(hr, updateEmployee, {
       id: own.id,
       userId: own.userId,
@@ -236,6 +237,7 @@ describe('readLeavePreview', () => {
       shiftId: to.id,
       office: own.office,
       joinedOn: own.joinedOn,
+      seen: { ...EmployeeFormFacts.parse(own), shiftId: from.id },
     });
 
   it('counts by the shift the person has now, after it changed', async () => {
@@ -246,10 +248,10 @@ describe('readLeavePreview', () => {
       toDate: '2041-09-08',
     };
     expect((await preview(caller, week)).days).toBe(6);
-    await onShift(fiveDay);
+    await onShift(fiveDay, sixDay);
     const { shown, stored } = await askedAsShown(hr, week.fromDate, week.toDate);
     expect({ shown: shown.days, stored }).toEqual({ shown: 5, stored: 5 });
-    await onShift(sixDay);
+    await onShift(sixDay, fiveDay);
   });
 
   it('says what is left to the half day, below nothing too, and what waits already', async () => {

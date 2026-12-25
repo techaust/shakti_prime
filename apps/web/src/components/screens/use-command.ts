@@ -10,8 +10,8 @@ import type {
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult, FieldProblem } from '../../actions/result';
-import { signInPath } from '../../session-gate';
 import { settle } from './settle';
+import { leaveIfSignedOut, signInAfter } from './signed-out';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
 export interface CommandFailure {
@@ -26,6 +26,8 @@ export interface CommandFailure {
   count?: number | undefined;
   /** Who holds what was asked for, when the refusal named them. */
   name?: string | undefined;
+  /** The serial number the refusal is about, one the person scanned or typed. */
+  serialNo?: string | undefined;
   /** Who changed the setting since its form was opened, and what (`FormFailure` says it). */
   changed?: ChangedMeanwhile | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
@@ -61,20 +63,7 @@ export function formKeyFor(
   return last !== undefined && last.form === form ? last : { form, key: fresh() };
 }
 
-/**
- * Where a failed answer sends the person, if anywhere: an ended sign-in (`unauthorized`) goes to
- * sign-in, which brings them back to this screen afterwards (WEB-7, WEB-V1). Any other failure
- * stays on the screen.
- */
-export function signInAfter(error: string, pathname: string): string | undefined {
-  return error === 'unauthorized' ? signInPath(pathname, 'session_ended') : undefined;
-}
-
-/** Leaves for sign-in when the answer says the person's sign-in has ended. */
-export function leaveIfSignedOut(error: string): void {
-  const to = signInAfter(error, window.location.pathname);
-  if (to !== undefined) window.location.assign(to);
-}
+export { leaveIfSignedOut, signInAfter };
 
 /**
  * The key for a run with `input` (its serialised details): the form's key, unless another run of
@@ -158,6 +147,10 @@ export function useCommand<T, I = unknown>(
           onDone(result.data);
           return;
         }
+        // It was looked for and is not there (`usePress()`): the next send is another press.
+        if (result.error === 'answer_not_saved' && sent.current === current) {
+          sent.current = undefined;
+        }
         leaveIfSignedOut(result.error);
         const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
@@ -167,7 +160,13 @@ export function useCommand<T, I = unknown>(
     [action, form],
   );
 
-  return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };
+  /** The last send is settled elsewhere: its failure goes, and the next one is another press. */
+  const forget = useCallback(() => {
+    sent.current = undefined;
+    setFailed(undefined);
+  }, []);
+
+  return { run, forget, pending, failure: failed?.form === form ? failed?.failure : undefined };
 }
 
 /**
@@ -197,6 +196,8 @@ export function useQuery<T>(form?: string) {
             field: result.field,
             count: result.count,
             name: result.name,
+            asRead: result.asRead,
+            serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },
         }));

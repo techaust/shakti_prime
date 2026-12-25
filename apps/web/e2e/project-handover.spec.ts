@@ -24,7 +24,7 @@ import { DISPATCH_JOURNEY, HANDOVER_JOURNEY, PROJECT_JOURNEY } from './support/u
 // another project, can open neither the handover nor the contracts.
 // No name or figure here is client data.
 
-const NOT_HERE = 'This project is not here';
+const NOT_HERE = "We couldn't find this project";
 const NOT_FOUND = /^We couldn[’']t find this screen$/;
 const J = HANDOVER_JOURNEY;
 
@@ -131,6 +131,8 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
 });
 
 test.describe('as the General Manager, Projects › Maintenance contracts', () => {
+  // One after the other: the second pictures the counts, which the first one's renewal changes.
+  test.describe.configure({ mode: 'default' });
   test.use(signedInAs('gm'));
 
   test('lists the contracts due, and renews one, which then runs', async ({ page }) => {

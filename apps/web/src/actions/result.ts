@@ -23,7 +23,8 @@ export interface FieldProblem {
  * a screen. A failure names a sentence under `errors.*`, the field it is about when there is one, the
  * other fields that are wrong too (`others`, which a form marks with `useEveryFieldFailure()`),
  * how many people, leads or tasks stand in the way when the refusal counted them
- * (`details.inTheWay`), the name of who holds what was asked for (`details.heldBy`), who changed a
+ * (`details.inTheWay`), the name of who holds what was asked for (`details.heldBy`), the serial number
+ * a refusal of one is about, which the person scanned or typed (`details.serialNo`), who changed a
  * setting and what since the form was opened, or what moved in a sum of money since the page was read
  * (both `details.changed`; `assertAsRead()` has its own), and, for an unexpected failure, the
  * reference the person reads to support (docs/08-design-system.md §11). A visit or a crew refused for
@@ -41,6 +42,7 @@ export type ActionResult<T> =
       others?: FieldProblem[];
       count?: number;
       name?: string;
+      serialNo?: string;
       changed?: ChangedMeanwhile;
       conflicts?: ScheduleConflictDto[];
       dayTimes?: CorrectedDayTimes;
@@ -157,6 +159,7 @@ export function actionFailure(
   const others = otherFields(problems);
   const inTheWay = domain.details?.inTheWay;
   const heldBy = domain.details?.heldBy;
+  const serialNo = domain.details?.serialNo;
   const moneyChanged = MoneyChangeDto.safeParse(domain.details?.changed);
   const dayTimes = CorrectedDayTimes.safeParse(domain.details?.dayTimes);
   return {
@@ -166,6 +169,7 @@ export function actionFailure(
     ...(others.length === 0 ? {} : { others }),
     ...(typeof inTheWay === 'number' ? { count: inTheWay } : {}),
     ...(typeof heldBy === 'string' ? { name: heldBy } : {}),
+    ...(typeof serialNo === 'string' && /(?:^|_)serial_/.test(error) ? { serialNo } : {}),
     ...(dayTimes.success ? { dayTimes: dayTimes.data } : {}),
     ...(moneyChanged.success ? { moneyChanged: moneyChanged.data } : {}),
   };

@@ -11,7 +11,15 @@ import { useAct } from './use-act';
 
 type Asked = Pick<
   QuestionProps,
-  'title' | 'detail' | 'confirmLabel' | 'serious' | 'reason' | 'field' | 'returnFocusTo'
+  | 'title'
+  | 'detail'
+  | 'confirmLabel'
+  | 'serious'
+  | 'reason'
+  | 'field'
+  | 'returnFocusTo'
+  // What changed since the page was read, said in place of the refusal's own sentence.
+  | 'changed'
 >;
 
 export interface Act<T, I> extends Asked {
@@ -53,7 +61,7 @@ export function ActQuestion<T, I>({
       onOpenChange={onOpenChange}
       keepLabel={t('goBack')}
       pending={act.pending || waiting}
-      error={act.problem}
+      error={asked.changed !== undefined && act.failure?.asRead ? undefined : act.problem}
       failed={common('openFailed')}
       onConfirm={(reason) => {
         act.run(

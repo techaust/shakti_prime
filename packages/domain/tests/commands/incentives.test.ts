@@ -912,11 +912,16 @@ describe("the statements, under each reader's own rights", () => {
 });
 
 describe('a month HR confirms', () => {
+  /** For a press refused before the month's incentives are read. */
+  const UNREAD = { people: 0, amount: '0.00' };
+
   it("releases the month's accruals of a rule released then, once", async () => {
     await rule('1996-05', { mode: 'flat', releaseOn: 'month_confirmed', slabs: [['0', '25.00']] });
     await target(person.id, '1996-05', 'orders', '1');
     await order(person.id, '1996-05-02');
-    expect(await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' })).toEqual({
+    expect(
+      await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05', seen: UNREAD }),
+    ).toEqual({
       code: 'validation_failed',
       reason: 'incentive_month_not_closed',
     });
@@ -926,16 +931,27 @@ describe('a month HR confirms', () => {
     expect(await stateOf(part?.id ?? '')).toBe('accrued');
     // Denied without hr.incentive.manage, and for HR of another company.
     expect(
-      await failure(accounts, confirmIncentiveMonth, { entityId: E, month: '1996-05' }),
+      await failure(accounts, confirmIncentiveMonth, {
+        entityId: E,
+        month: '1996-05',
+        seen: UNREAD,
+      }),
     ).toMatchObject({ code: 'forbidden' });
     expect(
-      await failure(hrOther, confirmIncentiveMonth, { entityId: E, month: '1996-05' }, [1]),
+      await failure(
+        hrOther,
+        confirmIncentiveMonth,
+        { entityId: E, month: '1996-05', seen: UNREAD },
+        [1],
+      ),
     ).toMatchObject({ code: 'forbidden' });
     // Every earned part of May in the company waits for HR: this person's, and those of the people
     // earlier runs of this file made, who still hold the role.
     const [waiting] = await asMigrator(
-      (m) => m<{ n: number }[]>`
-        select count(*)::int as n from incentive_accruals
+      (m) => m<{ n: number; people: number; amount: string }[]>`
+        select count(*)::int as n, count(distinct coalesce(user_id, partner_id))::int as people,
+               sum(amount)::numeric(14, 2)::text as amount
+          from incentive_accruals
          where entity_id = ${E} and month = '1996-05-01' and kind = 'accrue' and outcome = 'earned'`,
     );
     expect(waiting?.n).toBeGreaterThanOrEqual(1);
@@ -943,10 +959,13 @@ describe('a month HR confirms', () => {
       await executeCommand(hr, { entityIds: [E] }, confirmIncentiveMonth, {
         entityId: E,
         month: '1996-05',
+        seen: { people: waiting?.people ?? 0, amount: waiting?.amount ?? '0.00' },
       }),
     ).toEqual({ entityId: E, month: '1996-05', released: waiting?.n });
     expect(await stateOf(part?.id ?? '')).toBe('released');
-    expect(await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05' })).toEqual({
+    expect(
+      await failure(hr, confirmIncentiveMonth, { entityId: E, month: '1996-05', seen: UNREAD }),
+    ).toEqual({
       code: 'conflict',
       reason: 'incentive_month_confirmed',
     });

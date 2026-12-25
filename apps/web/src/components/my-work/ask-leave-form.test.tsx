@@ -76,17 +76,15 @@ it.each([
   expect(actions.requestLeave).not.toHaveBeenCalled();
 });
 
-it('asks for days that are free, and brings a refusal into sight', async () => {
+it('asks for days that are free, and says a refusal at the button', async () => {
   answer();
   actions.requestLeave.mockResolvedValue({ ok: false, error: 'concurrent_change' });
   await choose('2026-12-29');
   expect(text()).toContain('3 days of your 4 days of Casual leave then remain.');
-  const seen: string[] = [];
-  vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-    seen.push(this.textContent);
-  });
   await click(button('Ask for 1 day'));
   await settled();
   expect(actions.requestLeave).toHaveBeenCalledOnce();
-  expect(seen).toEqual([en.errors.concurrent_change]);
+  expect(document.querySelector('[data-action-bar="form"] [role="alert"]')?.textContent).toBe(
+    en.errors.concurrent_change,
+  );
 });

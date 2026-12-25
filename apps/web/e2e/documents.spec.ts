@@ -19,7 +19,8 @@ import { DOCUMENTS_JOURNEY } from './support/users';
 // customer sees the bill and no identity paper; the Executive keeps the requirements.
 
 const { entityId, filed, uploads, uploadedAadhaar } = DOCUMENTS_JOURNEY;
-const customerPage = (accountId: string) => `/customers/${accountId}?company=${String(entityId)}`;
+const customerPage = (accountId: string) =>
+  `/customers/${accountId}?company=${String(entityId)}&view=papers`;
 
 test.describe('a customer’s documents, for the Project Manager', () => {
   test.use(signedInAs('projectManager'));
@@ -28,15 +29,16 @@ test.describe('a customer’s documents, for the Project Manager', () => {
     page,
   }) => {
     await page.goto(customerPage(filed.accountId));
-    const section = page.getByRole('region', { name: 'Documents' });
-    await expect(section.getByRole('heading', { name: 'Filed documents' })).toBeVisible();
-    await expect(section.getByText('Identity or bank paper')).toBeVisible();
-    await expect(section.getByText(`Aadhaar number ending ${filed.lastFour}`)).toBeVisible();
+    const section = page.getByRole('region', { name: 'Papers' });
+    const papers = tableOrCards(page, 'Papers');
+    await expect(papers.getByText('Identity or bank paper')).toBeVisible();
+    await expect(papers.getByText(`Aadhaar number ending ${filed.lastFour}`)).toBeVisible();
     await expect(section.getByRole('button', { name: 'Open the Identity proof' })).toBeVisible();
     // The survey asks for site photos too, which the customer has not given yet.
-    await expect(section.getByText('Missing').first()).toBeVisible();
+    const needed = page.getByRole('region', { name: 'Still needed' });
+    await expect(needed.getByText('Needed for: Survey').first()).toBeVisible();
     await expectNoAxeViolations(page);
-    await snap(page, 'customer-documents', { element: section });
+    await snap(page, 'customer-documents');
 
     // The masked copy opens in a new tab through a short-lived address.
     const opened = page.waitForEvent('popup');
@@ -58,7 +60,7 @@ test.describe('a customer’s documents, for the Project Manager', () => {
     test.setTimeout(180_000);
     const customer = uploads[projectName()];
     await page.goto(customerPage(customer.accountId));
-    const section = page.getByRole('region', { name: 'Documents' });
+    const section = page.getByRole('region', { name: 'Papers' });
     const papers = [
       {
         requirement: 'Electricity bill',
@@ -76,11 +78,11 @@ test.describe('a customer’s documents, for the Project Manager', () => {
       },
     ] as const;
     for (const paper of papers) {
-      // The section's own Upload, so a second try finds it whatever the first one filed.
-      await (await hydrated(section.getByRole('button', { name: 'Upload a document' }))).click();
+      // The view's own Add a paper, so a second try finds it whatever the first one filed.
+      await (await hydrated(section.getByRole('button', { name: 'Add a paper' }))).click();
       const dialog = page.getByRole('dialog');
-      await expect(dialog.getByRole('heading', { name: 'Upload a document' })).toBeVisible();
-      await dialog.getByLabel('Requirement it meets').selectOption({ label: paper.requirement });
+      await expect(dialog.getByRole('heading', { name: 'Add a paper' })).toBeVisible();
+      await dialog.getByLabel('What it is needed for').selectOption({ label: paper.requirement });
       // A requirement that takes one kind of document chooses it.
       await expect(dialog.getByLabel('What it is')).toHaveValue(paper.kind);
       await expectNoAxeViolations(page);
@@ -89,7 +91,7 @@ test.describe('a customer’s documents, for the Project Manager', () => {
         mimeType: paper.mimeType,
         buffer: paper.buffer,
       });
-      await expect(page.getByText('Document filed.')).toBeVisible({ timeout: 90_000 });
+      await expect(page.getByText('The paper is added.')).toBeVisible({ timeout: 90_000 });
       await expect(dialog).toBeHidden();
     }
     await expect(
@@ -97,7 +99,9 @@ test.describe('a customer’s documents, for the Project Manager', () => {
     ).toBeVisible();
     // The identity paper's number shows only as its last four digits.
     await expect(
-      section.getByText(`Aadhaar number ending ${uploadedAadhaar.slice(-4)}`).first(),
+      tableOrCards(page, 'Papers')
+        .getByText(`Aadhaar number ending ${uploadedAadhaar.slice(-4)}`)
+        .first(),
     ).toBeVisible();
     await expect(page.getByText(uploadedAadhaar.slice(0, 9))).toHaveCount(0);
     await expect(page.getByText(uploadedAadhaar.replaceAll(' ', '').slice(0, 8))).toHaveCount(0);
@@ -122,7 +126,7 @@ test.describe('a customer’s documents, for the Field Engineer who looks after 
 
   test('shows the bill and no identity paper, nor any of its digits', async ({ page }) => {
     await page.goto(customerPage(filed.accountId));
-    const section = page.getByRole('region', { name: 'Documents' });
+    const section = page.getByRole('region', { name: 'Papers' });
     await expect(section.getByRole('button', { name: 'Open the Electricity bill' })).toBeVisible();
     await expect(section.getByRole('button', { name: 'Open the Identity proof' })).toHaveCount(0);
     await expect(section.getByText('Identity or bank paper')).toHaveCount(0);

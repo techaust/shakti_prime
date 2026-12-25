@@ -6,6 +6,7 @@ Your work is to take each installation from a confirmed order to a finished site
 
 1. Open [Projects](/projects). Needs attention shows what waits for you, with the button that moves it on.
 2. As a Project Manager, open [Visit schedule](/projects/schedule) to see the visits booked and who is away.
+3. Open [Papers and approvals](/projects/approvals) for the papers customers sent, the approvals to send and the checks to sign off.
 
 ## Running a project
 
@@ -18,9 +19,9 @@ Your work is to take each installation from a confirmed order to a finished site
 
 ## Visits
 
-- Propose a visit for a step, with a crew or an engineer and a time.
+- Book a visit for a step: choose one of the free times, or another time with an engineer or a crew.
 - A clash with another visit or time away is shown before you save.
-- Confirm the visit once the customer agrees, and record it done after.
+- Only keep the time until the customer agrees. Then confirm the visit, and record it as done after.
 
 ## In the field
 

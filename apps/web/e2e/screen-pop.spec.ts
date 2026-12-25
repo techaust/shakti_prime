@@ -11,10 +11,21 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
+import { callingHours, setClocks } from './support/clock';
+import {
+  addLead,
+  callFromHere,
+  heldLine,
+  leadHeading,
+  outcomeButton,
+  sendHeld,
+} from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
 import { emailFor } from './support/users';
 
@@ -152,11 +163,61 @@ test.describe('the screen-pop as a tele-caller', () => {
     await expect(name).toHaveValue('Bhanwar Lal Choudhary');
     await expect(phone).toHaveValue('');
     await expectNoAxeViolations(page);
-    // Asked for, the call gets a fresh form of its own with the number filled in.
+    // Asked for, the call gets a fresh form of its own with the number filled in, once the person
+    // agrees to lose what they typed.
     await (await hydrated(card.getByRole('button', { name: 'Add as new lead' }))).click();
+    await page
+      .getByRole('dialog', { name: 'Leave without saving?' })
+      .getByRole('button', { name: 'Leave', exact: true })
+      .click();
     await expect(page).toHaveURL(/\/leads\/new\?company=1&call=[0-9a-f-]+$/);
     await expect(phone).toHaveValue(number);
     await expect(name).toHaveValue('');
+  });
+
+  test('a customer who rings leaves a lead’s page with its call, and is opened by one press', async ({
+    page,
+    request,
+    context,
+  }) => {
+    test.setTimeout(180_000);
+    const { one } = POP_CUSTOMERS[projectName()];
+    await setClocks(context, callingHours('inside'));
+    const lead = await addLead(page, 'Nand Kishor Bairwa');
+    // Call in the leads list opens the lead, where Call asks the rules; it dials nobody.
+    await page.goto('/leads');
+    await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);
+    const row = rowOf(tableOrCards(page, 'Leads'), lead);
+    await (await hydrated(row.getByRole('link', { name: `Call ${lead}` }))).click();
+    await expect(leadHeading(page, lead)).toBeVisible();
+    await expect(page).toHaveURL(/\/leads\/1\/[0-9a-f-]+$/);
+    const address = page.url();
+    await callFromHere(page);
+
+    const card = await callAndPop(page, request, one.phone);
+    await expect(card.getByRole('alert')).toHaveText(`${one.name} is calling.`);
+    await expect(card).toContainText('Your page stays open');
+    await expect(page).toHaveURL(address);
+    await expect(leadHeading(page, lead)).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    // One press opens who rings. The call that was left is named on the next screen that calls,
+    // with its lead one press away, until its result is saved.
+    await card.getByRole('link', { name: 'Open customer' }).click();
+    await expect(page.getByRole('heading', { name: one.name, level: 1 })).toBeVisible();
+    await card.getByRole('button', { name: 'Close the incoming call' }).click();
+    if (projectName() === 'phone') await page.goBack();
+    else await page.getByRole('link', { name: 'Calling', exact: true }).first().click();
+    if (projectName() !== 'phone') {
+      await expect(page.getByText(`The call with ${lead} has no result yet.`)).toBeVisible();
+      await page.getByRole('button', { name: 'Open the lead' }).click();
+    }
+    await expect(leadHeading(page, lead)).toBeVisible();
+    await expect(outcomeButton(page)).toBeEnabled();
+    await outcomeButton(page).click();
+    await expect(heldLine(page, lead)).toBeVisible();
+    await sendHeld(page);
+    await expect(page.getByText(/^Call saved\. /)).toBeVisible();
   });
 
   test('a call’s new lead asks before it leaves what is not saved', async ({ page, request }) => {

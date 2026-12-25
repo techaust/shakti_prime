@@ -1,6 +1,14 @@
 import type { PlaybookReviewDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { approvable, openPairs, playbookShortcut, stepDirective } from './playbook';
+import { ruleHref } from './knowledge';
+import {
+  approvable,
+  openPairs,
+  playbookHref,
+  playbookLook,
+  playbookShortcut,
+  stepDirective,
+} from './playbook';
 
 const key = (k: string, mods: Partial<Record<'altKey' | 'ctrlKey' | 'metaKey', boolean>> = {}) => ({
   key: k,
@@ -87,5 +95,33 @@ describe('what blocks approval on screen', () => {
     expect(
       openPairs(review({ pairs: [{ label: null }, { label: 'overlap' }, { label: 'none' }] })),
     ).toHaveLength(2);
+  });
+});
+
+describe('the Playbook’s address', () => {
+  const RULE = '01990000-0000-7000-8000-000000000001';
+  const look = { state: 'draft', type: null, company: null, rule: undefined } as const;
+
+  it('says the list, the filters and the rule beside it', () => {
+    expect(playbookHref(look)).toBe('/knowledge/playbook');
+    expect(playbookHref({ ...look, rule: RULE })).toBe(
+      `/knowledge/playbook?view=draft&rule=${RULE}`,
+    );
+    const all = { state: 'approved', type: 'faq', company: 2, rule: RULE } as const;
+    const address = new URL(playbookHref(all), 'http://localhost');
+    expect(playbookLook(Object.fromEntries(address.searchParams), [1, 2])).toEqual(all);
+  });
+
+  it('knows a rule named alone, and passes over what it does not know', () => {
+    const address = new URL(ruleHref(RULE), 'http://localhost');
+    expect(playbookLook(Object.fromEntries(address.searchParams), [1])).toEqual({
+      state: undefined,
+      type: null,
+      company: null,
+      rule: RULE,
+    });
+    expect(
+      playbookLook({ view: 'all', kind: 'x', company: '9', rule: 'x', other: ['a'] }, [1]),
+    ).toEqual({ state: undefined, type: null, company: null, rule: undefined });
   });
 });

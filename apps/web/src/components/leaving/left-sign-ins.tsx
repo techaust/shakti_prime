@@ -20,18 +20,21 @@ const loadSuspend = () => import('./suspend-question').then((m) => m.SuspendQues
 /**
  * Who left and can still sign in (docs/03-roadmap-appendix/phase5.md §6.4), at the top of Home and
  * of what needs somebody in People, for whoever manages people: *Suspend* one press away, *Change roles* for whoever
- * another company still has at work, and what to do first from one company alone. A person goes from
- * it once nothing of theirs opens, whatever closed it.
+ * another company still has at work, what to do first from one company alone, and no button on the
+ * reader's own line. A person goes from it once nothing of theirs opens, whatever closed it.
  */
 export function LeftSignIns({
   left,
   companies,
+  selfId,
 }: {
   left: LeftSignInsDto;
   companies: Readonly<Record<number, string>>;
+  /** The reader, who does not close their own sign-in. */
+  selfId: string;
 }) {
   const t = useTranslations('leaving.signIns');
-  const { title, detail } = useLeftWords(companies);
+  const { title, detail } = useLeftWords(companies, selfId);
   const router = useRouter();
   const [asking, setAsking] = useState<LeftSignInDto>();
   const { Part: SuspendQuestion, pending, ask } = useDialogPart(loadSuspend);
@@ -41,7 +44,8 @@ export function LeftSignIns({
   if (left.people.length === 0) return null;
 
   const action = (person: LeftSignInDto) => {
-    switch (leftStep(person)) {
+    switch (leftStep(person, selfId)) {
+      case 'another_executive':
       case 'every_company':
         return undefined;
       case 'roles':
@@ -96,7 +100,7 @@ export function LeftSignIns({
               }
               detail={[
                 detail(person),
-                ...(leftStep(person) === 'every_company' ? [t('everyCompany')] : []),
+                ...(leftStep(person, selfId) === 'every_company' ? [t('everyCompany')] : []),
               ].join(' ')}
               action={action(person)}
             />

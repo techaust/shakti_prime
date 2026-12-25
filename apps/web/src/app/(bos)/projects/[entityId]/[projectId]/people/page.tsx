@@ -39,17 +39,11 @@ export default async function PeoplePage({ params, searchParams }: Props) {
   const staff = await loadProjectStaff(ids);
   if (!staff.ok) return <FormUnavailable title={t('title')} back={back} failed={staff} />;
   const roles = await getTranslations('roles');
-  const onIt = new Set([project.ownerId, ...project.assigneeIds]);
+  const { owner, people } = staff.data.now;
+  const onIt = new Set([owner?.id, ...people.map((person) => person.id)]);
   return (
     <PeopleForm
-      // Asked for again once somebody else changed them, it starts from the people as they are.
-      key={[project.ownerId, ...project.assigneeIds.toSorted()].join(' ')}
-      project={{
-        entityId: ids.entityId,
-        id: ids.projectId,
-        ownerId: project.ownerId,
-        assigneeIds: project.assigneeIds,
-      }}
+      project={{ entityId: ids.entityId, id: ids.projectId }}
       staff={staff.data}
       chosen={view.people.filter((person) => onIt.has(person.id))}
       roles={Object.fromEntries(STAFF_ROLE_KEYS.map((key) => [key, roles(key)]))}

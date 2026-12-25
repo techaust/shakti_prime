@@ -180,11 +180,15 @@ export async function readProjectPapers(
   // A paper two steps ask for is needed once, at the first of them; one of a step already behind
   // the project is not asked for again.
   const missing = new Set<DocumentRequirementKey>();
+  const missingOf: Record<string, DocumentRequirementKey[]> = {};
   const firstAsked = new Map<DocumentRequirementKey, string>();
   for (const stepKey of steps) {
-    for (const key of await stageMissingDocuments(ctx.tx, project.id, stepKey)) {
+    const lacks = await stageMissingDocuments(ctx.tx, project.id, stepKey);
+    const behind = current === null || place(stepKey) < place(current);
+    if (!behind && lacks.length > 0) missingOf[stepKey] = lacks;
+    for (const key of lacks) {
       missing.add(key);
-      if (current === null || place(stepKey) < place(current)) continue;
+      if (behind) continue;
       if (!firstAsked.has(key)) firstAsked.set(key, stepKey);
     }
   }
@@ -238,6 +242,7 @@ export async function readProjectPapers(
     stepKey: current,
     neededNow: needed.filter((n) => n.stepKey === current),
     neededLater: needed.filter((n) => n.stepKey !== current),
+    missingOf,
     filed: rows.map((row) => ({
       documentId: row.id,
       fileId: row.fileId,

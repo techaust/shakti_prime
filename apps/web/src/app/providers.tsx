@@ -4,12 +4,14 @@ import type { Theme } from '@shakti/contracts';
 import { ThemeProvider } from 'next-themes';
 import type { ReactNode } from 'react';
 import { SentryLoader } from '../components/observability/sentry-loader';
+import { KeepPageName } from '../components/page-name';
 import type { SentrySettings } from '../observability/sentry-options';
 import { THEME_STORAGE_KEY } from '../theme';
 
 /**
- * Theme behaviour from docs/08-design-system.md §7: System by default, Light/Dark override, no flash; and browser
- * error reporting, started after the page is idle when a DSN is set.
+ * Theme behaviour from docs/08-design-system.md §7: System by default, Light/Dark override, no flash; browser
+ * error reporting, started after the page is idle when a DSN is set; and the tab's name, kept while
+ * the next page's is on its way.
  */
 export function Providers({
   children,
@@ -33,6 +35,7 @@ export function Providers({
       nonce={nonce}
     >
       {children}
+      <KeepPageName />
       <SentryLoader settings={sentry} />
     </ThemeProvider>
   );

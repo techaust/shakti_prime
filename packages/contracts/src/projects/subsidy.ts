@@ -105,30 +105,24 @@ export const CreditSubsidyInput = z
   .strict();
 export type CreditSubsidyInput = z.input<typeof CreditSubsidyInput>;
 
-/**
- * What the portal and bill details said when their form was opened: the save is refused when any of
- * them is another by now (`subsidy_details_changed`).
- */
-export const SubsidyDetailsShown = z
-  .object({
-    portalApplicationNo: ReferenceSchema(40).nullable(),
-    consumerNo: ReferenceSchema(30).nullable(),
-    discom: z.string().nullable(),
-    sanctionedLoadKw: z.string().nullable(),
-    loadEnhancementRequired: z.boolean(),
-    registeredOn: z.iso.date().nullable(),
-    feasibilityApprovedOn: z.iso.date().nullable(),
-    netMeterInstalledOn: z.iso.date().nullable(),
-    inspectedOn: z.iso.date().nullable(),
-  })
-  .strict();
-export type SubsidyDetailsShown = z.infer<typeof SubsidyDetailsShown>;
+/** What the form of the portal and bill details opened with: every field it saves. */
+export const SubsidyDetailsAsRead = z.object({
+  portalApplicationNo: ReferenceSchema(40).nullable(),
+  consumerNo: ReferenceSchema(30).nullable(),
+  discom: z.string().nullable(),
+  sanctionedLoadKw: z.string().nullable(),
+  loadEnhancementRequired: z.boolean(),
+  registeredOn: z.iso.date().nullable(),
+  feasibilityApprovedOn: z.iso.date().nullable(),
+  netMeterInstalledOn: z.iso.date().nullable(),
+  inspectedOn: z.iso.date().nullable(),
+});
+export type SubsidyDetailsAsRead = z.infer<typeof SubsidyDetailsAsRead>;
 
 /**
  * `projects.subsidy.application.update`: what the portal, the bill and the DISCOM say, as typed
  * by hand; every field is written as given (null clears it). The load increase is decided at the
- * survey; the sanctioned load cannot change once feasibility is approved. `shown` is what the form
- * was opened on, so what another person saved meanwhile is never put back.
+ * survey; the sanctioned load cannot change once feasibility is approved.
  */
 export const UpdateSubsidyApplicationInput = z
   .object({
@@ -143,7 +137,7 @@ export const UpdateSubsidyApplicationInput = z
     feasibilityApprovedOn: z.iso.date().nullable(),
     netMeterInstalledOn: z.iso.date().nullable(),
     inspectedOn: z.iso.date().nullable(),
-    shown: SubsidyDetailsShown,
+    seen: SubsidyDetailsAsRead.strict(),
   })
   .strict();
 export type UpdateSubsidyApplicationInput = z.input<typeof UpdateSubsidyApplicationInput>;
@@ -173,7 +167,7 @@ export const ApproveSubsidyGateInput = z
     gateId: IdSchema,
     answeredOn: z.iso.date().optional(),
     sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
-    seen: SubsidyGateAsRead.strict().optional(),
+    seen: SubsidyGateAsRead.strict(),
   })
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
@@ -273,37 +267,3 @@ export const SubsidyViewDto = z
   })
   .strict();
 export type SubsidyViewDto = z.infer<typeof SubsidyViewDto>;
-
-/** `/projects/subsidy`: one company's gates waiting. */
-export const SubsidyQueueInput = z.object({ entityId: EntityIdSchema }).strict();
-export type SubsidyQueueInput = z.input<typeof SubsidyQueueInput>;
-
-/** The most gates `/projects/subsidy` lists, the longest waiting first. */
-export const SUBSIDY_QUEUE_LIMIT = 200;
-
-/** A gate waiting at its project's stage: to be sent, for a decision, or to be sent again. */
-export const SubsidyQueueRowDto = z
-  .object({
-    gateId: IdSchema,
-    gate: SubsidyGateKeySchema,
-    state: SubsidyGateStateSchema,
-    stateChangedAt: z.iso.datetime(),
-    projectId: IdSchema,
-    projectNo: z.string(),
-    customerName: z.string().nullable(),
-    village: z.string().nullable(),
-  })
-  .strict();
-export type SubsidyQueueRowDto = z.infer<typeof SubsidyQueueRowDto>;
-
-/** The running flows per stage, and the gates waiting, the longest waiting first. Strict. */
-export const SubsidyQueueDto = z
-  .object({
-    entityId: EntityIdSchema,
-    stages: z.array(z.object({ stage: SubsidyStageSchema, count: z.number().int() }).strict()),
-    gates: z.array(SubsidyQueueRowDto).max(SUBSIDY_QUEUE_LIMIT),
-    /** More gates wait than the list shows. */
-    more: z.boolean(),
-  })
-  .strict();
-export type SubsidyQueueDto = z.infer<typeof SubsidyQueueDto>;

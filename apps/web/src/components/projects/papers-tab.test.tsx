@@ -15,7 +15,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const words = en.projects.papers;
 
-const PAPERS: ProjectPapersDto = {
+const PAPERS: Omit<ProjectPapersDto, 'missingOf'> = {
   entityId: 1,
   projectId: id(1),
   accountId: id(2),
@@ -34,11 +34,21 @@ const PAPERS: ProjectPapersDto = {
   surveyOpen: true,
 };
 
+/** Each step's papers as they stand in the lists: no two steps ask for one here. */
+function missingOf(lists: readonly ProjectPapersDto['neededNow'][]) {
+  const of: ProjectPapersDto['missingOf'] = {};
+  for (const { stepKey, requirementKey } of lists.flat()) {
+    (of[stepKey] ??= []).push(requirementKey);
+  }
+  return of;
+}
+
 function tab(over: Partial<ProjectPapersDto> = {}, { canAsk = true, writes = true } = {}) {
+  const papers = { ...PAPERS, ...over };
   return renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
       <PapersTab
-        papers={{ ...PAPERS, ...over }}
+        papers={{ missingOf: missingOf([papers.neededNow, papers.neededLater]), ...papers }}
         customer="Suresh Jat"
         flow="surya_ghar"
         steps={[]}
@@ -130,7 +140,7 @@ describe('who files a project’s papers', () => {
   });
 
   it('leads to the papers that came in only whoever may file them there', () => {
-    const queue = '/projects/documents?company=1';
+    const queue = '/projects/approvals?kind=paper&amp;company=1';
     expect(tab({ toFile: 2 })).toContain(queue);
     for (const page of [
       tab({ toFile: 2, mayFile: false }),

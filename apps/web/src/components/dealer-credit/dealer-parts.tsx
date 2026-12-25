@@ -22,7 +22,10 @@ export function HeldOrders({ dealer }: { dealer: DealerStandingDto }) {
     return (
       <WaitBand
         tone="others"
-        title={t('held', { order: only.orderNo, amount: formatRupees(only.total) })}
+        title={t(only.reason === null ? 'ready' : 'held', {
+          order: only.orderNo,
+          amount: formatRupees(only.total),
+        })}
         detail={t(`heldWhy.${only.reason ?? 'none'}`)}
         action={
           <Button asChild variant="secondary">
@@ -35,7 +38,9 @@ export function HeldOrders({ dealer }: { dealer: DealerStandingDto }) {
   return (
     <WaitBand
       tone="others"
-      title={t('heldMany', { count: dealer.heldOrders })}
+      title={t(dealer.readyOrders === dealer.heldOrders ? 'readyMany' : 'heldMany', {
+        count: dealer.heldOrders,
+      })}
       detail={
         <ul className="flex flex-col gap-1">
           {dealer.held.map((order) => (
@@ -45,7 +50,7 @@ export function HeldOrders({ dealer }: { dealer: DealerStandingDto }) {
                 aria-label={t('openOrderNo', { order: order.orderNo })}
                 className="max-md:min-h-control-phone inline-flex items-center underline underline-offset-4"
               >
-                {t('heldSince', {
+                {t(order.reason === null ? 'readySince' : 'heldSince', {
                   order: order.orderNo,
                   amount: formatRupees(order.total),
                   date: formatDate(order.heldAt),

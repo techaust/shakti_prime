@@ -1,7 +1,7 @@
 import { INBOX_ITEM_STATES, type InboxItemState } from '@shakti/contracts';
 import { defineMachine } from '../define-machine';
 
-export type InboxItemEvent = 'file' | 'decide' | 'route' | 'complete';
+export type InboxItemEvent = 'file' | 'decide' | 'route' | 'complete' | 'assign';
 
 export interface InboxItemRecord {
   state: InboxItemState | null;
@@ -11,7 +11,7 @@ export interface InboxItemRecord {
  * An item of a person's Agent Inbox (docs/03-roadmap-appendix/phase1.md §7.1): open until someone it is for
  * decides on it. An agent's suggestion is done when it is approved, edited, rejected or dismissed;
  * routed work (an enquiry passed to the colleague who looks after the customer, §8.1) when its
- * person marks it done.
+ * person marks it done, or when the lead it is about is given to somebody.
  */
 export const inboxItemMachine = defineMachine<
   InboxItemState,
@@ -22,7 +22,7 @@ export const inboxItemMachine = defineMachine<
   name: 'inbox_item',
   title: 'Inbox item',
   summary:
-    '`inbox_items.state`. An agent’s suggestion, or work routed to someone, in the Agent Inbox of the person, team or company it is for; scope follows `agents.inbox.act` with the assignee as the owner.',
+    '`inbox_items.state`. An agent’s suggestion, or work routed to someone, in the Agent Inbox of the person, team or company it is for; scope follows `agents.inbox.act` with the assignee as the owner, and routed work is only for its person and for who may give its lead to somebody.',
   sources: [
     'docs/03-roadmap-appendix/phase1.md §7.1',
     'docs/03-roadmap-appendix/phase1.md §8.1',
@@ -62,7 +62,15 @@ export const inboxItemMachine = defineMachine<
       event: 'complete',
       to: 'done',
       permission: 'agents.inbox.act',
-      note: 'Routed work its person has dealt with (`agents.inbox.complete`).',
+      note: 'Routed work dealt with by the person it was handed to, or by who may give its lead to somebody (`agents.inbox.complete`).',
+    },
+    {
+      from: ['open'],
+      event: 'assign',
+      to: 'done',
+      permission: null,
+      permissionByInput: 'the permission of the command that gives the lead',
+      note: 'Routed work about a lead, closed as the lead is given to somebody (`crm.opportunity.assign`, `crm.opportunity.hand_over`).',
     },
   ],
 });

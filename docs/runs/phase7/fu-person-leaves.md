@@ -8,6 +8,7 @@
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026, from part 2 of the review of `feat/vs-settings-people`; the early check built with Opus 5.6 at high, seat 20 (lane 920); the check's findings mended with Opus 5.6 at high, seat 14 (lane 1079) |
 | State | ready: built, checked, and the check's findings mended |
 | Next step | the lead makes the Linux pictures and integrates |
+| The setting | `close`, the owner's decision of 25-12-2026 ([fu-sign-in-closes](fu-sign-in-closes.md)): the sign-in closes by itself the day after the last day, an Executive's by another Executive. Where a report below says that `tell` stands, it says how it was on its day |
 
 ## Brief
 Found by reading and by running, on `main`:
@@ -16,7 +17,7 @@ Found by reading and by running, on `main`:
    - HR's question says in plain words that the person can still sign in, when they can, and who closes it.
    - **Every Executive of the company is told at once** (a notice) and sees it among what waits (Home, Team members) until it is done: "<name> left on <day> and can still sign in", with *Suspend* one press away. It goes when the sign-in is closed, by whatever way.
    - A last day in the future: told on the day, not before; a person taken back into the staff list is no longer named.
-   - **Leave room for the owner's answer:** one named default in `workshop-defaults.ts` decides between telling the Executives (now) and closing the sign-in by itself on the day after the last day. Build both, with their tests; the default stays *tell* until the lead says otherwise. Closing by itself never closes the last Executive.
+   - **Leave room for the owner's answer:** one named default in `workshop-defaults.ts` decides between telling the Executives and closing the sign-in by itself on the day after the last day. Build both, with their tests; the default is *close*, the owner's decision of 25-12-2026. Closing by itself never closes the last Executive.
 2. **The last Executive** is counted over the whole group, whatever companies they hold. With two Executives of all companies and one of a single company, the two suspending each other at the same moment both succeed, and nobody is left who may manage people of the other companies. One who holds every company must remain, and whoever acts must still be active once the lock is theirs. Two real connections in the test, for suspend, for a role taken away and for both mixed.
 3. **An invited person suspended before their first sign-in and reactivated becomes active with no password,** and counts as an Executive who remains. Reactivate gives back the status of before; only somebody who can sign in counts.
 4. **`offboarded` is set by no command,** so *Left* and its sentence are never reached. With point 1 the status and the words mean what they say, or go.
@@ -50,9 +51,9 @@ The commands, the notice, the count of Executives and the reads, with their test
 
 **Built, by point**
 1. **Leaving.** `hr.employee.deactivate` emits `hr.employee.left` in the same transaction.
-   - *Told:* each active Executive of the company but the person themselves, once a last day (`left_can_sign_in`), while the person's sign-in is open (`active` or `invited`) and they still hold a role there. At once when the last day has come in India, else on the day by the five-minute scan, between 09:00 and 21:00; a run that did not come is made up, one that came twice tells nobody again. The row holds no name: the name, the day and whether they can still sign in are read as the reader may see them.
+   - *Told:* each active Executive of the company but the person themselves, once a last day (`left_can_sign_in`), while the person's sign-in is open (`active` or `invited`) and they still hold a role there. At `close`, only whom the night left open, from the day after the last day, by the five-minute scan; at `tell`, at once when the last day has come in India, else on the day by the scan, between 09:00 and 21:00; a run that did not come is made up, one that came twice tells nobody again. The row holds no name: the name, the day and whether they can still sign in are read as the reader may see them.
    - *What waits:* `listLeftSignIns()`, from the staff lists and the sign-ins as they stand, never from a mark. *HR's question:* `readEmployeeSignIn()`, a yes or no.
-   - *Closing by itself:* `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `tell`. At `close`, the night's HR run (00:30 in India) closes it from the day after the last day through `hr.sign_in.close_left`, whose definer finds the people itself; sessions, phones and cached access end as with *Suspend*, with one audit row a person. A failure of it never stops the incentive close.
+   - *Closing by itself:* `WORKSHOP_DEFAULTS.hr.signInAfterLeaving` is `close`. The night's HR run (00:30 in India) closes it from the day after the last day through `hr.sign_in.close_left`, whose definer finds the people itself; sessions, phones and cached access end as with *Suspend*, with one audit row a person. A failure of it never stops the incentive close.
 2. **The last Executive.** The count is now of live companies held by the widest active Executive, and no change may make it fewer. Every such command takes the one lock first, then reads again that whoever acts is active and manages people in every company of the request (`own_access_changed`); *Reset authenticator app*, which took the lock already, gains the same check. Companies in the archive never count. Writing a company's archived mark takes the same lock, and archiving is refused where the last active Executive would be left with no company in use (`app.entities_archive_guard()`); taking one back is never refused.
 3. **Reactivate** gives Active to whoever has a password and Invited to whoever never set one, read from the password and not from a kept status, so a link used while suspended counts. It also takes off a team archived meanwhile. The question on the page was untrue for such a person and now says to send the invitation again.
 4. **`offboarded` is set, not taken out:** by *Suspend* and by the closing, for a person on no company's staff list any more. The team archive, the team counts and Team members already read it, and the status needs no change in the database; taking it out would have meant a narrower check constraint, a redefined trigger and tests removed. Its sentence sent the reader to invite them again, which is refused; it now says to reactivate first.
@@ -119,7 +120,7 @@ Five races and twelve rules, each broken once: this is what the way in deserves.
 2. **Yes, a way back:** HR may put a person back on the staff list who was marked as left by mistake or who returns (`hr.employee.reinstate`: the same record, a day from when, its reason in the trail; leave and incentives of the days between are untouched, and what the leaving cancelled is named and not brought back by itself). Without it a slip of the hand locks somebody out every night. By the recipe of `add-command`.
 3. **A company nobody holds:** the developer's way is enough; write it into INCIDENTS with the exact step, and let the archive's question of taking a company back say who must hold it first.
 
-**The owner has not answered yet** whether the sign-in closes by itself: `tell` stands. The screens now, on `main` as it is (the frame and, within hours, `feat/vs-kit-rows`). `feat/vs-people-hr` draws the staff list and the person's page anew: put the question, the band of who can still sign in and the list of what stands in their name into parts of their own, so that it only has to place them. Then `report: fu-person-leaves done`.
+**The owner's answer** of 25-12-2026: the sign-in closes by itself, `close` stands. The screens now, on `main` as it is (the frame and, within hours, `feat/vs-kit-rows`). `feat/vs-people-hr` draws the staff list and the person's page anew: put the question, the band of who can still sign in and the list of what stands in their name into parts of their own, so that it only has to place them. Then `report: fu-person-leaves done`.
 
 ### 24-12-2026, the lead: the first review, into the build to done
 
@@ -144,7 +145,7 @@ At `721e22779`, `main` of 24-12-2026 (`23547e136`) taken in. Everything is built
 
 **What the lead must decide**
 
-1. **The sign-in that closes by itself** stays the owner's: `tell` stands, nothing switches `close` on. The code behind `close` holds DR2, DR3 and DR6 to DR9, so it may be set by one word once the owner says so.
+1. **The sign-in that closes by itself:** the owner decided on 25-12-2026, and `close` stands. The code behind it holds DR2, DR3 and DR6 to DR9.
 2. **Whoever left does not put themselves back.** With an open sign-in HR's own person could have put their record back, taken back or put off their own last day, or linked their sign-in to another record. All four are refused (`employee_own_return`, "Ask another person in HR"). In a group with one person in HR, an Executive does it. Not in the rulings; say if it goes too far.
 3. **The days between leaving and coming back** count as days on the staff list, so attendance and the salary sheet show them without a check-in; HR's question says to check them. A second period of employment would need a table of its own: not built.
 4. **An archive screen for companies** does not exist, so nothing asks who must hold a company taken back; INCIDENTS §41 says it for whoever builds one.
@@ -208,7 +209,7 @@ Takes the place of the two reports above where they say "not run". What was buil
 
 **What the lead must decide**
 
-1. **The sign-in that closes by itself** stays the owner's. The setting is `tell`; nothing switches `close` on.
+1. **The sign-in that closes by itself:** the owner decided on 25-12-2026, and the setting is `close`.
 2. **Whoever left does not put themselves back:** not their record, not their own last day taken back or put off, not their sign-in on another record (`employee_own_return`). No ruling asked for it; say if it goes too far.
 3. **The days between leaving and coming back** count as days on the staff list, without check-ins; HR's question says to check them. A second period of employment would need a table of its own.
 4. **Taking a company back from the archive:** no screen does it, so nothing asks who must hold it first. INCIDENTS §41 says it, with the exact step for a company no Executive holds.

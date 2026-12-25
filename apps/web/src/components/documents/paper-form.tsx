@@ -165,6 +165,13 @@ export function PaperForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={
+        <FormFailure
+          failure={formFailure}
+          setting="paper"
+          fieldName={(field) => t(`ruleField.${field as 'mandatory' | 'acceptedKinds' | 'active'}`)}
+        />
+      }
       save={
         <Button
           type="submit"
@@ -177,11 +184,6 @@ export function PaperForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <FormFailure
-          failure={formFailure}
-          setting="paper"
-          fieldName={(field) => t(`ruleField.${field as 'mandatory' | 'acceptedKinds' | 'active'}`)}
-        />
         {paper === undefined ? (
           <>
             <Field id={`${id}-step`} label={t('step')} error={fieldError('stepKey')}>

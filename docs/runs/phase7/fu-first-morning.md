@@ -92,18 +92,28 @@ The order, the words and the rule "a line stands while its command would refuse"
 - `first-steps.test.ts` under `components/home` is a `.test.ts` without JSX, because lint keeps the database's testing helpers out of `.test.tsx`.
 - Taken as they are from `join/two`, so that a later merge is clean: `settings-safety.spec.ts`, `vendor-form.test.tsx`, and the GSTIN check's own entry (`packages/contracts/package.json`, `imports.spec.ts`, `customer-edits.test.ts`).
 
-**For the pages on other branches; nothing of theirs is changed here**
-- `feat/vs-customers`, Lead converters: say "Taking new leads: On" or "Off" in place of "Present" and "Away", and in the form "They turn on Taking new leads themselves, in the menu under their own name".
-- `feat/vs-stock`: Hubs has "No hub is set up yet"; add who adds the first one (an Executive) and why it matters. Stock and movements need a sentence of their own for "nothing yet", apart from "matches these filters".
-- `feat/vs-assistants`: "No rules match these choices" and "No runs match in the last 30 days" also stand where nobody narrowed anything.
-- `feat/vs-home-work`: keep `<FirstSteps>` and `viewer.first` in the new homes and in `HomeWaits`; `home/page.tsx`, `waits.tsx`, `reads.ts` and `links.test.ts` will conflict.
-- `feat/vs-visits`, the visit schedule: "once an administrator adds them" names no role of ours; it is an Executive.
-- `feat/vs-leads`: Calling speaks of a "140-series number", which a caller does not know.
-- `feat/vs-sales`: a quote refused for the customer's missing price tier has no way there to ask for one.
+**For the pages of the other areas, now in `join/two`; nothing of theirs is changed here**
+- Lead converters: say "Taking new leads: On" or "Off" in place of "Present" and "Away", and in the form "They turn on Taking new leads themselves, in the menu under their own name": "on their profile" is no longer where it is.
+- Hubs: "a hub comes first" is there; who adds the first one (an Executive) is not.
+- The visit schedule: "once an administrator adds them" names no role of ours; it is an Executive.
+- A quote refused for the customer's missing price tier has no way there to ask for one.
+- Stock, stock counts, the rules and Calling have since got sentences of their own for "nothing yet", and `<FirstSteps>` stands in the new homes.
 
 **Skills loaded:** `vercel-react-best-practices`.
 
-**Checks**
+#### `join/two` taken in (b80598ef2, one merge commit)
+
+- **Nine conflicts**, both sides kept: Home and its list of what waits (`<FirstSteps>` stands in every role's new Home, for a field engineer under what the job needs), the reads, the words, the exports, the design system, and the shift's rule in `employees.ts`, which is `offeredIn()` still. The page of cards is gone, and `home-accounts` with it from `targets.spec.ts`; it is now a picture of `home-work.spec.ts`.
+- **What no conflict showed**
+  - An Inventory Manager was led to the items by the address of whoever reads prices. The two steps of the items now lead whoever reads no price to `/catalogue` itself.
+  - `join/two`'s commands take what the person read (`seen`): the demo data's curves and `first-steps.test.ts` send it.
+  - The new homes' pictures (`home-work.spec.ts`) mask "What is still missing", as the others do.
+  - Two tests of Home and one of a person's page did not know the new read and the new part.
+- **Since the merge, before its commit:** typecheck of contracts, db, domain and web; the whole lint, and the folders changed after it; copy lint; the format check; unit tests of contracts (408), db (259), domain (4,945) and ui (313) whole. Web's ran whole with 6,646 passed and 8 failed, and after the mends the folders concerned again (screens, Home, people, the menu's doors, which had only run out of time): all pass but one. On the fresh database the 34 domain suite files over the changed code (898 tests, and `first-steps` again, 13 of 13) and `demo-data` (12) with `own-presences` (2).
+- **Left failing, not of this slice:** `apps/web/src/screens/ask-start.test.ts` expects "leads by stage" among the questions Ask offers. Its two files are `join/two`'s own, unchanged: Ask offers four questions, two of them of the files, so the third question about leads never has a place.
+- **Where it stands:** not run since the merge are the whole security suite, the build, the page weights, every journey and the pictures. **Next step:** the whole security suite on this commit and a fresh database, then the build, the page weights and the journeys, `home-work.spec.ts` among them; `first-morning.spec.ts` walks through pages that were redrawn and may need new words. Nothing is off GitHub.
+
+**Checks before the merge**
 - **The whole security suite** (by the coordinator, on 0aff0516d and a fresh database): db 4,055 of 4,055 (130 files); domain 4,715 of 4,716; web 1,071 of 1,075, 3 skipped. Both failures are mended; the two files passed again on a fresh database, `order-views` run after `demo-data`: 14 of 14 (with `demo-data`) and 8 of 8. The whole suite was not run a second time.
   - `apps/web/tests/own-presences.test.ts` did not know `notSet`. False is right there: a store manager converts no leads.
   - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. The clash is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a customer with a random tag such as "gopx12k" is 0.5 alike, so now and then another suite's tag is found. That this happened in that run is the likely reading, not proved, since its database is gone. The two customers and the search have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag); the exact counts stay.
@@ -113,7 +123,7 @@ The order, the words and the rule "a line stands while its command would refuse"
 - **Closing checks:** on 5c989263e the whole-repository lint, and the typecheck of db, domain and web (contracts before, unchanged since). The web unit tests, 4,668 passed and 1 skipped, ran whole just before it; the unit tests of domain (4,858), contracts (401) and db (259) ran whole earlier, and no source of theirs has changed since but a test helper's name. Copy lint and the format check are clean.
   The whole lint found five errors in this slice's own test files, which a folder's lint had passed over. They are mended without a change to a rule: among them, the journey now invites its first Executive with `invite-executive`, the script a new environment uses. After that `components/home/first-steps.test.ts` (9), the domain's `first-steps.test.ts` (13) and `first-morning.spec.ts` in the three projects (2, 1 and 1 passed; the demo data's journey runs in desktop-light alone) passed again. The other 22 journey files did not run again, since only test files changed.
 
-**Linux pictures for the lead to make at the integration: 13, in each of the three projects**
+**Linux pictures for the lead to make at the integration, as counted before the merge: 13, in each of the three projects.** With `join/two` the six of `home-work.spec.ts` come to them (`home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts`, `home-hr`), of which `home-accounts` was counted already
 - `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
 - `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`
 - `settings-people.spec.ts`: `person`, `person-fine`
@@ -122,7 +132,7 @@ The order, the words and the rule "a line stands while its command would refuse"
 A comparison in desktop-light on this machine, which wrote none, showed 11 of them changed: `home-caller-with-target` did not come to its turn, since its group stops at the first failure, and `price-master-kits-empty` differs by its sentence. Pictures of buying, imports and tax rates differ as well, because `join/two` has drawn those pages anew since their baselines, or because the database had been used by the suites; none by this slice. The list "What is still missing" is masked in the six pictures where it counts items, since other journeys add items.
 
 **Not run, and left open**
-- The other journeys of the repository, and any journey on `main` or on the joined branches after this one is merged in: this branch stands behind `join/two`, which has to be merged in at the integration.
+- The other journeys of the repository.
 - `first-morning.spec.ts` is not part of `e2e:snap`, whose runner has no second server.
 - A person's step of the walk from the staff list to a first check-in on a phone is not in the journey; the staff record, the shift and the leave are.
 

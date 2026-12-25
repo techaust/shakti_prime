@@ -326,7 +326,7 @@ export async function WideParts() {
       <Shelf title={t('filters')}>
         <ListFilters
           label={t('filter.label')}
-          search={{ param: 'find', label: t('filter.search'), least: 2 }}
+          search={{ param: 'find', label: t('filter.searchHint'), least: 2 }}
           filters={[
             {
               param: 'company',
@@ -335,6 +335,25 @@ export async function WideParts() {
               options: [
                 { value: 'supreme', label: t('filter.supreme') },
                 { value: 'agro', label: t('filter.agro') },
+                { value: 'motor', label: t('filter.motor') },
+              ],
+            },
+            {
+              param: 'work',
+              label: t('filter.work'),
+              all: t('filter.anyWork'),
+              options: [
+                { value: 'rooftop', label: t('filter.rooftop') },
+                { value: 'commercial', label: t('filter.commercial') },
+              ],
+            },
+            {
+              param: 'step',
+              label: t('filter.step'),
+              all: t('filter.anyStep'),
+              options: [
+                { value: 'survey', label: t('filter.survey') },
+                { value: 'installation', label: t('filter.installation') },
               ],
             },
             { param: 'waiting', label: t('filter.waiting') },

@@ -1,14 +1,15 @@
+import type { AskSourceKind } from '@shakti/contracts';
 import { UNSOURCED } from '@shakti/domain';
 import { describe, expect, it } from 'vitest';
 import {
-  askedConversation,
-  askHref,
   answerFigures,
   answerParts,
   citationNumbers,
   sourceHref,
+  spokenAnswer,
   UNSOURCED_MARK,
 } from './ask';
+import { askedConversation, askHref } from './ask-address';
 
 const A = '01990000-0000-7000-8000-00000000a001';
 const B = '01990000-0000-7000-8000-00000000a002';
@@ -41,6 +42,21 @@ describe('an answer on screen', () => {
     expect(text).not.toMatch(/\[ref:|\[unsourced\]/);
   });
 
+  it('writes a rupee amount with its commas, wherever it is read, and nothing else', () => {
+    const answer = `Orders come to ₹893114.98 [ref:${A}], in 2026 of 12345 units, ₹1,20,000 or ₹950.`;
+    const shown = 'Orders come to ₹8,93,114.98';
+    expect(answerParts(answer)[0]?.[0]).toEqual({ kind: 'text', text: `${shown} ` });
+    expect(answerParts('₹1200 and ₹12345678')[0]).toEqual([
+      { kind: 'text', text: '₹1,200 and ₹1,23,45,678' },
+    ]);
+    expect(answerFigures(answer).map((f) => f.value)).toEqual([
+      '₹8,93,114.98',
+      '₹1,20,000',
+      '₹950',
+    ]);
+    expect(spokenAnswer(answer)).toBe(`${shown}, in 2026 of 12345 units, ₹1,20,000 or ₹950.`);
+  });
+
   it('keeps each list line its own paragraph', () => {
     expect(answerParts('Open leads:\n1. Six in New\n2. Two in Qualified')).toHaveLength(3);
   });
@@ -54,11 +70,26 @@ describe('an answer on screen', () => {
 
   it('opens each kind of record where the person may open it, and nothing they can no longer read', () => {
     const base = { entityId: 2, accountId: B, label: 'SS/Q/2026-27/0012' };
-    expect(sourceHref({ ...base, kind: 'quote', id: A })).toBe(`/quotes/2/${A}`);
-    expect(sourceHref({ ...base, kind: 'sales_order', id: A })).toBe(`/orders/2/${A}`);
-    expect(sourceHref({ ...base, kind: 'opportunity', id: A })).toBe(`/customers/${B}`);
-    expect(sourceHref({ ...base, kind: 'playbook_directive', id: A })).toBeUndefined();
-    expect(sourceHref({ ...base, kind: 'quote', id: A, label: null })).toBeUndefined();
+    const opens = (kind: AskSourceKind, over: object = {}, playbook = false) =>
+      sourceHref({ ...base, kind, id: A, ...over }, { playbook });
+    expect(opens('quote')).toBe(`/quotes/2/${A}`);
+    expect(opens('sales_order')).toBe(`/orders/2/${A}`);
+    expect(opens('opportunity')).toBe(`/customers/${B}?company=2`);
+    expect(opens('account', { entityId: null })).toBe(`/customers/${B}`);
+    expect(opens('knowledge_file')).toBe(`/knowledge/files/${A}`);
+    // An item and a stage have no page of their own: the list they stand in.
+    expect(opens('item')).toBe('/catalogue');
+    expect(opens('pipeline_stage')).toBe('/leads/board');
+    // A rule opens for those who read the Playbook; for others it is text.
+    expect(opens('playbook_directive')).toBeUndefined();
+    expect(opens('playbook_directive', {}, true)).toBe(`/knowledge/playbook?rule=${A}`);
+    expect(opens('quote', { label: null })).toBeUndefined();
+  });
+
+  it('is said aloud in plain words, without its marks', () => {
+    expect(spokenAnswer(`Three leads [ref:${A}].\n\nWorth [unsourced].`)).toBe(
+      'Three leads. Worth ….',
+    );
   });
 
   it('keeps an amount’s magnitude word on its card', () => {

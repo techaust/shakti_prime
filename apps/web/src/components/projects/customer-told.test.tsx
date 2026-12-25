@@ -13,7 +13,7 @@ import {
   settled,
   unmount,
 } from '../../testing/mount';
-import { SlotDialog } from '../schedule/slot-dialog';
+import { VisitMore } from '../schedule/visit-acts';
 import { ProjectMore } from './project-more';
 
 // Whether the customer of a cancelled visit is told on WhatsApp, in the questions that cancel one:
@@ -23,11 +23,10 @@ import { ProjectMore } from './project-more';
 type Check = ActionResult<{ answer: VisitCancelAnswer }>;
 const actions = vi.hoisted(() => ({
   cancelSlot: vi.fn(),
-  checkScheduleVisit: vi.fn(),
+  moveSlot: vi.fn(),
   confirmSlot: vi.fn(),
   doneSlot: vi.fn(),
   visitCancelCheck: vi.fn(),
-  visitContact: vi.fn(),
   visitsToCome: vi.fn(),
 }));
 const projects = vi.hoisted(() => ({
@@ -54,7 +53,6 @@ vi.mock('../files/paper-gaps', () => ({ PaperGaps: () => null }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 const words = en.projects.customerTold;
-const NOW = '2026-12-01T05:00:00.000Z';
 const PROJECT = '01990000-0000-7000-8000-00000000cd01';
 const slot: BoardSlotDto = {
   id: '01990000-0000-7000-8000-00000000cd02',
@@ -99,7 +97,6 @@ let check: ReturnType<typeof heldAction<Check>>;
 beforeEach(() => {
   check = heldAction<Check>();
   actions.visitCancelCheck.mockImplementation(check.action);
-  actions.visitContact.mockResolvedValue({ ok: true, data: null });
   actions.cancelSlot.mockResolvedValue({ ok: false, error: 'internal' });
 });
 afterEach(async () => {
@@ -117,21 +114,33 @@ const ANSWERS: readonly [VisitCancelAnswer, string][] = [
   ['no_consent', words.no_consent],
 ];
 
-describe('Cancel visit on the board', () => {
-  async function ask(over: Partial<BoardSlotDto> = {}): Promise<void> {
+/** Opens the page's menu by the keyboard, since jsdom has no pointer to press with, and takes a line. */
+async function choose(line: string): Promise<void> {
+  const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
+  menu?.focus();
+  await pressKey('Enter');
+  await settled();
+  const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+    (found) => found.textContent === line,
+  );
+  if (item === undefined) throw new Error(`no ${line}`);
+  await click(item);
+  await settled();
+}
+
+describe('Cancel the visit, on its page', () => {
+  async function ask(over: Partial<BoardSlotDto> = {}, notToCall?: string): Promise<void> {
     await mount(
-      <SlotDialog
-        slot={{ ...slot, ...over }}
+      <VisitMore
         entityId={1}
-        assigneeName="Engineer"
-        now={NOW}
-        nameOf={() => 'Engineer'}
-        onMove={() => undefined}
-        onClose={() => undefined}
-        onDone={() => undefined}
+        visit={{ ...slot, ...over }}
+        who="Engineer"
+        move={false}
+        cancel
+        notToCall={notToCall}
       />,
     );
-    await click(button('Cancel visit'));
+    await choose('Cancel the visit');
   }
 
   it.each(ANSWERS)('says what the queue would do: %s', async (answer, sentence) => {
@@ -147,56 +156,52 @@ describe('Cancel visit on the board', () => {
     expect(document.querySelector('[role="status"]')?.textContent).toBe(sentence);
   });
 
-  describe('beside the number the customer is called on', () => {
-    const PHONE = '+91 90000 00077';
-    const once = `${PHONE} (asked not to be called; you may call once, about this visit only)`;
-    const never = `${PHONE} (asked not to be called)`;
-    const reached = (mayCall: boolean) =>
-      actions.visitContact.mockResolvedValue({
-        ok: true,
-        data: { phone: { e164: '+919000000077', mayCall } },
-      });
+  describe('for a customer who asked not to be called', () => {
+    const PHONE = '+919000000077';
+    const once =
+      '+91 90000 00077 asked not to be called. You may call once, about this visit only.';
 
-    it('says that the call is about this visit only, for a customer who asked not to be called', async () => {
-      reached(false);
-      await ask();
-      await settled();
-      expect(text()).toContain(never);
+    it('says that they may be called once, about this visit only, when WhatsApp does not tell them', async () => {
+      await ask({}, PHONE);
+      expect(text()).not.toContain(once);
       await check.answer(0, { ok: true, data: { answer: 'opted_out' } });
       expect(text()).toContain(once);
       expect(document.querySelector('a[href^="tel:"]')).toBeNull();
-      // Leaving the question leaves the exception too.
-      await click(button('Back'));
-      expect(text()).toContain(never);
     });
 
     it('says nothing of it when WhatsApp tells them, or could not be asked', async () => {
-      reached(false);
-      await ask();
+      await ask({}, PHONE);
       await check.answer(0, { ok: true, data: { answer: 'queued' } });
-      expect(text()).toContain(never);
+      expect(text()).not.toContain('asked not to be called');
       await unmount();
-      await ask();
+      await ask({}, PHONE);
       await check.answer(1, { ok: false, error: 'internal' });
-      expect(text()).toContain(never);
+      expect(text()).not.toContain('asked not to be called');
     });
 
     it('says nothing of it for a customer who may be called', async () => {
-      reached(true);
       await ask();
-      await check.answer(0, { ok: true, data: { answer: 'opted_out' } });
-      expect(document.querySelector('a[href="tel:+919000000077"]')?.textContent).toBe(PHONE);
+      await check.answer(0, { ok: true, data: { answer: 'no_chat' } });
+      expect(says()).toEqual([words.no_chat]);
       expect(text()).not.toContain('about this visit only');
     });
   });
 
   it('is answered while the customer is being read', async () => {
     await ask();
-    await answerWith('The customer is away', 'Cancel visit');
+    await answerWith('The customer is away', 'Cancel the visit');
     expect(actions.cancelSlot.mock.calls[0]?.[0]).toEqual({
       entityId: 1,
       slotId: slot.id,
       reason: 'The customer is away',
+      // What the page showed, so a visit changed since is told before it is cancelled.
+      seen: {
+        startsAt: slot.startsAt,
+        endsAt: slot.endsAt,
+        engineerId: slot.engineerId,
+        crewId: slot.crewId,
+        state: 'confirmed',
+      },
     });
   });
 
@@ -204,17 +209,21 @@ describe('Cancel visit on the board', () => {
     await ask();
     await check.answer(0, { ok: false, error: 'internal' });
     expect(says()).toEqual([words.unknown]);
-    await answerWith('The customer is away', 'Cancel visit');
+    await answerWith('The customer is away', 'Cancel the visit');
     expect(actions.cancelSlot).toHaveBeenCalledOnce();
   });
 
-  it('says nothing of a visit no customer was told of, or whose time has come', async () => {
+  it('says nothing of a visit nobody was told of', async () => {
     await ask({ state: 'proposed' });
     expect(says()).toEqual([]);
-    await unmount();
-    await ask({ startsAt: '2026-12-01T04:00:00.000Z' });
-    expect(says()).toEqual([]);
+    expect(text()).toContain('Nobody was told of this time, so nobody is told now.');
     expect(actions.visitCancelCheck).not.toHaveBeenCalled();
+  });
+
+  it('asks it of a visit that has begun too, whose customer may wait for a later time', async () => {
+    await ask({ startsAt: '2026-12-01T04:00:00.000Z' });
+    await check.answer(0, { ok: true, data: { answer: 'not_due' } });
+    expect(says()).toEqual([words.not_due]);
   });
 });
 
@@ -230,17 +239,7 @@ describe('the end of a project', () => {
         offers={{ hold: false, finish: true, cancel: 'project' }}
       />,
     );
-    // The menu opens by the keyboard: jsdom has no pointer to press with.
-    const menu = document.querySelector<HTMLButtonElement>('button[aria-haspopup="menu"]');
-    menu?.focus();
-    await pressKey('Enter');
-    await settled();
-    const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
-      (found) => found.textContent === press,
-    );
-    if (item === undefined) throw new Error(`no ${press}`);
-    await click(item);
-    await settled();
+    await choose(press);
     await settled();
   }
 

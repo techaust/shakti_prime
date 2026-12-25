@@ -98,6 +98,18 @@ describe('firstStepLines', () => {
     expect(href({ step: 'converter', off: [] }, 1, 2)).toBe('/converters');
   });
 
+  it('leads whoever reads no price to the items on their own pages', () => {
+    const stores = reach(
+      () => grantsForRole('inventory_manager'),
+      (screen) => screen !== 'price-master',
+    );
+    const steps: HomeFirstStepDto[] = [ITEMS, { step: 'pump_curve', pumps: 2, itemId: null }];
+    expect(firstStepLines([of(1, steps)], stores, ALL).map((line) => line.way)).toEqual([
+      { kind: 'do', href: '/catalogue/items/new' },
+      { kind: 'do', href: '/catalogue?category=pump' },
+    ]);
+  });
+
   it('asks somebody else where the step is not theirs', () => {
     const converter = reach(() => grantsForRole('tele_caller_lc'));
     const [line] = firstStepLines([of(1, [RATES])], converter, ALL);

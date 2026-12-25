@@ -24,7 +24,7 @@ import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
 import { listLeads } from '../../src/queries/crm/list-leads';
 import { getProject } from '../../src/queries/projects/list-projects';
 import { listFinishedProjects, readProjectBoard } from '../../src/queries/projects/project-board';
-import { getSubsidyFlow, listSubsidyQueue } from '../../src/queries/projects/subsidy';
+import { getSubsidyFlow } from '../../src/queries/projects/subsidy';
 import {
   readAdRoi,
   readFulfilment,
@@ -44,6 +44,7 @@ import {
   removeReportData,
   REPORT_ROLES,
   seedReportData,
+  stepsOfTheDays,
   type ReportData,
 } from '../fixtures/report-data';
 
@@ -344,15 +345,20 @@ describe('every figure equals its list, for each role (point 8)', () => {
             return n === 0 ? [] : [[stage, n]];
           }),
         );
-        // The queue lists each fixture flow waiting at a gated stage (none of their gates there
-        // is approved), as the status counts them at that stage.
-        const queue = await as(who, (c) => listSubsidyQueue(c, { entityId: E }));
-        expect(queue.more).toBe(false);
-        const waiting = queue.gates.filter((g) => data.projects.includes(g.projectId));
-        for (const gate of SUBSIDY_GATE_KEYS) {
-          expect(waiting.filter((g) => g.gate === gate).length, gate).toBe(
-            status.rows.find((r) => r.stage === gate)?.applications ?? 0,
+        // Projects has each flow that goes on at its stage, those on hold apart, as the status
+        // counts them there.
+        const board = async (view: 'going' | 'held') =>
+          everyPage((cursor) =>
+            as(who, (c) =>
+              readProjectBoard(c, { view, entityId: E, flow: 'surya_ghar', limit: 100, cursor }),
+            ).then((page) => ({ items: page.rows, nextCursor: page.nextCursor })),
           );
+        const going = [...(await board('going')), ...(await board('held'))].filter((p) =>
+          data.projects.includes(p.id),
+        );
+        for (const { stage, applications } of status.rows) {
+          if (stage === 'completed' || stage === 'cancelled') continue;
+          expect(going.filter((p) => p.step.key === stage).length, stage).toBe(applications);
         }
       }
 
@@ -572,7 +578,10 @@ describe('the figures themselves', () => {
       readProjectCycle(c, { entityId: E, ...period }),
     );
     expect(cycle.projects).toBe(3);
-    expect(cycle.rows).toEqual([
+    // Who waits at a step now is counted over the whole company, beside its list
+    // (`report-pages.test.ts`).
+    const waitingNow = expect.any(Number) as number;
+    expect(stepsOfTheDays(cycle.rows)).toEqual([
       {
         key: 'site_survey',
         title: null,
@@ -581,6 +590,8 @@ describe('the figures themselves', () => {
         skipped: 0,
         open: 0,
         medianDays: 1.5,
+        p90Days: 1.9,
+        waitingNow,
       },
       {
         key: 'installation',
@@ -590,8 +601,20 @@ describe('the figures themselves', () => {
         skipped: 1,
         open: 0,
         medianDays: 4,
+        p90Days: 4,
+        waitingNow,
       },
-      { key: 'handover', title: null, position: 3, done: 1, skipped: 0, open: 1, medianDays: 9 },
+      {
+        key: 'handover',
+        title: null,
+        position: 3,
+        done: 1,
+        skipped: 0,
+        open: 1,
+        medianDays: 9,
+        p90Days: 9,
+        waitingNow,
+      },
     ]);
     // J4's gates of P2 and P4 (P3's project is cancelled): registration answered in 3 and 1 days,
     // feasibility returned after 2 and approved after 5, the net meter sent once and not yet sent.

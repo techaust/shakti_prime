@@ -3,8 +3,9 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { getSerial } from '../../../../../actions/inventory';
+import { listHubNames } from '../../../../../actions/stock-work';
 import { SerialScreen } from '../../../../../components/inventory/serial-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -41,20 +42,31 @@ export default async function SerialPage({
   if (entityId === undefined || !principal.entityIds.includes(entityId) || !UUID.test(id)) {
     notFound();
   }
-  const serial = await getSerial({ entityId, serialId: id });
+  const [t, serial, hubs] = await Promise.all([
+    getTranslations('inventory.serial'),
+    getSerial({ entityId, serialId: id }),
+    listHubNames(),
+  ]);
   if (!serial.ok && serial.error === 'stock_serial_unknown') notFound();
-  const t = await getTranslations('inventory.serial');
-  return serial.ok ? (
+  const can = (key: Parameters<typeof hasGrant>[1]) =>
+    hasGrant(principal.permissions, key, 'entity');
+  const failure = firstFailure(serial);
+  if (!serial.ok || failure !== undefined) {
+    return (
+      <Page title={t('title')} back={{ href: '/inventory/stock', label: t('back') }}>
+        <ReadFailed title={t('failed')} failure={failure ?? { error: 'internal', attempt: 0 }} />
+      </Page>
+    );
+  }
+  return (
     <SerialScreen
       serial={serial.data}
       company={companyNames(access)[entityId] ?? ''}
-      canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
-      canPrint={hasGrant(principal.permissions, 'inventory.stock.move', 'entity')}
-      canChangeCertificate={hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')}
+      // Without the hubs' names a place is still told, by its hub's code.
+      hubs={new Map(hubs.ok ? hubs.data.hubs.map((hub) => [hub.code, hub.name]) : [])}
+      canRaiseClaim={can('inventory.warranty.write')}
+      canPrint={can('inventory.stock.move')}
+      canChangeCertificate={can('inventory.stock.adjust')}
     />
-  ) : (
-    <Page title={t('title')} width="detail">
-      <FailureMessage failure={firstFailure(serial)} />
-    </Page>
   );
 }

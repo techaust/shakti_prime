@@ -54,7 +54,23 @@ export const CreateEmployeeInput = z
   .strict();
 export type CreateEmployeeInput = z.input<typeof CreateEmployeeInput>;
 
-/** `hr.employee.update`: every field HR keeps, as the form sends it. The company never changes. */
+/** What HR's form for a person opens with: every detail that saving it writes. */
+export const EmployeeFormFacts = z.object({
+  userId: IdSchema.nullable(),
+  name: z.string(),
+  phone: E164Schema.nullable(),
+  managerId: IdSchema.nullable(),
+  shiftId: IdSchema.nullable(),
+  office: z.string().nullable(),
+  joinedOn: CalendarDateSchema,
+});
+export type EmployeeFormFacts = z.infer<typeof EmployeeFormFacts>;
+
+/**
+ * `hr.employee.update`: every field HR keeps, as the form sends it, with what the form was opened
+ * with (`seen`), so that a later save never undoes another person's unseen. The company never
+ * changes.
+ */
 export const UpdateEmployeeInput = z
   .object({
     id: IdSchema,
@@ -65,6 +81,7 @@ export const UpdateEmployeeInput = z
     shiftId: IdSchema.nullable(),
     office: Office.nullable(),
     joinedOn: CalendarDateSchema,
+    seen: EmployeeFormFacts.strict(),
   })
   .strict();
 export type UpdateEmployeeInput = z.input<typeof UpdateEmployeeInput>;

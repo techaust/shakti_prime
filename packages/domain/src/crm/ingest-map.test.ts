@@ -63,6 +63,27 @@ describe('mapFormAnswers', () => {
     });
   });
 
+  it('leaves out a number whose comma is not clear, and never guesses ten times it', () => {
+    const read = (hp: string, depth: string) =>
+      mapFormAnswers(
+        [
+          a('full_name', 'Ramesh'),
+          a('phone_number', '09829012345'),
+          a('hp', hp),
+          a('depth', depth),
+        ],
+        mapping,
+        GIVEN,
+      );
+    expect(read('7,5 HP', '1,200, or a little more')).toMatchObject({
+      qualification: { pumpDepthFt: 1200 },
+    });
+    expect(read('7,5 HP', '1.200,5')).toMatchObject({ qualification: undefined });
+    expect(read('5, or 7.5', '300.')).toMatchObject({
+      qualification: { requiredHp: 5, pumpDepthFt: 300 },
+    });
+  });
+
   it('joins a first and a last name, and records a consent only for a ticked consent question', () => {
     const base = [a('first', 'Sunita'), a('last', 'Devi'), a('phone_number', '+919829012345')];
     const ticked = mapFormAnswers([...base, a('agree', 'Yes')], mapping, GIVEN);

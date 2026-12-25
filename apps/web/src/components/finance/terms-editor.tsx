@@ -25,6 +25,7 @@ import {
 import { percentTotal, stepKeys, twoDecimals } from '../../screens/finance';
 import { useErrorWords } from '../../i18n/use-error-words';
 import { FailureMessage } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -158,11 +159,14 @@ export function TermsEditor({
   const [nextId, setNextId] = useState(initial.length);
   const [wrong, setWrong] = useState<Problems>(new Map());
   const sentence = useErrorWords(wrong.size > 0 ? true : undefined);
+  const commaWords = useCommaWords();
   const [firstWrong] = wrong.keys();
   const problem = (id: number, box: Box) => {
     const reason = wrong.get(at(id, box));
     if (reason === undefined) return undefined;
-    const words = sentence(reason);
+    // A comma that cannot be taken is asked for as it is meant, before anything else of the figure.
+    const typed = box === 'value' ? rows.find((row) => row.id === id)?.value : undefined;
+    const words = commaWords(typed ?? '') ?? sentence(reason);
     // The first is read out, and has the focus; the others say so as they are reached.
     return firstWrong === at(id, box) ? <span role="alert">{words}</span> : words;
   };
@@ -196,6 +200,8 @@ export function TermsEditor({
       description={`${company.name}, ${parts(`lines.${segment}`)}`}
       back={{ href: page, label: t('terms.backTo') }}
       changes={changes}
+      // The answer to the try before this one goes once the boxes themselves are wrong.
+      failure={<FailureMessage failure={wrong.size > 0 ? undefined : publish.failure} />}
       save={
         <Button type="submit" form={FORM} pending={publish.pending}>
           {t('terms.submit')}
@@ -348,8 +354,6 @@ export function TermsEditor({
             ? t('terms.percentTotal', { total: totalText })
             : t('terms.percentTotalWrong', { total: totalText })}
         </p>
-        {/* The answer to the try before this one goes once the boxes themselves are wrong. */}
-        <FailureMessage failure={wrong.size > 0 ? undefined : publish.failure} />
       </form>
       {guard.question}
     </FormPage>

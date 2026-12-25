@@ -3,14 +3,11 @@
 import {
   DomainError,
   FileDocumentIntakeInput,
-  ListDocumentQueueInput,
   OpenWaitingDocumentInput,
   RejectDocumentIntakeInput,
   RequestDocumentsInput,
   SetDocumentTrialInput,
   type DocumentIntakeMoved,
-  type DocumentQueueDto,
-  type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
 } from '@shakti/contracts';
@@ -19,8 +16,6 @@ import {
   executeQuery,
   fileDocumentIntake,
   getStoredFile,
-  listDocumentQueue,
-  waitingDocumentCounts,
   readDocumentSettings,
   rejectDocumentIntake,
   requestDocuments,
@@ -53,34 +48,6 @@ export async function askForDocuments(
       input,
       commandOptions(meta, idempotencyKey),
     );
-  });
-}
-
-/** Documents waiting for a person, one page, oldest first. */
-export async function loadDocumentQueue(
-  rawInput: unknown,
-): Promise<ActionResult<DocumentQueueDto>> {
-  return toResult('loadDocumentQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListDocumentQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => listDocumentQueue(ctx, input),
-      { name: 'loadDocumentQueue' },
-    );
-  });
-}
-
-/** How many documents wait in each of the person's companies, so one company's queue names the others. */
-export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingDocumentCountsDto>> {
-  return toResult('loadWaitingDocumentCounts', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => waitingDocumentCounts(ctx), {
-      name: 'loadWaitingDocumentCounts',
-    });
   });
 }
 
@@ -129,7 +96,7 @@ export async function rejectWaitingDocument(
  */
 export async function openWaitingDocument(
   rawInput: unknown,
-): Promise<ActionResult<{ url: string }>> {
+): Promise<ActionResult<{ url: string; contentType: string }>> {
   return toResult('openWaitingDocument', async () => {
     const principal = await signedIn();
     const input = parseInput(OpenWaitingDocumentInput, rawInput);
@@ -153,7 +120,7 @@ export async function openWaitingDocument(
       throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
     }
     const get = await store.presignGet(file.key, { filename: file.name, disposition: 'inline' });
-    return { url: get.url };
+    return { url: get.url, contentType: file.contentType };
   });
 }
 

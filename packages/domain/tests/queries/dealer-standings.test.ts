@@ -123,9 +123,11 @@ beforeAll(async () => {
       await owes(dealers.late, '10.00', '2026-10-20');
       await terms(dealers.lastDay, '5000.00', 30);
       await owes(dealers.lastDay, '10.00', '2026-10-21');
+      // Held for a debt that is paid by now, within its limit.
+      await order(dealers.lastDay, 'draft', '100.00', '2026-11-13T06:00:00Z');
       await terms(dealers.held, '5000.00', 30);
       await order(dealers.held, 'draft', '700.00', '2026-11-12T06:00:00Z');
-      await order(dealers.held, 'draft', '800.00', '2026-11-10T06:00:00Z');
+      await order(dealers.held, 'draft', '5800.00', '2026-11-10T06:00:00Z');
       await order(dealers.held, 'draft', '900.00');
       await order(dealers.held, 'cancelled', '1000.00', '2026-11-01T06:00:00Z');
       await owes(dealers.noLimit, '250.00', '2026-01-01');
@@ -224,6 +226,7 @@ describe('the dealers who need a call', () => {
       oldestUnpaidAgeDays: null,
       lateDays: null,
       heldOrders: 0,
+      readyOrders: 0,
       fromTally: false,
     });
     expect(row('atLimit')).toMatchObject({ reasons: [], left: '0.00', overBy: null });
@@ -233,7 +236,9 @@ describe('the dealers who need a call', () => {
     expect(row('noLimit')).toMatchObject({ left: null, overBy: null, lateDays: null });
     expect(row('noLimitOwesNone')).toMatchObject({ reasons: [], outstanding: '0.00' });
     expect(row('neverEntered')).toMatchObject({ reasons: [], outstanding: null, asOf: null });
-    expect(row('held')).toMatchObject({ heldOrders: 2 });
+    // Judged today: an order the dues brought inside the limit can be confirmed, and needs no call.
+    expect(row('held')).toMatchObject({ heldOrders: 2, readyOrders: 1, reasons: ['order_held'] });
+    expect(row('lastDay')).toMatchObject({ heldOrders: 1, readyOrders: 1, reasons: [] });
     expect(row('put')).toBeUndefined();
   });
 
@@ -332,8 +337,9 @@ describe('one dealer in one company', () => {
     expect(row).toEqual(page.items.find((r) => r.accountId === dealers.held));
     expect(enteredByName).toBeNull();
     expect(held.map((o) => [o.total, o.heldAt, o.reason])).toEqual([
-      ['800.00', '2026-11-10T06:00:00.000Z', 'credit_overdue'],
-      ['700.00', '2026-11-12T06:00:00.000Z', 'credit_overdue'],
+      // Neither is held for an unpaid invoice any more, as both were on the day.
+      ['5800.00', '2026-11-10T06:00:00.000Z', 'credit_limit_exceeded'],
+      ['700.00', '2026-11-12T06:00:00.000Z', null],
     ]);
     const typed = await read(accounts, dealers.over);
     expect(typed.enteredByName).not.toBeNull();

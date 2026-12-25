@@ -5,7 +5,7 @@ import { Button } from '@shakti/ui';
 import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import { confirmTallySnapshot } from '../../actions/tally';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { AskedQuestion } from '../finance/asked-question';
 import { useAsking } from '../finance/use-asking';
 

@@ -42,6 +42,10 @@ interface NoticeRow extends Record<string, unknown> {
   feedback_from: string | null;
   company_name: string | null;
   project_no: string | null;
+  dispatch_no: number | null;
+  dispatch_order_id: string | null;
+  po_no: string | null;
+  vendor_name: string | null;
   alert_open: boolean | null;
   left_user: string | null;
   left_name: string | null;
@@ -71,8 +75,9 @@ function leftPersonSql(ctx: Ctx): SQL {
 /**
  * One page of the caller's notices as SQL, `limit` rows after the keyset `after`, exported so the
  * notifications spike explains the very statement the centre runs. The page is cut first from
- * the person's own notices, and only its rows look up their customer and quote, each by its key
- * under the policies, so a reader of many customers never pays for all of them.
+ * the person's own notices, and only its rows look up the record they are about and its customer or
+ * vendor, each by its key under that table's own read policy: what the person may not read stays
+ * empty, and a reader of many customers never pays for all of them.
  */
 export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof NoticeCursor>): SQL {
   const keyset =
@@ -82,8 +87,13 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
   return sql`
     select p.id, p.entity_id, p.type, p.subject_type, p.subject_id, p.payload_json, p.created_at,
            p.created_at::text as created_text, p.read_at,
-           (select a.name from accounts a
-             where a.id = (p.payload_json ->> 'accountId')::uuid) as customer_name,
+           -- The customer the notice names, else the project's or the dispatched order's. One read
+           -- each: one read over a coalesce of the three goes through every customer there is. The
+           -- name of a customer whose data was erased is empty, which is no name.
+           coalesce(
+             (select nullif(a.name, '') from accounts a where a.id = (p.payload_json ->> 'accountId')::uuid),
+             (select nullif(a.name, '') from accounts a where a.id = pj.account_id),
+             (select nullif(a.name, '') from accounts a where a.id = dp.account_id)) as customer_name,
            (select qt.quote_no from quotes qt
              where qt.id = (p.payload_json ->> 'quoteId')::uuid
                and qt.entity_id = p.entity_id) as quote_no,
@@ -94,11 +104,14 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
            -- AU1: an agent notice names the company it is about.
            (select e.brand_name from entities e
              where p.type = 'agent_demoted' and e.id = p.entity_id) as company_name,
-           -- AG2: a late step names its project, and whether its alert still stands.
-           (select pr.project_no from projects pr
-             where pr.id = (p.payload_json ->> 'projectId')::uuid
-               and pr.entity_id = p.entity_id) as project_no,
-           (select sa.dismissed_at is null from project_sla_alerts sa
+           pj.project_no, dp.dispatch_no, dp.sales_order_id as dispatch_order_id,
+           pu.po_no, pu.vendor_name,
+           -- AG2: whether a late step still waits for an answer: none was given, and the step is
+           -- still to be done on a project in progress.
+           (select sa.dismissed_at is null and ms.state = 'open' and lp.state = 'active'
+              from project_sla_alerts sa
+              join project_milestones ms on ms.id = sa.milestone_id
+              join projects lp on lp.id = sa.project_id
              where p.subject_type = 'project_sla_alert' and sa.id = p.subject_id
                and sa.entity_id = p.entity_id) as alert_open,
            gone.user_id as left_user, gone.name as left_name, gone.left_on, gone.taken_off as left_taken_off,
@@ -118,6 +131,31 @@ export function noticeListSql(ctx: Ctx, limit: number, after?: z.output<typeof N
           left join principals pr on pr.id = f.author_id
          where p.subject_type = 'feedback' and f.id = p.subject_id and f.entity_id = p.entity_id
       ) fb on true
+      left join lateral (
+        select pr.project_no, pr.account_id
+          from projects pr
+         where pr.id = case when p.subject_type = 'project' then p.subject_id
+                            else (p.payload_json ->> 'projectId')::uuid end
+           and pr.entity_id = p.entity_id
+         -- Read for each row by its key. Without the limit the planner may join the page to the
+         -- whole table, and then asks of every project whether it is the reader's own.
+         limit 1
+      ) pj on true
+      left join lateral (
+        select d.dispatch_no, d.sales_order_id, so.account_id
+          from dispatches d
+          left join sales_orders so on so.id = d.sales_order_id and so.entity_id = d.entity_id
+         where p.subject_type = 'dispatch' and d.id = p.subject_id and d.entity_id = p.entity_id
+         limit 1
+      ) dp on true
+      left join lateral (
+        select po.po_no, v.name as vendor_name
+          from purchase_orders po
+          left join vendors v on v.id = po.vendor_id
+         where p.subject_type = 'purchase_order' and po.id = p.subject_id
+           and po.entity_id = p.entity_id
+         limit 1
+      ) pu on true
       ${leftPersonSql(ctx)}
      order by p.created_at desc, p.id desc`;
 }
@@ -126,10 +164,10 @@ const toIso = (v: Date | string): string => (v instanceof Date ? v : new Date(v)
 
 /**
  * The caller's notices in the request's companies that show in the centre, newest first, keyset
- * on `(created_at, id)` (docs/03-roadmap-appendix/phase1.md §8.1). The customer's name and the quote's number
- * and the order's number, and a feedback's screen, words and sender (HP1), are read only where the
- * caller may read them (RLS), so a notice about a record the caller no longer reads still shows,
- * without them.
+ * on `(created_at, id)` (docs/03-roadmap-appendix/phase1.md §8.1). The customer's or the vendor's name, the
+ * number of the quote, order, project, dispatch or purchase order, and a feedback's screen, words
+ * and sender (HP1), are read only where the caller may read them (RLS), so a notice about a record
+ * the caller no longer reads still shows, without them.
  */
 export async function listNotices(ctx: Ctx, rawInput: unknown): Promise<NoticePageDto> {
   const input = parseQueryInput(ListNoticesInput, rawInput, 'notifications.list');
@@ -176,7 +214,7 @@ async function customerNames(ctx: Ctx, ids: readonly string[]): Promise<Map<stri
     .select({ id: a.id, name: a.name })
     .from(a)
     .where(inArray(a.id, [...new Set(ids)]));
-  return new Map(rows.map((r) => [r.id, r.name]));
+  return new Map(rows.flatMap((r) => (r.name === '' ? [] : [[r.id, r.name] as const])));
 }
 
 /** What the names on a notice are read under. */
@@ -203,6 +241,10 @@ function noticePage(input: NoticesInput, parts: readonly ListedNotices[]): Notic
   };
 }
 
+/** A name as it is said: the empty one of a customer whose data was erased is none. */
+const saidName = (name: string | undefined): string | null =>
+  name === undefined || name === '' ? null : name;
+
 /** One request context's page of the caller's notices after the cursor, in order. */
 async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices> {
   const after = input.cursor === undefined ? undefined : decodeCursor(NoticeCursor, input.cursor);
@@ -216,9 +258,10 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
   // Whoever sends an order without reading it in full is still told which one it is.
   const orders = await orderNamesForDispatcher(
     ctx,
-    page
-      .filter((r) => r.subject_type === 'sales_order' && r.order_no === null)
-      .map((r) => r.subject_id),
+    page.flatMap((r) => {
+      if (r.subject_type === 'sales_order' && r.order_no === null) return [r.subject_id];
+      return r.customer_name === null && r.dispatch_order_id !== null ? [r.dispatch_order_id] : [];
+    }),
   );
   return {
     rows: page.map((r) => {
@@ -232,7 +275,14 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         accountId: payload.accountId ?? null,
         opportunityId: payload.opportunityId ?? null,
         quoteId: payload.quoteId ?? null,
-        customerName: r.customer_name,
+        customerName:
+          r.customer_name ??
+          // Whoever sends the goods without reading the order in full; an erased name is none.
+          saidName(
+            r.dispatch_order_id === null
+              ? undefined
+              : orders.get(r.dispatch_order_id)?.customerName,
+          ),
         quoteNo: r.quote_no,
         orderNo: r.order_no ?? orders.get(r.subject_id)?.soNo ?? null,
         feedback:
@@ -244,6 +294,9 @@ async function readNotices(ctx: Ctx, input: NoticesInput): Promise<ListedNotices
         companyName: r.company_name,
         projectId: payload.projectId ?? null,
         projectNo: r.project_no,
+        dispatchNo: r.dispatch_no,
+        poNo: r.po_no,
+        vendorName: r.vendor_name,
         alertOpen: r.alert_open,
         left:
           r.left_user === null

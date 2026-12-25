@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { homePipeline } from '../../actions/home';
 import { homePeopleToday, homeWeeks } from '../../actions/home-day';
 import { teamAttendanceHref } from '../../screens/attendance';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { addPeople, addStages, addWeeks, beside, weekdayName } from '../../screens/home-day';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { istDay } from '../../screens/ist';
@@ -147,7 +147,7 @@ export async function PeopleToday({ reach }: { reach: HomeReach }) {
                   formatCount(0)
                 ) : (
                   <Link
-                    href={homeListHref('people_not_in')}
+                    href={homeListHref('people_not_in', { figureOf: 'manager' })}
                     className={LINK}
                     aria-label={t('notInList', { count: sum.notIn })}
                   >

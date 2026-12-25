@@ -1,8 +1,9 @@
 'use client';
 
-import type { VisitCancelAnswer } from '@shakti/contracts';
+import type { VisitBookedAnswer, VisitCancelAnswer } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import type { ActionResult } from '../../actions/result';
 import { visitCancelCheck } from '../../actions/schedule';
 import { settle } from '../screens/settle';
 
@@ -41,10 +42,32 @@ export function CustomerToldLine({
   /** Told the answer when it comes, for what the question shows beside the line. */
   onAnswer?: (told: CustomerTold) => void;
 }) {
-  const [told, setTold] = useState<CustomerTold>('reading');
+  const read = useCallback(
+    () => visitCancelCheck({ entityId, projectId, slotId }),
+    [entityId, projectId, slotId],
+  );
+  return (
+    <ToldLine read={read} onAnswer={onAnswer}>
+      {(told) => <CustomerToldSentence told={told} />}
+    </ToldLine>
+  );
+}
+
+/** The line itself: what `read` answers, said by `children` when it comes. */
+export function ToldLine<A extends VisitCancelAnswer | VisitBookedAnswer>({
+  read,
+  onAnswer,
+  children,
+}: {
+  /** Kept the same while it reads the same. */
+  read: () => Promise<ActionResult<{ answer: A }>>;
+  onAnswer?: ((told: A | 'unknown') => void) | undefined;
+  children: (told: A | 'reading' | 'unknown') => ReactNode;
+}) {
+  const [told, setTold] = useState<A | 'reading' | 'unknown'>('reading');
   useEffect(() => {
     let gone = false;
-    void settle(() => visitCancelCheck({ entityId, projectId, slotId })).then((result) => {
+    void settle(read).then((result) => {
       if (gone) return;
       const answer = result.ok ? result.data.answer : 'unknown';
       setTold(answer);
@@ -53,10 +76,10 @@ export function CustomerToldLine({
     return () => {
       gone = true;
     };
-  }, [entityId, projectId, slotId, onAnswer]);
+  }, [read, onAnswer]);
   return (
-    <span role="status" className="block text-sm">
-      <CustomerToldSentence told={told} />
+    <span role="status" className="block">
+      {children(told)}
     </span>
   );
 }

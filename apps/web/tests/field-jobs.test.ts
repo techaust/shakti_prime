@@ -41,6 +41,7 @@ import { completeUploadFor, presignUpload } from '../src/files/uploads';
 import type { Env } from '../src/realtime/keys';
 import { syncPullRoute, syncPushRoute, type SyncRouteDeps } from '../src/sync/routes';
 import { wholePull } from './support/field-fixture';
+import { stepShown } from './support/visit-shown';
 
 // F3 field jobs through the real sync routes on Postgres (docs/03-roadmap-appendix/phase4.md
 // §8.4, §13; docs/runs/phase4/f3-field-jobs.md point 13): each new collection's pull answers the
@@ -549,6 +550,7 @@ describe('the pull of the F3 collections', () => {
       engineerId: engineer.principal.id,
       startsAt: new Date(start).toISOString(),
       endsAt: new Date(start + 3_600_000).toISOString(),
+      seen: await stepShown(job.id, 'survey'),
     });
 
     const { changes } = await pullAll(engineer);
@@ -615,6 +617,7 @@ describe('the pull of the F3 collections', () => {
           ...who,
           startsAt: new Date(start).toISOString(),
           endsAt: new Date(start + 3_600_000).toISOString(),
+          seen: await stepShown(job.id, job === rooftop ? 'survey' : (job.steps.survey ?? '')),
         });
         return slot.id;
       };

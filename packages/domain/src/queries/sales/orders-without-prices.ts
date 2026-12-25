@@ -1,5 +1,4 @@
 import {
-  DomainError,
   hasGrant,
   IdSchema,
   ListSalesOrdersInput,
@@ -15,11 +14,12 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { checkPermission, checkPerson } from '../../command/run-command';
 import { CursorTimeSchema, cursorTime, microsecondText } from '../cursor-time';
 import { dispatchPaymentGate, loanGateOf } from '../inventory/dispatch-gates';
 import { addressLinesOf, type SiteFacts } from '../inventory/dispatch';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { numberText } from '../search-text';
+import { checkDispatcher, orderMissing } from './order-readers';
 
 /**
  * The orders of the request's companies as a dispatcher reads them: every one, without a price
@@ -33,18 +33,6 @@ import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
  */
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-/** The definers' own check, asked first so a caller without it is refused as `forbidden`. */
-function checkDispatcher(principal: Principal, query: string): void {
-  checkPerson(principal, query);
-  checkPermission(principal, 'inventory.dispatch.write', 'entity');
-}
-
-function requireCompany(ctx: Ctx, entityId: number | undefined): void {
-  if (entityId !== undefined && !ctx.entityIds.includes(entityId)) {
-    throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
-  }
-}
 
 /**
  * Whether `/orders` and the search show the caller the orders without their prices: they dispatch
@@ -98,7 +86,7 @@ const OrderCursorSchema = z.object({ at: CursorTimeSchema, id: IdSchema }).stric
 
 /**
  * `/orders` for a dispatcher: the companies' orders newest first, of one state, held for credit or
- * of a number holding `q`, a page at a time by `(created_at, id)`.
+ * of a number holding `q` (`numberText()`), a page at a time by `(created_at, id)`.
  */
 export async function listOrdersWithoutPrices(
   ctx: Ctx,
@@ -106,8 +94,7 @@ export async function listOrdersWithoutPrices(
 ): Promise<OrderWithoutPricesPageDto> {
   const query = 'sales.order.list_without_prices';
   const input = parseQueryInput(ListSalesOrdersInput, rawInput, query);
-  checkDispatcher(ctx.principal, query);
-  requireCompany(ctx, input.entityId);
+  checkDispatcher(ctx, query, input.entityId);
   const rows = (await ctx.tx.execute(orderPageQuery(input))) as unknown as (OrderFacts & {
     createdKey: string;
   })[];
@@ -133,7 +120,8 @@ export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
       select p.order_id, p.created_at
         from app.order_page_without_prices(
                ${input.entityId ?? null}::smallint, ${state ?? null}::text,
-               ${input.heldForCredit === true}::boolean, ${input.q ?? null}::text,
+               ${input.heldForCredit === true}::boolean,
+               ${input.q === undefined ? null : numberText(input.q, 'sales_order')}::text,
                ${after === undefined ? sql`null` : cursorTime(after.at)}, ${after?.id ?? null}::uuid,
                ${input.limit + 1}::integer) p)
     select ${FACT_COLUMNS}, ${microsecondText(sql`f.created_at`)} as "createdKey"
@@ -144,11 +132,12 @@ export function orderPageQuery(input: z.output<typeof ListSalesOrdersInput>) {
 
 /** The statement `searchOrdersWithoutPrices` runs, its columns named as `orderSearchQuery()` names them. */
 export function orderSearchWithoutPricesQuery(input: { q: string; limit: number }) {
+  const q = numberText(input.q, 'sales_order');
   return sql`
     select f.order_id as id, f.entity_id, f.so_no, f.customer_name as name, f.state
       from app.orders_without_prices(array(
-             select app.order_search_without_prices(${input.q}, ${input.limit}::integer))) f
-     order by lower(f.so_no) = lower(${input.q}) desc, f.created_at desc, f.order_id desc`;
+             select app.order_search_without_prices(${q}, ${input.limit}::integer))) f
+     order by lower(f.so_no) = lower(${q}) desc, f.created_at desc, f.order_id desc`;
 }
 
 /** The ⌘K search for orders by number, for a dispatcher: the number typed whole first. */
@@ -158,7 +147,7 @@ export async function searchOrdersWithoutPrices(
 ): Promise<OrderSearchHitDto[]> {
   const query = 'sales.order.search_without_prices';
   const input = parseQueryInput(SearchInput, rawInput, query);
-  checkDispatcher(ctx.principal, query);
+  checkDispatcher(ctx, query);
   const rows = (await ctx.tx.execute(orderSearchWithoutPricesQuery(input))) as unknown as {
     id: string;
     entity_id: number;
@@ -183,8 +172,7 @@ export async function accountOrdersWithoutPrices(
   input: { entityId: number; accountId: string; limit: number },
 ): Promise<OrderWithoutPricesRowDto[]> {
   const query = 'sales.order.account_without_prices';
-  checkDispatcher(ctx.principal, query);
-  requireCompany(ctx, input.entityId);
+  checkDispatcher(ctx, query, input.entityId);
   const rows = (await ctx.tx.execute(sql`
     select ${FACT_COLUMNS}
       from app.orders_without_prices(array(
@@ -204,16 +192,11 @@ export async function getOrderWithoutPrices(
 ): Promise<OrderWithoutPricesDto> {
   const query = 'sales.order.get_without_prices';
   const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
-  checkDispatcher(ctx.principal, query);
-  requireCompany(ctx, input.entityId);
+  checkDispatcher(ctx, query, input.entityId);
   const [facts] = (await ctx.tx.execute(sql`
     select ${FACT_COLUMNS} from app.orders_without_prices(array[${input.orderId}]::uuid[]) f
      where f.entity_id = ${input.entityId}`)) as unknown as OrderFacts[];
-  if (facts === undefined) {
-    throw new DomainError('not_found', `order ${input.orderId} is not visible`, {
-      reason: 'order_missing',
-    });
-  }
+  if (facts === undefined) throw orderMissing(input.orderId);
   const lines = (await ctx.tx.execute(sql`
     select l.line_id as id, l.line_position as position, l.item_id as "itemId",
            l.kit_id as "kitId", l.sku, l.description, l.unit, l.qty::text as qty
@@ -229,7 +212,7 @@ export async function getOrderWithoutPrices(
 
 /** Whether an order is of the request's companies, for a dispatcher (`recordIsHere()`). */
 export async function orderIsHereWithoutPrices(ctx: Ctx, orderId: string): Promise<boolean> {
-  checkDispatcher(ctx.principal, 'sales.order.place_without_prices');
+  checkDispatcher(ctx, 'sales.order.place_without_prices');
   const rows = await ctx.tx.execute(sql`
     select 1 from app.orders_without_prices(array[${orderId}]::uuid[])`);
   return rows.length > 0;
@@ -254,9 +237,10 @@ async function waitsOf(ctx: Ctx, order: OrderFacts): Promise<OrderWait[]> {
   return waits;
 }
 
-/** An order's number and the place of each of its lines, by the line's id. */
+/** An order's number, its customer's name and the place of each of its lines, by the line's id. */
 export interface OrderNames {
   soNo: string;
+  customerName: string;
   positions: ReadonlyMap<string, number>;
 }
 
@@ -269,24 +253,33 @@ export async function orderNamesForDispatcher(
   ctx: Ctx,
   orderIds: readonly string[],
 ): Promise<ReadonlyMap<string, OrderNames>> {
-  const names = new Map<string, { soNo: string; positions: Map<string, number> }>();
+  const names = new Map<
+    string,
+    { soNo: string; customerName: string; positions: Map<string, number> }
+  >();
   if (orderIds.length === 0 || !seesOrdersWithoutPrices(ctx.principal)) return names;
   // A report's download reads thousands of rows at once; the answer takes so many orders a call.
   const ids = [...new Set(orderIds)];
   for (let from = 0; from < ids.length; from += ORDERS_PER_CALL) {
     const some = `{${ids.slice(from, from + ORDERS_PER_CALL).join(',')}}`;
     const rows = (await ctx.tx.execute(sql`
-      select f.order_id as "orderId", f.so_no as "soNo", l.line_id as "lineId",
+      select f.order_id as "orderId", f.so_no as "soNo", f.customer_name as "customerName",
+             l.line_id as "lineId",
              l.line_position as position
         from app.orders_without_prices(${some}::uuid[]) f
         left join lateral app.order_lines_without_prices(f.order_id) l on true`)) as unknown as {
       orderId: string;
       soNo: string;
+      customerName: string;
       lineId: string | null;
       position: number | null;
     }[];
     for (const row of rows) {
-      const order = names.get(row.orderId) ?? { soNo: row.soNo, positions: new Map() };
+      const order = names.get(row.orderId) ?? {
+        soNo: row.soNo,
+        customerName: row.customerName,
+        positions: new Map(),
+      };
       if (row.lineId !== null && row.position !== null) {
         order.positions.set(row.lineId, row.position);
       }

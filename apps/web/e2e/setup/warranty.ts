@@ -2,7 +2,8 @@
 // table owner: a quarantine bin in the stock journeys' godown; per project, a customer of company
 // 1 with a site, a pump with one serial in stock at a test cost (its moving average), a serial
 // whose warranty ended, and a serial in warranty no claim has named, made again once a run has
-// used it; and a closed claim with its costs, made once. Every date, amount and number is a test
+// used it; a closed claim with its costs, made once; and a claim sent to its vendor 20 days ago, with
+// a posted receipt of what they sent since, made again once a run has settled it. Every date, amount and number is a test
 // value.
 import { newId } from '@shakti/contracts';
 import { asMigrator, testTag } from '@shakti/db/testing';
@@ -167,6 +168,94 @@ export async function ensureWarrantyJourneys(executiveId: string): Promise<void>
                 values (${id}, ${ENTITY}, ${WARRANTY_JOURNEY.closedCosts.replacement},
                         ${WARRANTY_JOURNEY.closedCosts.credit})`;
       }
+      await ensureLateClaim(m, { j, owner, itemId, vendorId, hubId: hub.id, storage, executiveId });
     }
+  });
+}
+
+/**
+ * The claim whose vendor has not answered for 20 days, though what they sent in its place is here:
+ * a purchase order of two of the item, received since, one still in stock and one written off.
+ */
+async function ensureLateClaim(
+  m: Sql,
+  {
+    j,
+    owner,
+    itemId,
+    vendorId,
+    hubId,
+    storage,
+    executiveId,
+  }: {
+    j: ReturnType<typeof warrantyJourneyOf>;
+    owner: { id: string; site: string };
+    itemId: string;
+    vendorId: string;
+    hubId: string;
+    storage: string;
+    executiveId: string;
+  },
+): Promise<void> {
+  const [waits] = await m`
+    select 1 from warranty_claims where entity_id = ${ENTITY} and state = 'rma_raised'
+       and claim_no like ${`${j.lateClaimNo}%`}`;
+  if (waits) return;
+  const run = testTag(6).toUpperCase();
+  const serial = (name: string) =>
+    ensureSerial(m, itemId, name, owner, WARRANTY_JOURNEY.validUntil, executiveId);
+  const failed = await serial(`${j.validSerial}-L1-${run}`);
+  const replacement = await serial(`${j.validSerial}-L2-${run}`);
+  await m`update serials set state = 'with_supplier' where id = ${failed}`;
+  await m`insert into warranty_claims (id, entity_id, claim_no, account_id, site_id, item_id, serial_id,
+             reported_fault, state, state_changed_at, replacement_serial_id, vendor_id, supplier_rma_ref,
+             created_by, created_at)
+          values (${newId()}, ${ENTITY}, ${`${j.lateClaimNo}${run}`}, ${owner.id}, ${owner.site}, ${itemId},
+                  ${failed}, 'The pump runs and gives no water', 'rma_raised', now() - interval '20 days',
+                  ${replacement}, ${vendorId}, ${`RMA-LATE-${run}`}, ${executiveId},
+                  now() - interval '25 days')`;
+
+  const [po, poLine, receipt, receiptLine, rate] = [newId(), newId(), newId(), newId(), newId()];
+  await m.begin(async (tx) => {
+    await tx`insert into tax_rates (id, item_id, rate_pct, effective_from, source_ref)
+             select ${rate}, ${itemId}, 12.00, '2026-04-01', 'journeys'
+              where not exists (select 1 from tax_rates where item_id = ${itemId})`;
+    await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state,
+               source, drafted_by, approved_by, approved_at, sent_at, sent_via, vendor_state_code,
+               place_of_supply_state_code, created_by)
+             values (${po}, ${ENTITY}, ${`JRN/PO/WTY/${run}`}, ${vendorId}, ${hubId}, 'received', 'manual',
+                     ${executiveId}, ${executiveId}, now(), now(), 'by_hand', '08', '08', ${executiveId})`;
+    await tx`insert into po_lines (id, po_id, entity_id, line_no, item_id, qty, purchase_unit, unit_factor,
+               qty_received, hsn, tax_rate_id, tax_rate_pct, created_by)
+             select ${poLine}, ${po}, ${ENTITY}, 1, ${itemId}, 2, 'nos', 1, 2, '8413', r.id, r.rate_pct,
+                    ${executiveId}
+               from tax_rates r where r.item_id = ${itemId} limit 1`;
+    await tx`insert into goods_receipts (id, entity_id, grn_no, po_id, warehouse_id, state, received_at,
+               received_by, created_by)
+             values (${receipt}, ${ENTITY}, ${`JRN/GRN/WTY/${run}`}, ${po}, ${hubId}, 'posted', now(),
+                     ${executiveId}, ${executiveId})`;
+    await tx`insert into goods_receipt_lines (id, receipt_id, entity_id, po_line_id, item_id, bin_id, qty,
+               stock_qty, is_serial_tracked, created_by)
+             values (${receiptLine}, ${receipt}, ${ENTITY}, ${poLine}, ${itemId}, ${storage}, 2, 2, true,
+                     ${executiveId})`;
+    await tx`select set_config('app.user_id', ${executiveId}, true),
+                    set_config('app.entity_ids', ${`{${String(ENTITY)}}`}, true),
+                    set_config('app.permissions', 'inventory.stock.adjust:entity', true)`;
+    await tx`select app.stock_move(${tx.json([
+      {
+        reason: 'adjust_gain',
+        entity_id: ENTITY,
+        item_id: itemId,
+        to_bin_id: storage,
+        qty: '1',
+        serial_no: `${j.cameSerial}${run}`,
+        note: 'What the vendor sent in place of the faulty one',
+      },
+    ])})`;
+    await tx`update serials set receipt_line_id = ${receiptLine}
+              where item_id = ${itemId} and serial_no = ${`${j.cameSerial}${run}`}`;
+    await tx`insert into serials (id, entity_id, item_id, serial_no, state, receipt_line_id, created_by)
+             values (${newId()}, ${ENTITY}, ${itemId}, ${`${j.goneSerial}${run}`}, 'scrapped', ${receiptLine},
+                     ${executiveId})`;
   });
 }

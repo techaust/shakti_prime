@@ -101,6 +101,7 @@ interface QueueRow {
   distance_m: number | null;
   within_geofence: boolean | null;
   clock_ahead: boolean | null;
+  no_job_site: boolean | null;
   attendance_site_id: string | null;
   at_site: boolean | null;
   accuracy_m: number | null;
@@ -118,13 +119,14 @@ const checkInColumns = sql`
   ev.distance_m, ev.within_geofence,
   ev.occurred_at > ev.created_at + ${`${String(CHECK_IN_CLOCK_AHEAD_MS)} milliseconds`}::interval
     as clock_ahead,
+  ev.project_id is not null and ev.customer_site_id is null as no_job_site,
   ev.attendance_site_id, ev.project_id is not null as at_site, ev.accuracy_m, ev.selfie_file_id,
   null::timestamptz as check_in_at, null::timestamptz as check_out_at, null::text as reason,
   null::timestamptz as requested_at`;
 const correctionColumns = sql`
   'correction'::text as kind, 1 as place, r.on_date as day, null::timestamptz as at, r.id,
   r.employee_id, null::text as type, null::boolean as placed, null::int as distance_m,
-  null::boolean as within_geofence, null::boolean as clock_ahead,
+  null::boolean as within_geofence, null::boolean as clock_ahead, null::boolean as no_job_site,
   null::uuid as attendance_site_id, null::boolean as at_site, null::int as accuracy_m,
   null::uuid as selfie_file_id, r.check_in_at, r.check_out_at, r.reason,
   r.created_at as requested_at`;
@@ -132,6 +134,7 @@ const queueRowJson = sql`jsonb_build_object(
   'kind', q.kind, 'day', q.day, 'at', ${instant(sql`q.at`)}, 'id', q.id,
   'employee_id', q.employee_id, 'type', q.type, 'placed', q.placed, 'distance_m', q.distance_m,
   'within_geofence', q.within_geofence, 'clock_ahead', q.clock_ahead,
+  'no_job_site', q.no_job_site,
   'attendance_site_id', q.attendance_site_id, 'at_site', q.at_site, 'accuracy_m', q.accuracy_m,
   'selfie_file_id', q.selfie_file_id, 'check_in_at', q.check_in_at,
   'check_out_at', q.check_out_at, 'reason', q.reason, 'requested_at', q.requested_at)`;
@@ -214,8 +217,14 @@ function toDecideDto(
     occurredAt: iso(row.at) ?? '',
     cause: checkInReviewCause({
       placed: row.placed === true,
+      noJobSite: row.no_job_site === true,
       distanceM: row.distance_m,
       withinGeofence: row.within_geofence === true,
+      // At an office nothing but the fix marks one inside the radius for review.
+      precise:
+        row.at_site === true &&
+        row.accuracy_m !== null &&
+        row.accuracy_m <= WORKSHOP_DEFAULTS.attendance.geofenceMetres,
       clockAhead: row.clock_ahead === true,
     }),
     placeName:

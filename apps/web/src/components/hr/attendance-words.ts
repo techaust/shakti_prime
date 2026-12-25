@@ -60,7 +60,7 @@ export async function decisionWords(): Promise<(row: AttendanceToDecideDto) => S
             ? t('happened.awayUnnamed', { when, metres })
             : t('happened.away', { when, metres, place })
         : row.atSite
-          ? t('happened.nearSite', { when })
+          ? t(row.cause === 'no_job_site' ? 'happened.atJob' : 'happened.nearSite', { when })
           : place === null
             ? when
             : t('happened.near', { when, place }),

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MoneySchema } from '../catalogue/enums';
+import { ItemUnitSchema, MoneySchema } from '../catalogue/enums';
 import { IdSchema } from '../ids';
 
 /** What happened to an order, by the rows that keep it. */
@@ -44,6 +44,49 @@ export const OrderPaidDto = z
   })
   .strict();
 export type OrderPaidDto = z.infer<typeof OrderPaidDto>;
+
+/**
+ * What ends with a confirmed order when it is cancelled: what the question before it says. A null
+ * is what the reader may not read, and never that there is none of it.
+ */
+export const OrderCancelEndsDto = z
+  .object({
+    /** The first items set aside for it, by name, and how many items there are in all. */
+    stock: z
+      .object({
+        items: z.array(
+          z.object({ name: z.string(), unit: ItemUnitSchema, qty: z.string() }).strict(),
+        ),
+        count: z.number().int().min(0),
+      })
+      .strict()
+      .nullable(),
+    project: z
+      .union([
+        z.literal('none'),
+        z
+          .object({
+            id: IdSchema,
+            projectNo: z.string(),
+            /** `kept`: work on it has begun, so its Project Manager is told to close it. */
+            becomes: z.enum(['cancelled', 'kept', 'finished']),
+            /** The visits still to come that are cancelled with it, and the first one's time. */
+            visits: z
+              .object({
+                count: z.number().int().min(0),
+                confirmed: z.number().int().min(0),
+                first: z.iso.datetime().nullable(),
+              })
+              .strict(),
+          })
+          .strict(),
+      ])
+      .nullable(),
+    /** Whether a referral commission of it is cancelled. */
+    commission: z.boolean().nullable(),
+  })
+  .strict();
+export type OrderCancelEndsDto = z.infer<typeof OrderCancelEndsDto>;
 
 /** A document of an order that exists and that the reader may open. */
 export const OrderPaperDto = z

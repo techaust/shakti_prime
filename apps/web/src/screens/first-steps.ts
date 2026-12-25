@@ -62,13 +62,11 @@ export function partsOf<K extends HomeFirstStepKind>(
 
 interface StepPage {
   href: Route;
-  /** The menu screens that open it; any one does. */
-  screens: readonly string[];
+  /** The menu screen that opens it. */
+  screen: string;
 }
 
-const page = (href: string, ...screens: string[]): StepPage => ({ href: href, screens });
-/** Whoever reads no price keeps the items on pages of their own, where these addresses lead them. */
-const items = (path: string) => page(`/price-master${path}`, 'price-master', 'catalogue');
+const page = (href: string, screen: string): StepPage => ({ href, screen });
 
 const STAFF_PAGE = {
   shift: page('/hr/shifts', 'hr-shifts'),
@@ -102,7 +100,15 @@ export const isTheirs = ({ way }: Pick<FirstStepLine, 'way'>): boolean =>
   way.kind !== 'ask' && way.kind !== 'askGroup';
 
 /** The page a step is taken on: the record itself where there is one, else its list. */
-function pageOf(line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>): StepPage {
+function pageOf(
+  line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>,
+  reach: Pick<HomeReach, 'answers'>,
+): StepPage {
+  /** Whoever reads no price keeps the items on pages of their own. */
+  const items = (path: string) =>
+    reach.answers('price-master')
+      ? page(`/price-master${path}`, 'price-master')
+      : page(`/catalogue${path}`, 'catalogue');
   const [entityId] = line.entityIds;
   const only = line.entityIds.length === 1 ? entityId : undefined;
   switch (line.step) {
@@ -156,10 +162,8 @@ function wayTo(
 ): FirstStepLine['way'] {
   if (!may) return { kind: 'ask' };
   if (group && !scope.coversGroup) return { kind: scope.mayWiden ? 'widen' : 'askGroup' };
-  const { href, screens } = pageOf(line);
-  return screens.some((screen) => reach.answers(screen))
-    ? { kind: 'do', href }
-    : { kind: 'narrow' };
+  const { href, screen } = pageOf(line, reach);
+  return reach.answers(screen) ? { kind: 'do', href } : { kind: 'narrow' };
 }
 
 /**

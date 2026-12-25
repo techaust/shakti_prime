@@ -1,4 +1,11 @@
-import { DomainError, IdempotencyKeySchema, newId, type Principal } from '@shakti/contracts';
+import {
+  DomainError,
+  EntityIdSchema,
+  IdempotencyKeySchema,
+  newId,
+  onlySeenIsOff,
+  type Principal,
+} from '@shakti/contracts';
 import {
   executeQuery,
   type ClientMeta,
@@ -16,6 +23,7 @@ import {
 import { sectionEntities, type HomeSection } from '../screens/home';
 import { TEST_CLOCK_COOKIE, testClockFrom } from '../test-clock';
 import { nudgeOutbox } from '../workers/outbox';
+import { toResult, type ActionResult } from './result';
 
 /** The caller of an action; `unauthorized` when nobody is signed in. */
 export async function signedIn(): Promise<Principal> {
@@ -121,8 +129,10 @@ export interface Schema<T> {
 export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    if (parsed.error.issues.every((i) => i.path[0] === 'seen')) {
-      throw new DomainError('conflict', 'facts of another form', { reason: 'conflict' });
+    if (onlySeenIsOff(parsed.error.issues)) {
+      throw new DomainError('conflict', 'the page sent facts of another form', {
+        reason: 'conflict',
+      });
     }
     throw new DomainError('validation_failed', 'invalid input', {
       issues: parsed.error.issues.map((i) => ({
@@ -132,4 +142,38 @@ export function parseInput<T>(schema: Schema<T>, raw: unknown): T {
     });
   }
   return parsed.data;
+}
+
+/** The company an input names, which narrows the request; a list may leave it out. */
+function companyOf(rawInput: unknown): number | undefined {
+  if (typeof rawInput !== 'object' || rawInput === null || !('entityId' in rawInput)) {
+    return undefined;
+  }
+  return parseInput(EntityIdSchema.optional(), rawInput.entityId);
+}
+
+type QueryCall = Parameters<typeof executeQuery>;
+
+type NamedRead<T> = (who: QueryCall[0], within: QueryCall[1]) => Promise<T>;
+
+/**
+ * Runs one read for the signed-in person: in the company its input names, with the rights they hold
+ * there, as its page shows them, neither more nor less for the other companies they view beside it;
+ * or, when the input names none, over every company of their request, with the rights held in each
+ * of them. A company they do not view, or hold no role in, is `forbidden`.
+ */
+export function readAsHeld<T>(
+  name: string,
+  rawInput: unknown,
+  run: NamedRead<T>,
+): Promise<ActionResult<T>> {
+  return toResult(name, async () => {
+    const entityId = companyOf(rawInput);
+    const principal = entityId === undefined ? await signedIn() : await signedInIn(entityId);
+    const { requestId } = await requestMeta();
+    return run(principal, {
+      requestId,
+      ...(entityId === undefined ? {} : { entityIds: [entityId] }),
+    });
+  });
 }

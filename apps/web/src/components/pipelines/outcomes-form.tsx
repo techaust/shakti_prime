@@ -124,6 +124,7 @@ export function OutcomesForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={<FormFailure failure={formFailure} setting="callResults" />}
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('saveOutcomes')}
@@ -131,7 +132,6 @@ export function OutcomesForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={formFailure} setting="callResults" />
         <p className="text-text-muted">{t('outcomesAtOnce')}</p>
         {form.length === 0 ? (
           <EmptyState title={t('outcomesNone')} message={t('outcomesEmpty')} action={addButton} />

@@ -62,6 +62,8 @@ import { findIngestSource } from '../../src/queries/crm/ingest-sources';
 import { homeFirstSteps } from '../../src/queries/home/first-steps';
 import { bankFacts } from '../../src/queries/org/bank-details';
 import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
+import { readPriceSheet } from '../../src/queries/pricing/price-sheet';
+import { previewQuote } from '../../src/queries/sales/quote-builder';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
 
 // What Home calls missing against the commands it speaks for (docs/runs/phase7/fu-first-morning.md):
@@ -178,14 +180,27 @@ async function newLead(segment: Segment, tier: 'retail' | 'dealer' = 'retail') {
     accountId: lead.account.id,
     entityId: E,
     tierId: tierId(tier),
+    seen: { tierId: null },
   });
   return lead;
+}
+/** Approves a draft as somebody who has just read its page does. */
+async function approve(priceListId: string) {
+  const sheet = await asPrincipal(exec, (c) => readPriceSheet(c, { priceListId, limit: 1 }));
+  const seen = { notPriced: sheet.counts?.not_priced ?? 0, setByOthers: sheet.setByOthers ?? [] };
+  await run(exec, approvePriceList, { priceListId, seen });
 }
 const quoteOf = (opportunityId: string, itemId: string, worksContract = false) => ({
   entityId: E,
   opportunityId,
   lines: [{ itemId, qty: '1', worksContract }],
 });
+
+/** The same for a quote sent at the total its form shows, as a person makes one. */
+async function refusedAsShown(quote: ReturnType<typeof quoteOf>) {
+  const { totals } = await asPrincipal({ ...exec, entityIds: [E] }, (c) => previewQuote(c, quote));
+  return refusedFor(exec, createQuote, { ...quote, seen: { grandTotal: totals.grandTotal } });
+}
 
 const ids = { pump: '', panel: '', old: '', hub: '', vendor: '' };
 const purchase = (over: Record<string, unknown> = {}) => ({
@@ -352,7 +367,7 @@ describe('homeFirstSteps', () => {
     const list = await run(exec, createPriceList, { tierCode: 'retail', effectiveFrom: TODAY });
     expect(await step('price_list')).toMatchObject({ inUse: false, drafts: 1 });
     expect(await refusedFor(exec, createQuote, quote)).toBe('quote_price_list_missing');
-    await run(exec, approvePriceList, { priceListId: list.id });
+    await approve(list.id);
     // A list in use that prices nothing sells nothing.
     expect(await step('price_list')).toMatchObject({ inUse: false, tiersWithout: [] });
     expect(await refusedFor(exec, createQuote, quote)).toBe('quote_price_missing');
@@ -361,6 +376,7 @@ describe('homeFirstSteps', () => {
       itemId: ids.panel,
       price: '9000.00',
       reason: 'First price',
+      seen: { state: 'live', price: null },
     });
     expect(await step('price_list')).toBeUndefined();
     // The list is the group's, so it is in use in every company.
@@ -385,8 +401,9 @@ describe('homeFirstSteps', () => {
       itemId: ids.panel,
       price: '8000.00',
       reason: 'First price',
+      seen: { state: 'draft', price: null },
     });
-    await run(exec, approvePriceList, { priceListId: dealers.id });
+    await approve(dealers.id);
     expect(await step('price_list')).toBeUndefined();
   });
 
@@ -404,7 +421,7 @@ describe('homeFirstSteps', () => {
     expect(await refusedFor(exec, createQuote, quoteOf(lead.id, ids.old))).toBe(
       'quote_item_missing',
     );
-    expect(await refusedFor(exec, createQuote, quote)).toBeUndefined();
+    expect(await refusedAsShown(quote)).toBeUndefined();
     // No purchase waits for a split, so whoever buys is told of none.
     expect(await step('gst_rates', inventory)).toBeUndefined();
     expect(await step('gst_rates', accounts)).toBeDefined();
@@ -419,7 +436,7 @@ describe('homeFirstSteps', () => {
       effectiveFrom: TODAY,
     };
     await run(exec, setCompositeRule, { ...split, segment: 'commercial_epc' });
-    expect(await refusedFor(exec, createQuote, works)).toBeUndefined();
+    expect(await refusedAsShown(works)).toBeUndefined();
     expect(await step('gst_rates')).toMatchObject({ noSplit: ['residential_rooftop'] });
     await run(exec, setCompositeRule, { ...split, segment: 'residential_rooftop' });
     expect(await step('gst_rates')).toBeUndefined();
@@ -459,6 +476,7 @@ describe('homeFirstSteps', () => {
       itemId: ids.pump,
       price: '42000.00',
       reason: 'First price',
+      seen: { state: 'live', price: null },
     });
     expect(await step('pump_curve')).toEqual({ step: 'pump_curve', pumps: 1, itemId: ids.pump });
     expect(await step('pump_curve', converter)).toBeDefined();
@@ -491,10 +509,11 @@ describe('homeFirstSteps', () => {
         { flowLph: '16000', headM: '50' },
         { flowLph: '20000', headM: '30' },
       ],
+      seen: { curve: [] },
     });
     expect(await step('pump_curve')).toBeUndefined();
     await run(exec, recordSizing, size);
-    expect(await refusedFor(exec, createQuote, quote)).toBeUndefined();
+    expect(await refusedAsShown(quote)).toBeUndefined();
   });
 
   it('a hub and a vendor: until a purchase order can be made and its goods received', async () => {

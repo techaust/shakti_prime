@@ -98,21 +98,24 @@ export const itemSearchQuery = (ctx: Ctx, priceListId: string, text: string, lim
 export const kitSearchQuery = (ctx: Ctx, priceListId: string, text: string, limit: number) =>
   kitsOn(ctx, priceListId, limit, holds(k, text), closest(k, text));
 
-/** The items, and the kits where they may be sold, that match the text, the closest first. */
+/**
+ * The items, and the kits where they may be sold, that match the text, the closest first, and
+ * whether more match than `limit`.
+ */
 export async function matchingChoices(
   ctx: Ctx,
   priceListId: string,
   text: string,
   limit: number,
   kits: boolean,
-): Promise<QuoteChoiceDto[]> {
-  const items = await itemSearchQuery(ctx, priceListId, text, limit);
-  const sets = kits ? await kitSearchQuery(ctx, priceListId, text, limit) : [];
-  return [
+): Promise<{ choices: QuoteChoiceDto[]; more: boolean }> {
+  const items = await itemSearchQuery(ctx, priceListId, text, limit + 1);
+  const sets = kits ? await kitSearchQuery(ctx, priceListId, text, limit + 1) : [];
+  const found = [
     ...items.map((row) => ({ rank: row.rank, choice: itemChoice(row) })),
     ...sets.map((row) => ({ rank: row.rank, choice: kitChoice(row) })),
   ]
     .sort((a, b) => a.rank - b.rank || a.choice.name.localeCompare(b.choice.name))
-    .slice(0, limit)
     .map((row) => row.choice);
+  return { choices: found.slice(0, limit), more: found.length > limit };
 }

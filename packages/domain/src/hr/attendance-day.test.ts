@@ -50,6 +50,7 @@ function event(
     needsReview: false,
     withinGeofence: true,
     noPlace: false,
+    noJobSite: false,
     review: null,
     ...more,
   };
@@ -211,6 +212,22 @@ describe('classifyAttendanceDay', () => {
       }),
     );
     expect(both.marks).toEqual(['no_check_out', 'outside_geofence', 'no_place']);
+  });
+
+  it('marks a check-in at a job with no site as that, never as away from the office', () => {
+    const at = ist(MONDAY, '09:30');
+    const noSite = { needsReview: true, withinGeofence: false, noJobSite: true } as const;
+    const one = classifyAttendanceDay(day({ checkIns: [event('site_in', at, noSite)] }));
+    expect(one).toMatchObject({ status: 'waiting_review', marks: ['no_job_site'] });
+    const both = classifyAttendanceDay(
+      day({
+        checkIns: [
+          event('site_in', at, { ...noSite, review: 'accepted' }),
+          event('office_out', ist(MONDAY, '18:00'), { ...noSite, noJobSite: false }),
+        ],
+      }),
+    );
+    expect(both.marks).toEqual(['no_check_out', 'outside_geofence', 'no_job_site']);
   });
 
   it('takes an approved request’s times in place of the check-ins, the newest counting', () => {

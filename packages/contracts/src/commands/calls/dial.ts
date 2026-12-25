@@ -95,6 +95,10 @@ export const DialPlanDto = z
     dndCheckedAt: z.iso.datetime().nullable(),
     allowed: z.boolean(),
     refusals: z.array(z.enum(DIAL_REFUSAL_REASONS)),
+    /** The server's moment of this plan, which a screen sets its own clock against. */
+    asOf: z.iso.datetime(),
+    /** When the calling hours next begin or end, from which on this plan no longer holds. */
+    hoursTurnAt: z.iso.datetime(),
   })
   .strict();
 export type DialPlanDto = z.infer<typeof DialPlanDto>;

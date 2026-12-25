@@ -1,6 +1,7 @@
 // The Agent Inbox's and the agents screen's reading of agents (docs/03-roadmap-appendix/phase1.md §7.1). Pure
 // functions, so the screens and their tests share them; browser code, so no contracts values.
 
+import { withoutCommas } from '@shakti/ui/commas';
 import type en from '../../messages/en.json';
 
 /** An action type's name under `agents.actionTypes`. */
@@ -79,54 +80,14 @@ export function agentFieldName(name: string): AgentFieldNameKey | undefined {
     : undefined;
 }
 
-/** What a key press does on the inbox list, or undefined for a key it leaves alone. */
-export type InboxKeyAction =
-  'next' | 'previous' | 'approve' | 'edit' | 'reject' | 'open' | 'dismiss';
-
-export function inboxKeyAction(event: {
-  key: string;
-  altKey: boolean;
-  ctrlKey: boolean;
-  metaKey: boolean;
-}): InboxKeyAction | undefined {
-  if (event.altKey || event.ctrlKey || event.metaKey) return undefined;
-  switch (event.key) {
-    case 'j':
-    case 'J':
-    case 'ArrowDown':
-      return 'next';
-    case 'k':
-    case 'K':
-    case 'ArrowUp':
-      return 'previous';
-    case 'a':
-    case 'A':
-      return 'approve';
-    case 'e':
-    case 'E':
-      return 'edit';
-    case 'r':
-    case 'R':
-      return 'reject';
-    case 'o':
-    case 'O':
-      return 'open';
-    case 'd':
-    case 'D':
-      return 'dismiss';
-    default:
-      return undefined;
-  }
-}
-
 /**
  * Rupees typed into the spending limit, as whole paise: digits with at most two after the point;
  * empty means no limit. Undefined for anything else.
  */
 export function paiseFromRupees(typed: string): number | null | undefined {
-  const value = typed.trim().replaceAll(',', '');
+  const value = withoutCommas(typed);
   if (value === '') return null;
-  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value);
+  const match = /^(\d{1,9})(?:\.(\d{1,2}))?$/.exec(value ?? '');
   if (match === null) return undefined;
   const rupees = Number(match[1]);
   const paise = Number((match[2] ?? '').padEnd(2, '0'));

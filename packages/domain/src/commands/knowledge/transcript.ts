@@ -121,16 +121,14 @@ export const correctKnowledgeTranscript = defineCommand({
       .limit(1);
     if (seen !== undefined) await holdVaultUpload(ctx.tx, seen.fileId);
     const row = await lockKnowledgeFile(ctx, input.knowledgeFileId);
-    if (input.seen !== undefined) {
-      const correctedAt = row.transcriptCorrectedAt?.toISOString() ?? null;
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { transcriptCorrectedAt: correctedAt },
-        dto: TranscriptAsRead,
-        // Whoever sent the file to be read again is on its row too: when, and not who.
-        by: { at: correctedAt },
-      });
-    }
+    const correctedAt = row.transcriptCorrectedAt?.toISOString() ?? null;
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { transcriptCorrectedAt: correctedAt },
+      dto: TranscriptAsRead,
+      // Whoever sent the file to be read again is on its row too: when, and not who.
+      by: { at: correctedAt },
+    });
     if (row.sourceType !== 'audio') {
       throw new DomainError('validation_failed', 'only a recording has a transcript', {
         reason: 'knowledge_transcript_not_audio',

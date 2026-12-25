@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  EmployeeFormFacts,
   newId,
   type EmployeeDto,
   type HolidayDto,
@@ -105,6 +106,9 @@ async function balanceAs(reader: Principal, employeeId: string, leaveTypeId: str
     return rows[0] ?? { n: 0, movements: 0 };
   });
 }
+
+/** What HR's form opened with for this record. */
+const formOf = (employee: EmployeeDto) => EmployeeFormFacts.parse(employee);
 
 /** A shift's values as those of one that does not exist yet. */
 const asNew = (s: ShiftDto) => ({ ...asRead(s), id: undefined, expectedUpdatedAt: undefined });
@@ -237,6 +241,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
       shiftId: oldShift.id,
       office: null,
       joinedOn: '2030-01-01',
+      seen: formOf(worker),
     });
     expect(edited).toMatchObject({ managerId: boss.id, shiftId: oldShift.id });
     // A manager who has left is still refused as a new choice.
@@ -250,6 +255,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
         shiftId: shift.id,
         office: null,
         joinedOn: '2030-01-01',
+        seen: formOf(aEmployee),
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'employee_manager_missing' });
   });
@@ -270,6 +276,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
         shiftId: null,
         office: null,
         joinedOn: '2030-01-01',
+        seen: formOf(own),
       }),
     ).toMatchObject({ code: 'forbidden', reason: 'employee_own_sign_in' });
     // Another HR person may change it.
@@ -283,6 +290,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
         shiftId: null,
         office: null,
         joinedOn: '2030-01-01',
+        seen: formOf(own),
       }),
     ).resolves.toMatchObject({ userId: null });
   });
@@ -305,6 +313,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
       shiftId: null,
       office: null,
       joinedOn: '2030-01-01',
+      seen: formOf(aEmployee),
     };
     expect((await failure(lead, updateEmployee, editable)).code).toBe('forbidden');
     expect(
@@ -329,6 +338,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
         shiftId: null,
         office: null,
         joinedOn: '2030-01-01',
+        seen: formOf(aEmployee),
       }),
     ).toMatchObject({ code: 'not_found', reason: 'employee_missing' });
     expect(
@@ -356,6 +366,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
         shiftId: shift.id,
         office: null,
         joinedOn: '2030-01-01',
+        seen: formOf(leadEmployee),
       }),
     ).toMatchObject({ code: 'validation_failed', reason: 'employee_manager_cycle' });
     expect(await failure(hr, createEmployee, employeeInput({ managerId: newId() }))).toMatchObject({
@@ -375,6 +386,7 @@ describe('hr.employee.create, .update and .deactivate', () => {
       shiftId: shift.id,
       office: 'Pune',
       joinedOn: '2024-02-01',
+      seen: formOf(temp),
     });
     expect(updated).toMatchObject({ name: `Moved ${TAG}`, office: 'Pune', joinedOn: '2024-02-01' });
     expect(

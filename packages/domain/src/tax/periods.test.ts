@@ -163,9 +163,9 @@ it('never leaves a day with two rates, and a rate set takes no day from having o
         const from = random.int(1, 500);
         const lastDay = random.chance() ? undefined : days[from + random.int(0, 120)];
         rows = set(rows, `set ${String(step)}`, days[from] ?? '', lastDay) ?? rows;
-        covered(rows).forEach((n, day) => {
-          expect(n).toBeGreaterThanOrEqual(before[day] ?? 0);
-        });
+        // One comparison of all days: a million calls of `expect()` took the test's five seconds.
+        const lost = covered(rows).findIndex((n, day) => n < (before[day] ?? 0));
+        expect(days[lost]).toBeUndefined();
       } else {
         const free = random.chance();
         rows = takeBack(rows, taken.effectiveFrom, () => free);

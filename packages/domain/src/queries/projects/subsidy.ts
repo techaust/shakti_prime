@@ -1,18 +1,13 @@
 import {
   DomainError,
   GetSubsidyFlowInput,
-  SUBSIDY_GATE_KEYS,
-  SUBSIDY_QUEUE_LIMIT,
-  SUBSIDY_STAGES,
   SubsidyFlowDto,
-  SubsidyQueueDto,
-  SubsidyQueueInput,
   SubsidyViewDto,
   type DocumentRequirementKey,
   type SubsidyGateEventDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
-import { and, asc, eq, inArray, ne, notInArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 
@@ -210,88 +205,4 @@ export async function getSubsidyFlow(
           .from(schema.principals)
           .where(inArray(schema.principals.id, ids));
   return SubsidyViewDto.parse({ flow, requirements, people });
-}
-
-/** The stages a flow runs through, without its two ends. */
-const RUNNING = SUBSIDY_STAGES.filter((s) => s !== 'completed' && s !== 'cancelled');
-
-/**
- * `/projects/subsidy` (docs/03-roadmap-appendix/phase4.md §7.1): one company's running flows per
- * stage, and the gates waiting at their project's stage (to be sent, for the portal's or the
- * DISCOM's decision, or to be sent again after a rejection), the longest waiting first. Read from
- * the applications at a gated stage (`subsidy_applications_entity_state_idx`), each joined to its
- * one gate there (`subsidy_gates_gate_unique`), under the caller's row security
- * (tests/spike/subsidy-explain.ts).
- */
-export async function listSubsidyQueue(
-  ctx: SubsidyReadContext,
-  rawInput: unknown,
-): Promise<SubsidyQueueDto> {
-  const input = parseQueryInput(SubsidyQueueInput, rawInput, 'projects.subsidy.queue');
-  checkPermission(ctx.principal, 'projects.read', 'own');
-  requireCompany(ctx, input.entityId);
-  const a = schema.subsidyApplications;
-  const counts = await ctx.tx
-    .select({ stage: a.state, count: sql<number>`count(*)::int` })
-    .from(a)
-    .where(and(eq(a.entityId, input.entityId), notInArray(a.state, ['completed', 'cancelled'])))
-    .groupBy(a.state);
-  const rows = await subsidyQueueQuery(ctx.tx, input.entityId);
-  const shown = rows.slice(0, SUBSIDY_QUEUE_LIMIT);
-  const customers = new Map<string, { name: string; village: string | null }>();
-  if (shown.length > 0) {
-    const found = (await ctx.tx.execute(
-      sql`select project_id, account_name, village
-            from app.project_customers(${`{${shown.map((r) => r.projectId).join(',')}}`}::uuid[])`,
-    )) as unknown as { project_id: string; account_name: string; village: string | null }[];
-    for (const c of found)
-      customers.set(c.project_id, { name: c.account_name, village: c.village });
-  }
-  const byStage = new Map(counts.map((c) => [c.stage, c.count]));
-  return SubsidyQueueDto.parse({
-    entityId: input.entityId,
-    stages: RUNNING.map((stage) => ({ stage, count: byStage.get(stage) ?? 0 })),
-    gates: shown.map((r) => ({
-      gateId: r.gateId,
-      gate: r.gate,
-      state: r.state,
-      stateChangedAt: r.stateChangedAt.toISOString(),
-      projectId: r.projectId,
-      projectNo: r.projectNo,
-      customerName: customers.get(r.projectId)?.name ?? null,
-      village: customers.get(r.projectId)?.village ?? null,
-    })),
-    more: rows.length > SUBSIDY_QUEUE_LIMIT,
-  });
-}
-
-/**
- * The gates waiting of one company, the longest waiting first, one more than the list shows: the
- * applications at a gated stage, each with its gate there, not approved.
- */
-export function subsidyQueueQuery(tx: RequestTx, entityId: number) {
-  const a = schema.subsidyApplications;
-  const g = schema.subsidyGates;
-  const p = schema.projects;
-  return tx
-    .select({
-      gateId: g.id,
-      gate: g.gate,
-      state: g.state,
-      stateChangedAt: g.stateChangedAt,
-      projectId: p.id,
-      projectNo: p.projectNo,
-    })
-    .from(a)
-    .innerJoin(g, and(eq(g.applicationId, a.id), eq(g.gate, a.state)))
-    .innerJoin(p, eq(p.id, a.projectId))
-    .where(
-      and(
-        eq(a.entityId, entityId),
-        inArray(a.state, [...SUBSIDY_GATE_KEYS]),
-        ne(g.state, 'approved'),
-      ),
-    )
-    .orderBy(asc(g.stateChangedAt), asc(g.id))
-    .limit(SUBSIDY_QUEUE_LIMIT + 1);
 }

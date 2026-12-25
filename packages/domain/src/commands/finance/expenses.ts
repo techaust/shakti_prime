@@ -1,7 +1,9 @@
 import {
+  AsReadChange,
   CreateExpenseClaimInput,
   DomainError,
   ExpenseClaimDto,
+  ExpenseClaimFacts,
   SubmitExpenseClaimInput,
   UpdateExpenseClaimInput,
   type ExpenseCategory,
@@ -10,9 +12,11 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertOwnUpload } from '../../files/own-upload';
+import { canonicalJson } from '../../idempotency/hash';
 import { ownEmployee } from '../../hr/own-employee';
 import { istDay } from '../../projects/schedule';
 import { moneyFromPaise, toPaise } from '../../money/paise';
@@ -24,9 +28,9 @@ import { lineOverLimit, linePolicyLimit } from './expense-limits';
 /**
  * Expense claims (docs/03-roadmap-appendix/phase4.md §8.5, PRD FIN-07): a person's own claim,
  * made a draft (`create`), its lines changed while it is one (`finance.expense.claim.update`, the
- * whole list of lines each time, so a phone's last edit is the draft), then submitted once with a
- * receipt on every line (`submit`). Each is once by the client's ids: the claim's and each
- * line's. The audit trail records the claim's state, total and number of lines, never a line's
+ * whole list of lines each time, so a phone's last edit is the draft, unless the claim is no longer
+ * the one the edit began from), then submitted once with a receipt on every line (`submit`). Each is
+ * once by the client's ids: the claim's and each line's. The audit trail records the claim's state, total and number of lines, never a line's
  * amount. Approval and reimbursement are FN5's. People only.
  */
 
@@ -193,6 +197,48 @@ async function checkLineRefs(
   }
 }
 
+interface Spends {
+  lines: readonly ExpenseClaimLineInput[];
+}
+
+/**
+ * Whether two claims have the same spends, whatever their order or how an amount is written. What
+ * was bought is compared as it is written: "100.50" is not "100.5".
+ */
+const sameSpends = (a: Spends, b: Spends): boolean =>
+  canonicalJson(ExpenseClaimFacts.parse(a)) === canonicalJson(ExpenseClaimFacts.parse(b));
+
+/**
+ * Holds a press to the spends its person saw (`assertAsRead()`), which reads a description of
+ * digits as a number, so one worded anew is refused here, told in the same way.
+ */
+async function assertSpendsAsSeen(
+  ctx: CommandContext,
+  claim: ClaimRow,
+  lines: readonly LineRow[],
+  seen: Spends,
+): Promise<void> {
+  const now = { lines: toClaimDto(claim, lines).lines };
+  const by = lastChangeOf([claim, ...lines]);
+  await assertAsRead(ctx, {
+    seen: { lines: [...seen.lines] },
+    now,
+    dto: ExpenseClaimFacts,
+    by,
+  });
+  if (sameSpends(now, seen)) return;
+  throw new DomainError('conflict', `claim ${claim.id} is worded otherwise since`, {
+    reason: 'changed_since_read',
+    // A draft is changed by its own person alone.
+    asRead: AsReadChange.parse({
+      changed: ['lines'],
+      by: by.id === ctx.principal.id ? { kind: 'self' } : null,
+      at: new Date(by.at ?? claim.updatedAt).toISOString(),
+      now: ExpenseClaimFacts.parse(now),
+    }),
+  });
+}
+
 function lineValues(line: ExpenseClaimLineInput) {
   // FN5: a draft's line carries its category's limit for anyone; `submit` sets the person's own.
   const policyLimit = linePolicyLimit(line.category, []);
@@ -251,8 +297,15 @@ export const createExpenseClaim = defineCommand({
       employeeId,
       claimantId,
     } = await ownClaim(ctx, input.id, input.entityId, false);
-    // The same claim sent again: the one already recorded, as it now stands.
-    if (already) return toClaimDto(already, await claimLines(ctx, already));
+    if (already) {
+      // The same claim sent again: the one already recorded, as it now stands. With other spends it
+      // is another claim, never answered as if they were kept.
+      const kept = toClaimDto(already, await claimLines(ctx, already));
+      if (sameSpends(kept, input)) return kept;
+      throw new DomainError('conflict', `claim ${already.id} is stored with other lines`, {
+        reason: 'expense_claim_lines_differ',
+      });
+    }
     const actor = { kind: 'principal' as const, principal: ctx.principal };
     transition(expenseClaimMachine, machineRecord(null, claimantId, []), 'create', {
       actor,
@@ -297,7 +350,8 @@ export const createExpenseClaim = defineCommand({
 /**
  * `finance.expense.claim.update`: the draft's lines as the person now has them; a line left out is
  * removed, a new one added, the rest changed. A claim no longer a draft answers
- * `expense_claim_not_draft`.
+ * `expense_claim_not_draft`; one with other spends than the change began from (`seen`), changed on
+ * the website or another phone since, `changed_since_read` with the claim as it stands.
  */
 export const updateExpenseClaim = defineCommand({
   name: 'finance.expense.claim.update',
@@ -322,8 +376,13 @@ export const updateExpenseClaim = defineCommand({
         state: claim.state,
       });
     }
-    await checkLineRefs(ctx, claim, input.lines);
     const before = await claimLines(ctx, claim);
+    if (input.seen !== undefined) {
+      // The same change again, its first answer lost, finds the claim as it wants it: held to.
+      if (sameSpends(toClaimDto(claim, before), input)) ctx.heldToPage?.();
+      else await assertSpendsAsSeen(ctx, claim, before, input.seen);
+    }
+    await checkLineRefs(ctx, claim, input.lines);
     const l = schema.expenseLines;
     const keep = input.lines.map((line) => line.id);
     await ctx.tx
@@ -372,7 +431,9 @@ export const updateExpenseClaim = defineCommand({
 
 /**
  * `finance.expense.claim.submit` (machine `submit`): the draft goes for approval, refused with
- * `expense_receipts_missing` unless it has at least one line and a receipt on every line.
+ * `expense_receipts_missing` unless it has at least one line and a receipt on every line, and with
+ * `changed_since_read` when its spends are not the ones the person saw as they sent it (`seen`): a
+ * claim sent for approval cannot be changed any more.
  */
 export const submitExpenseClaim = defineCommand({
   name: 'finance.expense.claim.submit',
@@ -382,6 +443,7 @@ export const submitExpenseClaim = defineCommand({
   input: SubmitExpenseClaimInput,
   output: ExpenseClaimDto,
   auditFields: CLAIM_AUDIT_FIELDS,
+  auditInput: auditedClaimInput,
   async handler(ctx, input) {
     const { claim, claimantId } = await ownClaim(ctx, input.id, input.entityId, true);
     if (!claim) {
@@ -390,6 +452,9 @@ export const submitExpenseClaim = defineCommand({
       });
     }
     const drafted = await claimLines(ctx, claim);
+    if (input.seen !== undefined && claim.state === 'draft') {
+      await assertSpendsAsSeen(ctx, claim, drafted, input.seen);
+    }
     transition(expenseClaimMachine, machineRecord(claim, claimantId, drafted), 'submit', {
       actor: { kind: 'principal', principal: ctx.principal },
       now: ctx.now,

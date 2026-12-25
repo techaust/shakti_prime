@@ -151,6 +151,15 @@ describe('field_newer_on_server', () => {
 });
 
 describe('the answer to a failed command', () => {
+  it('gives a refusal of the command’s own its words, also for a record the phone never held', () => {
+    const visit = new DomainError('not_found', 'x', { reason: 'attendance_visit_missing' });
+    expect(answerFailure(visit, 'state', false, ['attendance_visit_missing'])).toEqual({
+      status: 'rejected',
+      code: 'not_found',
+      reason: 'attendance_visit_missing',
+    });
+  });
+
   it('reads a removed record first, then the collection rule, then rejects with the reason', () => {
     const missing = new DomainError('not_found', 'x', { reason: 'project_missing' });
     expect(answerFailure(missing, 'state', false)).toEqual({
