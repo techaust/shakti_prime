@@ -13,6 +13,7 @@ import { ReinstateQuestion } from './reinstate-question';
 import { StandingSection } from './standing';
 
 vi.mock('../../actions/hr', () => ({
+  readLastDayVisits: vi.fn(),
   cancelLeaving: vi.fn(),
   deactivateEmployee: vi.fn(),
   reinstateEmployee: vi.fn(),

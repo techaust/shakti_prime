@@ -73,6 +73,7 @@ const ROW: ExpenseApprovalRowDto = {
   categories: ['food', 'fuel'],
   overLimitLines: 0,
   withinLimits: false,
+  goesTo: ['Meena Joshi'],
   mine: false,
 };
 const claims = async (query: Record<string, string> = {}) =>
@@ -226,6 +227,8 @@ describe('one expense claim', () => {
     expect(own).toContain('This is your own claim, so someone else decides it.');
     expect(own).not.toContain('Approve ₹');
     expect(own).not.toContain('Turn down');
+    expect(await claim({ can: none })).toContain('This claim waits for Meena Joshi');
+    expect(await claim({ goesTo: [], can: none })).not.toContain('Meena Joshi');
     expect(await claim({ state: 'manager_approved', can: none })).toContain(
       'This claim waits for Accounts',
     );

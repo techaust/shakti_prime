@@ -17,7 +17,7 @@ export function useFactsAsked<T>(
   refused: CommandFailure | undefined,
   /** The facts already read for the first `about`. */
   first?: T,
-): { facts: T | undefined; coming: boolean; unread: CommandFailure | undefined } {
+): { facts: T | undefined; coming: boolean; unread: boolean } {
   const { load, failure } = useQuery<T>();
   const input = about === undefined ? undefined : JSON.stringify(about);
   const changed = refused?.asRead === undefined ? 0 : refused.attempt;
@@ -40,7 +40,7 @@ export function useFactsAsked<T>(
     };
   }, [asked, input, known, load, read]);
   const facts = known ? got?.facts : undefined;
-  const unread = facts === undefined ? failure : undefined;
+  const unread = asked !== undefined && facts === undefined && failure !== undefined;
   return { facts, coming: asked !== undefined && facts === undefined && !unread, unread };
 }
 

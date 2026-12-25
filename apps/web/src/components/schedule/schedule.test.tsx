@@ -21,6 +21,7 @@ import { CrewList } from './crew-list';
 import { DayColumns } from './day-columns';
 import { DayBar } from './day-bar';
 import { DayList } from './day-list';
+import { NeedsSomebody } from './needs-somebody';
 import { VisitBand, VisitFacts } from './visit-parts';
 import { WaitingList } from './waiting-list';
 import { WeekTable } from './week-table';
@@ -367,6 +368,60 @@ describe('the day by the hour', () => {
         }),
       ),
     ).toContain('Asha: On leave until 03-12-2026');
+  });
+});
+
+describe('leave asked for and not decided yet', () => {
+  const asked = [
+    {
+      id: null,
+      personId: RAVI,
+      startsAt: at('2026-12-01T00:00'),
+      endsAt: at('2026-12-04T00:00'),
+      kind: null,
+      asked: true,
+      ownCompany: true,
+    },
+  ];
+
+  it('is said on the day and in the week, and never what leave it is', () => {
+    expect(read(dayOf({ away: asked }))).toContain('Asked to be away, not decided yet');
+    const week = read(weekOf({ slots: [], away: asked }));
+    expect(week).toContain('Asked to be away, not decided yet');
+    expect(week).not.toContain('On leave');
+  });
+
+  it('leaves the visit no clash', () => {
+    const met = clash({ kind: 'asked_away', slotId: null, projectNo: null });
+    const html = read(dayOf({ slots: [{ ...slot, conflicts: [met] }] }));
+    expect(html).not.toMatch(/clash/i);
+  });
+});
+
+describe('the visits somebody else has to go on', () => {
+  const one = {
+    id: slot.id,
+    projectNo: 'PRJ/0001',
+    subsidyStage: null,
+    stepKey: 'survey',
+    stepTitle: null,
+    customerName: 'Kamla Devi',
+    village: 'Sikar',
+    startsAt: at('2026-12-02T10:30'),
+    endsAt: at('2026-12-02T11:30'),
+    state: 'confirmed' as const,
+    who: 'Ravi',
+    ofCrew: false,
+  };
+
+  it('are named with the way to give each on, never why, and are nothing when there are none', () => {
+    const html = render(<NeedsSomebody entityId={1} read={{ visits: [one], total: 3 }} />);
+    expect(html).toContain('Somebody else has to go on 3 visits');
+    expect(html).toContain('Kamla Devi, Sikar: Wed 02-12-2026 at 10:30');
+    expect(html).toContain('Ravi. The person on this visit cannot come.');
+    expect(html).toContain(`href="/projects/schedule/1/${slot.id}/move"`);
+    expect(html).toContain('2 more are shown once these are given on.');
+    expect(render(<NeedsSomebody entityId={1} read={{ visits: [], total: 0 }} />)).toBe('');
   });
 });
 

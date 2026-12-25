@@ -61,6 +61,8 @@ const choices: PersonChoices = {
   shifts: [{ id: SHIFT, name: 'Office' }],
   managers: [{ id: BOSS, name: 'Meena Joshi', leave: true, claims: true }],
   people: [],
+  decidesInPlace: [],
+  hrSignIns: [],
   offices: ['Head office', 'Jodhpur hub'],
 };
 const NOW: EmployeeFormFacts = {

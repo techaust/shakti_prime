@@ -11,6 +11,7 @@ import { acted, button, click, mount, settled, unmount } from '../../testing/mou
 
 const actions = vi.hoisted(() => ({
   deactivateEmployee: vi.fn(),
+  readLastDayVisits: vi.fn(),
   reinstateEmployee: vi.fn(),
   cancelLeaving: vi.fn(),
 }));
@@ -128,6 +129,7 @@ async function readAgain(state: State) {
 beforeEach(() => {
   vi.clearAllMocks();
   for (const act of Object.values(actions)) act.mockResolvedValue({ ok: true, data: {} });
+  actions.readLastDayVisits.mockResolvedValue({ ok: true, data: { visits: [], others: 0 } });
 });
 afterEach(unmount);
 
@@ -142,7 +144,11 @@ describe('the acts on a last day', () => {
     await typeDay('30-11-2026');
     await click(button('Mark as left', question()));
     await settled();
-    expect(actions.deactivateEmployee.mock.calls[0]?.[0]).toEqual({ id: ID, leftOn: '2026-11-30' });
+    expect(actions.deactivateEmployee.mock.calls[0]?.[0]).toEqual({
+      id: ID,
+      leftOn: '2026-11-30',
+      seen: { visits: [], others: 0 },
+    });
     await readAgain(LEFT);
     expect(document.activeElement).toBe(button('Put back on the list'));
   });

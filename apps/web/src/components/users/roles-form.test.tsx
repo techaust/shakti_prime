@@ -19,6 +19,7 @@ const actions = vi.hoisted(() => ({
   reactivateUser: vi.fn(),
   resetTwoFactor: vi.fn(),
   suspendUser: vi.fn(),
+  readRoleChange: vi.fn(),
   clearSignInLock: vi.fn(),
 }));
 vi.mock('../../actions/admin', () => actions);

@@ -82,6 +82,12 @@ describe('what stands beside a project of its visits', () => {
     expect(html).not.toContain('No visit is booked.');
   });
 
+  it('says of a visit whose person cannot come that somebody else has to go, and names nobody', () => {
+    const html = render({ visits: { ...none, open: [{ ...visit, needsSomebody: true }] } });
+    expect(html).toContain('Somebody else has to go on this visit.');
+    expect(html).not.toContain('Ravi');
+  });
+
   it('says that none is booked, with the last one done', () => {
     expect(render({})).toContain('No visit is booked.');
     const done = render({ visits: { ...none, lastDone: { ...visit, state: 'done' } } });

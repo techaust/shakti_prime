@@ -8,10 +8,11 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { readLeaveRequest } from '../../../../../actions/hr';
+import { readLeaveRequest, readLeaveVisits } from '../../../../../actions/hr';
 import { AwayStrip } from '../../../../../components/hr/away-strip';
 import { ApproveLeave, TurnDownLeave } from '../../../../../components/hr/leave-questions';
 import { approveDetail, leaveSpan } from '../../../../../components/hr/leave-to-decide';
+import { VisitsAsked } from '../../../../../components/leaving/visits-asked';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -21,6 +22,7 @@ import { formatDate } from '../../../../../screens/format';
 import { anyOf } from '../../../../../screens/goes-to';
 import { istToday } from '../../../../../screens/ist';
 import { LEAVE_TO_DECIDE_HREF } from '../../../../../screens/leave';
+import { visitsShown } from '../../../../../screens/leaving';
 import { recordId } from '../../../../../screens/money-company';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +36,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * away, what is left of it, and the reason. Leave already answered says what was answered.
  */
 export default async function LeaveRequestPage({ params }: { params: Promise<{ id: string }> }) {
-  await screenAccess(navRequires('hr-leave'));
+  const screen = await screenAccess(navRequires('hr-leave'));
   const id = recordId((await params).id);
   const [t, words, read, span] = await Promise.all([
     getTranslations('leaveToDecide.one'),
@@ -56,6 +58,7 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
   }
   const r = read.data;
   const waits = r.state === 'requested';
+  const plans = screen.can('projects.schedule.write', 'entity');
   const days = (count: number) => words('dayCount', { count });
   return (
     <Page
@@ -75,12 +78,18 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
             person={r.employeeName}
             days={r.days}
             detail={await approveDetail(r)}
+            plans={plans}
             to={LEAVE_TO_DECIDE_HREF}
           />
         ) : null
       }
     >
       <LeaveStands request={r} dates={span(r.fromDate, r.toDate)} />
+      {r.canDecide ? (
+        <Suspense fallback={null}>
+          <VisitsInLeave id={r.id} plans={plans} />
+        </Suspense>
+      ) : null}
       <div className="@container min-w-0">
         <div className="grid min-w-0 items-start gap-x-9 gap-y-7 @2xl:grid-cols-3">
           <div className="min-w-0 @2xl:col-span-2">
@@ -146,6 +155,25 @@ export default async function LeaveRequestPage({ params }: { params: Promise<{ i
         </div>
       </div>
     </Page>
+  );
+}
+
+/** The visits that stand in the days asked for, for whoever decides; nothing where there is none. */
+async function VisitsInLeave({ id, plans }: { id: string; plans: boolean }) {
+  const [t, read] = await Promise.all([
+    getTranslations('leaveToDecide.one'),
+    readLeaveVisits({ id }),
+  ]);
+  if (read.ok && visitsShown(read.data) === 0) return null;
+  return (
+    <Section title={t('visits')}>
+      <VisitsAsked
+        of="leave"
+        visits={read.ok ? read.data : undefined}
+        unread={!read.ok}
+        plans={plans}
+      />
+    </Section>
   );
 }
 

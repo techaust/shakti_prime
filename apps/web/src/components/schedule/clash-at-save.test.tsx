@@ -78,6 +78,9 @@ const clash = (over: Partial<ScheduleConflictDto>): ScheduleConflictDto => ({
   ...over,
 });
 const LEAVE = clash({ unavailabilityKind: 'leave' });
+/** Leave asked for and not decided yet: told, and no reason asked. */
+const ASKED = clash({ kind: 'asked_away' });
+const ASKED_WORDS = 'Ravi asked to be away on this day, not decided yet.';
 const OTHER_VISIT = clash({
   kind: 'double_booking',
   slotId: id(9),
@@ -273,6 +276,27 @@ describe('a question whose save is refused for leave the check did not name', ()
     ]);
   });
 
+  it('leave only asked for is named, asks no reason, and the next press keeps the time', async () => {
+    actions.confirmSlot
+      .mockResolvedValueOnce(refused('schedule_asked_away', ASKED))
+      .mockResolvedValueOnce(saved);
+    await mount(
+      <ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />,
+    );
+    await click(button(en.schedule.visit.confirmVisit));
+    await settled();
+    await click(button(confirm.submit));
+    await settled();
+    expect(page()).toContain(ASKED_WORDS);
+    expect(reasonBox()).toBeNull();
+    await click(button(confirm.submit));
+    await settled();
+    expect(sent(actions.confirmSlot)).toEqual([
+      expect.objectContaining({ overrideReason: null, seenClashes: [] }),
+      expect.objectContaining({ overrideReason: null, seenClashes: [shown(ASKED)] }),
+    ]);
+  });
+
   it('any other refusal says its own words and asks no reason', async () => {
     actions.confirmSlot.mockResolvedValue({ ok: false, error: 'forbidden' });
     await mount(
@@ -378,6 +402,29 @@ describe('the form that books or moves a visit, refused in the same way', () => 
         overrideReason: WHY,
         seenClashes: [shown(OTHER_VISIT), shown(LEAVE)],
       }),
+    ]);
+  });
+
+  it.each([
+    { target: book, press: words.bookIt, action: bookVisit },
+    { target: book, press: words.keepTime, action: actions.proposeSlot },
+    { target: move, press: words.submitMove, action: actions.moveSlot },
+  ])('$press: names leave only asked for once, and saves at the next press', async (c) => {
+    actions.checkScheduleVisit.mockResolvedValue({ ok: true, data: { conflicts: [ASKED] } });
+    c.action.mockResolvedValue(saved);
+    await show(c.target);
+    await click(button(c.press));
+    await settled();
+    expect(c.action).not.toHaveBeenCalled();
+    expect(page()).toContain(en.schedule.conflicts.askedTitle);
+    expect(page()).toContain(ASKED_WORDS);
+    // Nothing clashes, so nothing says that it does.
+    expect(page()).not.toMatch(/clash/i);
+    expect(reasonBox()).toBeNull();
+    await click(button(c.press));
+    await settled();
+    expect(sent(c.action)).toEqual([
+      expect.objectContaining({ overrideReason: null, seenClashes: [shown(ASKED)] }),
     ]);
   });
 
@@ -752,6 +799,26 @@ describe('a crew somebody of has left the company', () => {
 });
 
 describe('somebody added to a crew who is on leave when it has a visit', () => {
+  it('who only asked for leave is named, and the next press saves the crew with no reason', async () => {
+    const words = en.schedule.crews;
+    const asked = { ...ASKED, personId: MEERA };
+    actions.saveCrew
+      .mockResolvedValueOnce(refused('schedule_asked_away', asked))
+      .mockResolvedValueOnce({ ok: true, data: {} });
+    await showCrew(pumps, [THE_RAVI, THE_MEERA]);
+    await click(button(words.save));
+    await settled();
+    expect(page()).toContain('Meera asked to be away when the crew has a visit, not decided yet.');
+    expect(page()).not.toMatch(/clash/i);
+    expect(reasonBox()).toBeNull();
+    await click(button(words.save));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({ overrideReason: null, seenClashes: [] }),
+      expect.objectContaining({ overrideReason: null, seenClashes: [shown(asked)] }),
+    ]);
+  });
+
   it('is named, once for all the visits the leave meets, and asked about again', async () => {
     const words = en.schedule.crews;
     const leave = { ...LEAVE, personId: MEERA };

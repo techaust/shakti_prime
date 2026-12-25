@@ -661,7 +661,7 @@ describe('My work, Leave', () => {
     const page = await pageMarkup(await AskLeavePage());
     expect(page).toContain('Casual leave, 4 left');
     expect(page).toContain('December 2026');
-    expect(page).toContain('Note for your manager');
+    expect(page).toContain('Note for whoever answers it');
   });
 });
 
@@ -712,7 +712,7 @@ describe('My work, Claims', () => {
     );
     const page = await claims();
     expect(page).toContain('Petrol, visits in Chomu');
-    expect(page).toContain('Your manager has it since 22-12-2026.');
+    expect(page).toContain('With Meena Joshi since 22-12-2026.');
     expect(page).toContain('The fuel bill could not be read');
     expect(page).toContain(`href="/my-work/claims/${waits.id}"`);
     expect(page).toContain('Yesterday');

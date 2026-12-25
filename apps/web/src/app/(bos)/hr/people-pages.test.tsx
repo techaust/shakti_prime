@@ -30,6 +30,9 @@ const actions = vi.hoisted(() => ({
     getLeaveScreen: vi.fn(),
     readLeaveRequest: vi.fn(),
     readLeaveAway: vi.fn(),
+    readLeaveVisits: vi.fn(() =>
+      Promise.resolve({ ok: true, data: { visits: [], others: 0 } as VisitsInTheWayDto }),
+    ),
     approveLeave: vi.fn(),
     rejectLeave: vi.fn(),
     cancelLeave: vi.fn(),
@@ -384,6 +387,8 @@ const WAITS: LeaveToDecideDto = {
   otherWaitingDays: 0,
   othersAway: { count: 0, names: [] },
   canApprove: true,
+  goesTo: ['Asha Devi'],
+  yours: true,
 };
 
 describe('Leave to decide', () => {

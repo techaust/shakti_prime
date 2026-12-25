@@ -3,7 +3,6 @@
 import type { VisitsInTheWayDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import type { CommandFailure } from '../screens/use-command';
 import { dayWithName } from '../../screens/calendar-days';
 import { istDay } from '../../screens/ist';
 import { visitsShown } from '../../screens/leaving';
@@ -22,19 +21,20 @@ export function VisitsAsked({
   of,
   visits,
   coming = false,
-  unread,
+  unread = false,
   plans,
 }: {
   of: VisitsAskedFor;
   visits: VisitsInTheWayDto | undefined;
   coming?: boolean;
-  unread?: CommandFailure | undefined;
+  /** They could not be read. */
+  unread?: boolean;
   /** The reader plans visits, and so may give them to somebody else. */
   plans: boolean;
 }) {
   const t = useTranslations('visitsAsked');
   if (visits === undefined) {
-    if (!coming && unread === undefined) return null;
+    if (!coming && !unread) return null;
     return (
       <span role="status" className="mt-2 block">
         {t(coming ? 'coming' : 'unread')}

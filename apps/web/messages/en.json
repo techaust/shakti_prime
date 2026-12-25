@@ -1135,7 +1135,7 @@
     "visits_after_last_day": "The visits after this last day are not those you were shown, so nothing is saved yet. Read them, then save again.",
     "visits_without_role": "The visits these roles would close are not those you were shown, so nothing is saved yet. Save again to read them.",
     "visits_of_project": "The visits of whoever is taken off are not those you were shown, so nothing is saved yet. Save again to read them.",
-    "schedule_asked_away": "Somebody on this visit asked to be away then, and it is not decided yet. Save again to keep this time, or choose somebody else."
+    "schedule_asked_away": "Somebody who goes asked to be away then, and it is not decided yet. Save again to keep it like this, or choose somebody else."
   },
   "auth": {
     "signIn": {
@@ -18441,7 +18441,8 @@
         "cancelled": "Taken back",
         "withdrawn": "Cancelled"
       },
-      "answered": "On {day}."
+      "answered": "On {day}.",
+      "visits": "Visits on these days"
     },
     "dayCount": "{count, plural, one {# day} other {# days}}"
   },
@@ -19677,8 +19678,8 @@
     "offered": "(not confirmed yet)",
     "others": "{count, plural, one {# more that you cannot open.} other {# more that you cannot open.}}",
     "othersOnly": "{count, plural, one {You cannot open this visit.} other {You cannot open these visits.}}",
-    "give": "Nobody is moved by this. Ask whoever plans the visits to send somebody else.",
-    "givePlans": "Nobody is moved by this. Open a visit to send somebody else.",
+    "give": "The visits are not moved for you. Ask whoever plans them to send somebody else.",
+    "givePlans": "The visits are not moved for you. Open a visit to send somebody else.",
     "coming": "Looking for visits in their name.",
     "unread": "The visits in their name could not be read."
   }

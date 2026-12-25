@@ -24,9 +24,10 @@ const actions = vi.hoisted(() => ({
   updateSubsidyApplication: vi.fn(),
 }));
 const assignProject = vi.hoisted(() => vi.fn());
+const readProjectLeaversVisits = vi.hoisted(() => vi.fn());
 const addCostLine = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/subsidy', () => actions);
-vi.mock('../../actions/projects', () => ({ assignProject }));
+vi.mock('../../actions/projects', () => ({ assignProject, readProjectLeaversVisits }));
 vi.mock('../../actions/project-board', () => ({ loadProjectStaff: vi.fn() }));
 vi.mock('../../actions/project-qc', () => ({ addCostLine }));
 vi.mock('./gate-pack', () => ({ GatePack: () => null }));

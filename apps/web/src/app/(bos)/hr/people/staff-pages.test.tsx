@@ -123,7 +123,9 @@ const found = (
 
 const NOTHING: PersonStandingDto = {
   openLeads: [],
+  projects: [],
   visits: [],
+  chats: [],
   leaveToDecide: [],
   correctionsToDecide: [],
   claimsToDecide: [],
@@ -561,8 +563,10 @@ describe("a leave on a person's page", () => {
 describe('the form of a person', () => {
   const choices = {
     shifts: [{ id: newId(), name: 'Office' }],
-    managers: [{ id: newId(), name: 'Meena Joshi' }],
+    managers: [{ id: newId(), name: 'Meena Joshi', leave: true, claims: true }],
     people: [],
+    decidesInPlace: [],
+    hrSignIns: [],
   };
   const site = (name: string, archivedAt: string | null = null) => ({ name, archivedAt });
   beforeEach(() => {
