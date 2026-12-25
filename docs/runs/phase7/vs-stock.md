@@ -743,7 +743,7 @@ Then lint, types, the unit tests, the suites of the three areas, the build and `
 
 ### 25-12-2026, seat 19 (lane 1106), in the cloud: the join with prices, projects, people and settings
 
-**What is held.** `feat/vs-areas` at a30f04b06 (pull request #496 as it stood at 07:00 UTC), taken in two steps: 0b8b1cd95 first, then a30f04b06, each by a merge commit. The six migrations of this branch stand behind its last, as 0490 to 0495, with their SQL unchanged; `db:generate` finds nothing. The functions, policies and indexes they define or make again were looked for in 0477 to 0489 of the other areas: none is touched there.
+**What is held.** `feat/vs-areas` at a30f04b06 (pull request #496 as it stood at 07:00 UTC), taken in two steps: 0b8b1cd95 first, then a30f04b06, each by a merge commit; #496 went to `main` with that very commit, and the merge of `main` (e9314a9c3) after it changed no file, so the branch stands on `main` itself. The six migrations of this branch stand behind its last, as 0490 to 0495, with their SQL unchanged; `db:generate` finds nothing. The functions, policies and indexes they define or make again were looked for in 0477 to 0489 of the other areas: none is touched there.
 
 **The clashes.**
 
@@ -784,14 +784,20 @@ Seen on the pages of people and settings and elsewhere, and left as they are, si
 
 **Tests added in this lane:** `typed-commas.test.ts` has a case for each reader (18 readers, the dealer's days, 24 sentences), `comma-boxes.test.tsx` 22 (eleven boxes in their forms), `serial-more.test.tsx` 6, `home/links.test.ts` 3, `home-stock-health.test.tsx` 2, `office-form.test.tsx` 9.
 
-**Checks at b0ccb1dba.**
+**Checks.** The code is that of 091056c16; the merge of `main` over it changed no file.
 
-- `typecheck` in all 12 workspaces, and `web` again after the last change; `lint` of the whole repository, `format:check` and `copy-lint`: passed.
-- Unit tests: `web` 437 files, 4,597 passed, 1 skipped and 2 failed (the order of the settings' lines and the unused sentence, both of the join); both are mended and those files passed again, and `web` was not run whole after it. The others: contracts 398, copy-lint 20, db 250, domain 4,690, tally-connector 151 (1 skipped), tokens 218, ui 308, voice 51, voice-agent 72 passed.
+- `format:check`, `typecheck` of `web`, its unit tests (438 files, 4,608 passed, 1 skipped), `build` and `js-budget` ran on it whole. `lint` of the whole repository, `typecheck` of all 12 workspaces and the other workspaces' unit tests ran just before the office's form was mended, and its two files were linted alone: contracts 398, copy-lint 20, db 250, domain 4,690, tally-connector 151 (1 skipped), tokens 218, ui 308, voice 51, voice-agent 72 passed.
 - Database, on a fresh one: the files of the three areas and of what this branch touches, not the three suites whole: db 47 files, 2,714 passed; domain 91 files, 1,858 passed; web 19 files, 219 passed. The whole suites last passed at 616f98b50's code, before the second join (db 4,039, domain 4,196, web 1,042 passed and 3 skipped); GitHub runs them whole on the pull request.
-- `build` and `js-budget`: 185 pages within their limits, none raised. In bytes: counting 188,806 of 190,000 (1,194 free), Home 183,042 of 185,000, picking 194,194 of 206,000, a dispatch's list 180,943 of 184,000, the overview 180,621 of 185,000, a serial number 183,303 of 211,000. **Close to their limits, and none of them this branch's page:** calling 198,904 of 199,000 (96 free), projects 191,837 of 192,000 (163 free), payment terms 187,597 of 188,000, an order 211,505 of 212,000, teams 209,516 of 210,000.
+- `js-budget`: 185 pages within their limits, none raised. In bytes: counting 188,806 of 190,000 (1,194 free), Home 183,042 of 185,000, picking 194,194 of 206,000, a dispatch's list 180,943 of 184,000, the overview 180,621 of 185,000, a serial number 183,303 of 211,000.
 
-JOURNEYS
+**For the lead.**
+
+- **Two pages of other areas stand at their limit on this tree:** calling has 96 bytes left (198,904 of 199,000) and projects 163 (191,837 of 192,000). `feat/vs-leads` (7bfc07292) gives calling 1,280. Next closest: payment terms 187,597 of 188,000, teams 209,516 of 210,000, an order 211,505 of 212,000.
+- The `type="number"` boxes of the second table still lose a comma. That the browser drops it is known of Chromium and was not tried here.
+
+**Pictures to draw** (none was written here): `dispatch-sheet`, `inventory-home`, and `stock-list` on a phone, as the entry of lane 1088 says; `inventory-home-gm-view` only if the tabs moved by a figure. No page of the other areas should look different: what changed there is said only in a refusal.
+
+**Journeys:** run by the seat on this build, in the Linux image, each project on a fresh database of its own, pictures not compared. The results follow here.
 
 ## Review
 
