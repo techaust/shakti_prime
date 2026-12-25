@@ -207,6 +207,7 @@ const request = (change: Partial<LeaveRequestRowDto> = {}): LeaveRequestRowDto =
 });
 const leaveScreen = (change: Partial<LeaveScreenDto> = {}): LeaveScreenDto => ({
   own: [{ id: employeeId, entityId: 1, name: 'Neha Saini' }],
+  left: false,
   leaveTypes: [{ id: newId(), entityId: 1, name: 'Casual leave' }],
   balances: [{ leaveTypeId: newId(), leaveTypeName: 'Casual leave', days: 4, employeeId }],
   requests: [request()],
