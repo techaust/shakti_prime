@@ -446,6 +446,8 @@ The failed `explain.log` was my measuring script, which asked for a function by 
 | Unit tests of all workspaces, not from the cache | `6aa6a9876` | contracts 392, db 249, domain 4,552, web 3,736 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed. The field app was not looked at |
 | The whole suite, once, on a fresh database | `738da13a5` | 3 failed, below; mended |
 | Typecheck of web, lint of `components`, web's unit tests, `format:check`, the production build, page sizes | `b5cee70b5` | clean; 3,737 passed, 1 skipped; every page within its limit |
+| Typecheck of domain and db, lint of domain's tests and `components`, copy-lint, `format:check` | `fe2b51596` | clean |
+| Journeys `calling` and `whatsapp-quotes` again, on the build of `b5cee70b5`, 54334 as the full journeys left it | `fe2b51596` | light 30, dark 30, phone 30 passed; none failed |
 | `lead-person-told`, `dispatch-return-lists`, `inbox-rights` again | the text of `5270c900a` | all passed |
 | `shared-erasure`, `privacy`, `privacy-coverage`, `joined-erasure`, `asked-by-another`, `agent-refusals`, on the last text of `app.erase_privacy_subject()` | `05dfa6a8f` | 307 passed, none failed. The function was put into the used database 54332 by hand, from the migration's own text: that database holds the text of before, and a changed migration is refused there |
 
@@ -467,7 +469,7 @@ The three that had failed on the used database all pass there, so each failure w
 - `privacy.spec.ts`, "as the General Manager": 558 open cases stood before it.
 
 #### The pictures, looked at (light, dark and phone; axe clean)
-Calling in its four states, the search, "Who asked?" with its errors and "Add a number", the leads list, Converting, the customer, both cases, logging a case and a visit's details. Two faults were this slice's, both mended:
+Calling in its four states, the search, the dialog that sends a quote ("It goes to Ramkishan Bunkar, phone ending 0061"), "Who asked?" with its errors and "Add a number", the leads list, Converting, the customer, both cases, logging a case and a visit's details. Two faults were this slice's, both mended:
 - **On the phone a lead found by the search ran past the card's edge**, now that "We don't know who asked" stands in it. The words go on as many lines as they need.
 - **"Who asked?" sent with the name or the reason empty said only "Some details are missing or incorrect".** It now says "Enter their name." or "Say who told you.", sends nothing and goes to that field (`who-asked-dialog.test.tsx`, "says what is still to be typed").
 
