@@ -1,4 +1,4 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page, Request } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -86,15 +86,51 @@ async function openQueue(page: Page) {
   return dataGrid(page, TO_DECIDE);
 }
 
+/**
+ * What Leave to decide was given each time it was read from now on. An approved leave stood in the
+ * list to the end of the wait twice, and nothing said whether the page had read it again.
+ */
+function queueReads(page: Page, span: string) {
+  const told: string[] = [];
+  const isRead = (request: Request) =>
+    request.method() === 'GET' && new URL(request.url()).pathname === '/hr/leave';
+  page.on('requestfailed', (request) => {
+    if (isRead(request)) told.push(`lost: ${request.failure()?.errorText ?? 'no reason'}`);
+  });
+  page.on('response', (response) => {
+    if (!isRead(response.request())) return;
+    const n = told.push(`${String(response.status())}, not read to its end`) - 1;
+    response.text().then(
+      (text) => {
+        const days = text.includes(span) ? 'with' : 'without';
+        told[n] = `${String(response.status())}, ${days} these days`;
+      },
+      () => undefined,
+    );
+  });
+  /** The leave has left the list; if not, the error says what the page was given. */
+  return async (request: Locator): Promise<void> => {
+    await expect(request)
+      .toHaveCount(0)
+      .catch((e: unknown) => {
+        throw new Error(
+          `${span} still waits. The list was read ${String(told.length)} times: ${told.join('; ')}`,
+          { cause: e },
+        );
+      });
+  };
+}
+
 /** Approves on its row the one person's leave of these days. */
 async function approveInQueue(page: Page, name: string, span: string) {
   const request = rowOf(await openQueue(page), span).filter({ hasText: name });
   await (
     await hydrated(request.getByRole('button', { name: `Approve the leave of ${name}` }))
   ).click();
+  const gone = queueReads(page, span);
   await page.getByRole('alertdialog').getByRole('button', { name: 'Approve the leave' }).click();
   await expect(page.getByText('Leave approved.')).toBeVisible();
-  await expect(request).toHaveCount(0);
+  await gone(request);
 }
 
 test.describe('as a tele-caller and her team lead, leave', () => {
@@ -172,10 +208,11 @@ test.describe('as a tele-caller and her team lead, leave', () => {
     await question.getByRole('button', { name: 'Not now' }).click();
     await expect(approve).toBeFocused();
     await approve.click();
+    const gone = queueReads(lead, span);
     await question.getByRole('button', { name: 'Approve the leave' }).click();
     await expect(lead.getByText('Leave approved.')).toBeVisible();
     await expect(lead).toHaveURL(/\/hr\/leave$/);
-    await expect(rowOf(dataGrid(lead, TO_DECIDE), span).filter({ hasText: name })).toHaveCount(0);
+    await gone(rowOf(dataGrid(lead, TO_DECIDE), span).filter({ hasText: name }));
     await lead.context().close();
 
     // Back with her: approved, and the day is off her balance.
@@ -340,6 +377,8 @@ test.describe('approved leave cancelled, and a request taken back', () => {
     // With no signal the question does not open, and says so; the page stays, and the next press
     // with signal opens it.
     await hydrated(cancelButton(page));
+    // What shows a message is fetched once the page is at rest; without it nothing could say so.
+    await page.waitForLoadState('networkidle');
     await page.context().setOffline(true);
     await cancelButton(page).click();
     await expect(page.getByText('This did not open. Check your connection')).toBeVisible();

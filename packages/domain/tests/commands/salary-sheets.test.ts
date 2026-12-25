@@ -16,6 +16,7 @@ import {
   createTestPrincipal,
   createTestUser,
   principalFor,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -487,7 +488,7 @@ describe('each employee once (PRD HR-04)', () => {
     expect(Object.keys(rows[0]?.after_json ?? {}).sort()).toEqual(
       ['claimCount', 'monthEnd', 'peopleCount', 'runCount', 'sheetReason', 'version'].sort(),
     );
-    const text = JSON.stringify(rows);
+    const text = withoutIds(rows);
     expect(text).not.toContain('400');
     expect(text).not.toContain('hr4 paid after leaving');
     expect(text).not.toContain('9811112222');
@@ -847,7 +848,7 @@ describe("the days equal HR2's", () => {
       return { checked, versions, contents };
     });
     expect(answers.contents.length).toBeGreaterThan(0);
-    const text = JSON.stringify(answers);
+    const text = withoutIds(answers);
     for (const secret of [
       '9811112222',
       '28.0229',

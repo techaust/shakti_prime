@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
   dataGrid,
@@ -75,16 +75,21 @@ async function answersOf(
     async (route) => {
       const request = route.request();
       unread += 1;
-      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-      if (response !== undefined) {
+      let response: APIResponse;
+      try {
+        response = await route.fetch({ maxRedirects: 0 });
         answers.push({
           kind: request.method() === 'POST' ? 'action' : request.resourceType(),
           text: await response.text(),
         });
+      } catch (e) {
+        // The browser is told, and the journey fails there and then with the address.
+        await route.abort().catch(() => undefined);
+        throw new Error(`${request.method()} ${request.url()} gave no answer`, { cause: e });
+      } finally {
+        unread -= 1;
       }
-      unread -= 1;
-      // The page closed or gave the part up: it never reached the browser.
-      if (response === undefined) return;
+      // Given up by the page meanwhile, it never reached the browser.
       await route.fulfill({ response }).catch(() => undefined);
     },
   );

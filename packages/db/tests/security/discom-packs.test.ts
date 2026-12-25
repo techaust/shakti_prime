@@ -24,6 +24,7 @@ import {
   principalFor,
   removeEntityMatrixFixture,
   withoutContext,
+  withoutIds,
 } from '../../src/testing/index';
 
 const P = '01990000-0000-7000-8000-000000a1';
@@ -465,11 +466,17 @@ describe('the print definer', () => {
 
   it('carries no identity digit and no price, rate or cost', async () => {
     const pack = await newPack(1);
-    const read = await trial(worker(1), forPrint(pack));
-    const json = JSON.stringify(read);
+    const { requestedAt, ...rest } = (await trial(worker(1), forPrint(pack))) as Record<
+      string,
+      unknown
+    >;
+    // When it was asked for is a time to the microsecond, whose digits may be anything, as an
+    // id's may: it is a time and nothing else, and the figures are looked for in all the rest.
+    expect(requestedAt).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,6})?\+00:00$/);
+    const json = JSON.stringify(rest);
     expect(json).toContain('pack suite panel');
-    expect(json).not.toContain(LAST4);
-    expect(json).not.toContain(PRICE.split('.')[0]);
+    expect(withoutIds(rest)).not.toContain(LAST4);
+    expect(withoutIds(rest)).not.toContain(PRICE.split('.')[0]);
     for (const word of ['price', 'rate', 'cost', 'value', 'amount', 'total', 'last4', 'kind']) {
       expect(json.toLowerCase()).not.toContain(`"${word}`);
     }
