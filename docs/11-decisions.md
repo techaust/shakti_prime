@@ -19,6 +19,15 @@ The decisions that govern day-to-day work now, each with its row below:
 
 | Date | Decision | Decided by | Applied in |
 |---|---|---|---|
+| 25-12-2026 | A dealer within their credit limit, or released on credit by an Executive, gets the goods and pays by their credit days after the invoice; the standard "50 % before dispatch" is not asked of them | Owner | `fix/fu-goods-and-money` |
+| 25-12-2026 | Goods that came back and were credited end that part of the order: it waits for them no longer and holds no stock for them | Owner | `fix/fu-goods-and-money` |
+| 25-12-2026 | Whoever sold an order sees how its project stands, and may raise a warranty claim for their own customer; the stores go on from there | Owner | `fix/fu-seller-sees` |
+| 25-12-2026 | Leave and expense claims are decided by the person's named manager where their role may decide and they are at work, otherwise by the General Manager; HR sees all of it, and an Executive decides HR's own | Owner | `fix/fu-booked-and-away` |
+| 25-12-2026 | Money already paid on an order that is cancelled stands in front of Accounts until it is settled; how it is given back, a refund or a credit, is the CA's to say | Owner | `fix/fu-goods-and-money`; the CA's answer |
+| 25-12-2026 | A number that wrote STOP stays blocked after its customer is erased or cleared, kept only as a keyed digest that serves nothing else | Owner | `fix/fu-erase-assistants` |
+| 25-12-2026 | The sign-in of a person who left closes by itself the day after their last day; an Executive's is closed by another Executive | Owner | `fix/fu-sign-in-closes` |
+| 25-12-2026 | A legal hold stops every automatic clean-up of the company or the group it is set for, and never an erasure a customer asked for | Owner | `fix/fu-hold-stops` |
+| 25-12-2026 | The outside security test is asked for from about 19-01-2027, with a letter the owner sends to CERT-In empanelled auditors | Owner | [pentest-enquiry](13-client-packs/pentest-enquiry.md) |
 | 24-12-2026 | The texts of WhatsApp messages the company sent a customer are cleared with the customer at 24 months, as what the customer wrote is; the kind of message, its day and its state stay | Lead, from the owner's decision on a customer's files | `fix/fu-joined-retention` |
 | 24-12-2026 | Whoever may make a dealer's order sees that dealer's credit limit and what they owe before making it | Owner | `feat/vs-sales` |
 | 24-12-2026 | The files a customer sent on WhatsApp are deleted with the customer at 24 months, not kept for three years | Owner | `fix/fu-joined-retention` |
