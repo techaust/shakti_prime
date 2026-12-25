@@ -14,6 +14,7 @@ import {
   UserPageDto,
   UserStatusSchema,
   type PeopleView,
+  type PersonNeed,
   type UserSort,
   type UserStatus,
 } from '@shakti/contracts';
@@ -29,6 +30,7 @@ import {
   sortText,
   type SortKeys,
 } from '../keyset-sort';
+import { listLeftSignIns, listNightClosed } from '../hr/leaving';
 import { parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
 import {
@@ -56,11 +58,10 @@ const USER_SORT_KEYS: SortKeys<UserSort['column']> = {
 
 type PeopleFilter = Pick<z.infer<typeof ListUsersInput>, 'q' | 'entityId' | 'roleKey'>;
 
-/** The one status each view shows; `needs_you` and `all` are not about the status. */
+/** The views of one status alone; who has left is known only from the staff lists too. */
 const STATUS_OF_VIEW: Partial<Record<PeopleView, UserStatus>> = {
   working: 'active',
   invited: 'invited',
-  suspended: 'suspended',
 };
 
 /**
@@ -101,6 +102,28 @@ export function peopleFactsQuery(ctx: AdminContext, filter: PeopleFilter) {
 
 async function peopleFacts(ctx: AdminContext, filter: PeopleFilter): Promise<PersonFacts[]> {
   return (await peopleFactsQuery(ctx, filter)).map(toPersonFacts);
+}
+
+/**
+ * Each view's people by their id: whoever left, whoever else has a closed sign-in, and whoever
+ * needs something. Somebody whose sign-in was closed because they left and whom a staff list has
+ * back counts as suspended, as their row says (`UserDto.left`).
+ */
+function idsOfView(
+  view: PeopleView,
+  people: readonly PersonFacts[],
+  gone: ReadonlySet<string>,
+  needs: ReadonlyMap<string, unknown>,
+): string[] {
+  const shown: Record<PeopleView, (p: PersonFacts) => boolean> = {
+    needs_you: (p) => needs.has(p.id),
+    working: (p) => p.status === 'active',
+    invited: (p) => p.status === 'invited',
+    suspended: (p) => p.status === 'suspended' || (p.status === 'offboarded' && !gone.has(p.id)),
+    left: (p) => gone.has(p.id),
+    all: () => true,
+  };
+  return people.filter(shown[view]).map((p) => p.id);
 }
 
 /** The query that reads one page of the list, unexecuted, so the plan can be read. */
@@ -151,13 +174,22 @@ export async function listUsers(
     direction: 'asc',
   });
 
-  // Who needs something is known only once everyone's needs are, so that view reads them first.
-  const everyone =
-    input.view === 'needs_you'
-      ? await personNeeds(ctx, await peopleFacts(ctx, input), now)
-      : undefined;
-  if (everyone?.size === 0) return { items: [], nextCursor: null };
-  const rows = await peoplePageQuery(ctx, input, everyone && [...everyone.keys()]);
+  // Who needs something, and who has left, is known only once everyone's facts are: read first.
+  const { people: left } = await listLeftSignIns(ctx, now);
+  let everyone: Map<string, PersonNeed[]> | undefined;
+  let only: string[] | undefined;
+  if (input.view === 'needs_you' || input.view === 'left' || input.view === 'suspended') {
+    const people = await peopleFacts(ctx, input);
+    if (input.view === 'needs_you') everyone = await personNeeds(ctx, people, left, now);
+    only = idsOfView(
+      input.view,
+      people,
+      await peopleGone(ctx.tx, people, now),
+      everyone ?? new Map(),
+    );
+    if (only.length === 0) return { items: [], nextCursor: null };
+  }
+  const rows = await peoplePageQuery(ctx, input, only);
 
   const page = rows.slice(0, input.limit);
   const roles =
@@ -184,6 +216,7 @@ export async function listUsers(
     (await personNeeds(
       ctx,
       page.map((r) => toPersonFacts(r.user)),
+      left,
       now,
     ));
   const gone = await peopleGone(
@@ -227,7 +260,9 @@ export async function listUsers(
 /**
  * How many people each view of Admin › People holds under the same filter (`admin.users.write` at
  * group scope), for its tabs: read from the same rows and by the same rule as the list. The staff
- * are a few hundred, so they are counted here in one pass.
+ * are a few hundred, so they are counted here in one pass. With them come the people that *Needs
+ * you* names above its list, by the two reads that Home names them by, so that the number on the
+ * tab and the names under it are one read.
  */
 export async function countUsers(
   ctx: AdminContext,
@@ -237,14 +272,30 @@ export async function countUsers(
   const input = parseQueryInput(CountUsersInput, rawInput, 'admin.users.counts');
   checkPermission(ctx.principal, 'admin.users.write', 'all');
   const people = await peopleFacts(ctx, input);
-  const needs = await personNeeds(ctx, people, now);
-  const inStatus = (status: UserStatus) => people.filter((p) => p.status === status).length;
+  const gone = await peopleGone(ctx.tx, people, now);
+  const left = await listLeftSignIns(ctx, now);
+  const closed = await listNightClosed(ctx, now);
+  const needs = await personNeeds(ctx, people, left.people, now);
+  const filtered = Object.values(input).some((value) => value !== undefined);
+  const among = new Set(people.map((p) => p.id));
+  // Under no filter all are named: a staff record can outlive the person's last role here.
+  const named = (p: { userId: string }) => !filtered || among.has(p.userId);
+  const leftSignIns = { ...left, people: left.people.filter(named) };
+  const nightClosed = closed.filter(named);
+  const inView = (view: PeopleView) => idsOfView(view, people, gone, needs).length;
   return UserCountsDto.parse({
-    needsYou: needs.size,
-    working: inStatus('active'),
-    invited: inStatus('invited'),
-    suspended: inStatus('suspended'),
-    all: people.length,
+    needsYou: new Set([
+      ...needs.keys(),
+      ...leftSignIns.people.map((p) => p.userId),
+      ...nightClosed.map((p) => p.userId),
+    ]).size,
+    leftSignIns,
+    nightClosed,
+    working: inView('working'),
+    invited: inView('invited'),
+    suspended: inView('suspended'),
+    left: inView('left'),
+    all: inView('all'),
   });
 }
 
@@ -268,11 +319,13 @@ export async function readUser(
     .where(eq(schema.users.id, userId))
     .limit(1);
   if (row === undefined) throw personMissing(userId);
-  const needs = await personNeeds(ctx, [toPersonFacts(row)], now);
+  const left = await listLeftSignIns(ctx, now);
+  const needs = await personNeeds(ctx, [toPersonFacts(row)], left.people, now);
   const leads = await openLeadsOf(ctx, [userId]);
   return PersonDto.parse({
     user: await loadUserDto(ctx.tx, userId),
     needs: needs.get(userId) ?? [],
+    leftSignIn: left.people.find((p) => p.userId === userId) ?? null,
     openLeads: leads === null ? null : (leads.get(userId) ?? []),
   });
 }

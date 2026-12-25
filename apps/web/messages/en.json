@@ -3783,7 +3783,7 @@
     "menu": {
       "changeRoles": "Change roles",
       "suspend": "Suspend",
-      "reactivate": "Let them work again",
+      "reactivate": "Reactivate",
       "resetAuthenticator": "Reset authenticator app",
       "moveLeads": "Move all leads",
       "inviteAgain": "Send invitation again"
@@ -3834,29 +3834,12 @@
       "submit": "Save roles",
       "done": "Roles changed for {name}."
     },
-    "suspendDialog": {
-      "title": "Suspend {name}?",
-      "intro": "They are signed out on every device and cannot sign in until someone lets them work again. Their open leads stay with them until you move them.",
-      "reason": "Reason, if you want to keep one",
-      "reasonHelper": "Optional. Kept in the activity log.",
-      "submit": "Suspend",
-      "done": "{name} is suspended.",
-      "keep": "Keep them working"
-    },
-    "reactivateDialog": {
-      "title": "Let {name} work again?",
-      "intro": "They can sign in again with their own password. If they never set one, send them the invitation again.",
-      "neverSignedIn": "They have never signed in, so they have no password yet. Ask them to open the sign-in page and choose \"Forgot your password?\". The email they get lets them choose one.",
-      "submit": "Let them work again",
-      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
-      "doneInvited": "{name} is invited again. Send them the invitation again.",
-      "done": "{name} can sign in again.",
-      "keep": "Not now"
-    },
     "inviteAgainDialog": {
-      "title": "Send {name} the invitation again",
+      "title": "Send {name} the invitation again?",
       "intro": "A new email goes to {email} with a link to choose their password. The link works for one day, and an earlier one stops working.",
-      "submit": "Send invitation"
+      "submit": "Send invitation",
+      "done": "Invitation sent to {email}.",
+      "keep": "Not now"
     },
     "resetDialog": {
       "title": "Reset the authenticator app for {name}?",
@@ -3943,6 +3926,7 @@
       "working": "Working",
       "invited": "Invited",
       "suspended": "Suspended",
+      "left": "Left",
       "all": "All",
       "urgent": "{count, plural, one {# person needs you} other {# people need you}}"
     },
@@ -3952,6 +3936,7 @@
       "working": "Nobody here is at work yet.",
       "invited": "No invitation is waiting.",
       "suspended": "Nobody here is suspended.",
+      "left": "Nobody here has left.",
       "all": "Nobody is here yet. Invite the first person.",
       "filtered": "Nobody matches. Change the search or the filters, or look in All."
     },
@@ -3998,7 +3983,7 @@
         "no_target": "No target can be set for them until they are in one."
       },
       "invitedTitle": "{name} has not signed in yet",
-      "invitedDetail": "Invited {date}. The link in the email works for one day. To send a new one, invite them again with the same email.",
+      "invitedDetail": "Invited {date}. The link in the email works for one day.",
       "canDo": "What they can do",
       "noAccess": "No access",
       "inTeam": "In the team {team}",
@@ -9791,7 +9776,7 @@
     },
     "left_can_sign_in": {
       "title": "Someone who left can still sign in",
-      "body": "A person's last day has come and their sign-in is still open. Tap to open Team members, then suspend them or take away their role."
+      "body": "A person's last day has come and their sign-in is still open. Tap to open their page, then suspend them or take away their role."
     },
     "feedback_received": {
       "title": "New feedback",
@@ -16726,7 +16711,7 @@
       "openLabel": "Reactivate {name}"
     },
     "suspend": {
-      "title": "Suspend {name}",
+      "title": "Suspend {name}?",
       "intro": "They are signed out on every device and can't sign in until someone reactivates them. Their work stays in their name until you hand it over.",
       "reason": "Reason",
       "reasonHelper": "Optional. Kept in the activity log.",
@@ -16737,11 +16722,12 @@
       "onStaffList": "They are on it again"
     },
     "reactivate": {
-      "title": "Reactivate {name}",
-      "intro": "They can sign in again with their own password and the roles they have now.",
+      "title": "Reactivate {name}?",
+      "intro": "They can sign in again with their own password and the roles they have now. If they never set a password, send them the invitation again.",
+      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
       "submit": "Reactivate",
       "done": "{name} can sign in again.",
-      "doneInvited": "{name} is invited again. Send them the invitation from Team members."
+      "doneInvited": "{name} is invited again. Send them the invitation from their page in People."
     },
     "standing": {
       "heading": "Still in the name of {name}",
@@ -16797,7 +16783,7 @@
       "daysBetween": "The days since they left count as days on the staff list, so check them in attendance and in the salary sheet.",
       "leaveNotBack": "This leave was cancelled and does not come back: {days}. Ask for it again if they still take it.",
       "leaveSpan": "{from} to {to}",
-      "signIn": "If their sign-in was closed, an Executive reactivates it on Team members.",
+      "signIn": "If their sign-in was closed, an Executive reactivates it in People.",
       "backFrom": "Back on the staff list from",
       "dateHelper": "As DD-MM-YYYY.",
       "dateHelperAfter": "As DD-MM-YYYY, after their last day on {date}.",

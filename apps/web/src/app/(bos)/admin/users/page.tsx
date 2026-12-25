@@ -107,6 +107,7 @@ export default async function PeoplePage({
       roles={STAFF_ROLE_KEYS.map((key) => ({ value: key, label: roles(key) }))}
       teamNames={Object.fromEntries(teams.data.teams.map((team) => [team.id, team.name]))}
       canOpenRoles={canOpenRoles}
+      canPutBack={can('hr.employee.write', 'all')}
       notice={notice}
     />
   );

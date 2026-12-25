@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listUserSessions, readUser } from '../../../../../actions/admin';
 import { listMobileDevices } from '../../../../../actions/field';
+import { readPersonStanding } from '../../../../../actions/hr';
 import type { ActionResult } from '../../../../../actions/result';
 import { listTeamOptions } from '../../../../../actions/teams';
 import { currentSignInId } from '../../../../../auth/current-principal';
@@ -13,6 +14,8 @@ import { RolesForm } from '../../../../../components/users/person-forms';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
+import { handsOver, standingLinks } from '../../../../../screens/leaving';
+import { visibleNav } from '../../../../../screens/menu-access';
 import { firstFailure } from '../../../../../screens/result';
 import { userActions } from '../../../../../screens/user-roles';
 
@@ -31,7 +34,8 @@ const part = <T,>(result: ActionResult<T>) => ({
 /**
  * Admin › People, one person (`admin.users.write` for the whole group). A person with no role in
  * the companies being viewed is not found, as one who does not exist. `?change=roles` is the form of
- * their roles and teams, for whoever may change them from here.
+ * their roles and teams, for whoever may change them from here. Of somebody who left or is suspended
+ * it says what still stands in their name.
  */
 export default async function PersonPage({
   params,
@@ -64,7 +68,7 @@ export default async function PersonPage({
     id: entityId,
     name: names[entityId] ?? String(entityId),
   }));
-  const { user } = person.data;
+  const { user, leftSignIn } = person.data;
   if (change === 'roles' && userActions(user, principal.id).changeRoles) {
     return (
       <RolesForm
@@ -75,9 +79,10 @@ export default async function PersonPage({
       />
     );
   }
-  const [sessions, phones] = await Promise.all([
+  const [sessions, phones, standing] = await Promise.all([
     listUserSessions({ userId: user.id }),
     can('field.device.revoke', 'entity') ? listMobileDevices({ userId: user.id }) : undefined,
+    handsOver(user, leftSignIn) ? readPersonStanding({ userId: user.id }) : undefined,
   ]);
   return (
     <PersonScreen
@@ -88,6 +93,8 @@ export default async function PersonPage({
       sessions={part(sessions)}
       currentSessionId={await currentSignInId()}
       phones={phones === undefined ? undefined : part(phones)}
+      standing={standing === undefined ? undefined : part(standing)}
+      links={standingLinks(visibleNav(principal.permissions), user.id)}
       now={new Date().toISOString()}
       canOpenRoles={can('admin.roles.write', 'all')}
     />

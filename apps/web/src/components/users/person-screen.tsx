@@ -3,6 +3,7 @@
 import type {
   MobileDeviceDto,
   PersonDto,
+  PersonStandingDto,
   SessionDto,
   TeamOptionsDto,
   UserDto,
@@ -20,8 +21,18 @@ import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import type { PageCompany } from '../../screens/company-page';
 import { formatDate, formatPhone } from '../../screens/format';
-import { needsEveryCompany, personHref, roleNeed, userActions } from '../../screens/user-roles';
+import { leftStep, type StandingLinks } from '../../screens/leaving';
+import {
+  needsEveryCompany,
+  roleNeed,
+  rolesHref,
+  shownStatus,
+  userActions,
+} from '../../screens/user-roles';
 import { DateTime, momentValues } from '../date-time';
+import { StandingSection } from '../leaving/standing';
+import { useLeftWords } from '../leaving/use-left-words';
+import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { PageMore } from '../shell/page-more';
@@ -39,6 +50,18 @@ const PersonQuestion = onDemand(
     props.onClose();
   },
 );
+const SuspendQuestion = onDemand(
+  () => import('../leaving/suspend-question').then((m) => m.SuspendQuestion),
+  (props) => {
+    props.onClose();
+  },
+);
+const ReactivateQuestion = onDemand(
+  () => import('../leaving/reactivate-question').then((m) => m.ReactivateQuestion),
+  (props) => {
+    props.onClose();
+  },
+);
 const MoveLeadsForm = onDemand(
   () => import('./user-dialogs').then((m) => m.MoveLeadsForm),
   (props) => {
@@ -52,9 +75,12 @@ export interface PartRead<T> {
   failure: CommandFailure | undefined;
 }
 
+/** What the page asks before it does it. */
+type Asked = PersonAct | 'suspend' | 'reactivate';
+
 /**
- * Admin › People, one person: what they need first, then what they can do in each company, how they
- * sign in and where they are signed in now. What reaches every company they work in is offered
+ * Admin › People, one person: what they need first, and what still stands in the name of somebody who
+ * has left; then what they can do in each company, how they sign in and where they are signed in now. What reaches every company they work in is offered
  * only while all of those are viewed; from one company the page says what to do instead.
  */
 export function PersonScreen({
@@ -65,6 +91,8 @@ export function PersonScreen({
   sessions,
   currentSessionId,
   phones,
+  standing,
+  links,
   now,
   canOpenRoles,
 }: {
@@ -78,6 +106,10 @@ export function PersonScreen({
   currentSessionId: string | undefined;
   /** Left out for a reader who may not sign a phone out of the field app. */
   phones: PartRead<readonly MobileDeviceDto[]> | undefined;
+  /** Left out of somebody at work, whose own work it is. */
+  standing: PartRead<PersonStandingDto> | undefined;
+  /** Where each thing in their name is handed over, for the reader's own menu. */
+  links: StandingLinks;
   /** When the page was read: a sign-in past its end has ended. */
   now: string;
   canOpenRoles: boolean;
@@ -91,7 +123,7 @@ export function PersonScreen({
   const { user, needs } = person;
   const name = user.displayName;
   const can = userActions(user, selfId);
-  const [asking, setAsking] = useState<PersonAct | undefined>();
+  const [asking, setAsking] = useState<Asked | undefined>();
   const [moving, setMoving] = useState(false);
   const more = useRef<HTMLSpanElement>(null);
   const band = useRef<HTMLDivElement>(null);
@@ -102,7 +134,14 @@ export function PersonScreen({
     fromBand ? band.current?.querySelector('button') : undefined,
     more.current?.querySelector('button'),
   ];
-  const ask = (act: PersonAct | 'move', byBand = false) => {
+  const close = () => {
+    setAsking(undefined);
+  };
+  const done = () => {
+    setAsking(undefined);
+    router.refresh();
+  };
+  const ask = (act: Asked | 'move', byBand = false) => {
     setFromBand(byBand);
     if (act === 'move') setMoving(true);
     else setAsking(act);
@@ -116,7 +155,10 @@ export function PersonScreen({
   const rolesText = new Intl.ListFormat('en-IN', { type: 'conjunction' }).format(
     [...new Set(user.entityRoles.map((r) => r.roleKey))].map((key) => roles(key)),
   );
-  const companyName = (id: number) => companies.find((c) => c.id === id)?.name ?? '';
+  const companyNames = Object.fromEntries(companies.map((c) => [c.id, c.name]));
+  const companyName = (id: number) => companyNames[id] ?? '';
+  const { leftSignIn } = person;
+  const leftWords = useLeftWords(companyNames);
   // Where the leads of the band are: all of a leaver's, else those where the person has no role.
   const gone = user.status === 'suspended' || user.status === 'offboarded';
   const leadsLeft = (person.openLeads ?? []).filter(
@@ -126,6 +168,14 @@ export function PersonScreen({
     leadsLeft.map((row) => p('leadsIn', { company: companyName(row.entityId), count: row.leads })),
   );
 
+  // The band says the leads of a closed sign-in with the way to move them; of somebody who left and
+  // can still sign in, all of theirs stand with the rest of what is in their name.
+  const inTheirName =
+    standing?.data === undefined || !gone
+      ? standing?.data
+      : { ...standing.data, openLeads: standing.data.openLeads === null ? null : [] };
+  const leadsInBand = left !== undefined && (gone || inTheirName === undefined);
+
   const items: MoreItem[] = [
     ...(can.moveLeads
       ? [
@@ -134,6 +184,17 @@ export function PersonScreen({
             label: t('menu.moveLeads'),
             onSelect: () => {
               ask('move');
+            },
+          },
+        ]
+      : []),
+    ...(can.inviteAgain
+      ? [
+          {
+            id: 'inviteAgain',
+            label: t('menu.inviteAgain'),
+            onSelect: () => {
+              ask('inviteAgain');
             },
           },
         ]
@@ -185,7 +246,7 @@ export function PersonScreen({
       primary={
         can.changeRoles ? (
           <Button asChild>
-            <Link href={`${personHref(user.id)}?change=roles`}>
+            <Link href={rolesHref(user.id)}>
               <ChangeIcon aria-hidden />
               {t('menu.changeRoles')}
             </Link>
@@ -201,6 +262,29 @@ export function PersonScreen({
       }
     >
       <div ref={band} className="contents">
+        {leftSignIn === null ? null : (
+          <WaitBand
+            tone="you"
+            title={leftWords.title(leftSignIn)}
+            detail={leftWords.detail(leftSignIn)}
+            action={
+              leftStep(leftSignIn) === 'suspend' && can.suspend ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    ask('suspend', true);
+                  }}
+                >
+                  {t('menu.suspend')}
+                </Button>
+              ) : leftStep(leftSignIn) === 'roles' && can.changeRoles ? (
+                <Button variant="secondary" asChild>
+                  <Link href={rolesHref(user.id)}>{t('menu.changeRoles')}</Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
         {refused === undefined ? null : (
           <WaitBand
             tone="you"
@@ -220,7 +304,7 @@ export function PersonScreen({
             }
           />
         )}
-        {left === undefined ? null : (
+        {!leadsInBand ? null : (
           <WaitBand
             tone="you"
             title={p('leadsTitle', { count: left.leads, name })}
@@ -239,6 +323,25 @@ export function PersonScreen({
             }
           />
         )}
+        {invited === undefined ? null : (
+          <NoticeBand
+            tone="plain"
+            title={p('invitedTitle', { name })}
+            detail={p('invitedDetail', { date: formatDate(invited.since) })}
+            action={
+              can.inviteAgain ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    ask('inviteAgain', true);
+                  }}
+                >
+                  {t('menu.inviteAgain')}
+                </Button>
+              ) : undefined
+            }
+          />
+        )}
       </div>
       {gaps.map((need) => (
         <WaitBand
@@ -249,24 +352,39 @@ export function PersonScreen({
           action={
             can.changeRoles ? (
               <Button variant="secondary" asChild>
-                <Link href={`${personHref(user.id)}?change=roles`}>{t('need.chooseTeam')}</Link>
+                <Link href={rolesHref(user.id)}>{t('need.chooseTeam')}</Link>
               </Button>
             ) : undefined
           }
         />
       ))}
-      {invited === undefined ? null : (
-        <NoticeBand
-          tone="plain"
-          title={p('invitedTitle', { name })}
-          detail={p('invitedDetail', { date: formatDate(invited.since) })}
-        />
-      )}
       {needsEveryCompany(user, selfId) ? (
         <div role="note">
           <NoticeBand tone="plain" title={p('elsewhereTitle', { name })} detail={t('groupNote')} />
         </div>
       ) : null}
+
+      <FailureMessage failure={standing?.failure} />
+      {inTheirName === undefined ? null : (
+        <StandingSection
+          name={name}
+          standing={inTheirName}
+          companies={companyNames}
+          links={links}
+          actions={{
+            openLeads: (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  ask('move');
+                }}
+              >
+                {t('menu.moveLeads')}
+              </Button>
+            ),
+          }}
+        />
+      )}
 
       <div className="grid gap-x-10 gap-y-7 lg:grid-cols-2">
         <Section title={p('canDo')}>
@@ -317,18 +435,31 @@ export function PersonScreen({
       <PersonSessions user={user} {...sessions} currentId={currentSessionId} now={now} />
       {phones === undefined ? null : <PersonPhones user={user} {...phones} />}
 
-      {asking === undefined ? null : (
+      {asking === undefined ? null : asking === 'suspend' ? (
+        <SuspendQuestion
+          userId={user.id}
+          name={name}
+          onStaffElsewhere={leftSignIn?.onStaffElsewhere}
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onDone={done}
+        />
+      ) : asking === 'reactivate' ? (
+        <ReactivateQuestion
+          userId={user.id}
+          name={name}
+          left={user.left}
+          returnFocusTo={returnFocusTo}
+          onClose={close}
+          onDone={done}
+        />
+      ) : (
         <PersonQuestion
           act={asking}
           user={user}
           returnFocusTo={returnFocusTo}
-          onClose={() => {
-            setAsking(undefined);
-          }}
-          onDone={() => {
-            setAsking(undefined);
-            router.refresh();
-          }}
+          onClose={close}
+          onDone={done}
         />
       )}
       <Dialog open={moving} onOpenChange={setMoving}>
@@ -356,10 +487,9 @@ export function PersonScreen({
 /** How the person stands, only when that is not simply at work. */
 function StandingBadge({ user, refused }: { user: UserDto; refused: boolean }) {
   const t = useTranslations('users');
-  if (user.status !== 'active') {
-    return (
-      <StatusBadge tone={PERSON_STATUS_TONE[user.status]}>{t(`status.${user.status}`)}</StatusBadge>
-    );
+  const status = shownStatus(user);
+  if (status !== 'active') {
+    return <StatusBadge tone={PERSON_STATUS_TONE[status]}>{t(`status.${status}`)}</StatusBadge>;
   }
   return refused ? <StatusBadge tone="danger">{t('need.sign_in_refused')}</StatusBadge> : null;
 }

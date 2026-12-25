@@ -1,14 +1,18 @@
 // Admin › People: which view its address asks for, and a person's roles in words. Pure functions.
 import type { EntityRoleDto, PeopleView, UserCountsDto } from '@shakti/contracts';
 
+/** The numbers among the counts; the others are the people *Needs you* names above its list. */
+type PeopleCount = Exclude<keyof UserCountsDto, 'leftSignIns' | 'nightClosed'>;
+
 /** The views as the page's tabs, in their order, with the count each shows. */
 export const PEOPLE_TABS = {
   needs_you: 'needsYou',
   working: 'working',
   invited: 'invited',
   suspended: 'suspended',
+  left: 'left',
   all: 'all',
-} as const satisfies Record<PeopleView, keyof UserCountsDto>;
+} as const satisfies Record<PeopleView, PeopleCount>;
 
 export function peopleView(value: unknown): PeopleView | undefined {
   return typeof value === 'string' && Object.hasOwn(PEOPLE_TABS, value)

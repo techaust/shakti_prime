@@ -1,4 +1,10 @@
-import { hasGrant, UserStatusSchema, type PersonNeed, type UserStatus } from '@shakti/contracts';
+import {
+  hasGrant,
+  UserStatusSchema,
+  type LeftSignInDto,
+  type PersonNeed,
+  type UserStatus,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, desc, eq, gt, gte, inArray, isNull, notExists, or, sql } from 'drizzle-orm';
 import { LOCKOUT_MAX_WAIT_SECONDS } from '../../auth/lockout';
@@ -33,23 +39,30 @@ const maySignIn = (p: PersonFacts) => p.status === 'active' || p.status === 'inv
 /**
  * What each of these people needs of an administrator (`PersonNeedSchema`), the one rule for the
  * list, its counts and a person's own page, so the three never disagree. A person who needs
- * nothing has no entry.
+ * nothing has no entry. `left` is who left and can still sign in (`listLeftSignIns()`): whoever no
+ * company has on its staff list is not asked a team or a way in for, but to be suspended.
  */
 export async function personNeeds(
   ctx: AdminContext,
   people: readonly PersonFacts[],
+  left: readonly LeftSignInDto[],
   now: Date,
 ): Promise<Map<string, PersonNeed[]>> {
+  // A sign-in taken off a staff record may be of somebody who still works here.
+  const goneForGood = new Set(
+    left.filter((p) => !p.onStaffElsewhere && !p.takenOff).map((p) => p.userId),
+  );
+  const staying = people.filter((p) => maySignIn(p) && !goneForGood.has(p.id));
   const refused = await lastRefusedByLock(
     ctx,
-    people.filter(maySignIn).map((p) => p.id),
+    staying.map((p) => p.id),
     now,
   );
   const leads = await openLeadsLeft(ctx, people);
   const gaps = new Map<string, PersonNeed[]>();
   const alone = await peopleWithoutTeam(
     ctx,
-    people.filter(maySignIn).map((p) => p.id),
+    staying.map((p) => p.id),
   );
   for (const { userId, entityId, gap } of alone) {
     if (gap === 'may_do_without') continue;
@@ -60,9 +73,9 @@ export async function personNeeds(
       const needs: PersonNeed[] = [];
       const at = refused.get(p.id);
       if (at !== undefined) needs.push({ kind: 'sign_in_refused', at: at.toISOString() });
-      const left = leads.get(p.id) ?? 0;
-      if (left > 0) needs.push({ kind: 'leaves_open_leads', leads: left });
-      if (p.status === 'invited' && p.lastLoginAt === null) {
+      const leadsLeft = leads.get(p.id) ?? 0;
+      if (leadsLeft > 0) needs.push({ kind: 'leaves_open_leads', leads: leadsLeft });
+      if (p.status === 'invited' && p.lastLoginAt === null && !goneForGood.has(p.id)) {
         needs.push({ kind: 'never_signed_in', since: p.createdAt.toISOString() });
       }
       needs.push(...(gaps.get(p.id) ?? []));

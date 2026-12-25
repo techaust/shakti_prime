@@ -7,6 +7,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { PageCompany } from '../../screens/company-page';
 import { PEOPLE_TABS, peopleHref, type PeopleFilters } from '../../screens/people';
+import { ClosedLastNight, LeftSignIns } from '../leaving/leaving-lists';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
 import { PeopleTable } from './people-table';
@@ -56,7 +57,8 @@ export { Frame as PeopleFrame };
 
 /**
  * Admin › People: everyone who can sign in to the companies being viewed, in views that open on who
- * needs somebody. The views, the filters and what is typed are in the address, so the way back
+ * needs somebody: first whoever left and can still sign in, and whose sign-in the night closed, in
+ * the words of Home, then whoever lacks something. The views, the filters and what is typed are in the address, so the way back
  * from a person finds the list as it was.
  */
 export function PeopleScreen({
@@ -71,6 +73,7 @@ export function PeopleScreen({
   roles,
   teamNames,
   canOpenRoles,
+  canPutBack,
   notice,
 }: {
   view: PeopleView;
@@ -85,11 +88,15 @@ export function PeopleScreen({
   roles: readonly { value: string; label: string }[];
   teamNames: Record<string, string>;
   canOpenRoles: boolean;
+  /** `hr.employee.write`: whoever the night closed is put back on the staff list. */
+  canPutBack: boolean;
   /** Said over the list, as when the person of an old link is not to be found. */
   notice?: string | undefined;
 }) {
   const t = useTranslations('users');
   const filtered = Object.keys(filters).length > 0;
+  const { leftSignIns, nightClosed } = counts;
+  const named = view === 'needs_you' && leftSignIns.people.length + nightClosed.length > 0;
   return (
     <Frame
       canOpenRoles={canOpenRoles}
@@ -135,6 +142,17 @@ export function PeopleScreen({
       {!chosen && counts.needsYou === 0 && notice === undefined && !filtered ? (
         <p className="text-text-muted">{t('nobodyNeeds')}</p>
       ) : null}
+      {named ? (
+        <>
+          <LeftSignIns left={leftSignIns} companies={companyNames} />
+          <ClosedLastNight
+            closed={nightClosed}
+            companies={companyNames}
+            canPutBack={canPutBack}
+            canOpen
+          />
+        </>
+      ) : null}
       <PeopleTable
         // Another view or filter is another list: what Load more added to the last goes with it.
         key={JSON.stringify([view, filters])}
@@ -144,6 +162,8 @@ export function PeopleScreen({
         selfId={selfId}
         companyNames={companyNames}
         teamNames={teamNames}
+        // Whoever is named above is somebody who needs you.
+        saysNobody={!named}
       />
     </Frame>
   );

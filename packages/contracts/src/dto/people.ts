@@ -1,14 +1,24 @@
 import { z } from 'zod';
+import { LeftSignInDto, LeftSignInsDto, NightClosedDto } from '../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { StaffRoleKeySchema } from '../roles';
 import { TeamGapSchema } from './team';
 import { UserDto } from './user';
 
 /**
- * The views of Admin › People. `needs_you` holds whoever has a `PersonNeed`; `suspended` leaves out
- * a person who has left, whom only `all` shows, and `needs_you` while they still have open leads.
+ * The views of Admin › People. `needs_you` lists whoever has a `PersonNeed`, under the people that
+ * `UserCountsDto` names: who left and can still sign in, and whose sign-in the night closed. `left`
+ * holds whoever's sign-in is closed because they left (`UserDto.left`), and `suspended` everybody
+ * else whose sign-in is closed, whoever a staff list has back included.
  */
-export const PEOPLE_VIEWS = ['needs_you', 'working', 'invited', 'suspended', 'all'] as const;
+export const PEOPLE_VIEWS = [
+  'needs_you',
+  'working',
+  'invited',
+  'suspended',
+  'left',
+  'all',
+] as const;
 export const PeopleViewSchema = z.enum(PEOPLE_VIEWS);
 export type PeopleView = z.infer<typeof PeopleViewSchema>;
 
@@ -24,6 +34,8 @@ export type PeopleView = z.infer<typeof PeopleViewSchema>;
  * - `needs_team`: at this company their role wants a team and they have none, for the reason Admin ›
  *   Teams lists them: they see only their own work, or no target can be set for them. Somebody who
  *   may do without a team needs none. One entry a company.
+ * Of somebody who has left for good but can still sign in, only `leaves_open_leads` is asked: they
+ * need no team and no way in, and what they do need stands in `leftSignIns`.
  */
 export const PersonNeedSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('sign_in_refused'), at: z.iso.datetime() }).strict(),
@@ -56,13 +68,22 @@ export const PeopleFilterShape = {
 export const CountUsersInput = z.object(PeopleFilterShape).strict();
 export type CountUsersInput = z.input<typeof CountUsersInput>;
 
-/** How many people each view of Admin › People holds. Strict. */
+/**
+ * How many people each view of Admin › People holds, and whom its `needs_you` view names above its
+ * list. Strict.
+ */
 export const UserCountsDto = z
   .object({
+    /** Whoever has a need of the list or is named above it, each person once. */
     needsYou: z.number().int().min(0),
+    /** Who left and can still sign in (`listLeftSignIns()`), of the people the filter leaves. */
+    leftSignIns: LeftSignInsDto,
+    /** Whose sign-in the night closed (`listNightClosed()`), of the people the filter leaves. */
+    nightClosed: z.array(NightClosedDto),
     working: z.number().int().min(0),
     invited: z.number().int().min(0),
     suspended: z.number().int().min(0),
+    left: z.number().int().min(0),
     all: z.number().int().min(0),
   })
   .strict();
@@ -77,6 +98,8 @@ export const PersonDto = z
     /** Their roles are those in the companies being viewed; `canChangeAccess` says if that is all. */
     user: UserDto,
     needs: z.array(PersonNeedSchema),
+    /** As `listLeftSignIns()` names them, while they have left and can still sign in; else null. */
+    leftSignIn: LeftSignInDto.nullable(),
     /**
      * Their open leads in each company being viewed, a company with none left out; null when the
      * reader does not see every lead of these companies, so that no smaller count is shown.

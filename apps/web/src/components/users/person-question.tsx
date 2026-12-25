@@ -4,32 +4,40 @@ import type { UserDto } from '@shakti/contracts';
 import { toast, type ReturnFocusTo } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import { clearSignInLock, reactivateUser, resetTwoFactor, suspendUser } from '../../actions/admin';
+import { clearSignInLock, inviteUser, resetTwoFactor } from '../../actions/admin';
 import type { ActionResult } from '../../actions/result';
 import { useFailureSentence } from '../companies/failure-sentence';
 import { useCommand } from '../screens/use-command';
 
-/** What is done to a person's access, each after a question of its own. */
-export type PersonAct = 'suspend' | 'reactivate' | 'reset' | 'letIn';
+/**
+ * What is done about a person's way in, each after a question of its own. Suspending and
+ * reactivating them have theirs in `components/leaving`, which Home asks too.
+ */
+export type PersonAct = 'reset' | 'letIn' | 'inviteAgain';
 
 type Action = (input: unknown, idempotencyKey?: unknown) => Promise<ActionResult<unknown>>;
 
 const ACTIONS: Record<PersonAct, Action> = {
-  suspend: suspendUser,
-  reactivate: reactivateUser,
   reset: resetTwoFactor,
   letIn: clearSignInLock,
+  inviteAgain: inviteUser,
 };
 
 const WORDS = {
-  suspend: 'suspendDialog',
-  reactivate: 'reactivateDialog',
   reset: 'resetDialog',
   letIn: 'liftLockDialog',
+  inviteAgain: 'inviteAgainDialog',
 } as const satisfies Record<PersonAct, string>;
 
-/** The longest reason the command keeps. */
-const REASON_MAX = 200;
+/** What each act sends: somebody still invited is invited again as they were, and keeps their roles. */
+const inputOf = (act: PersonAct, user: UserDto): object =>
+  act === 'inviteAgain'
+    ? {
+        email: user.email,
+        displayName: user.displayName,
+        entityRoles: user.entityRoles.map(({ entityId, roleKey }) => ({ entityId, roleKey })),
+      }
+    : { userId: user.id };
 
 /**
  * The question before a person's access changes: what happens to them, and, for a reset and a
@@ -65,29 +73,16 @@ export function PersonQuestion({
       detail={
         act === 'reset'
           ? `${t('resetDialog.intro')} ${t('resetDialog.effect')}`
-          : act === 'reactivate' && user.lastLoginAt === null
-            ? t('reactivateDialog.neverSignedIn')
-            : t(`${words}.intro`)
+          : t(`${words}.intro`, { email: user.email })
       }
       confirmLabel={t(`${words}.submit`)}
       keepLabel={t(`${words}.keep`)}
-      serious={act === 'suspend' || act === 'reset'}
+      serious={act === 'reset'}
       pending={pending}
       error={refusal}
-      {...(act === 'suspend'
-        ? {
-            reason: {
-              label: t('suspendDialog.reason'),
-              helper: t('suspendDialog.reasonHelper'),
-              required: false,
-              maxLength: REASON_MAX,
-              missingText: '',
-            },
-          }
-        : {})}
-      onConfirm={(reason) => {
-        run({ userId: user.id, ...(reason === '' ? {} : { reason }) }, () => {
-          toast.success(t(`${words}.done`, { name }));
+      onConfirm={() => {
+        run(inputOf(act, user), () => {
+          toast.success(t(`${words}.done`, { name, email: user.email }));
           onDone();
         });
       }}

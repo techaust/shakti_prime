@@ -10,7 +10,7 @@ import { listUsers } from '../../actions/admin';
 import { formatDate } from '../../screens/format';
 import { WrappingBadge } from '../screens/wrapping-badge';
 import { rolesHeld, type PeopleFilters } from '../../screens/people';
-import { personHref } from '../../screens/user-roles';
+import { personHref, rolesHref, shownStatus } from '../../screens/user-roles';
 import { DateTime, momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
@@ -24,6 +24,14 @@ export const PERSON_STATUS_TONE: Record<PersonRowDto['status'], StatusTone> = {
   offboarded: 'neutral',
 };
 
+/** The pages added under the first, of the reading they were added to. */
+interface Added {
+  to: UserPageDto;
+  rows: PersonRowDto[];
+  nextCursor: string | null;
+}
+const nothingAdded = (to: UserPageDto): Added => ({ to, rows: [], nextCursor: to.nextCursor });
+
 /** A page of a view of the people, with the rest a page at a time; a row opens the person. */
 export function PeopleTable({
   view,
@@ -32,6 +40,7 @@ export function PeopleTable({
   selfId,
   companyNames,
   teamNames,
+  saysNobody = true,
 }: {
   view: PeopleView;
   filters: PeopleFilters;
@@ -39,19 +48,20 @@ export function PeopleTable({
   selfId: string;
   companyNames: Record<number, string>;
   teamNames: Record<string, string>;
+  /** False where the page names people above the list, which then says nothing when it is empty. */
+  saysNobody?: boolean;
 }) {
   const t = useTranslations('users');
   const common = useTranslations('common');
-  const [more, setMore] = useState<PersonRowDto[]>([]);
-  const [nextCursor, setNextCursor] = useState(initial.nextCursor);
+  // What Load more added is of the page it was added to: read again after a change, by an act above
+  // the list or on a person's page, the list starts again, and no row says what is no longer so.
+  const [added, setAdded] = useState<Added>(() => nothingAdded(initial));
+  const { rows: more, nextCursor } = added.to === initial ? added : nothingAdded(initial);
   const { load, pending, failure } = useQuery<UserPageDto>();
-  // The server's page may be read again under the same address, after a change elsewhere.
-  const rows = [
-    ...initial.items,
-    ...more.filter((row) => !initial.items.some((first) => first.id === row.id)),
-  ];
+  const rows = [...initial.items, ...more];
 
   if (rows.length === 0) {
+    if (!saysNobody) return null;
     const filtered = Object.keys(filters).length > 0;
     return <EmptyState message={t(`none.${filtered ? 'filtered' : view}`)} />;
   }
@@ -107,8 +117,14 @@ export function PeopleTable({
             load(
               () => listUsers({ limit: PAGE_SIZE, view, ...filters, cursor: nextCursor }),
               (page) => {
-                setMore((all) => [...all, ...page.items]);
-                setNextCursor(page.nextCursor);
+                setAdded({
+                  to: initial,
+                  rows: [
+                    ...more,
+                    ...page.items.filter((p) => !rows.some((row) => row.id === p.id)),
+                  ],
+                  nextCursor: page.nextCursor,
+                });
               },
             );
           }}
@@ -166,6 +182,7 @@ function About({
     (need) => need.kind === 'never_signed_in' || need.kind === 'leaves_open_leads',
   );
   const gaps = person.needs.filter((need) => need.kind === 'needs_team');
+  const status = shownStatus(person);
   return (
     <span className="flex flex-col items-start gap-1.5">
       {person.needs.map((need) =>
@@ -175,9 +192,7 @@ function About({
         <NeedsTeam person={person} gaps={gaps} companyNames={companyNames} />
       )}
       {said || (person.status === 'active' && person.needs.length > 0) ? null : (
-        <WrappingBadge tone={PERSON_STATUS_TONE[person.status]}>
-          {t(`status.${person.status}`)}
-        </WrappingBadge>
+        <WrappingBadge tone={PERSON_STATUS_TONE[status]}>{t(`status.${status}`)}</WrappingBadge>
       )}
     </span>
   );
@@ -193,6 +208,7 @@ function Need({
   person: PersonRowDto;
 }) {
   const t = useTranslations('users');
+  const status = shownStatus(person);
   switch (need.kind) {
     case 'sign_in_refused':
       return (
@@ -206,9 +222,7 @@ function Need({
     case 'leaves_open_leads':
       return (
         <span>
-          <WrappingBadge tone={PERSON_STATUS_TONE[person.status]}>
-            {t(`status.${person.status}`)}
-          </WrappingBadge>
+          <WrappingBadge tone={PERSON_STATUS_TONE[status]}>{t(`status.${status}`)}</WrappingBadge>
           <span className={DETAIL}>
             {t(person.status === 'active' ? 'need.leads_elsewhere' : 'need.leaves_open_leads', {
               count: need.leads,
@@ -249,7 +263,7 @@ function NeedsTeam({
       ))}
       {person.canChangeAccess ? (
         <Link
-          href={`${personHref(person.id)}?change=roles`}
+          href={rolesHref(person.id)}
           aria-label={t('need.chooseTeamFor', { name: person.displayName })}
           className="text-accent-text text-body-dense max-md:min-h-control-phone inline-flex items-center font-medium underline-offset-4 hover:underline"
         >
