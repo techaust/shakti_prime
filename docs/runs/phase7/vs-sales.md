@@ -5,9 +5,9 @@
 | Branch | `feat/vs-sales` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
-| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high; the role fix by seat 18 (lane 1123) |
-| State | lane 1176, 25-12-2026: on Stock, `join/two` once at `187def5d7`; the last journeys and suites are running |
-| Next step | the builder: `report: vs-sales joined`; then the prep, with the newer `join/two` and the baselines |
+| Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high; the role fix by seat 18 (lanes 1123 and 1176) |
+| State | lane 1176, 25-12-2026: joined with Stock, `join/two` once at `187def5d7`, and checked; 32 domain tests of the assistants fail here and are mended on `join/two` since |
+| Next step | the lead: the read; then the prep (the newer `join/two`, a fresh database, new migration numbers, the baselines), and `fix/fu-goods-and-money` after it |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -809,7 +809,18 @@ A very careful round, thank you, seat 18. I tried the join with `join/two` as it
 **The domain suite is not whole on this branch.** `customer-edits.test.ts` and `projects.test.ts` are green. Of the 34:
 - **2 were this slice's** (`dispatch-holds`, `dispatch-work`): point 4 above, mended; both files pass.
 - **32, and the unhandled error, are the assistants' on `join/two`** (`agent-refusals` 19, `playbook` 3, `playbook-check` 1, `handover`, `knowledge-audio` and `teams-work` 2 each, `teams`, `inbox-reads` and `shared-writes` 1 each). `join/two` has mended them since, in `d49054674`. One is a real fault here until then: a lead that has routed work in an inbox cannot be given to somebody else. With that commit's changes to `packages` laid over this branch for one run, all 11 files passed, 326 tests; they were taken out again, since the join is once.
-- **On the final text of 0511 (`28ad3b508`)** only the 4 db and 10 domain files that name the gate have run: 522 and 193 passed. The whole suite above ran before it. The other files that reach the gate run again next.
+
+**Which suites ran on the final text of 0511.** `28ad3b508` changed the gate's function after the whole suite above had ended, so that run was on the text before it. On the final text, on 54332:
+
+| Suite | Result |
+|---|---|
+| db, whole | 130 files, 4,068 passed |
+| domain, the 74 files that touch a dispatch, an order's views, payments due or Home | 73 files green; 1,971 passed, 19 failed, all in `agent-refusals` for the reason above (`knowledge.playbook.edit` in its list has no `seen`) |
+| web, the 25 files that touch a dispatch or an order | 365 passed |
+
+The other 181 domain and 65 web files ran only before it; they were picked out by a search for those words. In all four databases the function's text is the same as the file's.
+
+**After the phone's mend,** the last change of code (two class names), these ran again: build, `js-budget`, `web`'s typecheck, `format:check`, `copy-lint`, the lint of its folder and the 150 unit tests of `components/inventory`, `sales` and `dispatch`. The whole lint and the whole unit run stand just before it.
 
 **Journeys,** each project on its own fresh database, one after another, at the first run of the build at `8d76eadd9`, before the gate's second step and the phone's lines under an item:
 
@@ -819,7 +830,7 @@ A very careful round, thank you, seat 18. I tried the join with `join/two` as it
 
 15 files (orders, quotes, dispatch, reservations, sizing-agent, home, sales-start, dispatch-gates, orders-without-prices, projects, finance, whatsapp-quotes, dealer-credit, loans, uat), in light also `shell` and `leave-guard`.
 
-**Still to do at this push:** `reservations` and `orders-without-prices` ran again on the last build, on the databases already used. In light and in dark 34 passed, 1 failed and 3 did not run; phone is still running. The one that failed sends its order off for good, the seed does not make that order again, and the first run had sent it. It runs again where its order is unsent.
+**On the last build and the final gate** `reservations` and `orders-without-prices` ran again: 38 passed in each project. Their first try there failed in light, dark and phone at one test (34 passed, 3 did not run): it sends its order off for good, the seed does not make that order again, and the first run on the same database had sent it. Each project then ran on a database where its order was unsent. The other journeys that meet the gate (`orders`, `dispatch`, `dispatch-gates`, `home`) ran only on its text before `28ad3b508`; that commit splits one condition in two and changes no answer, as the suites above show.
 
 **Plans at volume,** nothing else running: Orders on the way 158 ms (Executive), 183 (Sales Team Lead), 31 (Lead Converter); the counts of the four views 189, 199 and 23 ms, without prices 112 ms; *Needs attention* 30, 30 and 39 ms. Home's dispatches 47.0 ms at the median with the two new statements of 2.5 and 2.4 ms by `dispatches_id_entity_unique` (39.2 and 54.2 ms in `vs-home`'s report). Home's held orders 20.9 ms.
 
@@ -832,10 +843,10 @@ A very careful round, thank you, seat 18. I tried the join with `join/two` as it
 1. "One panel, both pages" is one table with one set of buttons and dialogs. The first column differs: for whom on the item's page, which item on the order's.
 2. On Home *Cannot leave* now also covers a bill that names no vehicle, is not valid yet or has lapsed, as the sheet does.
 3. A Store Manager who reads the order is told of the payment by name, as the gate's rule for a person who reads the order says; of any other order they are told that Accounts sees to it, as Stock has it.
-4. The gate's second step was mended in 0511 itself, which is on no other branch. The four local databases that had it already were given the new function and the file's new mark by hand; no fresh database has run the final file yet.
+4. The gate's second step was mended in 0511 itself, which is on no other branch. The four local databases that had it already were given the new function and the file's new mark by hand; **no fresh database has run the final file from the start**, which the prep's will.
 
 #### For the prep, and open
-- `join/two` stands past `187def5d7` (the assistants' mends, prices as read, commas). This branch needs it for the 32 tests above.
+- `join/two` stands at `48dc4ad91` now (the assistants' mends, prices as read, commas, Home's work). This branch needs it for the 32 tests above. A trial merge, not kept, shows 26 files in conflict, `en.json`, `as-read-list.test.ts`, `dto/home-day.ts` and `components/home/waiting.tsx` among them. `join/two` now holds its own 0511 to 0513, so this slice's two migrations move again.
 - The server action `listItemBackorders` (`actions/reservations.ts`) has no caller left; it had none on `join/two` either.
 - `fix/fu-goods-and-money` changes the answer for dealers: `five-buyers.test.ts` then wants its dealers' cases written anew.
 - Not run: Lighthouse, a voice reader, a real phone. The screens are not scored again.
