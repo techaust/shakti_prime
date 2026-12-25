@@ -1657,7 +1657,9 @@ describe('every query reads the same on the reader pool as on app_user', () => {
     async (_name, query) => {
       const lc = await createTestPrincipal('tele_caller_lc', [1]);
       expect(await outcome(lc, 'app_user', query)).toHaveProperty('ok');
-      expect(await outcome(lc, 'reader', query)).toEqual({ refused: '42501' });
+      expect(await outcome(lc, 'reader', query)).toEqual({
+        refused: expect.stringMatching(/^permission denied for function /) as string,
+      });
     },
   );
 
