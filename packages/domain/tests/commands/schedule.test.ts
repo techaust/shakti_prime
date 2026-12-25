@@ -949,6 +949,19 @@ describe('a visit and a crew that a colleague changed meanwhile (AGENTS.md §5)'
       now: { memberIds: [lead.id, helper.id, third.id].sort() },
     });
     expect(answer).toMatchObject({ name: 'schedule suite renamed crew' });
+    // One that a colleague archived does not come back by a form that shows it on the board.
+    const of = { ...crew, crewId, name: answer.name, memberIds: answer.memberIds };
+    const board = {
+      name: answer.name,
+      leadId: lead.id,
+      memberIds: answer.memberIds,
+      archived: false,
+    };
+    await run(other, saveCrew, { ...of, archived: true });
+    expect(
+      await toldOf(executeCommand(manager, {}, saveCrew, { ...of, seen: board })),
+    ).toMatchObject({ changed: ['archived'], now: { archived: true } });
+    await run(other, saveCrew, of);
     // The order of the people says nothing, and a crew that is new was never read.
     const now = { name: answer.name, leadId: lead.id, archived: false };
     await executeCommand(manager, {}, saveCrew, {

@@ -7,7 +7,7 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
-import { assertAsRead, lastChangeOf } from '../../command/as-read';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { dialFacts } from '../../queries/calls/dial-plan';
@@ -54,32 +54,20 @@ async function ownDialPhone(ctx: CommandContext, entityId: number): Promise<stri
 }
 
 /**
- * Holds a call to the number its page showed: a colleague may have made another the main one since.
- * The contact's row is saved with every change of their numbers, so it says who made the last.
+ * Holds a call to the number its page showed: a colleague may have made another the main one since,
+ * or joined the customer into another whose number is called now. No one row says who did, so
+ * nobody is named.
  */
 export async function assertNumberAsRead(
   ctx: Pick<CommandContext, 'tx' | 'principal' | 'heldToPage'>,
   seen: DialledAsRead,
-  dialled: { contactPhoneId: string; phoneE164: string },
+  dialled: { phoneE164: string },
 ): Promise<void> {
-  const c = schema.contacts;
-  const cp = schema.contactPhones;
-  const [holder] = await ctx.tx
-    .select({
-      createdBy: c.createdBy,
-      createdAt: c.createdAt,
-      updatedBy: c.updatedBy,
-      updatedAt: c.updatedAt,
-    })
-    .from(cp)
-    .innerJoin(c, eq(c.id, cp.contactId))
-    .where(eq(cp.id, dialled.contactPhoneId))
-    .limit(1);
   await assertAsRead(ctx, {
     seen,
     now: { phoneLast4: dialled.phoneE164.slice(-4) },
     dto: DialledAsRead,
-    by: holder === undefined ? {} : lastChangeOf([holder]),
+    by: {},
   });
 }
 

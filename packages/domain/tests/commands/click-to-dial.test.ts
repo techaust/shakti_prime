@@ -613,9 +613,11 @@ describe('the number the page showed (AGENTS.md §5)', () => {
     }
     expect(port.placed.map((p) => p.customerNumber)).toEqual([lead.e164]);
 
-    expect(await toldOf(press(seen))).toMatchObject({
+    // Nobody is named: the number is another after a joined customer too, whoever saved it last.
+    expect(await toldOf(press(seen))).toEqual({
       changed: ['phoneLast4'],
-      by: { kind: 'person' },
+      by: null,
+      at: null,
       now: { phoneLast4: other.slice(-4) },
     });
     // The number comes first, before a rule that speaks of one the page never showed.

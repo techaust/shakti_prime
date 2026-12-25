@@ -1,14 +1,14 @@
 import {
   ChatAsRead,
   DomainError,
-  newId,
+  idTime,
   SendWhatsAppMessageInput,
   TemplateChatAsRead,
   WhatsAppMessageDto,
   type MessageRequested,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
@@ -26,7 +26,7 @@ import { maskMessageText, readThread, threadOptedOut } from './shared';
  * it sends; the worker also checks the window and the template once more, since either can change
  * while the message waits. The message is sent by the worker, never here: the command writes the
  * queued row and `messaging.message.requested`, and the thread no longer waits for a reply. A chat
- * that holds a newer message than its page showed (`seen`), a colleague's reply or the customer's,
+ * that a message reached since its page was read (`seen`), a colleague's reply or the customer's,
  * is not answered from it.
  */
 export const sendWhatsAppMessage = defineCommand({
@@ -57,8 +57,12 @@ export const sendWhatsAppMessage = defineCommand({
 
 /**
  * Holds a message to the chat its composer showed, on the locked thread: whoever answers first
- * holds it, and an inbound message writes it. A template registered anew since, with another name
- * or other values, is held to as well: the values typed would stand for something else.
+ * holds it, and an inbound message writes it. The newest is the one that arrived last, by its id,
+ * which the database makes under that lock (one the platform sends by itself has its id made just
+ * before). `createdAt` would not do: a customer's message has the time WhatsApp gives it, and one
+ * that arrives late stands above the reply already on the page. A template registered anew since,
+ * with another name or other values, is held to as well: the values typed would stand for something
+ * else.
  */
 async function assertChatAsRead(
   ctx: CommandContext,
@@ -69,14 +73,15 @@ async function assertChatAsRead(
   const thread = await readThread(ctx, input, true);
   const m = schema.whatsappMessages;
   const [newest] = await ctx.tx
-    .select({ id: m.id, sentBy: m.sentBy, createdAt: m.createdAt })
+    .select({ id: m.id, sentBy: m.sentBy })
     .from(m)
     .where(eq(m.threadId, thread.id))
-    .orderBy(desc(m.createdAt), desc(m.id))
+    // As text, so that the chat's own index finds its messages and not the key of all chats.
+    .orderBy(sql`${m.id}::text desc`)
     .limit(1);
   const chat = { newestMessageId: newest?.id ?? null };
   if (input.kind === 'text') {
-    const by = { id: newest?.sentBy, at: newest?.createdAt };
+    const by = { id: newest?.sentBy, at: newest && idTime(newest.id) };
     await assertAsRead(ctx, { seen: input.seen, now: chat, dto: ChatAsRead, by });
     return;
   }
@@ -100,6 +105,18 @@ async function assertChatAsRead(
     // The chat and the template are changed by different people.
     by: {},
   });
+}
+
+/**
+ * A message's id, made on the locked thread by the database's clock, as an inbound one's is, so
+ * that the ids of a chat stand in the order its messages arrived in.
+ */
+async function arrivalId(ctx: Pick<CommandContext, 'tx'>): Promise<string> {
+  const [row] = (await ctx.tx.execute(sql`select app.uuid_v7() as id`)) as unknown as {
+    id: string;
+  }[];
+  if (row === undefined) throw new DomainError('internal', 'no id was made for the message');
+  return row.id;
 }
 
 /**
@@ -172,7 +189,7 @@ export async function queueWhatsAppMessage(
     templateParams = input.params.map(maskMessageText);
   }
 
-  const id = newId();
+  const id = await arrivalId(ctx);
   const kind: 'text' | 'template' = input.kind === 'text' ? 'text' : 'template';
   await ctx.tx.insert(schema.whatsappMessages).values({
     id,

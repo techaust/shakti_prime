@@ -600,6 +600,17 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
     return { k, of, page, by };
   }
 
+  /** Of a command, the caller's rows of the trail that keep what their page showed: none does. */
+  async function seenKept(command: string) {
+    const trail = await asMigrator(
+      (m) => m<{ input_json: Record<string, unknown>; outcome: string }[]>`
+        select input_json, outcome from audit_logs
+         where command = ${command} and actor_principal_id = ${caller.id}`,
+    );
+    expect(trail.filter((row) => row.outcome === 'ok').length).toBeGreaterThan(0);
+    return trail.filter((row) => 'seen' in row.input_json);
+  }
+
   it('puts back no GSTIN and no name that a colleague corrected', async () => {
     const { k, of, page, by } = await opened();
     const { told } = await expectHeldToPage({
@@ -634,14 +645,7 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
       gstin: '08ABCDE1234F1Z5',
       billing_state_code: '08',
     });
-    // The trail keeps the change, and nothing of what the page showed.
-    const trail = await asMigrator(
-      (m) => m<{ input_json: Record<string, unknown> }[]>`
-        select input_json from audit_logs
-         where command = 'crm.account.update' and actor_principal_id = ${caller.id}`,
-    );
-    expect(trail.filter((row) => 'seen' in row.input_json)).toEqual([]);
-    expect(trail.length).toBeGreaterThanOrEqual(3);
+    expect(await seenKept('crm.account.update')).toEqual([]);
   });
 
   it('a contact and their numbers stay as a colleague left them', async () => {
@@ -687,6 +691,7 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
       (m) => m`select name, email from contacts where id = ${k.contactId}`,
     );
     expect(saved).toEqual({ name: 'Edit customer senior', email: '919876543216@gmail.com' });
+    expect(await seenKept('crm.contact.update')).toEqual([]);
   });
 
   it('a site stays where a colleague put it', async () => {
@@ -730,6 +735,7 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
       (m) => m`select address, village, lat::text from customer_sites where id = ${siteId}`,
     );
     expect(saved).toEqual({ address: 'Plot 4', village: 'Danta Ramgarh', lat: '27.609400' });
+    expect(await seenKept('crm.site.upsert')).toEqual([]);
     // Nobody has read a site that is not there yet.
     await expect(
       run(caller, upsertSite, { ...of, type: 'borewell', seen: { ...told.now } }),

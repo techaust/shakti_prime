@@ -995,6 +995,14 @@ describe('a month whose incentives changed since they were read (AGENTS.md §5)'
     expect(now).toEqual({ people: seen.people - 1, amount: (Number(seen.amount) - 50).toFixed(2) });
     await press(now);
     expect(await asPrincipal(hr, page).catch(() => null)).toEqual({ people: 0, amount: null });
+    // The trail names the month, and keeps no amount the page showed.
+    const trail = await asMigrator(
+      (m) => m<{ input_json: object }[]>`
+        select input_json from audit_logs
+         where command = 'hr.incentive.confirm_month' and outcome = 'ok' and entity_id = ${E}
+           and input_json ->> 'month' = ${MONTH}`,
+    );
+    expect(trail.map((row) => row.input_json)).toEqual([{ entityId: E, month: MONTH }]);
   });
 });
 

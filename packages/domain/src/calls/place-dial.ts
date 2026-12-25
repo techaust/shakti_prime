@@ -66,7 +66,8 @@ export async function placeDial(
     scope,
     async (context) => {
       const found = await dialFacts(context, called);
-      // Before the calling rules, which would speak of a number the page never showed.
+      // Before the calling rules, which would speak of a number the page never showed. Unlike any
+      // other refused press it leaves no `failed` row in the audit trail: no command has run yet.
       if (seen !== undefined) await assertNumberAsRead(context, seen, found);
       return found;
     },

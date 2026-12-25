@@ -337,6 +337,12 @@ describe('messaging.message.send', () => {
 describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
   const chat = (threadId: string) => async (ctx: Parameters<typeof readWhatsAppThread>[0]) =>
     readWhatsAppThread(ctx, { entityId: 1, threadId });
+  /** What a page of the chat sends: the message that arrived last, by its id, not the last drawn. */
+  const newestOf = (view: Awaited<ReturnType<typeof readWhatsAppThread>>) =>
+    view.messages
+      .map((m) => m.id)
+      .sort()
+      .at(-1) ?? null;
   const reply = (threadId: string, body: string) => ({
     entityId: 1,
     threadId,
@@ -355,7 +361,7 @@ describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
     const { told, answer } = await expectHeldToPage({
       reader: owner,
       page: async (ctx) => ({
-        newestMessageId: (await chat(threadId)(ctx)).messages[0]?.id ?? null,
+        newestMessageId: newestOf(await chat(threadId)(ctx)),
       }),
       first: { by: exec, command: sendWhatsAppMessage, input: reply(threadId, 'At four o’clock.') },
       second: {
@@ -389,6 +395,59 @@ describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
     ).toMatchObject({ changed: ['newestMessageId'], by: null });
   });
 
+  it('a message that arrives late is told, though it stands above the reply on the page', async () => {
+    const { threadId, owner, waId } = await customerWithThread();
+    const theirs = await run<WhatsAppMessageDto>(
+      exec,
+      sendWhatsAppMessage,
+      reply(threadId, 'At four.'),
+    );
+    const page = () => asPrincipal(owner, async (ctx) => newestOf(await chat(threadId)(ctx)));
+    const seen = await page();
+    expect(seen).toBe(theirs.id);
+    // WhatsApp brings it only now, with the time the customer sent it: before that reply.
+    const replied = new Date(theirs.createdAt).getTime();
+    const late = await receive(waId, {
+      body: 'Do not come today.',
+      at: new Date(replied - 60_000).toISOString(),
+    });
+    const before = await sent(threadId);
+    expect(before.map((m) => m.body_masked)).toEqual([
+      'Do not come today.',
+      'Is the pump in stock?',
+      'At four.',
+    ]);
+    const press = (newestMessageId: string | null) =>
+      executeCommand(owner, {}, sendWhatsAppMessage, {
+        ...reply(threadId, 'See you at four.'),
+        seen: { newestMessageId },
+      });
+    const told = await toldOf(press(seen));
+    expect(told).toMatchObject({ by: null, now: { newestMessageId: late.messageId } });
+    // When it came is said, not when it was written: that was before the page was read.
+    expect(new Date(told.at ?? 0).getTime()).toBeGreaterThanOrEqual(replied);
+    expect(await sent(threadId)).toEqual(before);
+    // The page that shows it sends its id, though the reply is the last on the list.
+    expect(await page()).toBe(late.messageId);
+    await press(late.messageId);
+    expect((await sent(threadId)).at(-1)?.body_masked).toBe('See you at four.');
+  });
+
+  it('the ids of a chat stand in the order its messages arrived in, whoever wrote them', async () => {
+    const { threadId, owner, waId } = await customerWithThread();
+    const ids = (await sent(threadId)).map((m) => m.id);
+    for (let i = 0; i < 5; i += 1) {
+      const answer = await run<WhatsAppMessageDto>(
+        owner,
+        sendWhatsAppMessage,
+        reply(threadId, 'Noted.'),
+      );
+      const next = await receive(waId, { at: new Date(Date.now() - i * 60_000).toISOString() });
+      ids.push(answer.id, next.messageId);
+    }
+    expect(ids).toEqual([...ids].sort());
+  });
+
   it('a template whose values stand for something else now is not sent with those typed', async () => {
     const { threadId, owner } = await customerWithThread();
     const template = {
@@ -397,8 +456,8 @@ describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
       label: 'Visit reread',
       category: 'utility',
     };
-    const register = (values: string[]) =>
-      run(exec, registerWhatsAppTemplate, { ...template, params: values });
+    const register = (values: string[], label = template.label) =>
+      run(exec, registerWhatsAppTemplate, { ...template, label, params: values });
     await register(['Visit date', 'Engineer']);
     await run(workers([1]), recordWhatsAppTemplateStatus, {
       name: template.name,
@@ -411,7 +470,7 @@ describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
         const shown = view.templates.find((x) => x.name === template.name);
         if (!shown) throw new Error('the template is not offered');
         return {
-          newestMessageId: view.messages[0]?.id ?? null,
+          newestMessageId: newestOf(view),
           templateLabel: shown.label,
           templateValues: shown.params,
         };
@@ -433,6 +492,17 @@ describe('a chat that moved on since its page was read (AGENTS.md §5)', () => {
       now: { templateValues: ['Visit date', 'Amount due'] },
     });
     expect(await sent(threadId)).toHaveLength(1);
+    // Another name for it is told too, and whoever wrote last in the chat is not named for that.
+    await run(exec, sendWhatsAppMessage, reply(threadId, 'The engineer will write to you.'));
+    const read = await page();
+    await register(['Visit date', 'Amount due'], 'Visit and amount');
+    expect(await toldOf(press(read))).toEqual({
+      changed: ['templateLabel'],
+      by: null,
+      at: null,
+      now: { ...read, templateLabel: 'Visit and amount' },
+    });
+    expect(await sent(threadId)).toHaveLength(2);
     expect(await press(await page())).toMatchObject({ kind: 'template' });
   });
 });

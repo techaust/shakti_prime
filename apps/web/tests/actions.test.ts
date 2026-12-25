@@ -108,6 +108,13 @@ const {
   loadThread,
   takeOverThread: takeOver,
 } = await import('../src/actions/messaging');
+const {
+  listTallyConnectors,
+  registerTallyConnector,
+  revokeTallyConnector,
+  rotateTallyConnectorKey,
+} = await import('../src/actions/tally');
+const { resetFieldCipher } = await import('../src/crypto/kms-cipher');
 const { listOrders } = await import('../src/actions/orders');
 const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
@@ -1435,6 +1442,36 @@ describe('Admin › Roles actions (docs/03-roadmap-appendix/phase1.md §6.2)', (
         (m) => m`update roles set customised_at = null where id = ${roleId('field_engineer')}`,
       );
       await runSeeds();
+    }
+  });
+});
+
+describe('a new key for a Tally connector (AGENTS.md §5)', () => {
+  it('is made only beside the keys its page showed: the action hands them on', async () => {
+    vi.stubEnv('FIELD_ENCRYPTION_KEY', Buffer.alloc(32, 13).toString('base64'));
+    resetFieldCipher();
+    request.principal = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const { connector } = ok(await registerTallyConnector({ name: `Actions suite ${testTag(6)}` }));
+    const connectorId = connector.id;
+    const shown = async () => {
+      const found = ok(await listTallyConnectors()).find((c) => c.id === connectorId);
+      if (found === undefined) throw new Error('the connector is not listed');
+      return { keyHint: found.keyHint, nextKeyHint: found.nextKeyHint };
+    };
+    try {
+      const seen = await shown();
+      const made = ok(await rotateTallyConnectorKey({ connectorId, seen })).connector;
+      // The page still shows no new key, and the one made since may be being typed in.
+      expect(await rotateTallyConnectorKey({ connectorId, seen })).toMatchObject({
+        ok: false,
+        error: 'changed_since_read',
+        asRead: { changed: ['nextKeyHint'], now: { nextKeyHint: made.nextKeyHint } },
+      });
+      expect(await shown()).toEqual({ ...seen, nextKeyHint: made.nextKeyHint });
+    } finally {
+      ok(await revokeTallyConnector({ connectorId }));
+      vi.unstubAllEnvs();
+      resetFieldCipher();
     }
   });
 });

@@ -42,7 +42,10 @@ import {
 // --- People -------------------------------------------------------------------------------------
 
 /**
- * The chat as its composer showed it: the newest message of either side, null in one without any.
+ * The chat as its composer showed it: the message that arrived last of all it had read, whoever
+ * wrote it, null in one without any. That is the one with the greatest id (as text), and not the
+ * last on the list: the list goes by `createdAt`, which for a customer's message is the time
+ * WhatsApp gives it, so one that arrives late stands above a reply written before it came.
  * Only the command that a person sends from a chat is held to it.
  */
 export const ChatAsRead = z.object({ newestMessageId: IdSchema.nullable() });

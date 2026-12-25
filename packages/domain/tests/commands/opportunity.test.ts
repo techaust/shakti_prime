@@ -576,6 +576,19 @@ describe('a lead that a colleague gave away or moved meanwhile (AGENTS.md §5)',
       now: { ownerId: converter },
     });
     expect(answer).toMatchObject({ ownerId: converterOtherTeam });
+    // An owner the timeline does not tell of (the lead moved by no command) has no giver to name.
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${colleague.id} where id = ${id}`,
+    );
+    expect(
+      await toldOf(
+        executeCommand(gm, {}, assignOpportunity, {
+          ...lead,
+          ownerId: converter,
+          seen: { ownerId: converterOtherTeam },
+        }),
+      ),
+    ).toMatchObject({ by: null, at: null, now: { ownerId: colleague.id } });
   });
 
   it('is not sent back to a stage it has left, and names who moved it, not who saved it last', async () => {

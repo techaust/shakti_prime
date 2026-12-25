@@ -80,7 +80,7 @@ describe('the screens that do not send yet what they showed', () => {
       .map(([name, screen]) => ({ name, screen })),
   )('$name: $screen', ({ name }) => {
     for (const shape of shapesOf(name)) {
-      const facts = shape.seen ?? shape.seenNewestId;
+      const facts = shape.seen ?? shape.seenNotices;
       expect(facts, `${name} takes nothing of its page`).toBeDefined();
       expect(facts?.safeParse(undefined).success, `${name}: its screen sends nothing yet`).toBe(
         true,

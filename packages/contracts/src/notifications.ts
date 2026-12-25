@@ -277,11 +277,23 @@ export type NoticeCountDto = z.infer<typeof NoticeCountDto>;
 export const MarkNoticesReadInput = z.object({ ids: z.array(IdSchema).min(1).max(50) }).strict();
 export type MarkNoticesReadInput = z.infer<typeof MarkNoticesReadInput>;
 
+/** The most notices a panel names as shown: of a longer list the newest, with `more`. */
+export const NOTICES_SHOWN_MAX = 500;
+
 /**
- * `notifications.notice.read_all`: every unread notice of the caller in the request's companies, up
- * to the newest one the panel showed; one that came since stays unread.
+ * `notifications.notice.read_all`: the unread notices of the caller in the request's companies that
+ * the panel showed (`seenNotices`): those it drew, by id, and with `more`, when it says that older
+ * ones follow, those older than all of them. One that came since stays unread, also when it is dated
+ * before one on the panel, as a notice is by the moment its work began.
  */
-export const MarkAllNoticesReadInput = z.object({ seenNewestId: IdSchema.optional() }).strict();
+export const MarkAllNoticesReadInput = z
+  .object({
+    seenNotices: z
+      .object({ ids: z.array(IdSchema).min(1).max(NOTICES_SHOWN_MAX), more: z.boolean() })
+      .strict()
+      .optional(),
+  })
+  .strict();
 export type MarkAllNoticesReadInput = z.infer<typeof MarkAllNoticesReadInput>;
 
 export const NoticesReadDto = z.object({ read: Count }).strict();

@@ -6,6 +6,7 @@ import {
   type SalarySheetDownloadDto,
   type SalarySheetFileDto,
   type SalarySheetLineDto,
+  SALARY_SHEET_PAGE_SIZE,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -1088,6 +1089,35 @@ describe('a month changed since its check was read (AGENTS.md §5)', () => {
     const sheet = await press(now);
     expect(sheet.lines.map((l) => l.name)).toContain('hr4 added since');
     expect(await made()).toHaveLength(1);
+    // The trail keeps nothing of what the page showed.
+    const trail = await asMigrator(
+      (m) => m<{ input_json: object }[]>`
+        select input_json from audit_logs
+         where command = 'hr.salary_sheet.issue' and outcome = 'ok'
+           and aggregate_id = ${sheet.sheet.id}`,
+    );
+    expect(trail.map((row) => row.input_json)).toEqual([{ ...of, seenVersion: 0 }]);
+  });
+
+  it('is made for more people than one page of the check shows', async () => {
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into employees (id, entity_id, name, phone, office, joined_on, active, created_by)
+               select app.uuid_v7(), ${E}, 'hr4 many ' || n, '+919811112222', 'Bikaner',
+                      ${dayOf(M, 1)}, true, ${hr.id}
+                 from generate_series(1, ${SALARY_SHEET_PAGE_SIZE}) n`,
+    );
+    const of = { entityId: E, month: month(M) };
+    const page = await asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, of));
+    expect(page.lines).toHaveLength(SALARY_SHEET_PAGE_SIZE);
+    const sheet = await executeCommand(accounts, { entityIds: [E] }, issueSalarySheet, {
+      ...of,
+      seenVersion: 1,
+      reason: 'More people joined',
+      seen: { figures: page.figures },
+    });
+    expect(sheet.lines.length).toBeGreaterThan(SALARY_SHEET_PAGE_SIZE);
   });
 });
 
