@@ -13,6 +13,7 @@ import {
   unmount,
 } from '../../testing/mount';
 import { leadFixture } from '../leads/lead-fixture';
+import type * as Entries from '../leads/lead-more-items';
 
 // What comes with its press on Calling and Converting (docs/runs/phase7/vs-leads.md, "Room on
 // Calling"): the questions under More and the list of the keys, while their code is on its way and
@@ -30,7 +31,7 @@ const { signal, said, answers, action, lost } = vi.hoisted(() => {
       for (const lose of waiting.splice(0)) lose();
     },
     /** How the code asked for by a press arrives: at once, when the test says so, or never. */
-    signal: { until: Promise.resolve(), keys: Promise.resolve() },
+    signal: { until: Promise.resolve(), keys: Promise.resolve(), entriesLost: false },
     said: { success: vi.fn(), info: vi.fn(), error: vi.fn() },
     /** What an action answers; one without an answer here waits until the test is over. */
     answers: given,
@@ -46,9 +47,10 @@ const { signal, said, answers, action, lost } = vi.hoisted(() => {
 });
 vi.mock('@shakti/ui', async (original) => {
   const kit = await original<typeof Kit>();
+  // In place, as More says by itself that its entries did not come.
+  Object.assign(kit.toast, said);
   return {
     ...kit,
-    toast: said,
     useDeferredPart: <T,>(load: () => Promise<T>) =>
       kit.useDeferredPart(async () => {
         await signal.until;
@@ -94,6 +96,15 @@ vi.mock('../../actions/crm', () => ({
 }));
 vi.mock('./calling-details', () => ({ CallingDetails: () => null }));
 vi.mock('../leads/lead-body', () => ({ LeadBody: () => null }));
+vi.mock('../leads/lead-more-items', async (original) => {
+  const { LeadMoreItems } = await original<typeof Entries>();
+  return {
+    get LeadMoreItems() {
+      if (signal.entriesLost) throw new Error('no signal');
+      return LeadMoreItems;
+    },
+  };
+});
 vi.mock('../converting/keys-help', async (original) => {
   await signal.keys;
   return original();
@@ -207,6 +218,7 @@ const stop = en.leadPage.stopCalls;
 
 beforeEach(() => {
   signal.until = Promise.resolve();
+  signal.entriesLost = false;
   answers.clear();
   answers.set('loadAccount360', { consents: [] });
   answers.set('listCallQueue', {
@@ -222,6 +234,24 @@ afterEach(async () => {
   await settled();
   await unmount();
   vi.clearAllMocks();
+});
+
+describe('the entries of More', () => {
+  it('say so with no signal, keep the keyboard’s place, and come with the next press', async () => {
+    signal.entriesLost = true;
+    await mount(calling);
+    more().focus();
+    await pressOn('Enter');
+    await settled();
+    expect(said.error).toHaveBeenCalledExactlyOnceWith(en.shell.moreFailed);
+    expect(document.querySelector('[role="menu"]')).toBeNull();
+    expect(document.activeElement).toBe(more());
+    signal.entriesLost = false;
+    await choose(en.calling.skip);
+    await until(() => {
+      expect(document.querySelector('h1')?.textContent).toBe(SECOND);
+    });
+  });
 });
 
 describe('a question under More, on its way', () => {
