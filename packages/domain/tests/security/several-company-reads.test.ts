@@ -153,7 +153,11 @@ describe('a reason is no wider than it is true', () => {
         'apps/web/src/actions/crm-settings.ts',
         'listCodedReferralPartners listCodedReferralPartners',
       ],
-      ['apps/web/src/actions/crm-settings.ts', 'listCommissionRules listCommissionRules'],
+      [
+        'apps/web/src/actions/crm-settings.ts',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
+      ],
+      ['apps/web/src/actions/crm-settings.ts', 'pipelineSettings readPipelines'],
       ['apps/web/src/actions/crm-settings.ts', 'listReferralPartners listReferralPartners'],
       ['apps/web/src/actions/home.ts', 'homeMargins.group homeMarginsGroup'],
       ['apps/web/src/actions/job-costs.ts', 'readJobCostSummary readJobCostSummary'],
@@ -183,8 +187,8 @@ describe('a reason is no wider than it is true', () => {
 
   it('holds a member’s queue and board to a company, not to one’s own rows', () => {
     for (const [file, call] of [
-      ['apps/web/src/actions/calling.ts', 'listCallQueue listCallQueue'],
-      ['apps/web/src/actions/converting.ts', 'loadConvertingBoard loadConvertingBoard'],
+      ['apps/web/src/actions/calling.ts', 'queuePage listCallQueue'],
+      ['apps/web/src/actions/converting.ts', 'board loadConvertingBoard'],
     ] as const) {
       expect(reasonOf(file, call), call).toMatch(/^Always with a company: /);
     }

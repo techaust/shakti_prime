@@ -87,6 +87,12 @@ export async function orderRecord(
     ctx,
     lines.map((l) => l.id),
   );
+  const v = schema.vendors;
+  const [vendor] = await ctx.tx
+    .select({ isActive: v.isActive })
+    .from(v)
+    .where(eq(v.id, row.vendorId))
+    .limit(1);
   const complete = lines.length > 0 && lines.every((l) => l.taxRatePct !== null && rates.has(l.id));
   const totals = complete
     ? purchaseOrderTotals(
@@ -106,6 +112,7 @@ export async function orderRecord(
     lineCount: lines.length,
     linesComplete: complete,
     grandTotalPaise: totals === null ? null : toPaise(totals.grandTotal),
+    vendorActive: vendor?.isActive === true,
     draftedBy: row.draftedBy,
   };
 }
@@ -272,37 +279,33 @@ export async function lineTaxRates(
 }
 
 /**
- * The vendor's valid quote rate for each item, for the order's company or the group, read under
- * the caller's own `procurement.rate.read` (row security on `vendor_quotes`): of the live quotes on
- * the day in India, the company's own before the group's, the lowest rate first.
+ * The rates of the quotes the person took, by quote, read under the caller's own
+ * `procurement.rate.read` (row security on `vendor_quotes`): of the vendor's quotes for the order's
+ * company or the group, those in force on the day in India. A quote's rate never changes, so the
+ * rate is the one that was read.
  */
 async function quoteRates(
   ctx: CommandContext,
   entityId: number,
   vendorId: string,
-  itemIds: readonly string[],
-): Promise<Map<string, { quoteId: string; rate: string }>> {
-  if (itemIds.length === 0) return new Map();
+  quoteIds: readonly string[],
+): Promise<Map<string, { itemId: string; rate: string }>> {
+  if (quoteIds.length === 0) return new Map();
   const q = schema.vendorQuotes;
   const day = istCalendarDate(ctx.now);
   const rows = await ctx.tx
-    .select({ id: q.id, itemId: q.itemId, rate: q.rate, entityId: q.entityId })
+    .select({ id: q.id, itemId: q.itemId, rate: q.rate })
     .from(q)
     .where(
       and(
+        inArray(q.id, [...quoteIds]),
         eq(q.vendorId, vendorId),
-        inArray(q.itemId, [...itemIds]),
         isNull(q.withdrawnAt),
         sql`${q.validFrom} <= ${day}::date and ${q.validUntil} >= ${day}::date`,
         or(eq(q.entityId, entityId), isNull(q.entityId)),
       ),
-    )
-    .orderBy(sql`${q.entityId} is null`, q.rate);
-  const out = new Map<string, { quoteId: string; rate: string }>();
-  for (const row of rows) {
-    if (!out.has(row.itemId)) out.set(row.itemId, { quoteId: row.id, rate: row.rate });
-  }
-  return out;
+    );
+  return new Map(rows.map((row) => [row.id, { itemId: row.itemId, rate: row.rate }]));
 }
 
 /** Refuses a typed or quoted rate from a caller without `procurement.rate.read`. */
@@ -311,7 +314,7 @@ export function assertRatesAllowed(
   lines: readonly PurchaseOrderLineInput[],
 ): void {
   const asks = lines.some(
-    (l) => (l.rate !== undefined && l.rate !== null) || l.rateFromQuote === true,
+    (l) => (l.rate !== undefined && l.rate !== null) || l.quoteId !== undefined,
   );
   if (asks && !readsRates(ctx.principal)) {
     throw new DomainError('forbidden', 'a rate needs procurement.rate.read', {
@@ -329,8 +332,8 @@ export interface KeptRate {
 
 /**
  * Writes a draft's lines as the input lists them, numbered in order: each item's purchase unit,
- * factor and HSN from the catalogue, its GST rate from the tax engine, and its rate typed, filled
- * from the vendor's quote or kept (`kept`, by item) under the caller's own grant. Answers how many
+ * factor and HSN from the catalogue, its GST rate from the tax engine, and its rate typed, taken
+ * from a quote or kept (`kept`, by item) under the caller's own grant. Answers how many
  * lines were written.
  */
 export async function writeLines(
@@ -343,14 +346,12 @@ export async function writeLines(
   const itemIds = lines.map((l) => l.itemId);
   const items = await orderItems(ctx, itemIds);
   const taxes = await lineTaxRates(ctx, [...items.values()]);
-  const quoted = lines.some((l) => l.rateFromQuote === true)
-    ? await quoteRates(
-        ctx,
-        order.entityId,
-        order.vendorId,
-        lines.filter((l) => l.rateFromQuote === true).map((l) => l.itemId),
-      )
-    : new Map<string, { quoteId: string; rate: string }>();
+  const quoted = await quoteRates(
+    ctx,
+    order.entityId,
+    order.vendorId,
+    lines.flatMap((l) => l.quoteId ?? []),
+  );
 
   for (const [index, line] of lines.entries()) {
     const item = items.get(line.itemId);
@@ -373,15 +374,15 @@ export async function writeLines(
     });
 
     let rate: KeptRate | undefined;
-    if (line.rateFromQuote === true) {
-      const quote = quoted.get(item.id);
-      if (quote === undefined) {
-        throw new DomainError('validation_failed', `no live quote of the vendor for ${item.id}`, {
+    if (line.quoteId !== undefined) {
+      const quote = quoted.get(line.quoteId);
+      if (quote?.itemId !== item.id) {
+        throw new DomainError('conflict', `quote ${line.quoteId} is not in force for ${item.id}`, {
           reason: 'po_quote_missing',
           itemId: item.id,
         });
       }
-      rate = { unitRate: quote.rate, quoteId: quote.quoteId };
+      rate = { unitRate: quote.rate, quoteId: line.quoteId };
     } else if (line.rate !== undefined && line.rate !== null) {
       rate = { unitRate: line.rate, quoteId: null };
     } else if (line.rate === undefined) {

@@ -241,10 +241,10 @@ describe('homeSales', () => {
         const quote = (state: string) => tx`
           insert into quotes (id, entity_id, quote_no, fy, opportunity_id, account_id, tier_id, price_list_id,
                               scheme, place_of_supply_state, supply_kind, valid_until, state,
-                              accepted_via, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
+                              accepted_via, state_changed_at, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
           values (${newId()}, ${E}, ${`HOME/${newId()}`}, '2098-99', ${lead}, ${account}, ${ids.tier}, ${ids.list},
                   'none', '08', 'intra', ${new Date(NOW.getTime() + 864e5 * 10)}, ${state},
-                  ${state === 'accepted' ? 'whatsapp_reply' : null}, 0, 0, 0, 0, 0, 0, 0, ${caller.id})`;
+                  ${state === 'accepted' ? 'whatsapp_reply' : null}, ${NOW}, 0, 0, 0, 0, 0, 0, 0, ${caller.id})`;
         await quote('sent');
         await quote('sent');
         await quote('accepted');

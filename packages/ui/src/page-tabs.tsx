@@ -10,7 +10,7 @@ import { join } from './join';
 /**
  * The views of one page (docs/08-design-system.md §6): links in one row, each to an address of its
  * own, so that the way back, a new window and a shared link all work. On a phone the row slides
- * inside itself; a browser that can opens it at the current one.
+ * inside itself, and fades where there is more of it; a browser that can opens it at the current one.
  */
 export function PageTabs({
   label,
@@ -23,6 +23,7 @@ export function PageTabs({
   return (
     <nav
       aria-label={label}
+      data-slides
       className="border-border relative overflow-x-auto border-b [scrollbar-width:none]"
     >
       <ul className="flex gap-5">{children}</ul>

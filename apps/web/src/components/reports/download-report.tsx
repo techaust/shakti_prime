@@ -1,44 +1,80 @@
 'use client';
 
 import type { ExportReportInput } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button } from '@shakti/ui';
+import { DownloadIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
 import { isPeriodAnswer, reportCsv, reportTable } from '../../screens/reports';
-import { FailureMessage } from '../screens/failure';
-import { saveFile } from '../screens/save-file';
-import { useCommand } from '../screens/use-command';
+import { PageMore } from '../shell/page-more';
+import { useReportDownload } from './use-report-download';
 import { useReportWords } from './use-report-words';
 
-/**
- * Download file for a report of the library (`reports.report.export`): asks the server again for
- * the report with the page's filters, through the audited download, and saves its answer as a CSV
- * file in the page's order and words. A report with more rows than a file holds is refused with a
- * sentence saying to narrow it.
- */
-export function DownloadReport({ input, title }: { input: ExportReportInput; title: string }) {
+/** A report's file in the page's order and words, named by the report and its days. */
+function usePeriodReportFile(title: string) {
   const t = useTranslations('reports');
   const words = useReportWords();
-  const download = useCommand(exportReport);
+  return useReportDownload((answer) =>
+    isPeriodAnswer(answer)
+      ? {
+          name: t('fileName', {
+            report: title,
+            from: formatDate(answer.from),
+            to: formatDate(answer.to),
+          }),
+          text: reportCsv(reportTable(answer, words)),
+        }
+      : undefined,
+  );
+}
 
-  function save() {
-    download.run(input, (answer) => {
-      if (!isPeriodAnswer(answer)) return;
-      saveFile(
-        t('fileName', { report: title, from: formatDate(answer.from), to: formatDate(answer.to) }),
-        reportCsv(reportTable(answer, words)),
-      );
-      toast.success(t('downloaded'));
-    });
-  }
-
+/** Download file for a report of the library, with the days and the choices on the page. */
+export function DownloadReport({ input, title }: { input: ExportReportInput; title: string }) {
+  const t = useTranslations('reports');
+  const { pending, save } = usePeriodReportFile(title);
   return (
-    <div className="flex flex-col gap-2">
-      <Button type="button" variant="secondary" pending={download.pending} onClick={save}>
-        {t('download')}
-      </Button>
-      <FailureMessage failure={download.failure} />
-    </div>
+    <Button
+      variant="secondary"
+      pending={pending}
+      onClick={() => {
+        save(input);
+      }}
+    >
+      <DownloadIcon aria-hidden />
+      {t('download')}
+    </Button>
+  );
+}
+
+/**
+ * The second file of "Where leads and orders come from", under More: the orders and their value by
+ * source and campaign together, which the page's own file, one tab at a time, does not hold.
+ */
+export function OrdersByCampaignDownload({
+  input,
+  label,
+  item,
+}: {
+  input: Extract<ExportReportInput, { report: 'ad_roi' }>;
+  /** The More button's name. */
+  label: string;
+  /** What the file holds, as the menu's line and the file's name. */
+  item: string;
+}) {
+  const { save } = usePeriodReportFile(item);
+  return (
+    <PageMore
+      label={label}
+      items={[
+        {
+          id: 'orders-by-campaign',
+          label: item,
+          icon: <DownloadIcon aria-hidden />,
+          onSelect: () => {
+            save(input);
+          },
+        },
+      ]}
+    />
   );
 }

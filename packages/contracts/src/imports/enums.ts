@@ -61,6 +61,8 @@ export const ImportJobStateSchema = z.enum([
   'committed',
   'rolled_back',
   'failed',
+  // vs-buying: thrown away before anything was added; its rows are cleared at once.
+  'discarded',
 ]);
 export type ImportJobState = z.infer<typeof ImportJobStateSchema>;
 
@@ -340,7 +342,11 @@ export const ImportRowErrorCodeSchema = z.enum([
   'required',
   'invalid',
   'too_long',
+  // A number whose comma groups no thousands, "7,5": it is asked for again, never read as 75.
+  'comma_unclear',
   'phone_invalid',
+  // Of the wrong shape, or its last character does not check the others.
+  'gstin_invalid',
   'pipeline_unknown',
   'source_unknown',
   'commit_failed',

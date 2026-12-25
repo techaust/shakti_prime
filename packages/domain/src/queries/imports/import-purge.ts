@@ -26,7 +26,7 @@ export interface FilesToDeleteOptions {
 /**
  * The import files of one company in one store whose bytes the import purge deletes (audit
  * SEC-1), oldest first by id, a page of at most `IMPORT_FILE_PURGE_LIMIT` after `after`: each still
- * kept, whose job has ended (all rows added, stopped or undone) or that was uploaded more than
+ * kept, whose job has ended (all rows added, stopped, undone or thrown away) or that was uploaded more than
  * `WORKSHOP_DEFAULTS.retention.importFileOpenDays` ago, whatever became of its job. A file the
  * store refused stays in the list, so the worker pages past it rather than starting again from
  * the head. The worker principal reads them under its own policies (`files.process`,
@@ -63,7 +63,10 @@ export async function importFilesToDelete(
               .select({ one: j.id })
               .from(j)
               .where(
-                and(eq(j.fileId, f.id), inArray(j.state, ['committed', 'failed', 'rolled_back'])),
+                and(
+                  eq(j.fileId, f.id),
+                  inArray(j.state, ['committed', 'failed', 'rolled_back', 'discarded']),
+                ),
               ),
           ),
         ),

@@ -28,4 +28,5 @@ export const IMPORT_JOB_STATES = [
   'committed',
   'rolled_back',
   'failed',
+  'discarded',
 ] as const satisfies readonly ImportJobState[];

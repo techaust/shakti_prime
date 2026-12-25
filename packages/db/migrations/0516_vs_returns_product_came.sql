@@ -1,0 +1,2 @@
+DROP INDEX "warranty_claims_supplier_serial_idx";--> statement-breakpoint
+CREATE UNIQUE INDEX "warranty_claims_supplier_serial_unique" ON "warranty_claims" USING btree ("supplier_serial_id") WHERE "warranty_claims"."supplier_serial_id" is not null;

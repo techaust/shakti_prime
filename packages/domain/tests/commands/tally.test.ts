@@ -17,7 +17,8 @@ import {
 } from '@shakti/db/testing';
 import { withRequestContext } from '@shakti/db';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { executeCommand } from '../../src/command/execute';
+import type { AnyCommand } from '../../src/command/define-command';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import {
   mapTallyCompany,
   registerTallyConnector,
@@ -37,10 +38,15 @@ import { publishTallyRelease } from '../../src/commands/tally/releases';
 import {
   findTallyConnector,
   listHeldTallyVouchers,
+  listTallyConnectors,
+  readTallyConnectorHealth,
   readTallyCursor,
+  readUnlinkedTallyConnectors,
 } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey, openConnectorKeys } from '../../src/tally/connector-key';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 /** The local field cipher a developer's machine and CI seal with (a test phrase's bytes). */
 const cipher = envelopeCipher(localKeyProvider(Buffer.alloc(32, 11).toString('base64')));
@@ -106,6 +112,17 @@ function batch(
     entityId: 1,
     batch: { company: COMPANY, entityCode: 'SS', fromAlterId, maxAlterId, vouchers, ledgers },
   };
+}
+
+/** The connector's two keys as its page shows them now. */
+async function keysNow(id: string): Promise<{ keyHint: string; nextKeyHint: string | null }> {
+  const [row] = await asMigrator(
+    (m) => m<{ keyHint: string; nextKeyHint: string | null }[]>`
+      select key_hint as "keyHint", next_key_hint as "nextKeyHint" from tally_connectors
+       where id = ${id}`,
+  );
+  if (row === undefined) throw new Error('no such connector');
+  return row;
 }
 
 async function failure(
@@ -251,7 +268,11 @@ describe('Admin › Integrations › Tally', () => {
           exec,
           { entityIds },
           rotateTallyConnectorKey,
-          { connectorId: connector.id, key: key.key },
+          {
+            connectorId: connector.id,
+            key: key.key,
+            seen: { keyHint: connector.keyHint, nextKeyHint: null },
+          },
           sealing,
         ),
         // No new key waits and the pair is wrong, yet the company is what it is refused for.
@@ -289,7 +310,7 @@ describe('Admin › Integrations › Tally', () => {
       exec,
       { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
-      { connectorId: connector.id, key: next.key },
+      { connectorId: connector.id, key: next.key, seen: await keysNow(connector.id) },
       sealing,
     );
     expect(rotated.nextKeyHint).toBe(next.keyHint);
@@ -338,7 +359,11 @@ describe('Admin › Integrations › Tally', () => {
         exec,
         ALL,
         rotateTallyConnectorKey,
-        { connectorId: connector.id, key: newConnectorKey().key },
+        {
+          connectorId: connector.id,
+          key: newConnectorKey().key,
+          seen: await keysNow(connector.id),
+        },
         sealing,
       );
       return {
@@ -384,7 +409,11 @@ describe('Admin › Integrations › Tally', () => {
             own,
             one,
             rotateTallyConnectorKey,
-            { connectorId: connector.id, key: newKey },
+            {
+              connectorId: connector.id,
+              key: newKey,
+              seen: { keyHint: shown.keyHint, nextKeyHint: shown.nextKeyHint },
+            },
             sealing,
           ),
         // The very pair on the screen, and a pair that no longer is: the same refusal.
@@ -451,8 +480,12 @@ describe('Admin › Integrations › Tally', () => {
       );
       expect(rows).toEqual([
         {
-          before_json: { keyHint: now.keyHint, nextKeyHint: now.nextKeyHint },
-          after_json: { keyHint: now.nextKeyHint, nextKeyHint: null },
+          before_json: {
+            computer: connector.name,
+            keyHint: now.keyHint,
+            nextKeyHint: now.nextKeyHint,
+          },
+          after_json: { computer: connector.name, keyHint: now.nextKeyHint, nextKeyHint: null },
         },
       ]);
     });
@@ -492,6 +525,72 @@ describe('Admin › Integrations › Tally', () => {
       });
       expect(await stored()).toEqual({ key_hint: shown.keyHint, next_key_hint: 'zzzz' });
     });
+  });
+});
+
+describe('a new key while a colleague types theirs in (AGENTS.md §5)', () => {
+  it('does not take the place of one made since the page was read', async () => {
+    const other = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const made = () => ({ connectorId: connector.id, key: newConnectorKey().key });
+    const page = async (ctx: Parameters<typeof listTallyConnectors>[0]) => {
+      const shown = (await listTallyConnectors(ctx)).find((x) => x.id === connector.id);
+      if (!shown) throw new Error('the connector is not listed');
+      return { keyHint: shown.keyHint, nextKeyHint: shown.nextKeyHint };
+    };
+    const press = (seen: Awaited<ReturnType<typeof page>>) =>
+      executeCommand(
+        exec,
+        { entityIds: [1, 2, 3, 4] },
+        rotateTallyConnectorKey,
+        { ...made(), seen },
+        sealing,
+      );
+    const seen = await executeQuery(exec, {}, page);
+    // The second person's key is made while the first one's press waits for it.
+    const theirs = { ...made(), seen };
+    const making = await heldCommand(other, rotateTallyConnectorKey, theirs, {}, sealing);
+    expect(await meets(making, () => press(seen))).toMatchObject({
+      waited: true,
+      refused: 'changed_since_read',
+    });
+    const told = await toldOf(press(seen));
+    expect(told).toEqual({
+      changed: ['nextKeyHint'],
+      by: null,
+      at: null,
+      now: { keyHint: seen.keyHint, nextKeyHint: theirs.key.slice(-4) },
+    });
+    expect(await executeQuery(exec, {}, page)).toEqual(told.now);
+    expect((await press({ ...seen, nextKeyHint: theirs.key.slice(-4) })).nextKeyHint).not.toBe(
+      theirs.key.slice(-4),
+    );
+  });
+
+  it('waits for the old key turned off, and for the connector revoked, and is told of each', async () => {
+    const other = await createTestPrincipal('executive', [1, 2, 3, 4]);
+    const every = { entityIds: [1, 2, 3, 4] };
+    const make = (command: AnyCommand, input: object) =>
+      executeCommand(exec, every, command, input, sealing) as Promise<TallyConnectorDto>;
+    const { id: connectorId } = await make(registerTallyConnector, {
+      name: `TC2 turns ${RUN}`,
+      key: newConnectorKey().key,
+    });
+    const rotate = async (seen?: { keyHint: string; nextKeyHint: string | null }) =>
+      make(rotateTallyConnectorKey, {
+        connectorId,
+        key: newConnectorKey().key,
+        seen: seen ?? (await keysNow(connectorId)),
+      });
+    /** A new key of whoever read the two keys before, pressed while the change stands open. */
+    const met = async (command: AnyCommand, namesKeys: boolean) => {
+      const { keyHint, nextKeyHint } = await rotate();
+      const keys = { keyHint, nextKeyHint };
+      const input = { connectorId, ...(namesKeys ? keys : {}) };
+      return meets(await heldCommand(other, command, input, every), () => rotate(keys));
+    };
+    const told = { waited: true, refused: 'changed_since_read' };
+    expect(await met(retireTallyConnectorKey, true)).toMatchObject(told);
+    expect(await met(revokeTallyConnector, false)).toMatchObject(told);
   });
 });
 
@@ -1001,6 +1100,67 @@ describe('tally.connector.unmap', () => {
   });
 });
 
+describe('what Is everything working? reads of the computers', () => {
+  const NOW = new Date();
+  const standing = async () =>
+    (
+      await withRequestContext(exec, { entityIds: [1] }, (ctx) =>
+        readTallyConnectorHealth(ctx, NOW),
+      )
+    ).find((c) => c.connectorId === connector.id && c.company === NEXT_YEAR);
+  /** What a computer's sign says of whether Tally is open there, as `app.tally_heartbeat()` stores it. */
+  const says = (reachable: boolean | null) =>
+    asMigrator(
+      (m) => m`update tally_connector_companies set reachable = ${reachable}, reported_at = now()
+                where connector_id = ${connector.id} and tally_company = ${NEXT_YEAR}`,
+    );
+
+  it('keeps since when Tally is closed, from the first sign that said so', async () => {
+    await says(true);
+    expect(await standing()).toMatchObject({ reachable: true, unreachableSince: null });
+    await says(false);
+    const first = await standing();
+    expect(first?.reachable).toBe(false);
+    expect(first?.unreachableSince).not.toBeNull();
+    await says(false);
+    expect((await standing())?.unreachableSince).toBe(first?.unreachableSince);
+    await says(true);
+    expect((await standing())?.unreachableSince).toBeNull();
+  });
+
+  it('names a computer linked to no company to whoever views them all, and to nobody else', async () => {
+    const key = newConnectorKey();
+    const ALL = { entityIds: [1, 2, 3, 4] };
+    const spare = await executeCommand(
+      exec,
+      ALL,
+      registerTallyConnector,
+      { name: `TC2 spare ${RUN}`, key: key.key },
+      sealing,
+    );
+    const unlinked = async (who: Principal, entityIds: number[]) =>
+      (
+        await withRequestContext(who, { entityIds }, (ctx) => readUnlinkedTallyConnectors(ctx, NOW))
+      ).filter((c) => [spare.id, connector.id].includes(c.connectorId));
+    try {
+      expect(await unlinked(exec, [1, 2, 3, 4])).toEqual([
+        {
+          connectorId: spare.id,
+          name: spare.name,
+          lastHeartbeatAt: null,
+          health: 'never_seen',
+        },
+      ]);
+      // To a request for one company the linked ones of the others would look unlinked too.
+      expect(await unlinked(exec, [1])).toEqual([]);
+      expect(await unlinked(principalFor('accounts', [1, 2, 3, 4]), [1, 2, 3, 4])).toEqual([]);
+    } finally {
+      await executeCommand(exec, ALL, revokeTallyConnector, { connectorId: spare.id });
+    }
+    expect(await unlinked(exec, [1, 2, 3, 4])).toEqual([]);
+  });
+});
+
 describe('unmap and revoke', () => {
   it('unmaps one Tally company, then revokes the connector, whose keys stop working', async () => {
     // The group company's other Tally company (its next year) stays linked.
@@ -1015,7 +1175,7 @@ describe('unmap and revoke', () => {
         where aggregate_id = ${connector.id} and command = 'tally.connector.unmap'
           and outcome = 'ok' order by created_at desc limit 1`,
     );
-    expect(audit?.before).toEqual({ tallyCompany: COMPANY });
+    expect(audit?.before).toEqual({ computer: connector.name, tallyCompany: COMPANY });
     expect(
       await failure(
         executeCommand(exec, { entityIds: [1] }, unmapTallyCompany, {
@@ -1035,6 +1195,17 @@ describe('unmap and revoke', () => {
       connectorId: connector.id,
     });
     expect(connector.revokedAt).not.toBeNull();
+    // The trail names the computer that was stopped, and when.
+    const [stopped] = await asMigrator(
+      (m) => m<{ before: unknown; after: unknown }[]>`
+        select before_json as before, after_json as after from audit_logs
+         where aggregate_id = ${connector.id} and command = 'tally.connector.revoke'
+           and outcome = 'ok'`,
+    );
+    expect(stopped).toEqual({
+      before: { computer: connector.name, stoppedAt: null },
+      after: { computer: connector.name, stoppedAt: connector.revokedAt },
+    });
     expect(
       await withRequestContext(connectorPrincipal([]), { entityIds: [] }, (ctx) =>
         findTallyConnector(ctx, connector.id),

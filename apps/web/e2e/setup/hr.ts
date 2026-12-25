@@ -53,6 +53,23 @@ async function ensureLeaveType(m: Sql, name: string, by: string): Promise<string
   return id;
 }
 
+/** Leave refused long ago, whose words `e2e/who-sees-pay.spec.ts` looks for in every answer. */
+async function ensureRefusedLeave(m: Sql, employee: string, by: string): Promise<void> {
+  const { leaveDay, note, refusal } = HR_JOURNEY.noSignInOwn;
+  const type = await ensureLeaveType(m, HR_JOURNEY.leaveTypes[PROJECTS[0]], by);
+  const [found] = await m`select 1 from leave_requests
+                           where employee_id = ${employee} and note = ${note}`;
+  if (found !== undefined) return;
+  await m.begin(async (tx) => {
+    // Written as decided: a request goes in as one that waits.
+    await tx`set local session_replication_role = replica`;
+    await tx`insert into leave_requests (id, entity_id, employee_id, leave_type_id, from_date,
+               to_date, days, state, note, requested_by, decided_by, decided_at, decision_note)
+             values (${newId()}, ${HR_JOURNEY.entityId}, ${employee}, ${type}, ${leaveDay},
+                     ${leaveDay}, 1, 'rejected', ${note}, ${by}, ${by}, now(), ${refusal})`;
+  });
+}
+
 /** The day after `iso`, as `YYYY-MM-DD`. */
 function dayAfter(iso: string): string {
   const next = new Date(`${iso}T00:00:00Z`);
@@ -88,6 +105,7 @@ export async function ensureHrJourneys(ids: {
 }): Promise<{
   leaveDays: Record<ProjectName, string>;
   noSignInLeaveDays: Record<ProjectName, string>;
+  noSignInId: string;
 }> {
   // Each write is idempotent, so a seed stopped halfway is completed by the next.
   return asMigrator(async (m) => {
@@ -124,6 +142,8 @@ export async function ensureHrJourneys(ids: {
       by,
     );
 
+    await m`update employees set phone = ${HR_JOURNEY.noSignInOwn.phone} where id = ${noSignIn}`;
+
     const leaveDays = {} as Record<ProjectName, string>;
     const noSignInLeaveDays = {} as Record<ProjectName, string>;
     for (const project of PROJECTS) {
@@ -141,6 +161,8 @@ export async function ensureHrJourneys(ids: {
       leaveDays[project] = await freeDay(m, asker, typeId, project);
       noSignInLeaveDays[project] = await freeDay(m, noSignIn, typeId, project);
     }
+
+    await ensureRefusedLeave(m, noSignIn, by);
 
     const snapshot = SNAPSHOT_COMPANY.entityId;
     const snapLead = await ensureEmployee(
@@ -168,6 +190,6 @@ export async function ensureHrJourneys(ids: {
       { ...HR_JOURNEY.snapshot.helper, entityId: snapshot, userId: null, managerId: snapLead },
       by,
     );
-    return { leaveDays, noSignInLeaveDays };
+    return { leaveDays, noSignInLeaveDays, noSignInId: noSignIn };
   });
 }

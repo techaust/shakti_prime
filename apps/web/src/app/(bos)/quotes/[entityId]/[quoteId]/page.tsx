@@ -1,13 +1,12 @@
 import { UPLOAD_LIMITS } from '@shakti/domain';
-import { Button } from '@shakti/ui';
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { listAccountThreads } from '../../../../../actions/messaging';
 import { getQuote } from '../../../../../actions/quotes';
 import { getLineAvailability } from '../../../../../actions/reservations';
 import { QuoteScreen } from '../../../../../components/quotes/quote-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { ListFailed } from '../../../../../components/sales-lists/list-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -30,7 +29,7 @@ function signedCopyLimit() {
 }
 
 export async function generateMetadata(): Promise<Metadata> {
-  return screenTitle(navRequires('quotes'), (await getTranslations('quotes'))('title'));
+  return screenTitle(navRequires('quotes'), (await getTranslations('quotes'))('list.title'));
 }
 
 /**
@@ -52,41 +51,50 @@ export default async function QuotePage({ params }: { params: Promise<Params> })
   ]);
   if (!quote.ok && ['quote_missing', 'forbidden'].includes(quote.error)) notFound();
   const t = await getTranslations('quotes');
-  const print = await getTranslations('print');
-  const stateKey = quote.ok
-    ? (`states.${quote.data.placeOfSupplyState}` as 'states.08')
+  if (!quote.ok) {
+    return (
+      <Page
+        title={t('list.title')}
+        width="detail"
+        back={{ href: '/quotes', label: t('list.title') }}
+      >
+        <ListFailed
+          title={t('page.failedTitle')}
+          detail={t('page.failedDetail')}
+          failure={firstFailure(quote)}
+        />
+      </Page>
+    );
+  }
+  const { accountId, placeOfSupplyState } = quote.data;
+  // The customer's newest chat, for someone who may answer it; without one there is no button.
+  const chats = can('messaging.send', 'own')
+    ? await listAccountThreads({ entityId, accountId })
     : undefined;
-  return quote.ok ? (
+  const chat = chats?.ok === true ? chats.data[0]?.id : undefined;
+  const print = await getTranslations('print');
+  const stateKey = `states.${placeOfSupplyState}` as 'states.08';
+  return (
     <QuoteScreen
       // A fresh screen for each quote, so a re-quote opens with its own state.
       key={quote.data.id}
       initial={quote.data}
       availability={availability.ok ? availability.data : undefined}
-      company={companyNames(access)[quote.data.entityId] ?? ''}
+      company={companyNames(access)[entityId] ?? ''}
       // For a caller who may record an acceptance once the quote is sent, whatever it is now.
       {...(can('sales.quote.send', 'own') && can('sales.order.create', 'own')
         ? { acceptLimit: signedCopyLimit() }
         : {})}
       placeOfSupply={
-        stateKey !== undefined && print.has(stateKey)
-          ? print('quote.placeOfSupplyState', {
-              state: print(stateKey),
-              code: quote.data.placeOfSupplyState,
-            })
-          : quote.data.placeOfSupplyState
+        print.has(stateKey)
+          ? print('quote.placeOfSupplyState', { state: print(stateKey), code: placeOfSupplyState })
+          : placeOfSupplyState
+      }
+      chatHref={
+        chat === undefined
+          ? undefined
+          : (`/messages?company=${String(entityId)}&thread=${chat}` as Route)
       }
     />
-  ) : (
-    <Page
-      title={t('title')}
-      width="detail"
-      actions={
-        <Button asChild variant="secondary">
-          <Link href="/quotes">{t('page.back')}</Link>
-        </Button>
-      }
-    >
-      <FailureMessage failure={firstFailure(quote)} />
-    </Page>
   );
 }

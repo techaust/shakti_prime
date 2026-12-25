@@ -30,7 +30,7 @@ describe('the stock reports’ addresses and filters (H4)', () => {
     expect(reportOfSlug('purchase-orders')).toBe('purchase_orders');
     expect(reportOfSlug('valuation')).toBeUndefined();
     expect(reportHref('ageing', { company: '1', noMovement: '1', cursor: undefined })).toBe(
-      '/inventory/reports/ageing?company=1&noMovement=1',
+      '/reports/ageing?company=1&noMovement=1',
     );
   });
 
@@ -88,6 +88,7 @@ describe('a report as a table and a file', () => {
       from: '2026-11-01',
       to: '2026-11-30',
       view: 'reasons',
+      hiddenByCount: false,
     } as const;
     const plain = reportTable(
       { ...base, withValues: false, rows: [{ reason: 'opening', movements: 1200, items: 3 }] },

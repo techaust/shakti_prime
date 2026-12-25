@@ -42,6 +42,7 @@ describe('accepting against the validity', () => {
     priceListId: newId(),
     sizingComplete: true,
     pumpCurveInBounds: true,
+    pumpChosen: true,
     dcrRuleMet: true,
     pdfFileId: newId(),
     validUntil: quoteValidUntil(created),

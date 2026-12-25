@@ -1,21 +1,10 @@
 // Display formats for printed documents (docs/08-design-system.md §9, §11.1 rule 5). These only format
 // amounts and dates that were already computed by the domain; they never do money arithmetic.
+import { groupIndian } from './group-indian';
+
+export { groupIndian };
 
 const MONEY = /^(-)?(\d+)(?:\.(\d{1,2}))?$/;
-
-/** Indian digit grouping: the last three digits, then pairs (12,34,567). */
-export function groupIndian(digits: string): string {
-  if (digits.length <= 3) return digits;
-  const last = digits.slice(-3);
-  let rest = digits.slice(0, -3);
-  const pairs: string[] = [];
-  while (rest.length > 2) {
-    pairs.unshift(rest.slice(-2));
-    rest = rest.slice(0, -2);
-  }
-  if (rest) pairs.unshift(rest);
-  return `${pairs.join(',')},${last}`;
-}
 
 /**
  * A money string from a DTO ("1234567.5", "-40.00") as ₹ with lakh and crore grouping and

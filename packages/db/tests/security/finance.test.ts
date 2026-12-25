@@ -596,6 +596,9 @@ describe('finance.read and the gates', () => {
     // No milestones yet, under the standard terms (a balance before dispatch): the dispatch waits
     // until they are planned (review finding 3).
     expect((await gate(inventory))?.gate).toBe('open');
+    // Whoever sends another company's goods is told nothing of it.
+    const elsewhere = await createTestPrincipal('inventory_manager', [1]);
+    expect((await gate(elsewhere))?.gate).toBeNull();
     await record(accounts, orderId, rows(orderId, ['590.00', '590.00']));
     expect((await gate(inventory))?.gate).toBe('open');
     expect((await gate(lc))?.gate).toBe('open');
@@ -606,6 +609,42 @@ describe('finance.read and the gates', () => {
                 where sales_order_id = ${orderId} and due_rule = 'before_dispatch'`,
     );
     expect((await gate(inventory))?.gate).toBe('clear');
+  });
+
+  it('app.order_dispatch_payment_gate() says yes or no to a person who reads the order, and to nobody for another’s', async () => {
+    const gate = (by: Principal, orderId: string) =>
+      one<{ gate: string | null }>(
+        by,
+        sql`select app.order_dispatch_payment_gate(${orderId}::uuid) as gate`,
+      );
+    const theirs = await confirmedOrder();
+    // Neither reads payments nor sends goods.
+    for (const role of ['store_manager', 'tele_caller_cc'] as const) {
+      const who = await createTestPrincipal(role, [E]);
+      const orderId = await confirmedOrder(who);
+      expect((await gate(who, orderId))?.gate, role).toBe('open');
+      await record(accounts, orderId, rows(orderId, ['590.00', '590.00']));
+      await asMigrator(
+        (m) => m`update payment_milestones set state = 'paid', paid_amount = amount
+                  where sales_order_id = ${orderId}`,
+      );
+      expect((await gate(who, orderId))?.gate, role).toBe('clear');
+      expect((await gate(who, theirs))?.gate, role).toBeNull();
+      // Its payments stay closed to them: only the answer is theirs.
+      const seen = await one<{ n: number }>(
+        who,
+        sql`select count(*)::int as n from payment_milestones where sales_order_id = ${orderId}`,
+      );
+      expect(seen?.n, role).toBe(0);
+      const elsewhere = await createTestPrincipal(role, [1]);
+      expect((await gate(elsewhere, orderId))?.gate, role).toBeNull();
+    }
+    // A person who reads neither leads nor customers, and an agent that reads both.
+    const refused = /inventory.dispatch.write or finance.read/;
+    expect(await failure(gate(await createTestPrincipal('hr_admin', [E]), theirs))).toMatch(
+      refused,
+    );
+    expect(await failure(gate(principalFor('agent:chief', [E]), theirs))).toMatch(refused);
   });
 
   it('app.order_milestone_facts() names a lead order’s segment by its pipeline, and answers only its callers', async () => {

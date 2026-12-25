@@ -148,9 +148,10 @@ export async function handleQuoteSent(
  * from the visit as it stands; a visit moved since its event is not due here, and its own move tells
  * the customer; a cancelled one is `handleVisitCancelled()`'s.
  *
- * When no message of it goes to somebody who was told otherwise before, that it comes at another time
- * or that nobody comes then, whoever changed the visit is told to call (`visit_time_not_told`). And a move leaves a time: whoever still waits then for a
- * visit cancelled before is told now (`tellWhoWaits()`).
+ * When the customer cannot be told of it, or no message of it goes to somebody who was told otherwise
+ * before, that it comes at another time or that nobody comes then, whoever booked or moved it is told
+ * to call them, or the project's people (`visit_time_not_told`). And a move leaves a time: whoever
+ * still waits then for a visit cancelled before is told now (`tellWhoWaits()`).
  */
 export async function handleVisitBooked(
   event: DeliveredEvent,
@@ -239,7 +240,8 @@ async function tellOfBooking(
     });
   }
   const notTold = outcomes.find((outcome) => NOT_TOLD.includes(outcome));
-  // Also when each message went: another person may have heard that nobody comes then.
+  // Also when each message went: another person may have heard that nobody comes then. Not of a visit
+  // changed since, which has its own event.
   if (outcomes.some((outcome) => outcome !== 'not_due')) {
     const untold = await executeQuery(ctx.principal, scope, (tx) => readVisitUntold(tx, visitOf), {
       name: 'messaging.visit_untold',

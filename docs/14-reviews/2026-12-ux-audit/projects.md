@@ -119,8 +119,8 @@ Score: 1 to 10, as the screen is today. Weight: the page's limit and its last me
 | No. | Severity | Where | What a person struggles with |
 |---|---|---|---|
 | V1 | High | [projects-visit-queue-phone.png](pictures/projects-visit-queue-phone.png), [projects-visit-dialog-phone.png](pictures/projects-visit-dialog-phone.png), `components/schedule/queue-panel.tsx:32` | On a 400 px phone "Book a visit" starts at 424 px, off the screen, with nothing to hint at it; the table also widens the whole page, so the visit form is cut at the right edge. |
-| V2 | High | [schedule-board-day](../../../apps/web/e2e/__screenshots__/desktop-light/schedule.spec.ts/schedule-board-day.png), `components/schedule/schedule-screen.tsx:60` | The day view on a desktop shows hours but no date anywhere, so after pressing "Next day" twice a visit can be dropped on the wrong day. |
-| V3 | Medium | [schedule-board-day](../../../apps/web/e2e/__screenshots__/desktop-light/schedule.spec.ts/schedule-board-day.png), `board-grid.tsx:255` | In the day view a visit's number, village and state run outside its box (101 px of words in 57 px), and the box has the same size for one hour or six. |
+| V2 | High | `schedule-board-day`, `components/schedule/schedule-screen.tsx:60` | The day view on a desktop shows hours but no date anywhere, so after pressing "Next day" twice a visit can be dropped on the wrong day. |
+| V3 | Medium | `schedule-board-day`, `board-grid.tsx:255` | In the day view a visit's number, village and state run outside its box (101 px of words in 57 px), and the box has the same size for one hour or six. |
 | V4 | Medium | `schedule-board-day`, `board-grid.tsx:287` | A visit names the project's number and village but never the customer. |
 | V5 | Medium | `board-grid.tsx:279`, `:285`, `:292` | On a desktop a clash is an amber edge and a 12 px triangle, with its words only for screen readers; `docs/08-design-system.md` asks for the danger colour. |
 | V6 | Medium | `schedule-board-day` | The visits still to book are in another tab, so they cannot be dragged on to a day, although the design places them at the board's right. |

@@ -8,9 +8,7 @@ import {
   CompleteProjectInput,
   CreateProjectInput,
   GetProjectInput,
-  ListProjectsInput,
   OrderProjectInput,
-  ProjectFiltersInput,
   ProjectPeopleInput,
   ProjectReasonInput,
   ProjectRefInput,
@@ -19,8 +17,6 @@ import {
   SlaDismissInput,
   type OrderProjectDto,
   type ProjectDto,
-  type ProjectFiltersDto,
-  type ProjectPageDto,
   type ProjectPeopleDto,
   type ProjectRowDto,
   type ProjectTemplateDto,
@@ -40,9 +36,7 @@ import {
   executeQuery,
   getProject as getProjectQuery,
   holdProject as holdProjectCommand,
-  listProjectFilters as listProjectFiltersQuery,
   listProjectPeople as listProjectPeopleQuery,
-  listProjects as listProjectsQuery,
   listProjectTemplates as listProjectTemplatesQuery,
   orderProject as orderProjectQuery,
   publishProjectTemplate as publishProjectTemplateCommand,
@@ -73,36 +67,6 @@ async function companyCommand<T>(
       input,
       commandOptions(meta, idempotencyKey),
     )) as T;
-  });
-}
-
-export async function listProjects(rawInput: unknown): Promise<ActionResult<ProjectPageDto>> {
-  return toResult('listProjects', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListProjectsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listProjectsQuery(context, input),
-      { name: 'listProjects' },
-    );
-  });
-}
-
-export async function listProjectFilters(
-  rawInput: unknown,
-): Promise<ActionResult<ProjectFiltersDto>> {
-  return toResult('listProjectFilters', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ProjectFiltersInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listProjectFiltersQuery(context, input),
-      { name: 'listProjectFilters' },
-    );
   });
 }
 

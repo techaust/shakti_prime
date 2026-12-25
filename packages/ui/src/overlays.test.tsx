@@ -95,6 +95,12 @@ describe('Dialog', () => {
     expect(sheet('right')).toContain('right-0 border-l');
     expect(sheet('left')).toContain('left-0 border-r');
     expect(sheet('left')).toContain('role="dialog"');
+    // The cross of the one at the right stays in the corner while the panel scrolls (N5).
+    const cross = (side: 'left' | 'right') =>
+      /<button[^>]*aria-label="Close"[^>]*class="([^"]*)"/.exec(sheet(side))?.[1]?.split(' ');
+    expect(cross('right')).toContain('fixed');
+    expect(cross('right')).not.toContain('absolute');
+    expect(cross('left')).toContain('absolute');
   });
 
   it('returns focus to the place the screen names when a dialog or sheet closes (WCAG 2.4.3)', () => {
@@ -185,7 +191,13 @@ describe('CommandPalette', () => {
       heading: 'Go to',
       items: [
         { id: 'leads', label: 'Leads', onSelect: noop },
-        { id: 'prices', label: 'Price lists', keywords: ['rates'], hint: 'G P', onSelect: noop },
+        {
+          id: 'prices',
+          label: 'Price lists',
+          keywords: ['rates'],
+          detail: 'What each buyer pays',
+          onSelect: noop,
+        },
       ],
     },
     { id: 'search', heading: 'Search', items: search, prefiltered: true },
@@ -199,7 +211,9 @@ describe('CommandPalette', () => {
         groups={list}
         title="Search and go"
         inputLabel="Type a name, phone or screen"
-        emptyLabel="Nothing matches."
+        closeLabel="Close"
+        openLabel="Open"
+        empty="Nothing matches."
         query=""
         onQueryChange={noop}
         {...(status === undefined ? {} : { status })}
@@ -213,7 +227,10 @@ describe('CommandPalette', () => {
     expect(html.indexOf('Leads')).toBeLessThan(html.indexOf('Price lists'));
     expect(html).not.toContain('>Search<');
     expect(html).not.toContain('>Actions<');
-    expect(html).toContain('>G P</span>');
+    // One line under the name, and the word at the end of the line Enter opens, which no screen
+    // reader is told as a part of the name.
+    expect(html).toMatch(/Price lists<\/span><span[^>]*>What each buyer pays<\/span>/);
+    expect(html).toMatch(/<span aria-hidden="true"[^>]*>Open<\/span>/);
   });
 
   it('is a named dialog with a labelled search box and a polite status line', () => {
@@ -261,7 +278,9 @@ describe('CommandPalette', () => {
           groups={[{ id: 'more', heading: 'Go to', items, prefiltered: true }]}
           title="Search and go"
           inputLabel="Type a name, phone or screen"
-          emptyLabel="Nothing matches."
+          closeLabel="Close"
+          openLabel="Open"
+          empty="Nothing matches."
           query="ram"
           onQueryChange={noop}
           notice="The search did not work."
@@ -272,6 +291,38 @@ describe('CommandPalette', () => {
     expect(html.indexOf('The search did not work.')).toBeLessThan(html.indexOf('Leads'));
     expect(show([])).toContain('The search did not work.');
     expect(show([])).not.toContain('Nothing matches.');
+  });
+
+  it('has a Close button in sight, and what the keys do under the list', () => {
+    const html = renderToStaticMarkup(
+      <CommandPalette
+        open
+        onOpenChange={noop}
+        groups={[
+          {
+            id: 'search',
+            heading: 'People',
+            prefiltered: true,
+            items: [
+              { id: 'c', label: 'Ramesh Patil', detail: 'Customer in Ramgarh', onSelect: noop },
+            ],
+          },
+        ]}
+        title="Search and go"
+        inputLabel="Type a name, phone or screen"
+        closeLabel="Close"
+        openLabel="Open"
+        keys="Enter to open"
+        empty="Nothing matches."
+        query="ram"
+        onQueryChange={noop}
+      />,
+    );
+    expect(html).toMatch(/<button[^>]*><span[^>]*>Close<\/span><\/button>/);
+    expect(html.indexOf('Enter to open')).toBeGreaterThan(html.indexOf('Ramesh'.slice(3)));
+    // The typed letters stronger in the name and in the line under it.
+    expect(html).toContain('<b class="font-semibold">Ram</b>esh Patil');
+    expect(html).toContain('Customer in <b class="font-semibold">Ram</b>garh');
   });
 
   /** Every element of a tree, depth first, without rendering it. */
@@ -295,7 +346,9 @@ describe('CommandPalette', () => {
       ],
       title: 'Search and go',
       inputLabel: 'Type a name, phone or screen',
-      emptyLabel: 'Nothing matches.',
+      closeLabel: 'Close',
+      openLabel: 'Open',
+      empty: 'Nothing matches.',
       query: '',
       onQueryChange: noop,
     });

@@ -38,7 +38,7 @@ import { useOfficeNow } from '../use-now';
 interface Where {
   entityId: number;
   projectId?: string;
-  /** The job's site where the person checked in there: they check out of that one. */
+  /** The job's site as the person checked in there, if it had one: they check out of that one. */
   siteId?: string;
 }
 type Project = JobRecords['projects'][number];
@@ -52,10 +52,6 @@ const VISIT_RADIUS_M = 200;
 const JOBS_IN_SIGHT = 3;
 
 const same = (a: Where, b: Where) => a.entityId === b.entityId && a.projectId === b.projectId;
-
-/** Whether the office has the site of a visit's job. */
-const hasSite = ({ project }: ReturnType<typeof todaysVisits>[number]): boolean =>
-  typeof project?.siteId === 'string';
 
 /** The places the phone measures itself against for a choice. */
 function placesOf(where: Where, jobs: JobRecords, records: CaptureRecords): Place[] {
@@ -85,8 +81,8 @@ function placeWords(
 /**
  * Check in and out (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): where the person is, the
  * day's visits first, and one button that takes their photo, whose shutter checks them in with the
- * time and the phone's place. It is never refused for where it was, nor for having no place: the
- * page says that the office will look at it. Whoever is in sees since when and where, and checks out
+ * time and the phone's place. It is never refused for where it was, nor for having no place, nor at a
+ * job whose site the office has not entered yet: the page says that the office will look at it. Whoever is in sees since when and where, and checks out
  * with the same button, which asks first. Today's and yesterday's check-ins stand under it. With no
  * signal all of it is kept on the phone and sent later (FLD-01).
  */
@@ -145,28 +141,18 @@ export function CheckInScreen({
   const visits = todaysVisits(jobs, now).filter((v) => v.project?.state === 'active');
   const left = visits.filter((v) => !v.done);
   const next = left.find((v) => v.slot.projectId !== present?.projectId);
-  // A job whose site the office has not recorded is no place to check in at: it takes a check-in at
-  // a job by its site, and one made there is never recorded as made at the office.
-  const [reachable, siteless] = [visits.filter(hasSite), visits.filter((v) => !hasSite(v))];
-  const nextPlace = left.find((v) => v.slot.projectId !== present?.projectId && hasSite(v));
   const nextWhere: Where | undefined =
-    nextPlace === undefined
+    next === undefined
       ? undefined
-      : { entityId: nextPlace.slot.entityId, projectId: nextPlace.slot.projectId };
+      : { entityId: next.slot.entityId, projectId: next.slot.projectId };
   const where = chosen ?? nextWhere ?? { entityId: firstCompany.entityId };
 
   const shoot = (photo: Parameters<typeof recordCheckIn>[1]['photo'], out: boolean, at: Where) => {
     const project = jobs.projects.find((p) => p.id === at.projectId);
-    // Out of a job is out of that job, also when the office has since taken it away.
-    const siteId = project?.siteId ?? at.siteId;
-    const visit =
-      at.projectId === undefined || siteId === undefined
-        ? undefined
-        : { projectId: at.projectId, siteId };
-    if (at.projectId !== undefined && visit === undefined) {
-      setCamera(undefined);
-      return;
-    }
+    // Out of a job is out of that job as the person came in there, also when the office has since
+    // taken it away or entered its site.
+    const siteId = (out ? at.siteId : project?.siteId) ?? null;
+    const visit = at.projectId === undefined ? undefined : { projectId: at.projectId, siteId };
     setCamera(undefined);
     setSaving(true);
     setFailed(false);
@@ -190,7 +176,7 @@ export function CheckInScreen({
   // person, and the camera does not open by itself; whoever is in there can still check out.
   const isGone = (at: Where | undefined) =>
     at?.projectId !== undefined &&
-    !jobs.projects.some((p) => p.id === at.projectId && p.state === 'active' && p.siteId !== null);
+    !jobs.projects.some((p) => p.id === at.projectId && p.state === 'active');
   if (isGone(chosen)) setChosen(undefined);
   if (camera !== undefined && !camera.out && isGone(camera.where)) setCamera(undefined);
 
@@ -340,13 +326,18 @@ export function CheckInScreen({
       <WhereChoice
         jobs={jobs}
         records={records}
-        visits={reachable}
-        siteless={siteless}
+        visits={visits}
         where={where}
         onChoose={setChosen}
       />
       <Here position={position} places={placesOf(where, jobs, records)} onFind={locate}>
-        {t(where.projectId === undefined ? 'checkIn.noOffice' : 'checkIn.noSitePosition')}
+        {t(
+          where.projectId === undefined
+            ? 'checkIn.noOffice'
+            : jobs.projects.find((p) => p.id === where.projectId)?.siteId === null
+              ? 'checkIn.noSite'
+              : 'checkIn.noSitePosition',
+        )}
       </Here>
       <Body muted>{t('checkIn.selfieIntro')}</Body>
       {again ? null : list}
@@ -367,15 +358,12 @@ function WhereChoice({
   jobs,
   records,
   visits,
-  siteless,
   where,
   onChoose,
 }: {
   jobs: JobRecords;
   records: CaptureRecords;
-  /** Today's visits to jobs with a site, and those the office has recorded none for. */
   visits: ReturnType<typeof todaysVisits>;
-  siteless: ReturnType<typeof todaysVisits>;
   where: Where;
   onChoose: (where: Where) => void;
 }) {
@@ -384,7 +372,7 @@ function WhereChoice({
   // Two visits of a day to one job are one place.
   const places = [...new Map(visits.map((v) => [v.slot.projectId, v])).values()];
   const others = jobs.projects
-    .filter((p) => p.state === 'active' && p.siteId !== null && !visited.has(p.id))
+    .filter((p) => p.state === 'active' && !visited.has(p.id))
     .sort((a, b) => a.projectNo.localeCompare(b.projectNo));
   const folded =
     others.length > (places.length > 0 ? 0 : JOBS_IN_SIGHT) &&
@@ -433,11 +421,6 @@ function WhereChoice({
         })}
         {folded ? null : others.map((project) => atJob(project, { number: project.projectNo }))}
       </ChoiceGroup>
-      {[...new Set(siteless.map(({ project }) => jobName(project)))].map((job) => (
-        <Body key={job} muted>
-          {t('checkIn.noSite', { job })}
-        </Body>
-      ))}
       {folded ? (
         <Button
           variant="quiet"

@@ -1,6 +1,7 @@
 import { expect, signedInAs, test } from './support/fixtures';
 import { waitForBotCheck } from './support/sign-in';
 import { E2E_PASSWORD, emailFor } from './support/users';
+import { fillLead, saveButton } from './support/new-lead';
 
 test.use(signedInAs('teleCaller'));
 
@@ -8,12 +9,15 @@ test('a sign-in that ended while a screen was open goes to sign-in and back to t
   page,
 }) => {
   await page.goto('/leads/new');
-  await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
-  await page.getByLabel('Customer name').fill(`Mohan Lal ${String(Date.now()).slice(-5)}`);
-  await page.getByLabel('Mobile number').fill('98765 43210');
+  await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
+  // Everything the form asks for: a box left empty is answered on the page, and nothing is sent.
+  await fillLead(page, {
+    name: `Mohan Lal ${String(Date.now()).slice(-5)}`,
+    mobile: '98765 43210',
+  });
   // The browser drops the session cookie, as it does when the idle limit passes.
   await page.context().clearCookies();
-  await page.getByRole('button', { name: 'Save lead' }).click();
+  await saveButton(page).click();
 
   await page.waitForURL('**/sign-in?reason=session_ended&returnTo=%2Fleads%2Fnew');
   await expect(page.getByText('You were signed out', { exact: true })).toBeVisible();
@@ -23,7 +27,7 @@ test('a sign-in that ended while a screen was open goes to sign-in and back to t
   await waitForBotCheck(page);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL('**/leads/new');
-  await expect(page.getByRole('heading', { name: 'Add a lead', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'New lead', level: 1 })).toBeVisible();
 });
 
 test('a session cookie that names no live session goes to sign-in and back to the screen (WEB-7)', async ({

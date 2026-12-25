@@ -19,9 +19,9 @@ import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 
 /**
- * The people of one team, each leading to their row in Team members, where the team is changed;
+ * The people of one team, each leading to their page in People, where the team is changed;
  * and the open leads people who are not in it have left on it, moved from here: such a person may
- * work in another company now, and their row is then not in Team members of this one.
+ * work in another company now, and they are then not in People of this one.
  */
 export function TeamPeopleSheet({
   team,

@@ -14,7 +14,7 @@ export interface HrCompany {
 export function requestCompanies(
   principal: Pick<Principal, 'entityIds'>,
   access: UserAccess,
-): HrCompany[] {
+): (HrCompany & { id: number })[] {
   return access.entities
     .filter((e) => principal.entityIds.includes(e.entityId))
     .map((e) => ({ id: e.entityId, name: e.entityName }));

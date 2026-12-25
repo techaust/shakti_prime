@@ -50,7 +50,7 @@ export const REVERSALS: Readonly<Record<string, Reversal>> = {
     reversedBy: 'projects.slot.cancel',
     requirement: { permission: 'projects.schedule.write', minScope: 'entity' },
   },
-  // The alert of a late step: the person told marks it Not needed.
+  // The alert of a late step: the person told says that it was not late (`not_late` alone).
   'projects.sla.alert': {
     resultKey: 'id',
     reversedBy: 'projects.sla.dismiss',

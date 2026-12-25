@@ -267,6 +267,19 @@ describe('the meta_whatsapp handler', () => {
     expect(await threadsOf(waId)).toEqual([]);
   });
 
+  it('keeps the code where another company’s message of the same delivery went through', async () => {
+    const [here, nobody] = [await whatsappCustomer(1), `91${testPhone()}`];
+    const known = delivery(one.phoneNumberId, { messages: [text(here.waId, 'Hi')] });
+    const lost = delivery('no-such-number', { messages: [text(nobody, 'Hello?')] });
+    const handle = whatsappHandler(deps());
+    expect(await handle({ ...known, entry: [...known.entry, ...lost.entry] }, context())).toEqual({
+      entityId: 1,
+      code: 'whatsapp_number_unknown',
+    });
+    expect(await threadsOf(nobody)).toEqual([]);
+    expect(await threadsOf(here.waId)).toHaveLength(1);
+  });
+
   it('stores a repeated message once, and sends the welcome once on the first message', async () => {
     const customer = await whatsappCustomer(1);
     const handle = whatsappHandler(deps());

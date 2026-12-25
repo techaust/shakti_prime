@@ -1,173 +1,141 @@
-'use client';
-
 import type { SerialDto } from '@shakti/contracts';
-import { Button, type ReturnFocusTo } from '@shakti/ui';
-import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { Facts } from '@shakti/ui/facts';
+import { NoticeBand } from '@shakti/ui/notice-band';
+import { Section } from '@shakti/ui/section';
+import { getTranslations } from 'next-intl/server';
+import { SERIAL_STATES } from '../../screens/contract-values';
 import { formatDate, formatDateTime } from '../../screens/format';
 import { stockCardHref } from '../../screens/inventory';
+import { oneOf, wordsOf } from '../../screens/words';
 import { Page } from '../shell/page';
-import { MovementsTable } from './movements-table';
+import { MovementsList } from './item-parts';
 import { RaiseClaimButton } from './raise-claim-button';
-import { RecordCertificateButton } from './record-certificate-button';
-import { useSerialStateText } from './use-inventory-text';
-
-// Loaded when a label is asked for, so the page's own script stays inside its budget.
-const LabelsDialog = dynamic(() => import('./labels-dialog').then((m) => m.LabelsDialog));
+import { SerialMore } from './serial-more';
 
 /**
- * A serial: where it is, its warranty dates and every movement, newest first. A stock handler
- * (`inventory.stock.move` for the company) prints its label (Q1): a first one, for a serial that
- * came in without a receipt, or one again, with why. A holder of `inventory.warranty.write` raises
- * a warranty claim on a serial with its customer (R3).
+ * One piece by its serial number: the item it is, where it stands now, its warranty, and every
+ * movement, newest first. A holder of `inventory.warranty.write` raises a claim on one that is with
+ * its customer (R3); the rest of what a person may do with it is under More.
  */
-export function SerialScreen({
+export async function SerialScreen({
   serial,
   company,
+  hubs,
   canPrint,
-  canRaiseClaim = false,
-  canChangeCertificate = false,
+  canRaiseClaim,
+  canChangeCertificate,
 }: {
   serial: SerialDto;
   company: string;
+  /** Hubs' names by their code. */
+  hubs: ReadonlyMap<string, string>;
   canPrint: boolean;
-  /** R3: the caller raises warranty claims, and the serial is with its customer. */
-  canRaiseClaim?: boolean;
+  /** R3: the caller raises warranty claims. */
+  canRaiseClaim: boolean;
   /** J8: the caller records a DCR item's certificate number (`inventory.stock.adjust`). */
-  canChangeCertificate?: boolean;
+  canChangeCertificate: boolean;
 }) {
-  const t = useTranslations('inventory.serial');
-  const labels = useTranslations('inventory.labels');
-  const [printing, setPrinting] = useState<
-    { mode: 'print' | 'reprint'; returnFocusTo: ReturnFocusTo } | undefined
-  >();
-  const printButton = useRef<HTMLButtonElement>(null);
-  const reprintButton = useRef<HTMLButtonElement>(null);
-  const state = useSerialStateText();
-  const facts: [string, string][] = [
-    [t('item'), `${serial.item.name} (${serial.item.sku})`],
-    [t('company'), company],
-    [t('state'), state(serial.state)],
-    [
-      t('bin'),
-      serial.bin === null
-        ? t('noBin')
-        : t('binIn', { bin: serial.bin.code, hub: serial.bin.hubCode }),
-    ],
-    // J11: the warranty's first day, from the project's handover.
-    [
-      t('warrantyStartsOn'),
-      serial.warrantyStartsOn === null ? t('notSet') : formatDate(serial.warrantyStartsOn),
-    ],
-    [
-      t('warrantyUntil'),
-      serial.warrantyUntil === null ? t('notSet') : formatDate(serial.warrantyUntil),
-    ],
-    [
-      t('supplierWarrantyUntil'),
-      serial.supplierWarrantyUntil === null
-        ? t('notSet')
-        : formatDate(serial.supplierWarrantyUntil),
-    ],
-    // J8: a DCR panel's certificate number, the item's ALMM reference and the gate's pass.
-    ...(serial.isDcr
-      ? ([
-          [t('dcrCertificate'), serial.dcrCertificateNo ?? t('dcrNotRecorded')],
-          [t('almmRef'), serial.almmRef ?? t('notSet')],
-          [
-            t('dcrValidatedAt'),
-            serial.dcrValidatedAt === null
-              ? t('dcrNotValidated')
-              : formatDateTime(serial.dcrValidatedAt),
-          ],
-        ] as [string, string][])
-      : []),
-  ];
+  const t = await getTranslations('inventory.serial');
+  const states = await getTranslations('inventory.serialStates');
+  const { bin, state, item, entityId } = serial;
+  const certificate =
+    canChangeCertificate && serial.isDcr ? { current: serial.dcrCertificateNo } : undefined;
+  const day = (value: string | null) =>
+    value === null ? t('notSet') : <span className="tabular-nums">{formatDate(value)}</span>;
   return (
     <Page
-      title={t('heading', { serial: serial.serialNo })}
-      description={t('intro')}
-      width="detail"
-      actions={
-        <>
-          {canRaiseClaim && serial.state === 'with_customer' ? (
-            <RaiseClaimButton
-              entityId={serial.entityId}
-              on={{ kind: 'serial', serialId: serial.id, serialNo: serial.serialNo }}
-            />
-          ) : null}
-          {canChangeCertificate && serial.isDcr ? (
-            <RecordCertificateButton
-              entityId={serial.entityId}
-              serials={[{ id: serial.id, serialNo: serial.serialNo }]}
-              current={serial.dcrCertificateNo}
-              label={serial.dcrCertificateNo === null ? t('dcrRecord') : t('dcrChange')}
-            />
-          ) : null}
-          {canPrint ? (
-            <>
-              <Button
-                ref={printButton}
-                variant="secondary"
-                onClick={() => {
-                  setPrinting({ mode: 'print', returnFocusTo: () => [printButton.current] });
-                }}
-              >
-                {labels('firstLabel')}
-              </Button>
-              <Button
-                ref={reprintButton}
-                variant="secondary"
-                onClick={() => {
-                  setPrinting({ mode: 'reprint', returnFocusTo: () => [reprintButton.current] });
-                }}
-              >
-                {labels('reprintLabel')}
-              </Button>
-            </>
-          ) : null}
-          <Button asChild variant="secondary">
-            <Link href={stockCardHref(serial.entityId, serial.item.id)}>{t('card')}</Link>
-          </Button>
-        </>
-      }
+      title={item.name}
+      description={t('about', { serial: serial.serialNo, sku: item.sku, company })}
+      back={{ href: stockCardHref(entityId, item.id), label: item.name }}
+      {...(canRaiseClaim && state === 'with_customer'
+        ? {
+            secondary: (
+              <RaiseClaimButton
+                entityId={entityId}
+                on={{ kind: 'serial', serialId: serial.id, serialNo: serial.serialNo }}
+              />
+            ),
+          }
+        : {})}
+      {...(canPrint || certificate !== undefined
+        ? {
+            more: (
+              <SerialMore
+                entityId={entityId}
+                serialId={serial.id}
+                serialNo={serial.serialNo}
+                canPrint={canPrint}
+                certificate={certificate}
+              />
+            ),
+          }
+        : {})}
     >
-      <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-        {facts.map(([label, value]) => (
-          <div key={label} className="flex flex-col">
-            <dt className="text-text-muted text-sm">{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-      <section className="flex flex-col gap-2" aria-labelledby="serial-movements">
-        <h2 id="serial-movements" className="text-lg font-semibold">
-          {t('movements')}
-        </h2>
-        <MovementsTable entityId={serial.entityId} movements={serial.movements} />
-      </section>
-      {printing === undefined ? null : (
-        <LabelsDialog
-          mode={printing.mode}
-          entityId={serial.entityId}
-          labelKind="serial"
-          ids={[serial.id]}
-          title={
-            printing.mode === 'print'
-              ? labels('printSerialTitle', { serial: serial.serialNo })
-              : labels('reprintSerialTitle', { serial: serial.serialNo })
-          }
-          intro={
-            printing.mode === 'print' ? labels('printSerialIntro') : labels('reprintSerialIntro')
-          }
-          returnFocusTo={printing.returnFocusTo}
-          onClose={() => {
-            setPrinting(undefined);
-          }}
-        />
-      )}
+      <NoticeBand
+        tone="plain"
+        title={oneOf(SERIAL_STATES, state) ? states(state) : wordsOf(state)}
+        detail={
+          bin === null
+            ? serial.deliveredAt === null
+              ? t('noBin')
+              : t('deliveredOn', { date: formatDate(serial.deliveredAt) })
+            : t('binIn', { bin: bin.code, hub: hubs.get(bin.hubCode) ?? bin.hubCode })
+        }
+      />
+      <div className="grid min-w-0 gap-x-9 gap-y-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
+        <Section title={t('movements')}>
+          {serial.movements.length === 0 ? (
+            <p className="text-text-muted">{t('noMovements')}</p>
+          ) : (
+            <MovementsList
+              entityId={entityId}
+              movements={serial.movements}
+              hubs={hubs}
+              canReverse={false}
+              serials={false}
+            />
+          )}
+        </Section>
+        <div className="flex min-w-0 flex-col gap-8">
+          <Section title={t('warranty')}>
+            <Facts
+              items={[
+                // J11: the warranty's first day, from the project's handover.
+                { id: 'from', label: t('warrantyStartsOn'), value: day(serial.warrantyStartsOn) },
+                { id: 'until', label: t('warrantyUntil'), value: day(serial.warrantyUntil) },
+                {
+                  id: 'supplier',
+                  label: t('supplierWarrantyUntil'),
+                  value: day(serial.supplierWarrantyUntil),
+                },
+              ]}
+            />
+          </Section>
+          {serial.isDcr ? (
+            <Section title={t('panelCheck')}>
+              <Facts
+                layout="stacked"
+                items={[
+                  {
+                    id: 'certificate',
+                    label: t('dcrCertificate'),
+                    value: serial.dcrCertificateNo ?? t('dcrNotRecorded'),
+                  },
+                  { id: 'almm', label: t('almmRef'), value: serial.almmRef ?? t('notSet') },
+                  {
+                    id: 'checked',
+                    label: t('dcrValidatedAt'),
+                    value:
+                      serial.dcrValidatedAt === null
+                        ? t('dcrNotValidated')
+                        : formatDateTime(serial.dcrValidatedAt),
+                  },
+                ]}
+              />
+            </Section>
+          ) : null}
+        </div>
+      </div>
     </Page>
   );
 }

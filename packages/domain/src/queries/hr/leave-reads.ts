@@ -32,10 +32,14 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
  * what is stored. A span with no working day is answered with 0, and leave the person already has on
  * one of the days with that leave; both the command refuses when it is sent.
  */
-export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<LeavePreviewDto> {
+export async function readLeavePreview(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<LeavePreviewDto> {
   const input = parseQueryInput(LeavePreviewInput, rawInput, 'hr.leave.preview');
   checkPermission(ctx.principal, 'hr.leave.request', 'own');
-  const person = await personAskedFor(ctx, input.employeeId);
+  const person = await personAskedFor(ctx, input.employeeId, now);
   assertLeaveSpan(input.fromDate, input.toDate);
   await assertLeaveTypeOffered(ctx.tx, person.entityId, input.leaveTypeId);
   const days = await workingDaysOf(ctx.tx, person, input.fromDate, input.toDate);
@@ -70,10 +74,14 @@ export async function readLeavePreview(ctx: Ctx, rawInput: unknown): Promise<Lea
  * The days between two that are no working day for a person, by the shift they have now and the
  * holidays kept: what the calendar they pick leave on shows, and what the preview leaves out.
  */
-export async function readDaysOff(ctx: Ctx, rawInput: unknown): Promise<DaysOffDto> {
+export async function readDaysOff(
+  ctx: Ctx,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<DaysOffDto> {
   const input = parseQueryInput(ReadDaysOffInput, rawInput, 'hr.leave.days_off');
   checkPermission(ctx.principal, 'hr.leave.request', 'own');
-  const person = await personAskedFor(ctx, input.employeeId);
+  const person = await personAskedFor(ctx, input.employeeId, now);
   assertLeaveSpan(input.fromDate, input.toDate);
   const off = await daysOffOf(ctx.tx, person, input.fromDate, input.toDate);
   return DaysOffDto.parse({

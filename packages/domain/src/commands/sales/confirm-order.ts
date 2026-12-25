@@ -1,6 +1,6 @@
 import { ConfirmSalesOrderDto, SalesOrderRefInput } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { eq, sql } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dto';
@@ -14,18 +14,12 @@ import { salesOrderMachine } from '../../state-machines/machines/sales-order';
 import { reserveOrder } from '../../stock/reserve';
 import { reopenOpportunity } from '../crm/reopen-opportunity';
 import { winOpportunity } from '../crm/win-opportunity';
-import { lockSalesOrder, writeSalesOrder, type SalesOrderRow } from './order-shared';
-
-/**
- * Two confirmations of one dealer's orders in one company queue here, so the second reads the
- * first's order as confirmed: the lock is held to the end of the transaction.
- */
-async function lockDealerCredit(ctx: CommandContext, row: SalesOrderRow): Promise<void> {
-  await ctx.tx.execute(
-    sql`select pg_advisory_xact_lock(
-          pg_catalog.hashtextextended('dealer-credit:' || ${row.entityId}::text || ':' || ${row.accountId}::text, 0))`,
-  );
-}
+import {
+  lockDealerCredit,
+  lockSalesOrder,
+  writeSalesOrder,
+  type SalesOrderRow,
+} from './order-shared';
 
 /**
  * The lead of a confirmed order is won (`crm.opportunity.win`, which ends its open callbacks and
@@ -67,7 +61,7 @@ export const confirmSalesOrder = defineCommand({
   auditFields: [...ORDER_AUDIT_FIELDS, 'commissionBasis', 'commissionAmount'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
-    if (accountType === 'dealer') await lockDealerCredit(ctx, row);
+    if (accountType === 'dealer') await lockDealerCredit(ctx, row.entityId, row.accountId);
     const credit = await creditFactsOf(ctx.tx, row, accountType);
     const record = { ...salesOrderRecordOf(row, accountType), credit };
     const actor = { kind: 'principal' as const, principal: ctx.principal };

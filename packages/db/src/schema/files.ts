@@ -52,8 +52,9 @@ export const files = pgTable(
      */
     accountId: uuid('account_id').references(() => accounts.id),
     /**
-     * DP1: a file a privacy erasure deleted whose bytes the store has still to delete, in any
-     * company; the erasure's worker, then the hourly files sweep, delete them and clear the mark.
+     * DP1: a file a privacy erasure or the clean-up of old customers deleted whose bytes the store
+     * has still to delete, in any company; the erasure's worker and the hourly files sweep delete
+     * them and clear the mark.
      */
     bytesPending: boolean('bytes_pending').notNull().default(false),
     /**
@@ -120,7 +121,7 @@ export const files = pgTable(
     index('files_pending_created_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.status} = 'pending'`),
-    // DP1: the files an erasure deleted whose bytes the store has still to delete, by company.
+    // DP1: the files an erasure or the clean-up deleted whose bytes the store has still to delete, by company.
     index('files_bytes_pending_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.bytesPending}`),

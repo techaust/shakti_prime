@@ -47,6 +47,7 @@ export function quoteRecordOf(row: QuoteRecordColumns): QuoteRecord {
     priceListId: row.priceListId,
     sizingComplete: true,
     pumpCurveInBounds: true,
+    pumpChosen: true,
     dcrRuleMet: true,
     pdfFileId: row.pdfFileId,
     validUntil: row.validUntil,

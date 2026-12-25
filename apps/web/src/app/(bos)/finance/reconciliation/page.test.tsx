@@ -374,7 +374,7 @@ describe('finding the order of one record', () => {
     });
     expect(await find()).toContain('This record no longer waits');
     // One of another of the person's companies is left to the screen that says whose it is.
-    elsewhere.findRecordElsewhere.mockReturnValue(ok({ back: { entityId: 2 } }));
+    elsewhere.findRecordElsewhere.mockReturnValue(ok({ found: true, back: { entityId: 2 } }));
     await expect(find()).rejects.toThrow('not found');
     tally.readReconVoucher.mockReturnValue(
       ok({ voucher: { ...record, type: 'purchase', restricted: true, candidates: [] }, near: [] }),

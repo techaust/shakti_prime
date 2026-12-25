@@ -10,6 +10,7 @@ import {
   RecordSourceQuestionsDto,
   RecordSourceQuestionsInput,
   RevokeIngestKeyInput,
+  SavedIngestSourceDto,
   SetIngestSourceInput,
   SourceQuestionSchema,
   type IngestSourceConsent,
@@ -17,8 +18,10 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, isNull, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { changedMeanwhile, lastChangers } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { canonicalJson } from '../../idempotency/hash';
 import { requireEntity } from './opportunity-shared';
 
 /**
@@ -99,6 +102,10 @@ function audited(row: SourceRow) {
   };
 }
 
+/** How many waiting messages a save had read again; nothing is recorded when none waited. */
+const counted = (readAgain: readonly string[]) =>
+  readAgain.length === 0 ? {} : { messagesReadAgain: readAgain.length };
+
 function sourceMissing(): DomainError {
   return new DomainError('not_found', 'the lead source is not live in this company', {
     reason: 'lead_source_missing',
@@ -131,10 +138,76 @@ async function requirePipeline(
   }
 }
 
+/** Whether a field map names the person of a lead: a phone, and a whole or a first name. */
+function namesThePerson(map: SetIngestSourceInput['fieldMap']): boolean {
+  const targets = new Set<string>(Object.values(map));
+  return targets.has('phone') && (targets.has('fullName') || targets.has('firstName'));
+}
+
+/**
+ * Puts the messages that waited for this form back to be read, in the transaction that connects it
+ * (`app.ingest_source_release()`: this form's own, for its own company). Only those this save helps:
+ * when it connects the form, the ones that came while nobody had (read with no field map yet, they
+ * bring its questions); and those a complete field map can now read, and those a Page token sent now can fetch.
+ */
+async function releaseWaiting(
+  ctx: CommandContext,
+  sourceId: string,
+  input: SetIngestSourceInput,
+): Promise<string[]> {
+  if (input.provider === 'website') return [];
+  const causes = [
+    ...(input.sourceId === undefined ? ['form_unmapped'] : []),
+    ...(namesThePerson(input.fieldMap) ? ['form_map_incomplete'] : []),
+    ...(input.pageToken === undefined ? [] : ['page_token_missing', 'page_token_refused']),
+  ];
+  if (causes.length === 0) return [];
+  const rows = (await ctx.tx.execute(sql`
+    select inbox_id from app.ingest_source_release(${sourceId}::uuid,
+                                                   ${`{${causes.join(',')}}`}::text[])`)) as unknown as {
+    inbox_id: string;
+  }[];
+  return rows.map((r) => r.inbox_id);
+}
+
+/**
+ * The source must be what its form showed. A Page's key is compared only when a new one is sent:
+ * otherwise the save leaves it alone.
+ */
+async function assertSourceAsOpened(
+  ctx: CommandContext,
+  { opened, pageToken }: SetIngestSourceInput,
+  row: SourceRow,
+): Promise<void> {
+  if (opened === undefined) return;
+  const now = audited(row);
+  const fields = [
+    ...(['name', 'pipelineId', 'fieldMap', 'consent'] as const),
+    ...(pageToken === undefined ? [] : (['pageTokenSet'] as const)),
+  ].filter((field) => canonicalJson(opened[field]) !== canonicalJson(now[field]));
+  if (fields.length === 0) return;
+  const by = await lastChangers(
+    ctx,
+    'ingest_source',
+    fields.map((field) => ({ ids: [row.id], fields: [field] })),
+  );
+  throw await changedMeanwhile(
+    ctx,
+    'lead_source_changed',
+    by,
+    fields.map((field) => ({ how: 'changed', field })),
+  );
+}
+
 /**
  * `crm.source.set`: connects a form, Page or site to a company, or changes the connection's name,
  * pipeline, field map, consent question or Page token. A form is connected to one company at a time
- * (`lead_source_taken`); a connection keeps its provider and external id (`lead_source_fixed`).
+ * (`lead_source_taken`); a connection keeps its provider and external id (`lead_source_fixed`). One
+ * that somebody else changed since the form was opened is refused, with who changed what
+ * (`lead_source_changed`), and nothing is written.
+ * The form's messages that had been set aside are put back to be read in the same transaction
+ * (`readAgain`); the platform then makes their leads by its own command (`crm.lead.ingest`), which
+ * no person may run.
  */
 export const setIngestSource = defineCommand({
   name: 'crm.source.set',
@@ -142,8 +215,16 @@ export const setIngestSource = defineCommand({
   minScope: 'all',
   peopleOnly: true,
   input: SetIngestSourceInput,
-  output: IngestSourceDto,
-  auditFields: ['sourceProvider', 'externalId', 'name', 'fieldMap', 'consent', 'pageTokenSet'],
+  output: SavedIngestSourceDto,
+  auditFields: [
+    'sourceProvider',
+    'externalId',
+    'name',
+    'fieldMap',
+    'consent',
+    'pageTokenSet',
+    'messagesReadAgain',
+  ],
   unmaskedFields: [
     // A form or Page id is a long number by design, kept whole.
     'externalId',
@@ -151,7 +232,12 @@ export const setIngestSource = defineCommand({
     'pageToken',
   ],
   // The token never reaches the audit row: only whether one was sent.
-  auditInput: ({ pageToken, ...rest }) => ({ ...rest, pageToken: pageToken !== undefined }),
+  auditInput: ({ pageToken, ...rest }) => ({
+    ...rest,
+    // What changed stands in the row's own before and after.
+    opened: undefined,
+    pageToken: pageToken !== undefined,
+  }),
   constraintReasons: { ingest_sources_external_unique: 'lead_source_taken' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
@@ -194,14 +280,15 @@ export const setIngestSource = defineCommand({
         })
         .returning(SOURCE_COLUMNS);
       if (!row) throw new DomainError('internal', 'lead source insert returned no row');
+      const readAgain = await releaseWaiting(ctx, row.id, input);
       ctx.audit({
         aggregateType: 'ingest_source',
         aggregateId: row.id,
         entityId: row.entityId,
         before: null,
-        after: audited(row),
+        after: { ...audited(row), ...counted(readAgain) },
       });
-      return toIngestSourceDto(row);
+      return { ...toIngestSourceDto(row), readAgain };
     }
 
     const [before] = await ctx.tx
@@ -217,6 +304,7 @@ export const setIngestSource = defineCommand({
         issues: [{ path: 'externalId', message: 'lead_source_fixed' }],
       });
     }
+    await assertSourceAsOpened(ctx, input, before);
     const [row] = await ctx.tx
       .update(s)
       .set({
@@ -230,20 +318,23 @@ export const setIngestSource = defineCommand({
       .where(eq(s.id, id))
       .returning(SOURCE_COLUMNS);
     if (!row) throw sourceMissing();
+    const readAgain = await releaseWaiting(ctx, row.id, input);
     ctx.audit({
       aggregateType: 'ingest_source',
       aggregateId: row.id,
       entityId: row.entityId,
       before: audited(before),
-      after: audited(row),
+      after: { ...audited(row), ...counted(readAgain) },
     });
-    return toIngestSourceDto(row);
+    return { ...toIngestSourceDto(row), readAgain };
   },
 });
 
 /**
  * `crm.source.archive`: disconnects a form, Page or site; its leads keep their source, and a
- * delivery for the form afterwards is stored and reported as unmapped, never guessed.
+ * delivery for the form afterwards is stored and reported as unmapped, never guessed. The form is
+ * nobody's again, and so are its messages that still wait: they are filed under no company
+ * (`app.ingest_source_let_go()`), and whoever connects it next has them read.
  */
 export const archiveIngestSource = defineCommand({
   name: 'crm.source.archive',
@@ -261,6 +352,7 @@ export const archiveIngestSource = defineCommand({
       .where(and(eq(s.id, input.sourceId), eq(s.entityId, input.entityId), isNull(s.archivedAt)))
       .returning(SOURCE_COLUMNS);
     if (!row) throw sourceMissing();
+    await ctx.tx.execute(sql`select app.ingest_source_let_go(${row.id}::uuid)`);
     ctx.audit({
       aggregateType: 'ingest_source',
       aggregateId: row.id,

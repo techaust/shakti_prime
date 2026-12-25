@@ -43,6 +43,7 @@ import { EVENT_WORKERS, type EventHandlerContext } from '../../src/workers/event
 import { systemWorkersPrincipal } from '../../src/workers/events/system-principal';
 import { sendQueuedMessage } from '../../src/workers/messaging/send';
 import { whatsappHandler } from '../../src/workers/webhooks/whatsapp';
+import { visitShown } from './visit-shown';
 
 // What the suites of a visit's messages share (visit-cancelled.test.ts, visit-told-again.test.ts), on
 // real Postgres: customers with a chat, their projects and visits, the events as the outbox wrote
@@ -203,8 +204,13 @@ export async function visitOf(
   return { id, startsAt, engineerId: engineer.id };
 }
 
-export const cancelByHand = (visit: Visit) =>
-  run(manager, cancelSlot, { entityId: E, slotId: visit.id, reason: 'The engineer is unwell' });
+export const cancelByHand = async (visit: Visit) =>
+  run(manager, cancelSlot, {
+    entityId: E,
+    slotId: visit.id,
+    reason: 'The engineer is unwell',
+    seen: await visitShown(visit.id),
+  });
 
 export const confirmVisit = (visit: Visit) =>
   run(manager, confirmSlot, {
@@ -214,7 +220,7 @@ export const confirmVisit = (visit: Visit) =>
   });
 
 /** The visit moved by the office, with its engineer. */
-export const moveVisit = (visit: Visit, startsAt: Date) =>
+export const moveVisit = async (visit: Visit, startsAt: Date) =>
   run(manager, moveSlot, {
     entityId: E,
     slotId: visit.id,
@@ -222,6 +228,7 @@ export const moveVisit = (visit: Visit, startsAt: Date) =>
     startsAt: startsAt.toISOString(),
     endsAt: new Date(startsAt.getTime() + 3_600_000).toISOString(),
     overrideReason: 'The customer asked for it',
+    seen: await visitShown(visit.id),
   });
 
 export const endProject = (project: Project) =>

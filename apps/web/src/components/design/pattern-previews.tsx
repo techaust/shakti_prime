@@ -12,7 +12,7 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import type { DesignCopy } from './component-gallery';
 
 const WEEKDAY = new Intl.DateTimeFormat('en-IN', { weekday: 'long', timeZone: 'UTC' });
@@ -87,7 +87,7 @@ export interface BoardPreviewCard {
  * with a card, with its colour bar, count, age, owner and SLA dot, and an empty stage.
  */
 export function BoardPreview({ copy, card }: { copy: DesignCopy; card: BoardPreviewCard }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const [boardBox, boardScrolls] = useScrolls();
   const days = 2;
   return (

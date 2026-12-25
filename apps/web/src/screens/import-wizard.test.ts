@@ -9,22 +9,22 @@ import {
   type ImportTemplateDto,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { formatCount } from './format';
+import { fileProblem, fileSize, limitsInWords, mayChange, stepOf, stepStatus } from './import-file';
 import {
   buildMapInput,
-  canRollBack,
   commitProgress,
   draftForFile,
   failedBatchRange,
-  fileProblem,
-  fileSize,
-  formatCount,
   guessColumns,
   IMPORT_FIELDS_BY_KIND,
   initialDraft,
-  initialRowView,
+  draftChanges,
+  fieldOfColumn,
+  fittingTemplate,
+  importStanding,
   isStalled,
   LEAD_IMPORT_FIELDS,
-  limitsInWords,
   mappingProblems,
   ROW_NAMING,
   ROW_VIEWS,
@@ -32,13 +32,11 @@ import {
   rowFindings,
   rowProblemKey,
   rowValue,
-  rowViews,
+  rowParts,
   shownRowState,
   STALL_AFTER_MS,
-  stepOf,
-  stepStatus,
-  withColumn,
   withDefault,
+  withField,
   type MappingDraft,
 } from './import-wizard';
 
@@ -52,8 +50,10 @@ describe('the field list', () => {
 });
 
 describe('stepOf and stepStatus', () => {
-  it('puts every job state at a step', () => {
-    const steps = Object.fromEntries(ImportJobStateSchema.options.map((s) => [s, stepOf(s)]));
+  it('puts every job state at a step, but that of an import thrown away, which shows none', () => {
+    const steps = Object.fromEntries(
+      ImportJobStateSchema.options.filter((s) => s !== 'discarded').map((s) => [s, stepOf(s)]),
+    );
     expect(steps).toEqual({
       uploaded: 'map',
       mapped: 'check',
@@ -116,16 +116,50 @@ describe('the matching form', () => {
     });
   });
 
-  it('changes one field of the form at a time, and clears it with an empty choice', () => {
+  it('sends a column to one field at a time, and takes a field from the column that had it', () => {
     const start: MappingDraft = {
-      columns: { contactName: 'A' },
+      columns: { contactName: 'A', village: 'B' },
       defaults: { siteType: 'rooftop' },
     };
-    expect(withColumn(start, 'phone', 'B').columns).toEqual({ contactName: 'A', phone: 'B' });
-    expect(withColumn(start, 'contactName', '').columns).toEqual({});
+    expect(withField(start, 'C', 'phone').columns).toEqual({
+      contactName: 'A',
+      village: 'B',
+      phone: 'C',
+    });
+    expect(withField(start, 'A', 'phone').columns).toEqual({ village: 'B', phone: 'A' });
+    expect(withField(start, 'B', 'contactName').columns).toEqual({ contactName: 'B' });
+    expect(withField(start, 'A', '').columns).toEqual({ village: 'B' });
+    expect(fieldOfColumn(start, 'B')).toBe('village');
+    expect(fieldOfColumn(start, 'C')).toBeUndefined();
     expect(withDefault(start, 'siteType', 'borewell').defaults).toEqual({ siteType: 'borewell' });
     expect(withDefault(start, 'siteType', '').defaults).toEqual({});
-    expect(start).toEqual({ columns: { contactName: 'A' }, defaults: { siteType: 'rooftop' } });
+    expect(start.columns).toEqual({ contactName: 'A', village: 'B' });
+  });
+
+  it('counts what was changed by columns and by values for every row', () => {
+    const start: MappingDraft = { columns: { contactName: 'A', village: 'B' }, defaults: {} };
+    const columns = ['A', 'B', 'C'];
+    expect(draftChanges(start, start, columns)).toBe(0);
+    expect(draftChanges(start, withField(start, 'C', 'village'), columns)).toBe(2);
+    expect(draftChanges(start, withDefault(start, 'siteType', 'rooftop'), columns)).toBe(1);
+  });
+
+  it('matches a file as the last saved one of its shape, and by no other', () => {
+    const saved = (name: string, columns: Record<string, string>, day: string) =>
+      ({
+        id: newId(),
+        entityId: 1,
+        kind: 'vendors',
+        name,
+        mapping: { columns, defaults: {} },
+        updatedAt: `2026-12-${day}T06:00:00.000Z`,
+      }) satisfies ImportTemplateDto;
+    const old = saved('Old', { vendorName: 'Party' }, '01');
+    const newer = saved('Newer', { vendorName: 'Party', city: 'Town' }, '02');
+    const other = saved('Other', { vendorName: 'Party', pan: 'PAN' }, '03');
+    expect(fittingTemplate([old, newer, other], ['Party', 'Town', 'Fax'])?.name).toBe('Newer');
+    expect(fittingTemplate([newer, other], ['Party'])).toBeUndefined();
+    expect(fittingTemplate([], ['Party'])).toBeUndefined();
   });
 
   it('applies a saved layout, leaving unmatched a column this file lacks', () => {
@@ -219,7 +253,7 @@ describe('the matching form', () => {
 describe('the rows of the check step', () => {
   it('maps each view to the rows query’s filter', () => {
     expect(rowFilterOf('attention')).toEqual({ state: 'invalid' });
-    expect(rowFilterOf('all')).toEqual({});
+    expect(rowFilterOf('taken_back')).toEqual({ state: 'rolled_back' });
     expect(rowFilterOf('skipped')).toEqual({ state: 'skipped' });
     expect(rowFilterOf('suggested')).toEqual({ suggested: true });
     for (const view of ROW_VIEWS) {
@@ -228,9 +262,93 @@ describe('the rows of the check step', () => {
     }
   });
 
-  it('offers the rows that may already be on the list only when there are some', () => {
-    expect(rowViews(0)).toEqual(['attention', 'valid', 'skipped', 'committed', 'all']);
-    expect(rowViews(2)).toEqual(ROW_VIEWS);
+  describe('the parts of a file', () => {
+    const job = {
+      state: 'previewed',
+      totalRows: 10,
+      invalidRows: 3,
+      skippedRows: 1,
+      committedRows: 0,
+    } as const;
+    const none = { created: 0, attached: 0, undone: 0, kept: 0, suggested: 0 };
+    const said = (parts: ReturnType<typeof rowParts>) =>
+      parts.map((part) => `${part.view} ${String(part.count)}`);
+
+    it('puts what needs a person first until the rows are added', () => {
+      expect(said(rowParts(job, { ...none, suggested: 2 }))).toEqual([
+        'attention 3',
+        'suggested 2',
+        'valid 6',
+        'skipped 1',
+      ]);
+    });
+
+    it('puts the rows left out for a match first where the others went in', () => {
+      const part = { ...job, invalidRows: 3, committedRows: 4 };
+      expect(said(rowParts(part, { ...none, created: 3, attached: 1, suggested: 2 }))).toEqual([
+        'suggested 2',
+        'attention 3',
+        'valid 2',
+        'committed 4',
+        'skipped 1',
+      ]);
+    });
+
+    it('shows the ready rows even when there are none, and no other empty part', () => {
+      expect(said(rowParts({ ...job, invalidRows: 10, skippedRows: 0 }, none))).toEqual([
+        'attention 10',
+        'valid 0',
+      ]);
+      expect(said(rowParts({ ...job, invalidRows: 0, skippedRows: 0 }, none))).toEqual([
+        'valid 10',
+      ]);
+    });
+
+    it('puts what was added first after, and adds up to the rows of the file', () => {
+      const after = { ...none, created: 4, attached: 2 };
+      expect(said(rowParts({ ...job, state: 'committed' }, after))).toEqual([
+        'committed 6',
+        'attention 3',
+        'skipped 1',
+      ]);
+      expect(
+        said(rowParts({ ...job, state: 'rolled_back' }, { ...none, undone: 5, attached: 1 })),
+      ).toEqual(['taken_back 6', 'attention 3', 'skipped 1']);
+    });
+
+    it('opens where adding stopped on the rows that did not go in', () => {
+      expect(
+        said(rowParts({ ...job, state: 'failed', invalidRows: 0 }, { ...none, created: 4 })),
+      ).toEqual(['valid 5', 'committed 4', 'skipped 1']);
+    });
+  });
+
+  it('says in the list what each import waits for or what came of it', () => {
+    const job = {
+      state: 'previewed',
+      validRows: 4,
+      invalidRows: 3,
+      skippedRows: 1,
+      committedRows: 0,
+      purgedAt: null,
+    } as const;
+    const standing = (over: Partial<Parameters<typeof importStanding>[0]>) => {
+      const { key, count, leftOut } = importStanding({ ...job, ...over });
+      return [key, count, leftOut];
+    };
+    expect(standing({})).toEqual(['toCorrect', 3, 4]);
+    expect(standing({ invalidRows: 0 })).toEqual(['ready', 4, 1]);
+    expect(standing({ invalidRows: 0, validRows: 0 })[0]).toBe('nothingReady');
+    // Some rows went in, and the others wait to be looked at.
+    expect(standing({ committedRows: 3 })).toEqual(['partly', 3, 1]);
+    expect(standing({ state: 'uploaded' })[0]).toBe('uploaded');
+    expect(standing({ state: 'uploaded', purgedAt: '2026-12-01T06:00:00.000Z' })[0]).toBe('left');
+    expect(standing({ state: 'committed', committedRows: 4 })).toEqual(['committed', 4, 4]);
+    // What an ended import says does not change when its rows are cleared.
+    expect(
+      standing({ state: 'committed', committedRows: 4, purgedAt: '2026-12-01T06:00:00.000Z' })[0],
+    ).toBe('committed');
+    expect(standing({ state: 'failed' })[0]).toBe('failed');
   });
 
   it('reads a row as added after an undo that leaves its change as it is', () => {
@@ -305,17 +423,24 @@ describe('the rows of the check step', () => {
     ]);
   });
 
-  it('opens on the rows worth looking at first', () => {
-    const job = { invalidRows: 0, committedRows: 0 };
-    expect(initialRowView({ ...job, state: 'previewed', invalidRows: 2 })).toBe('attention');
-    expect(initialRowView({ ...job, state: 'previewed' })).toBe('all');
-    // Some rows went in; the ones left out for a match are what waits.
-    expect(initialRowView({ invalidRows: 2, committedRows: 4, state: 'previewed' })).toBe(
-      'suggested',
-    );
-    expect(initialRowView({ ...job, state: 'failed' })).toBe('valid');
-    expect(initialRowView({ ...job, state: 'committed' })).toBe('committed');
-    expect(initialRowView({ ...job, state: 'rolled_back' })).toBe('all');
+  it('names the vendor a row changes by its GSTIN, and one entered since the file came', () => {
+    const known = { id: newId(), name: 'Balaji Pipes', gstin: '08AAAAA0000A1Z5', city: null };
+    const vendors = { [known.id]: { ...known, archived: false } };
+    const row = (over: object, errors: [] | [{ field: 'city'; code: 'required' }] = []) =>
+      rowFindings(
+        {
+          state: 'valid',
+          errors,
+          dedupe: { inFileRowNo: null, existing: [], updates: known.id, ...over },
+        },
+        {},
+        vendors,
+      );
+    const vendor = vendors[known.id];
+    expect(row({})).toEqual([{ kind: 'updates', vendor, since: false }]);
+    expect(row({ enteredSince: true })).toEqual([{ kind: 'updates', vendor, since: true }]);
+    // A row that is wrong changes nothing.
+    expect(row({}, [{ field: 'city', code: 'required' }])).toHaveLength(1);
   });
 
   it('lists what is wrong, then who the row may already be', () => {
@@ -428,13 +553,6 @@ describe('adding the rows', () => {
     expect(failedBatchRange(1, 500)).toEqual({ from: 1, to: 500 });
     expect(failedBatchRange(3, 500)).toEqual({ from: 1001, to: 1500 });
   });
-
-  it('allows an undo only after rows went in or adding stopped', () => {
-    const allowed = (committedRows: number) =>
-      ImportJobStateSchema.options.filter((state) => canRollBack({ state, committedRows }));
-    expect(allowed(0)).toEqual(['committed', 'failed']);
-    expect(allowed(4)).toEqual(['previewed', 'committed', 'failed']);
-  });
 });
 
 describe('the upload form', () => {
@@ -457,5 +575,24 @@ describe('the upload form', () => {
     expect(fileSize(10)).toEqual({ unit: 'kb', value: '1' });
     expect(fileSize(2048)).toEqual({ unit: 'kb', value: '2' });
     expect(fileSize(3.5 * 1024 * 1024)).toEqual({ unit: 'mb', value: '3.5' });
+  });
+});
+
+describe('who may change an import', () => {
+  const nobody = () => false;
+  const everything = () => true;
+
+  it('is who may bring in its kind', () => {
+    expect(mayChange('vendors', ['leads', 'vendors'], nobody)).toBe('yes');
+    expect(mayChange('vendors', ['leads'], everything)).toBe('no');
+  });
+
+  it('asks for every company on the lists they share, of who would then be allowed', () => {
+    expect(mayChange('items', ['leads'], (key) => key === 'catalogue.write')).toBe('choose_all');
+    expect(mayChange('items', ['leads'], nobody)).toBe('no');
+    expect(
+      mayChange('pin_codes', [], (key, scope) => key === 'imports.write' && scope === 'all'),
+    ).toBe('choose_all');
+    expect(mayChange('pin_codes', [], (_, scope) => scope !== 'all')).toBe('no');
   });
 });

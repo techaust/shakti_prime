@@ -114,7 +114,14 @@ export const importJobs = pgTable(
     check('import_jobs_kind_check', sql`${t.kind} in ${KINDS}`),
     check(
       'import_jobs_state_check',
-      sql`${t.state} in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed')`,
+      sql`${t.state} in ('uploaded', 'mapped', 'previewed', 'committing', 'committed', 'rolled_back', 'failed', 'discarded')`,
+    ),
+    // vs-buying: a job thrown away before anything was added keeps nothing the file said, so it is
+    // always a purged one. Only the database's own functions write `purged_at`, so nothing else
+    // can put a job in this state.
+    check(
+      'import_jobs_discarded_purged_check',
+      sql`${t.state} <> 'discarded' or ${t.purgedAt} is not null`,
     ),
     check('import_jobs_format_check', sql`${t.format} in ('csv', 'xlsx')`),
     check(

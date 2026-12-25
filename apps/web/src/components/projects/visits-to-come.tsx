@@ -4,7 +4,6 @@ import type { VisitsToComeDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 import { visitsToCome } from '../../actions/schedule';
-import { FailureMessage } from '../screens/failure';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import { CustomerToldLine, CustomerToldSentence } from './customer-told';
 
@@ -56,7 +55,8 @@ export function VisitsToComeSentence({ seen }: { seen: VisitsToComeDto | null })
 
 /**
  * The question's lines on the project's visits, and, when a confirmed one is among them, on
- * whether its customer is told. A reader hears the number when it comes.
+ * whether its customer is told. A reader hears the number when it comes. They stand in the
+ * question's one paragraph, so they are spans.
  */
 export function VisitsToComeLine({
   visits,
@@ -68,17 +68,16 @@ export function VisitsToComeLine({
   const t = useTranslations('projects.endVisits');
   return (
     <>
-      <p role="status" className="text-sm">
+      <span role="status">
         {visits.reading ? t('reading') : <VisitsToComeSentence seen={visits.seen} />}
-      </p>
+      </span>
       {visits.reading ? null : visits.seen === null ? (
-        <p className="text-sm">
+        <span>
           <CustomerToldSentence told="unknown" />
-        </p>
+        </span>
       ) : visits.seen.told > 0 ? (
         <CustomerToldLine {...project} />
       ) : null}
-      <FailureMessage failure={visits.failure} />
     </>
   );
 }

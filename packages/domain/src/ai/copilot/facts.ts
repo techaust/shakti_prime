@@ -68,7 +68,8 @@ export interface CopilotRunFacts {
   directives: readonly CopilotDirective[];
   templates: readonly CopilotTemplate[];
   quotes: readonly { label: string; quoteId: string; validUntil: Date }[];
-  whatsapp: CopilotContext['whatsapp'];
+  /** `threadId`: the chat the messages are of, for the run's record alone, never the prompt. */
+  whatsapp: CopilotContext['whatsapp'] & { threadId?: string };
   /** A summary's call: the masked transcript (its end, at most `transcriptCharsRead`). */
   transcript?: string;
 }

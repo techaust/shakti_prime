@@ -83,7 +83,7 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
   projects: [
     ['projects', 'E G LC PM FE AC'],
     ['visitSchedule', 'E G PM'],
-    ['papersAndApprovals', 'E G PM FE AC'],
+    ['papersAndApprovals', 'E G PM FE'],
   ],
   money: [
     ['paymentsDue', 'E G TL LC AC'],
@@ -110,14 +110,14 @@ const SHOWN: Record<(typeof MENU_AREAS)[number]['key'], [MenuEntryKey, string][]
 const SIZES: Record<StaffRoleKey, { entries: number; pins: MenuEntryKey[]; lines: number }> = {
   executive: { entries: 32, pins: ['orders', 'paymentsDue', 'leads'], lines: 14 },
   general_manager: { entries: 27, pins: ['leads', 'orders', 'visitSchedule'], lines: 14 },
-  accounts: { entries: 22, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
+  accounts: { entries: 21, pins: ['paymentsDue', 'expenseClaims', 'tallyWork'], lines: 14 },
   project_manager: {
     entries: 19,
     pins: ['visitSchedule', 'projects', 'papersAndApprovals'],
     lines: 13,
   },
   sales_team_lead: { entries: 16, pins: ['leads', 'calling', 'targets'], lines: 10 },
-  store_manager: { entries: 16, pins: ['customers', 'converting', 'quotes', 'stock'], lines: 10 },
+  store_manager: { entries: 16, pins: ['customers', 'converting', 'quotes', 'stock'], lines: 11 },
   inventory_manager: { entries: 12, pins: ['dispatch', 'stock', 'purchaseOrders'], lines: 10 },
   tele_caller_lc: { entries: 11, pins: ['converting', 'messages', 'quotes', 'orders'], lines: 10 },
   tele_caller_cc: { entries: 8, pins: ['calling', 'leads', 'messages', 'customers'], lines: 10 },
@@ -134,7 +134,9 @@ const SETTINGS_SHOWN: [SettingsLineKey, string][] = [
   ['paymentTerms', 'E'],
   ['lenders', 'E'],
   ['pipelinesAndStages', 'E'],
+  ['callResults', 'E'],
   ['leadSources', 'E'],
+  ['referralPartners', 'E'],
   ['projectSteps', 'E'],
   ['checklists', 'E'],
   ['papersToCollect', 'E'],
@@ -180,14 +182,17 @@ describe('where every screen belongs (menu.ts)', () => {
 
   it("opens an entry's own address, and those under it, on the grants of its screen", () => {
     const addressed = ENTRIES.filter((entry: MenuEntry) => entry.href !== undefined);
-    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders']);
+    expect(addressed.map((entry) => entry.key)).toEqual(['purchaseOrders', 'vendors']);
     for (const entry of addressed) {
       expect(entry.screens).toHaveLength(1);
       for (const href of [entry.href ?? '', ...(entry.under ?? [])]) {
         const page = join(import.meta.dirname, 'app', '(bos)', href, 'page.tsx');
         expect(existsSync(page), href).toBe(true);
+        // The vendors open for an engineer too, whose search finds them without this entry.
         expect(readFileSync(page, 'utf8'), href).toContain(
-          `screenAccess(navRequires('${entry.screens[0] ?? ''}'))`,
+          href === '/procurement/vendors'
+            ? 'screenAccess(VENDORS_REQUIRE)'
+            : `screenAccess(navRequires('${entry.screens[0] ?? ''}'))`,
         );
       }
     }
@@ -231,7 +236,7 @@ describe('the menu of each role, with the grants it is given at first', () => {
   it('gives Reports and the settings to the roles whose grants open them', () => {
     const having = (part: 'reports' | 'settings') =>
       STAFF_ROLE_KEYS.filter((role) => menuOf(role)[part] !== undefined).sort();
-    expect(having('reports')).toEqual(roles('E G TL IM PM AC HR').sort());
+    expect(having('reports')).toEqual(roles('E G TL SM IM PM AC HR').sort());
     expect(having('settings')).toEqual(roles('E G AC HR').sort());
   });
 
@@ -265,7 +270,7 @@ describe('the menu of each role, with the grants it is given at first', () => {
       expect(
         lost.map((item) => item.id),
         role,
-      ).toEqual(role === 'field_engineer' ? ['procurement'] : []);
+      ).toEqual([]);
     }
   });
 });
@@ -347,10 +352,10 @@ describe('the settings of each role', () => {
     expect(found).toEqual(SETTINGS_SHOWN.map(([key, letters]) => [key, roles(letters).sort()]));
   });
 
-  it('opens 24 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
+  it('opens 26 screens for the Executive, 5 for HR, 4 for a General Manager, 2 for Accounts', () => {
     const count = (role: StaffRoleKey) =>
       staffSettings(grantsForRole(role)).flatMap((g) => g.lines.flatMap((l) => l.screens)).length;
-    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([24, 5, 4]);
+    expect([count('executive'), count('hr_admin'), count('general_manager')]).toEqual([26, 5, 4]);
     expect(count('accounts')).toBe(2);
     expect(staffSettings(grantsForRole('tele_caller_cc'))).toEqual([]);
   });
@@ -395,6 +400,7 @@ describe('the line of the open page (markedEntry)', () => {
     ['/orders/1/0199', 'orders'],
     ['/inventory/reports/stock-age', 'stock'],
     ['/inventory/dispatch/0199/pick', 'dispatch'],
+    ['/procurement', 'purchaseOrders'],
     ['/procurement/orders/new', 'purchaseOrders'],
     ['/procurement/receipts', 'purchaseOrders'],
     ['/procurement/compare', 'vendors'],

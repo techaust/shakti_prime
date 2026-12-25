@@ -16,6 +16,7 @@ const DRAFT: PurchaseOrderRecord = {
   lineCount: 2,
   linesComplete: true,
   grandTotalPaise: 100_000n,
+  vendorActive: true,
   draftedBy: 'somebody',
 };
 const holds = (over: Partial<PurchaseOrderRecord>, principal = manager) =>
@@ -39,6 +40,16 @@ describe('approvalHolds()', () => {
   it('lets an Executive approve their own draft at any total', () => {
     const own = { draftedBy: 'executive', grandTotalPaise: PO_APPROVAL_LIMIT_PAISE * 5n };
     expect(holds(own, executive)).toEqual([]);
+  });
+
+  it('names a vendor who was archived before all else, to an Executive too', () => {
+    const inactive = 'purchase_order_vendor_inactive';
+    expect(holds({ vendorActive: false }, executive)).toEqual([inactive]);
+    expect(holds({ vendorActive: false, draftedBy: 'manager' })).toEqual([
+      inactive,
+      'po_self_approval',
+    ]);
+    expect(holds({ state: 'approved', vendorActive: false })).toEqual([]);
   });
 
   it('names the lines first, and the rest with them', () => {

@@ -1,4 +1,10 @@
-import { FulfilmentDto, FulfilmentInput, REPORT_ROWS_MAX, SegmentSchema } from '@shakti/contracts';
+import {
+  FulfilmentDto,
+  FulfilmentInput,
+  REPORT_ROWS_MAX,
+  SegmentSchema,
+  type FulfilmentFiguresDto,
+} from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { parseQueryInput } from '../parse-input';
 import {
@@ -8,6 +14,7 @@ import {
   reportPeriod,
   requireReport,
   type ReportCtx,
+  type ReportPeriod,
 } from './shared';
 
 interface FiguresRow {
@@ -17,6 +24,67 @@ interface FiguresRow {
   median_days: string | null;
   p90_days: string | null;
   oldest_open_days: number | null;
+}
+
+/** The orders confirmed in the period, each with its business line and its last delivery. */
+const confirmedOrdersSql = (entityId: number, period: ReportPeriod) => sql`
+  select case when so.opportunity_id is null then 'dealer_wholesale' else pl.segment end as segment,
+         so.state in ('dispatched', 'invoiced', 'closed') as delivered,
+         so.state in ('confirmed', 'partially_dispatched') as open,
+         so.confirmed_at,
+         (select max(d.delivered_at) from dispatches d
+           where d.sales_order_id = so.id and d.entity_id = so.entity_id
+             and d.state = 'delivered') as last_delivered_at
+    from sales_orders so
+    left join opportunities o on o.id = so.opportunity_id and o.entity_id = so.entity_id
+    left join pipelines pl on pl.id = o.pipeline_id
+   where so.entity_id = ${entityId}
+     and so.state <> 'cancelled' and so.confirmed_at is not null
+     and ${inPeriod(sql`so.confirmed_at`, period)}`;
+
+const DAYS = sql`greatest(extract(epoch from f.last_delivered_at - f.confirmed_at), 0) / 86400`;
+
+/** `now` ages the orders still open. */
+const figuresSql = (now: Date) => sql`
+  count(*)::int as orders,
+  count(*) filter (where f.delivered)::int as delivered,
+  count(*) filter (where f.open)::int as open,
+  round((percentile_cont(0.5) within group (order by ${DAYS})
+         filter (where f.delivered and f.last_delivered_at is not null))::numeric, 1)::text as median_days,
+  round((percentile_cont(0.9) within group (order by ${DAYS})
+         filter (where f.delivered and f.last_delivered_at is not null))::numeric, 1)::text as p90_days,
+  floor(extract(epoch from ${now.toISOString()}::timestamptz
+                           - min(f.confirmed_at) filter (where f.open)) / 86400)::int as oldest_open_days`;
+
+const figuresOf = (r: FiguresRow): FulfilmentFiguresDto => ({
+  orders: r.orders,
+  delivered: r.delivered,
+  open: r.open,
+  medianDays: numberOrNull(r.median_days),
+  p90Days: numberOrNull(r.p90_days),
+  oldestOpenDays: r.oldest_open_days === null ? null : Math.max(r.oldest_open_days, 0),
+});
+
+/** The totals line for a period: the report's own, and the comparison's. */
+export async function fulfilmentTotals(
+  ctx: ReportCtx,
+  input: { entityId: number },
+  period: ReportPeriod,
+  now: Date,
+): Promise<FulfilmentFiguresDto> {
+  const [row] = (await ctx.tx.execute(sql`
+    with f as materialized (${confirmedOrdersSql(input.entityId, period)})
+    select ${figuresSql(now)} from f`)) as unknown as FiguresRow[];
+  return figuresOf(
+    row ?? {
+      orders: 0,
+      delivered: 0,
+      open: 0,
+      median_days: null,
+      p90_days: null,
+      oldest_open_days: null,
+    },
+  );
 }
 
 /**
@@ -39,53 +107,18 @@ export async function readFulfilment(
   const input = parseQueryInput(FulfilmentInput, raw, 'reports.fulfilment');
   requireReport(ctx, input.entityId, 'fulfilment');
   const period = reportPeriod(input, now);
-  const orders = sql`
-    select case when so.opportunity_id is null then 'dealer_wholesale' else pl.segment end as segment,
-           so.state in ('dispatched', 'invoiced', 'closed') as delivered,
-           so.state in ('confirmed', 'partially_dispatched') as open,
-           so.confirmed_at,
-           (select max(d.delivered_at) from dispatches d
-             where d.sales_order_id = so.id and d.entity_id = so.entity_id
-               and d.state = 'delivered') as last_delivered_at
-      from sales_orders so
-      left join opportunities o on o.id = so.opportunity_id and o.entity_id = so.entity_id
-      left join pipelines pl on pl.id = o.pipeline_id
-     where so.entity_id = ${input.entityId}
-       and so.state <> 'cancelled' and so.confirmed_at is not null
-       and ${inPeriod(sql`so.confirmed_at`, period)}`;
-  const days = sql`greatest(extract(epoch from f.last_delivered_at - f.confirmed_at), 0) / 86400`;
-  const figures = sql`
-    count(*)::int as orders,
-    count(*) filter (where f.delivered)::int as delivered,
-    count(*) filter (where f.open)::int as open,
-    round((percentile_cont(0.5) within group (order by ${days})
-           filter (where f.delivered and f.last_delivered_at is not null))::numeric, 1)::text as median_days,
-    round((percentile_cont(0.9) within group (order by ${days})
-           filter (where f.delivered and f.last_delivered_at is not null))::numeric, 1)::text as p90_days,
-    floor(extract(epoch from ${now.toISOString()}::timestamptz
-                             - min(f.confirmed_at) filter (where f.open)) / 86400)::int as oldest_open_days`;
   const [rows, totals] = await Promise.all([
     ctx.tx.execute(sql`
-      with f as materialized (${orders})
-      select f.segment, ${figures}
+      with f as materialized (${confirmedOrdersSql(input.entityId, period)})
+      select f.segment, ${figuresSql(now)}
         from f
        group by f.segment
        order by array_position(${`{${SegmentSchema.options.join(',')}}`}::text[], f.segment)
        limit ${REPORT_ROWS_MAX.fulfilment + 1}`) as unknown as Promise<
       (FiguresRow & { segment: string })[]
     >,
-    ctx.tx.execute(
-      sql`with f as materialized (${orders}) select ${figures} from f`,
-    ) as unknown as Promise<FiguresRow[]>,
+    fulfilmentTotals(ctx, input, period, now),
   ]);
-  const figuresOf = (r: FiguresRow) => ({
-    orders: r.orders,
-    delivered: r.delivered,
-    open: r.open,
-    medianDays: numberOrNull(r.median_days),
-    p90Days: numberOrNull(r.p90_days),
-    oldestOpenDays: r.oldest_open_days === null ? null : Math.max(r.oldest_open_days, 0),
-  });
   const capped = capRows(rows, REPORT_ROWS_MAX.fulfilment);
   return FulfilmentDto.parse({
     report: 'fulfilment',
@@ -93,16 +126,7 @@ export async function readFulfilment(
     from: period.from,
     to: period.to,
     rows: capped.rows.map((r) => ({ segment: r.segment, ...figuresOf(r) })),
-    totals: figuresOf(
-      totals[0] ?? {
-        orders: 0,
-        delivered: 0,
-        open: 0,
-        median_days: null,
-        p90_days: null,
-        oldest_open_days: null,
-      },
-    ),
+    totals,
     truncated: capped.truncated,
   });
 }

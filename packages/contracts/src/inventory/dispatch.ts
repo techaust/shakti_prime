@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ItemUnitSchema } from '../catalogue/enums';
 import { PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import type { DispatchGateRefusal } from './dcr';
@@ -166,6 +167,12 @@ export const DispatchPackageInput = z
   .strict();
 export type DispatchPackageInput = z.input<typeof DispatchPackageInput>;
 
+/** What a dispatch's page showed whoever makes it ready: how much of each line is picked. */
+export const DispatchAsRead = z.object({
+  lines: z.array(z.object({ lineId: IdSchema, qtyPicked: StockQtySchema })),
+});
+export type DispatchAsRead = z.infer<typeof DispatchAsRead>;
+
 /** Picked and packed: the challan is numbered and the packages recorded. */
 export const ReadyDispatchInput = z
   .object({
@@ -173,6 +180,7 @@ export const ReadyDispatchInput = z
     dispatchId: IdSchema,
     packages: z.array(DispatchPackageInput).max(999).default([]),
     ...vehicleFields,
+    seen: DispatchAsRead.strict().optional(),
   })
   .strict();
 export type ReadyDispatchInput = z.input<typeof ReadyDispatchInput>;
@@ -227,9 +235,20 @@ export const ArriveDispatchInput = z
   .strict();
 export type ArriveDispatchInput = z.input<typeof ArriveDispatchInput>;
 
+/** How far a dispatch was as the question to cancel it was read. */
+export const DispatchStateAsRead = z.object({
+  state: DispatchStateSchema,
+});
+export type DispatchStateAsRead = z.infer<typeof DispatchStateAsRead>;
+
 /** Cancel a dispatch not yet gone, with why; its picked stock goes back. */
 export const CancelDispatchInput = z
-  .object({ entityId: EntityIdSchema, dispatchId: IdSchema, reason: Reason })
+  .object({
+    entityId: EntityIdSchema,
+    dispatchId: IdSchema,
+    reason: Reason,
+    seen: DispatchStateAsRead.strict().optional(),
+  })
   .strict();
 export type CancelDispatchInput = z.input<typeof CancelDispatchInput>;
 
@@ -443,7 +462,7 @@ export type ReadDispatchInput = z.input<typeof ReadDispatchInput>;
  * without the vehicle, not valid yet, lapsed), a payment due before dispatch, the customer's loan,
  * the made-in-India panels. Each is the reason the gate itself refuses with.
  */
-export const DISPATCH_HOLDS = [
+export const DISPATCH_GATE_HOLDS = [
   'eway_bill_required',
   'vehicle_required',
   'eway_bill_not_yet_valid',
@@ -453,6 +472,14 @@ export const DISPATCH_HOLDS = [
   'loan_rejected',
   'dcr_serials_unvalidated',
 ] as const satisfies readonly (DispatchRefusal | DispatchGateRefusal)[];
+export const DispatchGateHoldSchema = z.enum(DISPATCH_GATE_HOLDS);
+export type DispatchGateHold = z.infer<typeof DispatchGateHoldSchema>;
+
+/**
+ * What a reader is told that a dispatch waits for: the gate's own reasons, or, to who may read
+ * neither the payment nor the loan that holds it, only that Accounts sees to it.
+ */
+export const DISPATCH_HOLDS = [...DISPATCH_GATE_HOLDS, 'accounts_to_clear'] as const;
 export const DispatchHoldSchema = z.enum(DISPATCH_HOLDS);
 export type DispatchHold = z.infer<typeof DispatchHoldSchema>;
 
@@ -479,6 +506,7 @@ export const DispatchLineDto = z
     sku: z.string(),
     itemName: z.string(),
     hsn: z.string().nullable(),
+    unit: ItemUnitSchema,
     tracked: z.boolean(),
     /** A kit's component: the kit's order line description. */
     kitName: z.string().nullable(),

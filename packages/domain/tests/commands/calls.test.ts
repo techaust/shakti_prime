@@ -14,6 +14,7 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { logCall } from '../../src/commands/calls/log-call';
+import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { loseOpportunity } from '../../src/commands/crm/lose-opportunity';
 import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
@@ -432,6 +433,28 @@ describe('calls.log: a callback', () => {
     expect(await tasksOf(lead)).toEqual([
       expect.objectContaining({ kind: 'callback', state: 'open', due_at: at }),
     ]);
+  });
+
+  it('goes with the lead at its time, and at night to the next calling hours', async () => {
+    const at = ist('2030-03-05T16:30:00');
+    for (const [given, due] of [
+      [ist('2030-03-05T10:00:00'), at],
+      // It fell due and nobody called: given out at half past ten, it waits for the morning.
+      [ist('2030-03-05T22:30:00'), ist('2030-03-06T09:00:00')],
+    ] as const) {
+      const lead = await leadOf(caller);
+      await log(caller, lead, 'callback', { callbackAt: at.toISOString() });
+      await run(
+        teamLead,
+        assignOpportunity,
+        { entityId: ENTITY, opportunityId: lead, ownerId: colleague.id },
+        given,
+      );
+      const open = (await tasksOf(lead)).filter((task) => task.state === 'open');
+      expect(open).toEqual([
+        expect.objectContaining({ kind: 'callback', assignee_id: colleague.id, due_at: due }),
+      ]);
+    }
   });
 
   it('needs a time in the future, inside calling hours and within 90 days', async () => {

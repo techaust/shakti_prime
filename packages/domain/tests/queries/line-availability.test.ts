@@ -36,6 +36,7 @@ import {
   type ReturnsWorld,
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
+import { returnSeen } from '../fixtures/seen';
 
 /**
  * A confirmed order's line (`app.line_availability()`, docs/03-roadmap-appendix/phase3.md §7.1):
@@ -130,7 +131,7 @@ describe('a confirmed order’s stock, stage by stage', () => {
       lines: [{ sourceLineId: line?.id, qty: '2' }],
     });
     stages.returnDrafted = await counts(orderId);
-    await run(w.manager, receiveReturn, { entityId: E, returnId: made.returnId });
+    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, made.returnId));
     stages.returned = await counts(orderId);
     expect(stages).toEqual({
       confirmed: [[4, 1, 0]],

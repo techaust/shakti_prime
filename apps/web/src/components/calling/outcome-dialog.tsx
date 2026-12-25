@@ -15,7 +15,8 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
-import { defaultCallbackLocal, suggestedLostReason, type OutcomeNeed } from '../../screens/calling';
+import { defaultCallbackLocal, suggestedLostReason } from '../../screens/call-details';
+import type { OutcomeNeed } from '../../screens/calling';
 import {
   OPPORTUNITY_LOST_REASONS,
   OPPORTUNITY_NURTURE_REASONS,
@@ -50,7 +51,7 @@ export function OutcomeDialog({
   onCancel: () => void;
 }) {
   const t = useTranslations('calling.dialog');
-  const leadsT = useTranslations('leads.board');
+  const leadsT = useTranslations('leadBoard');
   const common = useTranslations('common');
   const [startAt] = useState(() => defaultCallbackLocal(new Date()));
   const { fieldError, formFailure } = useFieldFailure(failure, [

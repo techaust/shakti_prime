@@ -3,7 +3,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import type { CopilotState } from './copilot-panel';
+import type { CopilotState } from './use-copilot';
 
 vi.mock('../../actions/agents', () => ({
   approveSuggestion: vi.fn(),
@@ -62,8 +62,9 @@ const copilot: CopilotState = {
   preselectId: null,
   load: { load: vi.fn(), pending: false, failure: undefined },
   reload: vi.fn(),
-  askedAt: undefined,
-  setAskedAt: vi.fn(),
+  briefComing: false,
+  askBrief: undefined,
+  askFailure: undefined,
 };
 
 /** The panel's buttons as the page first shows them. */
@@ -75,13 +76,13 @@ const buttons = (leaving: boolean): string[] =>
   ).match(/<button[^>]*>/g) ?? [];
 
 describe('the Co-pilot panel of the open lead', () => {
-  // Ask for a brief, Approve, Reject and Dismiss.
+  // Approve, Reject and Dismiss: a summary is asked for under More.
   it('offers every button while the lead stays open', () => {
-    expect(buttons(false)).toHaveLength(4);
+    expect(buttons(false)).toHaveLength(3);
     expect(buttons(false).filter((b) => b.includes(' disabled=""'))).toEqual([]);
   });
 
   it('turns every button off while another lead is on its way', () => {
-    expect(buttons(true).filter((b) => b.includes(' disabled=""'))).toHaveLength(4);
+    expect(buttons(true).filter((b) => b.includes(' disabled=""'))).toHaveLength(3);
   });
 });

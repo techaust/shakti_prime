@@ -38,6 +38,7 @@ import {
   loadPlaybookReview,
   playbookSourcePassages,
 } from '../../src/queries/knowledge/playbook';
+import { asJustRead } from '../as-just-read';
 
 // Drafting directives from a vault file, and the Playbook's list and review sheet, on real
 // Postgres (docs/03-roadmap-appendix/phase2.md §5.4). The model is the fake transport; every text
@@ -65,12 +66,16 @@ beforeAll(async () => {
   gm = await createTestPrincipal('general_manager');
 });
 
-const run = <I extends ZodType, O extends ZodType>(
+const run = async <I extends ZodType, O extends ZodType>(
   principal: Principal,
   command: Command<I, O>,
   input: unknown,
-): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+): Promise<output<O>> => {
+  const pressed = await asJustRead(command.name, input);
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, pressed),
+  );
+};
 
 /** An indexed vault file with three synthetic passages, written as the owner. */
 async function vaultFile(sensitivity: KnowledgeSensitivity, entityId: number | null = 1) {
@@ -343,6 +348,13 @@ describe('the approved Playbook, the agents’ and Ask’s one read (finding 3)'
   });
 
   it('reads the whole set a page at a time, never cutting it silently (finding 13)', async () => {
+    // Three of its own, so that it stands without what other files approved.
+    await asMigrator(async (m) => {
+      for (const title of ['Paged rule one', 'Paged rule two', 'Paged rule three']) {
+        await m`insert into playbook_directives (id, entity_id, type, audience, title, text, state, approved_by, approved_at, checked_at, created_by)
+                values (${newId()}, 1, 'faq', 'staff', ${title}, ${`${title} text`}, 'approved', ${executive.id}, now(), now(), ${executive.id})`;
+      }
+    });
     const all = await allApproved(executive);
     expect(all.length).toBeGreaterThan(2);
     const first = await asPrincipal(executive, (ctx) => approvedPlaybook(ctx, { limit: 2 }));

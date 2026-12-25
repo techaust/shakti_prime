@@ -10,23 +10,29 @@ import {
   RetirePlaybookDirectiveInput,
   type PlaybookCheckWait,
   type PlaybookConflictCheckDto,
+  type PlaybookCountsDto,
   type PlaybookDirectiveDto,
   type PlaybookDraftsDto,
   type PlaybookPageDto,
+  type PlaybookPeopleDto,
   type PlaybookReviewDto,
   type PlaybookSourcePageDto,
+  type RulesFromFileDto,
 } from '@shakti/contracts';
 import {
   AGENT_DEFAULTS,
   approvePlaybookDirective,
   checkPermission,
+  countPlaybook as countPlaybookQuery,
   draftPlaybookDirective,
   draftPlaybookFromFile,
   editPlaybookDirective,
   executeCommand,
   executeQuery,
   listPlaybook as listPlaybookQuery,
+  listRulesFromFile as listRulesFromFileQuery,
   listPlaybookSources as listPlaybookSourcesQuery,
+  loadPlaybookPeople as loadPlaybookPeopleQuery,
   loadPlaybookReview as loadPlaybookReviewQuery,
   playbookCheckWait as playbookCheckWaitQuery,
   playbookSourcePassages,
@@ -62,6 +68,52 @@ export async function listPlaybook(rawInput: unknown): Promise<ActionResult<Play
       { requestId },
       (context) => listPlaybookQuery(context, rawInput),
       { name: 'listPlaybook' },
+    );
+  });
+}
+
+/** How many directives the caller reads in each state, for the list's tabs. */
+export async function countPlaybook(rawInput: unknown): Promise<ActionResult<PlaybookCountsDto>> {
+  return toResult('countPlaybook', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => countPlaybookQuery(context, rawInput),
+      { name: 'countPlaybook' },
+    );
+  });
+}
+
+/** Who wrote a directive and who approved it, by name. */
+export async function loadPlaybookPeople(
+  rawInput: unknown,
+): Promise<ActionResult<PlaybookPeopleDto>> {
+  return toResult('loadPlaybookPeople', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => loadPlaybookPeopleQuery(context, rawInput),
+      { name: 'loadPlaybookPeople' },
+    );
+  });
+}
+
+/** The directives made from one vault file, for the file's page. */
+export async function listRulesFromFile(
+  rawInput: unknown,
+): Promise<ActionResult<RulesFromFileDto>> {
+  return toResult('listRulesFromFile', async () => {
+    const principal = await signedIn();
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listRulesFromFileQuery(context, rawInput),
+      { name: 'listRulesFromFile' },
     );
   });
 }

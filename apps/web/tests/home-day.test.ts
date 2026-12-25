@@ -19,8 +19,8 @@ import {
   intersectGrants,
   listCallQueue,
   listExpenseClaims,
+  listPurchaseWork,
   listTeamQueues,
-  readPurchaseOrderReport,
 } from '@shakti/domain';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -79,9 +79,9 @@ const {
   homeWaiting,
   homeWaitingList,
 } = await import('../src/actions/home-day');
-const { listOrders } = await import('../src/actions/orders');
-const { listWaitingThreads } = await import('../src/actions/messaging');
-const { homeSections, daySections } = await import('../src/screens/home');
+const { listOrderView } = await import('../src/actions/orders');
+const { listChats } = await import('../src/actions/messaging');
+const { homeSections } = await import('../src/screens/home');
 const {
   homeList,
   homeListHref,
@@ -211,7 +211,7 @@ describe('every line counts what its list shows', () => {
   it.each(DAY_ROLES)('%s', async (role) => {
     as([E, d.people[role]]);
     const { parts, lines } = await everyLineIsItsList();
-    const [section] = daySections(homeSections([role]));
+    const [section] = homeSections([role]);
     if (section === undefined) throw new Error('no section');
     const asked = [...KINDS_OF_SECTION[section], ...(LINE_ONLY_KINDS[section] ?? [])];
     // The role's own grants answer every kind its home names, and no other is read.
@@ -270,7 +270,9 @@ describe('a person of two roles in two companies', () => {
     expect(behind.ids).not.toContain(twin.projects.late);
     const owing = await listAt(homeListHref('customers_past_due'));
     expect(owing.companies).toEqual([E]);
-    expect(owing.ids).toHaveLength(addPastDue(await data(homePastDues()))?.customers ?? -1);
+    expect(owing.ids).toHaveLength(
+      addPastDue(await data(homePastDues('executive')))?.customers ?? -1,
+    );
     // Those of the General Manager are the second's.
     const notIn = await listAt(homeListHref('people_not_in'));
     expect(notIn.companies).toEqual([OTHER]);
@@ -307,7 +309,7 @@ describe('an area’s own list shows the same number', () => {
     for (const people of [[one], [one, two]]) {
       as(...people);
       const held = await lineOf('orders_held');
-      const orders = await data(listOrders({ heldForCredit: true, limit: 100 }));
+      const orders = await data(listOrderView({ view: 'all', heldForCredit: true, limit: 100 }));
       expect(orders.nextCursor).toBeNull();
       expect(held?.count).toBeGreaterThan(0);
       expect(orders.items.length).toBe(held?.count);
@@ -324,13 +326,13 @@ describe('an area’s own list shows the same number', () => {
                   where entity_id = ${OTHER} and owner_id = ${from.id}`,
       );
     as([E, caller]);
-    expect((await data(listWaitingThreads({}))).items).toHaveLength(1);
+    expect((await data(listChats({ view: 'waiting' }))).items).toHaveLength(1);
     expect((await lineOf('chats_waiting'))?.count).toBe(1);
     await hand(own, caller);
     try {
       as([E, caller], [OTHER, { ...own, id: caller.id }]);
       expect((await lineOf('chats_waiting'))?.count).toBe(2);
-      expect((await data(listWaitingThreads({}))).items).toHaveLength(2);
+      expect((await data(listChats({ view: 'waiting' }))).items).toHaveLength(2);
     } finally {
       await hand(caller, own);
     }
@@ -350,7 +352,7 @@ describe('a figure shows the number its list holds', () => {
     const two: [number, Principal] = [OTHER, twin.people.executive];
     for (const people of [[one], [one, two]]) {
       as(...people);
-      const dues = await data(homePastDues());
+      const dues = await data(homePastDues('executive'));
       const late = await data(homeProjectsLate());
       expect(dues.map((p) => p.entityId).sort()).toEqual(people.map(([id]) => id).sort());
       let customers = 0;
@@ -430,25 +432,25 @@ describe('a figure shows the number its list holds', () => {
     }
   });
 
-  it('purchase orders late and to approve are the rows of their report', async () => {
+  it('purchase orders late and to approve are the rows of Buying’s list', async () => {
     const lineOf = async (kind: HomeWaitingKind) =>
       waitingLines(await data(homeWaiting())).find((l) => l.kind === kind);
-    const rowsOf = async (person: Principal, view: 'overdue' | 'awaiting_approval') => {
-      const report = await inCompany(person, E, (c) =>
-        readPurchaseOrderReport(c, { entityId: E, view, limit: 50 }, NOW),
+    const rowsOf = async (person: Principal, only: 'late' | 'approve') => {
+      const page = await inCompany(person, E, (c) =>
+        listPurchaseWork(c, { entityId: E, view: 'attention', only, limit: 50 }, NOW),
       );
-      expect(report.nextCursor).toBeNull();
-      return report.rows.length;
+      expect(page.nextCursor).toBeNull();
+      return page.items.length;
     };
     as([E, d.people.executive]);
     const toApprove = await lineOf('purchase_orders_to_approve');
     // The small and the large draft; a reorder the system wrote is an alert, not an order to approve.
     expect(toApprove?.count).toBeGreaterThanOrEqual(2);
-    expect(await rowsOf(d.people.executive, 'awaiting_approval')).toBe(toApprove?.count);
+    expect(await rowsOf(d.people.executive, 'approve')).toBe(toApprove?.count);
     as([E, d.people.general_manager]);
     const late = await lineOf('purchase_orders_late');
     expect(late?.count).toBeGreaterThanOrEqual(1);
-    expect(await rowsOf(d.people.general_manager, 'overdue')).toBe(late?.count);
+    expect(await rowsOf(d.people.general_manager, 'late')).toBe(late?.count);
   });
 
   it('leave and claims of a team lead are the rows waiting on their screens', async () => {
@@ -505,7 +507,7 @@ describe('a part that fails', () => {
       expect(failed).toMatchObject({ ok: false, error: 'internal' });
       expect(failed.ok ? undefined : failed.reference).toBeTruthy();
       expect((await homeDayLanes()).ok).toBe(true);
-      expect((await homePastDues()).ok).toBe(true);
+      expect((await homePastDues('executive')).ok).toBe(true);
       expect((await homeOrdersMonth()).ok).toBe(true);
     } finally {
       HOME_WAITING_READS.orders_held = read;

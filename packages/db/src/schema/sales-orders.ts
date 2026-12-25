@@ -208,6 +208,11 @@ export const salesOrders = pgTable(
     index('sales_orders_exposure_idx')
       .on(t.entityId, t.accountId, t.confirmedAt)
       .where(sql`${t.state} in ${COUNTED}`),
+    // The orders still to be confirmed or sent, the one that waits longest first: the customers with
+    // open work start from it (`workFrontSql()`), and the planner learns how few wait that long.
+    index('sales_orders_open_waiting_idx')
+      .on(t.entityId, sql`(coalesce(${t.creditHeldAt}, ${t.stateChangedAt}))`)
+      .where(sql`${t.state} in ('draft', 'confirmed', 'partially_dispatched')`),
     index('sales_orders_tier_idx').on(t.tierId),
     index('sales_orders_price_list_idx').on(t.priceListId),
     // The orders a person confirmed in a period (the targets' orders and kW).
@@ -308,6 +313,8 @@ export const salesOrderLines = pgTable(
     ),
     index('sales_order_lines_item_idx').on(t.itemId),
     index('sales_order_lines_kit_idx').on(t.kitId),
+    index('sales_order_lines_tax_rate_idx').on(t.taxRateId),
+    index('sales_order_lines_composite_rule_idx').on(t.compositeRuleId),
   ],
 );
 

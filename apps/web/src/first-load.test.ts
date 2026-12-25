@@ -184,18 +184,18 @@ describe('the first load of every signed-in page', () => {
     }
   });
 
-  it("follows the saved theme without the profile's switches", () => {
+  it("follows the saved theme without its switches, which the person's menu has", () => {
     const shell = firstLoad(SHELL);
     expect(shell).toContain('apps/web/src/components/theme-sync.tsx');
     expect(shell).not.toContain('apps/web/src/components/theme.tsx');
-    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual(['/settings/profile']);
+    expect(pagesLoading('apps/web/src/components/theme.tsx')).toEqual([]);
     // The first case to walk every page: a busy machine took more than vitest's 5 seconds over it.
   }, 30_000);
 
   it("holds the Activity log's tables only where changes and events are named", () => {
     expect(pagesLoading('apps/web/src/screens/audit.ts')).toEqual([
       '/admin/activity',
-      '/admin/integrations',
+      '/admin/integrations/details',
     ]);
   });
 });
@@ -249,7 +249,7 @@ describe('the contract values a page downloads (contract-values.ts)', () => {
     expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
     expect(areasOf('my-work/claims/new')).toEqual(['expenses']);
     expect(areasOf('admin/privacy')).toEqual(['privacy']);
-    expect(areasOf('leads')).toEqual(['lead-settings', 'lists']);
+    expect(areasOf('leads')).toEqual(['customers']);
     const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));
     expect(most).toBeGreaterThan(1);
     expect(most).toBeLessThan(10);
@@ -282,4 +282,23 @@ describe('the ? key, told apart by address instead of by the menu table', () => 
     }
     expect(helpScreenOf('/converting')).toBe('converting');
   });
+});
+
+describe('a part that loads later', () => {
+  // The browser cannot run a server component, and the page that loads one fails: an order's did.
+  it('is never a server component', () => {
+    const wrong = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'))
+      .map((name) => join(src, name))
+      .filter((file) => read(file).client)
+      .flatMap((file) =>
+        [...readFileSync(file, 'utf8').matchAll(/\bimport\('([^']+)'\)/g)].flatMap(([, spec]) => {
+          const target = resolveImport(file, spec ?? '');
+          return target !== undefined && readFileSync(target, 'utf8').includes("'next-intl/server'")
+            ? [`${relative(src, file)}: ${spec ?? ''}`]
+            : [];
+        }),
+      );
+    expect(wrong).toEqual([]);
+  }, 30_000);
 });

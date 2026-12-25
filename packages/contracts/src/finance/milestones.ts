@@ -68,11 +68,20 @@ export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MilestoneStepSchema = z
   .object({
     key: MilestoneKeySchema,
-    label: z.string().trim().min(MILESTONE_LABEL_MIN).max(MILESTONE_LABEL_MAX),
+    label: z
+      .string()
+      .trim()
+      .min(MILESTONE_LABEL_MIN, { error: 'payment_name_invalid' })
+      .max(MILESTONE_LABEL_MAX, { error: 'payment_name_invalid' }),
     percent: PercentSchema.nullable(),
     amount: MoneySchema.nullable(),
     dueRule: MilestoneDueRuleSchema,
-    dueDays: z.number().int().min(1).max(MILESTONE_DUE_DAYS_MAX).nullable(),
+    dueDays: z
+      .number({ error: 'payment_days_invalid' })
+      .int({ error: 'payment_days_invalid' })
+      .min(1, { error: 'payment_days_invalid' })
+      .max(MILESTONE_DUE_DAYS_MAX, { error: 'payment_days_invalid' })
+      .nullable(),
     loanGate: MilestoneLoanGateSchema,
   })
   .strict()
@@ -81,11 +90,11 @@ export const MilestoneStepSchema = z
     path: ['percent'],
   })
   .refine((s) => s.percent === null || Number(s.percent) > 0, {
-    error: 'a percentage above zero',
+    error: 'payment_share_invalid',
     path: ['percent'],
   })
   .refine((s) => s.amount === null || Number(s.amount) > 0, {
-    error: 'an amount above zero',
+    error: 'payment_amount_invalid',
     path: ['amount'],
   })
   .refine((s) => (s.dueRule === 'days_after_invoice') === (s.dueDays !== null), {
@@ -109,18 +118,31 @@ export const MilestoneStepsSchema = z
     error: 'each step has its own key',
   })
   .refine((steps) => steps.at(-1)?.percent !== null, {
-    error: 'the last step is a percentage, which takes what is left',
+    error: 'last_payment_not_share',
   })
   .refine(
     (steps) =>
       steps.reduce((sum, s) => sum + (s.percent === null ? 0 : hundredths(s.percent)), 0) === 10000,
-    { error: 'the percentages add up to 100' },
+    { error: 'payment_shares_not_whole' },
   );
 export type MilestoneSteps = z.infer<typeof MilestoneStepsSchema>;
 
+/**
+ * The terms a company has for a segment as a page showed them; null where it published none and the
+ * named default stands. What a new version replaces, and what a plan is made from.
+ */
+export const PaymentTermsAsRead = z.object({ steps: z.array(MilestoneStepSchema).nullable() });
+export type PaymentTermsAsRead = z.infer<typeof PaymentTermsAsRead>;
+
 /** `finance.milestone_template.publish`: a new version of a company's terms for a segment. */
 export const PublishMilestoneTemplateInput = z
-  .object({ entityId: EntityIdSchema, segment: SegmentSchema, steps: MilestoneStepsSchema })
+  .object({
+    entityId: EntityIdSchema,
+    segment: SegmentSchema,
+    steps: MilestoneStepsSchema,
+    /** The terms the form opened with. */
+    seen: PaymentTermsAsRead.strict().optional(),
+  })
   .strict();
 export type PublishMilestoneTemplateInput = z.input<typeof PublishMilestoneTemplateInput>;
 
@@ -138,13 +160,27 @@ export const MilestoneTemplateDto = z
   .strict();
 export type MilestoneTemplateDto = z.infer<typeof MilestoneTemplateDto>;
 
-/** `finance.milestone.plan`: plan an order's milestones from its company's current terms. */
+/** `finance.milestone.plan_confirmed`: the platform plans a confirmed order's milestones. */
 export const PlanMilestonesInput = z
   .object({ entityId: EntityIdSchema, orderId: IdSchema })
   .strict();
 export type PlanMilestonesInput = z.input<typeof PlanMilestonesInput>;
 
+/** `finance.milestone.plan`: a person plans them, from the terms the page showed. */
+export const PlanMilestonesByHandInput = PlanMilestonesInput.extend({
+  seen: PaymentTermsAsRead.strict().optional(),
+}).strict();
+export type PlanMilestonesByHandInput = z.input<typeof PlanMilestonesByHandInput>;
+
 export const MILESTONE_WAIVE_REASON_MAX = 300;
+
+/** A milestone as the question to waive it showed it: what is waived is what is still owed. */
+export const MilestoneAsRead = z.object({
+  state: PaymentMilestoneStateSchema,
+  amount: MoneySchema,
+  paidAmount: MoneySchema,
+});
+export type MilestoneAsRead = z.infer<typeof MilestoneAsRead>;
 
 /** `finance.milestone.waive`: the Executive lets a milestone go unpaid, and says why. */
 export const WaiveMilestoneInput = z
@@ -152,6 +188,7 @@ export const WaiveMilestoneInput = z
     entityId: EntityIdSchema,
     milestoneId: IdSchema,
     reason: z.string().trim().min(1).max(MILESTONE_WAIVE_REASON_MAX),
+    seen: MilestoneAsRead.strict().optional(),
   })
   .strict();
 export type WaiveMilestoneInput = z.input<typeof WaiveMilestoneInput>;

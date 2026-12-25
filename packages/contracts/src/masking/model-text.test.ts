@@ -338,7 +338,7 @@ describe('maskForModel: properties', () => {
   );
 });
 
-/** Rounds of the comparison below. */
+/** The most rounds of the comparison below, which ends with the first that reads both alike. */
 const ROUNDS = 7;
 /** Between a sound pattern's ratio (about 1) and a slow one's (up to 4, in every round). */
 const SLOW_PATTERN_RATIO = 1.6;
@@ -374,14 +374,16 @@ describe('maskForModel: long text', () => {
         for (let i = 0; i < readings; i += 1) maskForModel(text);
         return performance.now() - started;
       };
-      const ratios = Array.from({ length: ROUNDS }, (_round, round) => {
+      let ratio = Infinity;
+      for (let round = 0; round < ROUNDS && ratio >= SLOW_PATTERN_RATIO; round += 1) {
         const longFirst = round % 2 === 1 ? timeOf(long, again) : undefined;
         const four = timeOf(short, 4 * again);
-        return (longFirst ?? timeOf(long, again)) / four;
-      });
-      expect(Math.min(...ratios)).toBeLessThan(SLOW_PATTERN_RATIO);
+        ratio = (longFirst ?? timeOf(long, again)) / four;
+      }
+      expect(ratio).toBeLessThan(SLOW_PATTERN_RATIO);
       expect(maskForModel(textOf(50_000)).endsWith('[truncated]')).toBe(true);
     },
+    PROPERTY_TIMEOUT,
   );
 
   it('cuts a long text before a number, never through it', () => {

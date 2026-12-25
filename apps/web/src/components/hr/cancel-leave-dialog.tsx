@@ -140,9 +140,7 @@ export function CancelLeaveDialog({
             {(done.sheetMonths ?? []).map((monthEnd) => (
               <li key={monthEnd}>
                 <Link
-                  href={salarySheetMonthHref(request.entityId, monthEnd.slice(0, 7), {
-                    check: true,
-                  })}
+                  href={salarySheetMonthHref(request.entityId, monthEnd.slice(0, 7))}
                   className="text-accent-text hover:underline"
                 >
                   {monthName(monthEnd)}

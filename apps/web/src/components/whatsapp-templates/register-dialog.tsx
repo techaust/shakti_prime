@@ -26,9 +26,11 @@ import {
   WHATSAPP_TEMPLATE_PURPOSES,
 } from '../../screens/contract-values';
 import { blankMark, countBlanks } from '../../screens/messaging/template-blanks';
+import { useFormChanges } from '../companies/form-changes';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useLeaveGuard } from '../screens/use-leave-guard';
 
 /** WhatsApp's own limit on a template's buttons. */
 const MAX_BUTTONS = 10;
@@ -90,8 +92,8 @@ export function ChangeRegistered({
       <h3 id="template-change" ref={heading} tabIndex={-1} className="font-medium">
         {t('changeTitle')}
       </h3>
-      <p className="text-sm">{t('changeIntro', { name: current.name, company })}</p>
-      <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+      <p className="text-body">{t('changeIntro', { name: current.name, company })}</p>
+      <dl className="grid gap-x-4 gap-y-2 text-body sm:grid-cols-[auto_1fr]">
         {details.map(([term, detail]) => (
           <div key={term} className="contents">
             <dt className="text-text-muted">{term}</dt>
@@ -110,7 +112,7 @@ export function ChangeRegistered({
 }
 
 /**
- * Settings › WhatsApp templates, Register a template: a company's template recorded as it was sent
+ * Settings › Message templates, Register a template: a company's template recorded as it was sent
  * to WhatsApp for review (`messaging.template.register`): its name, what staff read for it, its
  * kind, what each blank of its message stands for, its buttons, its picture or document, and
  * whether the system sends it by itself. The message is read here for its blanks alone and never
@@ -134,6 +136,11 @@ export function RegisterDialog({
   const common = useTranslations('common');
   const values = useTranslations('activity.values');
   const { run, pending, failure } = useCommand(registerWhatsAppTemplate);
+  const { changes, props: form } = useFormChanges();
+  const guard = useLeaveGuard(changes > 0);
+  const leave = () => {
+    if (!pending) guard.ask(onClose);
+  };
   const [message, setMessage] = useState('');
   // The rows shown, each by a number of its own, so removing one keeps what the others hold.
   const [buttons, setButtons] = useState<number[]>([]);
@@ -158,19 +165,19 @@ export function RegisterDialog({
     e.preventDefault();
     setChecked(true);
     if (pending || blanks === undefined || message.trim() === '') return;
-    const form = new FormData(e.currentTarget);
-    const purpose = formText(form, 'purpose');
+    const data = new FormData(e.currentTarget);
+    const purpose = formText(data, 'purpose');
     const input = {
       entityId: company.id,
-      name: formText(form, 'name'),
-      label: formText(form, 'label'),
-      category: formText(form, 'category'),
-      header: formText(form, 'header'),
+      name: formText(data, 'name'),
+      label: formText(data, 'label'),
+      category: formText(data, 'category'),
+      header: formText(data, 'header'),
       purpose: purpose === '' ? null : purpose,
-      params: Array.from({ length: blanks }, (_, i) => formText(form, `blank-${String(i + 1)}`)),
+      params: Array.from({ length: blanks }, (_, i) => formText(data, `blank-${String(i + 1)}`)),
       buttons: buttons.map((row) => ({
-        kind: formText(form, `button-kind-${String(row)}`),
-        text: formText(form, `button-text-${String(row)}`),
+        kind: formText(data, `button-kind-${String(row)}`),
+        text: formText(data, `button-text-${String(row)}`),
       })),
     };
     const current = registeredAs(registered, input.name);
@@ -189,7 +196,7 @@ export function RegisterDialog({
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) leave();
       }}
     >
       <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
@@ -215,6 +222,7 @@ export function RegisterDialog({
           onSubmit={submit}
           className={asking === undefined ? 'flex flex-col gap-4' : 'hidden'}
           noValidate
+          {...form}
         >
           <Field
             id="template-name"
@@ -269,6 +277,7 @@ export function RegisterDialog({
             }
           >
             <Textarea
+              name="message"
               value={message}
               onChange={(e) => {
                 setMessage(e.currentTarget.value);
@@ -340,7 +349,7 @@ export function RegisterDialog({
               </div>
             ))}
             {buttons.length === 0 ? (
-              <p className="text-text-muted text-sm">{t('noButtons')}</p>
+              <p className="text-text-muted text-body">{t('noButtons')}</p>
             ) : null}
             {buttons.length >= MAX_BUTTONS ? null : (
               <Button
@@ -368,7 +377,7 @@ export function RegisterDialog({
           </Field>
           <FailureMessage failure={failures.formFailure} />
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" disabled={pending} onClick={leave}>
               {common('cancel')}
             </Button>
             <Button type="submit" pending={pending}>
@@ -376,6 +385,7 @@ export function RegisterDialog({
             </Button>
           </DialogFooter>
         </form>
+        {guard.question}
       </DialogContent>
     </Dialog>
   );

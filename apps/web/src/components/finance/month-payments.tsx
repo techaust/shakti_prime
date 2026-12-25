@@ -122,7 +122,7 @@ export function DownloadToPay({ preview }: { preview: ShownMonth }) {
           },
           {
             onFailed: (failure) => {
-              const { changed } = failure;
+              const { moneyChanged: changed } = failure;
               toast.error(changed === undefined ? failureText(failure) : changeWords(changed));
               if (isChanged(failure.error)) router.refresh();
             },

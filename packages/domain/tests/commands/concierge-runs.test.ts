@@ -19,6 +19,7 @@ import {
   whatsappCustomer,
   type WhatsAppChannelFixture,
   type WhatsAppCustomerFixture,
+  withoutIds,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AGENT_DEFAULTS } from '../../src/ai/agent-defaults';
@@ -287,7 +288,7 @@ describe('a Concierge run on a customer message', () => {
     const msg = await say(c, 'I have a farm near the river');
     const d = deps(c, [reply('Thank you. How deep is your bore, in feet?')]);
     await runOn(c, msg, d);
-    expect(d.transport.requests[0]?.user).not.toContain('9100');
+    expect(withoutIds(d.transport.requests[0]?.user)).not.toContain('9100');
   });
 
   it('records nothing twice for a repeated delivery, and asks the model once', async () => {

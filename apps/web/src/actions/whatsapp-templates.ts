@@ -18,7 +18,7 @@ import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn } from './support';
 
 /*
- * Settings › WhatsApp templates (docs/03-roadmap-appendix/phase2.md §7.1): thin wrappers
+ * Settings › Message templates (docs/03-roadmap-appendix/phase2.md §7.1): thin wrappers
  * (docs/06-api.md §4), with the companies the caller is viewing.
  */
 

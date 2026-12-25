@@ -95,11 +95,6 @@ export interface SettingsGroup {
 export const HOME: MenuEntry = { key: 'home', icon: HomeIcon, screens: ['home'] };
 export const REPORTS: MenuEntry = { key: 'reports', icon: ReportsIcon, screens: ['reports'] };
 
-/** Buying is the stores' work: a Field Engineer reads vendors, but only from search. */
-const READS_COMPANY_STOCK: readonly PermissionGrant[] = [
-  { key: 'inventory.stock.read', scope: 'entity' },
-];
-
 export const MENU_AREAS: readonly MenuArea[] = [
   {
     key: 'sales',
@@ -143,15 +138,15 @@ export const MENU_AREAS: readonly MenuArea[] = [
         key: 'purchaseOrders',
         icon: PurchasingIcon,
         screens: ['procurement'],
-        also: READS_COMPANY_STOCK,
         href: '/procurement/orders',
-        under: ['/procurement/receipts'],
+        under: ['/procurement', '/procurement/receipts'],
       },
       {
         key: 'vendors',
         icon: VendorsIcon,
         screens: ['procurement'],
-        also: READS_COMPANY_STOCK,
+        href: '/procurement/vendors',
+        under: ['/procurement/compare'],
       },
     ],
   },
@@ -159,12 +154,12 @@ export const MENU_AREAS: readonly MenuArea[] = [
     key: 'projects',
     icon: ProjectsIcon,
     entries: [
-      { key: 'projects', icon: ProjectsIcon, screens: ['projects'] },
+      { key: 'projects', icon: ProjectsIcon, screens: ['projects', 'projects-cmc'] },
       { key: 'visitSchedule', icon: VisitScheduleIcon, screens: ['projects-schedule'] },
       {
         key: 'papersAndApprovals',
         icon: PapersIcon,
-        screens: ['projects-documents', 'projects-subsidy', 'projects-cmc'],
+        screens: ['projects-approvals'],
       },
     ],
   },
@@ -250,7 +245,9 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
     key: 'sales',
     lines: [
       { key: 'pipelinesAndStages', screens: ['settings-pipelines'] },
+      { key: 'callResults', screens: ['settings-call-results'] },
       { key: 'leadSources', screens: ['settings-lead-sources'] },
+      { key: 'referralPartners', screens: ['settings-referrals'] },
     ],
   },
   {

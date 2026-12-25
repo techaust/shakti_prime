@@ -27,15 +27,29 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { commands } from '../../src/command/registry';
 import { failureOf, runCommand } from '../../src/command/run-command';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { readApprovalsQueue } from '../../src/queries/projects/approvals-queue';
 import { getProjectCosts } from '../../src/queries/projects/cost-queries';
 import { listDiscomPacks } from '../../src/queries/projects/discom-packs';
-import { getProjectHandover, listCmcRegister } from '../../src/queries/projects/handover';
-import { getProject, listProjects } from '../../src/queries/projects/list-projects';
+import { getProjectHandover } from '../../src/queries/projects/handover';
+import { getProject } from '../../src/queries/projects/list-projects';
+import {
+  listContracts,
+  listFinishedProjects,
+  listProjectBoardPeople,
+  readProjectBoard,
+} from '../../src/queries/projects/project-board';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { getProjectQc } from '../../src/queries/projects/qc-queries';
-import { scheduleBoard, scheduleQueue } from '../../src/queries/projects/schedule-board';
-import { getSubsidyFlow, listSubsidyQueue } from '../../src/queries/projects/subsidy';
+import {
+  listCrews,
+  listUnavailability,
+  scheduleBoard,
+  scheduleCounts,
+  scheduleQueue,
+  scheduleVisit,
+} from '../../src/queries/projects/schedule-board';
+import { getSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
-import { listDocumentQueue } from '../../src/queries/documents/queue';
 import { fieldAppProfile } from '../../src/queries/field/me';
 import { stockMove } from '../../src/stock/move';
 import { SYNC_REGISTRY } from '../../src/sync/collections';
@@ -454,15 +468,18 @@ function otherCompanysVisit(answer: unknown, path: string): boolean {
 /** The Phase 4 reads of company 1, each on project A where it names a project. */
 const QUERIES: Readonly<Record<string, (ctx: ReadCtx) => Promise<unknown>>> = {
   'projects.project.get': (ctx) => getProject(ctx, { entityId: 1, projectId: projectA.project }),
-  'projects.project.list': (ctx) => listProjects(ctx, { entityId: 1 }),
+  'projects.board.list': (ctx) => readProjectBoard(ctx, { view: 'going', entityId: 1, limit: 100 }),
+  'projects.finished.list': (ctx) => listFinishedProjects(ctx, { entityId: 1 }),
+  'projects.board.people': (ctx) => listProjectBoardPeople(ctx),
+  'projects.papers.list': (ctx) =>
+    readProjectPapers(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.qc.get': (ctx) => getProjectQc(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.cost.list': (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.subsidy.get': (ctx) =>
     getSubsidyFlow(ctx, { entityId: 1, projectId: projectA.project }),
-  'projects.subsidy.queue': (ctx) => listSubsidyQueue(ctx, { entityId: 1 }),
   'projects.handover.get': (ctx) =>
     getProjectHandover(ctx, { entityId: 1, projectId: projectA.project }),
-  'projects.cmc.list': (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'active' }),
+  'projects.contracts.list': (ctx) => listContracts(ctx, { entityId: 1, state: 'active' }),
   'projects.subsidy.packs': (ctx) =>
     listDiscomPacks(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.schedule.board': (ctx) =>
@@ -472,9 +489,16 @@ const QUERIES: Readonly<Record<string, (ctx: ReadCtx) => Promise<unknown>>> = {
       days: 7,
     }),
   'projects.schedule.queue': (ctx) => scheduleQueue(ctx, { entityId: 1 }),
+  'projects.slot.get': (ctx) =>
+    scheduleVisit(ctx, { entityId: 1, slotId: projectA.slot ?? projectA.project }),
+  'projects.schedule.counts': (ctx) => scheduleCounts(ctx),
+  'projects.crews.list': (ctx) => listCrews(ctx, { entityId: 1 }),
+  'projects.unavailability.list': (ctx) => listUnavailability(ctx, { entityId: 1 }),
   'documents.customer.list': (ctx) =>
     listCustomerDocuments(ctx, { entityId: 1, accountId: projectA.account }),
-  'documents.queue.list': (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
+  // Every company of the caller, so another company's row would show.
+  'projects.approvals': (ctx) => readApprovalsQueue(ctx, {}),
+  'projects.approvals.waiting': (ctx) => readApprovalsQueue(ctx, { side: 'waiting' }),
   'field.me': (ctx) => fieldAppProfile(ctx),
 };
 
@@ -554,10 +578,13 @@ describe('the Phase 4 reads, as every principal on both pools', () => {
     ).not.toEqual([]);
     const documents = await read(as('project_manager'), 'app_user', 'documents.customer.list');
     expect(lastFours('answer' in documents ? documents.answer : null)).not.toEqual([]);
-    const member = await read(memberEngineer(), 'app_user', 'projects.project.get');
-    expect(
-      forbiddenFields('answer' in member ? member.answer : null, { texts: [projectA.project] }),
-    ).not.toEqual([]);
+    for (const name of ['projects.project.get', 'projects.board.list', 'projects.papers.list']) {
+      const member = await read(memberEngineer(), 'app_user', name);
+      expect(
+        forbiddenFields('answer' in member ? member.answer : null, { texts: [projectA.project] }),
+        name,
+      ).not.toEqual([]);
+    }
   });
 });
 

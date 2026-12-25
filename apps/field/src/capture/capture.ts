@@ -1,3 +1,4 @@
+import { withoutCommas } from '@shakti/contracts';
 import type { SyncEngine } from '../sync/engine';
 
 /**
@@ -144,13 +145,13 @@ export const claimUnsaved = (work: ClaimWork): boolean =>
 export type DraftProblem = 'noLines' | 'receiptMissing' | 'amountInvalid' | 'detailsMissing';
 
 const AMOUNT = /^\d{1,12}(\.\d{1,2})?$/;
-/** Commas part the thousands, lakhs and crores; `640,50` is no amount, and never ₹64,050. */
-const PARTED = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,2})?$/;
-
-/** An amount as typed, in the contract's form (`640.5` → `640.50`), or undefined. */
+/**
+ * An amount as typed, in the contract's form (`640.5` → `640.50`), or undefined. Commas part the
+ * thousands, lakhs and crores; `640,50` is no amount, and never ₹64,050.
+ */
 export function moneyText(typed: string): string | undefined {
-  const value = PARTED.test(typed.trim()) ? typed.trim().replace(/,/g, '') : typed.trim();
-  if (!AMOUNT.test(value)) return undefined;
+  const value = withoutCommas(typed);
+  if (value === undefined || !AMOUNT.test(value)) return undefined;
   const [rupees = '0', paise = ''] = value.split('.');
   const text = `${String(Number(rupees))}.${paise.padEnd(2, '0')}`;
   return /^0+\.00$/.test(text) ? undefined : text;
@@ -283,15 +284,18 @@ export async function saveClaim(
   if (options.submit) await submitClaim(engine, draft);
 }
 
-/** Queues the claim as it was last saved for approval, behind that save. */
+/**
+ * Queues the claim as it was last saved for approval, behind that save. It says which spends the
+ * person saw as they sent it (`seen`): the office sends no other claim for them.
+ */
 export function submitClaim(
   engine: SyncEngine,
-  { id, entityId }: Pick<DraftClaim, 'id' | 'entityId'>,
+  { id, entityId, lines }: Pick<DraftClaim, 'id' | 'entityId' | 'lines'>,
 ): Promise<string> {
   return engine.enqueue({
     recordId: id,
     collection: 'expense_claims',
     name: 'finance.expense.claim.submit',
-    input: { id, entityId },
+    input: { id, entityId, seen: { lines: claimLines(lines) } },
   });
 }

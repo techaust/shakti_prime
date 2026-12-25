@@ -1,8 +1,15 @@
 // The Lead Converter workspace (`/converting`, PRD TEL-03, docs/03-roadmap-appendix/phase1.md §9): pure helpers
 // the screen and its tests share. Browser code, so only types come from the contracts.
 
-import type { ConvertingLeadDto, ConvertingPanel, Segment, SizingKind } from '@shakti/contracts';
+import type {
+  ConvertingLeadDto,
+  NextActionDto,
+  NextActionRule,
+  Segment,
+  SizingKind,
+} from '@shakti/contracts';
 import type { Route } from 'next';
+import type { LeadPageTab } from './lead-page';
 
 /** What a key pressed on the workspace asks for. */
 export type ConvertingShortcut =
@@ -113,14 +120,26 @@ export function movedIndex(count: number, current: number, step: 1 | -1): number
   return Math.min(Math.max(current + step, 0), count - 1);
 }
 
-/** The panels of a lead's workspace: the order panel only while an order is held. */
-export function panelsFor(
-  lead: Pick<ConvertingLeadDto, 'heldOrder'> | undefined,
-): ConvertingPanel[] {
-  return lead?.heldOrder === undefined || lead.heldOrder === null
-    ? ['calls', 'sizing', 'quote']
-    : ['calls', 'sizing', 'quote', 'order'];
+/** The list of what to do next by its rule, in the order the rules rank it. */
+export function groupByRule(
+  actions: readonly NextActionDto[],
+): { rule: NextActionRule; actions: NextActionDto[] }[] {
+  const groups = new Map<NextActionRule, NextActionDto[]>();
+  for (const action of actions) {
+    const group = groups.get(action.rule);
+    if (group === undefined) groups.set(action.rule, [action]);
+    else group.push(action);
+  }
+  return [...groups].map(([rule, inRule]) => ({ rule, actions: inRule }));
 }
+
+/** The part of the lead a row opens: the calls for a call back or a quote to ask about. */
+export function tabOfAction(action: Pick<NextActionDto, 'rule'> | undefined): LeadPageTab {
+  return action?.rule === 'callback_due' || action?.rule === 'quote_expiring' ? 'calls' : 'size';
+}
+
+/** The page as the address opens it: a team lead's own leads, their team first without it. */
+export const MY_LEADS_HREF = '/converting?view=mine' as Route;
 
 /** The page of one converter's board, for a team lead looking at a person of their team. */
 export function converterHref(ownerId: string, entityId: number): Route {

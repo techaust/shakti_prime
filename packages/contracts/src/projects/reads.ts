@@ -3,26 +3,12 @@ import { SubsidySchemeSchema } from '../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectFlowSchema, ProjectSegmentSchema, ProjectStateSchema } from './enums';
 import { ProjectDto, ProjectTemplateDto, StepKeySchema } from './projects';
+import { VisitStandingSchema } from './schedule';
 
 /**
  * The reads of the project screens (J1, docs/03-roadmap-appendix/phase4.md §6.1): `/projects`, the
  * project page, Account 360's projects, the order page's link and Settings › Project steps.
  */
-
-/** `/projects`: one company's projects, newest change first, by state, owner, segment and step. */
-export const ListProjectsInput = z
-  .object({
-    entityId: EntityIdSchema,
-    state: ProjectStateSchema.optional(),
-    segment: ProjectSegmentSchema.optional(),
-    ownerId: IdSchema.optional(),
-    /** Projects whose current step (the first open one) has this key. */
-    step: StepKeySchema.optional(),
-    cursor: z.string().max(512).optional(),
-    limit: z.number().int().min(1).max(100).default(50),
-  })
-  .strict();
-export type ListProjectsInput = z.input<typeof ListProjectsInput>;
 
 export const ProjectRowDto = z
   .object({
@@ -44,29 +30,9 @@ export const ProjectRowDto = z
   .strict();
 export type ProjectRowDto = z.infer<typeof ProjectRowDto>;
 
-export const ProjectPageDto = z
-  .object({ items: z.array(ProjectRowDto), nextCursor: z.string().nullable() })
-  .strict();
-export type ProjectPageDto = z.infer<typeof ProjectPageDto>;
-
 /** A person named on a project screen. */
 export const ProjectPersonDto = z.object({ id: IdSchema, name: z.string() }).strict();
 export type ProjectPersonDto = z.infer<typeof ProjectPersonDto>;
-
-/** What the list's filters offer: the owners and the steps of the company's projects. */
-/** A step the list filters by: its key, and the newest title published for it, if any. */
-export const ProjectStepChoiceDto = z
-  .object({ key: StepKeySchema, title: z.string().nullable() })
-  .strict();
-export type ProjectStepChoiceDto = z.infer<typeof ProjectStepChoiceDto>;
-
-export const ProjectFiltersDto = z
-  .object({ owners: z.array(ProjectPersonDto), steps: z.array(ProjectStepChoiceDto) })
-  .strict();
-export type ProjectFiltersDto = z.infer<typeof ProjectFiltersDto>;
-
-export const ProjectFiltersInput = z.object({ entityId: EntityIdSchema }).strict();
-export type ProjectFiltersInput = z.input<typeof ProjectFiltersInput>;
 
 export const GetProjectInput = z.object({ entityId: EntityIdSchema, projectId: IdSchema }).strict();
 export type GetProjectInput = z.input<typeof GetProjectInput>;
@@ -79,6 +45,8 @@ export const ProjectViewDto = z
     customerName: z.string().nullable(),
     village: z.string().nullable(),
     district: z.string().nullable(),
+    /** The site's saved point, for a link to a map; null while no point is saved. */
+    mapPoint: z.object({ lat: z.number(), lng: z.number() }).strict().nullable(),
     /** The owner, the people on it and whoever marked a step done, by id. */
     people: z.array(ProjectPersonDto),
   })
@@ -101,7 +69,7 @@ export const OrderProjectDto = z
   .nullable();
 export type OrderProjectDto = z.infer<typeof OrderProjectDto>;
 
-/** Settings › Project steps: each segment's current checklist and how many versions it had. */
+/** Settings › Project steps: each segment's current steps and their version. */
 export const ProjectTemplatesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type ProjectTemplatesInput = z.input<typeof ProjectTemplatesInput>;
 
@@ -112,6 +80,7 @@ export const ProjectTemplatesDto = z
         .object({
           segment: ProjectSegmentSchema,
           current: ProjectTemplateDto.nullable(),
+          /** The newest version's number, 0 before the first. */
           versions: z.number().int().min(0),
         })
         .strict(),
@@ -125,6 +94,15 @@ export const ProjectPeopleInput = z.object({ entityId: EntityIdSchema }).strict(
 export type ProjectPeopleInput = z.input<typeof ProjectPeopleInput>;
 
 export const ProjectPeopleDto = z
-  .object({ people: z.array(ProjectPersonDto.extend({ roleKey: z.string() }).strict()) })
+  .object({
+    people: z.array(
+      ProjectPersonDto.extend({
+        /** Null for a reader who only books visits, except of a Field Engineer, who goes on them. */
+        roleKey: z.string().nullable(),
+        /** No new visit is given to somebody who left or cannot sign in yet. */
+        standing: VisitStandingSchema,
+      }).strict(),
+    ),
+  })
   .strict();
 export type ProjectPeopleDto = z.infer<typeof ProjectPeopleDto>;

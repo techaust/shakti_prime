@@ -48,9 +48,20 @@ export const ProjectStepsSchema = z
     error: 'each step once',
   });
 
+/**
+ * The version a form was opened on, 0 where nothing was published yet: the next one is refused
+ * when somebody else published in between, and never drops what they changed.
+ */
+export const OpenedVersionSchema = z.number().int().min(0);
+
 /** `projects.template.publish`: a new version of one company's checklist for a segment. */
 export const PublishProjectTemplateInput = z
-  .object({ entityId: EntityIdSchema, segment: ProjectSegmentSchema, steps: ProjectStepsSchema })
+  .object({
+    entityId: EntityIdSchema,
+    segment: ProjectSegmentSchema,
+    openedVersion: OpenedVersionSchema,
+    steps: ProjectStepsSchema,
+  })
   .strict();
 export type PublishProjectTemplateInput = z.input<typeof PublishProjectTemplateInput>;
 
@@ -155,6 +166,20 @@ export type CompleteMilestoneInput = z.input<typeof CompleteMilestoneInput>;
 /** The most people on one project. */
 export const PROJECT_ASSIGNEES_MAX = 20;
 
+/** Somebody on a project, named only while they have a role in a company of the request. */
+export const ProjectPersonAsRead = z.object({ id: IdSchema, name: z.string().nullable() });
+export type ProjectPersonAsRead = z.infer<typeof ProjectPersonAsRead>;
+
+/** What the page of a project's people opened with: who runs it, and who is on it, in no order. */
+export const ProjectPeopleAsRead = z.object({
+  owner: ProjectPersonAsRead.nullable(),
+  people: z
+    .array(ProjectPersonAsRead)
+    .max(PROJECT_ASSIGNEES_MAX)
+    .transform((all) => all.toSorted((a, b) => (a.id < b.id ? -1 : 1))),
+});
+export type ProjectPeopleAsRead = z.infer<typeof ProjectPeopleAsRead>;
+
 /**
  * `projects.project.assign`: who runs the project (its owner, the Project Manager) and the people
  * on it, each a person of the company; the list replaces the one before.
@@ -168,6 +193,7 @@ export const AssignProjectInput = z
       .array(IdSchema)
       .max(PROJECT_ASSIGNEES_MAX)
       .refine((ids) => new Set(ids).size === ids.length, { error: 'each person once' }),
+    seen: ProjectPeopleAsRead.strict(),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

@@ -1,5 +1,5 @@
-import { ScreenSkeleton } from '../../../../components/screens/screen';
+import { PageLoading } from '../../../../components/integrations/page-loading';
 
 export default function Loading() {
-  return <ScreenSkeleton />;
+  return <PageLoading shape="list" />;
 }

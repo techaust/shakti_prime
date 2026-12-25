@@ -1,18 +1,12 @@
-import type { PriceListDto } from '@shakti/contracts';
 import type { ReactElement } from 'react';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { ItemsScreen } from '../catalogue/items-screen';
-import { KitsScreen } from '../catalogue/kits-screen';
-import { CustomersScreen } from '../customers/customers-screen';
-import { DuplicatesScreen } from '../duplicates/duplicates-screen';
-import { LeadsScreen } from '../leads/leads-screen';
-import { DealerCreditScreen } from '../orders/dealer-credit-screen';
-import { OrdersScreen } from '../orders/orders-screen';
-import { PriceMasterScreen } from '../pricing/price-master-screen';
-import { QuotesScreen } from '../quotes/quotes-screen';
+import { KeptItems } from '../catalogue/kept-items';
+import { KeptKits } from '../catalogue/kept-kits';
+import { PricedItems } from '../pricing/priced-items';
+import { PricedKits } from '../pricing/priced-kits';
 import type { CommandFailure } from './use-command';
 
 // A list that could not be read says so and never that there is nothing: under the error, "No
@@ -27,10 +21,8 @@ vi.mock('./use-command', async (original) => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('../../actions/catalogue', () => ({}));
 vi.mock('../../actions/crm', () => ({}));
-vi.mock('../../actions/duplicates', () => ({}));
 vi.mock('../../actions/orders', () => ({}));
 vi.mock('../../actions/pricing', () => ({}));
-vi.mock('../../actions/quotes', () => ({}));
 vi.mock('../../actions/profile', () => ({
   deleteView: vi.fn(),
   listSavedViews: vi.fn(),
@@ -38,82 +30,27 @@ vi.mock('../../actions/profile', () => ({
 }));
 
 const nothing = { items: [], nextCursor: null };
-const many = { companies: { 1: 'Shakti Supreme' }, showCompany: false };
 
-const list: PriceListDto = {
-  id: '01990000-0000-7000-8000-00000000f001',
-  tierCode: 'retail',
-  tierName: 'Retail',
-  entityId: 1,
-  version: 1,
-  effectiveFrom: '2026-12-01',
-  effectiveTo: null,
-  open: true,
-  state: 'live',
-  approvedAt: '2026-11-28T05:00:00.000Z',
+const unpriced = {
+  ...nothing,
+  tiers: [],
+  ownListEntityIds: [],
+  stockShown: 'none' as const,
 };
 
 const screens: [name: string, empty: string, screen: ReactElement][] = [
-  ['Quotes', en.quotes.empty, <QuotesScreen key="q" initial={nothing} {...many} />],
   [
-    'Orders',
-    en.orders.empty,
-    <OrdersScreen
-      key="o"
-      initial={{ ...nothing, searchCapped: false }}
-      initialShow={undefined}
-      {...many}
-    />,
-  ],
-  [
-    'Dealer credit',
-    en.dealerCredit.empty,
-    <DealerCreditScreen
-      key="d"
-      initial={{ ...nothing, fromTally: false }}
-      entityId={1}
-      companies={many.companies}
-    />,
-  ],
-  [
-    'Customers',
-    en.customers.empty,
-    <CustomersScreen key="c" initial={{ ...nothing, truncated: false }} {...many} />,
-  ],
-  [
-    'Leads',
-    en.leads.empty,
-    <LeadsScreen key="l" initial={nothing} pipelines={[]} canAdd {...many} />,
-  ],
-  [
-    'Leads, read only',
-    en.leads.emptyReadOnly,
-    <LeadsScreen key="r" initial={nothing} pipelines={[]} canAdd={false} {...many} />,
-  ],
-  [
-    'Duplicates',
-    en.duplicates.empty,
-    <DuplicatesScreen key="u" initial={nothing} companies={many.companies} />,
-  ],
-  [
-    'Price lists',
-    en.priceMaster.empty,
-    <PriceMasterScreen
-      key="p"
-      lists={[list]}
-      companies={many.companies}
-      initialListId={list.id}
-      initialPage={nothing}
-      canSetPrices={false}
-      coversAllCompanies={false}
-    />,
-  ],
-  [
-    'Items',
+    'Items with their prices',
     en.catalogue.itemsEmpty,
-    <ItemsScreen key="i" initialPage={nothing} canWrite={false} canImport={false} />,
+    <PricedItems key="i" first={unpriced} input={{}} />,
   ],
-  ['Kits', en.catalogue.kitsEmpty, <KitsScreen key="k" initialPage={nothing} canWrite={false} />],
+  [
+    'Kits with their prices',
+    en.catalogue.kitsEmpty,
+    <PricedKits key="k" first={unpriced} input={{}} />,
+  ],
+  ['Items', en.catalogue.itemsEmpty, <KeptItems key="ki" first={nothing} input={{}} />],
+  ['Kits', en.catalogue.kitsEmpty, <KeptKits key="kk" first={nothing} input={{}} />],
 ];
 
 /** The words a person reads, with the markup's own spellings undone. */

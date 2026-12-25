@@ -230,6 +230,40 @@ async function auditOf(aggregateId: string, command: string) {
   );
 }
 
+const label = (y: number, m: number) => `${String(y)}-${String(m).padStart(2, '0')}`;
+
+const lastDayOf = (month: string) =>
+  new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)), 0))
+    .toISOString()
+    .slice(0, 10);
+
+/**
+ * A month (`YYYY-MM`) of the years given that no run of the company has paid, nor the month after
+ * it: a month is paid once, and drawn blind it met one of an earlier run's, or of this file's, now
+ * and then.
+ */
+async function unpaidMonth(from: number, years: number): Promise<string> {
+  const taken = new Set(
+    (
+      await asMigrator(
+        (m) => m<{ month: string }[]>`select to_char(month_end, 'YYYY-MM') as month
+                                        from expense_reimbursements where entity_id = ${E}`,
+      )
+    ).map((r) => r.month),
+  );
+  const free = [];
+  for (let year = from; year < from + years; year += 1) {
+    for (let month = 1; month < 12; month += 1) {
+      if (!taken.has(label(year, month)) && !taken.has(label(year, month + 1))) {
+        free.push(label(year, month));
+      }
+    }
+  }
+  const picked = free[Math.floor(Math.random() * free.length)];
+  if (picked === undefined) throw new Error('no month is free: this file needs a fresh database');
+  return picked;
+}
+
 beforeAll(async () => {
   gm = await person('general_manager', 'fn5 gm');
   lead = await person('sales_team_lead', 'fn5 lead', gm.employeeId);
@@ -702,10 +736,12 @@ describe('policy limits at submit (HR-3)', () => {
 
 describe('finance.expense.reimburse and its file', () => {
   /** A random month of a past century, and the one after it. */
-  const year = 1100 + Math.floor(Math.random() * 880);
-  const month = 1 + Math.floor(Math.random() * 11);
-  const label = (y: number, m: number) => `${String(y)}-${String(m).padStart(2, '0')}`;
-  const [first, second] = [label(year, month), label(year, month + 1)];
+  let first: string;
+  let second: string;
+  beforeAll(async () => {
+    first = await unpaidMonth(1100, 880);
+    second = label(Number(first.slice(0, 4)), Number(first.slice(5)) + 1);
+  });
   const inMonth = (m: string, day: number) =>
     new Date(`${m}-${String(day).padStart(2, '0')}T06:00:00Z`);
 
@@ -835,18 +871,7 @@ describe('finance.expense.reimburse and its file', () => {
 
   it('pays the payer’s own approved claim with the rest of its month', async () => {
     // A month of its own, never one a run of an earlier pass took.
-    const taken = new Set(
-      (
-        await asMigrator(
-          (m) => m<{ month: string }[]>`select to_char(month_end, 'YYYY-MM') as month
-                                          from expense_reimbursements where entity_id = ${E}`,
-        )
-      ).map((r) => r.month),
-    );
-    let mine = '';
-    while (mine === '' || taken.has(mine)) {
-      mine = label(1981 + Math.floor(Math.random() * 19), 1 + Math.floor(Math.random() * 12));
-    }
+    const mine = await unpaidMonth(1981, 19);
     // Accounts' own claim, approved by the GM and by the other Accounts person; and another's.
     const own = await submitted(accounts, [{}], inMonth(mine, 5));
     await run(gm.principal, managerApproveExpenseClaim, decide(own), inMonth(mine, 6));
@@ -1526,13 +1551,12 @@ describe('the approvers’ screens', () => {
   });
 
   it('previews a month as the run would take it', async () => {
-    const year = 1100 + Math.floor(Math.random() * 880);
-    const month = `${String(year)}-07`;
+    const month = await unpaidMonth(1100, 880);
     const claim = await approved(claimant, new Date(`${month}-20T06:00:00Z`));
     const preview = await asPrincipal(accounts.principal, (context) =>
       previewExpenseReimbursement(context, { entityId: E, month }, new Date()),
     );
-    expect(preview).toMatchObject({ open: false, paid: false, monthEnd: `${month}-31` });
+    expect(preview).toMatchObject({ open: false, paid: false, monthEnd: lastDayOf(month) });
     expect(preview.claims.map((c) => c.id)).toContain(claim.id);
     const paid = await run<ExpenseReimbursementDto>(
       accounts.principal,

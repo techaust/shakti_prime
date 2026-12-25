@@ -69,7 +69,7 @@ export function useAsking<T, I>(action: (input: I, key?: unknown) => Promise<Act
       },
       pending,
       moved,
-      error: failure?.changed === undefined ? refusal : changeWords(failure.changed),
+      error: failure?.moneyChanged === undefined ? refusal : changeWords(failure.moneyChanged),
       failed: common('openFailed'),
     },
   };

@@ -1,13 +1,6 @@
-import {
-  dataGrid,
-  expect,
-  expectNoAxeViolations,
-  hydrated,
-  signedInAs,
-  snap,
-  test,
-} from './support/fixtures';
+import { expect, expectNoAxeViolations, signedInAs, snap, test } from './support/fixtures';
 import { solidPng } from './support/png';
+import { chooseFromMore, openCompany } from './support/settings';
 
 test.describe('the logo and letterhead of a company', () => {
   test.use(signedInAs('executive'));
@@ -15,16 +8,10 @@ test.describe('the logo and letterhead of a company', () => {
   test('an Executive uploads a logo and a letterhead, which become the current ones once checked', async ({
     page,
   }) => {
-    await page.goto('/settings/companies');
-    await expect(page.getByRole('heading', { name: 'Companies', level: 1 })).toBeVisible();
+    await openCompany(page, 'Shakti Supreme');
     // The page's title streams in after its content; axe needs it (document-title).
     await expect(page).toHaveTitle(/^Companies · /);
-    // The grid's button opens its dialog only once React has taken the page over.
-    await (
-      await hydrated(
-        dataGrid(page, 'Companies').getByRole('button', { name: 'Logo and letterhead' }).first(),
-      )
-    ).click();
+    await chooseFromMore(page, 'Logo and letterhead');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: /Logo and letterhead of/ })).toBeVisible();
     await expectNoAxeViolations(page);
@@ -52,15 +39,10 @@ test.describe('the logo and letterhead of a company', () => {
   });
 
   test('a PDF on the logo field is refused before anything is sent', async ({ page }) => {
-    await page.goto('/settings/companies');
+    await openCompany(page, 'Shakti Supreme');
     // The page's title streams in after its content; axe needs it (document-title).
     await expect(page).toHaveTitle(/^Companies · /);
-    // The grid's button opens its dialog only once React has taken the page over.
-    await (
-      await hydrated(
-        dataGrid(page, 'Companies').getByRole('button', { name: 'Logo and letterhead' }).first(),
-      )
-    ).click();
+    await chooseFromMore(page, 'Logo and letterhead');
     const dialog = page.getByRole('dialog');
     const uploads: string[] = [];
     page.on('request', (request) => {

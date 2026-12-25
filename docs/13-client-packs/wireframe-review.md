@@ -19,7 +19,7 @@ Two things are reviewed together:
 | Screen | Address | What it does | Roles that see it |
 |---|---|---|---|
 | Home | `/home` | The person's start page | All roles |
-| Your profile | `/settings/profile` | The choice of light or dark, Stronger contrast, the password change and the devices signed in, from the menu under the person's name | All roles |
+| Password and devices | `/settings/profile` | The password change, the devices signed in and the phone for calls, from the menu under the person's name, which itself holds light or dark and Stronger contrast | All roles |
 | Leads | `/leads` | List with search and filters | Executive, General Manager, Sales Team Lead, tele-callers, Store Manager, Project Manager, Accounts |
 | Leads board | `/leads/board` | Leads by stage: drag a card to another stage, or use the card's menu to move, assign, follow up later, reopen, win or lose | Executive, General Manager, Sales Team Lead, tele-callers, Store Manager, Project Manager, Accounts |
 | New lead | `/leads/new` | The new lead form | Executive, General Manager, Sales Team Lead, tele-callers, Store Manager |
@@ -39,7 +39,9 @@ Two things are reviewed together:
 | Tax rates | `/settings/tax` | GST rates per HSN code and the solar composite-supply rules, each from a date | Executive and Accounts; a change needs "All companies" |
 | Roles | `/admin/roles` | What each role may do, by module, with a confirmation that names how many people are signed out | Executive |
 | Integration health | `/admin/integrations` | Messages waiting or held back between parts of the system, with Send again and a delivery check | Executive |
-| Pipelines | `/settings/pipelines` | The stages of each sales pipeline, the call outcomes and how a lead's priority is worked out | Executive |
+| Pipelines and stages | `/settings/pipelines` | The stages of each sales pipeline, what each needs, and its times | Executive |
+| Call results and scores | `/settings/call-results` | What callers record after a call, and how a lead's priority is worked out | Executive |
+| Referral partners | `/settings/referrals` | The partners' codes and what they earn | Executive |
 | Agents | `/admin/agents` | Each AI assistant, with a button to stop it and its daily spending limit | Executive, General Manager |
 | Imports | `/imports` | Upload a spreadsheet of leads, customers or the PIN code list, match its columns, check the rows, then add them (items come later) | Executive, General Manager |
 | Design preview | `/design` | Every colour, text size and component in the light and dark themes (reviewed in `design-signoff.md`) | All roles |

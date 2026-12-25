@@ -1,102 +1,107 @@
 'use client';
 
 import type { LenderDto } from '@shakti/contracts';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Field,
-  Input,
-} from '@shakti/ui';
+import { Field, Input, type ReturnFocusTo } from '@shakti/ui';
+import { CheckField } from '@shakti/ui/checkbox';
 import { useTranslations } from 'next-intl';
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
 import { createLender, updateLender } from '../../actions/loans';
 import { lenderNameOk } from '../../screens/loans';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { FormDialog } from '../companies/form-dialog';
+import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 
-/** Settings › Lenders' dialog: a lender added to the company's list, or renamed. */
+/**
+ * Settings › Lenders' dialog: a lender added to the company's list, or one of it renamed, taken
+ * out of use or put back.
+ */
 export function LenderDialog({
   entityId,
   lender,
+  returnFocusTo,
   onClose,
   onSaved,
 }: {
   entityId: number;
   lender: LenderDto | undefined;
+  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
-  onSaved: (saved: LenderDto, notice: string) => void;
+  /** Told what to say of it. */
+  onSaved: (notice: string) => void;
 }) {
   const t = useTranslations('loans.lenders');
-  const common = useTranslations('common');
   const add = useCommand(createLender);
-  const rename = useCommand(updateLender);
-  const command = lender === undefined ? add : rename;
+  const change = useCommand(updateLender);
+  const command = lender === undefined ? add : change;
   const { fieldError, formFailure } = useFieldFailure(command.failure, ['name']);
   const [problem, setProblem] = useState(false);
 
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (command.pending) return;
-    const name = formText(new FormData(e.currentTarget), 'name').trim();
+  function submit(data: FormData) {
+    const name = formText(data, 'name').trim();
     if (!lenderNameOk(name)) {
       setProblem(true);
+      document.getElementById('lender-name')?.focus();
       return;
     }
     setProblem(false);
     if (lender === undefined) {
-      add.run({ entityId, name }, (saved) => {
-        onSaved(saved, t('added'));
+      add.run({ entityId, name }, () => {
+        onSaved(t('added'));
       });
-    } else {
-      rename.run({ entityId, lenderId: lender.id, name }, (saved) => {
-        onSaved(saved, t('renamed'));
-      });
+      return;
     }
+    const isActive = data.get('isActive') === 'on';
+    const switched = isActive !== lender.isActive;
+    if (name === lender.name && !switched) {
+      onClose();
+      return;
+    }
+    change.run(
+      {
+        entityId,
+        lenderId: lender.id,
+        ...(name === lender.name ? {} : { name }),
+        ...(switched ? { isActive } : {}),
+      },
+      () => {
+        onSaved(!switched ? t('renamed') : isActive ? t('switchedOn') : t('switchedOff'));
+      },
+    );
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
+    <FormDialog
+      title={lender === undefined ? t('addTitle') : t('renameTitle')}
+      intro={t('intro')}
+      submitLabel={lender === undefined ? t('submitAdd') : t('save')}
+      pending={command.pending}
+      failure={formFailure}
+      returnFocusTo={returnFocusTo}
+      onSubmit={submit}
+      onClose={onClose}
     >
-      <DialogContent closeLabel={common('close')}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>{lender === undefined ? t('addTitle') : t('renameTitle')}</DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          <Field
-            id="lender-name"
-            label={t('nameLabel')}
-            error={problem ? t('nameInvalid') : fieldError('name')}
-          >
-            <Input
-              name="name"
-              autoComplete="off"
-              maxLength={120}
-              defaultValue={lender?.name ?? ''}
-              required
-            />
-          </Field>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={command.pending}>
-              {lender === undefined ? t('submitAdd') : t('save')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <Field
+        id="lender-name"
+        label={t('nameLabel')}
+        error={problem ? <span role="alert">{t('nameInvalid')}</span> : fieldError('name')}
+      >
+        <Input
+          name="name"
+          autoComplete="off"
+          maxLength={120}
+          defaultValue={lender?.name ?? ''}
+          required
+        />
+      </Field>
+      {lender === undefined ? null : (
+        <CheckField
+          name="isActive"
+          label={t('inUse')}
+          detail={t('inUseDetail')}
+          defaultChecked={lender.isActive}
+        />
+      )}
+    </FormDialog>
   );
 }

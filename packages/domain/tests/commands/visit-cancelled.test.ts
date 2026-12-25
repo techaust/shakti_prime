@@ -54,6 +54,7 @@ import {
 import { waitingOutOfUse, waitingUnanswered } from '../../src/queries/messaging/whatsapp';
 import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import { heldCommand, meets, waitUntilOneWaitsOn } from '../held-command';
+import { asShownNow } from '../schedule-shown';
 
 // What a cancelled visit gives its customer's message (docs/runs/phase7/fu-visit-cancelled.md), on
 // real Postgres: the act's event, the rules of the milestone `visit_cancelled`, the check a person
@@ -81,9 +82,15 @@ const workers = (entityIds: number[] = [E]): Principal => ({
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, hosted: false }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, hosted: false },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 async function template(name: string, ok: boolean): Promise<WhatsAppTemplateDto> {

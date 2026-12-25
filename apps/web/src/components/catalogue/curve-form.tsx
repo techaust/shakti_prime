@@ -1,6 +1,6 @@
 'use client';
 
-import type { ItemDetailDto } from '@shakti/contracts';
+import type { ItemDetailDto, PumpCurveAsRead } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -13,21 +13,31 @@ import {
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
-import { Trash2 } from 'lucide-react';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
+import { LessIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useId, useRef, useState, type SyntheticEvent } from 'react';
-import { setPumpCurve } from '../../actions/catalogue';
+import { getItem, setPumpCurve } from '../../actions/catalogue';
 import { readCurve, type CurveProblem } from '../../screens/catalogue';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
-
-const row = (flow: string, head: string): Row => ({ key: crypto.randomUUID(), flow, head });
+import { mayBeSaved } from '../screens/settle';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
+import { useLeaveGuard } from '../screens/use-leave-guard';
+import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 
 interface Row {
   key: string;
   flow: string;
   head: string;
 }
+
+const row = (flow: string, head: string): Row => ({ key: crypto.randomUUID(), flow, head });
+
+/** The rows of a curve as it stands, or two empty ones where there is none. */
+const rowsOf = (curve: PumpCurveAsRead['curve']): Row[] =>
+  curve.length >= 2 ? curve.map((p) => row(p.flowLph, p.headM)) : [row('', ''), row('', '')];
 
 /** A pump's curve typed point by point, 2 to 30 of them, saved as a whole. */
 export function CurveFormDialog({
@@ -43,14 +53,40 @@ export function CurveFormDialog({
 }) {
   const t = useTranslations('catalogue.curveForm');
   const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(setPumpCurve);
-  const [rows, setRows] = useState<Row[]>(() =>
-    item.curve.length >= 2
-      ? item.curve.map((p) => row(p.flowLph, p.headM))
-      : [row('', ''), row('', '')],
-  );
+  const router = useRouter();
+  const { run, pending, failure } = useSetsWhatStands(setPumpCurve);
+  const [opened] = useState<PumpCurveAsRead>(() => ({
+    curve: item.curve.map(({ flowLph, headM }) => ({ flowLph, headM })),
+  }));
+  const { seen, changed, otherFailure } = useAsRead(opened, failure, {
+    curve: {
+      label: t('curve'),
+      show: (curve) =>
+        curve.length === 0 ? (
+          common('notSet')
+        ) : (
+          <ul>
+            {curve.map((p) => (
+              <li key={p.flowLph}>{t('pointLine', { flow: p.flowLph, head: p.headM })}</li>
+            ))}
+          </ul>
+        ),
+    },
+  });
+  const [rows, setRows] = useState<Row[]>(() => rowsOf(opened.curve));
   const [problem, setProblem] = useState<CurveProblem | undefined>();
   const problemId = useId();
+  const commaWords = useCommaWords();
+  const commaSaid = rows
+    .flatMap((r) => [commaWords(r.flow), commaWords(r.head)])
+    .find((said) => said !== undefined);
+  const typed = (all: readonly Row[]) => JSON.stringify(all.map((r) => [r.flow, r.head]));
+  const guard = useLeaveGuard(
+    typed(rows) !== typed(rowsOf(seen.curve)) || (failure !== undefined && mayBeSaved(failure)),
+  );
+  const close = () => {
+    guard.ask(onClose);
+  };
   const addButton = useRef<HTMLButtonElement>(null);
 
   function edit(key: string, change: Partial<Row>) {
@@ -63,17 +99,27 @@ export function CurveFormDialog({
     const read = readCurve(rows);
     setProblem(read.ok ? undefined : read.problem);
     if (!read.ok) return;
-    run({ itemId: item.id, points: read.points }, (saved) => {
-      toast.success(t('saved', { name: item.name }));
-      onSaved(saved);
-    });
+    run(
+      { itemId: item.id, points: read.points, seen },
+      {
+        onDone: (saved) => {
+          toast.success(t('saved', { name: item.name }));
+          onSaved(saved);
+        },
+        readAgain: () => {
+          router.refresh();
+        },
+        read: () => getItem({ itemId: item.id }),
+        stands: (now, saved) => sameRecord(now.curve, saved.curve),
+      },
+    );
   }
 
   return (
     <Dialog
       open
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) close();
       }}
     >
       <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
@@ -144,7 +190,7 @@ export function CurveFormDialog({
                           addButton.current?.focus();
                         }}
                       >
-                        <Trash2 aria-hidden />
+                        <LessIcon aria-hidden />
                       </Button>
                     </td>
                   </tr>
@@ -167,12 +213,13 @@ export function CurveFormDialog({
           </div>
           {problem === undefined ? null : (
             <p id={problemId} role="alert" className="text-danger">
-              {t(problem)}
+              {(problem === 'pointWrong' ? commaSaid : undefined) ?? t(problem)}
             </p>
           )}
-          <FailureMessage failure={failure} />
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <FailureMessage failure={otherFailure} />
           <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" onClick={close}>
               {common('cancel')}
             </Button>
             <Button type="submit" pending={pending}>
@@ -180,6 +227,7 @@ export function CurveFormDialog({
             </Button>
           </DialogFooter>
         </form>
+        {guard.question}
       </DialogContent>
     </Dialog>
   );

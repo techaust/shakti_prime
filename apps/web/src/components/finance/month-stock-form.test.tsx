@@ -152,15 +152,13 @@ describe('recording a month', () => {
   });
 
   it('says a lost answer in sight, and keeps what was typed', async () => {
-    const seen = vi.fn();
-    Element.prototype.scrollIntoView = seen;
     await mount(form());
     await type('tally-value', '48,50,900');
     await click(button(words.record));
-    expect(seen).not.toHaveBeenCalled();
+    const atSave = () => document.querySelector('[data-action-bar="form"] [role="alert"]');
+    expect(atSave()).toBeNull();
     await held.answer(0, { ok: false, error: 'connection_lost' });
-    expect(page()).toContain(en.errors.connection_lost);
-    expect(seen).toHaveBeenCalledTimes(1);
+    expect(atSave()?.textContent).toBe(en.errors.connection_lost);
     expect(document.getElementById('tally-value')).toHaveProperty('value', '48,50,900');
     expect(router.push).not.toHaveBeenCalled();
   });
@@ -216,7 +214,7 @@ describe('a month a colleague changed meanwhile', () => {
     await held.answer(0, {
       ok: false,
       error: 'stock_check_corrected',
-      changed: { ...theirs, version: 3 },
+      moneyChanged: { ...theirs, version: 3 },
     });
     expect(page()).toContain(
       'This month was corrected by Lata Soni while this page was open: it is now ₹48,50,000.00 in Tally. Nothing was saved now. The note with it: “Two pumps not billed”',
@@ -242,7 +240,7 @@ describe('a month a colleague changed meanwhile', () => {
     await held.answer(0, {
       ok: false,
       error: 'stock_check_exists',
-      changed: { ...theirs, version: 1, note: null, by: null },
+      moneyChanged: { ...theirs, version: 1, note: null, by: null },
     });
     expect(page()).toContain(
       'This month was recorded by a colleague while this page was open: ₹48,50,000.00 in Tally. Nothing was saved now. What you typed is still here.',

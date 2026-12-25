@@ -1,6 +1,13 @@
-import { DialCallInput, DialPlacementDto, DomainError, newId } from '@shakti/contracts';
+import {
+  DialCallInput,
+  DialledAsRead,
+  DialPlacementDto,
+  DomainError,
+  newId,
+} from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, gt, inArray, sql } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { dialFacts } from '../../queries/calls/dial-plan';
@@ -44,6 +51,24 @@ async function ownDialPhone(ctx: CommandContext, entityId: number): Promise<stri
     });
   }
   return row.phone;
+}
+
+/**
+ * Holds a call to the number its page showed: a colleague may have made another the main one since,
+ * or joined the customer into another whose number is called now. No one row says who did, so
+ * nobody is named.
+ */
+export async function assertNumberAsRead(
+  ctx: Pick<CommandContext, 'tx' | 'principal' | 'heldToPage'>,
+  seen: DialledAsRead,
+  dialled: { phoneE164: string },
+): Promise<void> {
+  await assertAsRead(ctx, {
+    seen,
+    now: { phoneLast4: dialled.phoneE164.slice(-4) },
+    dto: DialledAsRead,
+    by: {},
+  });
 }
 
 /**
@@ -105,7 +130,8 @@ async function refuseRepeat(ctx: CommandContext): Promise<void> {
  * number is dialled by hand. The caller must have set their own dial
  * phone (`dial_phone_missing`), one that is a customer's or a company's number or the number
  * called (`dial_phone_not_own`), and a second press while their last call is still being placed,
- * even at the same moment, is refused (`dial_in_progress`).
+ * even at the same moment, is refused (`dial_in_progress`). A page that showed another number than
+ * the one this would call (`seen`) is told so, and nobody is rung.
  *
  * An allowed dial is recorded as `dialling` and answered with what the provider is to be asked:
  * the caller's phone, the customer's, the company's number and the facts the provider adapter
@@ -122,7 +148,9 @@ export const dialCall = defineCommand({
   auditFields: ['callPurpose', 'numberSeries', 'callStatus'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
-    const facts = await dialFacts(ctx, input);
+    const { seen, ...called } = input;
+    const facts = await dialFacts(ctx, called);
+    await assertNumberAsRead(ctx, seen, facts);
     const plan = planDial(facts, ctx.now, recordedDndState(facts, ctx.now));
     if (!plan.decision.allowed) {
       throw new DomainError('conflict', 'the dial breaks a calling rule', {

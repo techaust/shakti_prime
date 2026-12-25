@@ -181,6 +181,7 @@ describe('webhooks.inbox.sweep', () => {
   });
 
   it('removes what is past its retention, records the run and answers the rows left waiting', async () => {
+    // The sweep answers the 200 oldest that wait: this one is older than those other files left.
     const waiting = newId();
     const old = newId();
     const hash = (id: string) => createHash('sha256').update(id).digest('hex');
@@ -190,7 +191,7 @@ describe('webhooks.inbox.sweep', () => {
       ) => m`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
                                           received_at, processed_at)
                values (${waiting}, 'livekit', ${waiting}, '{}'::jsonb, ${hash(waiting)},
-                       now() - interval '1 hour', null),
+                       (select least(min(received_at), now()) - interval '1 hour' from webhook_inbox), null),
                       (${old}, 'livekit', ${old}, '{}'::jsonb, ${hash(old)},
                        now() - interval '45 days', now() - interval '44 days')`,
     );

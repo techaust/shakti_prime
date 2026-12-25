@@ -8,7 +8,10 @@ import {
 } from 'next-intl';
 import { useMemo, type ReactNode } from 'react';
 
-/** Both sets of messages; a group in both holds the words of both. */
+/**
+ * Both sets of messages; a group in both holds the words of both, since a scope may send one part
+ * of a group (`auth.changePassword`) and the one below it another.
+ */
 export function addWords(
   above: AbstractIntlMessages,
   added: AbstractIntlMessages,
