@@ -726,11 +726,11 @@ Built in the cloud VM, on 54332. Another seat reviews it.
 
 #### First: what failed or was not run
 - **Four cases of the whole domain suite failed, on the database the journeys had used; I mended none of them.** The other 4,198 passed.
-  - `update-entity.test.ts`, "records the GSTIN and address": the journey `settings-company` had given RCREF the same GSTIN. Known since lane 1082.
+  - `update-entity.test.ts`, "records the GSTIN and address": the journey `settings-company` had given RCREF the same GSTIN. Known since lane 1082; with RCREF's emptied all 13 of the file passed.
   - `inbox-rights.test.ts`, "gives nothing of a chat of another company": the test looks for its draft in the first 100 of Shakti Supreme's Inbox, and the journeys' seed left 131 open there.
   - `order-views.test.ts` and `quote-views.test.ts`, "are searched by the customer's name or the number": they count every customer called Gopal and Bhanwar, and the journeys make customers of those names.
   - No file of these three is touched by this slice. The cause of the last two is read from the cases and the journeys' names, not proved on a fresh database: GitHub gives the suite one of its own.
-- **After the suites, one journey failed on the last build:** "the pictures of People", in `settings-people.spec.ts`, and on the phone "a role stands on the line of its company's name". They look for people of the seed on the first page of the list, and the suites had made some hundreds more in that company. Both passed on the fresh database. Since then only a property's name and one sentence changed; `person-leaves` and the other 33 passed on that build too.
+- **After the suites, one journey failed on the last build:** "the pictures of People", in `settings-people.spec.ts`, and on the phone "a role stands on the line of its company's name". They look for people of the seed on the first page of the list, and the suites had made some hundreds more in that company. Both passed on the fresh database. Since then only a property's name and one sentence changed; on that build I ran the two files on a desktop alone, and everything else in them passed.
 - **Not run:** the journeys outside the settings, HR, the shell, the notices and the field phones; the secret scan (it needs `docker`).
 - **Pictures: none made.** The list is below.
 
