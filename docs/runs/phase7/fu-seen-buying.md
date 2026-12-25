@@ -24,4 +24,70 @@ Part one gave each command `seen` and left it optional where the area's screens 
 
 On `join/two` with everything joined, `/procurement/orders/[id]/edit` weighs **188.1 kB over its limit of 188**; a new order stands just under. No limit is raised. So before anything else on this branch, one commit of its own (`perf(web): …`) that brings both forms at least 0.8 kB under, and then what this slice adds stays inside it. You know these pages: what is wrong in a line, what is sent and the reading of a typed number belong to the lines' own part, which is fetched anyway; what only a new order needs should not reach the draft's page. Push that commit as soon as it stands and passes its tests: the lead takes it into `join/two` at once.
 
+### 25-12-2026, seat 17, in the cloud: built
+
+**For the lead first**
+- **The room in the order's two forms is one commit, `63ec0ca95`** (`perf(web): a purchase order's two forms weigh 1.4 kB less`). Its parent is the start of this branch, nothing of the slice is in it, and it merges into `join/two` without a conflict: take it at once. With this whole slice on top a draft's form is **186.8 of 188 kB** and a new order's **186.6 of 188** (188.2 and 188.0 before it). The person's page, 210.2 of 210 on the join before, is 209.5. What is wrong in a line, what it sends and the reading of a typed number come with the lines' part (`order-line-rules.ts`), and a failure's sentence stands in `form-error.tsx`, as `feat/vs-assistants` and `feat/vs-customers` already have it: keep one of the three.
+- **One command stays in `WAITS`: `procurement.reorder_rule.set`.** Its screen is drawn by `feat/vs-stock` and `feat/vs-returns` (`components/inventory/level-dialogs.tsx`), not by purchasing. Whoever ends that area sends `seen: {reorderLevel, reorderQty}`, makes it required and moves the line.
+- **There is a migration**, `0495_fu_seen_buying_rates_kept.sql`, with one definer. It was needed: somebody who may not read supplier rates can neither read nor write one, so only the database can keep them.
+- **One case of the whole suite failed, and not by this slice:** `hr-settings.test.ts`, the people without a shift. The base counts by `employees.active`; `join/two` has the mend since (`360301992`, `4b87cb68b`).
+
+**What was built**
+
+| Point | Now |
+|---|---|
+| 1 | `seen` is required for changing and cancelling an order, an item's vendor, matching an import and adding its rows. For a vendor and its people it stays optional, since an import and its undo run them with no page (`ALSO_WITHOUT_A_PAGE`). Nine lines moved to `ASKS`, `procurement.grn.post` with them, whose form sent it already. A page that sends nothing, or another form of it, is asked to refresh, and nothing is written |
+| 2 | *Add an item* says who the item is bought from first once it is chosen, and sends it. A mark a colleague moved is told with both names, and only a press that takes the mark is held to it. Changes of one item's vendors take turns under the item's lock, a first link too, which has no row to lock |
+| 3 | `app.po_lines_replace()` keeps the rate of each line whose item stays in the same purchase unit, its amount made again from the new quantity. The trail says that rates were kept (`poRatesKept`), never which; the person is told neither a rate nor that one exists |
+| 4 | *Add it* and *Take off the list* send what the page showed of the pair; a code or a mark given meanwhile is told beside the item, and the page is read again |
+
+- **The forms.** A refused draft, vendor or list of people says what changed, by whom and when. A box nobody wrote in follows the colleague, one a person wrote in stays, a line or a person taken off here stays off, and the next press is of what is shown. The cancel question names the order's place in the page's own words (*To approve*, *To send*). An import's columns say which details are matched another way; of an import nobody had matched yet, against what the page had guessed. *Add the rows* counts again and asks about the rows there are now.
+- **Files.** Contracts `procurement/orders.ts`, `procurement/vendors.ts`, `commands/imports/jobs.ts`; domain `procurement/orders.ts`, `po-shared.ts`, `vendor-links.ts`, `imports/map-job.ts`, `commit-job.ts`, `queries/procurement/vendor-read.ts`, `vendor-queries.ts`; web `order-form.tsx`, `order-lines.tsx`, `order-start.tsx`, `order-moved.tsx`, `order-questions.tsx`, `order-tasks.tsx`, `vendor-form.tsx`, `vendor-links-form.tsx`, `vendor-tasks.tsx`, `link-moved.tsx`, `match-step.tsx`, `check-step.tsx`, `adding-step.tsx`, `mapping-facts.ts`, `use-as-read.ts` and, under `screens/`, `order-moved.ts`, `order-line-rules.ts`, `vendor-people.ts`, `import-wizard.ts`. All callers are mended: the suites, the load tool, the spike, the agents' refusals. The documents are 05, 07, the phase 3 design and the generated data dictionary.
+
+**Tests**
+- `packages/domain/tests/commands/buying-seen.test.ts`, 52 cases: two people on two connections, in both orders, the first change open, committed and taken back; a refused press writes nothing (the record, its events, its trail and the numbers); the same press sent twice is answered, not refused; the four cases of the mark; the kept rates.
+- **Seen to fail before:** without the check 17 of the 52 fail (each "waits and is told", in both orders, the import's and the mark's); without the item's lock 2 (the first link, both orders); with a definer that keeps no rate 3.
+- The database's own cases of the definer: who may call it, another company, an order that is no draft, an item that cannot be bought (`purchase-orders.test.ts`, `phase3-isolation.test.ts`, `right-deciders.test.ts`).
+- Web: `seen-forms.test.tsx` 9, `import-seen.test.tsx` 3, `order-moved.test.ts` 8, `vendor-people.test.ts` 3 are new; more in `import-wizard`, `order-draft` and `audit`.
+- Journeys, two new: *two people on one order* (a draft, then the cancel question) and *two people on one import* (the columns, then *Add the rows*).
+
+**`EXPLAIN (ANALYZE)`** as `app_reader`, 40,000 links of 5,000 items and 400 vendors: the pair by `item_vendors_item_vendor_unique`, 4 buffers, 0.09 ms; the preferred vendor by `item_vendors_one_preferred` and `vendors_pkey`, 6 buffers, 0.13 ms. No list or search is new.
+
+**Checks**
+
+| Check | Answer |
+|---|---|
+| `test:security` whole, on the untouched `postgres`, final migrations, before any seed | db 4,039 passed; domain 4,662 passed, 1 failed (above); web 1,066 passed, 3 skipped. Its first run stopped at the db's `right-deciders.test.ts`, whose list lacked the new definer; mended, and the whole run again. After it only suites' types, web's `mapping-facts.ts` and `match-step.tsx` and journeys changed; the four domain suites touched ran again on a copy: 203 passed |
+| Typecheck, all twelve | exit 0; `web` and `domain` again on their last code |
+| Lint | the whole run stopped twice at a part with errors (seven parts, one after another); mended, and every part since passed, the last ones run by themselves with the script's own arguments. Not one unbroken `pnpm lint` |
+| `format:check`, `copy-lint` | exit 0 |
+| Unit tests, all workspaces | exit 0: domain 4,816, web 4,589 (1 skipped), contracts 398, ui 306, db 250, tokens 218, tally connector 151 (1 skipped), voice agent 72, voice 51, copy-lint 20. The imports' folder again on the last code: 127 |
+| Build, `js-budget` | pass, every page inside, no limit raised |
+| Journeys, `purchase-orders`, `procurement`, `imports`, `returns`, `error-words`, `leave-guard`, three projects, after a seed, pictures not compared | 177 passed, 2 flaky (below), 3 failed: the import's new journey in each project, whose file named no kind of site. Mended: it passed in all three |
+| The first three again, on the last code and the same database | 100 passed, both new journeys in each project; 6 failed: *sends an approved order by email* and *receives the sent order*, in each project. They use up a seeded order, and the first run, where they passed, had sent and received them (read in the database); another seed does not bring them back |
+| `catalogue`, `uat`, `profile`, `public`, `settings-safety`, `shell`, `home`, three projects, on the same database | 414 passed, 6 failed: Home's two counts of late projects, in each project. The whole suite before had left more than the 50 a list shows at once (61). Not run on a fresh database |
+| `db:docs` | made again |
+| `check-doc-links.py` | 3 bad links, the same as before, none here |
+
+**Looked at** on the built app at 1280, 400 and 320 px, light and dark, and with double text at 1280 and 400 px: every notice, with no accessibility finding and no notice wider than its page, the keyboard on the notice each time. One thing is the import page's own and stands there before any press: 4 px over at 400 px with double text.
+
+**Pictures:** none compared. No committed Linux picture should change: every new part shows only after a refused press, and none is of *Add an item* or a question.
+
+**What did not run:** the Linux pictures; the other areas' journeys; the field app's and the agents' live checks.
+
+**Decisions I took**
+- A changed line of point 3 is one of another item, or bought in another pack since; another quantity keeps its rate.
+- The import's question reads its counts again and changes its own title, so nobody agrees to a number that is gone.
+- A page of an older form is refused with *refresh*, not as a wrong entry.
+- Home no longer says that an order of an archived vendor may be decided: `queries/home/goods.ts` lacked `vendorActive`, a miss of the base that failed the typecheck.
+
+**Found, and left**
+- `order-lines.tsx` writes a quote's rate with `formatRupees()`, which fails for one of three or four decimals.
+- `procurement.spec.ts`, *changes a vendor, adds a quote…*: passed at its second try in two projects, because the quote's form opened before the item stood on the page. `join/two` has the mend (`ee60fd698`).
+
+**Who else changes the same**
+- `feat/vs-home-work` (`imports/jobs.ts`, `commit-job.ts` in `commitImportBatch`, most of the purchasing and import components, `failure.tsx`); `feat/vs-settings` (`vendor-form.tsx`, `procurement/vendors.ts`, `held-command.ts`, the list); `feat/vs-stock` and `feat/vs-returns` (`vendor-queries.ts`, `reader-parity`, `phase3-isolation`); `fix/fu-commas`, `fix/fu-other-person` and `fix/fu-two-tabs` (purchasing's and the imports' components, `en.json`); `fix/fu-seen-areas` (the list, `command-inputs.ts`, documents 05 and 07; its helper is `as-shown.ts`, mine `shown-now.ts`). No other branch changes one of these commands' `seen`.
+
+**Skills:** `add-command`.
+
 ## Review
