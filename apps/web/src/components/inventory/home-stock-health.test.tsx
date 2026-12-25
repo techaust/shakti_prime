@@ -13,9 +13,9 @@ const show = async () => {
   await mount(
     <HomeStockHealth
       entityId={2}
-      figures={['noMovement', 'quarantine']}
-      labels={{ noMovement: 'No movement', quarantine: 'Held in quarantine' }}
-      hrefs={{ noMovement: '/inventory/stock', quarantine: '/inventory/reports' }}
+      figures={['noMovement', 'inQuarantine']}
+      labels={{ noMovement: 'No movement', inQuarantine: 'Held in quarantine' }}
+      hrefs={{ noMovement: '/inventory/stock', inQuarantine: '/inventory/reports' }}
       loading="Loading"
       hiddenByCount="Hidden"
       title="Stock health"
@@ -42,7 +42,7 @@ describe('stock health on the overview', () => {
     expect(document.querySelector('[role=status]')?.getAttribute('aria-label')).toBe('Loading');
     answer({
       ok: true,
-      data: { entityId: 2, figures: { noMovement: 3, quarantine: 0 }, hiddenByCount: false },
+      data: { entityId: 2, figures: { noMovement: 3, inQuarantine: 0 }, hiddenByCount: false },
     });
     await vi.waitFor(async () => {
       await settled();
