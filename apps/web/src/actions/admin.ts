@@ -379,9 +379,13 @@ export async function listUsers(rawInput: unknown): Promise<ActionResult<UserPag
   return toResult('listUsers', async () => {
     const principal = await signedIn();
     const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (context) => listUsersQuery(context, rawInput), {
-      name: 'listUsers',
-    });
+    const now = await testNow();
+    return executeQuery(
+      principal,
+      { requestId },
+      (context) => listUsersQuery(context, rawInput, now),
+      { name: 'listUsers' },
+    );
   });
 }
 

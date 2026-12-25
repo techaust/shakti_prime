@@ -175,7 +175,11 @@ describe('suspending a person', () => {
           { id: 1, name: 'Shakti Supreme' },
           { id: 2, name: 'Shakti Motor Pumps' },
         ]}
-        teamOptions={TeamOptionsDto.parse({ teams: [], rolesNeedingTeam: [], rolesNeedingTarget: [] })}
+        teamOptions={TeamOptionsDto.parse({
+          teams: [],
+          rolesNeedingTeam: [],
+          rolesNeedingTarget: [],
+        })}
         sessions={{ data: [], failure: undefined }}
         currentSessionId={undefined}
         phones={undefined}

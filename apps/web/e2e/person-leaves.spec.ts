@@ -204,9 +204,7 @@ test.describe('HR and an Executive', () => {
     const today = await asRole(browser, 'executive');
     await today.goto('/home');
     await expect(today.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(
-      today.getByRole('listitem').filter({ hasText: `${name} left on` }),
-    ).toHaveCount(0);
+    await expect(today.getByRole('listitem').filter({ hasText: `${name} left on` })).toHaveCount(0);
     await today.context().close();
 
     // The day after, Home names them to the other Executive, who closes it from there.
