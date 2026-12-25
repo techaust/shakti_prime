@@ -135,7 +135,9 @@ Draft, seat 17 (lane 1108). The suite, the trials of every command and the broke
 - `SetPrice` keeping what it was told of one list for another, and reading the page again after closing.
 - `AnswerForm` taking the page's newer sending as read in place of the one it was opened with.
 
-**To try in the browser**
+**Seen in the browser, two people at once, to be mended**
 
-- Set a price sends the page's live facts as read, where every other form of the slice keeps those it was opened with (`apps/web/src/components/pricing/set-price.tsx`).
-- On the typed list a second Enter that lands just after the refusal saves over the colleague's price (`apps/web/src/components/pricing/price-box.tsx`).
+- Set a price, a press whose answer is lost, a colleague's price meanwhile, the press again: the colleague's price is written over with no notice and no name. The page's live price is sent as read (`apps/web/src/components/pricing/set-price.tsx`, `useAsRead` on `list?.price`). With nobody else about, the same press again is saved a second time under a new key.
+- The typed list with one row in sight, or its last row: Enter twice 60 to 300 ms apart, or Enter held down, writes over a colleague's price before anybody could read that it was there (`apps/web/src/components/pricing/price-box.tsx`).
+
+The other forms (an item, a kit, a commission rule, a dealer's terms, a project's details, the ask for papers) keep what was typed, name who and what, take the focus, and pass at the next press; a lost answer there is refused with the notice as it should be. The curve, the people and the answer follow. The journeys of the price master and the subsidy pass, 61 of 61.
