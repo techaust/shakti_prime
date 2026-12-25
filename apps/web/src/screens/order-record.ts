@@ -50,7 +50,7 @@ export function orderBand(
   ahead = false,
 ): OrderBand {
   if (order.state === 'draft') {
-    if (order.creditHold !== null) return order.canConfirm ? 'holdLifted' : 'held';
+    if (order.creditHold !== null) return order.creditHold.lifted ? 'holdLifted' : 'held';
     return order.canConfirm ? 'confirm' : 'notConfirmed';
   }
   if (order.state === 'cancelled') return 'cancelled';

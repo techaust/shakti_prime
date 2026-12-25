@@ -503,6 +503,7 @@ export async function buildQuote(
         priceListId,
         sizingComplete: true,
         pumpCurveInBounds: true,
+        pumpChosen: true,
         dcrRuleMet: true,
         pdfFileId: null,
         validUntil: null,

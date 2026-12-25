@@ -740,6 +740,7 @@ export {
   readOrderPapers,
   readOrderViewSizes,
 } from './queries/sales/order-record';
+export { readOrderCancelEnds } from './queries/sales/order-cancel-ends';
 export { readPressOutcome } from './queries/press-outcome';
 export { listOrderDealers } from './queries/sales/order-dealers';
 export {

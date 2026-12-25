@@ -1,6 +1,5 @@
 import {
   AccountTypeSchema,
-  CreditHoldReasonSchema,
   DomainError,
   hasGrant,
   SalesOrderDto,
@@ -15,8 +14,7 @@ import {
 import { schema } from '@shakti/db';
 import { alias } from 'drizzle-orm/pg-core';
 import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
-import { z } from 'zod';
-import { creditHoldLifted } from '../../sales/credit-facts';
+import { creditHoldLifted, mayConfirmOrder } from '../../sales/credit-facts';
 import { transition } from '../../state-machines/define-machine';
 import {
   salesOrderMachine,
@@ -24,7 +22,7 @@ import {
   type SalesOrderRecord,
 } from '../../state-machines/machines/sales-order';
 import { toLineDto } from './line-dto';
-import { readsHoldFigures } from './order-credit';
+import { holdToday } from './order-credit';
 import type { QuoteReadContext } from './quote-facts';
 
 /** One order's row as the reads select it. */
@@ -71,60 +69,58 @@ export function toSalesOrderRow(row: {
   });
 }
 
-/** The facts a hold keeps (`credit_hold_json`), as `creditCheck()` named them. */
-const HoldFacts = z
-  .object({
-    limit: z.string().nullable().optional(),
-    exposure: z.string().nullable().optional(),
-    invoiceNo: z.string().nullable().optional(),
-    invoiceAgeDays: z.number().int().nullable().optional(),
-    creditDays: z.number().int().nullable().optional(),
-  })
-  .loose();
-
 /**
- * A stored hold as the order page shows it, or null when the order is not held: only a draft is
- * (an order cancelled before the cancel cleared its hold is not, DOM-5). Why it is held, and at what
- * figures, only for whoever may read them (`readsHoldFigures()`); to everybody else the hold says
- * that the order waits and since when.
+ * A hold as the order page shows it, or null when the order is not held: only a draft is (an order
+ * cancelled before the cancel cleared its hold is not, DOM-5). It is told as it stands today and not
+ * as on the day it was held, so that no page names a debt that is paid; what the check found that
+ * day stays on the order (`credit_hold_json`). Why it is held, and at what figures, only for whoever
+ * may read them (`holdToday()`); to everybody else the hold says that the order waits and since when.
  */
 async function creditHoldOf(
-  ctx: Parameters<typeof readsHoldFigures>[0],
-  row: {
-    entityId: number;
-    accountId: string;
-    grandTotal: string;
-    state: string;
-    creditHeldAt: Date | null;
-    creditHoldReason: string | null;
-    creditHoldJson: unknown;
-  },
+  ctx: Parameters<typeof holdToday>[0],
+  row: Parameters<typeof holdToday>[1] & { state: string; creditHeldAt: Date | null },
+  accountType: AccountType,
 ): Promise<CreditHoldDto | null> {
-  if (row.state !== 'draft' || row.creditHeldAt === null || row.creditHoldReason === null) {
-    return null;
-  }
-  const heldAt = row.creditHeldAt.toISOString();
-  if (!(await readsHoldFigures(ctx, row))) {
-    return {
-      reason: null,
-      heldAt,
-      limit: null,
-      exposure: null,
-      invoiceNo: null,
-      invoiceAgeDays: null,
-      creditDays: null,
-    };
-  }
-  const facts = HoldFacts.parse(row.creditHoldJson ?? {});
-  return {
-    reason: CreditHoldReasonSchema.parse(row.creditHoldReason),
-    heldAt,
-    limit: facts.limit ?? null,
-    exposure: facts.exposure ?? null,
-    invoiceNo: facts.invoiceNo ?? null,
-    invoiceAgeDays: facts.invoiceAgeDays ?? null,
-    creditDays: facts.creditDays ?? null,
+  if (row.state !== 'draft' || row.creditHeldAt === null) return null;
+  const hold: CreditHoldDto = {
+    reason: null,
+    heldAt: row.creditHeldAt.toISOString(),
+    lifted: false,
+    limit: null,
+    exposure: null,
+    invoiceNo: null,
+    invoiceAgeDays: null,
+    creditDays: null,
   };
+  const today = await holdToday(ctx, row);
+  if (today === null) {
+    const told =
+      hasGrant(ctx.principal.permissions, 'sales.credit.write', 'entity') ||
+      (hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own') &&
+        (await mayConfirmOrder(ctx.tx, row.id)));
+    return { ...hold, lifted: told && (await creditHoldLifted(ctx.tx, row, accountType, ctx.now)) };
+  }
+  switch (today.hold) {
+    case null:
+      return { ...hold, lifted: true };
+    case 'credit_limit_missing':
+      return { ...hold, reason: today.hold };
+    case 'credit_limit_exceeded':
+      return {
+        ...hold,
+        reason: today.hold,
+        limit: today.limit,
+        exposure: today.owesWithOrder,
+      };
+    case 'credit_overdue':
+      return {
+        ...hold,
+        reason: today.hold,
+        invoiceNo: today.oldestInvoiceNo,
+        invoiceAgeDays: today.oldestInvoiceAgeDays,
+        creditDays: today.creditDays,
+      };
+  }
 }
 
 /**
@@ -262,7 +258,7 @@ export async function readSalesOrder(
     hasActiveDispatch = dispatched?.active === true;
   }
   const record = { ...salesOrderRecordOf(row, accountType), hasActiveDispatch };
-  const creditHold = await creditHoldOf(ctx, row);
+  const creditHold = await creditHoldOf(ctx, row, accountType);
   const mayConfirm =
     hasGrant(ctx.principal.permissions, 'sales.order.confirm', 'own') &&
     allows(ctx.principal, record, 'confirm', ctx.now);
@@ -314,7 +310,7 @@ export async function readSalesOrder(
     // held order also whether that check would pass now, so Confirm never only holds it again.
     canConfirm:
       mayConfirm &&
-      (creditHold === null || (await creditHoldLifted(ctx.tx, row, accountType, ctx.now))),
+      (creditHold === null || (creditHold.lifted && (await mayConfirmOrder(ctx.tx, row.id)))),
     canRelease:
       hasGrant(ctx.principal.permissions, 'sales.credit.release', 'all') &&
       allows(ctx.principal, record, 'credit.release', ctx.now),

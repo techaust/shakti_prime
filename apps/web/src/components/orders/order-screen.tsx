@@ -71,7 +71,7 @@ export function OrderScreen(props: OrderScreenProps) {
   return (
     <RecordWatch
       version={versionOf(initial)}
-      now={t(`page.nowIs.${initial.creditHold === null ? initial.state : 'held'}`)}
+      now={t(`page.nowIs.${initial.creditHold?.lifted === false ? 'held' : initial.state}`)}
       lastChange={initial.lastChange}
     >
       <OrderPage {...props} />
@@ -175,7 +175,7 @@ function OrderPage({
       back={{ href: '/orders', label: t('list.title') }}
       title={order.customerName}
       badge={
-        order.creditHold === null ? (
+        order.creditHold === null || order.creditHold.lifted ? (
           <StatusBadge tone={ORDER_STATE_TONE[order.state]}>
             {t(`state.${order.state}`)}
           </StatusBadge>

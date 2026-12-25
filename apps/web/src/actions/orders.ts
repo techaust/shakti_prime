@@ -22,6 +22,7 @@ import {
   type DealerOrderCreditDto,
   type DealerOutstandingDto,
   type DealerTermsDto,
+  type OrderCancelEndsDto,
   type OrderWithoutPricesDto,
   type OrderDealersDto,
   type OrderHistoryDto,
@@ -57,6 +58,7 @@ import {
   loadSalesOrderForm as loadSalesOrderFormQuery,
   previewSalesOrder as previewSalesOrderQuery,
   readDealerOrderCredit,
+  readOrderCancelEnds,
   readOrderHistory,
   readOrderHistoryWithoutPrices,
   readOrderPaid,
@@ -309,6 +311,23 @@ export async function orderContact(rawInput: unknown): Promise<ActionResult<Orde
       { entityIds: [input.entityId], requestId },
       (context) => readOrderContact(context, input),
       { name: 'orderContact' },
+    );
+  });
+}
+
+/** What ends with an order when it is cancelled, for the question before it. */
+export async function orderCancelEnds(
+  rawInput: unknown,
+): Promise<ActionResult<OrderCancelEndsDto>> {
+  return toResult('orderCancelEnds', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SalesOrderRefInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readOrderCancelEnds(context, input),
+      { name: 'orderCancelEnds' },
     );
   });
 }

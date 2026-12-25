@@ -16,8 +16,8 @@ import {
 import { dayValues } from '../sales-lists/day';
 
 /**
- * Why the credit check held the order, with the figures of the day it did, which it names: today's
- * stand in the credit box. Nothing for someone the server tells no reason (`readsHoldFigures()`).
+ * Why the order is held, with the dealer's figures of today, as the credit box, Home and Dealer
+ * credit give them. Someone the server tells no reason (`holdToday()`) reads since when.
  */
 function HoldFacts({ order }: { order: Pick<SalesOrderDto, 'creditHold' | 'customerName'> }) {
   const t = useTranslations('orders.hold');
@@ -26,7 +26,7 @@ function HoldFacts({ order }: { order: Pick<SalesOrderDto, 'creditHold' | 'custo
   const about = { name: order.customerName, ...dayValues(hold.heldAt) };
   switch (hold.reason) {
     case null:
-      return null;
+      return t.rich('since', about);
     case 'credit_limit_exceeded':
       return t.rich('overLimit', {
         ...about,
@@ -93,7 +93,7 @@ export function OrderStanding({
     case 'holdLifted':
       return (
         <WaitBand
-          tone={band === 'holdLifted' || order.canRelease ? 'you' : 'others'}
+          tone={(band === 'holdLifted' ? order.canConfirm : order.canRelease) ? 'you' : 'others'}
           title={t(band === 'held' ? 'held.title' : 'holdLifted.title')}
           detail={
             band === 'holdLifted' ? (
@@ -105,25 +105,22 @@ export function OrderStanding({
               </>
             )
           }
-          {...(order.canRelease
+          {...(order.canRelease && band === 'held'
             ? {
                 action:
                   onRelease === undefined ? (
                     again
                   ) : (
-                    // The way on for a held order; plain once it can be confirmed by itself.
-                    <Button
-                      variant={band === 'held' ? 'primary' : 'secondary'}
-                      pending={busy}
-                      onClick={onRelease}
-                    >
+                    <Button variant="primary" pending={busy} onClick={onRelease}>
                       {t('release')}
                     </Button>
                   ),
               }
             : band === 'held'
               ? { who: t('held.who') }
-              : {})}
+              : order.canConfirm
+                ? {}
+                : { who: t('notConfirmed.who') })}
         />
       );
     case 'confirm':

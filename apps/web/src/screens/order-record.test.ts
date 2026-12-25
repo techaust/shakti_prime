@@ -19,6 +19,7 @@ describe('what an order’s page says first', () => {
   const hold: CreditHoldDto = {
     reason: 'credit_limit_missing',
     heldAt: '2026-12-01T06:00:00.000Z',
+    lifted: false,
     limit: null,
     exposure: null,
     invoiceNo: null,
@@ -34,7 +35,10 @@ describe('what an order’s page says first', () => {
 
   it('is the hold of a draft, then its confirmation, by what the person may do', () => {
     expect(band('draft', { creditHold: hold })).toBe('held');
-    expect(band('draft', { creditHold: hold, canConfirm: true })).toBe('holdLifted');
+    const lifted = { ...hold, lifted: true, reason: null };
+    expect(band('draft', { creditHold: lifted, canConfirm: true })).toBe('holdLifted');
+    // Whoever may not confirm it is told that its credit is in order too.
+    expect(band('draft', { creditHold: lifted })).toBe('holdLifted');
     expect(band('draft', { canConfirm: true })).toBe('confirm');
     expect(band('draft')).toBe('notConfirmed');
   });

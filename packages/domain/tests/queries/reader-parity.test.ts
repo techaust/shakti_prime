@@ -346,6 +346,7 @@ import {
   listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
+import { readOrderCancelEnds } from '../../src/queries/sales/order-cancel-ends';
 import {
   readOrderContact,
   readOrderHistory,
@@ -752,6 +753,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readOrderHistory: (ctx) => readOrderHistory(ctx, { entityId: 1, orderId: newId() }),
   readOrderWait: (ctx) => readOrderWait(ctx, { entityId: 1, orderId: newId() }),
   readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
+  readOrderCancelEnds: (ctx) => readOrderCancelEnds(ctx, { entityId: 1, orderId: newId() }),
   readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
   readPressOutcome: (ctx) => readPressOutcome(ctx, { key: newId() }),
   readOrderContact: (ctx) => readOrderContact(ctx, { entityId: 1, orderId: newId() }),

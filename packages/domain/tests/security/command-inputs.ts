@@ -103,7 +103,12 @@ export const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.create': { entityId: 1, orderId: newId(), lenderId: newId(), amount: '1000.00' },
   'crm.loan.sanction': { entityId: 1, loanId: newId(), sanctionedAmount: '1000.00' },
   'crm.loan.disburse': { entityId: 1, loanId: newId() },
-  'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
+  'crm.loan.reject': {
+    entityId: 1,
+    loanId: newId(),
+    reason: 'Refused',
+    seen: { state: 'applied' },
+  },
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 

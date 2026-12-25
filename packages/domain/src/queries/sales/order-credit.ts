@@ -89,20 +89,21 @@ export async function heldOrderCredit(
 }
 
 /** Whether the caller decides credit releases, in person. */
-const decidesRelease = (principal: Ctx['principal']) =>
+export const decidesRelease = (principal: Ctx['principal']) =>
   isPerson(principal) && hasGrant(principal.permissions, 'sales.credit.release', 'all');
 
 /**
- * Whether the caller may read what a held order was held at: whoever reads the dealer's credit box,
- * by the box's own rule, and whoever decides a release.
+ * How a held order stands with the dealer's credit of today, for whoever may read why it waits:
+ * whoever reads the dealer's credit box, by the box's own rule, and whoever decides a release. Null
+ * for everybody else (docs/07-security.md §4).
  */
-export async function readsHoldFigures(
+export async function holdToday(
   ctx: Ctx & { now: Date },
-  order: { entityId: number; accountId: string; grandTotal: string },
-): Promise<boolean> {
-  return (
-    decidesRelease(ctx.principal) || (await dealerCreditWith(ctx, order, order.grandTotal)) !== null
-  );
+  order: { id: string; entityId: number; accountId: string; grandTotal: string },
+): Promise<DealerOrderCreditDto | null> {
+  return decidesRelease(ctx.principal)
+    ? heldOrderCredit(ctx, order)
+    : dealerCreditWith(ctx, order, order.grandTotal);
 }
 
 /**

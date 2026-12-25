@@ -59,6 +59,7 @@ const draft: SalesOrderDto = {
 const creditHold = {
   reason: 'credit_limit_exceeded' as const,
   heldAt: '2026-12-01T06:00:00.000Z',
+  lifted: false,
   limit: '1000.00',
   exposure: '13440.00',
   invoiceNo: null,
@@ -66,7 +67,10 @@ const creditHold = {
   creditDays: null,
 };
 
-/** The dealer's credit of today, which is not that of the day the order was held. */
+/** The same hold once the dealer has paid. */
+const paid = { ...creditHold, lifted: true, reason: null, limit: null, exposure: null };
+
+/** The dealer's credit of today. */
 const credit: DealerOrderCreditDto = {
   owes: '5000.00',
   owesWithOrder: '18440.00',
@@ -130,10 +134,11 @@ describe('the page of an order that is a draft', () => {
     const held = page({ ...draft, creditHold, canConfirm: false, canRelease: true });
     expect(held.main).toEqual([band.release]);
     expect(held.names).not.toContain(words.confirmOrder);
-    // The band is of the day it was held, and names that day.
-    expect(held.html).toMatch(/When it was held on <time[^>]*>01-12-2026<\/time>/);
-    expect(held.html).toContain('Marwar Pumps would have owed ₹13,440.00');
-    expect(held.html).toContain('limit was ₹1,000.00');
+    // The figures are today's, and only the day it was held is of that day.
+    expect(held.html).toContain('With this order Marwar Pumps would owe ₹13,440.00');
+    expect(held.html).toContain('their credit limit is ₹1,000.00');
+    expect(held.html).toMatch(/Held since <time[^>]*>01-12-2026<\/time>/);
+    expect(held.html).toContain(en.orders.heldForCredit);
     expect(held.html).not.toContain(band.held.who);
   });
 
@@ -153,7 +158,7 @@ describe('the page of an order that is a draft', () => {
     });
     expect(held.html).toContain(band.held.title);
     expect(held.html).not.toContain('₹1,000.00');
-    expect(held.html).not.toContain('When it was held');
+    expect(held.html).toContain('Held since');
   });
 
   it('held, tells anyone else who decides, with no button', () => {
@@ -163,10 +168,19 @@ describe('the page of an order that is a draft', () => {
   });
 
   it('has Confirm again once the credit check would pass, and says so', () => {
-    const lifted = page({ ...draft, creditHold, canConfirm: true, canRelease: true });
+    const lifted = page({ ...draft, creditHold: paid, canConfirm: true, canRelease: true });
     expect(lifted.main).toEqual([words.confirmOrder]);
-    expect(lifted.names).toContain(band.release);
+    // Nothing holds it, so there is no hold to release.
+    expect(lifted.names).not.toContain(band.release);
     expect(lifted.html).toContain(band.holdLifted.title);
+    expect(lifted.html).not.toContain(en.orders.heldForCredit);
+  });
+
+  it('in order again, says so to someone who may not confirm it, and who does', () => {
+    const lifted = page({ ...draft, creditHold: paid, canConfirm: false, canCancel: false });
+    expect(lifted.html).toContain(band.holdLifted.title);
+    expect(lifted.html).toContain(band.notConfirmed.who);
+    expect(lifted.names).toEqual([]);
   });
 
   it('names who released it and why, for the person who confirms it', () => {

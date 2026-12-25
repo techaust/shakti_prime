@@ -338,7 +338,12 @@ describe('the dispatch waits for the order’s loan (CRM-08)', () => {
 
   it('is held after a turn-down until the loan is waived', async () => {
     const { dispatchId, loanId } = await loanOrder();
-    await run(exec, rejectCustomerLoan, { entityId: E, loanId, reason: 'Income papers short' });
+    await run(exec, rejectCustomerLoan, {
+      entityId: E,
+      loanId,
+      reason: 'Income papers short',
+      seen: { state: 'applied' },
+    });
     await expect(depart(dispatchId)).rejects.toMatchObject({
       code: 'conflict',
       details: { reason: 'loan_rejected' },

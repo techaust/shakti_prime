@@ -196,6 +196,7 @@
     "assignee_not_eligible": "This person doesn't work on leads in this company. Choose someone who does.",
     "sizing_incomplete": "The sizing is not finished. Complete the pump or solar sizing, then make the quote.",
     "pump_curve_out_of_bounds": "This pump can't lift the water at this depth and flow. Choose another pump or check the sizing.",
+    "pump_not_chosen": "No pump is chosen for this lead yet, and a quote needs one. Open the lead's sizing, choose the pump and work out the size again.",
     "dcr_rule_failed": "This system doesn't meet the sanctioned load or the made-in-India panel rule for the subsidy. Check the sizing and the panels.",
     "quote_pdf_missing": "The quote document is still being prepared. Wait a moment and try again.",
     "quote_expired": "This quote has expired. Make a new quote at today's prices.",
@@ -1883,9 +1884,13 @@
         },
         "orders_held": {
           "one": "{who} is held for credit",
+          "ready": "The order of {who} can be confirmed",
           "many": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+          "manyReady": "{count, plural, one {# order held for credit can be confirmed} other {# orders held for credit can be confirmed}}",
           "detail": "Order {number} for {amount}, held since {time}.",
+          "readyDetail": "Order {number} for {amount} was held for credit. The credit is in order now.",
           "details": "The oldest has been held since {time}.",
+          "someReady": "{count, plural, one {# of them can be confirmed now.} other {# of them can be confirmed now.}}",
           "cannot": "An Executive or Accounts decides."
         },
         "customers_past_due": {
@@ -8462,6 +8467,7 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
+      "needsPump": "A quote needs a pump. Choose one under Pump to check, then work out the size again.",
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",
@@ -10195,9 +10201,10 @@
       "cancelled": "Cancelled"
     },
     "hold": {
-      "overLimit": "When it was held on <time>{day}</time>, {name} would have owed {exposure} with this order. Their credit limit was {limit}.",
-      "overdue": "When it was held on <time>{day}</time>, {name} had not paid invoice {invoice}, then {days} days old. Their credit days were {creditDays}.",
-      "noLimit": "When it was held on <time>{day}</time>, no credit limit was set for {name}. Accounts can set one."
+      "overLimit": "With this order {name} would owe {exposure}, and their credit limit is {limit}. Held since <time>{day}</time>.",
+      "overdue": "{name} has not paid invoice {invoice}, which is {days} days old. Their credit days are {creditDays}. Held since <time>{day}</time>.",
+      "noLimit": "No credit limit is set for {name}. Accounts can set one. Held since <time>{day}</time>.",
+      "since": "Held since <time>{day}</time>."
     },
     "page": {
       "tier": "Price list",
@@ -10264,13 +10271,29 @@
     },
     "cancel": {
       "title": "Cancel order {number}?",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order",
       "introDraft": "It is not confirmed yet, so no stock is set aside for it. A cancelled order can't be confirmed again.",
       "state": "Where the order stands",
       "reasonMissing": "Say why it is cancelled.",
-      "keep": "Keep the order"
+      "keep": "Keep the order",
+      "reading": "Checking what is set aside and booked for this order.",
+      "unread": "We could not check what is set aside and booked for this order. The stock set aside for it is freed, and a project with no step done is cancelled with its visits.",
+      "stock": "Set aside for it, and free again: {items}.",
+      "item": "{qty} of {name}",
+      "moreItems": "{count, plural, one {# more item} other {# more items}}",
+      "stockUnseen": "Any stock set aside for it is free again.",
+      "project": {
+        "cancelled": "Project {number} is cancelled with it.",
+        "kept": "Work on project {number} has begun, so the project stays. Its Project Manager is told to close it.",
+        "finished": "Project {number} is finished and stays as it is."
+      },
+      "projectUnseen": "If it has a project, the project is cancelled too, or its Project Manager is told to close it.",
+      "visits": "{count, plural, one {The visit on <time>{when}</time> is cancelled.} other {# visits are cancelled, the first on <time>{when}</time>.}}",
+      "visitsTold": "{confirmed, plural, =0 {{count, plural, one {It is not confirmed, so nobody is told.} other {None is confirmed, so nobody is told.}}} other {{count, plural, one {It is confirmed, and the people who go are told if they can sign in.} other {# of them {confirmed, plural, one {is} other {are}} confirmed, and the people who go are told if they can sign in.}}}}",
+      "commission": "Its referral commission is cancelled.",
+      "leadStays": "The lead stays won."
     },
     "accept": {
       "open": "Record acceptance",
@@ -10592,15 +10615,18 @@
       "whatNoTown": "Dealer, {company}",
       "openCustomer": "Open the customer",
       "held": "Order {order} for {amount} is held",
+      "ready": "Order {order} for {amount} can be confirmed",
       "heldMany": "{count, plural, one {# order is held} other {# orders are held}}",
+      "readyMany": "{count, plural, one {# order that was held can be confirmed} other {# orders that were held can be confirmed}}",
       "heldSince": "{order} for {amount}, since {date}",
+      "readySince": "{order} for {amount}, can be confirmed now",
       "openOrder": "Open the order",
       "openOrderNo": "Open order {order}",
       "heldWhy": {
         "credit_limit_exceeded": "It goes over the limit. An Executive can release it on the order.",
         "credit_overdue": "An invoice is late. An Executive can release the order on its page.",
         "credit_limit_missing": "No limit is set. An Executive can release it on the order.",
-        "none": "An Executive can release it on the order."
+        "none": "It was held for credit. The credit is in order now."
       },
       "used": "How the limit is used",
       "owedAndOrdered": "Owed, with the orders confirmed since",
@@ -12667,7 +12693,8 @@
       "intro": "Record that the lender turned the loan down, and the reason they gave. The dispatch keeps waiting until another loan is recorded, or someone records that the order no longer waits for one.",
       "reason": "Reason the lender gave",
       "submit": "Record turn-down",
-      "saved": "Turn-down recorded"
+      "saved": "Turn-down recorded",
+      "stands": "Where the loan stands"
     },
     "waive": {
       "title": "Stop waiting for a loan",

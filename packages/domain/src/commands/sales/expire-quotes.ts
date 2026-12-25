@@ -58,6 +58,7 @@ function due(row: LapsedRow, now: Date): boolean {
         priceListId: null,
         sizingComplete: true,
         pumpCurveInBounds: true,
+        pumpChosen: true,
         dcrRuleMet: true,
         pdfFileId: null,
         validUntil: new Date(row.valid_until),

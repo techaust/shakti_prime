@@ -14,6 +14,7 @@ import {
   Select,
   Textarea,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import {
@@ -29,6 +30,7 @@ import { lenderNameOk, LOAN_REFERENCE } from '../../screens/loans';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useRecordCommand } from '../screens/record-watch';
+import { useAsRead } from '../screens/use-as-read';
 
 export type LoanDialogKind = 'create' | 'sanction' | 'disburse' | 'reject' | 'waive';
 
@@ -345,14 +347,18 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
     onUnsure: onClose,
     reasonFor: `reject:${loan?.id ?? ''}`,
   });
-  const { fieldError, formFailure } = useFieldFailure(failure, ['reason']);
+  // A loan the lender sanctioned meanwhile is not turned down unread.
+  const { seen, changed, otherFailure } = useAsRead({ state: loan?.state ?? 'applied' }, failure, {
+    state: { label: t('reject.stands'), show: (state) => t(`state.${state}`) },
+  });
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['reason']);
   if (loan === undefined) return null;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending || loan === undefined) return;
     const reason = formText(new FormData(e.currentTarget), 'reason').trim();
-    run({ entityId: view.entityId, loanId: loan.id, reason }, () => {
+    run({ entityId: view.entityId, loanId: loan.id, reason, seen }, () => {
       onSaved(t('reject.saved'));
     });
   }
@@ -363,6 +369,7 @@ function RejectForm({ view, loan, onClose, onSaved }: FormProps) {
         <DialogTitle>{t('reject.title')}</DialogTitle>
         <DialogDescription>{t('reject.intro')}</DialogDescription>
       </DialogHeader>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <Field id="loan-reject-reason" label={t('reject.reason')} error={fieldError('reason')}>
         <Textarea name="reason" defaultValue={typed} maxLength={300} rows={3} required />
       </Field>

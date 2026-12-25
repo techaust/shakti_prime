@@ -710,7 +710,7 @@ describe('ready, held against sales.quote.create', () => {
       ],
       [
         'pump_not_chosen',
-        'pump_curve_out_of_bounds',
+        'pump_not_chosen',
         async () => {
           const lead = await newLead();
           await sizePump(lead, null);

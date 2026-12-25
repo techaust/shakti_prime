@@ -94,6 +94,7 @@ function allows(
         priceListId: null,
         sizingComplete: true,
         pumpCurveInBounds: true,
+        pumpChosen: true,
         dcrRuleMet: true,
         pdfFileId: record.pdfFileId,
         validUntil: record.validUntil,

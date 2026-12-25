@@ -9,6 +9,7 @@ import { formatRupees } from '../../screens/format';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { useRecordCommand } from '../screens/record-watch';
 import { useAsRead } from '../screens/use-as-read';
+import { CancelEnds } from './cancel-ends';
 
 export type OrderQuestion = 'release' | 'cancel';
 
@@ -146,7 +147,7 @@ function ReleaseQuestion({
   );
 }
 
-/** Cancelling says what stops with the order as far as it has come, and keeps the reason. */
+/** Cancelling says what this order has that ends with it, and keeps the reason. */
 function CancelQuestion({ order, open, moreLabel, onClose, onDone }: QuestionOf) {
   const t = useTranslations('orders.cancel');
   const orders = useTranslations('orders');
@@ -166,7 +167,12 @@ function CancelQuestion({ order, open, moreLabel, onClose, onDone }: QuestionOf)
         if (!isOpen) onClose();
       }}
       title={t('title', { number: order.soNo })}
-      detail={t(seen.state === 'draft' ? 'introDraft' : 'intro')}
+      detail={
+        <span className="flex flex-col gap-2">
+          <span>{t(seen.state === 'draft' ? 'introDraft' : 'intro')}</span>
+          {seen.state === 'draft' ? null : <CancelEnds order={order} />}
+        </span>
+      }
       confirmLabel={t('submit')}
       keepLabel={t('keep')}
       serious

@@ -48,6 +48,8 @@ export const DealerStandingRowDto = z
     /** Days beyond the credit days; null when nothing is late. */
     lateDays: z.number().int().min(1).nullable(),
     heldOrders: z.number().int().min(0),
+    /** How many of those the dealer's credit is in order for by now, so they can be confirmed. */
+    readyOrders: z.number().int().min(0),
     /** The figure is Tally's; otherwise it is entered by hand. */
     fromTally: z.boolean(),
   })
@@ -103,6 +105,7 @@ export const DealerStandingDto = DealerStandingRowDto.extend({
         orderNo: z.string(),
         total: MoneySchema,
         heldAt: z.iso.datetime(),
+        /** Why it would be held today; null once the dealer's credit is in order for it. */
         reason: CreditHoldReasonSchema.nullable(),
       })
       .strict(),

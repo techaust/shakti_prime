@@ -250,7 +250,7 @@ const REASON: Record<Exclude<QuoteGap, 'pump_unavailable'>, string> = {
   size_missing: 'sizing_incomplete',
   size_old: 'sizing_incomplete',
   size_out_of_bounds: 'sizing_incomplete',
-  pump_not_chosen: 'pump_curve_out_of_bounds',
+  pump_not_chosen: 'pump_not_chosen',
   price_tier_missing: 'quote_tier_missing',
   price_list_missing: 'quote_price_list_missing',
 };
