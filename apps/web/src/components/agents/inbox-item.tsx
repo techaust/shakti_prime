@@ -117,11 +117,12 @@ export function InboxItem({
               )}
             </p>
             <p className="text-text-muted text-body-dense [&_time]:whitespace-nowrap">
-              {agent === null ? null : `${t('item.suggests', { agent })}. `}
-              {t.rich(
-                item.kind === 'routed_work' ? 'item.passedOn' : 'item.suggested',
-                momentValues(item.createdAt),
-              )}
+              {agent === null
+                ? t.rich(
+                    item.kind === 'routed_work' ? 'item.passedOn' : 'item.suggested',
+                    momentValues(item.createdAt),
+                  )
+                : t.rich('item.suggestedBy', { agent, ...momentValues(item.createdAt) })}
             </p>
           </>
         }

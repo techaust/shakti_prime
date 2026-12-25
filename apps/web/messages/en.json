@@ -19439,7 +19439,7 @@
       }
     },
     "item": {
-      "suggests": "{agent} suggests this",
+      "suggestedBy": "Suggested by {agent}, <time>{when}</time>",
       "suggested": "Suggested <time>{when}</time>",
       "passedOn": "Passed on <time>{when}</time>",
       "openCustomer": "Open customer",

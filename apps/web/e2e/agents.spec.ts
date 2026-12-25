@@ -71,7 +71,7 @@ test.describe('as a tele-caller', () => {
 
     // The customer's page before: how many tasks carry the note.
     const item = await openSuggestion(page, note, 'Call to Kavita Saini');
-    await expect(item.getByText('Call notes suggests this.', { exact: false })).toBeVisible();
+    await expect(item.getByText('Suggested by Call notes,', { exact: false })).toBeVisible();
     await expect(item.getByText('Neha Saini')).toBeVisible();
     await expect(item.getByText('Follow up', { exact: true })).toBeVisible();
     const href = await item.getByRole('link', { name: 'Open customer' }).getAttribute('href');
