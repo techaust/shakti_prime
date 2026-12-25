@@ -486,6 +486,12 @@ What keeps each from 10:
 
 Found by seat 19: the return's form skips a line whose quantity it cannot read and says nothing (`typedQty` in `apps/web/src/screens/returns.ts`; it takes no comma at all). It names the line and what to write instead, and nothing is saved without it. When `feat/vs-stock` is on `main`, it takes the whole product's rule (`packages/ui/src/commas.ts`); until then the sentence alone. With the next round of mends.
 
+### 25-12-2026, the lead: the last mends, after seat 9's check
+
+**A, B and E** as the check proposes, each test seen to fail with its rule taken out. **C:** the rule of the comma for the whole product comes with `feat/vs-stock` (`packages/ui/src/commas.ts`, `typed-money.ts`); this branch takes it when that is on `main`, with a case for the credit note's amount and for the return's form (the entry of 25-12-2026 above). **D:** as the claim's own page does: `app.dispatch_order_facts()` names the customer to whoever may read that company's claims, in the list and in the search, with a case for a person of two roles.
+
+Do A, B, D and E now. Then lint, types, the unit tests, the suites and the journeys of the area, and `report: vs-returns ready`; C comes with the merge of `main`, which the lead calls. No further review.
+
 ## Review
 
 _Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
