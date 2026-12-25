@@ -2,12 +2,14 @@
 
 import type { SurplusSuggestionsDto } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { unholdSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
 import { AskedForm } from '../inventory/asked-form';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 
 /** The dialog loads on first use, so the picking screen carries none of its code until then. */
@@ -43,12 +45,10 @@ export function LeftoverStock({
   canUse: boolean;
 }) {
   const t = useTranslations('returns.leftovers');
-  const router = useRouter();
   const [using, setUsing] = useState<LeftoverLine | undefined>();
   const close = () => {
     setUsing(undefined);
   };
-  const unhold = useCommand(unholdSurplus);
   const shown = lines.filter(
     (l) =>
       suggestions.items.some((s) => s.itemId === l.itemId) ||
@@ -67,7 +67,6 @@ export function LeftoverStock({
       <ul className="flex flex-col gap-2">
         {shown.map((l) => {
           const held = suggestions.held.find((h) => h.lineId === l.id);
-          const atHub = here(l.itemId);
           return (
             <li
               key={l.id}
@@ -81,48 +80,30 @@ export function LeftoverStock({
                     {t('atHub', { qty: plainQty(s.qty), hub: s.hubName })}
                   </span>
                 ))}
-              {held === undefined ? null : <span>{t('held', { qty: plainQty(held.qty) })}</span>}
-              {canUse ? (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {atHub !== undefined && l.open > 0 ? (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      aria-label={t('useLabel', { item: l.itemName })}
-                      onClick={() => {
-                        setUsing(l);
-                      }}
-                    >
-                      {t('use')}
-                    </Button>
-                  ) : null}
-                  {held === undefined ? null : (
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      pending={unhold.pending}
-                      aria-label={t('putBackLabel', { item: l.itemName })}
-                      onClick={() => {
-                        unhold.run({ entityId, dispatchId, lineId: l.id }, () => {
-                          toast.success(t('putBackDone', { item: l.itemName }));
-                          router.refresh();
-                        });
-                      }}
-                    >
-                      {t('putBack')}
-                    </Button>
-                  )}
-                </div>
-              ) : null}
+              <Taken
+                entityId={entityId}
+                dispatchId={dispatchId}
+                line={l}
+                qty={held?.qty}
+                canUse={canUse}
+              >
+                {here(l.itemId) !== undefined && l.open > 0 ? (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    aria-label={t('useLabel', { item: l.itemName })}
+                    onClick={() => {
+                      setUsing(l);
+                    }}
+                  >
+                    {t('use')}
+                  </Button>
+                ) : null}
+              </Taken>
             </li>
           );
         })}
       </ul>
-      {unhold.failure === undefined ? null : (
-        <p role="alert" className="text-danger text-sm">
-          {t('putBackFailed')}
-        </p>
-      )}
       {using === undefined || usingHere === undefined ? null : (
         <AskedForm
           load={loadDialog}
@@ -142,5 +123,67 @@ export function LeftoverStock({
         </AskedForm>
       )}
     </section>
+  );
+}
+
+/**
+ * What a line holds of the leftovers, with the button that puts it back: as much as is said here,
+ * and when a colleague took more or less since, that is said first. `children` is the line's other
+ * button.
+ */
+function Taken({
+  entityId,
+  dispatchId,
+  line,
+  qty,
+  canUse,
+  children,
+}: {
+  entityId: number;
+  dispatchId: string;
+  line: LeftoverLine;
+  /** Nothing when the line holds none. */
+  qty: string | undefined;
+  canUse: boolean;
+  children: ReactNode;
+}) {
+  const t = useTranslations('returns.leftovers');
+  const router = useRouter();
+  const unhold = useCommand(unholdSurplus);
+  const said = (held: string) => t('held', { qty: plainQty(held) });
+  const { seen, changed, otherFailure } = useAsRead({ qty: qty ?? '0.000' }, unhold.failure, {
+    qty: { label: line.itemName, show: said },
+  });
+  return (
+    <>
+      {qty === undefined ? null : <span>{said(seen.qty)}</span>}
+      {canUse ? (
+        <div className="flex flex-wrap gap-2 pt-1">
+          {children}
+          {qty === undefined ? null : (
+            <Button
+              size="sm"
+              variant="secondary"
+              pending={unhold.pending}
+              aria-label={t('putBackLabel', { item: line.itemName })}
+              onClick={() => {
+                unhold.run({ entityId, dispatchId, lineId: line.id, seen }, () => {
+                  toast.success(t('putBackDone', { item: line.itemName }));
+                  router.refresh();
+                });
+              }}
+            >
+              {t('putBack')}
+            </Button>
+          )}
+        </div>
+      ) : null}
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
+      {otherFailure === undefined ? null : (
+        <p role="alert" className="text-danger text-sm">
+          {t('putBackFailed')}
+        </p>
+      )}
+    </>
   );
 }

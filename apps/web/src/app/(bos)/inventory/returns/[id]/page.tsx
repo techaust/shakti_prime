@@ -131,6 +131,7 @@ export default async function ReturnPage({
         returnNo: ret.returnNo,
         kind: ret.kind,
         party: party ?? t('work.partyHidden'),
+        lines: ret.lines,
         state: ret.state,
       }}
       start={start}

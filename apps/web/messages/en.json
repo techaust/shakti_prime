@@ -17716,6 +17716,8 @@
     "ask": {
       "notOpened": "The question did not open. Check your signal and try again.",
       "notYet": "Not yet",
+      "goods": "The goods on this return",
+      "fromBin": "from bin {bin}",
       "receiveTitle": "Take these goods in?",
       "receiveNote": "They go into a bin of their own until you decide on each. The order then counts them as still to deliver.",
       "receive": "Take them in",

@@ -13,6 +13,7 @@ import { AskedForm } from '../inventory/asked-form';
 import { useInBrowser } from '../inventory/use-in-browser';
 import { FailureWords } from '../screens/save-failure';
 import { useCommand } from '../screens/use-command';
+import { useReturnAsRead, type ShownLine } from './use-return-as-read';
 
 // The form is fetched when it is first opened.
 const loadSend = () => import('./send-dialog');
@@ -25,6 +26,8 @@ export interface ReturnFacts {
   kind: 'customer' | 'supplier';
   /** The customer it comes from, or the vendor it goes to. */
   party: string;
+  /** What the page shows of the goods: a question is about these. */
+  lines: readonly ShownLine[];
   /** Changes with every step, so that the keyboard finds its place again. */
   state: string;
 }
@@ -110,6 +113,7 @@ export interface ReturnAskProps {
 function ReceiveQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps) {
   const t = useTranslations('returns.ask');
   const receive = useCommand(receiveReturn);
+  const { seen, changed, otherFailure } = useReturnAsRead(ret.lines, receive.failure);
   return (
     <Question
       open
@@ -119,11 +123,12 @@ function ReceiveQuestion({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps
       confirmLabel={t('receive')}
       keepLabel={t('notYet')}
       pending={receive.pending}
-      error={receive.failure === undefined ? undefined : <FailureWords failure={receive.failure} />}
+      error={otherFailure === undefined ? undefined : <FailureWords failure={otherFailure} />}
+      changed={changed}
       returnFocusTo={returnFocusTo}
       failed={t('notOpened')}
       onConfirm={() => {
-        receive.run({ entityId: ret.entityId, returnId: ret.id }, () => {
+        receive.run({ entityId: ret.entityId, returnId: ret.id, seen }, () => {
           onDone(t('received'));
         });
       }}

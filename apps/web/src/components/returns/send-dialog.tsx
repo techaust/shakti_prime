@@ -1,6 +1,7 @@
 'use client';
 
 import { Field, Input } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import { sendReturn } from '../../actions/returns';
@@ -9,6 +10,7 @@ import { FormDialog } from '../dispatch/dispatch-actions';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import type { ReturnAskProps } from './return-tasks';
+import { useReturnAsRead } from './use-return-as-read';
 
 /**
  * Goods leave for their vendor, with the vehicle's number; above the e-way bill's limit the command
@@ -17,6 +19,7 @@ import type { ReturnAskProps } from './return-tasks';
 export function SendDialog({ ret, returnFocusTo, onClose, onDone }: ReturnAskProps) {
   const t = useTranslations('returns.ask');
   const send = useCommand(sendReturn);
+  const { seen, changed, otherFailure } = useReturnAsRead(ret.lines, send.failure);
   return (
     <FormDialog
       id="return-send"
@@ -24,7 +27,7 @@ export function SendDialog({ ret, returnFocusTo, onClose, onDone }: ReturnAskPro
       intro={t('sendNote')}
       confirm={t('send')}
       pending={send.pending}
-      failure={send.failure}
+      failure={otherFailure}
       returnFocusTo={returnFocusTo}
       onClose={onClose}
       onSubmit={(data) => {
@@ -35,6 +38,7 @@ export function SendDialog({ ret, returnFocusTo, onClose, onDone }: ReturnAskPro
           {
             entityId: ret.entityId,
             returnId: ret.id,
+            seen,
             ...(vehicleNo === '' ? {} : { vehicleNo }),
             ...(ewbNo === '' ? {} : { ewbNo, ewbValidUntil: until ?? '' }),
           },
@@ -58,6 +62,7 @@ export function SendDialog({ ret, returnFocusTo, onClose, onDone }: ReturnAskPro
           </Field>
         </div>
       </Fold>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
     </FormDialog>
   );
 }
