@@ -1,15 +1,7 @@
 seat: 12
 max_agents: 2
-updated: 25-12-2026 07:41 UTC
+updated: 25-12-2026 11:12 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1130
-role: fix
-branch: feat/production-only
-run_file: docs/runs/phase7/production-only.md
-wait_for: none
-done_when: report: production-only, the first round of mends
-note: Your own slice. The lead's ruling of 25-12-2026 on seat 1's review: only the part under 'Now'. E1 first (no release can be built today), then E2. Seats 18 and 14 still review what empties: leave work.ts, back.ts, look.ts and command.ts as they are until the lead rules on theirs. The lead has ruled on E1 (the word 'E1, and the second round' at the end of the report): go on with it.
 
 lane: 1118
 role: build
