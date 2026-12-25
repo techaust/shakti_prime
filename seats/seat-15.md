@@ -1,6 +1,6 @@
 seat: 15
 max_agents: 2
-updated: 25-12-2026 15:08 UTC
+updated: 25-12-2026 16:04 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1158
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/fu-files-certain.md
 wait_for: none
 done_when: report: fu-files-certain fixes
 note: You built it: the lead's ruling at the end of the report, the first and the fourth point first. Beside lane 1173, two agents at most.
+
+lane: 1212
+role: review
+branch: fix/fu-stop-kept
+run_file: docs/runs/phase7/fu-stop-kept.md
+wait_for: report: fu-stop-kept done
+done_when: review: fu-stop-kept second done
+note: The second review of a Tier A slice: the key and what a guess at a number gives; two at once; the ways in and out nobody listed.
