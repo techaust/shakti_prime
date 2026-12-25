@@ -157,13 +157,18 @@ export type PrivacyCopyChatDto = z.infer<typeof PrivacyCopyChatDto>;
 export const PrivacyLeftOutDto = z.object({ chats: z.array(PrivacyCopyChatDto) }).strict();
 export type PrivacyLeftOutDto = z.infer<typeof PrivacyLeftOutDto>;
 
-/** `privacy.request.copy_chat.choose`: whether one of them is the asker's. */
+/** How far the chat went on the page that shows its last message: a later one may be anyone's. */
+export const PrivacyCopyChatAsRead = PrivacyCopyChatDto.pick({ at: true });
+export type PrivacyCopyChatAsRead = z.infer<typeof PrivacyCopyChatAsRead>;
+
+/** `privacy.request.copy_chat.choose`: whether one of them is the asker's, by what was read of it. */
 export const ChoosePrivacyCopyChatInput = z
   .object({
     entityId: EntityIdSchema,
     requestId: IdSchema,
     threadId: IdSchema,
     choice: PrivacyCopyChoiceSchema,
+    seen: PrivacyCopyChatAsRead,
   })
   .strict();
 export type ChoosePrivacyCopyChatInput = z.input<typeof ChoosePrivacyCopyChatInput>;

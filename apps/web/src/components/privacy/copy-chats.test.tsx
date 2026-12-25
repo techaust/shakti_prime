@@ -77,7 +77,13 @@ describe('the chats a copy leaves out', () => {
     expect([radio('theirs')?.checked, radio('not_theirs')?.checked]).toEqual([false, false]);
     await acted(() => radio('theirs')?.click());
     expect(sent).toEqual([
-      { entityId: 1, requestId: REQUEST.id, threadId: CHAT.recordId, choice: 'theirs' },
+      {
+        entityId: 1,
+        requestId: REQUEST.id,
+        threadId: CHAT.recordId,
+        choice: 'theirs',
+        seen: { at: CHAT.at },
+      },
     ]);
     // Another press waits for the first to be saved: what is shown is what was saved last.
     await acted(() => radio('not_theirs')?.click());
@@ -102,6 +108,30 @@ describe('the chats a copy leaves out', () => {
     await acted(() => radio('theirs')?.click());
     answers[1]?.({ ok: false, error: 'privacy_item_missing' });
     await settled();
+    expect(read.times).toBe(1);
+  });
+
+  it('ask to open the case again when a message came since it was read', async () => {
+    await shown([CHAT]);
+    await acted(() => radio('theirs')?.click());
+    const at = '2026-11-20T06:00:00.000Z';
+    answers[0]?.({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: ['at'], by: null, at, now: { at } },
+    } as unknown as ActionResult<unknown>);
+    await settled();
+    expect(radio('theirs')?.checked).toBe(false);
+    // The notice's code comes when it is first needed.
+    await vi.waitFor(async () => {
+      await settled();
+      expect(text()).toContain(en.common.changed.heading);
+    });
+    expect(text()).toContain(words.lastMessage);
+    const open = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === en.common.changed.openAgain,
+    );
+    await acted(() => open?.click());
     expect(read.times).toBe(1);
   });
 

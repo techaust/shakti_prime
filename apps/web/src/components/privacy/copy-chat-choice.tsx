@@ -6,8 +6,16 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { choosePrivacyCopyChat } from '../../actions/privacy';
+import { onDemand } from '../companies/on-demand';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
+
+const CopyChatChanged = onDemand(
+  () => import('./copy-chat-changed').then((m) => m.CopyChatChanged),
+  ({ openAgain }) => {
+    openAgain();
+  },
+);
 
 /** Whose one chat is: saved as it is pressed, and put back when it could not be. */
 export function CopyChatChoice({
@@ -15,6 +23,7 @@ export function CopyChatChoice({
   requestId,
   threadId,
   what,
+  at,
   saved,
 }: {
   entityId: number;
@@ -22,6 +31,8 @@ export function CopyChatChoice({
   threadId: string;
   /** The chat's day and first words, for a screen reader. */
   what: string;
+  /** When its last message came, as the page shows it. */
+  at: string;
   saved: PrivacyCopyChoice | null;
 }) {
   const t = useTranslations('privacy.copy.chats');
@@ -42,7 +53,7 @@ export function CopyChatChoice({
           const was = choice;
           if (next === was || pending) return;
           setChoice(next);
-          run({ entityId, requestId, threadId, choice: next }, () => undefined, {
+          run({ entityId, requestId, threadId, choice: next, seen: { at } }, () => undefined, {
             onFailed: ({ error }) => {
               setChoice(was);
               // Only a chat the case no longer asks about makes this list wrong.
@@ -57,7 +68,17 @@ export function CopyChatChoice({
       />
       {failure === undefined ? null : (
         <div className="basis-full">
-          <FailureMessage failure={failure} />
+          {failure.asRead === undefined ? (
+            <FailureMessage failure={failure} />
+          ) : (
+            <CopyChatChanged
+              page={{ at }}
+              failure={failure}
+              openAgain={() => {
+                router.refresh();
+              }}
+            />
+          )}
         </div>
       )}
     </>

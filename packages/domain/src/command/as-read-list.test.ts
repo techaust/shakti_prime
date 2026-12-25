@@ -23,7 +23,7 @@ const ASKS = `
     projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
-    projects.project.assign projects.subsidy.application.update projects.template.publish
+    privacy.request.copy_chat.choose projects.project.assign projects.subsidy.application.update projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record

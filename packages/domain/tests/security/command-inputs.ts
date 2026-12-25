@@ -475,6 +475,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     requestId: newId(),
     threadId: newId(),
     choice: 'theirs',
+    seen: { at: '2026-11-30T05:00:00.000Z' },
   },
   'privacy.incident.record': {
     entityId: 1,

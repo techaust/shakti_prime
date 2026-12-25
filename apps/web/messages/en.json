@@ -16710,6 +16710,7 @@
         "intro": "These WhatsApp chats are not on any customer, and someone else has the same phone number. Read each one, then choose. Only a chat you mark Theirs goes into the copy, so choose before you prepare it. If you change a choice, prepare a new copy.",
         "answered": "These WhatsApp chats are not on any customer, and someone else has the same phone number. Only a chat marked Theirs could go into the copy.",
         "legend": "Whose chat this is: {what}",
+        "lastMessage": "The last message",
         "notChosen": "Not chosen",
         "hidden": "You can't open this chat, so you can't choose. An Executive who can open it needs to."
       }

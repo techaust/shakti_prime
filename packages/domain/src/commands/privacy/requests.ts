@@ -8,6 +8,7 @@ import {
   newId,
   PrivacyErasedDto,
   PrivacyErasureSchema,
+  PrivacyCopyChatAsRead,
   PrivacyCopyChatChosenDto,
   PrivacyExportRequestedDto,
   PrivacyItemChosenDto,
@@ -24,6 +25,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -548,7 +550,8 @@ export const choosePrivacyItem = defineCommand({
 /**
  * `privacy.request.copy_chat.choose`: whether a chat with no customer, on a number somebody else has
  * too, is the asker's (`app.choose_privacy_copy_chat()`). Only one said to be theirs is in their
- * copy, and a message in it after that asks again. A copy made before keeps what it held.
+ * copy, and a message in it after that asks again; one that came since the page was read (`seen`)
+ * refuses the choice. A copy made before keeps what it held.
  */
 export const choosePrivacyCopyChat = defineCommand({
   name: 'privacy.request.copy_chat.choose',
@@ -582,6 +585,10 @@ export const choosePrivacyCopyChat = defineCommand({
         reason: 'privacy_item_hidden',
       });
     }
+    // The choice stands for the chat as it was when it was saved, so a message that came since the
+    // page was read takes it back: nobody has read whose that one is.
+    const now = { at: new Date(was.at).toISOString() };
+    await assertAsRead(ctx, { seen: input.seen, now, dto: PrivacyCopyChatAsRead, by: now });
     ctx.audit({
       aggregateType: 'privacy_request',
       aggregateId: row.id,

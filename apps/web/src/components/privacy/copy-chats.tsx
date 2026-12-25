@@ -34,6 +34,7 @@ function Chat({
           requestId={request.id}
           threadId={chat.recordId}
           what={[formatDate(chat.at), chat.text?.slice(0, 80)].filter((x) => x).join(', ')}
+          at={chat.at}
           saved={chat.choice}
         />
       ) : (

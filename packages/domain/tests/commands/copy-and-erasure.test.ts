@@ -3,6 +3,7 @@ import {
   type Principal,
   PRIVACY_COVERAGE,
   PRIVACY_TAKEN,
+  type PrivacyCopyChatAsRead,
   type PrivacyCopyChatDto,
   type PrivacyCopyChoice,
 } from '@shakti/contracts';
@@ -25,6 +26,7 @@ import {
   exportPrivacyRequest,
 } from '../../src/commands/privacy/requests';
 import { listPrivacyLeftOut } from '../../src/queries/privacy/items';
+import { toldOf } from '../as-read-press';
 import {
   choose,
   customer,
@@ -87,8 +89,26 @@ const askedOf = (requestId: string, who = exec): Promise<PrivacyCopyChatDto[]> =
     async (ctx) => (await listPrivacyLeftOut(ctx, { entityId: 1, requestId })).chats,
   );
 
-const say = (requestId: string, threadId: string, choice: PrivacyCopyChoice, who = exec) =>
-  run(who, choosePrivacyCopyChat, { entityId: 1, requestId, threadId, choice });
+/** How far the case's page showed a chat; any time for one that it does not show. */
+const pageOf = async (requestId: string, threadId: string): Promise<PrivacyCopyChatAsRead> => {
+  const chat = (await askedOf(requestId)).find((c) => c.recordId === threadId);
+  return { at: chat?.at ?? new Date().toISOString() };
+};
+
+const say = async (
+  requestId: string,
+  threadId: string,
+  choice: PrivacyCopyChoice,
+  who = exec,
+  seen?: PrivacyCopyChatAsRead,
+) =>
+  run(who, choosePrivacyCopyChat, {
+    entityId: 1,
+    requestId,
+    threadId,
+    choice,
+    seen: seen ?? (await pageOf(requestId, threadId)),
+  });
 
 interface Chat {
   thread: string;
@@ -172,6 +192,25 @@ describe('a chat with no customer, in the person’s copy', () => {
     );
     expect(await askedOf(requestId)).toMatchObject([{ choice: null }]);
     expect(await holds(requestId)).toEqual([false, 0, true]);
+  });
+
+  it('is not said to be theirs by a page that a message reached since', async () => {
+    const c = await customer();
+    await sharing(c);
+    const chat = await unmatched(c.phone);
+    const requestId = await inHand('access', about(c.person));
+    const page = await pageOf(requestId, chat.thread);
+    await asMigrator(
+      (m) =>
+        m`update whatsapp_threads set last_inbound_at = now() + interval '1 minute' where id = ${chat.thread}`,
+    );
+    const now = await pageOf(requestId, chat.thread);
+    const told = await toldOf(say(requestId, chat.thread, 'theirs', exec, page));
+    expect(told).toMatchObject({ changed: ['at'], now });
+    // Nothing is said of it, so nothing of it is told, until it is read as it stands.
+    expect(await askedOf(requestId)).toMatchObject([{ choice: null }]);
+    await say(requestId, chat.thread, 'theirs', exec, now);
+    expect(await askedOf(requestId)).toMatchObject([{ choice: 'theirs' }]);
   });
 
   it('is said to be theirs only by who handles the case, while it is in hand, and only when asked about', async () => {

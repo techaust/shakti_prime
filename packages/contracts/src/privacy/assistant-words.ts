@@ -25,7 +25,11 @@ export const ASSISTANT_WORDS: Readonly<Record<string, AssistantWordsEntry>> = {
     words: [],
     codes: ['entityId', 'opportunityId', 'occasion', 'quoteId', 'templateName'],
   },
-  'crm.opportunity.assign': { words: [], codes: ['entityId', 'opportunityId', 'ownerId'] },
+  // `seen` is the person's press; no draft has a page. It holds an id here, and keys of papers below.
+  'crm.opportunity.assign': {
+    words: [],
+    codes: ['entityId', 'opportunityId', 'ownerId', 'seen'],
+  },
   'crm.duplicate.suggest': {
     words: [],
     codes: ['entityId', 'opportunityId', 'otherOpportunityId'],
@@ -38,7 +42,7 @@ export const ASSISTANT_WORDS: Readonly<Record<string, AssistantWordsEntry>> = {
     words: [],
     codes: ['entityId', 'projectId', 'milestoneId', 'engineerId', 'crewId', 'startsAt', 'endsAt'],
   },
-  'documents.request.create': { words: [], codes: ['entityId', 'projectId', 'stepKey'] },
+  'documents.request.create': { words: [], codes: ['entityId', 'projectId', 'stepKey', 'seen'] },
   'projects.sla.alert': { words: [], codes: ['entityId', 'projectId', 'milestoneId'] },
   'sales.quote.create': {
     words: [],
