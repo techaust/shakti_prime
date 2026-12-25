@@ -117,6 +117,14 @@ On e07396226 and, for what changed after it, on 3c5eae298, in the cloud VM of se
 
 It stands joined there since 12:16 India time, with the projects' and the settings' newer words (`submittedAt` beside the day and the load of an approval; the papers' `requirementKeys` before the customer's are picked out; `lastDay` in the commission). Take in `origin/join/two` in place of its own branch: it holds `feat/vs-areas` as it goes to `main`, purchasing, and both parts. One line more is this slice's: `crm.commission_rule.set`, whose form does not send `seen` yet (WAITS, `fix/fu-seen-areas`). What the settings already send under `opened` or `shown` counts as `seen` in the list and needs no second name.
 
+### 25-12-2026, 20:33, the lead: the review ruled; seat 17 mends it
+
+Every table counted and hashed after a refused press: thank you. 1 and 2 hold `main` up, not `join/two`. Seat 17 builds all six on this branch after one merge of `origin/join/two`:
+- **1:** what a form was opened with is what it sends, here as in every other form; a page read again behind it is told as a change, by name. The press again after a lost answer goes with its first key and its first reading, so that it is one save. If `record-watch` of `feat/vs-sales` (in `join/two`) fits the lists of prices, use it.
+- **2:** no repeated Enter, and none in the first second after a refusal; tested both ways. Look at the other boxes that save by Enter (a count, a target, a pick).
+- **3, 4:** the cases. **5:** "Sent again". **6:** `submittedAt` for the return of papers too; its line moves from SAFE to ASKS.
+`report: fu-seen-areas mends`. No limit is raised.
+
 ## Review
 
 Seat 17 (lane 1108), 25-12-2026, of what this slice adds on 9dd39ff2c. **Verdict: not yet. Findings 1 and 2 change first; both are small and in the pages of the prices alone. The twelve commands, their locks, who is told what and the other forms are sound.** The line of `ci.yml` below must also be in before CI can pass.
