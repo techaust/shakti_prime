@@ -298,3 +298,9 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - **`feat/vs-settings`** (company settings) takes in the leaving at seat 16 (lane 1103); `598aec8ab` holds its pictures and three journeys.
 - `names.py` (every name imported is exported), `broke.sh <run>`, `held.sh` (held checks), `pattern.py` (the copy lint's word list).
 - **When `fix/fu-told-whatsapp` and `fix/fu-erase-assistants` meet:** whichever merges second keeps its text of `app.whatsapp_claim_send()` and adds `t.wa_id is not null` for every kind of message (`assistant-words.test.ts` fails without it). `fix/fu-lead-asker` redefines `app.erase_privacy_subject()` and `app.privacy_export_records()` as well.
+
+## 25-12-2026, 10:30: four pull requests, the areas all built
+- **On `main`:** #493 Home, #494 the erasure. **Open, each needs the label:** #495 (green at 10:01), #492 (Money: last run from ce12e808d), #496 (`feat/vs-areas`: prices, projects, a person who leaves, part one of what was read).
+- **Built and in review:** customers (lanes 1110, 1111), sales' fixes (1112, 1113), the assistants' screens (1114), what the phone keeps (1014).
+- **At their joins:** stock (1106), company settings (1103), leads' room on Calling (1089).
+- **To the owner, 10:01:** 495 is ready for the label; `continue` for seats 1 to 5, 11, 12, 13, 15 and 18 (told at 09:03).
