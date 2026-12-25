@@ -498,13 +498,17 @@ Opus 5.6 at high, in the cloud, on `fc8dcfe76` (the code of `1700477da`). I buil
 
 ### 25-12-2026, seat 5 (lane 1111): the data and the rights
 
+**Verdict: at `6827e5892` I found nothing in the data, the rights or the races that stops this merge: the two that mattered, a number on the do-not-disturb list that was dialled through another record (N5) and an enquiry left on a joined-away customer (N1), are mended and hold under every run that found them; what is left is the board's own test to be put right first, two reads of the Executive over 300 ms (P1, P2) and small points.**
+
 **For seat 13, before its report**
 0. **`packages/domain/tests/queries/lead-board.test.ts` fails:** its list of what a card of the board holds ("Only what a card shows ...") lacks `callBlock`. So on `d6e5c501d` (run) and still at `6827e5892` (read).
 1. N5, N1, N2, D2, D3 and D4 are mended at `6827e5892` and tried here (part 5). `project-visits.ts:262` still reads do-not-disturb from the one row.
 
 Opus 5.6 at high, in the cloud, on the code of `1700477da`, database on 54331. I built none of this slice.
 
-**So far, on what is run below: nothing this slice made in the data or the rights stops its merge, but the number of N5 is dialled though we know it is on the do-not-disturb list, and that needs its own mend before any promotional call goes out.** The lane stopped here because seat 13's code came onto the branch (`d6e5c501d`), as its note says. **Not done:** the plans and times at 50,000 customers, D3 and D5 written up beside seat 14's, the pools asked again on a quiet database, the whole run of the rules in part 4, and seat 13's fixes, of which I only read the migration.
+Parts 1 to 4 were run on the code as it was before the fix round, part 5 and 6 on seat 13's. N1, N2 and N5 stand below as they were found.
+
+**Not checked:** 0479 by the migrator in its last form (I put its last version on my database by hand); the five suites named in part 4, the web's tests and the journeys; seat 13's work after `6827e5892`; for a separation, whether a row stands on the wrong one of the two customers, but for enquiries, missed calls and chats; a call answered, a quote made and a dispatch beside a join; the do-not-disturb register itself, which this machine does not have.
 
 #### 1. Joining and separating beside other writes
 
@@ -634,6 +638,31 @@ Read: 0479, the domain and the contracts up to `6827e5892`. **0479 had grown aft
 |---|---|---|---|---|
 | P1 | medium | **The Executive's counts of the customers' views, 588 ms** (its report said 247) | three counts one after the other: every relationship (300), the open work (240), the pairs. My first run said 1,167; that was with 15,000 pairs my own test runs had left, so do not work from that number | new with this slice |
 | P2 | medium | **The Executive's With open work, 574 ms** (its report said 207; the others 160 to 265) | the statement that finds the page reads all 57,000 open things, sorts them on disk (3 MB) and keeps the first 51 | new with this slice |
-| P3 | low | **The board of an Executive, 314 to 327 ms** | `calledLeads()` (100) and the customers of 400 cards, now with the two questions about each number (80). The same data on `1700477da`, before the fix round: 257. The number's question costs a board some 50 to 70 ms and a list nothing that shows | the board of all companies at once is new |
-| P4 | low, not a likely search | **A word that every customer has:** leads 0.5 to 2.4 s, customers and their counts 0.3 to 1 s | `app.lead_search_ids()` and `app.customer_search_ids()` rank or sort all 50,000 they find to give 200. **With a surname that one customer in ten has, 5,000 of them, every search and count is under 300** (last rows) | the two definers are older than this slice; the leads list asks for 200 where the search above every screen asks for a few |
+| P3 | low | **The board of an Executive, 314 to 327 ms** | `calledLeads()` (100) and the customers of 400 cards, now with the two questions about each number (80). The same data on `1700477da`, before the fix round: 257. The number's question costs a board some 50 to 70 ms and a list nothing that shows | **not so before:** one read for an Executive's four companies took 109 on `33582219d`; what a card waits for came with this slice |
+| P4 | low, not a likely search | **A word that every customer has:** leads 0.5 to 2.4 s, customers and their counts 0.3 to 1 s | `app.lead_search_ids()` and `app.customer_search_ids()` rank or sort all 50,000 they find to give 200. **With a surname that one customer in ten has, 5,000 of them, every search and count is under 300** (last rows) | **so before too** (run on `33582219d`, the same data as the last table): the search of leads above every screen 2,534 for an Executive, now 2,466 in the list; customers 352 to 814, now 399 to 818. New is that the leads list searches this way |
 
+**One company with most of the customers** (48,700 of them in company 1, 12 runs; no search by a rare word or a number passes 300)
+
+| Read | GM | Team lead | Team lead, 2 | Caller | Converter | Inventory |
+|---|---|---|---|---|---|---|
+| leads open | 55 / 61 | 71 / 81 | 76 / 86 | 54 / 56 | 49 / 54 | - |
+| Needs attention, To call | 170 / 193 | 90 / 128 | 94 / 100 | 66 / 69 | 55 / 60 | - |
+| lead counts | 177 / 194 | 52 / 75 | 51 / 65 | 14 / 15 | 10 / 12 | - |
+| board | **303 / 355** | 259 / 290 | **293 / 341** | 13 / 14 | 66 / 71 | - |
+| customers all | 121 / 159 | 178 / 190 | 180 / 196 | 163 / 181 | 177 / 212 | 127 / 166 |
+| customers all, row 2000 | 147 / 174 | 224 / 250 | 237 / 261 | 199 / 225 | 180 / 203 | 136 / 156 |
+| customers with work | **488 / 513** | **276 / 323** | **283 / 379** | 226 / 238 | **321 / 388** | 92 / 118 |
+| customer counts | **453 / 503** | 260 / **302** | **400 / 451** | 186 / 207 | 276 / **312** | 221 / 230 |
+
+So P1 and P2 reach a General Manager, a team lead and a converter once one company holds most customers. The list of all customers itself is 1.4 to 2.1 times what it was before this slice (63 to 130 then, 125 to 219 now, on this data), for what is open, the last contact and the call beside each; it stays under 300. **A mend for both:** With open work needs only the first 51, so take the longest waiting of each kind through its own index before they are put together; and count past a limit as "more than", as Closed leads are.
+
+#### 7. D1 to D6 of seat 14
+
+| # | My own way | Severity |
+|---|---|---|
+| D1 | read: the card had no reason with it. Mended; it costs the board some 60 ms (P3) | as seat 14's |
+| D2 | run. The lists were only where it showed: the call itself was placed (N5). Mended | **higher: high, for the dial** |
+| D3 | run: two companies, neither waited, both added. Mended, run | as seat 14's |
+| D4 | read, then the mended page run in 18 cases against the join | as seat 14's |
+| D5 | run on the tables: row security gives a customer's chats and their messages to an Inventory Manager for every customer, and to a Field Engineer for one they look after. The screen shows them no more, the server still answers. For `fu-chat-readers`, as the lead ruled | a question, ruled |
+| D6 | run: the whole number is in People and places for all who open a customer. As on `main`, ruled so | a question, ruled |
