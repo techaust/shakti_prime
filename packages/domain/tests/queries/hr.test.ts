@@ -313,7 +313,9 @@ describe('getEmployee', () => {
 describe('getLeaveScreen', () => {
   it('a person sees their own record, types, balance and requests, and nothing to decide', async () => {
     const screen = await asPrincipal(callerA, (ctx) => getLeaveScreen(ctx));
-    expect(screen.own).toEqual([{ id: aEmployee.id, entityId: E, name: `Asha ${TAG}` }]);
+    expect(screen.own).toEqual([
+      { id: aEmployee.id, entityId: E, name: `Asha ${TAG}`, goesTo: ['HR Reads Lead'] },
+    ]);
     expect(screen.leaveTypes.map((t) => t.id)).toEqual(
       expect.arrayContaining([casual.id, unused.id]),
     );

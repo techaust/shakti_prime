@@ -612,9 +612,7 @@ describe('a person taken off a project', () => {
     expect(told.details?.reason).toBe('visits_of_project');
     await press(planner, assignProject, { ...input, seen: told.details?.asRead?.now });
     expect(await needs(slot.id)).toBe(true);
-    const page = await read(planner, (ctx) =>
-      scheduleVisit(ctx, { entityId: E, slotId: slot.id }),
-    );
+    const page = await read(planner, (ctx) => scheduleVisit(ctx, { entityId: E, slotId: slot.id }));
     expect(page.visit.conflicts).toMatchObject([{ kind: 'cannot_go', personId: who.id }]);
   });
 });
@@ -777,9 +775,10 @@ describe('two at once: whoever comes second is told', () => {
         const met = moveFirst
           ? await meets(await heldCommand(planner, moveSlot, move), second(who, command, input))
           : await meets(await heldCommand(who, command, input), second(planner, moveSlot, move));
-        expect([met.waited, met.other?.[0]], `${kind}, the move first: ${String(moveFirst)}`).toEqual(
-          [true, moveFirst ? afterMove : beforeMove],
-        );
+        expect(
+          [met.waited, met.other?.[0]],
+          `${kind}, the move first: ${String(moveFirst)}`,
+        ).toEqual([true, moveFirst ? afterMove : beforeMove]);
       }
     }
   });

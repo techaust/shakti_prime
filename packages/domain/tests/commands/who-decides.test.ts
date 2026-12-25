@@ -162,7 +162,8 @@ describe('who decides now (app.who_decides())', () => {
     const gone = await rule(
       theirs,
       'hr.leave.approve',
-      (m) => m`update employees set left_on = current_date - 5, active = false where id = ${leaver.employeeId}`,
+      (m) =>
+        m`update employees set left_on = current_date - 5, active = false where id = ${leaver.employeeId}`,
     );
     expect(gone.how).toEqual(['general_manager']);
   });

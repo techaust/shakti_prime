@@ -287,6 +287,12 @@ import {
   readEmployeeLeaving,
   readPersonStanding,
 } from '../../src/queries/hr/leaving';
+import { readRoleChange } from '../../src/queries/admin/role-change';
+import {
+  readLastDayVisits,
+  readLeaveVisits,
+  readProjectLeaversVisits,
+} from '../../src/queries/projects/visits-in-the-way';
 // HR's settings pages.
 import { countShiftPeople } from '../../src/queries/hr/settings';
 // HR2 attendance review
@@ -547,6 +553,7 @@ import {
   checkScheduleVisit,
   listCrews,
   listUnavailability,
+  listVisitsWithoutPerson,
   scheduleBoard,
   scheduleCounts,
   scheduleQueue,
@@ -1145,6 +1152,16 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getEmployee: (ctx) => getEmployee(ctx, { id: newId() }),
   readEmployeeLeaving: (ctx) => readEmployeeLeaving(ctx, { id: newId() }),
   readPersonStanding: (ctx) => readPersonStanding(ctx, { userId: newId() }),
+  listVisitsWithoutPerson: (ctx) => listVisitsWithoutPerson(ctx, { entityId: 1 }),
+  readRoleChange: (ctx) =>
+    readRoleChange(ctx, {
+      userId: ctx.principal.id,
+      entityRoles: [{ entityId: 1, roleKey: 'store_manager' }],
+    }),
+  readLeaveVisits: (ctx) => readLeaveVisits(ctx, { id: newId() }),
+  readLastDayVisits: (ctx) => readLastDayVisits(ctx, { id: newId(), leftOn: '2099-01-05' }),
+  readProjectLeaversVisits: (ctx) =>
+    readProjectLeaversVisits(ctx, { entityId: 1, projectId: newId(), personIds: [newId()] }),
   listNightClosed: (ctx) => listNightClosed(ctx),
   listLeftSignIns: (ctx) => listLeftSignIns(ctx),
   getHrChoices: (ctx) => getHrChoices(ctx, { entityId: 1 }),

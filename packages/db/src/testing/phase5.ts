@@ -1926,7 +1926,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   ExpenseApprovalClaimDto: {
     slice: 'FN5',
     fields: words(`accountsApproval accountsApprove amount at by can category description entityId
-      id lines managerApproval managerApprove mine overBy overLimit person policyLimit project
+      goesTo id lines managerApproval managerApprove mine overBy overLimit person policyLimit project
       projectNo reason receiptFileId reimbursedAt reject rejection spentOn state submittedAt total`),
   },
   ExpenseReimbursementListDto: {
@@ -1999,20 +1999,20 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       requestCount requests shift shiftId
       startTime state toDate userId weeklyOffDays withdrawReason withdrawnAt`),
   },
-  HrChoicesDto: { slice: 'HR1', fields: words('id managers name people shifts') },
+  HrChoicesDto: { slice: 'HR1', fields: words('claims decidesInPlace hrSignIns id leave managers name people shifts') },
   LeaveScreenDto: {
     slice: 'HR1',
     fields: words(`approvedToDate balance balances canApprove canCancel canTakeBack count days
-      decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
+      decidedAt decisionNote employeeId employeeName entityId fromDate goesTo id leaveTypeId leaveTypeName
       leaveTypes left leftAfter name names note otherWaitingDays othersAway own requests state toDate toDecide
-      withdrawReason withdrawnAt`),
+      withdrawReason withdrawnAt yours`),
   },
   LeaveDecisionDto: {
     slice: 'HR1',
     fields: words(`approvedToDate balance canApprove canCancel canDecide canTakeBack count days
-      decidedAt decisionNote employeeId employeeName entityId fromDate id leaveTypeId leaveTypeName
+      decidedAt decisionNote employeeId employeeName entityId fromDate goesTo id leaveTypeId leaveTypeName
       leftAfter mine names note otherWaitingDays othersAway state toDate withdrawReason
-      withdrawnAt`),
+      withdrawnAt yours`),
   },
   // My work and people: leave before it is asked for, who is away, and the staff.
   DaysOffDto: { slice: 'HR1', fields: words('date days kind') },

@@ -1592,7 +1592,9 @@ describe("what still stands in a person's name", () => {
     const p = await staff([{ entityId: E, roleKey: 'sales_team_lead', teamId }]);
     expect(await standing(exec, p.id)).toEqual({
       openLeads: [],
+      projects: [],
       visits: [],
+      chats: [],
       leaveToDecide: [],
       correctionsToDecide: [],
       claimsToDecide: [],
@@ -1629,7 +1631,9 @@ describe("what still stands in a person's name", () => {
     // HR reads what it keeps, and is told of nothing else.
     expect(await standing(hr, p.id)).toEqual({
       openLeads: null,
+      projects: null,
       visits: null,
+      chats: null,
       leaveToDecide: [{ entityId: E, count: 1 }],
       correctionsToDecide: [],
       claimsToDecide: null,

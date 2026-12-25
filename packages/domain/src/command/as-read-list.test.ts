@@ -29,7 +29,8 @@ const ASKS = `
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
-    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue`;
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue hr.leave.approve
+    hr.employee.deactivate admin.user.role.set`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -103,9 +104,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'admin.user.two_factor.reset': 'A person: Reset the authenticator app',
     'admin.user.suspend': 'A person: Suspend, but beside whoever left, which sends it',
   },
-  'fix/fu-two-tabs': {
-    'admin.user.role.set': 'A team member: Roles',
-  },
   'fix/fu-seen-areas': {
     'crm.commission_rule.set': 'Settings, work: Commission',
   },
@@ -151,6 +149,8 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
   'a new record, which nobody has read; its input asks for `seen` of a change': `
     projects.crew.save`,
+  'the visits in the way: left out it says that none was named, and is refused where one stands': `
+    hr.leave.approve hr.employee.deactivate admin.user.role.set projects.project.assign`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
@@ -196,7 +196,7 @@ const SAFE: Readonly<Record<string, string>> = {
     procurement.vendor.archive documents.document.unfile documents.document.view
     documents.trial.set documents.intake.view tally.connector.map tally.connector.unmap
     tally.connector.retire_key tally.connector.revoke tally.release.publish
-    procurement.po.pdf.request procurement.reorder_rule.remove hr.employee.deactivate
+    procurement.po.pdf.request procurement.reorder_rule.remove
     finance.recon.unlink finance.stock_valuation.revise admin.flag.set field.device.revoke
     crm.loan.gates.waive crm.lender.update projects.qc.submit hr.attendance.review
     projects.unavailability.remove projects.survey.save projects.survey.photo.add
@@ -217,7 +217,7 @@ const SAFE: Readonly<Record<string, string>> = {
     agents.inbox.reject agents.inbox.dismiss knowledge.playbook.resolve_conflict
     agents.inbox.complete procurement.quote.withdraw documents.intake.file
     documents.intake.reject procurement.po.close procurement.grn.reverse
-    hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
+    hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
     projects.qc.reject projects.cost.reverse finance.expense.claim.submit
