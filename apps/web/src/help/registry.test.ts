@@ -136,7 +136,7 @@ describe('the help registry (HP1)', () => {
       general_manager: ['Leads waiting '],
       sales_team_lead: ["Your team's ta"],
       tele_caller_cc: ['Your calls due'],
-      tele_caller_lc: ['Your calls due'],
+      tele_caller_lc: ['The next steps'],
       store_manager: [],
       inventory_manager: [],
       project_manager: [],

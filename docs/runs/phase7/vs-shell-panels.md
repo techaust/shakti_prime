@@ -288,7 +288,8 @@ Seat 16 measured it: at 320 px with twice the text, the bell's count with two di
 2. **`js-budget.json` needs the owner's `checks-ok` at the merge:** four limits come down (`/calling` 199 to 196, `/converting` 202 to 200, a quote 208 to 207, an order 212 to 208). None goes up.
 3. **`FormPage` now asks for `failure` (P7), so 39 forms on 15 area branches stop at their typecheck when they take this in,** each with one line to add: `failure={…}`, and its own sentence at the form's foot taken away. It is asked for on purpose, so that none can be forgotten. To decide: keep it so (my advice), or make it optional and go through the forms in one slice later. The files: `assistant-form`, `approvals/paper-form`, `item-form`, `kit-form`, `company-details-form`, `documents/paper-form`, `claim-editor`, `month-stock-form`, `terms-editor`, `employee-form`, `setting-parts`, `match-step`, `upload-form`, `new-claim-form`, `lead-sources/source-form`, `ask-leave-form`, `outcomes-form`, `pipeline-form`, `score-form`, `procurement/order-form`, `receive-screen`, `answer-form`, `checklist-form`, `details-form`, `people-form`, `send-form`, `steps-form`, `returns/source-form`, `role-editor`, `sales-builder`, `away-form`, `crew-form`, `visit-form`, `computer-setup`, `tally-releases`, `targets-grid`, `invite-form`, `roles-form`, `message-form`.
 4. **Two area branches hold a `ListFilters` of their own and will conflict:** `vs-returns` (a `hint`, and a box that grows on a phone) and `vs-settings-systems` (`wraps`). Keep this one and add what they need; the row here already makes the box as wide as its hint. `vs-home` and `vs-people` each made another `components/screens/read-failed.tsx` of the same name.
-5. **Seats 16 and 11 look at their points again.** The pictures are the prep's.
+5. **Home's help still tells of the old Home** ("Where to go: shortcuts", the leaderboard), since `vs-home` merged without it. I gave only the Lead Converter a line, as their part of Home is their own now; the rest belongs to whoever owns Home.
+6. **Seats 16 and 11 look at their points again.** The pictures are the prep's.
 
 **What the round holds now,** beside the table of this morning:
 
@@ -302,7 +303,7 @@ Seat 16 measured it: at 320 px with twice the text, the bell's count with two di
 | The bell's count (the lead's last point) | a count too wide for its place moves over the icon, never past the window | `shell.spec.ts`: 7, 36 and 99+ on three pages at 320 px, as it is and doubled |
 | P2 to P4, the words | the review's numbers of records joined the table, and about 80 words past it, each with its role; "qoute", "my leads" and "set target" are understood; two letters that changed places too. What a role may not open is asked for as well, and finds nothing | `palette.test.ts` (431), `search-words.spec.ts` (every word in the box, by six roles) |
 | P7, newer forms | no form on `main` stands in a shared layout but the notices' settings; see 3 above | the type |
-| `main` | in by a merge commit; `main`'s new notice kind has its permission, group and icon; its new help line is held to the schedulers' permission | `notice-reach.test.ts`, `registry.test.ts` |
+| `main` | in by two merge commits, the last with `vs-home` (#493) and #494 in; its two new notice kinds, `visit_cancel_not_told` and `erasure_ready`, have their permission, group and icon; its new help line is held to the schedulers' permission. No migration of this branch | `notice-reach.test.ts`, `registry.test.ts` |
 | W5 | **not built:** the panels say that they failed with words the page has, so they would need a request or a copy of the catalogue in their script, for about 0.8 kB of HTML. Not as small as it looked | |
 
 **Three faults that I found on the way and mended:**
@@ -325,21 +326,25 @@ Seat 16 measured it: at 320 px with twice the text, the bell's count with two di
 | `/design` | 234.5 | 235.4 | 243 |
 | the 132 others | | 0.0 to 0.6 more, most 0.3 to 0.4 | all inside |
 
-So the slice as a whole still adds about 0.3 kB to a common page; how much of that is this round's was not measured apart. Tightest: `/settings/payment-terms` 0.1 kB, `/calling`, `/settings/lead-sources` and `/settings/notifications` 0.2, an order 0.3.
+With `main`'s last merges in, the limits still hold: an order 206.3, `/calling` 195.9, `/converting` 199.1, a quote 205.4, Home 184.0 of 185.
+
+So the slice as a whole still adds about 0.3 kB to a common page; how much of that is this round's was not measured apart. Tightest: `/calling` and `/settings/payment-terms` 0.1 kB, `/settings/lead-sources` and `/settings/notifications` 0.2.
+
+The checks below ran on the final code, `main`'s last merges in, but where the row says otherwise. After the last build only one line of Home's help and its test changed.
 
 | Check | Result |
 |---|---|
-| `pnpm typecheck` | 12 of 12; `web` again with the last build |
-| `pnpm lint`, whole | two errors, both mended; the folders touched since pass, not the whole again |
+| `pnpm typecheck` | 12 of 12 |
+| `pnpm lint`, whole | passes; the folders touched after it pass alone |
 | `format:check`, `copy-lint` | pass |
-| Unit tests | web 3,951 passed, 1 skipped (as on `main`); domain 4,554; contracts 393; ui 279; db 249; tokens 218; tally-connector 151, 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| Unit tests | web 4,099 passed, 1 skipped (as on `main`); domain 4,566; contracts 393; ui 279; db 249; tokens 218; tally-connector 151, 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
 | `db:docs`, `machines:docs` | nothing changed |
 | `check-doc-links.py` | one line, `fu-label-files.md` naming a branch: on `main` as well |
 | Build, js-budget | pass, 139 pages inside |
-| Security files | domain `search-records`, `notice-records`, `notice-reach`, `orchestrator`, `promotion-path`, `reader-parity`: 116 passed; web `actions`, `notice-settings`: 54 passed |
-| Journeys, pictures not compared | desktop light and phone: 402 passed (shell, shell-panels, no-signal, design, calling, messages, inbox, quotes, projects, inventory-home, price-master, reports, walk-in, catalogue, admin, schedule); 155 passed (notifications, help, profile, orders, customers, leads, targets, finance, hr); 48 passed (orders-without-prices, loans, reservations, finance again); search and search-words passed. Desktop dark: 82 passed (shell-panels, no-signal, design) |
+| Security files | domain `search-records`, `notice-records`, `notice-reach`, `orchestrator`, `promotion-path`, `reader-parity`: 116 passed; web `actions`, `notice-settings`: 54 passed. After the last merge `notice-reach`, `notice-records` and `search-records` again: 72 passed |
+| Journeys, pictures not compared | **After the last merge, seeded again,** desktop light and phone: 273 passed (shell, shell-panels, no-signal, notifications, targets, search-words, orders, home). Before it: desktop light and phone: 402 passed (shell, shell-panels, no-signal, design, calling, messages, inbox, quotes, projects, inventory-home, price-master, reports, walk-in, catalogue, admin, schedule); 155 passed (notifications, help, profile, orders, customers, leads, targets, finance, hr); 48 passed (orders-without-prices, loans, reservations, finance again); search and search-words passed. Desktop dark: 82 passed (shell-panels, no-signal, design) |
 
-In the last of these *issues a proforma* failed twice: the seed's order had its proforma from the run before, where it passed. It needs a fresh seed.
+In the run of the finance journeys the second time, *issues a proforma* failed twice: the seed's order had its proforma from the run before, where it passed. It needs a fresh seed.
 
 **Pictures that change** (none made): `design-parts`, `design-more`, `design-rows`, `design-form`, `notification-centre`, `notification-settings`, `help-panel`, `profile`, `phone-bar`, `search-empty`, `targets` and the eight `home-*`, for the parts they show; every list of a data grid on a phone is worth the prep's look for the height of its rows.
 
