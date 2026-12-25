@@ -382,7 +382,9 @@ describe('the scanning', () => {
     await typeIn(boxOf('count-found-item'), 'PV');
     await click(button(en.inventory.counts.findItem.search));
     await settled();
-    await click(button('Count Panel 550 W'));
+    const found = document.querySelector<HTMLElement>('[aria-label="Count Panel 550 W"]');
+    if (found === null) throw new Error('the panel was not found');
+    await click(found);
     await settled();
     expect(boxOf('count-serial').value).toBe('');
   });

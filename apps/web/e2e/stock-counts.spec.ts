@@ -205,6 +205,69 @@ test.describe('a stock count', () => {
       await counting.close();
     });
 
+    test('loses nothing where the signal is slow or gone', async ({ page }) => {
+      const { cable, pump, serials } = journey();
+      const [first] = STOCK_COUNT_JOURNEY.bins;
+      const code = '**/_next/static/chunks/**';
+      await startCount(page, first);
+      await takeUp(page, first, cable.name);
+      const qty = await hydrated(cardOf(page, cable.name).getByLabel('How many metres are here?'));
+      await qty.fill('38');
+
+      // The form for an unlisted item is fetched on the press: with no signal that is said, what is
+      // typed stays, and the next press opens it.
+      await page.waitForLoadState('networkidle');
+      await page.route(code, (route) => route.abort('internetdisconnected'));
+      const add = page.getByRole('button', { name: 'Add an unlisted item' });
+      await add.click();
+      await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
+      await expect(qty).toHaveValue('38');
+      await expect(add).toBeFocused();
+      await page.unroute(code);
+      await add.click();
+      const unlisted = page.getByRole('dialog');
+      await expect(unlisted).toBeVisible();
+      await unlisted.getByRole('button', { name: 'Not now' }).click();
+      await expect(qty).toHaveValue('38');
+      await countCable(page, first, '38');
+
+      // The pump is next. Its box stands in the server's own page.
+      const html = await (await page.request.get(page.url())).text();
+      expect(html).toContain('id="count-serial"');
+      const known = new Set(html.match(/\/_next\/static\/chunks\/[^"'\\?]+/g));
+      let release: () => void = () => undefined;
+      const signal = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(code, async (route) => {
+        // What the server's page does not name itself comes late.
+        if (!known.has(new URL(route.request().url()).pathname)) await signal;
+        await route.continue();
+      });
+      await page.goto(page.url(), { waitUntil: 'commit' });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await hydrated(page.getByRole('button', { name: 'Add an unlisted item' }));
+      await expect(save).toHaveAttribute('aria-busy', 'true');
+      const serial = cardOf(page, pump.name).getByLabel('Or type the serial number');
+      const address = page.url();
+      await serial.fill(serials[0]);
+      await serial.press('Enter');
+      await save.click({ force: true });
+      release();
+      await expect(save).not.toHaveAttribute('aria-busy', 'true');
+      expect(page.url()).toBe(address);
+      await expect(serial).toHaveValue(serials[0]);
+      await serial.press('Enter');
+      await expect(cardOf(page, pump.name).getByText('1 serial number so far.')).toBeVisible();
+      await page.unroute(code);
+
+      await chooseMore(page, MORE, 'Cancel the count');
+      const cancel = page.getByRole('dialog', { name: 'Cancel this count' });
+      await cancel.getByLabel('Reason').fill('Started to try the signal');
+      await cancel.getByRole('button', { name: 'Cancel the count' }).click();
+      await expect(page.getByText('Count cancelled.')).toBeVisible();
+    });
+
     test('is started for a hub', async ({ page }) => {
       const { hub, cable } = journey();
       // The cable's page, to open again as the counter.
