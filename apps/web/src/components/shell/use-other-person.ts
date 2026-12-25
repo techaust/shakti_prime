@@ -132,11 +132,11 @@ export function useOtherPerson({ person, drawnAt }: { person: string; drawnAt: n
   const on = cover !== undefined;
   useEffect(() => {
     if (!on) return undefined;
-    const timer = window.setInterval(() => {
+    const timer = setInterval(() => {
       if (document.visibilityState === 'visible') ask();
     }, ASK_AGAIN_MS);
     return () => {
-      window.clearInterval(timer);
+      clearInterval(timer);
     };
   }, [on]);
 

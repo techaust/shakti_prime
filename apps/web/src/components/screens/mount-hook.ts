@@ -10,11 +10,19 @@ const answers = () => new Promise((resolve) => setImmediate(resolve));
  * for the tests alone. `vi.unstubAllGlobals()` takes them away again.
  */
 export function stubBrowser() {
+  const attributes = new Set<string>();
   const document = Object.assign(new EventTarget(), {
     nodeType: 9,
     visibilityState: 'visible',
     activeElement: null,
     querySelector: () => null,
+    documentElement: {
+      hasAttribute: (name: string) => attributes.has(name),
+      toggleAttribute: (name: string, on: boolean) => {
+        if (on) attributes.add(name);
+        else attributes.delete(name);
+      },
+    },
   });
   const visited: string[] = [];
   const visit = (address: string) => {

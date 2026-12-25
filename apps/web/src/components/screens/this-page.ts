@@ -27,7 +27,8 @@ export const PERSON_LOOK = 'shakti:person-look';
 
 /** On the root while the page is covered: `globals.css` then shows nothing of it, on paper too. */
 const COVERED = 'data-covered';
-export const isCovered = (): boolean => document.documentElement.hasAttribute(COVERED);
+export const isCovered = (): boolean =>
+  page !== undefined && document.documentElement.hasAttribute(COVERED);
 export function coverPage(covered: boolean): void {
   document.documentElement.toggleAttribute(COVERED, covered);
 }

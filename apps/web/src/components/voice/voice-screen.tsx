@@ -19,6 +19,8 @@ import { sourceHref } from '../../screens/ask';
 import { lookIfChanged } from '../screens/company-look';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
+import { settle } from '../screens/settle';
+import { isCovered, PERSON_LOOK } from '../screens/this-page';
 import { leaveIfSignedOut, useCommand, type CommandFailure } from '../screens/use-command';
 import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
@@ -124,9 +126,16 @@ export function VoiceScreen({
   const stopTalk = useEffectEvent(end);
   useEffect(() => {
     if (!talking) return undefined;
-    window.addEventListener(PERSON_LOOK, stopTalk);
+    const listener = new AbortController();
+    window.addEventListener(
+      PERSON_LOOK,
+      () => {
+        stopTalk();
+      },
+      { signal: listener.signal },
+    );
     return () => {
-      window.removeEventListener(PERSON_LOOK, stopTalk);
+      listener.abort();
     };
   }, [talking]);
 
@@ -264,6 +273,12 @@ export function VoiceScreen({
       } catch {
         failStart('voice_connection');
         void refreshToday();
+        return;
+      }
+      // Somebody else signed in while it was being made.
+      if (isCovered()) {
+        void room.leave();
+        failStart('person_changed');
         return;
       }
       roomRef.current = room;
