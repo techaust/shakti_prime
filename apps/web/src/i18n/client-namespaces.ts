@@ -18,7 +18,7 @@ export const CLIENT_SCOPES = {
   public: ['auth', 'errors', 'fields'],
   /** The app shell: the menu, the top bar, the search palette and the notification centre. */
   // HP1: Help in the top bar, its panel and feedback form.
-  bos: ['errors', 'fields', 'help', 'nav', 'notifications', 'shell', 'theme'],
+  bos: ['errors', 'help', 'nav', 'notifications', 'shell', 'theme'],
   '/admin': [
     'activity',
     'adminRoles',
@@ -228,6 +228,7 @@ export const CLIENT_SCOPES = {
     'companies',
     // J3: Settings › Papers to collect.
     'documents',
+    'fields',
     'files',
     'finance',
     // The header of a page that is one form, and what these settings' own parts say.
