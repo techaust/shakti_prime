@@ -639,12 +639,12 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(await tell(p.employeeId, new Date())).toEqual([]);
     expect(await scan(p.id, morning(1))).toEqual([]);
     expect(await scan(p.id, new Date(`${day(1)}T19:30:00Z`))).toEqual([]);
-    const asksOnce = async (told: string[]) => {
+    const asksOnce = (told: string[], who: Person) => {
       expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
-      for (const other of [p.id, hr.id, gm.id]) expect(told).not.toContain(other);
+      for (const other of [who.id, hr.id, gm.id]) expect(told).not.toContain(other);
       expect(new Set(told).size).toBe(told.length);
     };
-    await asksOnce(await scan(p.id, morning(2)));
+    asksOnce(await scan(p.id, morning(2)), p);
     for (const later of [morning(2), morning(3), morning(9)]) {
       expect(await scan(p.id, later)).toEqual([]);
     }
@@ -654,10 +654,8 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     const byEvent = await staff(roles);
     const byScan = await staff(roles);
     for (const x of [byEvent, byScan]) await leaves(x.employeeId, day(-1));
-    await asksOnce(await tell(byEvent.employeeId, new Date()));
-    const scanned = await scan(byScan.id, morning(0));
-    await asksOnce(scanned);
-    expect(scanned).not.toContain(byScan.id);
+    asksOnce(await tell(byEvent.employeeId, new Date()), byEvent);
+    asksOnce(await scan(byScan.id, morning(0)), byScan);
     for (const x of [byEvent, byScan]) expect(await scan(x.id, morning(1))).toEqual([]);
   });
 
@@ -701,9 +699,12 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     expect(await scan(promoted.id, morning(0))).toEqual([]);
     await run(exec, setUserRoles, { userId: demoted.id, entityRoles: inCompany(E) });
     await run(exec, setUserRoles, { userId: promoted.id, entityRoles: executive });
-    // The first is the coming night's: named no more, and told of no more even if it does not come.
+    // The first is the coming night's: named no more, and whoever was told is not told again even if
+    // it does not come.
     expect(await waiting(exec, demoted.id, new Date())).toBeUndefined();
-    for (const when of [morning(0), morning(1)]) expect(await scan(demoted.id, when)).toEqual([]);
+    expect(await scan(demoted.id, morning(0))).toEqual([]);
+    // The new Executive alone had not been told.
+    expect(await scan(demoted.id, morning(1))).toEqual([promoted.id]);
     expect(await waiting(exec, demoted.id, morning(1))).toBeDefined();
     const told = await scan(promoted.id, morning(0));
     expect(told).toEqual(expect.arrayContaining([exec.id, single.id]));
@@ -726,7 +727,7 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
     const p = await staff([{ entityId: E, roleKey: 'executive' }]);
     await leaves(p.employeeId, day(-1));
     const undo = new Error('rolled back');
-    let told: unknown[] = [];
+    let told: { recipient_id: string }[] | undefined;
     await expect(
       asMigrator((m) =>
         m.begin(async (tx) => {
@@ -737,14 +738,16 @@ describe('the notice to the Executives (left_can_sign_in)', () => {
           await tx`select set_config('app.user_id', ${who.id}, true),
                           set_config('app.entity_ids', ${`{${E}}`}, true),
                           set_config('app.permissions', ${serializeGrants(who.permissions)}, true)`;
-          told = await tx`select recipient_id from app.notice_left_sign_ins(
+          told = await tx<
+            { recipient_id: string }[]
+          >`select recipient_id from app.notice_left_sign_ins(
                             ${E}::smallint, ${day(0)}::date, now(), null, 1000)
                            where user_id = ${p.id}`;
           throw undo;
         }),
       ),
     ).rejects.toBe(undo);
-    expect(told).toEqual([]);
+    expect(told).toHaveLength(0);
     expect(await tell(p.employeeId, new Date())).toContain(exec.id);
   });
 
