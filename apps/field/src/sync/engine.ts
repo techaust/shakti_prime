@@ -18,6 +18,7 @@ import { idsIn, noteIfDrafts } from '../capture/draft-people';
 import { dropOldDrafts, idsStillNamed, settleDrafts, sweepDrafts } from '../capture/drafts';
 import type { PhotoFiles } from '../jobs/photo-files';
 import { forgetSignerNames, notSigned, noteTaken } from '../jobs/signed';
+import { readRefusedAgain } from './database';
 import type { OutboxModel, PhotoModel, PhotoPurpose } from './models';
 import { AWAITING_PLACE, LAST_SYNC_KEY, OWNER_KEY, PLACE_WAIT_MS, SYNC_TABLES } from './schema';
 import { separateSurveyIds } from './survey-ids';
@@ -1181,6 +1182,8 @@ export function createSyncEngine(
       running = true;
       await refreshStatus();
       try {
+        // Nothing is sent of a change that the phone had no room for.
+        await readRefusedAgain(database);
         await claim();
         emptiedAtStart = emptiedSoFar(database);
         await settleDrafts({ database, owner, now });
@@ -1248,6 +1251,7 @@ export function createSyncEngine(
      * first time: they are left out, so no change the office made since is written over.
      */
     async resolve(outboxId: string, choice: Choice): Promise<void> {
+      await readRefusedAgain(database);
       const row = await outbox.find(outboxId);
       if (row.owner !== owner) return;
       const clientTime = await officeNow();

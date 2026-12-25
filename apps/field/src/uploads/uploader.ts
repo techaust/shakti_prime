@@ -2,6 +2,7 @@ import { Q, type Database } from '@nozbe/watermelondb';
 import * as Crypto from 'expo-crypto';
 import { PHOTO_MISSING } from '../auth/api';
 import type { PhotoFiles } from '../jobs/photo-files';
+import { readRefusedAgain } from '../sync/database';
 import type { PhotoTransport, PhotoUpload } from '../sync/engine';
 import type { PhotoModel, PhotoPurpose } from '../sync/models';
 import { AWAITING_PLACE, PLACE_WAIT_MS, SYNC_TABLES } from '../sync/schema';
@@ -289,6 +290,7 @@ export function createUploader(
     let landed = 0;
     let failed = 0;
     try {
+      await readRefusedAgain(database);
       const queue = await photos.query(...mineWaiting, Q.sortBy('taken_at', Q.asc)).fetch();
       for (const photo of queue) {
         if (halted()) return { kind: 'blocked' };
