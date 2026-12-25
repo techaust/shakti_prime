@@ -19,6 +19,8 @@ import {
   ROOFTOP_MEASUREMENTS,
   sizingFields,
 } from '../../screens/sizing';
+import { askFirst } from '../leads/ask-first';
+import { useFormGuard } from '../leads/use-form-guard';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand, useQuery } from '../screens/use-command';
@@ -60,6 +62,8 @@ function SizingForm({
   const commas = useSentCommas();
   const numbers = kind === 'pump' ? PUMP_MEASUREMENTS : ROOFTOP_MEASUREMENTS;
   const id = useId();
+  const form = useRef<HTMLFormElement>(null);
+  const guard = useFormGuard(form);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -69,6 +73,7 @@ function SizingForm({
     run(
       buildSizingInput(kind, lead, (name) => formText(data, name)),
       (saved) => {
+        guard.saved();
         toast.success(t('done'));
         onSaved(saved);
       },
@@ -110,81 +115,93 @@ function SizingForm({
   );
 
   return (
-    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <fieldset className="flex flex-col gap-4">
-        <legend className="text-h3 mb-2">
-          {t(kind === 'pump' ? 'pump.legend' : 'rooftop.legend')}
-        </legend>
-        {kind === 'pump' ? (
-          <>
-            <div className="grid gap-4 sm:grid-cols-3">
-              {choice(
-                'pumpType',
-                t('pump.pumpType'),
-                PUMP_TYPES.map((value) => ({ value, label: t(`pump.pumpTypes.${value}`) })),
-              )}
-              {choice(
-                'drive',
-                t('pump.drive'),
-                PUMP_DRIVES.map((value) => ({ value, label: t(`pump.drives.${value}`) })),
-              )}
-              {choice(
-                'pipeMaterial',
-                t('pump.pipeMaterial'),
-                PIPE_MATERIALS.map((value) => ({ value, label: t(`pump.pipeMaterials.${value}`) })),
-              )}
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {PUMP_MEASUREMENTS.map((name) =>
-                measurement(
-                  name,
-                  t(`pump.${name}`),
-                  name === 'staticLevelM' ? t('pump.staticLevelHelper') : undefined,
-                ),
-              )}
-            </div>
-            <Field
-              id={`${id}-itemId`}
-              label={t('pump.item')}
-              helper={t('pump.itemHelper')}
-              error={fieldError('sizing.itemId')}
-            >
-              <Select
-                name="itemId"
-                defaultValue={latest?.kind === 'pump' ? (latest.itemId ?? '') : ''}
+    <>
+      <form
+        ref={form}
+        onSubmit={submit}
+        {...guard.boxes}
+        noValidate
+        className="flex flex-col gap-4"
+      >
+        <fieldset className="flex flex-col gap-4">
+          <legend className="text-h3 mb-2">
+            {t(kind === 'pump' ? 'pump.legend' : 'rooftop.legend')}
+          </legend>
+          {kind === 'pump' ? (
+            <>
+              <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
+                {choice(
+                  'pumpType',
+                  t('pump.pumpType'),
+                  PUMP_TYPES.map((value) => ({ value, label: t(`pump.pumpTypes.${value}`) })),
+                )}
+                {choice(
+                  'drive',
+                  t('pump.drive'),
+                  PUMP_DRIVES.map((value) => ({ value, label: t(`pump.drives.${value}`) })),
+                )}
+                {choice(
+                  'pipeMaterial',
+                  t('pump.pipeMaterial'),
+                  PIPE_MATERIALS.map((value) => ({
+                    value,
+                    label: t(`pump.pipeMaterials.${value}`),
+                  })),
+                )}
+              </div>
+              <div className="grid gap-4 @sm:grid-cols-2">
+                {PUMP_MEASUREMENTS.map((name) =>
+                  measurement(
+                    name,
+                    t(`pump.${name}`),
+                    name === 'staticLevelM' ? t('pump.staticLevelHelper') : undefined,
+                  ),
+                )}
+              </div>
+              <Field
+                id={`${id}-itemId`}
+                label={t('pump.item')}
+                helper={t('pump.itemHelper')}
+                error={fieldError('sizing.itemId')}
               >
-                <option value="">{t('pump.itemNone')}</option>
-                {pumps.map((pump) => (
-                  <option key={pump.id} value={pump.id}>
-                    {pump.name}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-3">
-            {measurement(
-              'monthlyUnitsKwh',
-              t('rooftop.monthlyUnitsKwh'),
-              t('rooftop.monthlyUnitsHelper'),
-            )}
-            {measurement('roofAreaSqm', t('rooftop.roofAreaSqm'))}
-            {measurement(
-              'sanctionedLoadKw',
-              t('rooftop.sanctionedLoadKw'),
-              t('rooftop.sanctionedLoadHelper'),
-            )}
-          </div>
-        )}
-      </fieldset>
-      <FailureMessage failure={formFailure} />
-      <div className="flex justify-end">
-        <Button type="submit" pending={pending}>
-          {t('submit')}
-        </Button>
-      </div>
-    </form>
+                <Select
+                  name="itemId"
+                  defaultValue={latest?.kind === 'pump' ? (latest.itemId ?? '') : ''}
+                >
+                  <option value="">{t('pump.itemNone')}</option>
+                  {pumps.map((pump) => (
+                    <option key={pump.id} value={pump.id}>
+                      {pump.name}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </>
+          ) : (
+            <div className="grid gap-4 @sm:grid-cols-2 @3xl:grid-cols-3">
+              {measurement(
+                'monthlyUnitsKwh',
+                t('rooftop.monthlyUnitsKwh'),
+                t('rooftop.monthlyUnitsHelper'),
+              )}
+              {measurement('roofAreaSqm', t('rooftop.roofAreaSqm'))}
+              {measurement(
+                'sanctionedLoadKw',
+                t('rooftop.sanctionedLoadKw'),
+                t('rooftop.sanctionedLoadHelper'),
+              )}
+            </div>
+          )}
+        </fieldset>
+        <FailureMessage failure={formFailure} />
+        <div className="flex justify-end">
+          <Button type="submit" variant="secondary" pending={pending}>
+            {t('submit')}
+          </Button>
+        </div>
+      </form>
+      {guard.question}
+    </>
   );
 }
 
@@ -231,18 +248,21 @@ export function SizingPanel({
     const kind = next === undefined ? undefined : SIZING_KINDS[next];
     if (next === undefined || kind === undefined) return;
     e.preventDefault();
-    setTab(kind);
-    tabs.current[next]?.focus();
+    askFirst(() => {
+      setTab(kind);
+      tabs.current[next]?.focus();
+    });
   }
 
   const latest = data?.latest[tab] ?? null;
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+    // The panel goes by its own width: beside a list it is half of the page.
+    <section aria-labelledby={`${id}-title`} className="@container flex min-w-0 flex-col gap-4">
       <header className="flex flex-col gap-1">
         <h3 id={`${id}-title`} className="text-h3">
           {t('title')}
         </h3>
-        <p className="text-text-muted text-sm">{t('intro')}</p>
+        <p className="text-text-muted text-body">{t('intro')}</p>
       </header>
       <div role="tablist" aria-label={t('tabsLabel')} className="border-border flex gap-1 border-b">
         {SIZING_KINDS.map((kind, index) => (
@@ -258,13 +278,16 @@ export function SizingPanel({
             aria-controls={`${id}-panel-${kind}`}
             tabIndex={tab === kind ? 0 : -1}
             onClick={() => {
-              setTab(kind);
+              if (kind === tab) return;
+              askFirst(() => {
+                setTab(kind);
+              });
             }}
             onKeyDown={onTabKey}
             className={
               tab === kind
-                ? 'border-accent text-text -mb-px h-control border-b-2 px-3 font-medium'
-                : 'text-text-muted hover:text-text -mb-px h-control border-b-2 border-transparent px-3'
+                ? 'border-accent text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 px-3 font-medium'
+                : 'text-text-muted hover:text-text -mb-px min-h-control max-md:min-h-control-phone border-b-2 border-transparent px-3'
             }
           >
             {t(`kind.${kind}`)}
@@ -279,7 +302,7 @@ export function SizingPanel({
       >
         {data === undefined ? (
           failure === undefined || pending ? (
-            <div aria-busy="true" aria-label={t('loading')} className="flex flex-col gap-3">
+            <div role="status" aria-label={t('loading')} className="flex flex-col gap-3">
               <Skeleton className="h-control w-full" />
               <Skeleton className="h-control w-full" />
               <Skeleton className="h-control w-2/3" />
@@ -306,7 +329,7 @@ export function SizingPanel({
                 }}
               />
             ) : (
-              <p className="text-text-muted text-sm">{t('readOnly')}</p>
+              <p className="text-text-muted text-body">{t('readOnly')}</p>
             )}
             {latest === null ? (
               <EmptyState message={t('empty')} />

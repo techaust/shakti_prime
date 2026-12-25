@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { peopleHref } from '../../screens/people';
 import type { RoleChoices } from '../../screens/user-roles';
-import { TeamQueues } from '../calling/team-queues';
+import { CallersTable } from '../calling/team-queues';
 import { TargetsScreen } from '../targets/targets-screen';
 import { RolesField } from '../users/roles-field';
 import { moveLeadsCompanies } from '../users/move-leads';
@@ -256,7 +256,7 @@ describe('the dialogs of a team', () => {
 
 describe('an empty screen that needs a team', () => {
   const queues = (inTeam: boolean) =>
-    render(<TeamQueues rows={[]} companies={NAMES} showCompany={false} inTeam={inTeam} />);
+    render(<CallersTable people={[]} companies={NAMES} showCompany={false} inTeam={inTeam} />);
 
   it('tells a team lead on Calling that they are in no team, when that is why', () => {
     expect(queues(false)).toContain('You are not in a team yet.');

@@ -24,6 +24,7 @@ const show = (gstin: string | null) =>
         } as unknown as Account360Dto
       }
       proofLimit={undefined}
+      returnFocusTo={() => []}
       onDone={() => undefined}
       onCancel={() => undefined}
     />,

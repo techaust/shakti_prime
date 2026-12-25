@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { freshMobile, heldLine, openLead, saveAnyway, sendHeld } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { solidPng } from './support/png';
 import {
@@ -25,12 +26,6 @@ import {
 // credit journey's dealer is the seed's (`e2e/setup/uat.ts`). Run against staging they need the
 // same signed-in people (users.ts) and the seed's dealers and journey prices.
 
-/** A mobile number no earlier run used, typed the way a caller types it. */
-function freshMobile(): string {
-  const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
-  return `${digits.slice(0, 5)} ${digits.slice(5)}`;
-}
-
 /** A name of this run's own. */
 const fresh = (first: string) => `${first} ${String(Date.now()).slice(-6)}`;
 
@@ -46,21 +41,6 @@ async function press(page: Page, key: string, until: () => Promise<void>): Promi
     await page.locator('body').press(key);
     await until();
   }).toPass();
-}
-
-/** Opens a lead in the calling or converting workspace from the keyboard by its name. */
-async function openLead(page: Page, name: string): Promise<void> {
-  const search = page.getByRole('searchbox', { name: /Find a lead/ });
-  await press(page, '/', async () => {
-    await expect(search).toBeFocused({ timeout: 1_000 });
-  });
-  await page.keyboard.type(name);
-  await page.keyboard.press('Enter');
-  const hit = page.getByRole('list', { name: 'Leads found' }).getByRole('button').first();
-  await expect(hit).toContainText(name);
-  await hit.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeFocused();
 }
 
 /** The quote builder's word for a customer with no price tier yet. */
@@ -115,14 +95,15 @@ test.describe('UAT: a Cold Caller qualifies a lead and the Lead Converter takes 
     await page.getByRole('button', { name: 'Save lead' }).click();
     await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible({ timeout: 30_000 });
 
-    // Calling: the number, then 8, Qualified.
+    // Calling: 8 is Qualified. (The number to dial is read in calling.spec.ts.)
     await page.goto('/calling');
-    await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
     await openLead(page, name);
-    await page.keyboard.press('d');
-    await expect(page.getByText('Number to dial')).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Call( D)?$/ })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.keyboard.press('8');
+    await saveAnyway(page);
+    await expect(heldLine(page, name)).toBeVisible();
+    await sendHeld(page);
     await expect(page.getByText('Call saved. The lead moved to Qualified.').first()).toBeVisible();
     // A Cold Caller makes no quotes: there is no Converting screen in her menu.
     await expect(page.getByRole('link', { name: 'Converting' })).toHaveCount(0);
@@ -136,22 +117,16 @@ test.describe('UAT: a Cold Caller qualifies a lead and the Lead Converter takes 
     const converter = await converterContext.newPage();
     await expect(async () => {
       await converter.goto('/converting');
-      await expect(converter.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
       await openLead(converter, name);
     }).toPass({ timeout: 90_000 });
-    await expect(converter.getByRole('tab', { name: 'Calls', selected: true })).toBeVisible();
-    await expect(
-      converter.getByRole('listitem').filter({ hasText: name }).filter({
-        hasText: 'Sizing needed before a quote',
-      }),
-    ).not.toHaveCount(0);
+    await expect(converter.getByText('Needs a size before a quote')).toBeVisible();
     await expectNoAxeViolations(converter);
 
     // The converter sizes the roof from the keyboard; the quote then waits for the customer's
     // price tier, which only an Executive sets (the Executive's journey below goes on from there).
     await sizeRooftop(converter);
     await press(converter, 'q', async () => {
-      await expect(converter.getByRole('tab', { name: 'Quote', selected: true })).toBeVisible({
+      await expect(converter.getByRole('region', { name: 'Make a quote' })).toBeVisible({
         timeout: 1_000,
       });
     });
@@ -196,11 +171,10 @@ test.describe('UAT: a Store Manager serves a walk-in customer', () => {
 
     // The same lead in the converting workspace, where the quote is made.
     await page.goto('/converting');
-    await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
     await openLead(page, name);
     await sizeRooftop(page);
     await press(page, 'q', async () => {
-      await expect(page.getByRole('tab', { name: 'Quote', selected: true })).toBeVisible({
+      await expect(page.getByRole('region', { name: 'Make a quote' })).toBeVisible({
         timeout: 1_000,
       });
     });

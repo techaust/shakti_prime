@@ -1,6 +1,7 @@
 import type { ProviderCallDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
+  callsLeft,
   clock,
   elapsedSeconds,
   serverClockOffset,
@@ -8,9 +9,11 @@ import {
   stillReading,
   withPlaced,
   withReread,
-} from './call-bar';
+  type LineCall,
+} from './use-dialling';
 
-const call: ProviderCallDto = {
+const call: LineCall = {
+  customerName: 'Kamla Devi Saini',
   id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e0f',
   entityId: 1,
   opportunityId: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e10',
@@ -28,8 +31,9 @@ const call: ProviderCallDto = {
 };
 
 describe('the calls the bar holds', () => {
-  const other: ProviderCallDto = {
+  const other: LineCall = {
     ...call,
+    customerName: 'Mohan Lal Jangid',
     id: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e11',
     opportunityId: '01931f6e-8a2b-7c3d-9e4f-5a6b7c8d9e12',
   };
@@ -50,10 +54,19 @@ describe('the calls the bar holds', () => {
   });
 
   it('takes a call read again on its own lead, whichever lead is open', () => {
-    const answered: ProviderCallDto = { ...call, status: 'in_progress' };
+    // The server's answer has no name; the call keeps the one it was placed with.
+    const { customerName, ...asRead } = { ...call, status: 'in_progress' as const };
+    const answered: ProviderCallDto = asRead;
     const held = withReread(both, answered);
-    expect(shownCall(held, call.opportunityId, [])).toBe(answered);
+    expect(shownCall(held, call.opportunityId, [])).toEqual({ ...answered, customerName });
     expect(shownCall(held, other.opportunityId, [])).toBe(other);
+  });
+
+  it('names the calls left on other leads until each has its result', () => {
+    expect(callsLeft(both, call.opportunityId, [])).toEqual([other]);
+    expect(callsLeft(both, undefined, [])).toEqual([call, other]);
+    expect(callsLeft(both, call.opportunityId, [other.id])).toEqual([]);
+    expect(callsLeft({}, undefined, [])).toEqual([]);
   });
 
   it('drops a late answer about a call another has taken the place of', () => {

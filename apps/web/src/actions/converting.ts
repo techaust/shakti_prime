@@ -1,9 +1,26 @@
 'use server';
 
-import { ConvertingBoardInput, type ConvertingBoardDto } from '@shakti/contracts';
-import { executeQuery, loadConvertingBoard as loadConvertingBoardQuery } from '@shakti/domain';
+import {
+  ConvertingBoardInput,
+  ConvertingTeamInput,
+  type ConvertingBoardDto,
+  type ConvertingTeamDto,
+  type Principal,
+} from '@shakti/contracts';
+import {
+  executeQuery,
+  loadConvertingBoard as loadConvertingBoardQuery,
+  loadConvertingTeamAcross,
+} from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { parseInput, requestMeta, signedIn } from './support';
+import {
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  testNow,
+} from './support';
 
 /**
  * The Lead Converter workspace's board (`/converting`, PRD TEL-03): the converter's open leads with
@@ -13,15 +30,41 @@ import { parseInput, requestMeta, signedIn } from './support';
 export async function loadConvertingBoard(
   rawInput: unknown,
 ): Promise<ActionResult<ConvertingBoardDto>> {
-  return toResult('loadConvertingBoard', async () => {
+  return toResult('loadConvertingBoard', async () => board(await signedIn(), rawInput));
+}
+
+/** The same board read again while the page is in sight, which never extends the session (WEB-8). */
+export async function recheckConvertingBoard(
+  rawInput: unknown,
+): Promise<ActionResult<ConvertingBoardDto>> {
+  return toResult('recheckConvertingBoard', async () => board(await signedInQuietly(), rawInput));
+}
+
+async function board(principal: Principal, rawInput: unknown): Promise<ConvertingBoardDto> {
+  const input = parseInput(ConvertingBoardInput, rawInput);
+  const { requestId } = await requestMeta();
+  return executeQuery(
+    principal,
+    input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+    (context) => loadConvertingBoardQuery(context, input),
+    { name: 'loadConvertingBoard' },
+  );
+}
+
+/** Converting's team as its lead opens it: each converter, counted as their own board counts them. */
+export async function loadConvertingTeam(
+  rawInput: unknown,
+): Promise<ActionResult<ConvertingTeamDto>> {
+  return toResult('loadConvertingTeam', async () => {
     const principal = await signedIn();
-    const input = parseInput(ConvertingBoardInput, rawInput);
+    const input = parseInput(ConvertingTeamInput, rawInput);
     const { requestId } = await requestMeta();
-    return executeQuery(
+    const now = await testNow();
+    return loadConvertingTeamAcross(
       principal,
-      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
-      (context) => loadConvertingBoardQuery(context, input),
-      { name: 'loadConvertingBoard' },
+      companyRead(principal, requestId, 'loadConvertingTeam'),
+      input,
+      now,
     );
   });
 }

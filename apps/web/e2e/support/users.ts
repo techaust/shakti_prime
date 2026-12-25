@@ -64,6 +64,14 @@ export const SIGNED_IN_ROLES = [
     entityIds: [3],
     twoFactor: false,
   },
+  // The tele-caller whose leads fill the first page of the list, which is weighed (FULL_LEADS).
+  {
+    key: 'fullListCaller',
+    name: 'Sunita Kanwar',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
   // The snapshot company's own team, for the screenshots of the home pages, Targets and the
   // notification centre (SNAPSHOT_TEAM): synthetic people in a company only the seed writes to, so
   // the figures they show are the seed's alone.
@@ -446,6 +454,13 @@ export const SNAPSHOT_LEADS = [
   { name: 'Kamla Devi', phone: '98765 40012' },
   { name: 'Rajendra Singh Rathore', phone: '98765 40013' },
 ] as const;
+
+/**
+ * The leads of the tele-caller whose list fills its first page (`e2e/setup/full-leads.ts`), so the
+ * weight of `/leads` is checked with as many leads as a page ever holds, and one more, so the page
+ * offers the rest. In RCREF, where no journey reads a list of leads.
+ */
+export const FULL_LEADS = { entityId: 4, perPage: 50, count: 51 } as const;
 
 /**
  * The update held back in the snapshot company (Integration health), made once with a fixed id

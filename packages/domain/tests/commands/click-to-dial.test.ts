@@ -179,8 +179,15 @@ function deps(
   return { registry, dialler, workers, requestId: newId(), hosted: false, now };
 }
 
+/** The press of Call on a lead's page, which shows the last digits of the number. */
+const pressOf = (lead: Lead) => ({
+  entityId: ENTITY,
+  opportunityId: lead.id,
+  seen: { phoneLast4: lead.e164.slice(-4) },
+});
+
 function dial(lead: Lead, d: PlaceDialDeps, who: Principal = caller): Promise<ProviderCallDto> {
-  return placeDial(who, { entityId: ENTITY, opportunityId: lead.id }, d);
+  return placeDial(who, pressOf(lead), d);
 }
 
 async function providerCall(id: string) {
@@ -339,7 +346,7 @@ describe('crm.caller_profile.set_dial_phone', () => {
 describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
   it('is denied to a role without calls.dial and to an agent, and outside the company', async () => {
     const lead = await leadOf({ source: 'website', consent: true });
-    const input = { entityId: ENTITY, opportunityId: lead.id };
+    const input = pressOf(lead);
     expect(await failure(run(accounts, dialCall, input, nextMinute()))).toMatchObject({
       code: 'forbidden',
     });
@@ -437,9 +444,10 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
     });
     expect(port.calls).toBe(0);
     // The command itself refuses too, whoever skips the dialler's own check.
-    expect(
-      await failure(run(caller, dialCall, { entityId: ENTITY, opportunityId: late.id }, LATE)),
-    ).toMatchObject({ reason: 'dial_refused', refusals: ['outside_calling_hours'] });
+    expect(await failure(run(caller, dialCall, pressOf(late), LATE))).toMatchObject({
+      reason: 'dial_refused',
+      refusals: ['outside_calling_hours'],
+    });
     const none = await asMigrator(
       (m) => m<{ n: number }[]>`
         select count(*)::int as n from provider_calls
@@ -451,11 +459,10 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
   it("refuses a promotional dial whose DND check is stale, without the dialler's refresh", async () => {
     const lead = await leadOf();
     await checked(lead, false, new Date(NOON.getTime() - 30 * DAY));
-    expect(
-      await failure(
-        run(caller, dialCall, { entityId: ENTITY, opportunityId: lead.id }, nextMinute()),
-      ),
-    ).toMatchObject({ reason: 'dial_refused', refusals: ['dnd_unknown'] });
+    expect(await failure(run(caller, dialCall, pressOf(lead), nextMinute()))).toMatchObject({
+      reason: 'dial_refused',
+      refusals: ['dnd_unknown'],
+    });
     // The dialler refreshes it through the platform first, and the call goes out.
     const port = fakeClickToDial();
     expect(await dial(lead, deps(port))).toMatchObject({ purpose: 'promotional' });

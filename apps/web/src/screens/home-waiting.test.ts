@@ -4,6 +4,7 @@ import {
   newId,
   type HomeWaitingKind,
   type StaffRoleKey,
+  type TeamQueueDto,
 } from '@shakti/contracts';
 import { grantsForRole } from '@shakti/db/testing';
 import { intersectGrants } from '@shakti/domain';
@@ -315,7 +316,16 @@ describe('where a caller’s late calls open', () => {
   const at = '2026-12-23T03:30:00.000Z';
   const person = { id, name: 'A caller', count: 3, first: 1, at, entityIds: [3] };
   const lead = reach({ 3: 'sales_team_lead' });
-  const queue = { callerId: id, callerName: 'A caller', entityId: 3, waiting: 9, callsToday: 0 };
+  const queue: Omit<TeamQueueDto, 'due' | 'late'> = {
+    callerId: id,
+    callerName: 'A caller',
+    entityId: 3,
+    waiting: 9,
+    behindSince: null,
+    callsToday: 0,
+    dailyTarget: null,
+    presence: 'present',
+  };
 
   it('the caller’s queue where it holds just these, and else the list of them', () => {
     expect(lateCallsHref(person, [{ ...queue, due: 2, late: 1 }], lead)).toEqual({

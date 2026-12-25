@@ -1,14 +1,17 @@
 import type { Page } from '@playwright/test';
+import { callingHours, setClocks } from './support/clock';
 import {
   accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   test,
 } from './support/fixtures';
 import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
+import { leadHeading, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
 import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
 
@@ -56,7 +59,7 @@ async function qualify(page: Page, name: string, company = 1): Promise<void> {
   await page.goto(`/leads/board?company=${String(company)}&pipeline=farmer_pumps`);
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Move to…' }).click();
-  const dialog = page.getByRole('dialog', { name: `Move ${name}` });
+  const dialog = page.getByRole('alertdialog', { name: `Move ${name}` });
   await dialog.getByLabel('Stage').selectOption({ label: 'Qualified' });
   await dialog.getByRole('button', { name: 'Move lead' }).click();
   await expect(page.getByText(`${name} moved to Qualified.`)).toBeVisible({ timeout: 30_000 });
@@ -111,6 +114,31 @@ test.describe('a lead a tele-caller qualifies', () => {
     ).toBeVisible();
     expect(converter.url()).toBe(customerUrl);
     await context.close();
+  });
+
+  test('is a colleague’s on its own page too, with the way to her next call', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    await setClocks(context, callingHours('inside'));
+    const name = await addLead(page, 'Banwari Lal Gurjar');
+    await page.goto('/leads');
+    // The number opens the lead at its calls.
+    const row = dataGrid(page, 'Leads').locator('tr, li').filter({ hasText: name }).first();
+    await (await hydrated(row.getByRole('button', { name: /^\+91/ }))).click();
+    await expect(leadHeading(page, name)).toBeVisible();
+    await (await hydrated(outcomeButton(page, 'Qualified'))).click();
+    await saveAnyway(page);
+    await sendHeld(page);
+    await expect(page.getByText('This lead is with a colleague now')).toBeVisible({
+      timeout: 40_000,
+    });
+    await expect(page.getByText(/looks after this customer now\.$/)).toBeVisible();
+    await expect(page.getByText(/We couldn.t find this lead/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Open your calls' }).click();
+    await expect(page).toHaveURL(/\/calling/);
   });
 
   test('switches her own presence in her menu, its one place', async ({ page }) => {

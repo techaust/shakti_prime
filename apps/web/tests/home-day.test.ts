@@ -80,7 +80,7 @@ const {
   homeWaitingList,
 } = await import('../src/actions/home-day');
 const { listOrders } = await import('../src/actions/orders');
-const { listWaitingThreads } = await import('../src/actions/messaging');
+const { listChats } = await import('../src/actions/messaging');
 const { homeSections, daySections } = await import('../src/screens/home');
 const {
   homeList,
@@ -324,13 +324,13 @@ describe('an area’s own list shows the same number', () => {
                   where entity_id = ${OTHER} and owner_id = ${from.id}`,
       );
     as([E, caller]);
-    expect((await data(listWaitingThreads({}))).items).toHaveLength(1);
+    expect((await data(listChats({ view: 'waiting' }))).items).toHaveLength(1);
     expect((await lineOf('chats_waiting'))?.count).toBe(1);
     await hand(own, caller);
     try {
       as([E, caller], [OTHER, { ...own, id: caller.id }]);
       expect((await lineOf('chats_waiting'))?.count).toBe(2);
-      expect((await data(listWaitingThreads({}))).items).toHaveLength(2);
+      expect((await data(listChats({ view: 'waiting' }))).items).toHaveLength(2);
     } finally {
       await hand(caller, own);
     }

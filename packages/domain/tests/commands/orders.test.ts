@@ -55,6 +55,7 @@ import {
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 import { asShown } from '../as-shown';
+import { callBackIn } from '../fixtures/call-back-time';
 import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
@@ -556,7 +557,7 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
       entityId: E,
       opportunityId: lead,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      dueAt: callBackIn(24),
     });
     const result = await run<ConfirmSalesOrderDto>(lc, confirmSalesOrder, {
       entityId: E,

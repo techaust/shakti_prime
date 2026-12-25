@@ -1,21 +1,11 @@
 import { z } from 'zod';
 import { SegmentSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { QuoteGapSchema } from './converting';
 import { SearchTextSchema } from './search-text';
 
 /** The most leads each group of "who a new quote is for" shows. */
 export const QUOTE_LEADS_SHOWN = 25;
-
-/** What a lead lacks before its quote can be made (`quoteReadiness()` in the domain). */
-export const QuoteGapSchema = z.enum([
-  'size_missing',
-  'size_old',
-  'size_out_of_bounds',
-  'pump_not_chosen',
-  'pump_unavailable',
-  'price_tier_missing',
-  'price_list_missing',
-]);
 
 /** One lead a new quote may be for: whose it is, and what it lacks (none when it is ready). */
 export const QuoteLeadRowDto = z

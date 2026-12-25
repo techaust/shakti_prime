@@ -5,6 +5,7 @@ import {
   QUOTE_LEADS_SHOWN,
   type Principal,
   type QuoteDto,
+  type QuoteGap,
   type Segment,
 } from '@shakti/contracts';
 import { withRequestContext } from '@shakti/db';
@@ -33,7 +34,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadQuoteBuilder } from '../../src/queries/sales/quote-builder';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { quoteReadinessFactsOf, quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
-import type { QuoteGap, QuoteReadiness } from '../../src/sales/ready-to-quote';
+import type { QuoteReadiness } from '../../src/sales/ready-to-quote';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 
 // Which leads a quote can be made for, read under each role's policies and held against

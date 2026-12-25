@@ -35,7 +35,9 @@ const ASKS = `
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
     finance.expense.claim.update finance.expense.claim.submit
-    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set`;
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
+
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -109,12 +111,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.account.update': 'A customer: Edit',
     'crm.contact.update': "A customer's person: Edit",
     'crm.site.upsert': "A customer's site: Edit",
-  },
-  'feat/vs-leads': {
-    'crm.opportunity.assign': 'A lead: Give to',
-    'crm.opportunity.stage.move': 'A lead: Move to a stage',
-    'messaging.message.send': 'A chat: Send',
-    'calls.call.dial': 'A lead: Call',
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',

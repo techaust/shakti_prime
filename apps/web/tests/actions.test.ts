@@ -665,7 +665,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const { items } = ok(await listLeads({ limit: 50 }));
     expect(items.map((l) => l.id)).toEqual([...made].reverse());
     // Each lead's name opens its customer, the teammate's as one's own (`customerHref()`).
-    await expectCustomersOpen(items.map((l) => ({ ...l, accountId: l.account.id })));
+    await expectCustomersOpen(items);
     const boards: string[] = [];
     for (const entityId of [1, 2]) {
       const board = await listBoardLeads({

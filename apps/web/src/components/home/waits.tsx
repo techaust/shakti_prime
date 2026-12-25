@@ -86,6 +86,7 @@ const STEP_ICONS = {
   callback_due: CallIcon,
   quote_expiring: QuotesIcon,
   order_held: OrdersIcon,
+  quote_ready: QuotesIcon,
   sizing_missing: ItemIcon,
 } as const;
 
