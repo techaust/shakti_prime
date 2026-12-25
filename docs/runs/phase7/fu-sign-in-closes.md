@@ -104,14 +104,14 @@ Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, 
 **Each guard taken out once:** those who are not the night's named at once (15 red), a run that did not come (25), the leaving's own time (3), the person taken as a whole, the opening since, the role since, the sign-in taken off since (one each), the lock in each command (one each), the lower list (one), the settled row (two). The words of SC4's title, SC5 to SC7 and the push are held by no red run; the title has a test.
 
 **Checks**
-- `packages/db`, on the fresh database and first: 18 files (its person-leaves, hr, grants, seeds, isolation, roles), 1,542 passed, on `73ce2f90c` with the migration as it stands.
+- `packages/db`, on the fresh database and first: 18 files (its person-leaves, hr, grants, seeds, isolation, roles), 1,542 passed, on `9418c44ed`, with the migration as it stands.
 - On `6c78de708`: `packages/domain` 29 files, 792 passed; `web` 10 files (left-sign-ins, mobile-auth, actions, notifications and what calls these commands), 272 passed.
 - On `f9df02f66`: unit tests of contracts 408, db 259, domain 2,850 (hr, commands, queries, state machines, defaults), web 2,576 and 1 skipped (Home, People, leaving, activity, staff, admin, workers); typecheck of contracts, db, domain and web; `format:check`; copy-lint; `db:generate` and the generated documents left nothing to commit. Lint of the folders touched, clean. After it only this file changed.
 - **The list's plan** as an Executive of four companies, 3,250 staff records: 5 ms with nobody waiting, and 305 ms with 739 people whom the night has yet to close, which no office comes near: about 0.4 ms a person.
 
 **Not run:** the three whole suites, the journeys, the pictures, the build and the page weights, which GitHub's run does. `person-leaves.spec.ts` was changed and not run: the other Executive now reads Home at once, with no moved clock. **Pictures:** none of mine is expected to change beyond the builder's `mark-as-left`; `home-left-sign-in` shows the same line.
 
-**Left as it is:** HR alone may read "closes tonight" of somebody the night closed who was then let in and made an Executive within the same week, which is not so. `check-doc-links.py` names one missing link, in `vs-sales.md`, which came with `join/two`. `join/two` has moved since and was not taken in again.
+**Left as it is:** HR alone may read "closes tonight" of somebody the night closed who was then let in and made an Executive within the same week, which is not so. `check-doc-links.py` names three links, none in a file of this branch; they came with `join/two`. `join/two` has moved since and was not taken in again.
 
 ## Review
 
