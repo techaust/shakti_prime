@@ -47,7 +47,7 @@ function ErrorAlert({
   if (said === undefined && now !== undefined) setSaid(now);
   if (said === undefined) return null;
   return (
-    <p id={id} role="alert" className="text-danger text-sm">
+    <p id={id} role="alert" className="text-danger text-body">
       {said}
       {reference === undefined ? null : (
         <span className="block">{app('reference', { reference })}</span>
