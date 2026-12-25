@@ -18,6 +18,38 @@
 
 ## Report
 
+### Report, 25-12-2026, seat 5's cloud VM (work in progress: the journeys, the build and the last suite are still to come)
+**Where the rule stands, and why.** The rule is `withoutCommas()` and `commaProblem()`, as they were. It stands in `packages/contracts/src/commas.ts`, which the domain and the phone already depend on, and its equal copy stays in `packages/ui/src/commas.ts` for the browser.
+- `packages/ui` does not take it from the contracts because two things stop it. The fence `shakti/browser-contract-types` lets browser code, `packages/ui/src` included, take only types from `@shakti/contracts`, since every module of it is held to load Zod (AGENTS §3). And `packages/ui` does not depend on the contracts, so an import would need a new dependency and a changed lockfile, which the brief rules out.
+- A test compares the two files as text and tries both over the same spellings, so one cannot change alone. The same pattern holds the browser's copies of contract values (`contract-values.test.ts`).
+
+**Built**
+- Website: every box that took commas out reads by the rule, keeps what was typed and says how to write it (`useCommaWords()`; `useSentCommas()`, new, for a form whose boxes keep their own text). The six inputs of `type="number"` are text boxes, since Chromium drops the comma as it is typed.
+- Files: `packages/domain/src/imports/number-cell.ts` reads the numbers of opening stock, items and vendors; the finding `comma_unclear` names the row and the field, and the check and the download of rows to correct say what to write.
+- Phone: `apps/field/src/typed-number.ts`, one rule with the website.
+- A website's lead: a number whose comma is not clear is left out.
+- The guard: `apps/web/src/comma-rule.test.ts` reads every source file of `apps` and `packages` and tries each replacement on "7,5" and "1,200", so the spelling does not matter; it also sees `split` with `join`, `parseFloat`, `parseInt`, a query's `replace` and `type="number"`. What it cannot see: a pattern built by `new RegExp()` or imported from another file. Planted as a real file, `replace(/[,\s]/g, '')` failed it; fourteen spellings stand in it as tests.
+- Help (`imports.md`, `general.md`), one line in AGENTS §4 and one in the design system §6.
+
+**The phone, and what is proven.** `keyboardType="decimal-pad"` only asks Android for a keyboard with a decimal key; React Native then takes whatever the keyboard or a paste gives (`InternalKeyListener` in its own `ReactEditText.kt`), so a comma can reach the box. Which keys a given keyboard app draws in Indian English or Hindi is not proven by anything in the repository. So the box asks, with the exact number to write, and 1,200 is 1200.
+- What an older version kept: a draft holds the text as typed. "6,5" is shown again as typed and asked for as 6.5; it is not turned by itself. A save already waiting to be sent holds a number, so "30,5" sent as 30.5 is known as saved.
+- "1,200" that an older version put in a waiting save as 1.2 is sent again as 1200 only where the draft is still on the phone beside it. Where the draft is gone, nothing tells such a 1.2 from a real one, and it goes to the office as it is.
+
+**Decisions the brief did not settle**
+1. `1,250,000` stays refused, on the phone too, where an amount took it before: the rule's own test already refuses commas grouped the Western way.
+2. Whole numbers (months, days, points, leads) are asked for without commas, never with a point.
+3. The lower and upper ends that `type="number"` carried on the boxes are gone. They refused nothing (the forms are `noValidate`); the server's limits stand. `SIZING_INPUT_LIMITS` is now read by its test alone.
+4. The readers of the website are the lines `feat/vs-stock` already has, taken word for word to keep the join small.
+
+**For whoever joins the branches**
+- `stock-counts.ts` is allowed by `LEAVING` in the guard; take that out once `feat/vs-stock` is in.
+- `feat/vs-leads` and `feat/vs-customers` have reworked the lead facts, the sizing and the converters and still hold `type="number"` there: the guard fails until those lines go.
+
+**Failures that are not this slice's**
+- `document-collection.test.ts`, "asks for the papers the page showed": fails on the code before this slice (`20bedf812`) with the same answer (`[]` for `['identity_proof']`), so it is `join/two`'s.
+- `undone-records.test.tsx` failed once beside a typecheck. Its `press()` waits 40 ms by the clock for a dialog whose code is loaded as it is asked, and the waiting screen already holds the title the test looks for, so on a busy machine the second press meets the page's own button. No file of it or of what it tests is changed here; not mended.
+- `check-doc-links.py`: `vs-buying.md` links to `vs-stock.md`, which is not on this branch.
+
 ### Every number a person can type or bring (written first, 25-12-2026, cloud seat)
 What each does today was run, not guessed: the functions themselves over the seven spellings and the edges, and an `<input type="number">` in the journeys' own Chromium, typed and pasted, in four languages. Each place does one of these; the edge column holds what differs most.
 
