@@ -150,6 +150,18 @@ A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are at
 - The trigger on `files` takes one lock a row until its transaction ends, so a script that writes thousands of files at once must do it in parts.
 - A deletion that timed out may still be carried out by S3 a moment later. The row is not held then, so in that moment another run's sheet could lose its bytes; the next opening or delivery would show it. S3 offers no way to take a deletion back.
 
+### 25-12-2026, 17:56, the lead: seat 5's review ruled, and seat 1's first finding
+
+Over a thousand deaths, races and failing stores, run and not reasoned: this is what a Tier A review looks like. The promise holds but for these. Fix round for seat 15, who built it; what seat 1 still finds joins it.
+
+1. **Seat 5's 1 and 2 (one mend):** the mark of the first reservation is kept in the `pending` row, and the record is refused when it is not the mark of now. Bytes that lie there and are not the ones just made are dropped under their row, and the paper stores its own; the counts of an export are those of the archive that is stored. Every paper whose content may change between two tries, not only these two: go through the nine places of the table.
+2. **3, 4, 5, 6, 7, 9** as seat 5 wrote their smallest mends. For 5 the file's row is held and nothing else while the store is asked, in all four places.
+3. **8:** a case for each of the six, the owner's WhatsApp switch first, and the ninth (the customer before the call).
+4. **Seat 1's 1, high: a database that was put back is older than the store.** A runbook's line is not enough to stand between that and people's papers. (a) Each whole round leaves its number and day in the store, under a key of its own; a round that finds there a later one than its own database knows **deletes nothing, says so once to the Executives and to Sentry, and waits** until a person presses that it may go on (people only, an Executive, with a reason, in the activity log; the smallest place for it). (b) Whatever the reason, a round that would take more than 50 files or more than 1 in 100 of those it has counted, the young ones weighed too, stops and says so in the same way. Both held by seat 1's own two trials.
+5. The pace (60 files in a run) is right: slow is safe here. The document says 20 hours for the listing and what a deletion adds.
+
+Then take `origin/join/two` in by one merge commit (your migrations behind its last; `0489` guards every new row of a customer's paper: a refusal there ends as a moved document, and is not tried for ever), the suites on a fresh database of your slot. `report: fu-files-certain fixes`; seat 5 looks at 1 to 4 once more, seat 1 at point 4. `fix/fu-hold-stops` waits for this one.
+
 ## Review
 
 ### 25-12-2026, seat 5 (lane 1160): the moments and the data
