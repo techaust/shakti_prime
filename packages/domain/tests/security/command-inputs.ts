@@ -292,6 +292,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     stored: { size: 10, sha256: 'a'.repeat(64) },
   },
   'files.file.recheck': { olderThanMinutes: 10 },
+  'files.round.release': { stopId: newId(), files: 1, reason: 'Refused release' },
   'integrations.dlq.replay': { eventId: newId() },
   'webhooks.event.replay': { inboxId: newId() },
   'platform.probe.run': {},
@@ -640,6 +641,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'inventory.reservation.move': { entityId: 1, reservationId: newId(), hubId: newId() },
   // F1: a feature flag and a person's phone are switched and signed out by people only.
   'admin.flag.set': RESTRICTED_INPUTS['admin.flag.set'],
+  'files.round.release': RESTRICTED_INPUTS['files.round.release'],
   'admin.team.archive': RESTRICTED_INPUTS['admin.team.archive'],
   'admin.team.create': RESTRICTED_INPUTS['admin.team.create'],
   'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],

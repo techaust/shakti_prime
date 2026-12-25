@@ -282,6 +282,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/files.ts': [
         'filesAwaitingChecks.count countFilesAwaitingChecks',
         'listCompanyBranding listCompanyFiles',
+        'storedFilesStop.stop storedRoundStopped',
       ],
       'apps/web/src/actions/hr.ts': [
         'listHolidays listHolidays',

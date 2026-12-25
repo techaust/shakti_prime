@@ -55,7 +55,11 @@ vi.mock('@shakti/domain', async (importOriginal) => {
   return { ...real, executeQuery };
 });
 
-afterAll(closeDb);
+afterAll(async () => {
+  // Thousands of rows of stores that are gone, which later suites would read past.
+  await asMigrator((m) => m`delete from files where bucket like 'round-%'`);
+  await closeDb();
+});
 beforeEach(() => {
   state.afterStanding = undefined;
 });
