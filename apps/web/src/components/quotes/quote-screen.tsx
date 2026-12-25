@@ -26,6 +26,7 @@ import { useOpenFile } from '../files/use-open-file';
 import { LinesWithTotals } from '../sales-builder/lines';
 import { Day, dayValues, numberAndDay } from '../sales-lists/day';
 import { Happened } from '../sales-lists/happened';
+import { Total } from '../sales-lists/total';
 import { moreButton, useRefusal } from '../sales-lists/use-refusal';
 import { FailureMessage } from '../screens/failure';
 import { RecordNotice, RecordWatch, useRecord, useRecordCommand } from '../screens/record-watch';
@@ -222,12 +223,7 @@ function QuotePage({
           className="flex min-w-0 flex-col gap-6 max-lg:order-first"
         >
           <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
-            <p className="flex flex-col">
-              <span className="text-text-muted">{t('page.withGst')}</span>
-              <span className="text-figure tabular-nums">
-                {formatRupees(quote.totals.grandTotal)}
-              </span>
-            </p>
+            <Total label={t('page.withGst')}>{formatRupees(quote.totals.grandTotal)}</Total>
             <Facts
               items={[
                 {

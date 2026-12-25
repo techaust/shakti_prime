@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
 import { formatPhone, formatRupees } from '../../screens/format';
 import { DealerCredit } from '../sales-builder/dealer-credit';
+import { Total } from '../sales-lists/total';
 
 /**
  * Beside every view of an order: its total; what is paid of it and still to pay, for whoever reads
@@ -41,10 +42,7 @@ export function OrderAside({
   return (
     <>
       <div className="border-border flex flex-col gap-3 rounded-xl border p-4">
-        <p className="flex flex-col">
-          <span className="text-text-muted">{t('withGst')}</span>
-          <span className="text-figure tabular-nums">{formatRupees(order.totals.grandTotal)}</span>
-        </p>
+        <Total label={t('withGst')}>{formatRupees(order.totals.grandTotal)}</Total>
         <Facts
           items={[
             ...(paid?.planned === true
