@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): dealers' credit figures through a new definer, and reads across companies. The second part is [vs-prices](vs-prices.md), A too (mark 1, ruled: yes) |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check built by seat 9 (lane 749), the screens and journeys by seat 18 (lane 856), the fix round by lane 1002, all Opus 5.6 at high; the role fix by seat 18 (lane 1123) |
-| State | lane 1123, 25-12-2026: N1 to N12, D1 to D3, W5, W30, W33 and W34 are in, and `join/two` once; everything that needs no database is green. The database on 54332 has the numbers from before the join |
-| Next step | a fresh database (desktop-light): the new and changed suites alone, `pnpm test:security --continue`, `spike:orders` and `spike:home`, then the journeys in the three projects, the report |
+| State | lane 1123, 25-12-2026: ready. The lead's list is in, `join/two` once at `b74a84a49`, and the checks ran; two domain tests fail by the join alone and are mended on `join/two` |
+| Next step | the lead: a check of the fixes with the scores, then the prep (the newer `join/two`, the payment gate with `feat/vs-stock`, the baselines) |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.
@@ -667,6 +667,95 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 - **W34:** the question of a cancellation says what **this** order has (one pump held, a visit tomorrow at 10:00, a customer to be called) and nothing of what it has not; on a phone with twice the text the reason and the buttons are in reach.
 - **W5:** a sizing without a pump says that a quote needs one, and not that the pump cannot lift the water.
 Who is told of what (W7, W9, W14, W32, W35) is `fix/fu-next-person`’s.
+
+### 25-12-2026, seat 18, lane 1123: the role fix (in the cloud, worktree `vs-sales`, Opus 5.6 at high)
+
+The lead's list is in: N1 to N12, D1 to D3, the typed reason, *Start project* and *Make a dispatch*, Home's held orders, W5, W30, W33 and W34. `origin/join/two` was taken in once, at **`b74a84a49`** (merge commit `c47e700fb`). Seat 2's findings were read again before this report: nothing medium or worse beyond the list.
+
+#### What was built
+| # | What | Test |
+|---|---|---|
+| N1 | The form of a dealer's order names every order of that dealer in that company that is not confirmed yet and that the reader may see: number, day, total, the way to open it. Another can still be made | `unconfirmed-orders.test.tsx`; the journey of the closed tab (`orders.spec.ts`) |
+| N2 | One owner of the doubt: whoever settles it settles it for the button. "Done" is said only of this press, and the red line goes with the doubt | `record-watch.test.tsx`, `use-press.test.ts`; the press after *Look again* (journey) |
+| N3 | A second look a moment later before "nothing was saved". An earlier press opened in place of this one is named, with what differs | `use-press.test.ts`; the journey of the late press |
+| N4 | A repeated or looked-up answer is refused when any company in it, however deep, is outside the request | `stored-answer.test.ts`, over every command of the registry |
+| N5 | The builders split into two columns only where there is room | with large text, below |
+| N6 | The person's id is part of the name a press is kept under | `use-press.test.ts` |
+| N7 | A *Quote again* that was found is spent | with N2 |
+| N8 | Leaving while nobody knows has its own words | the builder's tests |
+| N9 | The amount goes below before the number box gets too narrow | `packages/ui` |
+| N10 | A suggestion already decided opens with what became of it, the quote and the lead | `suggestion-decided.test.tsx`; the journey in `sizing-agent.spec.ts` |
+| N11 | Name, dates and totals keep inside 320 px with the font at 32 px | measured, below |
+| N12 | A wait that is not known is said as not known | `order-views` and `order-screen` tests |
+| D1 | Whoever decides a release reads its figures without the right to make orders (migration `0500_credit_release_position`) | `sales-as-read.test.ts` |
+| D2 | A page from before this version is told to refresh | `support.ts`'s test |
+| D3 | A dispatcher of another company gets null from the payment gate | `finance.test.ts` (db) |
+| Home | `homeHeldOrders()` gives the reason by SECURITY's sentence | `home-day.test.ts`, by role |
+| W30 | The order, Home and Dealer credit speak from today's figures. An order the dues brought inside its limit says so and offers *Confirm the order* | `sales-as-read`, `home-day`, `dealer-standings`; `order-screen`, `dealer-parts`, `waiting` |
+| W5 | A sizing with no pump chosen says that a quote needs one | `quote-readiness`, `sizing.test.tsx` |
+| W33 | *New dealer order* stands on Orders, and the form shows what is left of the limit; both stood already | an assertion in `orders.spec.ts` |
+| W34 | The cancel question says what this order has: the stock held, the project, the visit with its hour, whether the customer is told | `order-cancel-ends.test.ts`, `cancel-ends.test.tsx`, and `projects.test.ts`, which holds the question's answer to what then happens, for seven kinds of project |
+
+N1 to N4, N10 and D1 to D3 were seen failing without their mend.
+
+**With large text,** measured with Chromium's font at 32 px, at 1280 and 320 px, on a quote, an order, a draft and both forms: nothing is wider than the screen. The look found three faults that are mended here too:
+- On a computer the items of a quote and of an order were one letter wide beside the total (N5 named only the builder). The three record pages now split by the room they have (`screens/record-columns.tsx`).
+- The buttons of a page's header ran 24 px over the edge (`shell/page.tsx`, one class).
+- In the cancel question the words that arrive pushed the reason and the buttons out of sight on a phone. The button in use is kept in view (`cancel-ends.test.tsx`). At 400 px reason and buttons are then in view together; at 320 by 640 px the box and both buttons are, its label partly.
+
+The first two have no test of their own; they were measured only.
+
+**The list of commands that are held to what was read** (it came with the join): quote create, order create and cancel, credit release, loan reject, and approve and edit in the Agent Inbox ask for it; quote send, accept and withdraw are refused by their state already. A loan's *Reject* now sends what its form showed. `crm.account.tier.set` waits for `feat/vs-customers`, whose unmerged work holds its dialog.
+
+#### Checks
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 |
+| `pnpm lint`, whole repository | clean |
+| `format:check`, `copy-lint` | clean |
+| Document links | 3 bad, none of this file: `fu-label-files.md` 1, `vs-buying.md` 2 |
+| Unit tests | web 4,746, contracts 401, ui 307, db 259, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20, domain 4,861 of 4,862: `tax/periods.test.ts` ran over its 5 s in the full run and passed alone |
+| Build, `js-budget` | 189 pages within budget, no limit changed: an order 192.4 of 212, a quote 196.4 of 208, the forms 182.1 and 182.2 of 190 and 191, Quotes and Orders 187.3 of 192 and 193, Dealer credit 189.3 of 193, Home 183.3 of 185 |
+| `pnpm test:security --continue` on 54332 | **db 4,057 passed; web 1,070 passed, 3 skipped; domain 4,751 passed, 2 failed, 1 unhandled error** |
+
+**The three of the domain suite:**
+- `projects.test.ts` read the sentence that W34 replaced. Mended and stricter; the file passes alone, 32 of 32. The whole domain suite was not run again after it.
+- `customer-edits.test.ts` ("puts back no GSTIN…") fails here still, alone too: its invented GSTIN has a wrong check digit, which is checked since the join. **Not mended here:** `join/two` has the mend since.
+- `opportunity.test.ts` left a refusal unheard once and passed alone (26 with it). `join/two` has a mend for that too.
+
+**Journeys.** The projects ran one after another, each on its own database: `e2e/.auth` and the results are fixed folders of the tree. The port was read from each log. 15 files, and in light also `shell` and `leave-guard`.
+
+| Run | Light | Dark | Phone |
+|---|---|---|---|
+| First, fresh database | 175 passed, 1 failed, 1 passed on its retry | 118 passed | 118 passed |
+| Again, after the large-text mends, on databases used once or more | 176 passed, 1 failed | 117 passed, 1 failed | 117 passed, 1 failed |
+| `sales-start` alone, after its mend | 34 passed | 34 passed, before the second half of that mend | 34 passed |
+
+- The first failure in light: my journey of a dispatch with a lost answer looked for the wrong sentence. Mended; `dispatch.spec.ts` then passed in light, 32, on the dark project's database, since its own orders were used.
+- The one failure of each second run is the same: every seeding adds one more lead of each name, and the journey took it for the only one. It takes the first now.
+- One sentence of the cancel question (a project that is kept) changed after the journeys. No journey reads it; its unit test does.
+
+**Plans** (nothing else running): the stock a cancellation frees 0.1 ms, its project 0.2 ms (`projects_sales_order_live_unique`), a dealer's orders not confirmed 1.3 ms for a Lead Converter over 90 drafts (`sales_orders_account_idx`). The volume holds no stock and no project for the order that was asked, so the first two show the way in and not the cost of many rows. Home's held orders 22.8 ms for an Executive with 60 held. Dealer credit with 2,000 dealers: who needs a call 106 ms entered by hand and 212 ms from Tally's books, by name 66 and 186 ms, one searched 29 and 50 ms.
+
+#### Pictures (none committed)
+- **New, in all three projects:** `orders`: order-builder-held, order-builder-unconfirmed, order-cancel-question, order-release-question, order-page-changed, -dispatch, -held, -history, -items, -papers, -payments, quote-accept-question, quote-page-accepted. `quotes`: quote-builder-error, quote-builder-filled, quote-page-replaced, -sent, -withdrawn, quote-send-question, quotes-follow-up-empty. `sales-start`: quote-start, quote-builder-offline, -refused, -unsent, -unsure, quote-page-ran-out, quotes-follow-up. `sizing-agent`: sizing-suggestion-decided.
+- **Changed:** orders-list, order-builder, order-page, quotes-list, quote-builder, quote-page, order-without-prices, finance-order-payments-accounts and -converter, order-loan-paid-out, reservations-order-holds, reservations-converter-lines, sizing-suggestion-builder, sizing-suggestion-card, quote-send-dialog.
+- **Differ as well, not by this slice as far as I can tell** (the committed ones are from before the join): projects-engineer, imports-row-counts, and small differences on most others.
+
+#### Scores, my own, not blind
+The builder of a quote 9, the dealer's order form 9, a quote 9, an order 9, the questions 9. Seat 10 gave 7, 6, 8, 6 and 8. Whoever checks scores them again, as the lead ruled.
+
+#### Decisions the list did not settle
+1. A press that makes a document keeps its key after "nothing was saved", until the next press; any other is spent by found or none. So a late press can never make a second document.
+2. An answer that lists several companies is refused on a repeat asked with fewer companies (N4).
+3. A General Manager's cancel question does not name a referral commission: their role does not read it.
+4. `translate`'s type note is gone from `agents/shadow-review-sheet.tsx`, not this slice's file: with it the type check took 12 GB.
+
+#### For the prep, and open
+- `join/two` has moved on since `b74a84a49`, and this branch was left there. This slice's migrations are `0499_order_views_without_prices_rls` and `0500_credit_release_position`.
+- `feat/vs-stock` was not on `join/two` at that commit. The payment gate is still this slice's, with its three callers; it meets `app.order_payment_gate_now()` at that merge (seat 20's finding 1).
+- In the shell's top bar the buttons are squeezed at 320 px with the font at 32 px. That bar is the shell's; not touched.
+- Not run: Lighthouse, a voice reader, a real phone, WhatsApp delivery.
 
 ## Review
 

@@ -53,20 +53,25 @@ test.describe('as an Executive', () => {
       page.getByRole('heading', { name: 'Who is the quote for?', level: 1 }),
     ).toBeVisible();
 
-    // A village finds the lead ready for a quote, and the one that lacks something, with what.
+    // A village finds the lead ready for a quote, and the one that lacks something, with what. Each
+    // seeding of a database makes one more of both.
     await tabTo(page, page.getByRole('searchbox', { name: 'Customer or village' }));
     await page.keyboard.type(village);
     await expect(page).toHaveURL(new RegExp(`[?&]q=${village}`));
     const missing = page
       .getByRole('list', { name: 'Something is missing' })
       .getByRole('listitem')
-      .filter({ hasText: unsized });
+      .filter({ hasText: unsized })
+      .first();
     await expect(missing.getByText('Not sized yet.')).toBeVisible();
     await expect(missing.getByRole('link', { name: `Size it: ${unsized}` })).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'quote-start');
 
-    await tabTo(page, main.getByRole('link', { name: `Make quote for ${ready}`, exact: true }));
+    await tabTo(
+      page,
+      main.getByRole('link', { name: `Make quote for ${ready}`, exact: true }).first(),
+    );
     await page.keyboard.press('Enter');
     await expect(
       page.getByRole('heading', { name: `New quote for ${ready}`, level: 1 }),
