@@ -7,7 +7,7 @@ import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
 import { lookIfRefused } from '../screens/look-if-refused';
-import { useOpenedFor } from '../screens/opened-for';
+import { useOpenedFor } from '../screens/this-page';
 import { FailureMessage } from '../screens/failure';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
 

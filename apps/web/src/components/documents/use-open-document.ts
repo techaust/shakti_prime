@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { openDocument } from '../../actions/documents';
-import { lookIfChanged } from '../screens/opened-for';
+import { lookIfChanged } from '../screens/this-page';
 import { settle } from '../screens/settle';
 import { useSentWith, type CommandFailure } from '../screens/use-command';
 

@@ -1,20 +1,10 @@
 'use client';
 
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useLayoutEffect,
-  useState,
-  type ReactNode,
-} from 'react';
-import type { OpenedFor } from '../../opened-for';
-import { lookAgain, personChanged, showPage } from './this-page';
+import { useContext, useEffect, useLayoutEffect, useState, type ReactNode } from 'react';
+import { lookAgain, PageOf, personChanged, showPage } from './this-page';
 
-// What a page and its forms know of its person and the company in view. In one file, as every page of
-// the BOS carries it: apart, each page's own code held a copy of its smallest parts.
-
-const PageOf = createContext<OpenedFor | undefined>(undefined);
+// What stands round a page of the BOS. In one file, as every page carries it: apart, each page's own
+// code held a copy of its smallest parts.
 
 /**
  * Says whose page this is and which companies are in view: the `(bos)` layout's, as the frame
@@ -36,30 +26,11 @@ export function PageOfProvider({
   const [frame, setFrame] = useState(drawn);
   if (person === frame.person && children !== frame.children) setFrame(drawn);
   // Before the effects of what stands in the page, which may already ask for something.
+  // Nothing asks once the frame is gone, and the next one says its own.
   useLayoutEffect(() => {
     showPage(frame);
-    return () => {
-      showPage(undefined);
-    };
   }, [frame]);
   return <PageOf value={frame}>{frame.children}</PageOf>;
-}
-
-/**
- * Whose page this form stands on, and the companies in view when it was opened. They stay the
- * form's own while it is open: when another tab changes the company or the person and the page is
- * drawn again around what was typed, the form still says what it was opened for, and the server
- * refuses to save it anywhere else (docs/07-security.md §3.1). Undefined outside the BOS's own
- * screens.
- */
-export function useOpenedFor(): OpenedFor | undefined {
-  const page = useContext(PageOf);
-  return useState(page)[0];
-}
-
-/** Looks again when an answer was refused because another tab changed the company meanwhile. */
-export function lookIfChanged(error: string): void {
-  if (error === 'company_changed') lookAgain();
 }
 
 /**

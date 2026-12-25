@@ -8,7 +8,7 @@ import { fileStatus, finishUpload, startUpload } from '../../actions/files';
 import type { ActionResult } from '../../actions/result';
 import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
-import { lookIfChanged } from '../screens/opened-for';
+import { lookIfChanged } from '../screens/this-page';
 import { settle } from '../screens/settle';
 import { useSentWith } from '../screens/use-command';
 

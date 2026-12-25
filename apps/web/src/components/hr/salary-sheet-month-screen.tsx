@@ -30,7 +30,7 @@ import {
   salarySheetsHref,
 } from '../../screens/salary-sheets';
 import { FailureMessage } from '../screens/failure';
-import { useOpenedFor } from '../screens/opened-for';
+import { useOpenedFor } from '../screens/this-page';
 import { useCommand } from '../screens/use-command';
 
 const MakeSheetDialog = dynamic(() =>

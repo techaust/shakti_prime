@@ -67,6 +67,7 @@ describe('settle, on the page of one person', () => {
       await run();
       return { told, covered: document.documentElement.hasAttribute('data-covered') };
     } finally {
+      coverPage(false);
       showPage(undefined);
     }
   };

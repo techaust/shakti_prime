@@ -1,10 +1,11 @@
+import { createContext, useContext, useState } from 'react';
 import type { OpenedFor } from '../../opened-for';
 
 /**
  * Whose page this tab shows and for which companies, for the code that is in no component: the live
  * updates, the company switch, and `settle()`, which hands an answer on only when it is this person's. The
  * person is the one the tab was opened for, and stays so when the server draws another's page into
- * it (docs/07-security.md §3.1). Undefined outside the BOS's own screens.
+ * it (docs/07-security.md §3.1). Undefined until a first screen of the BOS stands.
  */
 let page: OpenedFor | undefined;
 
@@ -30,12 +31,13 @@ export function lookAgain(): void {
   window.dispatchEvent(new Event(LOOK));
 }
 
-/** On the root while the page is covered: `globals.css` then shows nothing of it, on paper too. */
-const COVERED = 'data-covered';
-export const isCovered = (): boolean =>
-  page !== undefined && document.documentElement.hasAttribute(COVERED);
-export function coverPage(covered: boolean): void {
-  document.documentElement.toggleAttribute(COVERED, covered);
+let covered = false;
+export const isCovered = (): boolean => covered;
+
+/** Marks the root, for which `globals.css` shows nothing of the page, on paper neither. */
+export function coverPage(on: boolean): void {
+  covered = on;
+  document.documentElement.toggleAttribute('data-covered', on);
 }
 
 /**
@@ -46,4 +48,24 @@ export function coverPage(covered: boolean): void {
 export function personChanged(): void {
   coverPage(true);
   lookAgain();
+}
+
+/** Whose page it is, for what is drawn in it (`PageOfProvider`). */
+export const PageOf = createContext<OpenedFor | undefined>(undefined);
+
+/**
+ * Whose page this form stands on, and the companies in view when it was opened. They stay the
+ * form's own while it is open: when another tab changes the company or the person and the page is
+ * drawn again around what was typed, the form still says what it was opened for, and the server
+ * refuses to save it anywhere else (docs/07-security.md §3.1). Undefined outside the BOS's own
+ * screens.
+ */
+export function useOpenedFor(): OpenedFor | undefined {
+  const page = useContext(PageOf);
+  return useState(page)[0];
+}
+
+/** Looks again when an answer was refused because another tab changed the company meanwhile. */
+export function lookIfChanged(error: string): void {
+  if (error === 'company_changed') lookAgain();
 }

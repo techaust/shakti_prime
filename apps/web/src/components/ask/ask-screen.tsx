@@ -21,7 +21,7 @@ import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
 import { lookIfRefused } from '../screens/look-if-refused';
-import { useOpenedFor } from '../screens/opened-for';
+import { useOpenedFor } from '../screens/this-page';
 import { FailureMessage } from '../screens/failure';
 import {
   leaveIfSignedOut,

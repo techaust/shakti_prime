@@ -9,7 +9,7 @@ import type {
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { sentWith } from '../../opened-for';
-import { lookIfChanged, useOpenedFor } from './opened-for';
+import { lookIfChanged, useOpenedFor } from './this-page';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */

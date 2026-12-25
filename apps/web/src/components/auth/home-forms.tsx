@@ -7,7 +7,7 @@ import { PASSWORD_MIN_LENGTH } from '../../screens/theme-values';
 import { blockWhilePending, Button, Field, FormError, useFormFeedback } from '../form';
 import { DRAWN_FOR_FIELD } from '../../opened-for-said';
 import { lookIfRefused } from '../screens/look-if-refused';
-import { useOpenedFor } from '../screens/opened-for';
+import { useOpenedFor } from '../screens/this-page';
 import { PasswordTextInput } from './password-text-input';
 
 export function ChangePasswordForm() {

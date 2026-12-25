@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { stubBrowser } from '../components/screens/mount-hook';
-import { showPage } from '../components/screens/this-page';
+import { coverPage, showPage } from '../components/screens/this-page';
 import {
   browserChannelHost,
   realtimeWakeChannel,
@@ -197,6 +197,7 @@ describe('the browser’s own token call', () => {
         covered: document.documentElement.hasAttribute('data-covered'),
       };
     } finally {
+      coverPage(false);
       showPage(undefined);
       vi.unstubAllGlobals();
     }

@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { ownPresences, savePresence } from '../../actions/handover';
 import { useSayError } from '../../i18n/use-error-words';
-import { lookIfChanged } from '../screens/opened-for';
+import { lookIfChanged } from '../screens/this-page';
 import { settle } from '../screens/settle';
 import { useSentWith } from '../screens/use-command';
 

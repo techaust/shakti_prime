@@ -1,5 +1,4 @@
-import { lookIfChanged } from './opened-for';
-import { personChanged } from './this-page';
+import { lookIfChanged, personChanged } from './this-page';
 
 /**
  * `lookIfChanged()` for what does not come through `settle()`, which would have covered the page: a
