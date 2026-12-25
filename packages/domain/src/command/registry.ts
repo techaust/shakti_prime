@@ -59,6 +59,7 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
+import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -324,12 +325,8 @@ import { archiveVendor, createVendor, updateVendor } from '../commands/procureme
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import {
-  fileDocument,
-  setDocumentRequirement,
-  unfileDocument,
-  viewDocument,
-} from '../commands/documents/documents';
+import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
+import { setDocumentRequirement } from '../commands/documents/requirements';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
@@ -437,7 +434,6 @@ import {
 } from '../commands/finance/expense-approval';
 import {
   exportExpenseReimbursement,
-  exportExpensesToPay,
   reimburseExpenses,
 } from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
@@ -585,6 +581,7 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
+  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,
@@ -940,7 +937,6 @@ export const commands = Object.freeze({
   [rejectExpenseClaim.name]: rejectExpenseClaim,
   [reimburseExpenses.name]: reimburseExpenses,
   [exportExpenseReimbursement.name]: exportExpenseReimbursement,
-  [exportExpensesToPay.name]: exportExpensesToPay,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,

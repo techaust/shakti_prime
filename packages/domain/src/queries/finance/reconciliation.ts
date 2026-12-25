@@ -1,13 +1,5 @@
 import {
   DomainError,
-  OPEN_MILESTONE_STATES,
-  ReadReconVoucherInput,
-  RECON_NEAR_ORDERS_MAX,
-  RECON_ORDERS_MAX,
-  ReconOrderDto,
-  ReconOrderSearchDto,
-  ReconVoucherDto,
-  SearchReconOrdersInput,
   SearchReconTargetsInput,
   LinkedVoucherDto,
   LinkedVoucherPageDto,
@@ -17,13 +9,10 @@ import {
   ReconQueuePageDto,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
-import { sql, type SQL } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { OPEN_ORDER_STATES } from '../../finance/reconcile';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
-import { containsPattern } from '../search-text';
-import { OPEN_PAYMENT } from './open-payments';
 
 // TC3 the review queue (`/finance/reconciliation`, docs/03-roadmap-appendix/phase5.md §7.1):
 // Accounts (`finance.recon.write`) see a company's Tally vouchers the platform could not match,
@@ -34,7 +23,7 @@ import { OPEN_PAYMENT } from './open-payments';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
-export function requireQueue(ctx: Ctx, entityId: number): void {
+function requireQueue(ctx: Ctx, entityId: number): void {
   checkPermission(ctx.principal, 'finance.recon.write', 'entity');
   if (!ctx.entityIds.includes(entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', { entityId });
@@ -113,45 +102,26 @@ interface QueueRow {
   party_gstin: string | null;
   buyer_order_no: string | null;
   amount: string;
-  version: string | null;
   state: 'unlinked' | 'tombstoned';
   restricted: boolean;
-}
-
-/** `version` is the voucher's own, looked up for the rows answered; a purchase has none here. */
-const QUEUE_COLUMNS = sql`id, entity_id, tally_company, type, voucher_no,
-           voucher_date::text as voucher_date, party_name, party_gstin, buyer_order_no,
-           amount::numeric(14, 2)::text as amount, state, restricted,
-           (select v.alter_id from tally_vouchers v where v.id = unlinked_vouchers.id)::text
-             as version`;
-
-/** What a page of either list asks for. */
-interface RecordsAsked {
-  entityId: number;
-  q?: string | undefined;
-  cursor?: string | undefined;
-  limit: number;
-}
-
-/** The vouchers whose number in Tally, or whose party's name there, holds the text. */
-export function namesRecord(voucher: SQL, q: string | undefined): SQL {
-  if (q === undefined) return sql``;
-  const pattern = containsPattern(q);
-  return sql`and (${voucher}.voucher_no ilike ${pattern} or ${voucher}.party_name ilike ${pattern})`;
 }
 
 /**
  * The query `listReconQueue` runs, unexecuted, so the plan can be read: one company's waiting
  * vouchers, newest first, keyset by date and id.
  */
-export function reconQueueQuery(ctx: Ctx, input: RecordsAsked) {
+export function reconQueueQuery(
+  ctx: Ctx,
+  input: { entityId: number; cursor?: string | undefined; limit: number },
+) {
   requireQueue(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(QueueCursor, input.cursor);
   return sql`
-    select ${QUEUE_COLUMNS}
+    select id, entity_id, tally_company, type, voucher_no, voucher_date::text as voucher_date,
+           party_name, party_gstin, buyer_order_no, amount::numeric(14, 2)::text as amount, state,
+           restricted
       from unlinked_vouchers
      where entity_id = ${input.entityId}
-       ${namesRecord(sql`unlinked_vouchers`, input.q)}
        ${
          after === undefined
            ? sql``
@@ -159,39 +129,6 @@ export function reconQueueQuery(ctx: Ctx, input: RecordsAsked) {
        }
      order by voucher_date desc, id desc
      limit ${input.limit + 1}`;
-}
-
-/** Waiting vouchers with the orders each could belong to. */
-async function queueItems(ctx: Ctx, rows: readonly QueueRow[]): Promise<ReconQueueItemDto[]> {
-  const found = new Map<string, CandidateRow[]>();
-  for (const r of rows) {
-    if (r.restricted || r.state !== 'unlinked') continue;
-    found.set(r.id, await candidatesOf(ctx, r.entity_id, r.buyer_order_no, r.party_gstin));
-  }
-  const names = await customerNames(
-    ctx,
-    [...found.values()].flat().map((c) => c.accountId),
-  );
-  return rows.map((r) =>
-    ReconQueueItemDto.parse({
-      voucherId: r.id,
-      entityId: r.entity_id,
-      tallyCompany: r.tally_company,
-      type: r.type,
-      voucherNo: r.voucher_no,
-      voucherDate: r.voucher_date,
-      partyName: r.party_name,
-      partyGstin: r.party_gstin,
-      buyerOrderNo: r.buyer_order_no,
-      amount: r.amount,
-      version: r.version === null ? null : Number(r.version),
-      state: r.state,
-      restricted: r.restricted,
-      candidates: (found.get(r.id) ?? [])
-        .slice(0, CANDIDATES_SHOWN)
-        .map((c) => candidateDto(c, names)),
-    }),
-  );
 }
 
 /**
@@ -203,9 +140,36 @@ export async function listReconQueue(ctx: Ctx, raw: unknown): Promise<ReconQueue
   const input = parseQueryInput(ReconQueueInput, raw, 'listReconQueue');
   const rows = (await ctx.tx.execute(reconQueueQuery(ctx, input))) as unknown as QueueRow[];
   const page = rows.slice(0, input.limit);
+  const found = new Map<string, CandidateRow[]>();
+  for (const r of page) {
+    if (r.restricted || r.state !== 'unlinked') continue;
+    found.set(r.id, await candidatesOf(ctx, r.entity_id, r.buyer_order_no, r.party_gstin));
+  }
+  const names = await customerNames(
+    ctx,
+    [...found.values()].flat().map((c) => c.accountId),
+  );
   const last = page.at(-1);
   return ReconQueuePageDto.parse({
-    items: await queueItems(ctx, page),
+    items: page.map((r) =>
+      ReconQueueItemDto.parse({
+        voucherId: r.id,
+        entityId: r.entity_id,
+        tallyCompany: r.tally_company,
+        type: r.type,
+        voucherNo: r.voucher_no,
+        voucherDate: r.voucher_date,
+        partyName: r.party_name,
+        partyGstin: r.party_gstin,
+        buyerOrderNo: r.buyer_order_no,
+        amount: r.amount,
+        state: r.state,
+        restricted: r.restricted,
+        candidates: (found.get(r.id) ?? [])
+          .slice(0, CANDIDATES_SHOWN)
+          .map((c) => candidateDto(c, names)),
+      }),
+    ),
     nextCursor:
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ date: last.voucher_date, id: last.id })
@@ -234,7 +198,10 @@ interface LinkedRow {
  * The query `listLinkedVouchers` runs, unexecuted: one company's linked vouchers, newest link
  * first, each with its live link and its order's number as the caller reads orders.
  */
-export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
+export function linkedVouchersQuery(
+  ctx: Ctx,
+  input: { entityId: number; cursor?: string | undefined; limit: number },
+) {
   requireQueue(ctx, input.entityId);
   const after = input.cursor === undefined ? undefined : decodeCursor(LinkedCursor, input.cursor);
   return sql`
@@ -250,7 +217,6 @@ export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
        and not exists (select 1 from reconciliation_links u where u.reverses_id = l.id)
       left join sales_orders so on so.id = l.sales_order_id
      where v.entity_id = ${input.entityId} and v.state = 'linked'
-       ${namesRecord(sql`v`, input.q)}
        ${
          after === undefined
            ? sql``
@@ -305,139 +271,4 @@ export async function searchReconTargets(ctx: Ctx, raw: unknown): Promise<ReconC
     found.map((c) => c.accountId),
   );
   return found.map((c) => candidateDto(c, names));
-}
-
-interface OrderRow {
-  orderId: string;
-  difference?: string;
-}
-
-const textArray = (values: readonly string[]) => sql`${`{${values.join(',')}}`}::text[]`;
-
-/** An order a voucher may be linked in (`OPEN_ORDER_STATES`) of one company, over the alias `so`. */
-const linkableOrder = (entityId: number): SQL =>
-  sql`so.entity_id = ${entityId} and so.state = any (${textArray(OPEN_ORDER_STATES)})`;
-
-/**
- * The orders named, in that order, as a person choosing one sees them: the customer and the
- * village as they read customers, what the order still owes in all (as `app.recon_order_balance()`
- * works it out for the candidates: its open payments, or its whole total while none is planned),
- * what is due of it now and the payment a receipt pays first.
- */
-async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconOrderDto[]> {
-  if (found.length === 0) return [];
-  const rows = (await ctx.tx.execute(sql`
-    select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
-           a.name as "customerName", s.village,
-           (case when p.planned > 0 then p.owed else so.grand_total end)::numeric(14, 2)::text as owed,
-           p.due_now::numeric(14, 2)::text as "dueNow", p.payment
-      from sales_orders so
-      left join accounts a on a.id = so.account_id
-      left join lateral (
-        select cs.village from customer_sites cs
-         where cs.account_id = so.account_id and cs.archived_at is null
-         order by cs.created_at, cs.id
-         limit 1) s on true
-      left join lateral (
-        select count(*) as planned,
-               coalesce(sum(m.amount - m.paid_amount) filter (where ${OWING}), 0) as owed,
-               coalesce(sum(m.amount - m.paid_amount) filter (where ${OPEN_PAYMENT}), 0) as due_now,
-               (array_agg(jsonb_build_object(
-                  'label', m.label,
-                  'owed', (m.amount - m.paid_amount)::numeric(14, 2)::text) order by m.seq)
-                  filter (where ${OWING} and m.amount > m.paid_amount))[1] as payment
-          from payment_milestones m
-         where m.sales_order_id = so.id and m.entity_id = so.entity_id) p on true
-     where so.id = any (${`{${found.map((f) => f.orderId).join(',')}}`}::uuid[])`)) as unknown as ReconOrderDto[];
-  const byId = new Map(rows.map((r) => [r.orderId, r]));
-  return found.flatMap((f) => {
-    const row = byId.get(f.orderId);
-    return row === undefined ? [] : [ReconOrderDto.parse(row)];
-  });
-}
-
-/** A payment not yet met in full, due or not (`OPEN_MILESTONE_STATES`), over the alias `m`. */
-const OWING: SQL = sql`m.state = any (${textArray(OPEN_MILESTONE_STATES)})`;
-
-/**
- * Find the order: the company's orders a voucher may be linked to, of a customer whose name holds
- * the text or whose own number or proforma's holds it, the newest confirmed first. The candidates
- * the platform suggests need a whole number (`searchReconTargets`); this one finds part of it.
- */
-export async function searchReconOrders(ctx: Ctx, raw: unknown): Promise<ReconOrderSearchDto> {
-  const input = parseQueryInput(SearchReconOrdersInput, raw, 'searchReconOrders');
-  requireQueue(ctx, input.entityId);
-  const pattern = containsPattern(input.q);
-  const found = (await ctx.tx.execute(sql`
-    with orders as materialized (
-      select so.id, so.so_no, so.account_id, so.confirmed_at
-        from sales_orders so
-       where ${linkableOrder(input.entityId)}),
-    customers as (
-      select a.id from accounts a
-       where a.id in (select o.account_id from orders o) and a.name ilike ${pattern}),
-    bills as (
-      select pf.sales_order_id as id from proformas pf
-       where pf.entity_id = ${input.entityId} and pf.proforma_no ilike ${pattern})
-    select o.id as "orderId" from orders o
-     where o.so_no ilike ${pattern}
-        or o.account_id in (select c.id from customers c)
-        or o.id in (select b.id from bills b)
-     order by o.confirmed_at desc, o.id desc
-     limit ${RECON_ORDERS_MAX + 1}`)) as unknown as OrderRow[];
-  return ReconOrderSearchDto.parse({
-    items: await reconOrders(ctx, found.slice(0, RECON_ORDERS_MAX)),
-    more: found.length > RECON_ORDERS_MAX,
-  });
-}
-
-/**
- * The orders of a company whose sum due now, or one payment due on them, is nearest to a sum, the
- * nearest first and then the longest due. No nearness is too far: the difference says how far it
- * is, and a person judges it. Only payments due now are compared, which is what a customer pays.
- */
-async function ordersNear(ctx: Ctx, entityId: number, amount: string) {
-  const found = (await ctx.tx.execute(sql`
-    select so.id as "orderId",
-           least(abs(p.due_now - ${amount}::numeric), p.nearest)::numeric(14, 2)::text as difference
-      from (select m.sales_order_id, sum(m.amount - m.paid_amount) as due_now,
-                   min(abs(m.amount - m.paid_amount - ${amount}::numeric)) as nearest,
-                   min(m.due_on) as due_on
-              from payment_milestones m
-             where m.entity_id = ${entityId} and ${OPEN_PAYMENT}
-             group by m.sales_order_id) p
-      join sales_orders so on so.id = p.sales_order_id
-     where ${linkableOrder(entityId)}
-     order by least(abs(p.due_now - ${amount}::numeric), p.nearest), p.due_on, so.id
-     limit ${RECON_NEAR_ORDERS_MAX}`)) as unknown as Required<OrderRow>[];
-  const differences = new Map(found.map((f) => [f.orderId, f.difference]));
-  const orders = await reconOrders(ctx, found);
-  return orders.map((o) => ({ ...o, difference: differences.get(o.orderId) }));
-}
-
-/**
- * Find the order: one waiting voucher of a company as the queue shows it, with the orders that owe
- * nearest to its sum (none for a purchase, which is never linked, or for one gone from Tally). A
- * voucher no longer waiting, or another company's, answers `reconciliation_voucher_missing`.
- */
-export async function readReconVoucher(ctx: Ctx, raw: unknown): Promise<ReconVoucherDto> {
-  const input = parseQueryInput(ReadReconVoucherInput, raw, 'readReconVoucher');
-  requireQueue(ctx, input.entityId);
-  const rows = (await ctx.tx.execute(sql`
-    select ${QUEUE_COLUMNS}
-      from unlinked_vouchers
-     where entity_id = ${input.entityId} and id = ${input.voucherId}::uuid`)) as unknown as QueueRow[];
-  const [voucher] = await queueItems(ctx, rows);
-  if (voucher === undefined) {
-    throw new DomainError('not_found', `voucher ${input.voucherId} is not waiting`, {
-      reason: 'reconciliation_voucher_missing',
-    });
-  }
-  return ReconVoucherDto.parse({
-    voucher,
-    near:
-      voucher.restricted || voucher.state !== 'unlinked'
-        ? []
-        : await ordersNear(ctx, input.entityId, voucher.amount),
-  });
 }

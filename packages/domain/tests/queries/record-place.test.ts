@@ -23,11 +23,9 @@ import { recordIsHere } from '../../src/queries/shell/record-place';
 // Whether a record is of the request's companies, for the page that says a record belongs to
 // another company: row security answers, so nothing is said of a record the caller cannot read.
 
-/** The table of each kind, and the columns of the record's id and of when it was made. */
-const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = {
+/** The table of each kind, and the column that holds the record's id. */
+const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   agentRun: ['agent_runs'],
-  attendanceCheckIn: ['attendance_events'],
-  attendanceCorrection: ['regularisations'],
   customer: ['account_entities', 'account_id'],
   dispatch: ['dispatches'],
   employee: ['employees'],
@@ -35,7 +33,6 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   import: ['import_jobs'],
   knowledgeFile: ['knowledge_files'],
   lead: ['opportunities'],
-  leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
@@ -45,8 +42,6 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   serial: ['serials'],
   stockCount: ['stock_counts'],
   stockReturn: ['stock_returns'],
-  tallyCheck: ['tally_snapshots'],
-  tallyRecord: ['tally_vouchers', 'id', 'received_at'],
   warrantyClaim: ['warranty_claims'],
 };
 
@@ -62,12 +57,17 @@ afterAll(async () => {
 const here = (who: Principal, kind: RecordKind, id: string) =>
   asPrincipal(who, (ctx) => recordIsHere(ctx, { kind, id }));
 
-/** The fixture's record of a kind in a company. */
+/**
+ * The fixture's record of a kind in a company, and in no other: its customer shared by companies 1
+ * and 2 is made in the same transaction, so by time alone either could come first.
+ */
 async function recordIn(kind: RecordKind, entityId: number): Promise<string> {
-  const [table, column = 'id', made = 'created_at'] = TABLES[kind];
+  const [table, column = 'id'] = TABLES[kind];
   const rows = await asMigrator(
     (m) => m<{ id: string }[]>`select ${m(column)} as id from ${m(table)}
-      where entity_id = ${entityId} order by ${m(made)} desc limit 1`,
+      where entity_id = ${entityId}
+        and ${m(column)} not in (select ${m(column)} from ${m(table)} where entity_id <> ${entityId})
+      order by created_at desc limit 1`,
   );
   const [row] = rows;
   if (row === undefined) throw new Error(`no ${kind} in company ${String(entityId)}`);

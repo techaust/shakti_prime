@@ -14,9 +14,6 @@ import en from '../../messages/en.json';
 // jsdom lays nothing out, so it reports no boxes; the dialogs return focus only to what is shown.
 Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList;
 
-// Nor does it scroll.
-Element.prototype.scrollIntoView = () => undefined;
-
 let root: Root | undefined;
 
 const words = (screen: ReactNode) => (

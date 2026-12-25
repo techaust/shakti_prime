@@ -1,18 +1,15 @@
-# Leave to decide
+# Leave
 
-The leave that waits for your answer, and who is away in these two weeks.
+Ask for leave and see your balance. If you approve leave, what waits for you is below.
 
 ## What you can do
 
-- See each person who waits: the days, the working days, what they then have left, and who else is away.
-- Read how many other days the same person asked for that still wait.
-- Approve leave on the list. It asks first, and you can add a note.
-- Open a person's leave to read their reason, or to turn it down with a reason of yours.
-- See who is away in these two weeks, a square for each day.
+- Ask for leave: choose the kind of leave and the days, and give a reason.
+- See your balance for each kind of leave.
+- Approve or reject the leave waiting for you, if you approve leave.
 
 ## Good to know
 
-- You see the people you manage, or everyone if you run HR.
-- The two weeks show that a person is away, never which leave it is.
-- Leave you asked for on someone's behalf is approved by someone else.
-- Your own leave is on [My leave](/my-work/leave).
+- Holidays are not counted as leave days.
+- Leave is decided by the people who approve leave for your team. Leave you asked for on someone's behalf is approved by someone else.
+- To cancel leave already approved, ask HR. The days come back to your balance, and your list shows why it was cancelled and until when it was.

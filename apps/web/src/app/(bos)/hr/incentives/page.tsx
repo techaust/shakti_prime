@@ -1,7 +1,7 @@
 import type { IncentiveMonthPageDto, IncentiveStatementDto } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import {
   listIncentiveMonth,
   listIncentiveMonths,
@@ -16,8 +16,6 @@ import { companyNames, screenAccess, screenTitle } from '../../../../screens/acc
 import { companyParam } from '../../../../screens/customers';
 import { cursorParam, monthParam, payeeParam } from '../../../../screens/incentives';
 import { STATEMENT_COLUMNS } from '../../../../screens/margins';
-import { oneParam } from '../../../../screens/money-company';
-import { myIncentivesHref } from '../../../../screens/my-work';
 import { firstFailure } from '../../../../screens/result';
 import { MONTH_KEYS, monthParts } from '../../../../screens/stock-valuation';
 
@@ -41,12 +39,8 @@ export default async function IncentivesPage({
 }) {
   const guard = screenAccess(navRequires('hr-incentives'));
   const { principal, access, activeEntityId, can } = await guard;
+  if (!navAnyOf('hr-incentives').some((g) => can(g.key, g.scope))) notFound();
   const query = await searchParams;
-  if (!navAnyOf('hr-incentives').some((g) => can(g.key, g.scope))) {
-    // A person's own statement stood here once; whoever reads only that is led to it.
-    if (!navAnyOf('my-incentives').some((g) => can(g.key, g.scope))) notFound();
-    redirect(myIncentivesHref(oneParam(query.month), oneParam(query.company)));
-  }
   const asked = companyParam(query.company);
   if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
   const entityId = asked ?? activeEntityId ?? principal.entityIds[0];

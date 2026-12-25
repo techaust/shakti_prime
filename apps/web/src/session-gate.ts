@@ -49,8 +49,7 @@ export const BOS_PREFIXES = [
   '/inventory',
   // HR1 people and leave
   '/hr',
-  // A person's own days, leave, claims and incentives; F4's address of the claims leads there.
-  '/my-work',
+  // F4: My expenses.
   '/expenses',
   // FN3 collections, TC3 reconciliation and FN4 the month-end stock check
   '/finance',

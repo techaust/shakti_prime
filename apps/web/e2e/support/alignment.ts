@@ -57,12 +57,6 @@ export async function expectAligned(page: Page, scope?: string): Promise<void> {
     // the sticky header's buttons level with a box far down the page, as if they stood beside it.
     const scrolled = { x: window.scrollX, y: window.scrollY };
     window.scrollTo(0, 0);
-    // For the same reason the bar at a phone's foot, which floats over whatever is under it, is
-    // measured in its own place in the page: its buttons are compared there like any other.
-    const bars = [...document.querySelectorAll<HTMLElement>('[data-action-bar]')].filter(
-      (bar) => getComputedStyle(bar).position === 'fixed',
-    );
-    for (const bar of bars) bar.style.position = 'static';
     const base: ParentNode =
       root === undefined ? document : (document.querySelector(root) ?? document);
     const visible = (el: Element): boolean => {
@@ -119,7 +113,6 @@ export async function expectAligned(page: Page, scope?: string): Promise<void> {
         height: r.height,
       });
     }
-    for (const bar of bars) bar.style.removeProperty('position');
     window.scrollTo(scrolled.x, scrolled.y);
     return out;
   }, scope);

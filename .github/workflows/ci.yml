@@ -221,7 +221,7 @@ jobs:
         working-directory: apps/web
         env:
           E2E_PART: ${{ matrix.part }}
-        run: pnpm exec playwright test --project=${{ matrix.project }} --pass-with-no-tests targets home inventory-home notifications hr.spec
+        run: pnpm exec playwright test --project=${{ matrix.project }} --pass-with-no-tests projects.spec calling.spec converting.spec copilot.spec click-to-dial shell.spec
         timeout-minutes: 26
       - name: The app's log
         if: always()

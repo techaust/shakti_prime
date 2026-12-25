@@ -1,5 +1,4 @@
 import {
-  type DomainError,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
@@ -41,24 +40,19 @@ import {
 import { recordDealerOutstanding } from '../../src/commands/sales/dealer-credit';
 import { mapTallyCompany, registerTallyConnector } from '../../src/commands/tally/connectors';
 import {
-  searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
   listReconQueue,
-  readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
-import { readTallyLastRead, readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import {
   confirmTallySnapshot,
   ingestTallyBatch,
   recordTallySnapshot,
 } from '../../src/commands/tally/ingest';
-import { listHeldTallySnapshots, listHeldTallyVouchers } from '../../src/queries/tally/connector';
+import { listHeldTallyVouchers } from '../../src/queries/tally/connector';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import { newConnectorKey } from '../../src/tally/connector-key';
-import { heldCommand, meets } from '../held-command';
-import { shownMatch } from '../shown-match';
 
 // TC3 reconciliation on real Postgres (docs/03-roadmap-appendix/phase5.md §7.1, §13): vouchers
 // arrive through TC2's own batch and snapshot commands, and the platform reconciles them as
@@ -127,25 +121,6 @@ async function failure(
   throw new Error('expected the call to fail');
 }
 
-/** A person as the others read them. */
-async function nameOf({ id }: Principal): Promise<string | undefined> {
-  const [row] = await asMigrator(
-    (m) => m<{ name: string }[]>`select display_name as name from principals where id = ${id}`,
-  );
-  return row?.name;
-}
-
-/** The same, with what the refusal says changed. */
-async function refusal(principal: Principal, command: AnyCommand, input: unknown) {
-  try {
-    await executeCommand(principal, { entityIds: [E] }, command, input);
-  } catch (e) {
-    const { code, details } = e as DomainError;
-    return { code, reason: details?.reason, changed: details?.changed };
-  }
-  throw new Error('expected the call to fail');
-}
-
 interface OrderMade {
   id: string;
   soNo: string;
@@ -210,12 +185,7 @@ function voucher(
   n: number,
   type: TallyVoucher['type'],
   amount: string,
-  match: {
-    buyerOrderNo?: string | null;
-    partyGstin?: string | null;
-    voucherNo?: string;
-    partyName?: string;
-  } = {},
+  match: { buyerOrderNo?: string | null; partyGstin?: string | null } = {},
 ): TallyVoucher {
   alterId += 1;
   return {
@@ -223,9 +193,9 @@ function voucher(
     alterId,
     type,
     typeName: type,
-    voucherNo: match.voucherNo ?? `TC3/${n.toString()}`,
+    voucherNo: `TC3/${n.toString()}`,
     date: '2026-11-20',
-    partyName: match.partyName ?? 'Reconciliation test dealer',
+    partyName: 'Reconciliation test dealer',
     partyGstin: match.partyGstin ?? null,
     buyerOrderNo: match.buyerOrderNo ?? null,
     amount,
@@ -685,24 +655,14 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     voucherId = (await voucherState(40))?.id ?? '';
   });
 
-  const input = async (refId = o.id) => ({
-    entityId: E,
-    voucherId,
-    refType: 'sales_order' as const,
-    refId,
-    shown: await shownMatch(voucherId, refId),
-  });
+  const input = () => ({ entityId: E, voucherId, refType: 'sales_order' as const, refId: o.id });
 
   it('is refused without finance.recon.write, in another company, and to the platform', async () => {
-    expect(await failure(salesLead, linkVoucher, await input())).toMatchObject({
+    expect(await failure(salesLead, linkVoucher, input())).toMatchObject({ code: 'forbidden' });
+    expect(await failure(accountsOther, linkVoucher, input(), [1])).toMatchObject({
       code: 'forbidden',
     });
-    expect(await failure(accountsOther, linkVoucher, await input(), [1])).toMatchObject({
-      code: 'forbidden',
-    });
-    expect(await failure(workers(), linkVoucher, await input())).toMatchObject({
-      code: 'forbidden',
-    });
+    expect(await failure(workers(), linkVoucher, input())).toMatchObject({ code: 'forbidden' });
     expect(await failure(accounts, reconcileVouchers, { entityId: E })).toMatchObject({
       code: 'forbidden',
     });
@@ -724,7 +684,7 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
       ) => m`update payment_milestones set state = 'waived', waived_at = now(), waived_by = ${accounts.id},
                  waive_reason = 'test' where id = ${small.advance}`,
     );
-    expect(await failure(accounts, linkVoucher, await input(small.id))).toEqual({
+    expect(await failure(accounts, linkVoucher, { ...input(), refId: small.id })).toEqual({
       code: 'conflict',
       reason: 'reconciliation_over_balance',
     });
@@ -736,21 +696,15 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
       accounts,
       { entityIds: [E] },
       linkVoucher,
-      await input(),
+      input(),
     );
     expect(linked).toMatchObject({ orderId: o.id, method: 'manual', applied: '6500.00' });
     expect(await voucherState(40)).toMatchObject({ state: 'linked' });
     expect(await milestones(o)).toEqual({ advance: 'paid 6000.00', balance: 'part_paid 500.00' });
-    // Linked already: the refusal says to which order and by whom.
-    expect(await refusal(accounts, linkVoucher, await input())).toEqual({
+    // Linked already: linking it again is not a move the voucher has.
+    expect(await failure(accounts, linkVoucher, input())).toEqual({
       code: 'conflict',
-      reason: 'reconciliation_record_matched',
-      changed: {
-        what: 'record_matched',
-        order: o.soNo,
-        by: await nameOf(accounts),
-        automatic: false,
-      },
+      reason: 'tally_voucher_transition_not_allowed',
     });
     await unlinkNow(voucherId);
     expect(await voucherState(40)).toMatchObject({ state: 'unlinked' });
@@ -779,13 +733,12 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     await send(voucher(41, 'receipt', '1000.00', { buyerOrderNo: 'NO SUCH ORDER' }));
     await reconcile();
     const receipt = (await voucherState(41))?.id ?? '';
-    const linkTo = async (person: Principal, refId: string) =>
+    const linkTo = (person: Principal, refId: string) =>
       executeCommand(person, { entityIds: [E] }, linkVoucher, {
         entityId: E,
         voucherId: receipt,
         refType: 'sales_order',
         refId,
-        shown: await shownMatch(receipt, refId),
       });
     await linkTo(accounts, a.id);
     // What the first person's list says, and so what their question names: linked to order A.
@@ -797,11 +750,9 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     // The colleague moves the receipt to order B, where it belongs.
     await executeCommand(colleague, { entityIds: [E] }, unlinkVoucher, asked);
     const moved = await linkTo(colleague, b.id);
-    const by = await nameOf(colleague);
-    expect(await refusal(accounts, unlinkVoucher, asked)).toEqual({
+    expect(await failure(accounts, unlinkVoucher, asked)).toEqual({
       code: 'conflict',
-      reason: 'reconciliation_link_changed',
-      changed: { what: 'match_moved', order: b.soNo, by, automatic: false },
+      reason: 'concurrent_change',
     });
     expect(await milestones(b)).toMatchObject({ advance: 'part_paid 1000.00' });
     expect((await linkOf(41)).map((l) => l.sales_order_id)).toEqual([b.id]);
@@ -809,10 +760,9 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     // Unlinked by the colleague and linked to nothing yet, it is refused the same way.
     const now = { ...asked, linkId: moved.linkId ?? '' };
     await executeCommand(colleague, { entityIds: [E] }, unlinkVoucher, now);
-    expect(await refusal(accounts, unlinkVoucher, now)).toEqual({
+    expect(await failure(accounts, unlinkVoucher, now)).toEqual({
       code: 'conflict',
-      reason: 'reconciliation_link_changed',
-      changed: { what: 'match_undone', by, automatic: false },
+      reason: 'concurrent_change',
     });
     expect(await paymentsOf(41)).toEqual({ count: 4, sum: '0.00' });
   });
@@ -885,7 +835,6 @@ describe('the review queue (finance.recon.write)', () => {
       voucherId,
       refType: 'sales_order',
       refId: second.id,
-      shown: await shownMatch(voucherId, second.id),
     });
     expect(await waitingVoucher(voucherId)).toBeUndefined();
     const linked: LinkedVoucherPageDto = await asPrincipal(accounts, (ctx) =>
@@ -897,351 +846,6 @@ describe('the review queue (finance.recon.write)', () => {
       method: 'manual',
       applied: '500.00',
     });
-  });
-
-  const search = (who: Principal, q: string, entityId = E) =>
-    asPrincipal(who, (ctx) => searchReconOrders(ctx, { entityId, q }));
-  const find = (who: Principal, voucherId: string, entityId = E) =>
-    asPrincipal(who, (ctx) => readReconVoucher(ctx, { entityId, voucherId }));
-
-  it('finds the orders of a customer, or with part of an order’s or a proforma’s number', async () => {
-    const name = `Orders ${RUN} dealer`;
-    const first = await order({ name });
-    const second = await order({ accountId: first.accountId, state: 'dispatched' });
-    const closed = await order({ accountId: first.accountId, state: 'closed' });
-    const cancelled = await order({ accountId: first.accountId });
-    const proformaNo = `TC3/PI/${RUN}/ORDERS`;
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`update sales_orders set state = 'cancelled', cancel_reason = 'tc3 test'
-                  where id = ${cancelled.id}`;
-        await tx`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id,
-                   place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total,
-                   round_off, grand_total, created_by)
-          values (${newId()}, ${E}, ${proformaNo}, '2026-27', ${first.id}, '08', 'intra', 10000, 0, 0,
-                  0, 0, 0, 10000, ${accounts.id})`;
-      }),
-    );
-    const byName = await search(accounts, `orders ${RUN}`);
-    expect(byName.more).toBe(false);
-    // Neither a closed nor a cancelled order can take a record.
-    expect(byName.items.map((o) => o.orderId).sort()).toEqual([first.id, second.id].sort());
-    expect(byName.items.map((o) => o.orderId)).not.toContain(closed.id);
-    expect(byName.items.find((o) => o.orderId === first.id)).toEqual({
-      orderId: first.id,
-      soNo: first.soNo,
-      orderState: 'confirmed',
-      customerName: name,
-      village: null,
-      // The balance waits for the dispatch: owed, and not due.
-      owed: '10000.00',
-      dueNow: '6000.00',
-      payment: { label: 'Advance', owed: '6000.00' },
-    });
-    const only = async (q: string) => (await search(accounts, q)).items.map((o) => o.orderId);
-    expect(await only(second.soNo.slice(-6).toLowerCase())).toContain(second.id);
-    expect(await only(`pi/${RUN}/ord`)).toEqual([first.id]);
-    expect(await only('%%')).toEqual([]);
-    expect(await only(closed.soNo)).toEqual([]);
-  });
-
-  it('answers what an order owes as the candidates do, with a plan and without one', async () => {
-    const planned = await order({ gstin: gstin(6), name: `Owes ${RUN} dealer` });
-    const none = await order({ accountId: planned.accountId });
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`delete from payment_milestones where sales_order_id = ${none.id}`;
-        await tx`update payment_milestones set paid_amount = 1000, state = 'part_paid'
-                  where id = ${planned.advance}`;
-      }),
-    );
-    await send(voucher(61, 'receipt', '5000.00', { partyGstin: gstin(6) }));
-    await reconcile();
-    const { voucher: record } = await find(accounts, (await voucherState(61))?.id ?? '');
-    const { items } = await search(accounts, `Owes ${RUN}`);
-    expect(record.candidates).toHaveLength(2);
-    for (const c of record.candidates) {
-      expect(items.find((o) => o.orderId === c.orderId)?.owed).toBe(c.owed);
-    }
-    expect(items.find((o) => o.orderId === none.id)).toMatchObject({
-      owed: '10000.00',
-      dueNow: '0.00',
-      payment: null,
-    });
-    expect(items.find((o) => o.orderId === planned.id)).toMatchObject({
-      owed: '9000.00',
-      dueNow: '5000.00',
-      payment: { label: 'Advance', owed: '5000.00' },
-    });
-  });
-
-  it('names the orders that owe nearest to a record’s sum, never another company’s', async () => {
-    // Sums far from any other test's, so the nearest are this test's own.
-    const base = 700_000_000 + Math.floor(Math.random() * 100_000) * 100;
-    const rupees = (n: number) => (base + n).toFixed(2);
-    const owing = (n: number) =>
-      order({ amounts: { advance: rupees(n), balance: '1.00' }, name: `Near ${RUN}` });
-    const exact = await owing(0);
-    const above = await owing(3);
-    const below = await owing(-5);
-    const farther = await owing(9);
-    // Two payments due that come to the sum together, neither near it alone.
-    const together = await order({
-      amounts: { advance: rupees(-1000), balance: '1002.00' },
-      name: `Near ${RUN}`,
-    });
-    const elsewhere = await order({ amounts: { advance: rupees(0), balance: '1.00' } });
-    const closed = await order({
-      amounts: { advance: rupees(0), balance: '1.00' },
-      state: 'closed',
-    });
-    await asMigrator((m) =>
-      m.begin(async (tx) => {
-        await tx`set local session_replication_role = replica`;
-        await tx`update payment_milestones set state = 'due', due_on = '2026-11-01'
-                  where id = ${together.balance}`;
-        await tx`update sales_orders set entity_id = 1 where id = ${elsewhere.id}`;
-        await tx`update payment_milestones set entity_id = 1 where sales_order_id = ${elsewhere.id}`;
-      }),
-    );
-    try {
-      await send(voucher(62, 'receipt', rupees(0)));
-      await reconcile();
-      const voucherId = (await voucherState(62))?.id ?? '';
-      const { voucher: record, near } = await find(accounts, voucherId);
-      expect(record).toMatchObject({ voucherId, amount: rupees(0), candidates: [] });
-      expect(near.map((o) => [o.orderId, o.difference])).toEqual([
-        [exact.id, '0.00'],
-        [together.id, '2.00'],
-        [above.id, '3.00'],
-        [below.id, '5.00'],
-        [farther.id, '9.00'],
-      ]);
-      for (const o of near) {
-        expect([elsewhere.id, closed.id]).not.toContain(o.orderId);
-        expect(o.customerName).toBe(`Near ${RUN}`);
-      }
-      // The Executive reads both companies; the record's company alone is looked in.
-      const byExec = (await find(exec, voucherId)).near.map((o) => o.orderId);
-      expect(byExec).toEqual(near.map((o) => o.orderId));
-    } finally {
-      await asMigrator((m) =>
-        m.begin(async (tx) => {
-          await tx`set local session_replication_role = replica`;
-          await tx`update sales_orders set entity_id = ${E} where id = ${elsewhere.id}`;
-          await tx`update payment_milestones set entity_id = ${E} where sales_order_id = ${elsewhere.id}`;
-        }),
-      );
-    }
-  });
-
-  it('opens a record only while it waits, and only for its company', async () => {
-    const o = await order();
-    await send(voucher(63, 'receipt', '100.00', { buyerOrderNo: o.soNo }));
-    await send(voucher(64, 'receipt', '100.00'));
-    await reconcile();
-    const [linked, waits] = [
-      (await voucherState(63))?.id ?? '',
-      (await voucherState(64))?.id ?? '',
-    ];
-    const missing = {
-      code: 'not_found',
-      details: { reason: 'reconciliation_voucher_missing' },
-    };
-    await expect(find(accounts, linked)).rejects.toMatchObject(missing);
-    await expect(find(exec, waits, 1)).rejects.toMatchObject(missing);
-    await expect(find(accountsOther, waits, 1)).rejects.toMatchObject(missing);
-    await expect(find(accountsOther, waits)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(search(accountsOther, 'TC3')).rejects.toMatchObject({ code: 'forbidden' });
-    for (const role of ['general_manager', 'sales_team_lead', 'tele_caller_lc'] as const) {
-      const who = await createTestPrincipal(role, [E]);
-      await expect(find(who, waits)).rejects.toMatchObject({ code: 'forbidden' });
-      await expect(search(who, 'TC3')).rejects.toMatchObject({ code: 'forbidden' });
-    }
-  });
-
-  it('counts Tally work’s tabs as their lists hold them', async () => {
-    const o = await order();
-    await send(voucher(65, 'receipt', '100.00', { buyerOrderNo: o.soNo }));
-    await send(voucher(66, 'receipt', '100.00'));
-    await reconcile();
-    const every = async (
-      list: (
-        cursor: string | undefined,
-      ) => Promise<{ items: readonly unknown[]; nextCursor: string | null }>,
-    ) => {
-      let n = 0;
-      let cursor: string | undefined;
-      for (;;) {
-        const page = await list(cursor);
-        n += page.items.length;
-        if (page.nextCursor === null) return n;
-        cursor = page.nextCursor;
-      }
-    };
-    const as = <T>(fn: (ctx: Parameters<typeof listReconQueue>[0]) => Promise<T>) =>
-      asPrincipal(accounts, fn);
-    const counts = await as((ctx) => readTallyWorkCounts(ctx, { entityId: E }));
-    expect(counts.toMatch).toBeGreaterThan(0);
-    expect(counts.toMatch).toBe(
-      await every((cursor) =>
-        as((ctx) => listReconQueue(ctx, { entityId: E, limit: 100, cursor })),
-      ),
-    );
-    expect(counts.matched).toBeGreaterThan(0);
-    expect(counts.matched).toBe(
-      await every((cursor) =>
-        as((ctx) => listLinkedVouchers(ctx, { entityId: E, limit: 100, cursor })),
-      ),
-    );
-    expect(counts.heldChecks).toBe((await as((ctx) => listHeldTallySnapshots(ctx))).length);
-
-    // With a search both lists of records count what it finds in them; the checks have none.
-    const q = `TC3-S${RUN}`;
-    await send(
-      voucher(67, 'receipt', '100.00', { buyerOrderNo: o.soNo, voucherNo: `${q}/1` }),
-      voucher(68, 'receipt', '100.00', { voucherNo: `${q}/2` }),
-      voucher(69, 'receipt', '100.00', { partyName: `Dealer ${q.toLowerCase()}` }),
-    );
-    await reconcile();
-    const found = await as((ctx) => readTallyWorkCounts(ctx, { entityId: E, q }));
-    expect(found).toMatchObject({ toMatch: 2, matched: 1, heldChecks: counts.heldChecks });
-    expect((await as((ctx) => listReconQueue(ctx, { entityId: E, q }))).items).toHaveLength(2);
-    expect((await as((ctx) => listLinkedVouchers(ctx, { entityId: E, q }))).items).toHaveLength(1);
-  });
-
-  it('says when Tally was last read, to whoever matches its records and nobody else', async () => {
-    const read = (who: Principal, entityId = E) =>
-      asPrincipal(who, (ctx) => readTallyLastRead(ctx, { entityId }));
-    const report = (
-      at: string | null,
-      reachable: boolean | null,
-      problem: string | null,
-      book = COMPANY,
-    ) =>
-      asMigrator(
-        (m) => m`update tally_connector_companies
-                    set reported_at = ${at}, reachable = ${reachable}, problem = ${problem}
-                  where tally_company = ${book} and entity_id = ${E}`,
-      );
-    const before = await asMigrator(
-      (m) => m<
-        { book: string; at: string | null; reachable: boolean | null; problem: string | null }[]
-      >`
-        select tally_company as book, reported_at::text as at, reachable, problem
-          from tally_connector_companies where entity_id = ${E}`,
-    );
-    const others = before.filter((b) => b.book !== COMPANY);
-    expect(before).toHaveLength(others.length + 1);
-    const second = `TC3 ${RUN} second book`;
-    const [mine] = await asMigrator(
-      (m) => m<{ connector_id: string; created_by: string }[]>`
-        select connector_id, created_by from tally_connector_companies
-         where tally_company = ${COMPANY}`,
-    );
-    if (mine === undefined) throw new Error('the book is missing');
-    try {
-      // Every other suite's book is read later than any batch of this run, and then this one.
-      for (const { book } of others) await report('2098-12-01T06:00:00Z', true, null, book);
-      await report('2098-11-20T06:00:00Z', true, null);
-      const named = others.length === 0 ? null : COMPANY;
-      expect(await read(accounts)).toEqual({
-        entityId: E,
-        lastReadAt: '2098-11-20T06:00:00.000Z',
-        book: named,
-      });
-      expect(await read(exec)).toEqual(await read(accounts));
-      // A look that could not read Tally is no reading: the last records sent are.
-      for (const [reachable, problem] of [
-        [false, null],
-        [true, 'tally_behind_bos'],
-      ] as const) {
-        await report('2098-11-21T06:00:00Z', reachable, problem);
-        const { lastReadAt } = await read(accounts);
-        expect(lastReadAt).not.toBeNull();
-        expect(Date.parse(lastReadAt ?? '')).toBeLessThan(Date.parse('2098-01-01'));
-      }
-      // Of several books the one furthest behind is said, by its name: a second one read five days
-      // before the first, though the first was read a moment ago; and one never read before that.
-      await report('2098-11-20T06:00:00Z', true, null);
-      await asMigrator(
-        (m) => m`insert into tally_connector_companies
-                   (connector_id, tally_company, entity_id, reachable, reported_at, created_by)
-                 values (${mine.connector_id}, ${second}, ${E}, true, '2098-11-15T06:00:00Z',
-                         ${mine.created_by})`,
-      );
-      expect(await read(accounts)).toEqual({
-        entityId: E,
-        lastReadAt: '2098-11-15T06:00:00.000Z',
-        book: second,
-      });
-      await report('2098-11-21T06:00:00Z', false, null, second);
-      expect(await read(accounts)).toEqual({ entityId: E, lastReadAt: null, book: second });
-    } finally {
-      // Left as it was: the hourly check would raise a book that went back, in the web suite too.
-      await asMigrator(
-        (m) => m`delete from tally_connector_companies where tally_company = ${second}`,
-      );
-      for (const b of before) await report(b.at, b.reachable, b.problem, b.book);
-    }
-    await expect(read(salesLead)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(read(accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      asPrincipal(accountsOther, (ctx) => readTallyWorkCounts(ctx, { entityId: E })),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-    await expect(
-      asPrincipal(salesLead, (ctx) => readTallyWorkCounts(ctx, { entityId: E })),
-    ).rejects.toMatchObject({ code: 'forbidden' });
-  });
-
-  it('finds the waiting and the matched by part of a number or of a party’s name', async () => {
-    const so = await order();
-    const names = (n: number) => ({
-      voucherNo: `F${RUN}-${String(n)}`,
-      partyName: `Findable ${RUN} ${n % 2 === 0 ? 'Even' : '100%'} Traders`,
-      buyerOrderNo: 'NOT AN ORDER',
-    });
-    await send(...[161, 162, 163].map((n) => voucher(n, 'receipt', '100.00', names(n))));
-    await reconcile();
-    const idOf = async (n: number) => (await voucherState(n))?.id ?? '';
-    const [a, b, c] = [await idOf(161), await idOf(162), await idOf(163)];
-    const found = async (q: string, who = accounts) =>
-      (await asPrincipal(who, (ctx) => listReconQueue(ctx, { entityId: E, q }))).items.map(
-        (v) => v.voucherId,
-      );
-    expect((await found(`f${RUN.toLowerCase()}-`)).sort()).toEqual([a, b, c].sort());
-    expect(await found(`${RUN}-162`)).toEqual([b]);
-    // A percent sign in a name is a percent sign.
-    expect((await found(`${RUN} 100% tr`)).sort()).toEqual([a, c].sort());
-    expect(await found(`${RUN}%Traders`)).toEqual([]);
-    // A page at a time, the search with it.
-    const pages: string[] = [];
-    let cursor: string | undefined;
-    do {
-      const page = await asPrincipal(accounts, (ctx) =>
-        listReconQueue(ctx, { entityId: E, q: `F${RUN}`, limit: 1, cursor }),
-      );
-      pages.push(...page.items.map((v) => v.voucherId));
-      cursor = page.nextCursor ?? undefined;
-    } while (cursor !== undefined);
-    expect(pages.sort()).toEqual([a, b, c].sort());
-    await expect(found(`F${RUN}`, accountsOther)).rejects.toMatchObject({ code: 'forbidden' });
-
-    // Matched, it is found among those and no longer among the waiting.
-    await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
-      entityId: E,
-      voucherId: b,
-      refType: 'sales_order',
-      refId: so.id,
-      shown: await shownMatch(b, so.id),
-    });
-    expect((await found(`F${RUN}`)).sort()).toEqual([a, c].sort());
-    const matched = await asPrincipal(accounts, (ctx) =>
-      listLinkedVouchers(ctx, { entityId: E, q: `findable ${RUN}` }),
-    );
-    expect(matched.items.map((v) => v.voucherId)).toEqual([b]);
   });
 
   it('is refused without finance.recon.write and in another company', async () => {
@@ -1440,189 +1044,16 @@ describe('two at once (the review of 29-11-2026)', () => {
     await send(voucher(131, 'receipt', '3000.00', { buyerOrderNo: 'NOT AN ORDER' }));
     await reconcile();
     const voucherId = (await voucherState(131))?.id ?? '';
-    const shown = await shownMatch(voucherId, o.id);
     const link = () =>
       executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
         entityId: E,
         voucherId,
         refType: 'sales_order',
         refId: o.id,
-        shown,
       });
     const results = await Promise.allSettled([link(), link()]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     expect(await paymentsOf(131)).toEqual({ count: 1, sum: '3000.00' });
-  });
-});
-
-describe('a match applies what the page said, or nothing', () => {
-  /** A receipt waiting to be matched, and what the page says of it beside the order. */
-  async function waiting(n: number, amount: string, o: OrderMade) {
-    await send(voucher(n, 'receipt', amount, { buyerOrderNo: 'NOT AN ORDER' }));
-    await reconcile();
-    const voucherId = (await voucherState(n))?.id ?? '';
-    const [item] = (
-      await asPrincipal(accounts, (ctx) => readReconVoucher(ctx, { entityId: E, voucherId }))
-    ).near.filter((near) => near.orderId === o.id);
-    const { voucher: record } = await asPrincipal(accounts, (ctx) =>
-      readReconVoucher(ctx, { entityId: E, voucherId }),
-    );
-    const shown = await shownMatch(voucherId, o.id);
-    // The page's own figures are the ones sent back.
-    expect(record).toMatchObject({ version: shown.version, amount: shown.amount });
-    if (item !== undefined) expect(item.owed).toBe(shown.owed);
-    return {
-      entityId: E,
-      voucherId,
-      refType: 'sales_order' as const,
-      refId: o.id,
-      shown,
-    };
-  }
-
-  it('a record changed in Tally since the page was read is not matched, at its old sum or its new', async () => {
-    const o = await order();
-    const input = await waiting(150, '700.00', o);
-    // Tally sends the receipt again with twice the sum; the platform has not taken it up yet.
-    await send(voucher(150, 'receipt', '1400.00', { buyerOrderNo: 'NOT AN ORDER' }));
-    const changed = {
-      code: 'conflict',
-      reason: 'reconciliation_record_changed',
-      changed: { what: 'record', amount: '1400.00', sameSum: false },
-    };
-    expect(await refusal(accounts, linkVoucher, input)).toEqual(changed);
-    // Nor once the platform has: it waits again, at the new sum.
-    await reconcile();
-    expect(await voucherState(150)).toMatchObject({ state: 'unlinked' });
-    expect(await refusal(accounts, linkVoucher, input)).toEqual(changed);
-    expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
-    expect(await paymentsOf(150)).toEqual({ count: 0, sum: null });
-
-    // Read again, the new sum is what is matched.
-    const again = { ...input, shown: await shownMatch(input.voucherId, o.id) };
-    const linked = await executeCommand(accounts, { entityIds: [E] }, linkVoucher, again);
-    expect(linked.applied).toBe('1400.00');
-  });
-
-  it('a record whose sum alone moved, or its version alone, is refused too', async () => {
-    const o = await order();
-    const input = await waiting(151, '500.00', o);
-    for (const shown of [
-      { ...input.shown, amount: '499.99' },
-      { ...input.shown, version: input.shown.version - 1 },
-    ]) {
-      expect(await refusal(accounts, linkVoucher, { ...input, shown })).toMatchObject({
-        reason: 'reconciliation_record_changed',
-        // Altered in Tally and still of the sum shown is not told as another sum.
-        changed: { what: 'record', amount: '500.00', sameSum: shown.amount === '500.00' },
-      });
-    }
-    expect(await voucherState(151)).toMatchObject({ state: 'unlinked' });
-  });
-
-  it('a record matched meanwhile is said to be, with its order and by whom, at the same instant too', async () => {
-    const colleague = await createTestPrincipal('accounts', [E]);
-    const [a, b] = [await order(), await order()];
-    const mine = await waiting(154, '400.00', a);
-    const theirs = { ...mine, refId: b.id, shown: await shownMatch(mine.voucherId, b.id) };
-    const held = await heldCommand<VoucherLinkDto>(colleague, linkVoucher, theirs, {
-      entityIds: [E],
-    });
-    let said: unknown;
-    const met = await meets(held, async () => {
-      said = await refusal(accounts, linkVoucher, mine);
-    });
-    expect(met.waited).toBe(true);
-    const matched = {
-      code: 'conflict',
-      reason: 'reconciliation_record_matched',
-      changed: {
-        what: 'record_matched',
-        order: b.soNo,
-        by: await nameOf(colleague),
-        automatic: false,
-      },
-    };
-    expect(said).toEqual(matched);
-    expect(await refusal(accounts, linkVoucher, mine)).toEqual(matched);
-    expect(await milestones(a)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
-    expect(await milestones(b)).toMatchObject({ advance: 'part_paid 400.00' });
-    // Who may match in another company is told neither the order nor the person.
-    expect(await refusal(accountsOther, linkVoucher, mine)).toMatchObject({
-      code: 'forbidden',
-      changed: undefined,
-    });
-  });
-
-  it('a record the platform matched, or Tally no longer has, is said to be so', async () => {
-    const o = await order();
-    await send(voucher(155, 'receipt', '300.00', { buyerOrderNo: o.soNo }));
-    await reconcile();
-    const voucherId = (await voucherState(155))?.id ?? '';
-    const input = {
-      entityId: E,
-      voucherId,
-      refType: 'sales_order' as const,
-      refId: o.id,
-      shown: await shownMatch(voucherId, o.id),
-    };
-    expect(await refusal(accounts, linkVoucher, input)).toMatchObject({
-      reason: 'reconciliation_record_matched',
-      changed: { order: o.soNo, by: null, automatic: true },
-    });
-    const [live] = await asMigrator(
-      (m) => m<{ id: string }[]>`select app.recon_live_link(${voucherId}::uuid) as id`,
-    );
-    await snapshotWithout(155);
-    // Gone from Tally: before the platform has undone its match, and after.
-    for (const undone of [false, true]) {
-      if (undone) await reconcile();
-      expect(await refusal(accounts, linkVoucher, input)).toEqual({
-        code: 'conflict',
-        reason: 'reconciliation_record_gone',
-        changed: { what: 'record_gone' },
-      });
-    }
-    expect(
-      await refusal(accounts, unlinkVoucher, { entityId: E, voucherId, linkId: live?.id ?? '' }),
-    ).toEqual({
-      code: 'conflict',
-      reason: 'reconciliation_link_changed',
-      changed: { what: 'match_undone', by: null, automatic: true },
-    });
-  });
-
-  it('waits for a colleague paying the same order, then does nothing and says what it owes', async () => {
-    const colleague = await createTestPrincipal('accounts', [E]);
-    const o = await order();
-    const mine = await waiting(152, '1500.00', o);
-    const theirs = await waiting(153, '2500.00', o);
-    expect([mine.shown.owed, theirs.shown.owed]).toEqual(['10000.00', '10000.00']);
-    // Two pages open on one order: the colleague's match is done and not yet committed.
-    const held = await heldCommand<VoucherLinkDto>(colleague, linkVoucher, theirs, {
-      entityIds: [E],
-    });
-    let said: unknown;
-    const met = await meets(held, async () => {
-      said = await refusal(accounts, linkVoucher, mine);
-    });
-    expect(met.waited).toBe(true);
-    expect(met.held.applied).toBe('2500.00');
-    expect(said).toEqual({
-      code: 'conflict',
-      reason: 'reconciliation_order_changed',
-      changed: { what: 'order', owed: '7500.00' },
-    });
-    expect(await milestones(o)).toEqual({ advance: 'part_paid 2500.00', balance: 'pending 0.00' });
-    expect(await voucherState(152)).toMatchObject({ state: 'unlinked' });
-    // The refusal is a failed call on the trail, not a denied one.
-    const [row] = await asMigrator(
-      (m) => m<{ outcome: string; error_code: string }[]>`
-        select outcome, error_code from audit_logs
-         where actor_principal_id = ${accounts.id} and command = 'finance.recon.link'
-         order by created_at desc limit 1`,
-    );
-    expect(row).toEqual({ outcome: 'failed', error_code: 'conflict' });
   });
 });
 
@@ -1660,36 +1091,18 @@ describe('a held Tally check says what confirming it does now', () => {
       paymentsUndone: 3,
     });
 
-    // Each record says which order it changes: the receipts', and none for one matched to nothing.
-    const changes = async () => {
-      const { items } = await read(snapshotId);
-      return Object.fromEntries(
-        [230, 231, 232, 233, 200].map((n) => [n, items.find((v) => v.guid === guid(n))?.order]),
-      );
-    };
-    expect(await changes()).toEqual({
-      230: { id: o.id, soNo: o.soNo },
-      231: { id: twice.id, soNo: twice.soNo },
-      232: { id: twice.id, soNo: twice.soNo },
-      233: null,
-      200: null,
-    });
-
     // Accounts take one off its order meanwhile: it is no longer a payment to undo.
     const voucherId = (await voucherState(232))?.id ?? '';
     await unlinkNow(voucherId);
     expect(await read(snapshotId)).toMatchObject({ total: 25, paymentsUndone: 2 });
-    expect((await changes())[232]).toBeNull();
 
     // A receipt linked meanwhile is one more, and a sale read from Tally again after the check was
     // taken (a minute ahead here) is no longer marked.
-    const loose = (await voucherState(233))?.id ?? '';
     await executeCommand(accounts, { entityIds: [E] }, linkVoucher, {
       entityId: E,
-      voucherId: loose,
+      voucherId: (await voucherState(233))?.id ?? '',
       refType: 'sales_order',
       refId: twice.id,
-      shown: await shownMatch(loose, twice.id),
     });
     await asMigrator(
       (m) => m`update tally_vouchers set received_at = now() + interval '5 minutes'
@@ -1700,142 +1113,18 @@ describe('a held Tally check says what confirming it does now', () => {
       recordsMarked: 24,
       paymentsUndone: 3,
     });
-    expect((await changes())[233]).toEqual({ id: twice.id, soNo: twice.soNo });
-    // One the confirmation would leave changes no order, matched or not.
-    const received = (at: string) =>
-      asMigrator(
-        (m) => m`update tally_vouchers set received_at = now() + ${at}::interval
-                  where guid = ${guid(231)}`,
-      );
-    await received('5 minutes');
-    expect((await changes())[231]).toBeNull();
-    await received('0 minutes');
 
     // Somebody of another company reads neither the check nor its count.
     await expect(
       asPrincipal(accountsOther, (ctx) => listHeldTallyVouchers(ctx, { snapshotId, limit: 50 })),
     ).rejects.toMatchObject({ code: 'not_found' });
 
-    const { mark } = await read(snapshotId);
-    // Asked about more records, or about another number of payments, nothing is marked.
-    for (const shown of [
-      { recordsMarked: 25, paymentsUndone: 3, mark },
-      { recordsMarked: 24, paymentsUndone: 2, mark },
-    ]) {
-      expect(
-        await refusal(accounts, confirmTallySnapshot, { entityId: E, snapshotId, shown }),
-      ).toEqual({
-        code: 'conflict',
-        reason: 'tally_snapshot_changed',
-        changed: { what: 'check', records: 24, payments: 3, sameCounts: false },
-      });
-    }
-    expect(await voucherState(230)).toMatchObject({ state: 'linked' });
-
     const done = await executeCommand(accounts, { entityIds: [E] }, confirmTallySnapshot, {
       entityId: E,
       snapshotId,
-      shown: { recordsMarked: 24, paymentsUndone: 3, mark },
     });
     expect(done.tombstoned).toBe(24);
     expect(await reconcile()).toMatchObject({ undone: 3, reversed: 24 });
     expect(await milestones(o)).toEqual({ advance: 'due 0.00', balance: 'pending 0.00' });
-  });
-
-  it('marks nothing when a match moved to another order, on a page that was never listed too', async () => {
-    const colleague = await createTestPrincipal('accounts', [E]);
-    const [a, b] = [await order(), await order()];
-    const sales = Array.from({ length: 30 }, (_, i) => 301 + i);
-    await send(
-      ...sales.map((n) => voucher(n, 'sales', '100.00')),
-      voucher(300, 'receipt', '900.00', { buyerOrderNo: a.soNo }),
-    );
-    await reconcile();
-    await snapshotWithout(...sales, 300);
-    const snapshotId = await held();
-    const page = (cursor?: string) =>
-      asPrincipal(accounts, (ctx) =>
-        listHeldTallyVouchers(ctx, {
-          snapshotId,
-          limit: 20,
-          ...(cursor === undefined ? {} : { cursor }),
-        }),
-      );
-    // The first page lists twenty of the thirty-one; the receipt stands on the second.
-    const listed = await page();
-    expect(listed).toMatchObject({ total: 31, recordsMarked: 31, paymentsUndone: 1 });
-    expect(listed.items).toHaveLength(20);
-    expect(listed.items.some((v) => v.guid === guid(300))).toBe(false);
-    const rest = await page(listed.nextCursor ?? undefined);
-    expect(rest.items.find((v) => v.guid === guid(300))?.order).toEqual({ id: a.id, soNo: a.soNo });
-    expect(rest.mark).toBe(listed.mark);
-    const pressed = ({ recordsMarked, paymentsUndone, mark }: typeof listed) => ({
-      entityId: E,
-      snapshotId,
-      shown: { recordsMarked, paymentsUndone, mark },
-    });
-
-    // The colleague moves the receipt to the other order: as many records, as many payments.
-    const receipt = (await voucherState(300))?.id ?? '';
-    await unlinkNow(receipt);
-    await executeCommand(colleague, { entityIds: [E] }, linkVoucher, {
-      entityId: E,
-      voucherId: receipt,
-      refType: 'sales_order',
-      refId: b.id,
-      shown: await shownMatch(receipt, b.id),
-    });
-    expect(await refusal(accounts, confirmTallySnapshot, pressed(listed))).toEqual({
-      code: 'conflict',
-      reason: 'tally_snapshot_changed',
-      changed: { what: 'check', records: 31, payments: 1, sameCounts: true },
-    });
-    expect(await voucherState(300)).toMatchObject({ state: 'linked' });
-    expect(await milestones(b)).toMatchObject({ advance: 'part_paid 900.00' });
-
-    // An invoice, which pays nothing, matched as the press is on its way: found under the locks.
-    const again = await page();
-    expect(again.mark).not.toBe(listed.mark);
-    const invoice = (await voucherState(305))?.id ?? '';
-    const matching = await heldCommand<VoucherLinkDto>(
-      colleague,
-      linkVoucher,
-      {
-        entityId: E,
-        voucherId: invoice,
-        refType: 'sales_order',
-        refId: a.id,
-        shown: await shownMatch(invoice, a.id),
-      },
-      { entityIds: [E] },
-    );
-    let said: unknown;
-    const met = await meets(matching, async () => {
-      said = await refusal(accounts, confirmTallySnapshot, pressed(again));
-    });
-    expect(met.waited).toBe(true);
-    expect(said).toMatchObject({
-      reason: 'tally_snapshot_changed',
-      changed: { records: 31, payments: 1, sameCounts: true },
-    });
-    expect(await voucherState(305)).toMatchObject({ state: 'linked' });
-
-    // Two people confirm what they both read: one does, the other is told by whom.
-    const now = pressed(await page());
-    const first = await heldCommand<{ tombstoned: number }>(colleague, confirmTallySnapshot, now, {
-      entityIds: [E],
-    });
-    const second = await meets(first, async () => {
-      said = await refusal(accounts, confirmTallySnapshot, now);
-    });
-    expect([second.waited, second.held.tombstoned]).toEqual([true, 31]);
-    const confirmed = {
-      code: 'conflict',
-      reason: 'tally_snapshot_not_held',
-      changed: { what: 'check_confirmed', by: await nameOf(colleague) },
-    };
-    expect(said).toEqual(confirmed);
-    expect(await refusal(accounts, confirmTallySnapshot, now)).toEqual(confirmed);
-    await reconcile();
   });
 });

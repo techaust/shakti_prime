@@ -11,7 +11,6 @@ import { sql, type SQL } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
-import { OPEN_PAYMENT } from './open-payments';
 
 const BUCKETS = ['first', 'second', 'third', 'beyond', 'total'] as const;
 type Bucket = (typeof BUCKETS)[number];
@@ -75,7 +74,9 @@ export async function readAgeing(
         from payment_milestones m
         join sales_orders so on so.id = m.sales_order_id and so.entity_id = m.entity_id
        where m.entity_id = ${input.entityId}
-         and ${OPEN_PAYMENT}
+         and m.state in ('due', 'part_paid')
+         and m.amount - m.paid_amount > 0
+         and m.due_on is not null
          ${kind}),
     per_account as (
       select o.account_id, bool_or(o.dealer) as dealer,

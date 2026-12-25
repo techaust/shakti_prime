@@ -17,10 +17,10 @@ import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './
 // The seed (`e2e/setup/attendance.ts`) gives the HR journeys' asker, Neha, on recent past days of
 // each project's own: a late day, an absent day and a check-in away from the office waiting for
 // review; and her team lead a check-in of his own waiting on that day, sent with no place. In order: she sees the three
-// days on her month and asks to correct the absent one; her team lead accepts it and her check-in, with
-// no photo shown him and no decision on his own; she sees the day present, corrected; HR turns
-// down a second request with a reason, which she reads; HR adds an office in HR › Offices and
-// archives it; a Field Engineer has no Attendance of others and is shown the not-found screen. Each
+// days and asks to correct the absent one; her team lead approves it and accepts her check-in, with
+// no photo offered and no decision on his own; she sees the day present, marked Corrected; HR turns
+// down a second request with a note, which she reads; HR adds an office in HR › Offices and
+// archives it; a Field Engineer has no Team attendance and is shown the not-found screen. Each
 // run's reasons and office carry a word of their own.
 
 test.describe.configure({ mode: 'serial' });
@@ -45,37 +45,28 @@ const notFound = (page: Page) =>
     .getByRole('heading', { name: 'We couldn’t find this screen' })
     .or(page.getByRole('heading', { name: "We couldn't find this screen" }));
 
-/** The weekday and the day, "Fri 18-12-2026", or "Friday 18-12-2026" in full. */
-function named(iso: string, weekday: 'short' | 'long' = 'short'): string {
-  const day = new Date(`${iso}T00:00:00Z`);
-  return `${day.toLocaleDateString('en-GB', { weekday, timeZone: 'UTC' })} ${dmy(iso)}`;
-}
-
-/** Her month in My work, with `day` chosen on it: its button and the box of its times. */
+/** My attendance in the month of `day`, and that day's row. */
 async function myDay(page: Page, day: string) {
-  await page.goto(`/my-work/attendance?month=${day.slice(0, 7)}`);
-  await expect(page.getByRole('heading', { name: 'My work', level: 1 })).toBeVisible();
-  const square = page.getByRole('button', { name: new RegExp(`^${named(day, 'long')}, `) });
-  await (await hydrated(square)).click();
-  await expect(square).toHaveAttribute('aria-pressed', 'true');
-  return { square, times: page.getByRole('region', { name: named(day, 'long'), exact: true }) };
+  await page.goto(`/hr/attendance?month=${day.slice(0, 7)}`);
+  await expect(page.getByRole('heading', { name: 'My attendance', level: 1 })).toBeVisible();
+  return rowOf(dataGrid(page, 'Your days this month'), dmy(day));
 }
 
-/** What waits in Attendance of company 1. */
-const QUEUE = 'What waits for you, oldest first';
-async function openQueue(page: Page) {
-  await page.goto(`/hr/attendance/team?company=${String(J.entityId)}`);
-  await expect(page.getByRole('heading', { name: 'Attendance', level: 1 })).toBeVisible();
-  return dataGrid(page, QUEUE);
+/** Team attendance of company 1 on `day`. */
+async function teamOn(page: Page, day: string) {
+  await page.goto(
+    `/hr/attendance/team?company=${String(J.entityId)}&date=${day}&month=${day.slice(0, 7)}`,
+  );
+  await expect(page.getByRole('heading', { name: 'Team attendance', level: 1 })).toBeVisible();
 }
 
 /** Asks to correct `day` with the times and a reason. */
 async function askToCorrect(page: Page, day: string, times: [string, string], reason: string) {
-  const { times: box } = await myDay(page, day);
-  await box.getByRole('button', { name: `Correct the day, ${named(day, 'long')}` }).click();
-  const dialog = page.getByRole('dialog', { name: `Correct ${named(day, 'long')}` });
-  await dialog.getByLabel('Came in at').fill(times[0]);
-  await dialog.getByLabel('Left at').fill(times[1]);
+  const row = await myDay(page, day);
+  await (await hydrated(row.getByRole('button', { name: `Ask to correct ${dmy(day)}` }))).click();
+  const dialog = page.getByRole('dialog', { name: `Correct ${dmy(day)}` });
+  await dialog.getByLabel('Check-in time').fill(times[0]);
+  await dialog.getByLabel('Check-out time').fill(times[1]);
   await dialog.getByLabel('Reason').fill(reason);
   return dialog;
 }
@@ -83,7 +74,7 @@ async function askToCorrect(page: Page, day: string, times: [string, string], re
 test.describe('as a tele-caller, her team lead and HR', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('she asks to correct an absent day, her team lead accepts it and her check-in', async ({
+  test('she asks to correct an absent day, her team lead approves it and accepts her check-in', async ({
     page,
     browser,
   }, testInfo) => {
@@ -94,16 +85,16 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     // asked for or already corrected, her check-in perhaps accepted), and goes on from there.
     const retry = testInfo.retry > 0;
 
-    // Her days: late, absent, and waiting, each as the server decided it.
-    await expect((await myDay(page, days.late)).times).toContainText('Late');
+    // Her days: late, absent, and waiting for review, each as the server decided it.
+    await expect(await myDay(page, days.late)).toContainText('Late');
     const waiting = await myDay(page, days.waiting);
-    await expect(waiting.times).toContainText('away from the office');
-    if (!retry) await expect(waiting.times).toContainText('Waits to be accepted');
+    await expect(waiting).toContainText('Away from the office');
+    if (!retry) await expect(waiting).toContainText('Waiting for review');
     const absent = await myDay(page, days.absent);
-    const before = (await absent.times.textContent()) ?? '';
-    if (!retry) expect(before).toContain('Absent');
-    const accepted = before.includes('corrected');
-    const asked = accepted || before.includes('waits for an answer');
+    await expect(absent).toContainText(retry ? dmy(days.absent) : 'Absent');
+    const before = (await absent.textContent()) ?? '';
+    const approved = before.includes('Corrected');
+    const asked = approved || before.includes('Correction waiting');
     await expect(
       page.getByText('seen only by you, HR and the Executive', { exact: false }),
     ).toBeVisible();
@@ -112,96 +103,76 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     // Her correction of the absent day: the seed clears the asker's corrections of its days, so
     // there is one at most.
     const mine = () =>
-      rowOf(dataGrid(page, 'The corrections you asked for, newest first'), dmy(days.absent));
+      rowOf(dataGrid(page, 'Your corrections, newest day first'), dmy(days.absent));
     if (!asked) {
-      const dialog = await askToCorrect(page, days.absent, ['0930', '18:00'], reason);
-      await expect(dialog.getByLabel('Came in at')).toHaveValue('09:30');
+      const dialog = await askToCorrect(page, days.absent, ['09:30', '18:00'], reason);
       await expectNoAxeViolations(page);
       // The day in the title and the run's word in the reason change with every run.
       await snap(page, 'attendance-ask-dialog', {
         element: dialog,
         mask: [dialog.getByRole('heading'), dialog.getByLabel('Reason')],
       });
-      // What is typed is not lost without asking.
-      await dialog.getByRole('button', { name: 'Cancel' }).click();
-      const question = page.getByRole('dialog', { name: 'Leave without saving?' });
-      await question.getByRole('button', { name: 'Keep editing' }).click();
-      await expect(dialog.getByLabel('Reason')).toHaveValue(reason);
       await dialog.getByRole('button', { name: 'Ask to correct' }).click();
-      await expect(page.getByText('Your correction was sent for an answer.')).toBeVisible();
-      await expect(dialog).toHaveCount(0);
-      await expect(absent.times).toContainText('Your correction of this day waits for an answer.');
+      await expect(page.getByText('Your correction was sent for a decision.')).toBeVisible();
+      await expect(rowOf(dataGrid(page, 'Your days this month'), dmy(days.absent))).toContainText(
+        'Correction waiting',
+      );
       await expect(mine()).toContainText(word);
-      await expect(mine()).toContainText('Waits for an answer');
+      await expect(mine()).toContainText('Waiting for a decision');
     }
 
-    // Her team lead decides it and her check-in, with no photo; his own waits for someone else.
+    // Her team lead decides it and reviews her check-in; no photo is offered him, and his own
+    // check-in waits for someone else.
     const lead = await asRole(browser, 'teamLead');
-    const queue = await openQueue(lead);
-    const of = (day: string) => rowOf(queue, dmy(day)).filter({ hasText: ASKER });
-    await expect(rowOf(queue, LEAD)).toHaveCount(0);
+    await teamOn(lead, days.waiting);
+    const requests = dataGrid(lead, 'Corrections waiting for a decision, oldest day first');
+    const request = rowOf(requests, dmy(days.absent)).filter({ hasText: ASKER });
+    const review = dataGrid(lead, 'Check-ins waiting for review, oldest first');
+    const at = `${dmy(days.waiting)} ${J.waitingAt}`;
+    const hers = rowOf(review, at).filter({ hasText: ASKER });
+    const his = rowOf(review, at).filter({ hasText: LEAD });
+    await expect(his).toBeVisible();
+    await expect(his.getByRole('button')).toHaveCount(0);
+    await expect(his).toContainText('No place was sent');
+    await expect(his).not.toContainText('metre');
+    await expect(lead.getByRole('button', { name: /photo/ })).toHaveCount(0);
+    // And so says his day, where nobody knows that he was away.
+    const hisDay = rowOf(dataGrid(lead, "Each person's day, by name"), `${LEAD} (you)`);
+    await expect(hisDay).toContainText('No place was sent');
+    await expect(hisDay).not.toContainText('Away from the office');
     if (!retry) {
-      await expect(of(days.absent)).toContainText(word);
-      await expect(of(days.absent)).toContainText('Asks to count 09:30 to 18:00');
-      await expect(of(days.waiting)).toContainText(`Came in at ${J.waitingAt}, 850 metres from`);
+      await expect(request).toContainText(word);
+      await expect(hers).toContainText('850 metres');
     }
     await expectNoAxeViolations(lead);
 
-    if (!accepted) {
-      await (await hydrated(of(days.absent).getByRole('link', { name: ASKER }))).click();
-      await expect(lead.getByRole('heading', { name: ASKER, level: 1 })).toBeVisible();
-      await expect(lead.getByRole('region', { name: 'The day now' })).toContainText('Absent');
-      await expect(lead.getByRole('region', { name: 'If you accept' })).toContainText('Present');
-      await expect(lead.getByText(reason)).toBeVisible();
-      await expectNoAxeViolations(lead);
-      const accept = lead.getByRole('button', { name: 'Accept', exact: true });
-      await (await hydrated(accept)).click();
-      const question = lead.getByRole('alertdialog');
-      await expect(question).toContainText(`Correct ${dmy(days.absent)} for ${ASKER}?`);
-      await question.getByRole('button', { name: 'Not now' }).click();
-      await expect(accept).toBeFocused();
-      await accept.click();
-      await question.getByRole('button', { name: 'Accept' }).click();
-      await expect(lead.getByText('Accepted. The day now counts with it.')).toBeVisible();
-      await expect(lead).toHaveURL(/\/hr\/attendance\/team/);
-      await expect(of(days.absent)).toHaveCount(0);
+    if (!approved) {
+      await (
+        await hydrated(request.getByRole('button', { name: `Approve ${ASKER}'s correction` }))
+      ).click();
+      await expect(
+        lead.getByText('Correction approved. The day now counts with its times.'),
+      ).toBeVisible();
+      await expect(request).toHaveCount(0);
     }
-    if (!retry || (await of(days.waiting).count()) > 0) {
-      await (await hydrated(of(days.waiting).getByRole('link', { name: ASKER }))).click();
-      await expect(lead.getByText('This check-in waits for you')).toBeVisible();
-      await expect(lead.getByRole('region', { name: 'Where the phone was' })).toBeVisible();
-      await expect(lead.getByRole('region', { name: 'Photo' })).toHaveCount(0);
-      await expectNoAxeViolations(lead);
-      await openQueue(lead);
-      await (await hydrated(of(days.waiting).getByRole('button', { name: /^Accept / }))).click();
-      await lead.getByRole('alertdialog').getByRole('button', { name: 'Accept' }).click();
-      await expect(lead.getByText('Accepted. The day now counts with it.')).toBeVisible();
-      await expect(of(days.waiting)).toHaveCount(0);
+    if (!retry || (await hers.count()) > 0) {
+      await (
+        await hydrated(hers.getByRole('button', { name: `Accept ${ASKER}'s check-in` }))
+      ).click();
+      await expect(lead.getByText('Check-in accepted.')).toBeVisible();
+      await expect(hers).toHaveCount(0);
     }
-
-    // The day and the month of his people, from the addresses of before too.
-    await lead.goto(`/hr/attendance/team?company=${String(J.entityId)}&date=${days.late}`);
-    const people = dataGrid(lead, `The people on ${named(days.late, 'long')}`);
-    await expect(rowOf(people, ASKER)).toContainText(J.lateAt);
-    await expect(rowOf(people, ASKER)).toContainText('Late');
-    await expectNoAxeViolations(lead);
-    await lead
-      .getByRole('navigation', { name: 'Attendance of the people you see' })
-      .getByRole('link', { name: 'This month' })
-      .click();
-    await expect(rowOf(dataGrid(lead, /^Each person in /), ASKER)).toBeVisible();
-    await expectNoAxeViolations(lead);
     await lead.context().close();
 
-    // Back with her: the absent day is present, corrected; the one accepted no longer waits.
+    // Back with her: the absent day is present, marked Corrected; the reviewed one no longer waits.
     const corrected = await myDay(page, days.absent);
-    await expect(corrected.times).toContainText('Present');
-    await expect(corrected.times).toContainText('corrected');
+    await expect(corrected).toContainText('Present');
+    await expect(corrected).toContainText('Corrected');
+    await expect(await myDay(page, days.waiting)).not.toContainText('Waiting for review');
     await expect(mine()).toContainText('Approved');
-    await expect((await myDay(page, days.waiting)).times).not.toContainText('Waits to be accepted');
   });
 
-  test('HR turns down a second request with a reason, and she reads it', async ({
+  test('HR turns down a second request with a note, and she reads it', async ({
     page,
     browser,
   }) => {
@@ -212,39 +183,42 @@ test.describe('as a tele-caller, her team lead and HR', () => {
 
     const dialog = await askToCorrect(page, days.late, ['09:30', '18:30'], reason);
     await dialog.getByRole('button', { name: 'Ask to correct' }).click();
-    await expect(page.getByText('Your correction was sent for an answer.')).toBeVisible();
+    await expect(page.getByText('Your correction was sent for a decision.')).toBeVisible();
 
     const hr = await asRole(browser, 'hrAdmin');
-    const request = rowOf(await openQueue(hr), word);
-    await (await hydrated(request.getByRole('link', { name: ASKER }))).click();
-    await (await hydrated(hr.getByRole('button', { name: 'Turn down', exact: true }))).click();
-    const question = hr.getByRole('alertdialog', { name: `Turn this down for ${ASKER}?` });
-    // Not without a reason.
-    await question.getByRole('button', { name: 'Turn it down' }).click();
-    await expect(question.getByText('Write a reason of at least 3 characters.')).toBeVisible();
-    await question.getByLabel('Reason').fill(note);
+    await teamOn(hr, days.late);
+    const request = rowOf(
+      dataGrid(hr, 'Corrections waiting for a decision, oldest day first'),
+      word,
+    );
+    await (
+      await hydrated(request.getByRole('button', { name: `Turn down ${ASKER}'s correction` }))
+    ).click();
+    const turnDown = hr.getByRole('dialog', {
+      name: `Turn down ${ASKER}'s correction of ${dmy(days.late)}`,
+    });
+    await turnDown.getByLabel('Note').fill(note);
     await expectNoAxeViolations(hr);
     await snap(hr, 'attendance-turn-down-dialog', {
-      element: question,
-      mask: [question.getByLabel('Reason')],
+      element: turnDown,
+      mask: [turnDown.getByRole('heading'), turnDown.getByLabel('Note')],
     });
-    await question.getByRole('button', { name: 'Turn it down' }).click();
-    await expect(hr.getByText('Turned down.', { exact: true })).toBeVisible();
-    await expect(hr).toHaveURL(/\/hr\/attendance\/team/);
-    // HR alone sees the photo of a check-in that waits.
-    const his = rowOf(dataGrid(hr, QUEUE), dmy(days.waiting)).filter({ hasText: LEAD });
-    await expect(his).toContainText('The phone sent no place.');
-    await (await hydrated(his.getByRole('link', { name: LEAD }))).click();
-    await expect(hr.getByRole('region', { name: 'Photo' })).toBeVisible();
-    await expect(hr.getByText('so there is no distance to show', { exact: false })).toBeVisible();
-    await expectNoAxeViolations(hr);
+    await turnDown.getByRole('button', { name: 'Turn down' }).click();
+    await expect(hr.getByText('Correction turned down.')).toBeVisible();
+    // HR alone is offered the photo of a check-in waiting for review.
+    await teamOn(hr, days.waiting);
+    const his = rowOf(
+      dataGrid(hr, 'Check-ins waiting for review, oldest first'),
+      `${dmy(days.waiting)} ${J.waitingAt}`,
+    ).filter({ hasText: LEAD });
+    await expect(his.getByRole('button', { name: `See ${LEAD}'s check-in photo` })).toBeVisible();
     await hr.context().close();
 
     await page.reload();
-    const mine = rowOf(dataGrid(page, 'The corrections you asked for, newest first'), word);
+    const mine = rowOf(dataGrid(page, 'Your corrections, newest day first'), word);
     await expect(mine).toContainText('Turned down');
     await expect(mine).toContainText(note);
-    await expect((await myDay(page, days.late)).times).toContainText('Late');
+    await expect(await myDay(page, days.late)).toContainText('Late');
   });
 });
 
@@ -329,10 +303,10 @@ test.describe('HR', () => {
 test.describe('a Field Engineer', () => {
   test.use(signedInAs('fieldEngineer'));
 
-  test('has no Attendance of others and is shown the not-found screen', async ({ page }) => {
+  test('has no Team attendance and is shown the not-found screen', async ({ page }) => {
     await page.goto('/home');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('a[href="/hr/attendance/team"]')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Team attendance', exact: true })).toHaveCount(0);
     await page.goto('/hr/attendance/team');
     await expect(notFound(page)).toBeVisible();
     await expectNoAxeViolations(page);

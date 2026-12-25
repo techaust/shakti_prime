@@ -7,7 +7,6 @@ import {
   ReadSalarySheetInput,
   SALARY_SHEET_MONTHS_PAGE,
   SALARY_SHEET_PAGE_SIZE,
-  SALARY_SHEET_WARNING_NAMES,
   SalarySheetCheckDto,
   SalarySheetContentDto,
   SalarySheetMonthPageDto,
@@ -44,7 +43,7 @@ import {
 import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { monthEndOf } from '../finance/stock-valuation';
-import { monthSpan, previousMonth } from './attendance';
+import { monthSpan } from './attendance';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -158,7 +157,6 @@ export async function salarySheetMonth(
   const regularisations = new Map<string, DayRegularisation[]>();
   const paidLeave = new Map<string, Map<string, boolean>>();
   let waitingRegularisations = 0;
-  const waitingPeople = new Set<string>();
   for (const f of facts) {
     if (f.kind === 'check_in' && f.at !== null) {
       const list = checkIns.get(f.employee_id) ?? [];
@@ -185,7 +183,6 @@ export async function salarySheetMonth(
       regularisations.set(key, list);
     } else if (f.kind === 'waiting') {
       waitingRegularisations += 1;
-      waitingPeople.add(f.employee_id);
     } else if (f.kind === 'leave' && f.from_date !== null && f.to_date !== null) {
       const days = paidLeave.get(f.employee_id) ?? new Map<string, boolean>();
       // A day two approved requests cover is paid when either of them is of a paid type.
@@ -263,23 +260,13 @@ export async function salarySheetMonth(
     };
   });
 
-  // Each warning's people, in the lines' order (by name).
-  const undecided = lines.filter((l) => (l.undecidedDays ?? 0) > 0);
-  const noShift = lines.filter((l) => l.employed && !l.hasShift);
-  const waiting = lines.filter((l) => waitingPeople.has(l.employeeId));
-  const named = (of: readonly SalarySheetLineDto[]) =>
-    of.slice(0, SALARY_SHEET_WARNING_NAMES).map(({ employeeId, name }) => ({ employeeId, name }));
-
   return {
     monthEnd,
     lines,
     warnings: {
-      undecidedPeople: undecided.length,
-      noShiftPeople: noShift.length,
+      undecidedPeople: lines.filter((l) => (l.undecidedDays ?? 0) > 0).length,
+      noShiftPeople: lines.filter((l) => l.employed && !l.hasShift).length,
       waitingRegularisations,
-      undecided: named(undecided),
-      noShift: named(noShift),
-      waiting: named(waiting),
       payeesNotOnStaff: payeesNotOnStaff.sort(
         (a, b) => a.name.localeCompare(b.name) || a.userId.localeCompare(b.userId),
       ),
@@ -490,6 +477,12 @@ export async function checkSalarySheetMonth(
         ? encodeCursor({ id: last.employeeId, at: start + page.length })
         : null,
   });
+}
+
+/** The month before a `YYYY-MM` month. */
+function previousMonth(month: string): string {
+  const [y, m] = month.split('-').map(Number) as [number, number];
+  return m === 1 ? `${String(y - 1)}-12` : `${String(y)}-${String(m - 1).padStart(2, '0')}`;
 }
 
 const DAY_MS = 86_400_000;

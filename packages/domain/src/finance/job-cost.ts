@@ -44,8 +44,6 @@ export interface JobCostRollup {
   readonly marginShareBp: number | null;
   /** No revenue yet: nothing invoiced, or credit notes have taken it to zero or below. */
   readonly noRevenue: boolean;
-  /** No revenue because credit notes took back all that was billed. */
-  readonly credited: boolean;
   /** The budget is missing, or some of its items had no cost when it was taken. */
   readonly budgetIncomplete: boolean;
 }
@@ -85,18 +83,8 @@ export function rollupJobCost(input: JobCostInput): JobCostRollup {
     margin,
     marginShareBp: marginShareBp(margin, revenue),
     noRevenue: revenue <= 0n,
-    credited: revenue <= 0n && input.revenue.some((v) => v < 0n),
     budgetIncomplete: input.budget === null || input.budget.uncostedItems > 0,
   };
-}
-
-/**
- * Whether a job used more material than its budget. A job without a full budget (none, or items
- * that had no cost when it was taken) is never over: its budget is smaller than the job, so being
- * past it says nothing.
- */
-export function overBudget(rollup: Pick<JobCostRollup, 'variance' | 'budgetIncomplete'>): boolean {
-  return !rollup.budgetIncomplete && rollup.variance !== null && rollup.variance > 0n;
 }
 
 /** Jobs added up: each job counted once in every group it names. */
@@ -105,26 +93,14 @@ export interface JobCostGroup {
   readonly jobs: number;
   readonly costs: JobCostAmounts;
   readonly totalCost: bigint;
-  /**
-   * The budgets of the group's jobs that have a full one, the material of those same jobs, and how
-   * it stands to them. A job without a full budget is in none of the three, as it is never over
-   * (`overBudget()`): its material would count as over a budget that left items out.
-   */
+  /** The budgets of the group's jobs that have one, and their material's variance from it. */
   readonly budget: bigint;
-  readonly budgetedMaterial: bigint;
   readonly variance: bigint;
-  /**
-   * The revenue of the jobs that have any, and that revenue less the costs of the same jobs. A job
-   * not billed yet, or credited in full, is in neither: its costs, or its credit past its sales,
-   * would make a loss of what the others were billed. Its costs are in `totalCost`.
-   */
   readonly revenue: bigint;
   readonly margin: bigint;
   readonly marginShareBp: number | null;
-  /** How many of the group's jobs have no revenue, how many of those were credited in full. */
+  /** How many of the group's jobs have no revenue yet, and how many an incomplete budget. */
   readonly noRevenueJobs: number;
-  readonly creditedJobs: number;
-  /** How many have an incomplete budget. */
   readonly budgetIncompleteJobs: number;
 }
 
@@ -141,12 +117,9 @@ interface MutableGroup {
   jobs: number;
   costs: Record<JobCostType, bigint>;
   budget: bigint;
-  budgetedMaterial: bigint;
+  variance: bigint;
   revenue: bigint;
-  /** What the jobs with revenue cost. */
-  billedCost: bigint;
   noRevenueJobs: number;
-  creditedJobs: number;
   budgetIncompleteJobs: number;
 }
 
@@ -161,11 +134,9 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
           jobs: 0,
           costs: zeroCosts(),
           budget: 0n,
-          budgetedMaterial: 0n,
+          variance: 0n,
           revenue: 0n,
-          billedCost: 0n,
           noRevenueJobs: 0,
-          creditedJobs: 0,
           budgetIncompleteJobs: 0,
         };
         groups.set(key, g);
@@ -173,36 +144,27 @@ export function rollupJobCosts(jobs: readonly GroupedJob[]): JobCostGroup[] {
       const r = job.rollup;
       g.jobs += 1;
       for (const t of JOB_COST_TYPES) g.costs[t] += r.costs[t];
-      if (!r.budgetIncomplete && r.budget !== null) {
-        g.budget += r.budget;
-        g.budgetedMaterial += r.costs.material;
-      }
-      if (r.noRevenue) {
-        g.noRevenueJobs += 1;
-        if (r.credited) g.creditedJobs += 1;
-      } else {
-        g.revenue += r.revenue;
-        g.billedCost += r.totalCost;
-      }
+      g.budget += r.budget ?? 0n;
+      g.variance += r.variance ?? 0n;
+      g.revenue += r.revenue;
+      if (r.noRevenue) g.noRevenueJobs += 1;
       if (r.budgetIncomplete) g.budgetIncompleteJobs += 1;
     }
   }
   return [...groups].map(([key, g]) => {
     const totalCost = JOB_COST_TYPES.reduce((sum, t) => sum + g.costs[t], 0n);
-    const margin = g.revenue - g.billedCost;
+    const margin = g.revenue - totalCost;
     return {
       key,
       jobs: g.jobs,
       costs: g.costs,
       totalCost,
       budget: g.budget,
-      budgetedMaterial: g.budgetedMaterial,
-      variance: g.budgetedMaterial - g.budget,
+      variance: g.variance,
       revenue: g.revenue,
       margin,
       marginShareBp: marginShareBp(margin, g.revenue),
       noRevenueJobs: g.noRevenueJobs,
-      creditedJobs: g.creditedJobs,
       budgetIncompleteJobs: g.budgetIncompleteJobs,
     };
   });

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ProjectSegmentSchema, MilestoneStateSchema } from './enums';
-import { StepKeySchema } from './projects';
+import { OpenedVersionSchema, StepKeySchema } from './projects';
 import { ProjectPersonDto } from './reads';
 
 /**
@@ -67,6 +67,7 @@ export const PublishChecklistInput = z
     entityId: EntityIdSchema,
     segment: ProjectSegmentSchema,
     stepKey: StepKeySchema,
+    openedVersion: OpenedVersionSchema,
     items: ChecklistItemsSchema,
   })
   .strict();
@@ -208,6 +209,7 @@ export const ChecklistsDto = z
                 key: StepKeySchema,
                 title: z.string().nullable(),
                 current: ChecklistDto.nullable(),
+                /** The newest version's number, 0 before the first; an empty one counts too. */
                 versions: z.number().int().min(0),
               })
               .strict(),

@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ReactNode } from 'react';
 import { HISTORY_MOVE } from './history-first';
-import type { LeaveQuestion } from './leave-question';
+import type { LeaveQuestion, LeaveWords } from './leave-question';
 import { leavesFor } from './leaving';
 import { askBeforeLeaving, unsavedParts, type UnsavedPart } from './unsaved';
 
@@ -27,7 +27,11 @@ interface BrowserNavigation {
  * works once for each press on the page, and an entry of the page's own is passed over by Chrome's
  * button on the second Back, so either loses the changes to a person who presses Back twice.
  */
-export function useLeaveGuard(unsaved: boolean): {
+export function useLeaveGuard(
+  unsaved: boolean,
+  /** The question's own words, where what is lost is no change of a form. */
+  words?: LeaveWords,
+): {
   ask: (leave: () => void) => void;
   question: ReactNode;
 } {
@@ -125,6 +129,7 @@ export function useLeaveGuard(unsaved: boolean): {
     question:
       leaving && Question ? (
         <Question
+          words={words}
           onStay={stay}
           onLeave={() => {
             stay();

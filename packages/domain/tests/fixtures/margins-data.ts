@@ -16,12 +16,11 @@ import {
 // report of its months reads this fixture's rows and nothing else. Every name and figure is
 // synthetic, never a client's.
 //
-// Company 4, June: six jobs. J1 (farmer pumps, budget 8,000, material 9,000 and labour 1,000,
+// Company 4, June: five jobs. J1 (farmer pumps, budget 8,000, material 9,000 and labour 1,000,
 // invoiced 10,000 without GST, visited by two engineers); J2 (commercial projects, budget 5,000
 // with an item that had no cost, material 4,000, nothing invoiced); J3 (a dealer's order, no
 // budget, expenses 500, invoiced 2,000 less a 500 credit note); J4 (no business line, other costs
-// 100); J5 (farmer pumps, budget 1,000, material 1,500, invoiced 3,000, one engineer); J6 (a
-// dealer's order, no budget, labour 700, invoiced 1,000 and credited 2,000). Company 1,
+// 100); J5 (farmer pumps, budget 1,000, material 1,500, invoiced 3,000, one engineer). Company 1,
 // June: one job. Company 4, February: `capJobs` jobs, one more than the variance keeps.
 // Company 4, May: a closed month with three payees (one released, one waiting, a referral partner
 // with a phone, waiting); March: a closed month with `capPayees` payees, one more than the
@@ -53,7 +52,7 @@ export interface MarginsData {
   /** February: one more job than the variance keeps. */
   february: { from: string; to: string };
   capJobs: number;
-  jobs: { j1: string; j2: string; j3: string; j4: string; j5: string; j6: string; other: string };
+  jobs: { j1: string; j2: string; j3: string; j4: string; j5: string; other: string };
   /** The closed months of the statements, `YYYY-MM`. */
   may: string;
   march: string;
@@ -104,7 +103,6 @@ export async function seedMarginsData(caps: {
     j3: newId(),
     j4: newId(),
     j5: newId(),
-    j6: newId(),
     other: newId(),
   };
   const payees = { released: '', waiting: '', partner: newId() };
@@ -148,7 +146,6 @@ export async function seedMarginsData(caps: {
       await order(jobs.j3, E, dealer, 'dealer', at(15));
       await order(jobs.j4, E, farm, 'farm', at(20));
       await order(jobs.j5, E, farm, 'farm', at(25));
-      await order(jobs.j6, E, dealer, 'dealer', at(26));
       await order(jobs.other, F, farmOther, 'farm', at(12));
 
       const projects: Record<string, string> = {};
@@ -193,7 +190,6 @@ export async function seedMarginsData(caps: {
       await entry(jobs.j3, E, 'expense', '500.00', false);
       await entry(jobs.j4, E, 'other', '100.00', false);
       await entry(jobs.j5, E, 'material', '1500.00', false);
-      await entry(jobs.j6, E, 'labour', '700.00', false);
       await entry(jobs.other, F, 'material', '1500.00', false);
 
       // Revenue: sales vouchers with GST and a credit note, linked in Tally's mirror.
@@ -229,8 +225,6 @@ export async function seedMarginsData(caps: {
       await voucher(jobs.j3, E, 'sales', 2000);
       await voucher(jobs.j3, E, 'credit_note', 500);
       await voucher(jobs.j5, E, 'sales', 3000);
-      await voucher(jobs.j6, E, 'sales', 1000);
-      await voucher(jobs.j6, E, 'credit_note', 2000);
       await voucher(jobs.other, F, 'sales', 4000);
 
       // Visits: J1 by both engineers, J5 by the first, each on the project's install step.

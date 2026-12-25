@@ -61,12 +61,7 @@ const U2_APPROVE_INPUTS: Record<string, unknown> = {
 
 /** FN4: the monthly stock valuation check, people's only and behind finance.cost.read. */
 const FN4_INPUTS: Record<string, unknown> = {
-  'finance.stock_valuation.record': {
-    entityId: 1,
-    month: '2026-01',
-    shownValue: '0.00',
-    tallyValue: '1000.00',
-  },
+  'finance.stock_valuation.record': { entityId: 1, month: '2026-01', tallyValue: '1000.00' },
   'finance.stock_valuation.revise': {
     entityId: 1,
     month: '2026-01',
@@ -76,21 +71,12 @@ const FN4_INPUTS: Record<string, unknown> = {
   },
 };
 
-/** A month's claims as a page would have shown them. */
-const SHOWN_CLAIMS = { fingerprint: 'abcdefghijkl', claimCount: 1, total: '100.00' };
-
 /** FN5: every step of an expense claim's approval, and the month's reimbursement and its file. */
 const FN5_INPUTS: Record<string, unknown> = {
   'finance.expense.claim.manager_approve': { id: newId(), entityId: 1 },
   'finance.expense.claim.accounts_approve': { id: newId(), entityId: 1 },
-  'finance.expense.claim.reject': {
-    id: newId(),
-    entityId: 1,
-    step: 'submitted',
-    reason: 'Refused claim',
-  },
-  'finance.expense.reimburse': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
-  'finance.expense.to_pay.export': { entityId: 1, month: '2026-01', shown: SHOWN_CLAIMS },
+  'finance.expense.claim.reject': { id: newId(), entityId: 1, reason: 'Refused claim' },
+  'finance.expense.reimburse': { entityId: 1, month: '2026-01' },
   'finance.expense.reimbursement.export': { id: newId(), entityId: 1 },
 };
 
@@ -117,6 +103,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
     rate: '850.00',
   },
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
+};
+
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
 };
 
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
@@ -184,8 +182,10 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -193,8 +193,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     phone: '9800000000',
     code: 'AGENT124',
   },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.referral_partner.set': {
+    accountId: newId(),
+    opened: null,
+    code: 'AGENT123',
+    isActive: true,
+  },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
@@ -443,6 +448,7 @@ const J5_PERSON = newId();
 
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  ...PIPELINE_SAVE_INPUTS,
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -803,11 +809,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   },
   // TC2: the connectors are an Executive's, and a held Tally snapshot is confirmed by Accounts.
   ...TC2_CONNECTOR_INPUTS,
-  'tally.snapshot.confirm': {
-    entityId: 1,
-    snapshotId: newId(),
-    shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
-  },
+  'tally.snapshot.confirm': { entityId: 1, snapshotId: newId() },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -847,9 +849,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -951,7 +953,6 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     voucherId: newId(),
     refType: 'sales_order',
     refId: newId(),
-    shown: { version: 1, amount: '1000.00', owed: '1000.00' },
   },
   'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
   // FN3: the ageing view's audited download.
@@ -987,6 +988,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -1002,6 +1004,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {

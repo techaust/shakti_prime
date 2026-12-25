@@ -805,15 +805,7 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    {
-      voucherId: string;
-      voucherNo: string;
-      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
-      partNo: string;
-      orderId: string;
-      soNo: string;
-      dealer: string;
-    }
+    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
   >;
 }
 /**
@@ -1580,15 +1572,6 @@ export const JOB_COST_JOURNEY = {
     revenue: '₹45,000.00',
     margin: '₹9,950.00',
     share: '22.11%',
-  },
-  /** A second job of the same day, whose pump cost more than its budget; it is not billed. */
-  over: {
-    orderId: '01990000-0000-7000-8000-0000e2f60110',
-    soNo: 'JRN/SO/2098-99/0911',
-    dispatchNo: 9711,
-    material: '₹34,500.00',
-    budget: '₹30,000.00',
-    by: '₹4,500.00',
   },
 } as const;
 

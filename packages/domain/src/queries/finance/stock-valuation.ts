@@ -1,8 +1,6 @@
 import {
   DomainError,
   ListStockValuationChecksInput,
-  MonthStockValueDto,
-  ReadMonthStockValueInput,
   ReadStockValuationHistoryInput,
   StockValuationCheckDto,
   StockValuationCheckPageDto,
@@ -14,8 +12,6 @@ import { and, desc, eq, getTableColumns, lt } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
-import { istCalendarDate } from '../../numbering/financial-year';
-import { readStockValuation } from '../inventory/stock';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 
 /**
@@ -124,45 +120,5 @@ export async function readStockValuationHistory(
     entityId: input.entityId,
     month: input.month,
     versions: rows.map(toDto),
-  });
-}
-
-/**
- * `/finance/stock-valuation/new`: the stock's value here at the close of a month that is over,
- * worked out as `finance.stock_valuation.record` works it out (`readStockValuation`), so the
- * difference shows as Tally's figure is typed; the command works it out again and stores its own.
- * With the grants the command asks for besides `finance.recon.write`: the values, and the
- * company's movements they are added up from. `at` is the clock.
- */
-export async function readMonthStockValue(
-  ctx: StockValuationReadContext,
-  rawInput: unknown,
-  at: Date = new Date(),
-): Promise<MonthStockValueDto> {
-  const input = parseQueryInput(
-    ReadMonthStockValueInput,
-    rawInput,
-    'finance.stock_valuation.month_value',
-  );
-  readGuard(ctx, input.entityId);
-  checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
-  const monthEnd = monthEndOf(input.month);
-  if (monthEnd >= istCalendarDate(at)) {
-    throw new DomainError('validation_failed', `month ${input.month} is not over`, {
-      reason: 'stock_check_month_open',
-    });
-  }
-  const { total } = await readStockValuation(ctx, { entityId: input.entityId, asOf: monthEnd });
-  const recorded = await ctx.tx
-    .select({ id: t.id })
-    .from(t)
-    .where(and(eq(t.entityId, input.entityId), eq(t.monthEnd, monthEnd)))
-    .limit(1);
-  return MonthStockValueDto.parse({
-    entityId: input.entityId,
-    month: input.month,
-    monthEnd,
-    bosValue: total,
-    recorded: recorded.length > 0,
   });
 }

@@ -13,7 +13,6 @@ import {
   UnlinkVoucherInput,
   VoucherLinkDto,
   type Money,
-  type MoneyChangeDto,
   type ReconciliationMethod,
   type ReconciliationRefType,
   type ReconciliationUndoReason,
@@ -47,7 +46,6 @@ import {
   type SalesOrderRecord,
 } from '../../state-machines/machines/sales-order';
 import { tallyVoucherMachine } from '../../state-machines/machines/tally-voucher';
-import { principalNames } from '../../queries/finance/expense-approval';
 import { requireEntity } from '../crm/opportunity-shared';
 
 // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1, questions 4 (a) and 5 (a)). The
@@ -336,8 +334,6 @@ async function applyLink(
   actor: Actor,
   voucher: VoucherFacts,
   target: LinkTarget,
-  /** What a person was told the order still owes; the platform's own match was told nothing. */
-  shownOwed?: Money,
 ): Promise<{ linkId: string; applied: Money; paid: PaidInFull | null }> {
   const order = await readOrder(ctx, target.orderId);
   if (order.entityId !== voucher.entityId) {
@@ -348,12 +344,6 @@ async function applyLink(
   if (!OPEN_ORDER_STATES.includes(order.state)) {
     throw new DomainError('conflict', `order ${target.orderId} is not open`, {
       reason: 'reconciliation_order_not_open',
-    });
-  }
-  if (shownOwed !== undefined && owedBy(order) !== toPaise(shownOwed)) {
-    throw new DomainError('conflict', `order ${target.orderId} owes another sum than was shown`, {
-      reason: 'reconciliation_order_changed',
-      changed: { what: 'order', owed: moneyFromPaise(owedBy(order)) } satisfies MoneyChangeDto,
     });
   }
   const pays = voucher.type !== 'sales';
@@ -696,72 +686,6 @@ async function personsVoucher(
 const LINK_EFFECTS: Actor = { kind: 'system', job: 'finance.recon.link' };
 const UNLINK_EFFECTS: Actor = { kind: 'system', job: 'finance.recon.unlink' };
 
-/**
- * A voucher's live match as the caller reads it: the order's number, and who made it. A match made
- * by what Tally's record says of itself has nobody.
- */
-async function matchMade(ctx: CommandContext, link: NonNullable<VoucherFacts['link']>) {
-  const [row] = (await ctx.tx.execute(sql`
-    select (select so.so_no from sales_orders so where so.id = ${link.orderId}::uuid) as "order",
-           (select l.created_by from reconciliation_links l
-             where l.id = ${link.id}::uuid)::text as by`)) as unknown as {
-    order: string | null;
-    by: string | null;
-  }[];
-  const automatic = link.method !== 'manual';
-  const by = automatic ? null : (row?.by ?? null);
-  return {
-    order: row?.order ?? null,
-    by: (await principalNames(ctx, [by])).get(by ?? '') ?? null,
-    automatic,
-  };
-}
-
-/**
- * A record that no longer waits is said to be matched, with its order and by whom, or gone from
- * Tally: what the person's page still offered is not there to be done.
- */
-async function assertWaiting(ctx: CommandContext, voucher: VoucherFacts): Promise<void> {
-  if (voucher.state === 'tombstoned' || voucher.state === 'reversed') {
-    throw new DomainError('conflict', `voucher ${voucher.id} is gone from Tally`, {
-      reason: 'reconciliation_record_gone',
-      changed: { what: 'record_gone' } satisfies MoneyChangeDto,
-    });
-  }
-  if (voucher.state === 'linked' && voucher.link !== null) {
-    throw new DomainError('conflict', `voucher ${voucher.id} is matched already`, {
-      reason: 'reconciliation_record_matched',
-      changed: {
-        what: 'record_matched',
-        ...(await matchMade(ctx, voucher.link)),
-      } satisfies MoneyChangeDto,
-    });
-  }
-}
-
-/** What became of the match a person was asked about: undone, by whom, or made to another order. */
-async function matchNow(
-  ctx: CommandContext,
-  voucher: VoucherFacts,
-  linkId: string,
-): Promise<MoneyChangeDto> {
-  if (voucher.link !== null) {
-    return { what: 'match_moved', ...(await matchMade(ctx, voucher.link)) };
-  }
-  const [undone] = (await ctx.tx.execute(sql`
-    select l.undo_reason as reason, l.created_by::text as by
-      from reconciliation_links l where l.reverses_id = ${linkId}::uuid`)) as unknown as {
-    reason: ReconciliationUndoReason;
-    by: string;
-  }[];
-  const by = undone?.reason === 'unlinked' ? undone.by : null;
-  return {
-    what: 'match_undone',
-    by: (await principalNames(ctx, [by])).get(by ?? '') ?? null,
-    automatic: undone !== undefined && by === null,
-  };
-}
-
 /** What a voucher's link looks like after a person linked or unlinked it. */
 function linkDto(
   voucher: VoucherFacts,
@@ -783,9 +707,7 @@ function linkDto(
  * `finance.recon.link` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts link a voucher waiting
  * in the review queue to an order, one of its proformas or its project. The order must be open,
  * and a receipt or credit note must be at or below what it still owes
- * (`reconciliation_over_balance`). Both are compared, under their locks, with what the person was
- * shown (`shown`): a record matched already, gone from Tally or changed there since, or an order
- * that owes another sum by now, is not linked. Audited; people only.
+ * (`reconciliation_over_balance`). Audited; people only.
  */
 export const linkVoucher = defineCommand({
   name: 'finance.recon.link',
@@ -803,23 +725,6 @@ export const linkVoucher = defineCommand({
   },
   async handler(ctx, input) {
     const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
-    ctx.heldToPage?.();
-    await assertWaiting(ctx, voucher);
-    // Under the voucher's lock: Tally may have changed the record since the person was shown it,
-    // whether or not the platform has taken the change up yet.
-    if (
-      voucher.alterId !== input.shown.version ||
-      toPaise(voucher.amount) !== toPaise(input.shown.amount)
-    ) {
-      throw new DomainError('conflict', `voucher ${voucher.id} is not as it was shown`, {
-        reason: 'reconciliation_record_changed',
-        changed: {
-          what: 'record',
-          amount: voucher.amount,
-          sameSum: toPaise(voucher.amount) === toPaise(input.shown.amount),
-        } satisfies MoneyChangeDto,
-      });
-    }
     const actor: Actor = { kind: 'principal', principal: ctx.principal };
     transition(
       tallyVoucherMachine,
@@ -854,13 +759,7 @@ export const linkVoucher = defineCommand({
     };
     // The person fires the voucher's link; what it applies to the milestones and the order are
     // the link's effects, which the machines leave to the platform.
-    const { linkId, applied, paid } = await applyLink(
-      ctx,
-      LINK_EFFECTS,
-      voucher,
-      target,
-      input.shown.owed,
-    );
+    const { linkId, applied, paid } = await applyLink(ctx, LINK_EFFECTS, voucher, target);
     if (paid !== null) {
       ctx.emit({
         type: 'finance.order.paid',
@@ -878,9 +777,8 @@ export const linkVoucher = defineCommand({
  * `finance.recon.unlink` (docs/03-roadmap-appendix/phase5.md §7.1): Accounts undo a voucher's link,
  * whoever made it; what it paid is taken back from the order's milestones, the order moves back as
  * its vouchers now say, and the voucher waits in the review queue. Only the link the person was
- * shown is undone: with another live by then, or none, the answer is
- * `reconciliation_link_changed` with what became of it, since the order they were asked about is
- * not the one that would change. Audited; people only.
+ * shown is undone: with another live by then, or none, the answer is `concurrent_change`, since
+ * the order they were asked about is not the one that would change. Audited; people only.
  */
 export const unlinkVoucher = defineCommand({
   name: 'finance.recon.unlink',
@@ -895,8 +793,7 @@ export const unlinkVoucher = defineCommand({
     const voucher = await personsVoucher(ctx, input.entityId, input.voucherId);
     if (voucher.link?.id !== input.linkId) {
       throw new DomainError('conflict', `link ${input.linkId} is not voucher ${voucher.id}'s now`, {
-        reason: 'reconciliation_link_changed',
-        changed: await matchNow(ctx, voucher, input.linkId),
+        reason: 'concurrent_change',
       });
     }
     const actor: Actor = { kind: 'principal', principal: ctx.principal };

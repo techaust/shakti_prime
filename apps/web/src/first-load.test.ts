@@ -247,7 +247,7 @@ describe('the contract values a page downloads (contract-values.ts)', () => {
     // A value written in the list itself would send every area to every page that reads one.
     expect(pagesLoading(list)).toEqual([]);
     expect(read(join(root, list)).barrel?.size).toBeGreaterThan(200);
-    expect(areasOf('my-work/claims/new')).toEqual(['expenses']);
+    expect(areasOf('hr/attendance')).toEqual(['attendance']);
     expect(areasOf('admin/privacy')).toEqual(['privacy']);
     expect(areasOf('leads')).toEqual(['lead-settings', 'lists']);
     const most = Math.max(...PAGES.map((file) => areasOf(relative(bos, dirname(file))).length));

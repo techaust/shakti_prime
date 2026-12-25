@@ -2,11 +2,8 @@
 
 import {
   ListAttendanceSitesInput,
-  ListAttendanceToDecideInput,
   ListCheckInsToReviewInput,
   ListRegularisationsInput,
-  ReadAttendanceDayCountsInput,
-  ReadAttendanceDecisionInput,
   ReadMyAttendanceMonthInput,
   ReadTeamAttendanceDayInput,
   ReadTeamAttendanceMonthInput,
@@ -15,11 +12,8 @@ import {
   RequestRegularisationInput,
   ReviewCheckInsInput,
   SetAttendanceSiteInput,
-  type AttendanceDayCountsDto,
-  type AttendanceDecisionDto,
   type AttendanceSiteDto,
   type AttendanceSiteListDto,
-  type AttendanceToDecidePageDto,
   type CheckInReviewsDto,
   type CheckInsToReviewDto,
   type MyAttendanceMonthDto,
@@ -34,11 +28,8 @@ import {
   executeCommand,
   executeQuery,
   listAttendanceSites as listAttendanceSitesQuery,
-  listAttendanceToDecide as listAttendanceToDecideQuery,
   listCheckInsToReview as listCheckInsToReviewQuery,
   listRegularisations as listRegularisationsQuery,
-  readAttendanceDayCounts as readAttendanceDayCountsQuery,
-  readAttendanceDecision as readAttendanceDecisionQuery,
   readMyAttendanceMonth as readMyAttendanceMonthQuery,
   readTeamAttendanceDay as readTeamAttendanceDayQuery,
   readTeamAttendanceMonth as readTeamAttendanceMonthQuery,
@@ -238,62 +229,5 @@ export async function listAttendanceSites(
     return executeQuery(principal, { requestId }, (ctx) => listAttendanceSitesQuery(ctx, input), {
       name: 'listAttendanceSites',
     });
-  });
-}
-
-/** The check-ins and the corrections of a company that wait for the caller, oldest first. */
-export async function listAttendanceToDecide(
-  rawInput: unknown,
-): Promise<ActionResult<AttendanceToDecidePageDto>> {
-  return toResult('listAttendanceToDecide', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListAttendanceToDecideInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (ctx) => listAttendanceToDecideQuery(ctx, input),
-      {
-        name: 'listAttendanceToDecide',
-      },
-    );
-  });
-}
-
-/** One check-in or correction, for the page it is decided on. */
-export async function readAttendanceDecision(
-  rawInput: unknown,
-): Promise<ActionResult<AttendanceDecisionDto>> {
-  return toResult('readAttendanceDecision', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ReadAttendanceDecisionInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (ctx) => readAttendanceDecisionQuery(ctx, input),
-      {
-        name: 'readAttendanceDecision',
-      },
-    );
-  });
-}
-
-/** A company’s day in numbers, over everyone the caller reads. */
-export async function readAttendanceDayCounts(
-  rawInput: unknown,
-): Promise<ActionResult<AttendanceDayCountsDto>> {
-  return toResult('readAttendanceDayCounts', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ReadAttendanceDayCountsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { requestId },
-      (ctx) => readAttendanceDayCountsQuery(ctx, input),
-      {
-        name: 'readAttendanceDayCounts',
-      },
-    );
   });
 }

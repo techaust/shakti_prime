@@ -515,6 +515,7 @@ async function ensureReferralPartner(executiveId: string): Promise<void> {
   });
   await executeCommand(executive, {}, setReferralPartner, {
     accountId: lead.account.id,
+    opened: null,
     code: REFERRAL_PARTNER.code,
     isActive: true,
   });

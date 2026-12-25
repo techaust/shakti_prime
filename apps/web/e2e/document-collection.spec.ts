@@ -58,11 +58,13 @@ test.describe('documents waiting for a person, for the Project Manager', () => {
       .click();
     const tab = page.getByRole('region', { name: 'Documents asked for on WhatsApp' });
     await expect(tab).toBeVisible();
-    const survey = tab.getByRole('listitem').filter({ hasText: 'Survey' });
+    const survey = tab.getByRole('listitem').filter({ hasText: 'Site survey' });
     await expect(survey.getByText(/^Still needed: /)).toBeVisible();
     await expectNoAxeViolations(page);
 
-    const ask = await hydrated(survey.getByRole('button', { name: 'Ask on WhatsApp for Survey' }));
+    const ask = await hydrated(
+      survey.getByRole('button', { name: 'Ask on WhatsApp for Site survey' }),
+    );
     // The seed's ask is of 1 April. When a later test of this file fails, the whole file runs again
     // on the same database, where this one has already asked today: the tab then holds that ask's
     // time, and another ask is refused, so the picture and the first ask belong to the seed's state.
@@ -145,16 +147,29 @@ test.describe('the trial, for the Executive', () => {
 
   test('switches every document waiting for a person off and on again', async ({ page }) => {
     await page.goto('/settings/document-requirements');
-    await expect(page).toHaveTitle(/^Document requirements · /);
-    const trial = page.getByRole('region', { name: 'Documents sent on WhatsApp' });
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await expect(page).toHaveTitle(/^Papers to collect · /);
+    const trial = page.getByRole('region', { name: 'Papers sent on WhatsApp' });
+    const look = trial.getByRole('switch', {
+      name: 'A person looks at every paper before it is filed',
+    });
+    await expect(await hydrated(look)).toBeChecked();
     await expectNoAxeViolations(page);
-    await (await hydrated(trial.getByRole('button', { name: 'Switch off' }))).click();
+    // Off asks first, since papers are then filed by themselves; saying no changes nothing.
+    const question = page.getByRole('alertdialog', { name: 'File clear papers without a person?' });
+    await trial.getByText('A person looks at every paper').click();
+    await expect(question).toContainText('Identity papers');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Keep it on' }).click();
+    await expect(look).toBeChecked();
+    await trial.getByText('A person looks at every paper').click();
+    await question.getByRole('button', { name: 'Switch it off' }).click();
+    await expect(look).not.toBeChecked();
     await expect(
-      trial.getByText("Off: clear papers from the customer's own number are filed on their own."),
+      trial.getByText("Off: clear papers from the customer's own number are filed by themselves."),
     ).toBeVisible();
     // Back on, as the seed leaves it, so every run starts in the trial.
-    await trial.getByRole('button', { name: 'Switch on' }).click();
-    await expect(trial.getByText('On: every document waits for a person.')).toBeVisible();
+    await trial.getByText('A person looks at every paper').click();
+    await expect(look).toBeChecked();
+    await expect(page.getByText('A person now looks at every paper.')).toBeVisible();
   });
 });

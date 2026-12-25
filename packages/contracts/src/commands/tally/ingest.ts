@@ -98,28 +98,11 @@ export const TallySnapshotRecordDto = z
   .strict();
 export type TallySnapshotRecordDto = z.infer<typeof TallySnapshotRecordDto>;
 
-/**
- * One word for the records a held check would mark removed and the order each is matched to
- * (`markOf()` in the domain), over every record of the check the reader sees, listed or not.
- */
-const HeldRecordsMark = z.string().regex(/^[\w-]{43}$/);
-
-/**
- * `tally.snapshot.confirm`: Accounts confirms a held snapshot of a company it works for. When it
- * would no longer mark the records its page listed, change the orders it named, or undo as many
- * payments, nothing is marked (`tally_snapshot_changed`).
- */
+/** `tally.snapshot.confirm`: Accounts confirms a held snapshot of a company it works for. */
 export const TallySnapshotConfirmInput = z
   .object({
     entityId: EntityIdSchema,
     snapshotId: IdSchema,
-    shown: z
-      .object({
-        recordsMarked: z.number().int().nonnegative(),
-        paymentsUndone: z.number().int().nonnegative(),
-        mark: HeldRecordsMark,
-      })
-      .strict(),
   })
   .strict();
 export type TallySnapshotConfirmInput = z.input<typeof TallySnapshotConfirmInput>;
@@ -201,8 +184,7 @@ export type HeldTallyVouchersQuery = z.input<typeof HeldTallyVouchersQuery>;
 
 /**
  * A record a held snapshot would mark removed, as Accounts check it in Tally: its number, date,
- * party and type, and the order it is matched to, which a confirmation changes. Never an amount: a
- * purchase's is a supplier rate.
+ * party and type. Never an amount: a purchase's is a supplier rate.
  */
 export const HeldTallyVoucherDto = z
   .object({
@@ -211,12 +193,6 @@ export const HeldTallyVoucherDto = z
     voucherNo: z.string(),
     voucherDate: z.iso.date(),
     partyName: z.string().nullable(),
-    /**
-     * The order marking the record removed changes; null when it changes none (matched to no order,
-     * or left as it is because it is gone already or Tally sent it again). The order's number is
-     * null when the caller does not read the order.
-     */
-    order: z.object({ id: IdSchema, soNo: z.string().nullable() }).strict().nullable(),
   })
   .strict();
 export type HeldTallyVoucherDto = z.infer<typeof HeldTallyVoucherDto>;
@@ -226,15 +202,13 @@ export type HeldTallyVoucherDto = z.infer<typeof HeldTallyVoucherDto>;
  * shows only to those who read supplier rates (`procurement.rate.read`). `recordsMarked` and
  * `paymentsUndone` are what confirming the check would do now: how many records it marks removed
  * (fewer than it was held for, once Tally sent one again), and how many of its receipts and credit
- * notes pay an order, whose payments are taken back; `mark` says which records and which orders
- * those are, in one word.
+ * notes pay an order, whose payments are taken back.
  */
 export const HeldTallyVoucherPageDto = z
   .object({
     total: z.number().int().min(0),
     recordsMarked: z.number().int().min(0),
     paymentsUndone: z.number().int().min(0),
-    mark: HeldRecordsMark,
     items: z.array(HeldTallyVoucherDto),
     nextCursor: z.string().nullable(),
   })
