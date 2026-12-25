@@ -54,7 +54,7 @@ describe('a number of a file whose comma is not clear', () => {
     const [, line = ''] = said([
       { raw: { Code: 'CB-4C', Warranty: '1,2' }, errors: [unclear('warrantyMonths')] },
     ]).split('\r\n');
-    expect(line).toContain('Write the number without commas.');
+    expect(line).toContain('Write a whole number, such as 7 or 8.');
   });
 
   it('is still told once the cells are no longer kept', () => {
