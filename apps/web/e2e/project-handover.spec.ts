@@ -131,6 +131,8 @@ test.describe('as the Project Manager, a project whose pumps were delivered', ()
 });
 
 test.describe('as the General Manager, Projects › Maintenance contracts', () => {
+  // One after the other: the second pictures the counts, which the first one's renewal changes.
+  test.describe.configure({ mode: 'default' });
   test.use(signedInAs('gm'));
 
   test('lists the contracts due, and renews one, which then runs', async ({ page }) => {

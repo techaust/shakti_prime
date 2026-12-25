@@ -330,24 +330,26 @@ async function waitsOf(
     payees.map((p) => [p, { month: false, orders: new Set<string>(), settled: new Set<string>() }]),
   );
   if (payees.length === 0) return waits;
-  // An accrual withdrawn is released again once its order is paid again, so it waits too.
+  // One taken back is in no figure of what waits, so its order is not said to be waited for; one
+  // whose order a credit note settled is still there to look at, as its statement says.
   const rows = (await ctx.tx.execute(sql`
     with waiting as materialized (
-      select m.id, m.payee, m.order_id from (${monthAccrualsSql(entityId, month, { kind })}) m
+      select m.id, m.payee, m.order_id, m.state from (${monthAccrualsSql(entityId, month, { kind })}) m
        where m.payee = any (${uuidArray(payees)}) and m.outcome = 'earned'
          and m.state in ('accrued', 'withdrawn'))
-    select w.payee, w.order_id, d.release_on, d.settled_by_credit_note as settled
+    select w.payee, w.order_id, w.state, d.release_on, d.settled_by_credit_note as settled
       from app.incentive_accrual_details(${entityId}::smallint,
              (select coalesce(array_agg(id), '{}') from waiting)) d
       join waiting w on w.id = d.accrual_id`)) as unknown as {
     payee: string;
     order_id: string | null;
+    state: string;
     release_on: string | null;
     settled: boolean;
   }[];
   for (const r of rows) {
     const w = waits.get(r.payee);
-    if (w === undefined) continue;
+    if (w === undefined || (r.state === 'withdrawn' && !r.settled)) continue;
     if (r.release_on === 'month_confirmed') w.month = true;
     else if (r.order_id !== null) (r.settled ? w.settled : w.orders).add(r.order_id);
   }

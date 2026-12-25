@@ -100,7 +100,7 @@ export const EditPlaybookDirectiveInput = z
     audience: PlaybookAudienceSchema,
     title: PlaybookTitleSchema,
     text: PlaybookTextSchema,
-    seen: PlaybookWordsAsRead.strict().optional(),
+    seen: PlaybookWordsAsRead.strict(),
   })
   .strict();
 export type EditPlaybookDirectiveInput = z.input<typeof EditPlaybookDirectiveInput>;
@@ -110,7 +110,7 @@ export const PlaybookDirectiveRefInput = z
   .object({
     entityId: EntityIdSchema,
     directiveId: IdSchema,
-    seen: PlaybookWordsAsRead.strict().optional(),
+    seen: PlaybookWordsAsRead.strict(),
   })
   .strict();
 export type PlaybookDirectiveRefInput = z.input<typeof PlaybookDirectiveRefInput>;
@@ -121,10 +121,20 @@ export const RetirePlaybookDirectiveInput = z
     entityId: EntityIdSchema,
     directiveId: IdSchema,
     reason: PlaybookNoteSchema,
-    seen: PlaybookDirectiveAsRead.strict().optional(),
+    seen: PlaybookDirectiveAsRead.strict(),
   })
   .strict();
 export type RetirePlaybookDirectiveInput = z.input<typeof RetirePlaybookDirectiveInput>;
+
+/** The two directives of a pair as its page showed them side by side: the draft, and the other. */
+export const PlaybookPairAsRead = PlaybookWordsAsRead.extend({
+  otherType: PlaybookDirectiveTypeSchema,
+  otherAudience: PlaybookAudienceSchema,
+  otherTitle: z.string(),
+  otherText: z.string(),
+  otherState: PlaybookDirectiveStateSchema,
+});
+export type PlaybookPairAsRead = z.infer<typeof PlaybookPairAsRead>;
 
 /**
  * `knowledge.playbook.resolve_conflict`: an open conflict or overlap is not a conflict (with a
@@ -136,6 +146,7 @@ export const ResolvePlaybookConflictInput = z
     checkId: IdSchema,
     resolution: PlaybookResolutionSchema,
     note: PlaybookNoteSchema,
+    seen: PlaybookPairAsRead.strict(),
   })
   .strict();
 export type ResolvePlaybookConflictInput = z.input<typeof ResolvePlaybookConflictInput>;
@@ -306,6 +317,53 @@ export const PlaybookPageDto = z
   .strict();
 export type PlaybookPageDto = z.infer<typeof PlaybookPageDto>;
 
+/** `countPlaybook`: the rules the list would show in each state, of a type and a company. */
+export const CountPlaybookInput = ListPlaybookInput.pick({ type: true, company: true });
+export type CountPlaybookInput = z.input<typeof CountPlaybookInput>;
+
+export const PlaybookCountsDto = z
+  .object({
+    draft: z.number().int().min(0),
+    approved: z.number().int().min(0),
+    retired: z.number().int().min(0),
+  })
+  .strict();
+export type PlaybookCountsDto = z.infer<typeof PlaybookCountsDto>;
+
+/** The most rules `listRulesFromFile` answers. */
+export const PLAYBOOK_RULES_FROM_FILE = 100;
+
+/** `listRulesFromFile`: the vault file the rules were made from. */
+export const RulesFromFileInput = z.object({ knowledgeFileId: IdSchema }).strict();
+export type RulesFromFileInput = z.input<typeof RulesFromFileInput>;
+
+/** The rules made from a file, in the file's order; `more` when it has yielded more than these. */
+export const RulesFromFileDto = z
+  .object({
+    rules: z.array(
+      z
+        .object({
+          id: IdSchema,
+          entityId: EntityIdSchema.nullable(),
+          type: PlaybookDirectiveTypeSchema,
+          title: z.string(),
+          state: PlaybookDirectiveStateSchema,
+          /** The passage the rule was taken from, as `KnowledgeFileTextDto` numbers them. */
+          sourcePosition: z.number().int().min(0).nullable(),
+        })
+        .strict(),
+    ),
+    more: z.boolean(),
+  })
+  .strict();
+export type RulesFromFileDto = z.infer<typeof RulesFromFileDto>;
+
+/** `loadPlaybookPeople`: who wrote a rule, and who approved it once somebody has. */
+export const PlaybookPeopleDto = z
+  .object({ writtenByName: z.string().nullable(), approvedByName: z.string().nullable() })
+  .strict();
+export type PlaybookPeopleDto = z.infer<typeof PlaybookPeopleDto>;
+
 /** One directive for the review sheet. */
 export const PlaybookReviewInput = z.object({ directiveId: IdSchema }).strict();
 export type PlaybookReviewInput = z.input<typeof PlaybookReviewInput>;
@@ -315,6 +373,8 @@ export const PlaybookOtherDto = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema.nullable(),
+    type: PlaybookDirectiveTypeSchema,
+    audience: PlaybookAudienceSchema,
     title: z.string(),
     text: z.string(),
     state: PlaybookDirectiveStateSchema,

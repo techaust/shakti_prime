@@ -269,14 +269,12 @@ export const setCommissionRule = defineCommand({
       .where(and(samePartner, isNull(cr.archivedAt), isNull(cr.effectiveTo)))
       .limit(1)
       .for('update');
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { openRule: open ?? null },
-        dto: OpenCommissionRuleAsRead,
-        by: open === undefined ? {} : lastChangeOf([open]),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { openRule: open ?? null },
+      dto: OpenCommissionRuleAsRead,
+      by: open === undefined ? {} : lastChangeOf([open]),
+    });
     // One that starts later than the new rule, or with it, is an overlap the table refuses.
     if (open !== undefined && open.effectiveFrom < input.effectiveFrom) {
       await ctx.tx

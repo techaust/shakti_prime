@@ -222,13 +222,13 @@ const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[]
     by: ['executive', 'general_manager'],
   },
   'app.notice_project_people': {
-    kinds: ['project_order_cancelled', 'agent_acted'],
+    kinds: ['project_order_cancelled', 'project_site_missing', 'visit_person_away', 'agent_acted'],
     ask: (tx, r) =>
       tx`select user_id from app.notice_project_people(${E}::smallint, ${r.project}::uuid)`,
     by: ['general_manager', 'project_manager'],
   },
   'app.notice_visit_cancel_people when the platform cancelled': {
-    kinds: ['visit_cancel_not_told'],
+    kinds: ['visit_cancel_not_told', 'visit_time_not_told'],
     ask: (tx, r) =>
       tx`select user_id from app.notice_visit_cancel_people(${E}::smallint, ${r.project}::uuid, null)`,
     by: ['general_manager', 'project_manager'],
@@ -305,13 +305,16 @@ describe('the kinds of notice a role is shown, against who is told', () => {
       'sales.quote.send': ['whatsapp_quote_not_sent'],
       'procurement.po.write': ['po_mail_not_sent'],
       'inventory.dispatch.write': ['eway_bill_lapsing', 'eway_bill_lapsed'],
-      'projects.schedule.write': ['visit_cancel_not_told'],
+      'projects.schedule.write': ['visit_cancel_not_told', 'visit_time_not_told'],
       'privacy.write': ['erasure_ready'],
       'projects.write': [
         'project_step_late',
         'visit_assigned',
         'visit_cancelled',
         'visit_cancel_not_told',
+        'visit_time_not_told',
+        'visit_person_away',
+        'project_site_missing',
         'qc_rejected',
         'material_dispatched',
       ],

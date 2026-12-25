@@ -18,6 +18,7 @@ import {
   listPriceLists,
   listPrices,
   listPriceTierOptions,
+  readPriceSheet,
   recordSizing,
   setAccountTier,
   setPrice,
@@ -120,7 +121,17 @@ async function liveList(deps: FixtureDeps, tier: Tier, today: string): Promise<s
       { tierCode: tier, effectiveFrom: today },
       options,
     ));
-  await executeCommand(deps.operator, {}, approvePriceList, { priceListId: draft.id }, options);
+  const sheet = await read(deps.operator, 'loadSeed.draft', (ctx) =>
+    readPriceSheet(ctx, { priceListId: draft.id, limit: 1 }),
+  );
+  const seen = { notPriced: sheet.counts?.not_priced ?? 0, setByOthers: sheet.setByOthers ?? [] };
+  await executeCommand(
+    deps.operator,
+    {},
+    approvePriceList,
+    { priceListId: draft.id, seen },
+    options,
+  );
   deps.log(`made the shared ${tier} price list, live from ${today}`);
   return draft.id;
 }
@@ -191,7 +202,7 @@ export async function prepareCatalogue(deps: FixtureDeps, state: LoadState): Pro
       deps.operator,
       {},
       setPumpCurve,
-      { itemId: pumpId, points: PUMP_CURVE },
+      { itemId: pumpId, points: PUMP_CURVE, seen: { curve: [] } },
       options,
     );
   }
@@ -205,7 +216,13 @@ export async function prepareCatalogue(deps: FixtureDeps, state: LoadState): Pro
         deps.operator,
         {},
         setPrice,
-        { priceListId, itemId, price: item.prices[tier], reason: `Load test price ${LOAD_MARK}` },
+        {
+          priceListId,
+          itemId,
+          price: item.prices[tier],
+          reason: `Load test price ${LOAD_MARK}`,
+          seen: { state: 'live', price: held.get(itemId) ?? null },
+        },
         options,
       );
     }

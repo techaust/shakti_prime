@@ -58,13 +58,15 @@ const TYPING_REST_MS = 300;
  * The search box and the filters of a list, in one row (docs/08-design-system.md §6). Each applies at
  * once and is kept in the address, which the page reads: so the way back, a bookmark and a change
  * of company keep what was chosen. On a phone the row slides sideways inside itself, and how many
- * are chosen stands beside it with "Clear".
+ * are chosen stands beside it with "Clear"; with `wraps` it stands on lines of its own, the search
+ * over the filters.
  */
 export function ListFilters({
   label,
   search,
   filters,
   startsOver = [],
+  wraps = false,
 }: {
   /** What the row filters, for screen readers: "Find orders". */
   label: string;
@@ -75,6 +77,11 @@ export function ListFilters({
    * keeps its place there, since a list with other rows starts at its first.
    */
   startsOver?: readonly string[];
+  /**
+   * For a list of few filters, which all find room on a phone: none of them has to be looked for by
+   * sliding, and the search has a line of its own.
+   */
+  wraps?: boolean;
 }) {
   const t = useTranslations('shell.filters');
   const router = useRouter();
@@ -180,7 +187,10 @@ export function ListFilters({
       : [
           <span
             key={search.param}
-            className="relative flex min-w-60 flex-col max-md:min-w-52 md:max-w-full"
+            className={cn(
+              'relative flex min-w-60 flex-col md:max-w-full',
+              wraps ? 'max-md:w-full max-md:min-w-0' : 'max-md:min-w-52',
+            )}
           >
             {/* Unseen, it makes the box as wide as its hint. The browser's own cross, which keeps
                 its room even while the box is empty, comes with the first letter. */}
@@ -223,6 +233,7 @@ export function ListFilters({
           className={cn(
             'flex',
             filter.ofPeople === true ? 'w-52 max-w-full' : 'w-auto md:max-w-full',
+            wraps && 'max-md:max-w-full max-md:grow',
           )}
         >
           <Select
@@ -261,17 +272,28 @@ export function ListFilters({
       <div className="flex min-w-0 flex-wrap items-center max-md:-mr-4">
         <div
           ref={row}
-          data-slides
-          className="flex min-w-0 grow basis-48 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&_button]:max-w-none max-md:[&>*]:shrink-0"
+          data-filters
+          data-slides={wraps ? undefined : ''}
+          className={cn(
+            'flex min-w-0 grow basis-48 items-center gap-2',
+            wraps
+              ? 'flex-wrap max-md:pr-4'
+              : 'max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&_button]:max-w-none max-md:[&>*]:shrink-0',
+          )}
         >
           {controls.slice(0, -1)}
           {/* The last one and the button go to the next line together, so the button never stands alone
             there. Its place is kept while there is nothing to clear, so the first choice moves none. */}
-          <span className="flex min-w-0 items-center gap-2 md:max-w-full">
+          <span
+            className={cn(
+              'flex min-w-0 items-center gap-2 md:max-w-full',
+              wraps && 'max-md:max-w-full max-md:grow',
+            )}
+          >
             {controls.at(-1)}
             <Button
               variant="ghost"
-              className={anyOn ? 'max-md:hidden' : 'invisible max-md:hidden'}
+              className={cn(!anyOn && 'invisible', (!wraps || !anyOn) && 'max-md:hidden')}
               onClick={clearAll}
             >
               {t('clear')}
@@ -280,7 +302,7 @@ export function ListFilters({
         </div>
         {/* On a phone most of the row is out of sight, so how much is chosen, and the way to clear
             it, stand beside it and do not slide away. */}
-        {anyOn ? (
+        {anyOn && !wraps ? (
           <Button variant="ghost" className="shrink-0 md:hidden" onClick={clearAll}>
             {t('clear')}
             <span className="bg-accent-soft text-accent-text text-caption rounded-full px-1.5">

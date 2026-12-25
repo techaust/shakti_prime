@@ -70,6 +70,11 @@ test.describe('as Accounts', () => {
     // Dues over the limit, with an invoice 40 days old against 30 days to pay.
     await page.getByRole('button', { name: 'Enter dues' }).click();
     await expect(form.getByRole('heading', { name: `Dues of ${dealer.name}` })).toBeVisible();
+    // A comma that groups no thousands is asked for again, never read as ten times the dues.
+    await form.getByLabel('Owes, in rupees').fill('62500,5');
+    await form.getByRole('button', { name: 'Save the dues' }).click();
+    await expect(form.getByText('Write 62500.5, with a point.')).toBeVisible();
+    await expect(form.getByLabel('Owes, in rupees')).toHaveValue('62500,5');
     await form.getByLabel('Owes, in rupees').fill('62,500');
     // What was typed is not lost without a question.
     await page.keyboard.press('Escape');

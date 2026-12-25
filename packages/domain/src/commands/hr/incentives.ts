@@ -70,24 +70,22 @@ export const confirmIncentiveMonth = defineCommand({
         reason: 'incentive_month_confirmed',
       });
     }
-    if (input.seen !== undefined) {
-      const ids = `{${facts.accruals.map((a) => a.id).join(',')}}`;
-      const [waiting] = (await ctx.tx.execute(sql`
-        select count(distinct coalesce(user_id, partner_id))::int as people,
-               coalesce(sum(amount), 0)::numeric(14, 2)::text as amount
-          from incentive_accruals where id = any (${ids}::uuid[])`)) as unknown as {
-        people: number;
-        amount: string;
-      }[];
-      // Should one of them move after this, the confirmation itself is refused (`concurrent_change`).
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { ...waiting },
-        dto: IncentiveMonthAsRead,
-        // The platform takes an accrual out when its order is cancelled: nobody to name.
-        by: {},
-      });
-    }
+    const ids = `{${facts.accruals.map((a) => a.id).join(',')}}`;
+    const [waiting] = (await ctx.tx.execute(sql`
+      select count(distinct coalesce(user_id, partner_id))::int as people,
+             coalesce(sum(amount), 0)::numeric(14, 2)::text as amount
+        from incentive_accruals where id = any (${ids}::uuid[])`)) as unknown as {
+      people: number;
+      amount: string;
+    }[];
+    // Should one of them move after this, the confirmation itself is refused (`concurrent_change`).
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { ...waiting },
+      dto: IncentiveMonthAsRead,
+      // The platform takes an accrual out when its order is cancelled: nobody to name.
+      by: {},
+    });
     const actor: Actor = { kind: 'principal', principal: ctx.principal };
     const rows = facts.accruals.map((a) => {
       transition(

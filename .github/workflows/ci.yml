@@ -72,7 +72,7 @@ jobs:
             ^packages/domain/src/commands/imports/(commit|create|map|preview)-job\.ts$
             ^packages/domain/src/(crm/ingest-key|imports/parse|numbering/financial-year|ports/mailer)\.ts$
             ^packages/domain/src/queries/(admin/list-users|agents/settings|catalogue/(catalogue-queries|list-items)|crm/ingest-sources)\.ts$
-            ^packages/domain/src/queries/(files/file-queries|org/list-entities|platform/outbox-health|pricing/(list-prices|price-tiers))\.ts$
+            ^packages/domain/src/queries/(files/file-queries|org/list-entities|platform/outbox-health|pricing/(list-prices|price-sheet|price-tiers))\.ts$
         run: |
           # The field app's native build runs only when the app or the lockfile changed (F1): on
           # main, in what the push or the merge brought; elsewhere, in the branch against main.

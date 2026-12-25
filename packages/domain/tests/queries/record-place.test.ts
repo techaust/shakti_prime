@@ -30,6 +30,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   agentRun: ['agent_runs'],
   attendanceCheckIn: ['attendance_events'],
   attendanceCorrection: ['regularisations'],
+  crew: ['crews'],
   customer: ['account_entities', 'account_id'],
   dispatch: ['dispatches'],
   employee: ['employees'],
@@ -39,6 +40,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   lead: ['opportunities'],
   leaveRequest: ['leave_requests'],
   order: ['sales_orders'],
+  paper: ['document_intakes'],
   priceList: ['price_lists'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
@@ -50,6 +52,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string, made?: string]> = 
   stockReturn: ['stock_returns'],
   tallyCheck: ['tally_snapshots'],
   tallyRecord: ['tally_vouchers', 'id', 'received_at'],
+  visit: ['schedule_slots'],
   warrantyClaim: ['warranty_claims'],
 };
 

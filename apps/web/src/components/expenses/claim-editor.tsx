@@ -14,6 +14,7 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { AddIcon } from '@shakti/ui/icons';
 import { RadioField } from '@shakti/ui/radio-field';
 import { CircleAlert, CircleCheck } from 'lucide-react';
@@ -23,29 +24,36 @@ import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { formatDate, formatRupees, formatTime, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees, formatTime } from '../../screens/format';
 import { istDate } from '../../screens/attendance';
 import { istToday } from '../../screens/ist';
 import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { useStillShown } from '../screens/use-still-shown';
 import { FormPage } from '../shell/form-page';
+import { ChangedSpends } from './changed-spends';
 import {
   claimChanges,
+  editLine,
   namesSpend,
   newLine,
   partName,
   refusedSpend,
+  sameSpends,
   spendProblems,
   typedTotal,
   type Editing,
   type EditLine,
   type ExpenseCompany,
+  type OfficeLines,
   type SpendProblem,
 } from './claim-lines';
 
@@ -64,12 +72,22 @@ const receiptButton = (lineId: string) =>
 /** A claim as its commands take it. */
 type SentClaim = Omit<Editing, 'known'>;
 
+/** One press: a new claim made, a saved one changed, or the claim sent for approval. */
+type Press =
+  | { step: 'create'; claim: SentClaim }
+  | { step: 'update'; claim: SentClaim; seen: { lines: OfficeLines } }
+  | { step: 'submit'; claim: Omit<SentClaim, 'lines'>; seen: { lines: OfficeLines } };
+
 /**
  * The page of a claim not sent yet (docs/runs/phase7/vs-people.md point 15): a new one, a saved
  * draft or the copy of one turned down. A new claim is made on its first save, which also gives the
  * page the claim's own address, and is changed from then on. Leaving it with something unsaved asks
  * first. What is missing is said all at once, each at its own box; a claim can be saved without its
  * receipts and not be sent without them.
+ *
+ * Every press says which spends the page took the office to have (`seen`), so a claim changed on
+ * the phone meanwhile is neither written over nor sent unread: both are shown, and the person takes
+ * the one there is or presses again.
  */
 export function ClaimEditor({
   editing,
@@ -97,8 +115,15 @@ export function ClaimEditor({
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);
   const [saved, setSaved] = useState(savedAt);
+  /** The spends the office has, as far as this page knows. */
+  const [office, setOffice] = useState<OfficeLines>(editing.lines);
+  /** The spends a new claim was first sent with, which the office may have though no answer came. */
+  const firstSent = useRef<OfficeLines>(undefined);
+  /** How often the office's claim took the place of the form's, whose boxes are then made anew. */
+  const [taken, setTaken] = useState(0);
   /** What the last press found missing: of each spend, and of the claim when it has none. */
   const [problems, setProblems] = useState<ReadonlyMap<string, readonly SpendProblem[]>>(new Map());
+  const commaWords = useCommaWords();
   const [noSpends, setNoSpends] = useState(false);
   const [uploading, setUploading] = useState(0);
   /** How often the claim went to another company, which lets go of every receipt. */
@@ -119,12 +144,12 @@ export function ClaimEditor({
    * stays as it is: it names nothing the form shows, so its sentence stands under the form.
    */
   const sendNamed = async (
-    send: typeof createExpenseClaim,
     claim: SentClaim,
-    idempotencyKey: unknown,
-  ) => {
-    const answer = await send(claim, idempotencyKey);
-    const about = answer.ok ? undefined : refusedSpend(answer.field, claim.lines);
+    sent: ReturnType<typeof createExpenseClaim>,
+  ): ReturnType<typeof createExpenseClaim> => {
+    const answer = await sent;
+    if (answer.ok) return answer;
+    const about = refusedSpend(answer.field, claim.lines);
     if (about === undefined) return answer;
     const { line, part } = about;
     const name = partName(line, part);
@@ -139,17 +164,53 @@ export function ClaimEditor({
     }
     return { ...answer, field: name };
   };
-  const create = useCommand((claim: SentClaim, key?: unknown) =>
-    sendNamed(createExpenseClaim, claim, key),
-  );
-  const update = useCommand((claim: SentClaim, key?: unknown) =>
-    sendNamed(updateExpenseClaim, claim, key),
-  );
-  const submit = useCommand(submitExpenseClaim);
-  const pending = create.pending || update.pending || submit.pending;
-  const failure = create.failure ?? update.failure ?? submit.failure;
+  /**
+   * Makes a new claim. When its first try was kept and only the answer was lost, the claim is there
+   * with those spends: it is changed from them instead.
+   */
+  const make = async (claim: SentClaim, key: unknown): ReturnType<typeof createExpenseClaim> => {
+    const first = (firstSent.current ??= claim.lines);
+    const answer = await createExpenseClaim(claim, key);
+    if (answer.ok || answer.error !== 'expense_claim_lines_differ') return answer;
+    setDraft((d) => ({ ...d, known: true }));
+    setOffice(first);
+    return updateExpenseClaim({ ...claim, seen: { lines: first } });
+  };
+  // One for every step, so that what is said is always of the last press.
+  const { run, pending, failure } = useCommand((press: Press, key?: unknown) => {
+    switch (press.step) {
+      case 'create':
+        return sendNamed(press.claim, make(press.claim, key));
+      case 'update':
+        return sendNamed(
+          press.claim,
+          updateExpenseClaim({ ...press.claim, seen: press.seen }, key),
+        );
+      case 'submit':
+        return submitExpenseClaim({ ...press.claim, seen: press.seen }, key);
+    }
+  });
+  /** Each press has a key by what it sends: the same again acts once, and another is another. */
+  const send = (press: Press, onDone: (claim: ExpenseClaimDto) => void) => {
+    run(press, onDone, { subject: JSON.stringify(press) });
+  };
+  const now = failure?.asRead?.now.lines as OfficeLines | undefined;
+  const same = now === undefined ? new Set<string>() : sameSpends(office, now);
+  const { seen, changed, otherFailure } = useAsRead({ lines: office }, failure, {
+    lines: {
+      label: t('changed.spends'),
+      show: (lines) => (
+        <ChangedSpends
+          lines={lines}
+          same={same}
+          receipts={new Map(office.map((l) => [l.id, l.receiptFileId]))}
+          jobName={jobName}
+        />
+      ),
+    },
+  });
   const { fieldError, formFailure } = useFieldFailure(
-    failure,
+    otherFailure,
     draft.lines.flatMap((l) => [partName(l, 'receiptFileId'), partName(l, 'projectId')]),
   );
   const projects = screen.projects.filter((p) => p.entityId === draft.entityId);
@@ -190,7 +251,7 @@ export function ClaimEditor({
       editing.lines.some((l) => l.id === line.id && l.receiptFileId === line.receiptFileId));
 
   function jobName(id: string): string {
-    const job = screen.claimedProjects.find((p) => p.id === id);
+    const job = [...screen.claimedProjects, ...screen.projects].find((p) => p.id === id);
     return job === undefined ? t('aJob') : t('job', { number: job.projectNo });
   }
 
@@ -249,6 +310,27 @@ export function ClaimEditor({
     };
   }
 
+  /** Takes the claim the office has into the form, in place of what stands there. */
+  function takeOffice() {
+    // A photo still going up was for a spend as it was.
+    moves.current += 1;
+    setMoved(moves.current);
+    setUploading(0);
+    setReplacing(new Set());
+    setRefused(new Map());
+    setProblems(new Map());
+    const lines = seen.lines.map((line) => editLine(line));
+    setTaken((n) => n + 1);
+    setDraft((d) => ({ ...d, lines }));
+    setLastSaved((last) => ({ ...last, lines }));
+    setOffice(seen.lines);
+    const at = failure?.asRead?.at;
+    if (at != null) setSaved(at);
+    // The button pressed goes with the notice.
+    addButton.current?.focus();
+    toast.success(t('changed.applied'));
+  }
+
   function save(andSubmit: boolean) {
     if (pending) return;
     const input = checked(andSubmit);
@@ -258,6 +340,7 @@ export function ClaimEditor({
       // The page takes the claim's address too, so that opened again it shows the claim.
       setDraft((d) => ({ ...d, known: true }));
       setLastSaved(draft);
+      setOffice(input.lines);
       setSaved(claim.updatedAt);
       if (!stillShown()) {
         // Where the person goes was read before the claim was saved.
@@ -269,14 +352,23 @@ export function ClaimEditor({
         toast.success(t('savedDraft'));
         return;
       }
-      submit.run({ id: claim.id, entityId: claim.entityId }, () => {
-        toast.success(t('sent'));
-        if (stillShown()) router.push(MY_CLAIMS_HREF);
-        router.refresh();
-      });
+      send(
+        {
+          step: 'submit',
+          claim: { id: claim.id, entityId: claim.entityId },
+          seen: { lines: input.lines },
+        },
+        () => {
+          toast.success(t('sent'));
+          if (stillShown()) router.push(MY_CLAIMS_HREF);
+          router.refresh();
+        },
+      );
     };
-    if (draft.known) update.run(input, done);
-    else create.run(input, done);
+    send(
+      draft.known ? { step: 'update', claim: input, seen } : { step: 'create', claim: input },
+      done,
+    );
   }
 
   function uploadFor(lineId: string) {
@@ -391,7 +483,7 @@ export function ClaimEditor({
           (lacks(line, 'receipt') ? t('problems.receipt') : undefined);
         return (
           <fieldset
-            key={line.id}
+            key={`${line.id}/${String(taken)}`}
             className="border-border flex min-w-0 flex-col gap-4 rounded-xl border p-4"
           >
             <legend className="px-1 font-medium">{t('spendHeading', { number: index + 1 })}</legend>
@@ -410,7 +502,11 @@ export function ClaimEditor({
                 id={`${line.id}-amount`}
                 label={t('amount')}
                 helper={t('amountHelper')}
-                error={lacks(line, 'amount') ? t('problems.amount') : undefined}
+                error={
+                  lacks(line, 'amount')
+                    ? (commaWords(line.amount) ?? t('problems.amount'))
+                    : undefined
+                }
               >
                 <Input
                   inputMode="decimal"
@@ -569,6 +665,17 @@ export function ClaimEditor({
             ? t('problems.count', { count: missing })
             : null}
       </p>
+      {changed === undefined ? null : (
+        <ChangedFacts
+          {...changed}
+          detail={
+            <>
+              {changed.detail} {t('changed.detail')}
+            </>
+          }
+          openAgain={{ label: t('changed.apply'), onPress: takeOffice }}
+        />
+      )}
       {guard.question}
     </FormPage>
   );

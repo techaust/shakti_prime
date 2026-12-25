@@ -15,6 +15,7 @@ import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
 import { useAsRead } from '../screens/use-as-read';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -85,6 +86,8 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
   };
   const [linesWrong, setLinesWrong] = useState<'noComponents' | 'quantityWrong' | undefined>();
   const linesProblemId = useId();
+  const commaWords = useCommaWords();
+  const commaSaid = lines.map((l) => commaWords(l.qty)).find((said) => said !== undefined);
   const pickerRef = useRef<HTMLDivElement>(null);
   const { form, changes: boxes, onInput } = useFormChanges(JSON.stringify(seen));
   const held = (all: readonly Pick<Line, 'itemId' | 'qty'>[]) =>
@@ -236,7 +239,7 @@ export function KitForm({ kit, base }: { kit?: KitDetailDto; base: ItemsBase }) 
           )}
           {linesWrong === undefined ? null : (
             <p id={linesProblemId} role="alert" className="text-danger">
-              {t(linesWrong)}
+              {(linesWrong === 'quantityWrong' ? commaSaid : undefined) ?? t(linesWrong)}
             </p>
           )}
           <div ref={pickerRef}>

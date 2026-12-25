@@ -202,7 +202,7 @@ describe('ListBeside', () => {
 });
 
 describe('HeldNotice', () => {
-  const notice = (held: { key: string } | null) =>
+  const notice = (held: { key: string } | null, keyHint?: string) =>
     html(
       <HeldNotice
         held={held}
@@ -211,6 +211,7 @@ describe('HeldNotice', () => {
         pauseProps={{}}
         text={(seconds) => `The reply goes in ${String(seconds)} seconds`}
         hint="The clock stands still while you are here."
+        {...(keyHint === undefined ? {} : { keyHint })}
         undoLabel="Undo"
         onUndo={nothing}
       />,
@@ -228,6 +229,12 @@ describe('HeldNotice', () => {
     const counting = /<span id="([^"]+)" aria-hidden="true"[^>]*>The reply goes in 10/.exec(held);
     expect(held).toContain(`aria-describedby="${counting?.[1] ?? '-'}"`);
     expect(held.match(/role="status"/g)).toHaveLength(1);
+  });
+
+  it('names the key that takes it back, in sight and read out with it', () => {
+    const held = notice({ key: 'k' }, 'Press U to undo.');
+    expect(held).toContain('Undo<span class="pointer-coarse:hidden">. Press U to undo.</span>');
+    expect(held).toContain('Press U to undo. The clock stands still while you are here.');
   });
 
   it('counts whole seconds and never says nought', () => {

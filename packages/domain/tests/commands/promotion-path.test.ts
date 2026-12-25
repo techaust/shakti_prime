@@ -45,6 +45,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { farMoments } from '../fixtures/free-period';
+import { asShownNow } from '../schedule-shown';
 
 // G6 (docs/runs/phase6/g6-phase6-exit.md point 9, ROADMAP §8's exit gate): the promotion path end
 // to end, for each Phase 6 action type that may run on its own (`sales.quote.create`,
@@ -103,9 +104,15 @@ function run<T = unknown>(
   input: unknown,
   now?: Date,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(now === undefined ? {} : { now }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /**

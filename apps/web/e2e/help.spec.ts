@@ -228,7 +228,7 @@ test.describe('a role with no guide', () => {
     page,
   }) => {
     await page.goto('/hr/people');
-    const panel = await openHelp(page, 'People');
+    const panel = await openHelp(page, 'Staff');
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toHaveCount(0);
     await expect(

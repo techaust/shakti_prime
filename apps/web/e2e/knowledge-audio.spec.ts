@@ -3,14 +3,17 @@ import { writeWav } from '@shakti/voice/recording';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
+  rowOf,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
 import { READER_RECORDING, SNAPSHOT_RECORDING, seededUsers } from './support/users';
 
-// Vault recordings (docs/03-roadmap-appendix/phase2.md §6.4, K3). No speech service runs in the
+// Recordings in Files (docs/03-roadmap-appendix/phase2.md §6.4, K3). No speech service runs in the
 // journeys (no `SARVAM_API_KEY`): a recording uploaded here waits for search until a person types
 // its transcript, which the stand-in embeddings then read; the seed's two recordings were read with
 // a transcript already. Every recording and transcript is synthetic.
@@ -34,75 +37,82 @@ test.describe('as an Executive', () => {
     const word = `tank${projectName().replace(/[^a-z]/g, '')}${Date.now().toString(36)}`;
     const title = `Water tank visit ${word}`;
     await page.goto('/knowledge');
-    await page.getByRole('button', { name: 'Add a file' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Title').fill(title);
-    await dialog.getByLabel('For').selectOption({ label: 'Shakti Supreme' });
-    await expect(
-      dialog.getByText('or a recording as a WAV file up to 25 MB, which holds about 13 minutes', {
-        exact: false,
-      }),
-    ).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: 'Add a file' }))).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a file' });
     // An MP3 is refused before a byte is sent, with a sentence that asks for a WAV.
     const input = dialog.locator('input[type="file"]');
     await input.setInputFiles({ name: 'visit.mp3', mimeType: 'audio/mpeg', buffer: recording() });
     await expect(
-      dialog.getByText('Save a recording as a WAV file first', { exact: false }),
+      dialog.getByText('Save an MP3, M4A or OGG recording as a WAV file first.', { exact: false }),
     ).toBeVisible();
     await input.setInputFiles({ name: 'visit.wav', mimeType: 'audio/wav', buffer: recording() });
-    await expect(dialog.getByText('Uploaded and checked. Add it to the vault.')).toBeVisible({
-      timeout: 45_000,
-    });
+    await expect(dialog.getByText('To be added: visit.wav')).toBeVisible({ timeout: 45_000 });
+    await dialog.getByLabel('Name', { exact: true }).fill(title);
+    await dialog.getByLabel('For', { exact: true }).selectOption({ label: 'Shakti Supreme' });
     await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Add to the vault' }).click();
+    await dialog.getByRole('button', { name: 'Add the file' }).click();
     await expect(dialog).toBeHidden({ timeout: 45_000 });
 
-    // No speech service here: the recording waits for search and says why.
-    const card = page.getByRole('listitem').filter({ hasText: title });
-    await expect(card.getByText('Waiting for search')).toBeVisible({ timeout: 45_000 });
-    await expect(card.getByText('Recording')).toBeVisible();
-    await card.getByRole('link', { name: title }).click();
+    // No speech service here: the recording waits to be read and says why.
+    const row = rowOf(tableOrCards(page, 'Files'), title);
+    await expect(row.getByText('Waiting to be read')).toBeVisible({ timeout: 45_000 });
+    await expect(row.getByText('Recording')).toBeVisible();
+    await row.getByRole('link', { name: title }).click();
 
     await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible();
     await expect(page.getByLabel(`Play the recording ${title}`)).toBeVisible();
-    await expect(page.getByText('Reading files for search is not switched on yet')).toBeVisible();
+    await expect(page.getByText('This file is not read yet')).toBeVisible();
+    await expect(page.getByText('The words of this recording are not written yet.')).toBeVisible();
     await expectNoAxeViolations(page);
 
-    const transcript = page.getByLabel('What was said');
-    await page.getByRole('button', { name: 'Save transcript' }).click();
+    // The words are read until More opens the box to correct them.
+    const more = page.getByRole('button', { name: `More actions for ${title}` });
+    await (await hydrated(more)).click();
+    await page.getByRole('menuitem', { name: 'Correct the words' }).click();
+    const said = page.getByLabel('What was said');
+    await page.getByRole('button', { name: 'Save the words' }).click();
     await expect(page.getByText('Write what was said before you save.')).toBeVisible();
-    await transcript.fill(`Tank ${word} ki safai har mahine. Customer ka number 9876543210 hai.`);
-    await page.getByRole('button', { name: 'Save transcript' }).click();
+    await said.fill(`Tank ${word} ki safai har mahine. Customer ka number 9876543210 hai.`);
+    // Leaving with words that are not saved asks first.
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    const leaving = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+    await expect(leaving).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(said).toHaveValue(/9876543210/);
+    await expectNoAxeViolations(page);
+    await page.getByRole('button', { name: 'Save the words' }).click();
     await expect(
-      page.getByText('Saved. The recording is being read again for search from your transcript.'),
+      page.getByText('Saved. The search finds the new words in a few minutes.'),
     ).toBeVisible();
-    // Read again from the transcript, its phone number covered.
-    await expect(page.getByText('Ready to search')).toBeVisible({ timeout: 45_000 });
-    await expect(transcript).toHaveValue(/\[phone\]/);
-    await expect(page.getByText('Corrected on')).toBeVisible();
+    // Read again from the words, the phone number covered.
+    await expect(page.getByText('This file is not read yet')).toHaveCount(0, { timeout: 45_000 });
+    await expect(page.getByText(/\[phone\]/)).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText('9876543210')).toHaveCount(0);
+    await expect(page.getByText('Words corrected')).toBeVisible();
 
     await page.goto('/knowledge');
-    await page.getByLabel('What do you want to know?').fill(`tank ${word} ki safai`);
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    const hit = page.getByRole('listitem').filter({ hasText: `From ${title}` });
+    await (await hydrated(page.getByLabel('Find files or words'))).fill(`tank ${word} ki safai`);
+    const hit = page
+      .getByRole('region', { name: 'Words inside files' })
+      .getByRole('listitem')
+      .filter({ hasText: title });
     await expect(hit).toBeVisible({ timeout: 45_000 });
-    await expect(
-      hit.getByText(`Tank ${word} ki safai har mahine.`, { exact: false }),
-    ).toBeVisible();
+    await expect(hit).toContainText(`Tank ${word} ki safai har mahine.`);
   });
 
-  test('sees a recording beside its transcript, ready to correct', async ({ page }) => {
+  test('hears a recording above its words, and may correct them', async ({ page }) => {
     await page.goto(`/knowledge/files/${seededUsers().recordings.snapshot}`);
     await expect(
       page.getByRole('heading', { name: SNAPSHOT_RECORDING.title, level: 1 }),
     ).toBeVisible();
-    await expect(page.getByText('Ready to search')).toBeVisible();
     await expect(page.getByText('Management and Accounts')).toBeVisible();
-    await expect(page.getByLabel('What was said')).toHaveValue(SNAPSHOT_RECORDING.transcript);
-    await expect(page.getByRole('button', { name: 'Save transcript' })).toBeVisible();
+    await expect(page.getByText(SNAPSHOT_RECORDING.transcript)).toBeVisible();
+    await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
     await expectNoAxeViolations(page);
     // The browser's own player is drawn differently as it loads the recording.
-    await snap(page, 'knowledge-recording', { mask: [page.locator('audio')] });
+    await snap(page, 'knowledge-recording', {
+      mask: [page.locator('audio'), page.locator('main time')],
+    });
   });
 });
 
@@ -136,7 +146,7 @@ test.describe('as an Executive, with a recording the browser cannot play', () =>
         'This browser cannot play this recording. Download it to play it on your device.',
       ),
     ).toBeVisible({ timeout: 45_000 });
-    const downloadButton = page.getByRole('button', { name: 'Download the recording' });
+    const downloadButton = page.getByRole('button', { name: 'Download recording' });
     await expect(downloadButton).toBeVisible();
     await expect(page.locator('audio')).toHaveCount(0);
     expect(addresses.size).toBe(2);
@@ -158,14 +168,13 @@ test.describe('as an Executive, with a recording the browser cannot play', () =>
 test.describe('as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('reads a staff recording’s transcript and cannot change it', async ({ page }) => {
+  test('reads a staff recording’s words and cannot change it', async ({ page }) => {
     await page.goto(`/knowledge/files/${seededUsers().recordings.reader}`);
     await expect(
       page.getByRole('heading', { name: READER_RECORDING.title, level: 1 }),
     ).toBeVisible();
     await expect(page.getByText(READER_RECORDING.transcript)).toBeVisible();
-    await expect(page.getByLabel('What was said')).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Save transcript' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^More actions for/ })).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 });
@@ -175,7 +184,7 @@ test.describe('as a tele-caller of the snapshot company', () => {
 
   test('never sees a management recording, in the list or by its address', async ({ page }) => {
     await page.goto('/knowledge');
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Files', level: 1 })).toBeVisible();
     await expect(page.getByRole('link', { name: SNAPSHOT_RECORDING.title })).toHaveCount(0);
     await page.goto(`/knowledge/files/${seededUsers().recordings.snapshot}`);
     // The same words as for a file that is gone.

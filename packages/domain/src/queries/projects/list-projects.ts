@@ -15,7 +15,8 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, ne, sql, type SQL } from 'drizzle-orm';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, isPerson } from '../../command/run-command';
+import { peopleNotGoing } from '../../commands/projects/schedule-shared';
 import { parseQueryInput } from '../parse-input';
 import { readProject } from './project-dto';
 
@@ -297,13 +298,21 @@ export async function listProjectTemplates(
   return ProjectTemplatesDto.parse({ segments });
 }
 
-/** The people with a role in one company, whom a Project Manager may name on a project, by name. */
+/**
+ * The people with a role in one company, by name: whom a Project Manager may name on a project, and
+ * whom a person who books visits may send, put on a crew or record as away, with who of them left or
+ * cannot sign in yet, whom no new visit is given to. Whoever only books
+ * visits is given the names, and which of them are Field Engineers, as the schedule itself shows.
+ * For people only: an agent's right to write projects is for its own commands.
+ */
 export async function listProjectPeople(
   ctx: ProjectReadContext,
   rawInput: unknown,
 ): Promise<ProjectPeopleDto> {
   const input = parseQueryInput(ProjectPeopleInput, rawInput, 'projects.people.list');
-  checkPermission(ctx.principal, 'projects.write', 'entity');
+  if (!isPerson(ctx.principal)) throw new DomainError('forbidden', 'people only');
+  const writes = hasGrant(ctx.principal.permissions, 'projects.write', 'entity');
+  if (!writes) checkPermission(ctx.principal, 'projects.schedule.write', 'entity');
   requireCompany(ctx, input.entityId);
   const r = schema.userEntityRoles;
   const who = schema.principals;
@@ -320,5 +329,16 @@ export async function listProjectPeople(
     .where(eq(r.entityId, input.entityId))
     .orderBy(asc(who.displayName), asc(who.id))
     .limit(300);
-  return ProjectPeopleDto.parse({ people });
+  const gone = await peopleNotGoing(
+    ctx.tx,
+    input.entityId,
+    people.map((p) => p.id),
+  );
+  return ProjectPeopleDto.parse({
+    people: people.map((p) => ({
+      ...p,
+      roleKey: writes || p.roleKey === 'field_engineer' ? p.roleKey : null,
+      standing: gone.get(p.id) ?? 'goes',
+    })),
+  });
 }

@@ -24,6 +24,7 @@ import { sendFile } from '../files/send-file';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { ActFailure } from './act-failure';
 import { toFirstWrong } from './to-first-wrong';
 import { useLimits } from './use-limits';
@@ -61,6 +62,7 @@ export function CheckForm({
   const [photos, setPhotos] = useState<Record<string, string | undefined>>({});
   const [uploading, setUploading] = useState(0);
   const [problems, setProblems] = useState<Record<string, Problem>>({});
+  const commas = useSentCommas();
   const [typed, setTyped] = useState(false);
   const guard = useLeaveGuard(typed && !pending);
 
@@ -145,6 +147,10 @@ export function CheckForm({
       else answers.push({ key: item.key, value: answer.value });
     }
     setProblems(found);
+    commas.keep(
+      e.currentTarget,
+      checklist.items.map((item) => `item-${item.key}`),
+    );
     if (Object.keys(found).length > 0) {
       toFirstWrong();
       return;
@@ -174,7 +180,8 @@ export function CheckForm({
       {checklist.items.map((item) => {
         const id = `qc-${stepKey}-${item.key}`;
         const problem = problems[item.key];
-        const error = problem === undefined ? undefined : t(problem);
+        const comma = problem === 'numberWrong' ? commas.said(`item-${item.key}`) : undefined;
+        const error = problem === undefined ? undefined : (comma ?? t(problem));
         if (item.kind === 'photo_required') {
           return (
             <div key={item.key} className="flex flex-col gap-1">

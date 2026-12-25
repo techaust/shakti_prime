@@ -11,15 +11,11 @@ import { Button, EmptyState, Field, Input, Select, toast } from '@shakti/ui';
 import { CheckField } from '@shakti/ui/checkbox';
 import { AddIcon } from '@shakti/ui/icons';
 import type { Route } from 'next';
+import { commaProblem } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode, type SyntheticEvent } from 'react';
 import { setScoreRules } from '../../actions/crm-settings';
-import {
-  SCORE_FACTORS,
-  SCORE_POINTS_LIMIT,
-  SEGMENTS,
-  SYSTEM_SIZE_UNITS,
-} from '../../screens/contract-values';
+import { SCORE_FACTORS, SEGMENTS, SYSTEM_SIZE_UNITS } from '../../screens/contract-values';
 import {
   emptyRule,
   rowsChanged,
@@ -28,6 +24,7 @@ import {
   type RuleDraft,
 } from '../../screens/pipeline-settings';
 import { useFieldFailure } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { PageLink } from '../settings-work/page-link';
@@ -70,6 +67,8 @@ export function ScoreForm({
   const focusNext = useFocusNext();
   const save = useCommand(setScoreRules);
   const [sentRows, setSentRows] = useState<readonly string[]>([]);
+  /** Whether the last press found a comma that cannot be taken, so that each such box says so. */
+  const [asked, setAsked] = useState(false);
   const { fieldError, formFailure } = useFieldFailure(
     save.failure,
     sentRows.map((_, i) => `rules.${String(i)}`),
@@ -80,6 +79,12 @@ export function ScoreForm({
     if (save.pending) return;
     if (changes === 0) {
       toast(t('nothingToSave'));
+      return;
+    }
+    const comma = form.find((d) => wrongComma(d) !== undefined);
+    setAsked(comma !== undefined);
+    if (comma !== undefined) {
+      document.getElementById(place(comma.rowId, wrongComma(comma) ?? 'points'))?.focus();
       return;
     }
     setSentRows(form.map((d) => d.rowId));
@@ -142,6 +147,7 @@ export function ScoreForm({
                     draft={d}
                     number={i + 1}
                     sources={sources}
+                    asked={asked}
                     refused={at === -1 ? undefined : fieldError(`rules.${String(at)}`)}
                     onChange={(patch) => {
                       change((all) =>
@@ -166,6 +172,13 @@ export function ScoreForm({
   );
 }
 
+/** The first box of a rule that holds a number whose comma cannot be taken. */
+function wrongComma(d: RuleDraft): 'points' | 'min' | 'max' | undefined {
+  const ranged = d.factor === 'system_size' || d.factor === 'age_days';
+  const boxes = ranged ? (['points', 'min', 'max'] as const) : (['points'] as const);
+  return boxes.find((box) => commaProblem(d[box]) !== undefined);
+}
+
 function toggle<T>(list: readonly T[], item: T, on: boolean): T[] {
   return on ? [...list.filter((x) => x !== item), item] : list.filter((x) => x !== item);
 }
@@ -174,6 +187,7 @@ function RuleRow({
   draft: d,
   number,
   sources,
+  asked,
   refused,
   onChange,
   onRemove,
@@ -181,6 +195,8 @@ function RuleRow({
   draft: RuleDraft;
   number: number;
   sources: readonly LeadSourceDto[];
+  /** Whether a box says how to write a number whose comma cannot be taken. */
+  asked: boolean;
   /** Why the rule was not taken, under what it looks at. */
   refused: ReactNode;
   onChange: (patch: Partial<RuleDraft>) => void;
@@ -190,6 +206,8 @@ function RuleRow({
   const lines = useTranslations('activity.values.segment');
   const id = (part: string) => place(d.rowId, part);
   const legend = t('ruleLegend', { position: number });
+  const commaWords = useCommaWords();
+  const comma = (typed: string, whole: boolean) => (asked ? commaWords(typed, whole) : undefined);
   return (
     <fieldset className="flex flex-col gap-3">
       <legend className="sr-only">{legend}</legend>
@@ -208,12 +226,14 @@ function RuleRow({
             ))}
           </Select>
         </Field>
-        <Field id={id('points')} label={t('rulePoints')} helper={t('pointsHelper')}>
+        <Field
+          id={id('points')}
+          label={t('rulePoints')}
+          helper={t('pointsHelper')}
+          error={comma(d.points, true)}
+        >
           <Input
-            type="number"
-            inputMode="numeric"
-            min={-SCORE_POINTS_LIMIT}
-            max={SCORE_POINTS_LIMIT}
+            autoComplete="off"
             value={d.points}
             onChange={(event) => {
               onChange({ points: event.target.value });
@@ -276,22 +296,25 @@ function RuleRow({
             id={id('min')}
             label={d.factor === 'age_days' ? t('ageFrom') : t('sizeFrom')}
             helper={t('rangeHelper')}
+            error={comma(d.min, d.factor === 'age_days')}
           >
             <Input
-              type="number"
               inputMode="decimal"
-              min={0}
+              autoComplete="off"
               value={d.min}
               onChange={(event) => {
                 onChange({ min: event.target.value });
               }}
             />
           </Field>
-          <Field id={id('max')} label={d.factor === 'age_days' ? t('ageTo') : t('sizeTo')}>
+          <Field
+            id={id('max')}
+            label={d.factor === 'age_days' ? t('ageTo') : t('sizeTo')}
+            error={comma(d.max, d.factor === 'age_days')}
+          >
             <Input
-              type="number"
               inputMode="decimal"
-              min={0}
+              autoComplete="off"
               value={d.max}
               onChange={(event) => {
                 onChange({ max: event.target.value });

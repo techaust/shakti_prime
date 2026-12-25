@@ -518,22 +518,25 @@ export const SNAPSHOT_PLAYBOOK = {
  */
 export const INBOX_SUGGESTIONS: Record<
   ProjectName,
-  { approve: string; edit: string; dismiss: string }
+  { approve: string; edit: string; dismiss: string; leave: string }
 > = {
   'desktop-light': {
     approve: 'Call back about the borewell depth',
     edit: 'Ask for the latest electricity bill',
     dismiss: 'Check the pump warranty card',
+    leave: 'Ask which bank the loan is from',
   },
   'desktop-dark': {
     approve: 'Call back about the pump size',
     edit: 'Ask for a photo of the borewell',
     dismiss: 'Check the panel mounting plan',
+    leave: 'Ask who opens the gate',
   },
   phone: {
     approve: 'Call back about the solar panel count',
     edit: 'Ask about the field size',
     dismiss: 'Check the meter reading',
+    leave: 'Ask when the well was cleaned',
   },
 };
 
@@ -873,6 +876,13 @@ export const HR_JOURNEY = {
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
   /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
   noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
+  /** What only some may read of that person: the phone, and the words of leave that was refused. */
+  noSignInOwn: {
+    phone: '+919829000417',
+    leaveDay: '2025-05-05',
+    note: 'A treatment at the hospital in Jaipur',
+    refusal: 'Asked for after the day itself',
+  },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -955,6 +965,8 @@ export interface SeededUsers {
     leaveDays: Record<ProjectName, string>;
     /** The same for the person with no sign-in, for whom HR asks. */
     noSignInLeaveDays: Record<ProjectName, string>;
+    /** The staff record of the person with no sign-in. */
+    noSignInId: string;
   };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
@@ -1302,8 +1314,8 @@ export const DISPATCH_IDS = {
 /**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
- * and none has a visit (so it waits in the queue), and a second project with a visit booked for
- * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * and none has a visit (so it waits for one, longer than any other journey's), and a second project
+ * with a visit booked for the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
  * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
  * own, far ahead. Every name here is a test value for these journeys alone.
  */
@@ -1325,6 +1337,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
     phone: '01990000-0000-7000-8000-0000e2e50221',
   },
+  /** The waiting projects, by which their Book is found: all of them are the same customer's. */
+  waitingIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50210',
+    phone: '01990000-0000-7000-8000-0000e2e50220',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1336,11 +1354,11 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
   },
-  /** The journey's day as the day view says it. */
+  /** The journey's day as the schedule says it. */
   dayInWords: {
-    'desktop-light': 'Monday, 2 June 2098',
-    'desktop-dark': 'Tuesday, 3 June 2098',
-    phone: 'Wednesday, 4 June 2098',
+    'desktop-light': 'Monday 02-06-2098',
+    'desktop-dark': 'Tuesday 03-06-2098',
+    phone: 'Wednesday 04-06-2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1354,6 +1372,7 @@ export const SCHEDULE_JOURNEY = {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
   bookedIds: Record<ProjectName, string>;
+  waitingIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1421,30 +1440,35 @@ export const privacySharedNotes = (person: string) =>
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
- * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
- * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with three
+ * papers the customer sent back waiting for a person: two the journey files, one it rejects. The
  * company has an approved template for asking. Every name and number is a test value.
  */
 export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
     },
   },
   template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+  /** The Field Engineer on each of the three projects, as `emailFor` names them. */
+  engineer: { key: 'papersEngineer', name: 'Journey papers engineer' },
 } as const;
 
 /**

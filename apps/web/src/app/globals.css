@@ -288,7 +288,7 @@ html:has([data-shell]) {
 }
 
 /* A choice in a list's filters is as wide as what is chosen (`ListFilters`). */
-[data-slides] select {
+[data-filters] select {
   field-sizing: content;
 }
 

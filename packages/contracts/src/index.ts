@@ -2,6 +2,8 @@ export * from './changed-meanwhile';
 export * from './errors';
 export * from './changed-meanwhile';
 export * from './as-read';
+// What a comma in a number means, for a file people bring and for the phone; the browser has its own copy.
+export * from './commas';
 export * from './ids';
 export * from './permissions';
 export * from './roles';
@@ -53,6 +55,10 @@ export * from './inventory/returns';
 export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
+// vs-stock: the stock, dispatch and count screens' reads
+export * from './inventory/stock-work';
+export * from './inventory/dispatch-work';
+export * from './inventory/count-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
@@ -174,6 +180,7 @@ export * from './commands/voice/stop';
 export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
+export * from './commands/voice/links';
 export * from './api/sync';
 export * from './api/sync-records';
 // G4: what waits on a phone, sent with every pull.

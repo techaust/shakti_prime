@@ -54,10 +54,8 @@ const WORDS: Readonly<Record<string, string>> = {
     'installation, site, site work, job, rooftop, visit, my visit, today visit, visit today, checklist, quality, material, site location, subsidy paper, late step, schedule, my schedule, site address, photo, survey, inspection, qc, complete, handover, crew, delay, delayed project, naksha',
   'projects-schedule':
     'site visit, engineer visit, calendar, appointment, survey, visit, field engineer, crew, my visit, today visit',
-  'projects-documents':
-    'papers and approvals, customer paper, customer document, aadhaar, upload, check papers, drawing, wiring diagram, naksha',
-  'projects-subsidy':
-    'papers and approvals, subsidy, pm surya ghar, portal application, electricity company, net metering, discom, feasibility, jvvnl, avvnl, jdvvnl, kusum, meter',
+  'projects-approvals':
+    'papers and approvals, customer paper, customer document, aadhaar, upload, check papers, drawing, wiring diagram, naksha, subsidy, pm surya ghar, portal application, electricity company, net metering, discom, feasibility, jvvnl, avvnl, jdvvnl, kusum, meter, sign off',
   'projects-cmc':
     'papers and approvals, maintenance, maintenance contract, amc, cmc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',

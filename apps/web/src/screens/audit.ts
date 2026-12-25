@@ -734,6 +734,7 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  'projects.project.site_missing': 'projectSiteMissing',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.opened': 'subsidyOpened',
   'projects.subsidy.stage_moved': 'subsidyStageMoved',
@@ -769,6 +770,9 @@ const EVENT_NAMES = {
   'projects.sla.alerted': 'slaAlerted',
   // F5: a confirmed visit cancelled, told to its people.
   'projects.visit.cancelled': 'visitCancelled',
+  // The visits' fix round: a visit taken from people or joined by them; leave over a booked visit.
+  'projects.visit.people_changed': 'visitGivenOrTaken',
+  'projects.visit.person_away': 'visitPersonAway',
   // TC3 reconciliation
   'tally.batch.ingested': 'tallyBatchIngested',
   'tally.vouchers.tombstoned': 'tallyVouchersTombstoned',

@@ -257,7 +257,7 @@ async function waitsOf(ctx: Ctx, order: OrderFacts): Promise<OrderWait[]> {
   return waits;
 }
 
-/** An order's number, its customer and the place of each of its lines, by the line's id. */
+/** An order's number, its customer's name and the place of each of its lines, by the line's id. */
 export interface OrderNames {
   soNo: string;
   customerName: string;
@@ -284,7 +284,8 @@ export async function orderNamesForDispatcher(
     const some = `{${ids.slice(from, from + ORDERS_PER_CALL).join(',')}}`;
     const rows = (await ctx.tx.execute(sql`
       select f.order_id as "orderId", f.so_no as "soNo", f.customer_name as "customerName",
-             l.line_id as "lineId", l.line_position as position
+             l.line_id as "lineId",
+             l.line_position as position
         from app.orders_without_prices(${some}::uuid[]) f
         left join lateral app.order_lines_without_prices(f.order_id) l on true`)) as unknown as {
       orderId: string;
@@ -297,7 +298,7 @@ export async function orderNamesForDispatcher(
       const order = names.get(row.orderId) ?? {
         soNo: row.soNo,
         customerName: row.customerName,
-        positions: new Map<string, number>(),
+        positions: new Map(),
       };
       if (row.lineId !== null && row.position !== null) {
         order.positions.set(row.lineId, row.position);

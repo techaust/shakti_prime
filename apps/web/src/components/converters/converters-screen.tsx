@@ -21,12 +21,14 @@ import {
 } from '@shakti/ui';
 import type { Route } from 'next';
 import { useRouter } from 'next/navigation';
+import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { saveCallerProfile } from '../../actions/handover';
 import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { CUSTOMER_LANGUAGES, SEGMENTS } from '../../screens/contract-values';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 
 type Language = (typeof CUSTOMER_LANGUAGES)[number];
@@ -252,13 +254,17 @@ function ProfileForm({
   const { fieldError, formFailure } = useFieldFailure(failure, ['maxOpen']);
   const [isConverter, setIsConverter] = useState(person.isConverter);
   const [maxOpen, setMaxOpen] = useState(person.maxOpen === null ? '' : String(person.maxOpen));
+  const [wrong, setWrong] = useState(false);
+  const commaWords = useCommaWords();
   const [languages, setLanguages] = useState<Language[]>(person.languages);
   const [segments, setSegments] = useState<Segment[]>(person.segments);
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending) return;
-    const cap = maxOpen.trim();
+    const cap = withoutCommas(maxOpen);
+    setWrong(cap === undefined);
+    if (cap === undefined) return;
     run(
       {
         entityId,
@@ -295,13 +301,11 @@ function ProfileForm({
         id="converter-max-open"
         label={t('dialog.maxOpen')}
         helper={t('dialog.maxOpenHelper')}
-        error={fieldError('maxOpen')}
+        error={wrong ? commaWords(maxOpen, true) : fieldError('maxOpen')}
       >
         <Input
-          type="number"
           inputMode="numeric"
-          min={1}
-          max={1000}
+          autoComplete="off"
           value={maxOpen}
           onChange={(e) => {
             setMaxOpen(e.currentTarget.value);

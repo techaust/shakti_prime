@@ -269,7 +269,15 @@ test.describe('customers as a tele-caller', () => {
     );
     await sizing.getByLabel('Units used a month (kWh)').fill('300');
     await sizing.getByLabel('Shade-free roof area (m²)').fill('40');
-    await sizing.getByLabel('Sanctioned load (kW)').fill('5');
+    // The browser itself took the comma out of these boxes once: "7,5" was sent as 75.
+    const load = sizing.getByLabel('Sanctioned load (kW)');
+    await load.pressSequentially('7,5');
+    await sizing.getByRole('button', { name: 'Work out size' }).click();
+    await expect(sizing.getByText('Write 7.5, with a point.')).toBeVisible();
+    await expect(load).toHaveValue('7,5');
+    await expect(load).toBeFocused();
+    await expectNoAxeViolations(page);
+    await load.fill('5');
     await sizing.getByRole('button', { name: 'Work out size' }).click();
     await expect(page.getByText('Sizing saved.')).toBeVisible();
     await expect(sizing.getByText('Within limits')).toBeVisible();

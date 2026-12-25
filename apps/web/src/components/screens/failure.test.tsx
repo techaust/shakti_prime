@@ -6,6 +6,7 @@ import { prerenderToNodeStream } from 'react-dom/static';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { FailureMessage, useFieldFailure } from './failure';
+import { FailureWords, SaveFailure } from './save-failure';
 import type { CommandFailure } from './use-command';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
@@ -68,5 +69,31 @@ describe('a page’s own read that failed (F44)', () => {
     expect(await page({ error: 'internal', reference: '8F3K2Q', attempt: 1 })).not.toContain(
       '<button',
     );
+  });
+});
+
+describe('a save that failed', () => {
+  const words = (failure: CommandFailure) =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+        <SaveFailure failure={failure} />
+        <FailureWords failure={failure} />
+      </NextIntlClientProvider>,
+    );
+
+  it('names the connection when no answer arrived', () => {
+    for (const error of ['internal', 'connection_lost'] as const) {
+      const html = words({ error, attempt: 1 });
+      expect(html.split(en.errors.answer_lost)).toHaveLength(3);
+      expect(html).not.toContain(en.errors[error]);
+    }
+  });
+
+  it('keeps the sentence and the reference of an answer that did', () => {
+    const ours = words({ error: 'internal', reference: 'R-1', attempt: 1 });
+    expect(ours).toContain(en.errors.internal);
+    expect(ours).toContain('R-1');
+    expect(ours).not.toContain(en.errors.answer_lost);
+    expect(words({ error: 'forbidden', attempt: 1 })).toContain('have access to this');
   });
 });

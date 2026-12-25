@@ -15,9 +15,10 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../messages/en.json';
 import { NAV_ITEMS } from './nav';
-import { FOUND } from './screens/found-records.fixture';
+import { FOUND, id } from './screens/found-records.fixture';
 import { staffMenu, staffSettings, visibleActions, visibleNav } from './screens/menu-access';
 import { foundEntries, OWN_SCREENS } from './screens/palette';
+import { askedRecord, opensRecord, RECORD_PAGES, recordAddress } from './shell/record-place';
 
 // Every door the shell shows a role opens for that role (W51 of docs/runs/phase7/joined-walk.md): the
 // lines of the menu, the settings, the screens and the actions the search offers, and each kind of
@@ -177,6 +178,14 @@ function doors(role: StaffRoleKey): string[] {
   ];
 }
 
+/** The page of a record of each kind, in the first company, as the way back to it has it. */
+const RECORDS = RECORD_PAGES.map(({ path, field }) => {
+  const place = path.replace(':company', '1');
+  return field === undefined
+    ? recordAddress(`${place}/${id(1)}`, '', 1)
+    : recordAddress(place, `${field}=${id(1)}`, 1);
+});
+
 /** The kinds of record the search reads for the person, by the statement it makes. */
 async function kindsFound(principal: Principal) {
   const statements: string[] = [];
@@ -228,6 +237,22 @@ describe.each([
     const found = await kindsFound(signIn(role, companies));
     const answers = [];
     for (const entry of foundEntries('zz9', found)) answers.push(await knock(entry.href));
+    expect(answers.filter((answer) => answer !== 'open')).toEqual([]);
+  });
+});
+
+describe('every record page a role is led back to opens', () => {
+  it.each(STAFF_ROLE_KEYS)('%s: in the company that holds the record', async (role) => {
+    const { permissions } = signIn(role, [1, 2]);
+    const theirs = RECORDS.filter((address) => {
+      const { pathname, search } = new URL(address, 'http://localhost');
+      const asked = askedRecord(pathname, search);
+      if (asked === undefined) throw new Error(`no record at ${address}`);
+      return opensRecord(permissions, asked);
+    });
+    expect(theirs.length).toBeGreaterThan(1);
+    const answers = [];
+    for (const address of theirs) answers.push(await knock(address));
     expect(answers.filter((answer) => answer !== 'open')).toEqual([]);
   });
 });
