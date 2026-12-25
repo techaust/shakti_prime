@@ -221,8 +221,12 @@ Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de
 | `db:migrate`, `db:seed`, `e2e:seed` on an empty database | `c428c4cb8` | done |
 | Fifteen journeys in light on that database, with the build of `445fb307d` (only formatting changed since) | `c428c4cb8` | 110 passed, 4 skipped, none failed; `schedule` with its drag and `salary-sheet` are among them |
 | The same fifteen in dark, seeded again | `c428c4cb8` | 108 passed, 6 skipped, none failed |
+| The same fifteen on the phone, seeded a third time | `c428c4cb8` | 111 passed, 2 skipped, 1 failed: `my-work`, a tele-caller's month at twice the text, whose page was 18 px too wide |
+| That case alone, after her 36 unread notices were marked read in the local test database | `c428c4cb8` | 3 of 3 passed. The bell's two-digit count in the shell's top bar was what stood out. The notices ("possible duplicate") come from seeding one database three times: 12 at the second seeding, 24 at the third, none at the first, and CI seeds once for each project |
 
-*Open:* the journeys on the phone; the whole lint once more.
+The skipped cases are those the specs keep for another screen.
+
+*Open:* the whole lint once more.
 
 *Next step, for somebody new to the slice:* with an empty database on the slot's port and the build of this commit (`pnpm build`), run `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --project=desktop-light` over `admin`, `booked-and-away`, `error-words`, `expenses`, `hr`, `job-costs`, `my-work`, `orders-without-prices`, `person-leaves`, `project-visits`, `projects`, `salary-sheet`, `schedule`, `settings-people` and `who-sees-pay`, then `booked-and-away`, `schedule` and `project-visits` in `desktop-dark` and `phone`. Mend what fails, then the review.
 
