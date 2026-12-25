@@ -724,6 +724,11 @@ Named by reading what each shows; none was made on this machine, which wrote not
    `fix/fu-as-read-b` comes into `join/two` within the hour: take it in there, not from its own branch. `fix/fu-told-whatsapp` stays outside: it follows this slice, and the lane beside you joins it here afterwards.
 4. Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-visits ready`. No further review: the lead reads the difference and GitHub runs everything.
 
+### 25-12-2026, seat 10 (lane 1125): the last mends and the join
+In work. **Fresh database needed** on 54331: the merge moved this slice's migrations to 0495 and 0496, behind those of `join/two` (`60a45858b`), and the database holds the old numbers.
+
+Done so far: N1, N2, N4, N5 and N6 with their tests; the two screens (looked at after the build); the one merge commit `bd1df7ce2`; `seen` required of a move, a cancellation, a booking and a crew's change. Contracts, domain and web typecheck. Not run yet on the merged code: the suites, the unit tests, lint, the build, the journeys.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
