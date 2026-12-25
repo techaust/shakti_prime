@@ -26,7 +26,8 @@ const ASKS = `
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
-    tally.snapshot.confirm`;
+    tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
+    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -86,16 +87,8 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-field-server': {
     'finance.expense.claim.update': "One's own claim: Edit",
   },
-  'feat/vs-settings-people': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.shift.set': 'Settings, people: Shifts',
-    'hr.leave_type.set': 'Settings, people: Leave types',
-    'hr.attendance.site.set': 'Settings, people: Places of work',
-    'hr.holiday.set': 'Settings, people: Holidays',
-    'hr.incentive.rule.publish': 'Settings, people: Incentive rules',
-    'hr.incentive.rule.archive': 'Settings, people: Incentive rules',
-  },
   'feat/vs-people-hr': {
+    'hr.employee.update': 'An employee: Edit',
     'hr.incentive.confirm_month': 'Incentives: Confirm the month',
     'hr.salary_sheet.issue': 'Salary sheet: Issue',
   },

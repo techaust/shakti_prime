@@ -33,6 +33,7 @@ describe('the company a setting shows', () => {
     for (const asked of ['1', '99', 'abc', '']) {
       expect(() => settingCompany(screen([4]), asked)).toThrow('not found');
     }
+    expect(() => settingCompany(screen([]), undefined)).toThrow('not found');
   });
 });
 

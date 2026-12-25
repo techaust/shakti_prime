@@ -95,8 +95,10 @@ export const CLIENT_SCOPES = {
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
   // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',
+    'formPage',
     'hr',
     'incentives',
     'leaveToDecide',
@@ -104,6 +106,7 @@ export const CLIENT_SCOPES = {
     'moneyChanged',
     'pictureViewer',
     'teamAttendance',
+    'unsaved',
   ],
   // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
   // (`finance.expenses`, the one part of the group its layout keeps).

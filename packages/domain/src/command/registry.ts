@@ -524,7 +524,11 @@ import {
   releaseOrderIncentives,
   withdrawOrderIncentives,
 } from '../commands/hr/incentives-moves';
-import { archiveIncentiveRule, publishIncentiveRule } from '../commands/hr/incentives-rules';
+import {
+  archiveIncentiveRule,
+  publishIncentiveRule,
+  resumeIncentiveRule,
+} from '../commands/hr/incentives-rules';
 // HR4 the monthly sheet for the CA.
 import {
   downloadSalarySheet,
@@ -1036,6 +1040,7 @@ export const commands = Object.freeze({
   // HR3 incentives (docs/03-roadmap-appendix/phase5.md §8.3).
   [publishIncentiveRule.name]: publishIncentiveRule,
   [archiveIncentiveRule.name]: archiveIncentiveRule,
+  [resumeIncentiveRule.name]: resumeIncentiveRule,
   [closeIncentiveMonth.name]: closeIncentiveMonth,
   [releaseOrderIncentives.name]: releaseOrderIncentives,
   [withdrawOrderIncentives.name]: withdrawOrderIncentives,

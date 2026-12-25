@@ -274,6 +274,8 @@ import {
   readEmployeeLeaving,
   readPersonStanding,
 } from '../../src/queries/hr/leaving';
+// HR's settings pages.
+import { countShiftPeople } from '../../src/queries/hr/settings';
 // HR2 attendance review
 import {
   listAttendanceSites,
@@ -1110,6 +1112,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listShifts: (ctx) => listShifts(ctx, { includeArchived: true }),
   listLeaveTypes: (ctx) => listLeaveTypes(ctx, { includeArchived: true }),
   listHolidays: (ctx) => listHolidays(ctx, { year: 2031 }),
+  countShiftPeople: (ctx) => countShiftPeople(ctx),
   // HR2 attendance review: company 1's lists and a past month, judged at one moment.
   readMyAttendanceMonth: (ctx) => readMyAttendanceMonth(ctx, { month: '2026-10' }, QUOTES_AT),
   readTeamAttendanceDay: (ctx) =>

@@ -2,19 +2,25 @@ import { notFound } from 'next/navigation';
 import { companyNames, type ScreenAccess } from './access';
 import { companyParam } from './customers';
 
+/** A company of the request, as a page's tabs name it. */
+export interface CompanyInView {
+  id: number;
+  name: string;
+}
+
 export interface SettingCompany {
   /** The company the page shows. */
   entityId: number;
   name: string;
   /** Every company in view, in the order of the page's tabs. */
-  companies: { id: number; name: string }[];
+  companies: CompanyInView[];
 }
 
 /** The companies in view, with their names. */
 export function companiesInView({
   access,
   principal,
-}: Pick<ScreenAccess, 'access' | 'principal'>): { id: number; name: string }[] {
+}: Pick<ScreenAccess, 'access' | 'principal'>): CompanyInView[] {
   const names = companyNames(access);
   return principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }));
 }

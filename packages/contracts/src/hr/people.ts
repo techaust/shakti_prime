@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { ExpectedUpdatedAtSchema } from '../as-read';
 import { E164Schema, PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
@@ -19,6 +20,20 @@ export type ClockTime = z.infer<typeof ClockTimeSchema>;
 export function isHalfDayStep(value: number): boolean {
   return Number.isInteger(value * 2);
 }
+
+/**
+ * A setting that exists is saved only by who says which state of it they read (`updatedAt` of its
+ * row); a new one has none. A save over a row someone changed since is refused
+ * (`hr_setting_changed_meanwhile`), as the role editor refuses one over another's grants.
+ */
+export const saysWhatItRead = (setting: {
+  id?: string | undefined;
+  expectedUpdatedAt?: string | undefined;
+}): boolean => (setting.id === undefined) === (setting.expectedUpdatedAt === undefined);
+export const WHAT_IT_READ = {
+  error: 'an existing setting is saved with the time it was read at',
+  path: ['expectedUpdatedAt'],
+};
 
 /** Where a person works, as HR names it (an office or a hub). */
 const Office = z.string().trim().min(1).max(80);
@@ -106,6 +121,7 @@ export const SHIFT_GRACE_MAX_MIN = 120;
 export const SetShiftInput = z
   .object({
     id: IdSchema.optional(),
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.optional(),
     entityId: EntityIdSchema.nullable(),
     name: Name,
     startTime: ClockTimeSchema,
@@ -120,6 +136,7 @@ export const SetShiftInput = z
     archived: z.boolean().default(false),
   })
   .strict()
+  .refine(saysWhatItRead, WHAT_IT_READ)
   .refine((s) => s.startTime !== s.endTime, {
     error: 'a shift starts and ends at different times',
     path: ['endTime'],
@@ -137,30 +154,38 @@ export const ShiftDto = z
     graceMinutes: z.number().int(),
     weeklyOffDays: z.array(IsoWeekdaySchema),
     archived: z.boolean(),
+    updatedAt: z.iso.datetime(),
   })
   .strict();
 export type ShiftDto = z.infer<typeof ShiftDto>;
 
 /**
  * `hr.holiday.set`: the holiday of a company (or of the group) on a day, named; a null name takes
- * the day off the list.
+ * the day off the list. A day has one holiday of a company, so the day is what names it.
  */
 export const SetHolidayInput = z
   .object({
     entityId: EntityIdSchema.nullable(),
     date: CalendarDateSchema,
     name: Name.nullable(),
+    /**
+     * When the day's holiday was last changed, as whoever saves read it, null where they read none:
+     * a save over what someone set, renamed or removed since is refused
+     * (`holiday_changed_meanwhile`).
+     */
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.nullable(),
   })
   .strict();
 export type SetHolidayInput = z.input<typeof SetHolidayInput>;
 
-/** What `hr.holiday.set` left: the holiday, or the day with none (`id` and `name` null). */
+/** What `hr.holiday.set` left: the holiday, or the day with none (its id, name and time null). */
 export const HolidayDto = z
   .object({
     id: IdSchema.nullable(),
     entityId: EntityIdSchema.nullable(),
     date: CalendarDateSchema,
     name: z.string().nullable(),
+    updatedAt: z.iso.datetime().nullable(),
   })
   .strict();
 export type HolidayDto = z.infer<typeof HolidayDto>;
@@ -175,6 +200,7 @@ export const LEAVE_DAYS_PER_YEAR_MAX = 366;
 export const SetLeaveTypeInput = z
   .object({
     id: IdSchema.optional(),
+    expectedUpdatedAt: ExpectedUpdatedAtSchema.optional(),
     entityId: EntityIdSchema.nullable(),
     name: Name,
     daysPerYear: z
@@ -186,7 +212,8 @@ export const SetLeaveTypeInput = z
     paid: z.boolean(),
     archived: z.boolean().default(false),
   })
-  .strict();
+  .strict()
+  .refine(saysWhatItRead, WHAT_IT_READ);
 export type SetLeaveTypeInput = z.input<typeof SetLeaveTypeInput>;
 
 export const LeaveTypeDto = z
@@ -198,6 +225,7 @@ export const LeaveTypeDto = z
     carriesForward: z.boolean(),
     paid: z.boolean(),
     archived: z.boolean(),
+    updatedAt: z.iso.datetime(),
   })
   .strict();
 export type LeaveTypeDto = z.infer<typeof LeaveTypeDto>;

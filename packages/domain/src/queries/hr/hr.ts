@@ -37,10 +37,12 @@ import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
 import { onStaffSql } from '../../hr/on-staff';
 import {
   toEmployeeDto,
+  toHolidayDto,
   toLeaveMovementDto,
   toLeaveRequestDto,
   toLeaveTypeDto,
   toShiftDto,
+  toShownShift,
 } from '../../hr/rows';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
@@ -315,7 +317,7 @@ export async function getEmployee(ctx: QueryContext, rawInput: unknown): Promise
     employee: { ...toEmployeeDto(row), phone: phoneShown ? row.phone : null },
     phoneShown,
     managerName,
-    shift: shift === undefined ? null : toShiftDto(shift),
+    shift: shift === undefined ? null : toShownShift(shift),
     leaveTypes: offered,
     balances,
     requests,
@@ -560,11 +562,6 @@ export async function listHolidays(ctx: QueryContext, rawInput: unknown): Promis
     )
     .orderBy(asc(h.onDate), sql`${h.entityId} nulls first`);
   return HolidayListDto.parse({
-    holidays: rows.map((row) => ({
-      id: row.id,
-      entityId: row.entityId,
-      date: row.onDate,
-      name: row.name,
-    })),
+    holidays: rows.map(toHolidayDto),
   });
 }
