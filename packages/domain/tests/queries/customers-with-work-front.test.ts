@@ -163,7 +163,10 @@ const reader =
   (scope, fn) =>
     withRequestContext(who, scope, fn);
 
-type Filter = { type?: 'dealer' | 'farm'; ownerId?: string };
+interface Filter {
+  type?: 'dealer' | 'farm';
+  ownerId?: string;
+}
 
 /** The view as the plain statement reads it, everything that is open and in order. */
 async function plain(who: Principal, filter: Filter, most: number): Promise<string[]> {

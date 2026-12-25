@@ -2,7 +2,7 @@ import { asMigrator } from '@shakti/db/testing';
 import { expect } from 'vitest';
 
 function signal() {
-  let give = () => {};
+  let give: () => void = () => undefined;
   const given = new Promise<void>((resolve) => {
     give = resolve;
   });
