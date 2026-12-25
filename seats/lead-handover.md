@@ -341,3 +341,8 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 
 ### 25-12-2026, 18:50
 - **Leads are in `join/two`.** Next: the panels (16), sales (18), returns (19), customers by the leads (13), phone-empty (14), systems (3), Insight (5), told-whatsapp (4), two-tabs (11), chat-readers after its reviews (2, 5).
+
+### 25-12-2026, 20:10
+- `join/two` holds Leads, Sales, Returns, Insight, the systems, Home for the work roles, the closing sign-in. Left of the areas: customers (seat 8), the panels (seat 16).
+- **`web`'s typecheck runs out of memory since sales came in (seat 19, `fix/fu-web-types`): no round proves types until it is mended.** Pages over their limit by the rounds: `/inbox` 193.0 of 193, `/targets` 189.5 of 189.
+- Seats 1 to 5 (since about 18:50) and 11 to 15 (since about 18:20) are silent, probably limits. Moved: customers to 8, phone-empty to 9, told-whatsapp to 10, the look at who asked to 7, the money of orders to 18, the systems' last to 9.
