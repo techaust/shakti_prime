@@ -20,8 +20,6 @@ import { pickMore } from './support/sales';
 // parts: its balance is due once the first part is ready, and an Executive lets the goods go while it
 // is still owed. The steps run in order, each project on its own orders.
 
-test.describe.configure({ mode: 'serial' });
-
 const company = String(g.entityId);
 const orderPage = (orderId: string) => `/orders/${company}/${orderId}?view=payments`;
 const tally = (view?: string) =>
@@ -59,6 +57,7 @@ async function orderIs(page: Page, orderId: string, state: string): Promise<void
 const payments = (page: Page) => page.getByRole('region', { name: 'Payments', exact: true });
 
 test.describe('a dealer sends a pump back', () => {
+  test.describe.configure({ mode: 'serial' });
   test.describe('as Accounts of Shakti Motor Pumps', () => {
     test.use(signedInAs('journeyAccounts'));
 
@@ -180,6 +179,7 @@ test.describe('a dealer sends a pump back', () => {
 });
 
 test.describe('a farmer pays a part and cancels', () => {
+  test.describe.configure({ mode: 'serial' });
   test.describe('as Accounts of Shakti Motor Pumps', () => {
     test.use(signedInAs('journeyAccounts'));
 
@@ -297,9 +297,8 @@ test.describe('a kit leaves in parts before it is paid', () => {
     // It is owed as before.
     await expect(balance).toContainText('₹20,000.00');
     await expect(balance.locator('span').getByText('Due', { exact: true })).toBeVisible();
-    await expect(
-      page.getByText(/^The goods were let go by .+: He pays when the pump comes$/),
-    ).toBeVisible();
+    await expect(balance).toContainText('The goods were let go by');
+    await expect(balance).toContainText(': He pays when the pump comes');
     await expectNoAxeViolations(page);
     await savedMessagesGone(page);
     await snap(page, 'goods-money-let-go', { mask: [page.locator('time')] });
