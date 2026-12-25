@@ -377,6 +377,13 @@ What keeps them from 10: the pictures (8); P6, what to do in a notice, which was
 3. **Page limits:** the four that come down stay down; whatever goes over after the join gives weight back, nothing is raised. `/calling` meets `feat/vs-leads` and `fix/fu-two-tabs` later: leave at least 0.5 kB.
 4. `pnpm test:security` whole on a fresh database, the unit tests, the build, `js-budget`, the journeys, and `report: vs-shell-panels ready`. The lead reads the difference; no further review.
 
+### 25-12-2026, the lead: from the walk through the joined product
+
+Seat 1 walked all areas as the people of the group will ([joined-walk](https://github.com/techaust/shakti_prime/blob/review/joined-walk/docs/runs/phase7/joined-walk.md) on `review/joined-walk`, and in `join/two` when you take it in). Three belong here:
+- **W51:** the Field Engineer’s Home and search offer *Buying*, whose page refuses them: the menu’s entry asks what the page asks. One test holds every entry and every hit against its page, for the eleven roles.
+- **W17:** a notice of a lead that has gone to a colleague opens "This customer is now with a colleague", not "may be old or typed wrongly".
+- **W19:** at 400 px with twice the text the company’s name can be read (with N6).
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
