@@ -2,6 +2,7 @@
 
 import type {
   PlaybookCheckWait,
+  PlaybookDirectiveAsRead,
   PlaybookDirectiveDto,
   PlaybookPageDto,
   PlaybookPeopleDto,
@@ -41,6 +42,7 @@ import { useCommand, useQuery, type CommandFailure } from '../screens/use-comman
 import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
 import type { AskedOfRule } from './rule-question';
+import { wordsRead } from './rule-words';
 
 // The list comes first. The open rule, its questions and its form are fetched once it stands; the
 // rest loads when it is first shown.
@@ -178,15 +180,15 @@ export function PlaybookScreen({
   }
 
   /** What was asked, answered: one command, which the question waits for. */
-  function answer(what: AskedOfRule, note: string) {
+  function answer(what: AskedOfRule, note: string, read: PlaybookDirectiveAsRead) {
     const { rule: about } = what;
     const ref = { entityId: entityOf(about), directiveId: about.id };
     if (what.kind === 'approve') {
-      approve.run(ref, () => {
+      approve.run({ ...ref, seen: wordsRead(read) }, () => {
         moved(about.id, t('approve.done'));
       });
     } else if (what.kind === 'retire') {
-      retire.run({ ...ref, reason: note }, () => {
+      retire.run({ ...ref, reason: note, seen: read }, () => {
         moved(about.id, t('retire.done'));
       });
     } else {
@@ -345,11 +347,13 @@ export function PlaybookScreen({
           failure={
             { approve: approve.failure, retire: retire.failure, settle: settle.failure }[asked.kind]
           }
-          onAnswer={(note) => {
-            answer(asked, note);
+          onAnswer={(note, read) => {
+            answer(asked, note, read);
           }}
           onClose={() => {
             setAsked(undefined);
+            // A colleague worded it anew: the page shows the rule as it is now.
+            if ((approve.failure ?? retire.failure)?.asRead !== undefined) router.refresh();
           }}
         />
       )}

@@ -290,6 +290,7 @@ export function KnowledgeFileScreen({
                     file={file}
                     entityId={keeper.entityId}
                     onPending={setSaving}
+                    onReread={setFile}
                     onSaved={(updated) => {
                       setFile((was) => ({ ...was, ...updated }));
                       stopCorrecting();

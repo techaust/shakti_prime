@@ -57,8 +57,21 @@ export function useInboxWords() {
     return segment === null || !segments.has(segment) ? null : segments(segment);
   };
 
+  /** What stands of an enquiry that was passed on: a new one is never told as one to quote for. */
+  const passedSays = (item: InboxItemDto) =>
+    t(
+      `kinds.passed.says.${
+        item.details?.kind === 'handed_lead'
+          ? item.details.stands
+          : item.subjectType === 'account'
+            ? 'customer'
+            : 'other'
+      }`,
+    );
+
   return {
     fact,
+    passedSays,
     stepOf,
     missingOf,
     segmentOf,
@@ -122,7 +135,7 @@ export function useInboxWords() {
         case 'same':
           return item.details?.kind === 'same_enquiry' ? t('list.leads', { count: 2 }) : null;
         case 'passed':
-          return list([segmentOf(item), item.note]);
+          return passedSays(item);
         case 'quote':
         case 'details':
         case 'other':

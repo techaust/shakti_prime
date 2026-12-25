@@ -4,7 +4,9 @@ import type {
   PlaybookAudience,
   PlaybookDirectiveDto,
   PlaybookDirectiveType,
+  PlaybookWordsAsRead,
 } from '@shakti/contracts';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import {
   Button,
   Dialog,
@@ -23,13 +25,17 @@ import { useState, type SyntheticEvent } from 'react';
 import { draftDirective, editDirective } from '../../actions/playbook';
 import { PLAYBOOK_AUDIENCE_VALUES, PLAYBOOK_TYPE_VALUES } from '../../screens/contract-values';
 import { FailureMessage } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import type { PlaybookCompany } from './new-rule';
+import { useRuleWords, wordsRead } from './rule-words';
 
 /**
  * A new rule typed in (`knowledge.playbook.draft`), or a draft's new wording
  * (`knowledge.playbook.edit`): its short name, the rule, its kind and who it is for, and, for a new
- * one, the company it is for (every company only while All companies is chosen).
+ * one, the company it is for (every company only while All companies is chosen). A draft that a
+ * colleague worded anew meanwhile is not saved over: the form says what is new, keeps what was
+ * typed, and shows the colleague's words in the boxes nobody typed in.
  */
 export function DirectiveFormDialog({
   directive,
@@ -51,10 +57,19 @@ export function DirectiveFormDialog({
   const draft = useCommand(draftDirective);
   const edit = useCommand(editDirective);
   const firstCompany = companies[0]?.id ?? 0;
-  const [title, setTitle] = useState(directive?.title ?? '');
-  const [text, setText] = useState(directive?.text ?? '');
-  const [type, setType] = useState<PlaybookDirectiveType>(directive?.type ?? 'policy');
-  const [audience, setAudience] = useState<PlaybookAudience>(directive?.audience ?? 'staff');
+  const words = useRuleWords();
+  // As the form was opened, whatever the page reads again under it.
+  const [opened] = useState<PlaybookWordsAsRead>(() =>
+    directive === undefined
+      ? { type: 'policy', audience: 'staff', title: '', text: '' }
+      : wordsRead(directive),
+  );
+  const { seen, changed, otherFailure } = useAsRead(opened, edit.failure, words);
+  const [typed, setTyped] = useState<Partial<PlaybookWordsAsRead>>({});
+  const { title, text, type, audience } = { ...seen, ...typed };
+  const change = (part: Partial<PlaybookWordsAsRead>) => {
+    setTyped((now) => ({ ...now, ...part }));
+  };
   const [forChoice, setForChoice] = useState<number | 'group'>(
     allCompanies ? 'group' : firstCompany,
   );
@@ -88,6 +103,7 @@ export function DirectiveFormDialog({
           audience,
           title,
           text,
+          seen,
         },
         onSaved,
       );
@@ -119,7 +135,7 @@ export function DirectiveFormDialog({
               maxLength={120}
               required
               onChange={(e) => {
-                setTitle(e.target.value);
+                change({ title: e.target.value });
               }}
             />
           </Field>
@@ -134,7 +150,7 @@ export function DirectiveFormDialog({
               rows={5}
               required
               onChange={(e) => {
-                setText(e.target.value);
+                change({ text: e.target.value });
               }}
             />
           </Field>
@@ -143,7 +159,7 @@ export function DirectiveFormDialog({
               <Select
                 value={type}
                 onChange={(e) => {
-                  setType(e.target.value as PlaybookDirectiveType);
+                  change({ type: e.target.value as PlaybookDirectiveType });
                 }}
               >
                 {PLAYBOOK_TYPE_VALUES.map((v) => (
@@ -161,7 +177,7 @@ export function DirectiveFormDialog({
               <Select
                 value={audience}
                 onChange={(e) => {
-                  setAudience(e.target.value as PlaybookAudience);
+                  change({ audience: e.target.value as PlaybookAudience });
                 }}
               >
                 {audiences.map((v) => (
@@ -190,7 +206,8 @@ export function DirectiveFormDialog({
             </Field>
           )}
         </form>
-        <FailureMessage failure={draft.failure ?? edit.failure} />
+        {changed === undefined ? null : <ChangedFacts {...changed} />}
+        <FailureMessage failure={draft.failure ?? otherFailure} />
         <DialogFooter>
           <Button variant="secondary" onClick={onClose}>
             {t('form.cancel')}

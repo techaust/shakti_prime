@@ -1,7 +1,12 @@
 // Prepares the database for the journeys, on the host: migrates and seeds, then makes the people
 // of `e2e/support/users.ts` idempotently and writes what the specs need to `e2e/.auth/users.json`.
 // Run by `pnpm --filter web e2e:seed` (and so by `e2e` and `e2e:snap`) before the Playwright runner.
-import { AGENT_PRINCIPAL_IDS, newId, SYSTEM_WORKERS_PRINCIPAL_ID } from '@shakti/contracts';
+import {
+  AGENT_PRINCIPAL_IDS,
+  newId,
+  PlaybookWordsAsRead,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+} from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import {
   asMigrator,
@@ -793,6 +798,7 @@ async function ensureSnapshotPlaybook(executiveId: string): Promise<void> {
   await executeCommand(executive, { entityIds: [company] }, approvePlaybookDirective, {
     entityId: company,
     directiveId: first.id,
+    seen: PlaybookWordsAsRead.parse(first),
   });
   const second = await draft(SNAPSHOT_PLAYBOOK.draft);
   await check(second.id, JSON.stringify({ label: 'overlap', reason: SNAPSHOT_PLAYBOOK.reason }));

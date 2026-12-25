@@ -41,12 +41,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'hr.incentive.confirm_month': 'Incentives: Confirm the month',
     'hr.salary_sheet.issue': 'Salary sheet: Make',
   },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },

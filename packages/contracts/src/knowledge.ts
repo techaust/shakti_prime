@@ -151,7 +151,7 @@ export const CorrectKnowledgeTranscriptInput = z
     entityId: EntityIdSchema,
     knowledgeFileId: IdSchema,
     transcript: KnowledgeTranscriptSchema,
-    seen: TranscriptAsRead.strict().optional(),
+    seen: TranscriptAsRead.strict(),
   })
   .strict();
 export type CorrectKnowledgeTranscriptInput = z.input<typeof CorrectKnowledgeTranscriptInput>;

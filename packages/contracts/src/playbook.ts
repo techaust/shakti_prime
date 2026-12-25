@@ -100,7 +100,7 @@ export const EditPlaybookDirectiveInput = z
     audience: PlaybookAudienceSchema,
     title: PlaybookTitleSchema,
     text: PlaybookTextSchema,
-    seen: PlaybookWordsAsRead.strict().optional(),
+    seen: PlaybookWordsAsRead.strict(),
   })
   .strict();
 export type EditPlaybookDirectiveInput = z.input<typeof EditPlaybookDirectiveInput>;
@@ -110,12 +110,15 @@ export const PlaybookDirectiveRefInput = z
   .object({
     entityId: EntityIdSchema,
     directiveId: IdSchema,
-    seen: PlaybookWordsAsRead.strict().optional(),
+    seen: PlaybookWordsAsRead.strict(),
   })
   .strict();
 export type PlaybookDirectiveRefInput = z.input<typeof PlaybookDirectiveRefInput>;
 
-/** `knowledge.playbook.retire`: a draft or an approved directive, with the reason. */
+/**
+ * `knowledge.playbook.retire`: a draft or an approved directive, with the reason. Only settling a
+ * clash runs it with no page of the directive behind it, and leaves `seen` out.
+ */
 export const RetirePlaybookDirectiveInput = z
   .object({
     entityId: EntityIdSchema,

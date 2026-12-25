@@ -9688,7 +9688,9 @@
       "missing": "Write what was said before you save.",
       "saveButton": "Save the words",
       "cancel": "Cancel",
-      "saved": "Saved. The search finds the new words in a few minutes."
+      "saved": "Saved. The search finds the new words in a few minutes.",
+      "keptNow": "The words as they are kept now",
+      "keptNowHint": "A colleague changed them while you were writing. What you save takes their place."
     }
   },
   "notifications": {
@@ -9721,7 +9723,7 @@
       "call_due": "A call of yours is due",
       "quote_expiring": "A quote on your lead lapses within a day",
       "first_call_late": "A new lead was not called in time",
-      "enquiry_routed": "An enquiry from your customer was passed to you",
+      "enquiry_routed": "An enquiry was passed to you",
       "order_credit_held": "A dealer order is held for credit",
       "whatsapp_reply_waiting": "A WhatsApp customer is waiting for your reply",
       "quote_accepted": "A quote on your lead was accepted",
@@ -9951,7 +9953,7 @@
     },
     "enquiry_routed": {
       "title": "An enquiry was passed to you",
-      "body": "A customer you look after asked again. Tap to open your Agent Inbox."
+      "body": "It waits in your Agent Inbox. Tap to open it."
     },
     "order_credit_held": {
       "title": "A dealer order is held for credit",
@@ -19636,10 +19638,18 @@
         "no": "Left as they are"
       },
       "passed": {
-        "heading": "Passed on to you",
+        "heading": "Enquiries passed on",
         "approve": "Done",
         "reject": "Done",
         "happens": "Open the customer to deal with it, then mark it as done here.",
+        "leadHappens": "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done.",
+        "says": {
+          "not_called": "A new enquiry. Nobody has called yet.",
+          "called": "An enquiry somebody has called already.",
+          "qualified": "Ready for a quote, and no Lead Converter was free.",
+          "customer": "This customer asked again.",
+          "other": "An enquiry to deal with."
+        },
         "goes": "This is marked as done in {seconds, plural, one {# second} other {# seconds}}",
         "stays": "This is marked as done in {seconds, plural, one {# second} other {# seconds}}",
         "done": "Marked as done.",

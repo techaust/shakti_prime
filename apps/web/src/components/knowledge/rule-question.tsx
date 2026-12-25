@@ -1,11 +1,13 @@
 'use client';
 
-import type { PlaybookDirectiveDto } from '@shakti/contracts';
+import type { PlaybookDirectiveAsRead, PlaybookDirectiveDto } from '@shakti/contracts';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { apart } from '../assistants/apart';
 import { FailureMessage } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import type { CommandFailure } from '../screens/use-command';
+import { stateRead, useRuleWords, wordsRead } from './rule-words';
 import type { RuleAct } from './rule-pane';
 
 /** The most letters a reason holds (`PlaybookNoteSchema`). */
@@ -14,7 +16,11 @@ const NOTE_MAX = 300;
 /** What is being asked, about the rule it was asked for. */
 export type AskedOfRule = Exclude<RuleAct, { kind: 'edit' }> & { rule: PlaybookDirectiveDto };
 
-/** The question before a rule is approved or retired, or a clash settled; the last two say why. */
+/**
+ * The question before a rule is approved or retired, or a clash settled; the last two say why. The
+ * words it was opened on go with the answer: somebody may word the rule anew meanwhile, and nobody
+ * puts words in force that they did not read.
+ */
 export function RuleQuestion({
   asked,
   pending,
@@ -26,18 +32,24 @@ export function RuleQuestion({
   pending: boolean;
   /** Why the last try was refused. */
   failure: CommandFailure | undefined;
-  onAnswer: (note: string) => void;
+  onAnswer: (note: string, seen: PlaybookDirectiveAsRead) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('playbook');
-  const { title } = asked.rule;
+  const words = useRuleWords();
+  const { seen, changed, otherFailure } = useAsRead(
+    { ...wordsRead(asked.rule), ...stateRead(asked.rule) },
+    failure,
+    words,
+  );
+  const { title } = seen;
   const why = (label: string, missingText: string) => ({
     label,
     required: true,
     maxLength: NOTE_MAX,
     missingText,
   });
-  const words = () => {
+  const said = () => {
     if (asked.kind === 'approve') {
       return {
         title: t('approve.title'),
@@ -47,7 +59,7 @@ export function RuleQuestion({
       };
     }
     if (asked.kind === 'retire') {
-      const draft = asked.rule.state === 'draft';
+      const draft = seen.state === 'draft';
       return {
         title: t('retire.title'),
         detail: t.rich(draft ? 'retire.draftDetail' : 'retire.detail', { title, ...apart }),
@@ -75,7 +87,7 @@ export function RuleQuestion({
   };
   return (
     <Question
-      {...words()}
+      {...said()}
       open
       onOpenChange={(open) => {
         if (!open) onClose();
@@ -84,12 +96,15 @@ export function RuleQuestion({
       // Opened from More, whose item has gone by then: the rule itself takes the focus.
       returnFocusTo={() => [
         [...document.querySelectorAll<HTMLElement>('section[aria-label]')].find(
-          (section) => section.getAttribute('aria-label') === title,
+          (section) => section.getAttribute('aria-label') === asked.rule.title,
         ),
       ]}
       pending={pending}
-      error={failure === undefined ? undefined : <FailureMessage failure={failure} />}
-      onConfirm={onAnswer}
+      changed={changed}
+      error={otherFailure === undefined ? undefined : <FailureMessage failure={otherFailure} />}
+      onConfirm={(note) => {
+        onAnswer(note, seen);
+      }}
     />
   );
 }

@@ -183,7 +183,9 @@ export function InboxItem({
             ? t('item.yourself')
             : item.visitEnded
               ? null
-              : t(`kinds.${kind}.happens`)}
+              : item.kind === 'routed_work' && item.subjectType === 'opportunity'
+                ? t('kinds.passed.leadHappens')
+                : t(`kinds.${kind}.happens`)}
         </p>
       )}
     </div>
@@ -231,6 +233,7 @@ function Holds({
       {item.visitEnded && item.answers === null ? (
         <NoticeBand tone="plain" title={ended('visitEnded')} />
       ) : null}
+      {item.kind === 'routed_work' ? <PassedOn item={item} /> : null}
       <Answered item={item} />
       <WroteAgain item={item} live newTab />
       {suggestedQuote(item) ? (
@@ -279,6 +282,11 @@ function BoxError({ name }: { name: string }) {
       {t(name === 'body' ? 'noReply' : 'noTime')}
     </span>
   );
+}
+
+/** What stands of an enquiry that was passed on, before its facts. */
+function PassedOn({ item }: { item: InboxItemDto }) {
+  return <p className="font-medium">{useInboxWords().passedSays(item)}</p>;
 }
 
 /** The customer's own words above the reply, as text and never as markup. */

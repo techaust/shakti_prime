@@ -3501,6 +3501,13 @@
       "when": 1798164108172,
       "tag": "0499_vs_assistants_decided_index",
       "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1798188478754,
+      "tag": "0500_vs_assistants_routed_work_rls",
+      "breakpoints": true
     }
   ]
 }

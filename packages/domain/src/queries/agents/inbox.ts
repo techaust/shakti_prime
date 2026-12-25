@@ -157,6 +157,9 @@ export const inboxGrants = (): readonly PermissionKey[] => [
   'agents.inbox.act',
   'crm.account.read',
   'crm.lead.read',
+  // Who may give a lead to somebody has the work handed over about it.
+  'crm.lead.assign',
+  'crm.lead.write',
   ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
     type.requirements.map((r) => r.permission),
   ),
@@ -203,12 +206,15 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
   }));
   const names = await peopleNames(
     ctx,
-    typed.flatMap(({ type, proposed }) =>
-      (type?.summary ?? [])
+    typed.flatMap(({ row, type, proposed }) => [
+      ...(row.item.kind === 'routed_work' && row.item.assigneeId !== null
+        ? [row.item.assigneeId]
+        : []),
+      ...(type?.summary ?? [])
         .filter((f) => f.kind === 'person')
         .map((f) => proposed[f.name])
         .filter((v): v is string => typeof v === 'string' && IdSchema.safeParse(v).success),
-    ),
+    ]),
   );
   const templates = await templateLabels(
     ctx,
@@ -238,6 +244,7 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
     ctx,
     typed.map(({ row, proposed }) => ({
       itemId: row.item.id,
+      handedLead: row.item.kind === 'routed_work' && row.item.subjectType === 'opportunity',
       actionType: row.actionType,
       subjectId: row.item.subjectId,
       readsLead: row.accountId !== null,
@@ -290,7 +297,8 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
         visitEnded: visitEnded.has(r.item.agentActionId ?? ''),
         project: projects.get(r.item.id) ?? null,
         answers: answered.get(r.item.id) ?? null,
-        summary: type === undefined ? [] : summaryFields(type, proposed, names),
+        summary:
+          type === undefined ? handedTo(r.item, names) : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
         details: details.get(r.item.id),
@@ -303,6 +311,22 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
     more: rows.length > input.limit,
   };
 }
+
+/** Whom work was handed to: whoever may give its lead to somebody reads it too. */
+const handedTo = (
+  item: { kind: string; assigneeId: string | null },
+  names: ReadonlyMap<string, string>,
+): InboxItemDto['summary'] =>
+  item.kind !== 'routed_work' || item.assigneeId === null
+    ? []
+    : [
+        {
+          name: 'assigneeId',
+          kind: 'person',
+          value: item.assigneeId,
+          label: names.get(item.assigneeId) ?? null,
+        },
+      ];
 
 /** How long Meta goes on trying to deliver a message: one that comes late keeps when it was sent. */
 const LATE_DELIVERY_DAYS = 7;

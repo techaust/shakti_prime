@@ -429,16 +429,21 @@ export const InboxLeadDto = z
   .strict();
 export type InboxLeadDto = z.infer<typeof InboxLeadDto>;
 
+/** How far a lead handed to a person has come: nobody called it, somebody did, or it is qualified. */
+export const HandedLeadStandsSchema = z.enum(['not_called', 'called', 'qualified']);
+export type HandedLeadStands = z.infer<typeof HandedLeadStandsSchema>;
+
 /**
  * What a suggestion would do, for the kinds whose summary and fields do not say it, shown as read:
  * the customer details it would save, or the two leads it would put forward as one enquiry (one
- * lead when the caller reads only that one).
+ * lead when the caller reads only that one). Of a lead handed to a person, how far it has come.
  */
 export const InboxDetailsDto = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('qualification'), facts: LeadQualificationFactsSchema }).strict(),
   z
     .object({ kind: z.literal('same_enquiry'), leads: z.array(InboxLeadDto).min(1).max(2) })
     .strict(),
+  z.object({ kind: z.literal('handed_lead'), stands: HandedLeadStandsSchema }).strict(),
 ]);
 export type InboxDetailsDto = z.infer<typeof InboxDetailsDto>;
 
