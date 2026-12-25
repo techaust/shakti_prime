@@ -386,6 +386,14 @@ No file of the database, the domain or the contracts changed after `65c497f7f`, 
 
 **Pictures to make** (none made here): `home-work.spec.ts` `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts` and `home-hr`, on three projects. The five that stand on the computer in light are older than these screens. The words of a visit under way may change `home-converter` and `home-lead` of `home.spec.ts` on a phone.
 
+### 25-12-2026, the lead: seat 2's review, ruled
+
+**H1, M1 to M4 and L1 to L9, all before the merge,** each with its case. For H1 the rule goes into the read and not only into the condition: a hold the reader may not know is answered as "waits, ask Accounts", never as nothing; look for the same silence in every other read of the six homes. M1 and M2: whatever is cut says how many more, everywhere on Home.
+
+Of the walk: `fix/fu-next-person` adds lines to these homes later (its cut 2); leave its place and build nothing of it here.
+
+Then **take in `origin/join/two`** by one merge commit (this slice's migrations behind its last one; purchasing's, the settings' and People's new addresses are there, and `fix/fu-first-morning` writes on the Executive's Home beside you: the six work homes are yours alone), the whole checks, and `report: vs-home-work ready` with the six scored again. The lead reads the difference; no further review.
+
 ## Review
 
 ### 25-12-2026, seat 2 (lane 953)
