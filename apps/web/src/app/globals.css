@@ -88,7 +88,11 @@ html:has([data-shell]) {
 
   /* What a page does: beside the title, and on a phone in a bar above the shell's own. */
   [data-action-bar] {
-    @apply foot-bar:bg-surface foot-bar:border-border foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:flex-nowrap foot-bar:items-stretch foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5 flex min-w-0 shrink-0 flex-wrap items-center gap-2;
+    @apply foot-bar:bg-surface foot-bar:border-border foot-bar:@container foot-bar:fixed foot-bar:inset-x-0 foot-bar:bottom-phone-bar foot-bar:z-20 foot-bar:items-stretch foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5 flex min-w-0 shrink-0;
+  }
+
+  [data-action-row] {
+    @apply foot-bar:flex-nowrap foot-bar:grow foot-bar:items-stretch flex min-w-0 flex-wrap items-center gap-2;
   }
 
   /* A form's says how many changes are not saved, what Save does and why it did not go through. */
@@ -100,24 +104,36 @@ html:has([data-shell]) {
     @apply min-w-0 md:max-w-72 md:text-right;
   }
 
-  [data-action-bar='form'] > div {
-    @apply flex items-center gap-2 max-md:items-stretch;
-  }
-
   /* A button may be one that this person does not get and draws nothing: More then stands beside the
      title, never alone in the bar. */
   [data-action-bar]:not(:has([data-action]:not(:empty))) {
-    @apply foot-bar:static foot-bar:border-0 foot-bar:p-0;
+    @apply foot-bar:@container-normal foot-bar:static foot-bar:border-0 foot-bar:p-0;
   }
 
   [data-action] {
     @apply flex min-w-0 empty:hidden max-md:flex-auto;
+  }
+
+  /* With large text on a small phone a button is never narrower than its longest word: where the
+     words of two do not fit beside each other, the second stands on a line of its own. */
+  @container (width < 12rem) {
+    [data-action-row] {
+      @apply flex-wrap;
+    }
+
+    [data-action] {
+      @apply min-w-min flex-[1_1_min-content];
+    }
   }
 }
 
 @layer utilities {
   [data-action] > * {
     @apply max-md:h-auto max-md:min-h-control-phone max-md:min-w-0 max-md:flex-1 max-md:px-2 max-md:py-1 max-md:text-center max-md:whitespace-normal;
+
+    @container (width < 12rem) {
+      min-width: min-content;
+    }
   }
 
   /* The names of the two columns of the notification settings stay in sight (`NotificationSettings`),

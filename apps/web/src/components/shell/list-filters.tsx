@@ -16,6 +16,7 @@ import {
 } from 'react';
 import { formatCount } from '../../screens/format';
 import { addressWith, searchToKeep } from './list-filter-address';
+import { useNoSignalHold, type Choice } from './no-signal-hold';
 
 /** The search box of a list. */
 export interface ListSearch {
@@ -46,7 +47,7 @@ export type ListFilter = {
 const ON = '1';
 
 /** No choice is on its way. */
-const NOTHING: Readonly<Record<string, string>> = {};
+const NOTHING: Choice = {};
 
 /** How long the typing rests before the list is searched. */
 const TYPING_REST_MS = 300;
@@ -82,19 +83,35 @@ export function ListFilters({
   // What was chosen, shown at once until the address that carries it has arrived, or has failed to.
   // Each choice goes with the ones before it that are still on their way, so that two quick presses
   // do not undo each other; one that takes the last back is asked for as well, and stops it.
-  const [asked, addAsked] = useOptimistic(
-    NOTHING,
-    (before, change: Readonly<Record<string, string>>) => ({ ...before, ...change }),
-  );
-  const chosen = (name: string) => asked[name] ?? params.get(name) ?? '';
-  const ask = (change: Readonly<Record<string, string>>) => {
-    startTransition(() => {
-      addAsked(change);
-      router.replace(
-        addressWith(pathname, params.toString(), { ...asked, ...change }, startsOver),
-        { scroll: false },
+  const [asked, addAsked] = useOptimistic(NOTHING, (before, change: Choice) => ({
+    ...before,
+    ...change,
+  }));
+  /** What is on its way, until the address says it. */
+  const asking = useRef<{ choice: Choice; address: string }>(undefined);
+  useEffect(() => {
+    asking.current = undefined;
+  }, [params]);
+  const send = (choice: Choice, anew = false) => {
+    const address = addressWith(pathname, params.toString(), choice, startsOver);
+    asking.current = anew ? undefined : { choice, address };
+    if (anew) window.location.replace(address);
+    else
+      startTransition(() => {
+        addAsked(choice);
+        router.replace(address, { scroll: false });
+      });
+  };
+  const { held, hold } = useNoSignalHold(asking, send);
+  const chosen = (name: string) => held?.[name] ?? asked[name] ?? params.get(name) ?? '';
+  const ask = (change: Choice) => {
+    const choice = { ...asked, ...held, ...change };
+    if (window.navigator.onLine && held === undefined) send(choice);
+    // Taken back before the signal was: the list shows it already, and nothing waits.
+    else
+      hold(
+        Object.keys(choice).every((n) => (params.get(n) ?? '') === choice[n]) ? undefined : choice,
       );
-    });
   };
 
   const kept = search === undefined ? '' : chosen(search.param);
@@ -265,6 +282,7 @@ export function ListFilters({
       </div>
       {/* Always here, so that a screen reader hears the words arrive. */}
       <div id={note} role="status" className="text-text-muted text-body-dense">
+        {held === undefined ? null : <p className="pt-1.5">{t('noSignal')}</p>}
         {short ? <p className="pt-1.5">{t('tooShort', { least: search.least })}</p> : null}
       </div>
     </div>

@@ -1396,7 +1396,8 @@
     },
     "filters": {
       "clear": "Clear",
-      "tooShort": "Type {least} letters or more to search."
+      "tooShort": "Type {least} letters or more to search.",
+      "noSignal": "You have no signal. The list stays as it is, and changes by itself once you are back online."
     },
     "companies": "Companies you can see",
     "signOut": "Sign out",

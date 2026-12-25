@@ -149,10 +149,10 @@ export function PageLayout({
                     <p className="text-text-muted text-body-dense">{form.note}</p>
                   ) : null}
                   {form.failure}
-                  <div>{buttons}</div>
+                  <div data-action-row>{buttons}</div>
                 </>
               ) : (
-                buttons
+                <div data-action-row>{buttons}</div>
               )}
             </div>
           ) : (
