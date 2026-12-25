@@ -185,7 +185,16 @@ export async function NextVisits({ reach }: { reach: HomeReach }) {
               </ScreenLink>
             ),
           },
-          { id: 'customer', header: t('customer'), phoneLabel: null, cell: (v) => v.name },
+          ...(visits.some((v) => v.name !== null)
+            ? [
+                {
+                  id: 'customer',
+                  header: t('customer'),
+                  phoneLabel: null,
+                  cell: (v: (typeof visits)[number]) => v.name,
+                },
+              ]
+            : []),
           { id: 'day', header: t('day'), phoneLabel: null, cell: (v) => dayOf(v.startsAt) },
           {
             id: 'time',

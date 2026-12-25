@@ -291,7 +291,10 @@ const LOW_SHOWN = 3;
 export async function StockCounts({ reach }: { reach: HomeReach }) {
   const counts = await homeOpenCounts();
   if (!counts.ok) return <FailedPart part="counts" failure={firstFailure(counts)} />;
-  const rows = counts.data.flatMap((c) => c.rows);
+  // What there is still to count comes before what waits for its check by somebody else.
+  const rows = counts.data
+    .flatMap((c) => c.rows)
+    .sort((a, b) => Number(a.state === 'review') - Number(b.state === 'review'));
   if (rows.length === 0) return null;
   const t = await getTranslations('home.counts');
   const cut = counts.data.some((c) => c.more) || rows.length > LOW_SHOWN;
@@ -322,7 +325,7 @@ export async function StockCounts({ reach }: { reach: HomeReach }) {
               detail={
                 checks
                   ? t('review')
-                  : progress === null
+                  : progress === null || progress.itemsInBins === 0
                     ? t('open')
                     : t('counted', {
                         counted: progress.itemsInBins - Math.min(left, progress.itemsInBins),

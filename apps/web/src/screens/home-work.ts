@@ -203,6 +203,26 @@ export function addLanes(
   return [...stages.values()].filter((s) => s.count > 0);
 }
 
+/**
+ * The steps of several companies' month, one line for those that stand alike: the first of them
+ * that can be done gives the line its button, and once it is done the next one does.
+ */
+export function alike<
+  S extends { title: string; detail: string; company: string; action?: unknown },
+>(steps: readonly S[]): { first: S; companies: string[] }[] {
+  const lines = new Map<string, S[]>();
+  for (const step of steps) {
+    const key = `${step.title}/${step.detail}`;
+    lines.set(key, [...(lines.get(key) ?? []), step]);
+  }
+  return [...lines.values()].flatMap((same) => {
+    const first = same.find((s) => s.action !== undefined) ?? same[0];
+    if (first === undefined) return [];
+    const others = same.filter((s) => s !== first);
+    return [{ first, companies: [first, ...others].map((s) => s.company) }];
+  });
+}
+
 /** How many days the month of `today` (`YYYY-MM-DD`) still has after it. */
 export function daysToMonthEnd(today: string): number {
   const [year = 0, month = 1, day = 1] = today.split('-').map(Number);

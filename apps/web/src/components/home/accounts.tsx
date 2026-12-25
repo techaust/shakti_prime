@@ -55,7 +55,8 @@ export async function readSums(): Promise<
 export async function WhoToAsk({ reach }: { reach: HomeReach }) {
   const asked = await homeWhoToAsk();
   if (!asked.ok) return <FailedPart part="whoToAsk" failure={firstFailure(asked)} />;
-  if (asked.data.length === 0) return null;
+  // With nothing past its date *Money to come in* says so, once.
+  if (asked.data.every((a) => a.rows.length === 0)) return null;
   const t = await getTranslations('home.ask');
   const say = await getTranslations('home.waiting');
   const customers = asked.data.reduce((n, a) => n + a.customers, 0);
@@ -80,56 +81,52 @@ export async function WhoToAsk({ reach }: { reach: HomeReach }) {
           }
         : {})}
     >
-      {rows.length === 0 ? (
-        <p className="text-text-muted">{t('empty')}</p>
-      ) : (
-        <PlainTable
-          caption={t('caption')}
-          rows={rows}
-          rowKey={(r) => `${String(r.entityId)}/${r.accountId}`}
-          columns={[
-            {
-              id: 'customer',
-              header: t('customer'),
-              primary: true,
-              cell: (r) => (
-                <ScreenLink
-                  opens={reach.opens(r.entityId, 'finance-ageing')}
-                  href={customerDuesHref(String(r.entityId), r.accountId, paymentsDuePlace({}))}
-                  className={LINK}
-                >
-                  {r.name ?? say('customer')}
-                </ScreenLink>
-              ),
-            },
-            { id: 'about', header: t('about'), phoneLabel: null, cell: about },
-            {
-              id: 'late',
-              header: t('late'),
-              align: 'end',
-              numeric: true,
-              phonePlace: 'line',
-              cell: (r) => t('days', { count: r.daysLate }),
-            },
-            {
-              id: 'reminder',
-              header: t('reminder'),
-              align: 'end',
-              numeric: true,
-              phonePlace: 'line',
-              cell: (r) => (r.lastReminderOn === null ? t('never') : formatDate(r.lastReminderOn)),
-            },
-            {
-              id: 'owes',
-              header: t('owes'),
-              align: 'end',
-              numeric: true,
-              phonePlace: 'end',
-              cell: (r) => rupees(r.owed),
-            },
-          ]}
-        />
-      )}
+      <PlainTable
+        caption={t('caption')}
+        rows={rows}
+        rowKey={(r) => `${String(r.entityId)}/${r.accountId}`}
+        columns={[
+          {
+            id: 'customer',
+            header: t('customer'),
+            primary: true,
+            cell: (r) => (
+              <ScreenLink
+                opens={reach.opens(r.entityId, 'finance-ageing')}
+                href={customerDuesHref(String(r.entityId), r.accountId, paymentsDuePlace({}))}
+                className={LINK}
+              >
+                {r.name ?? say('customer')}
+              </ScreenLink>
+            ),
+          },
+          { id: 'about', header: t('about'), phoneLabel: null, cell: about },
+          {
+            id: 'late',
+            header: t('late'),
+            align: 'end',
+            numeric: true,
+            phonePlace: 'line',
+            cell: (r) => t('days', { count: r.daysLate }),
+          },
+          {
+            id: 'reminder',
+            header: t('reminder'),
+            align: 'end',
+            numeric: true,
+            phonePlace: 'line',
+            cell: (r) => (r.lastReminderOn === null ? t('never') : formatDate(r.lastReminderOn)),
+          },
+          {
+            id: 'owes',
+            header: t('owes'),
+            align: 'end',
+            numeric: true,
+            phonePlace: 'end',
+            cell: (r) => rupees(r.owed),
+          },
+        ]}
+      />
     </Section>
   );
 }

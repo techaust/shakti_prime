@@ -1571,6 +1571,9 @@
       "tone": {
         "done": "Done",
         "to_come": "To come",
+        "on_now": "On now",
+        "not_done": "Not marked done yet",
+        "packed": "Packed",
         "late": "Late",
         "cameIn": "Came in",
         "expected": "Expected today",
@@ -1668,7 +1671,8 @@
         "match": "Match",
         "pay": "Pay",
         "bookVisit": "Book",
-        "addNumber": "Add number"
+        "addNumber": "Add number",
+        "fileIt": "File"
       },
       "buttonFor": "{button}: {what}",
       "days": "{count, plural, one {# day late} other {# days late}}",
@@ -2096,8 +2100,8 @@
       "order": "Order",
       "state": "Where it stands",
       "ready": "Ready to leave",
-      "orderItems": "{number}, {count, plural, one {# item} other {# items}}",
-      "transfer": "To another store, {count, plural, one {# item} other {# items}}",
+      "orderItems": "{number}{count, plural, =0 {} one {, # item} other {, # items}}",
+      "transfer": "To another store{count, plural, =0 {} one {, # item} other {, # items}}",
       "holdsMore": "Held: {hold} and {count} more",
       "held": "Held: {hold}"
     },
@@ -2166,6 +2170,7 @@
       "visit": "Visit",
       "customer": "Customer",
       "who": "Who",
+      "state": "State",
       "time": "Time",
       "span": "{from} to {to}"
     },
@@ -2226,7 +2231,6 @@
       "title": "Who to ask first",
       "caption": "Customers whose money is past its date, the longest first",
       "link": "All {count} customers",
-      "empty": "Nobody’s money is past its date.",
       "customer": "Customer",
       "about": "For",
       "order": "{number}, due on {date}",
@@ -2248,7 +2252,6 @@
     "monthEnd": {
       "title": "Month end",
       "ends": "{month} ends {count, plural, =0 {today} one {tomorrow} other {in # days}}. It can be closed from {date}.",
-      "inCompany": "{step} {company}.",
       "ofCompany": "{step}, {company}",
       "stock": "Month-end stock in Tally",
       "stockDone": "{month} is recorded.",
@@ -2270,7 +2273,7 @@
       "askedDays": "{who} asked for {count, plural, one {# day} other {# days}} of leave",
       "day": "{from}.",
       "days": "{from} to {to}.",
-      "left": "{count, plural, one {# day of it left.} other {# days of it left.}}",
+      "left": "{count, plural, =0 {No days left to take.} one {# day left to take.} other {# days left to take.}}",
       "nobodyAway": "Nobody else is away then.",
       "away": "{names} {count, plural, one {is} other {are}} away then.",
       "awayMore": "{names} and {count} more are away then."

@@ -60,7 +60,11 @@ async function inOrder(page: Page, first: Locator): Promise<void> {
   const [waits, line] = await Promise.all([first.boundingBox(), day(page).boundingBox()]);
   if (waits === null || line === null) throw new Error('a part is not on the page');
   if (projectName() === 'phone') expect(waits.y).toBeLessThan(line.y);
-  else expect(line.y).toBeLessThan(waits.y);
+  else {
+    expect(line.y).toBeLessThan(waits.y);
+    // Yet what waits begins on the first screen, with its first line in sight.
+    expect(waits.y).toBeLessThan(640);
+  }
 }
 
 /** The picture, and then what would change it: large text, a finger and the keyboard. */
@@ -168,7 +172,13 @@ journey('homeProjects', 'the project manager', async (page) => {
   await expect(
     day(page).getByText(engineers.third).filter({ visible: true }).first(),
   ).toBeVisible();
-  await expect(mark(page, /^Away/)).toBeVisible();
+  const away = mark(page, /^Away/);
+  await expect(away).toBeVisible();
+  // Away the whole day, so on a computer it runs through the whole line.
+  if (projectName() !== 'phone') {
+    const [from, all] = await Promise.all([away.boundingBox(), day(page).boundingBox()]);
+    expect((from?.width ?? 0) / (all?.width ?? 1)).toBeGreaterThan(0.7);
+  }
   await expect(main(page).getByText('A private reason')).toHaveCount(0);
   await expect(row(page, 'Tomorrow', j.projects.tomorrow)).toContainText('10:00 to 11:30');
   await expect(part(page, 'Subsidy, by stage')).toContainText('Portal registration');
@@ -190,6 +200,7 @@ journey('homeEngineer', 'the field engineer', async (page) => {
   await expect(job).toContainText('on the way');
   await expect(job.getByRole('link')).toHaveCount(0);
   await expect(mark(page, /Checked in at 09:06/)).toBeVisible();
+  if (projectName() === 'phone') await expect(day(page)).toContainText('On now');
   await expect(part(page, 'Next visits')).toContainText('Dudu, Site survey');
   await expect(part(page, 'Your claims')).toContainText('₹860');
   await expect(part(page, 'Your claims')).toContainText('₹420');
@@ -232,7 +243,7 @@ journey('homeHr', 'HR', async (page) => {
   const waits = part(page, 'Waits for you');
   await inOrder(page, waits);
   const asks = line(page, `${j.hr.asks} asked for 2 days of leave`);
-  await expect(asks).toContainText('6 days of it left.');
+  await expect(asks).toContainText('6 days left to take.');
   await expect(asks).toContainText('Nobody else is away then.');
   await expect(line(page, `${j.hr.alsoAsks} asked for 1 day of leave`)).toBeVisible();
   await expect(mark(page, /people/)).toBeVisible();

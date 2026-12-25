@@ -264,21 +264,31 @@ describe('the store', () => {
       {
         entityId: 1,
         rows: [
+          { ...count, id: 'done', state: 'review', progress: null },
           {
             ...count,
             id: 'going',
             state: 'counting',
             progress: { itemsInBins: 22, toCount: 6, recountOpen: 2 },
           },
-          { ...count, id: 'done', state: 'review', progress: null },
+          {
+            ...count,
+            id: 'new',
+            state: 'counting',
+            progress: { itemsInBins: 0, toCount: 0, recountOpen: 0 },
+          },
         ],
         more: false,
       },
     ];
     const shown = await html(<StockCounts reach={reach} />);
     expect(shown).toContain('14 of 22 items counted.');
-    expect(shown).toContain('Counted. It waits for its check.');
-    expect(shown.match(/href=/g)).toHaveLength(1);
+    expect(shown).toContain('Not started yet.');
+    // What there is to count comes before what waits for somebody else.
+    expect(shown.indexOf('Counted. It waits for its check.')).toBeGreaterThan(
+      shown.indexOf('Not started yet.'),
+    );
+    expect(shown.match(/href=/g)).toHaveLength(2);
   });
 });
 
@@ -535,6 +545,11 @@ describe('Accounts', () => {
     expect(shown).not.toMatch(/record a payment/i);
   });
 
+  it('leaves out who to ask when nobody is late, since the money to come in says so', async () => {
+    answers.by.homeWhoToAsk = [{ entityId: 1, customers: 0, pastDue: '0.00', rows: [] }];
+    expect(await html(<WhoToAsk reach={reach} />)).toBe('');
+  });
+
   it('leaves the dealers out when none is over', async () => {
     answers.by.homeDealersOver = [{ entityId: 1, count: 0, rows: [] }];
     expect(await html(<DealersOver reach={reach} />)).toBe('');
@@ -560,7 +575,7 @@ describe('HR', () => {
     const shown = await html(<LeavesAsked reach={reach} primary />);
     expect(shown).toContain('Aman asked for 2 days of leave');
     expect(shown).toContain(
-      '28-12-2026 to 29-12-2026. 6 days of it left. Nobody else is away then.',
+      '28-12-2026 to 29-12-2026. 6 days left to take. Nobody else is away then.',
     );
     expect(shown).toContain('Yusuf, Tara, Rakesh and 2 more are away then.');
   });
@@ -603,6 +618,20 @@ describe('HR', () => {
     const done = await html(<MonthEnd section="hr" reach={reach} companies={companies} />);
     expect(done).toContain('November 2026 was made on 03-12-2026.');
     expect(done).not.toContain('href=');
+  });
+
+  it('says a step once where it stands alike in several companies, each by its name', async () => {
+    answers.by.homeHrMonth = [1, 2].map((entityId) => ({
+      entityId,
+      month: '2026-11',
+      stock: null,
+      incentives: null,
+      salarySheet: { madeAt: null },
+    }));
+    const shown = await html(<MonthEnd section="hr" reach={reach} companies={companies} />);
+    expect(shown).toContain('November 2026 is not made yet. Shakti Supreme, Shakti Motor Pumps.');
+    expect(shown.match(/href=/g)).toHaveLength(1);
+    expect(shown).toContain('Make: Salary sheet, Shakti Supreme');
   });
 
   it('tells Accounts of the stock to record and that the sheet comes from HR', async () => {

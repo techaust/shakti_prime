@@ -12,6 +12,7 @@ import {
   listCompany,
   visitsOf,
   type DayOfVisits,
+  alike,
 } from './home-work';
 
 // 11:00 in India on a Wednesday.
@@ -263,4 +264,28 @@ it('counts the days to the end of the month', () => {
   expect(daysToMonthEnd('2026-12-23')).toBe(8);
   expect(daysToMonthEnd('2027-02-28')).toBe(0);
   expect(daysToMonthEnd('2028-02-28')).toBe(1);
+});
+
+describe('alike', () => {
+  const step = (title: string, detail: string, company: string, action?: string) => ({
+    title,
+    detail,
+    company,
+    ...(action === undefined ? {} : { action }),
+  });
+
+  it('puts a step that stands alike in several companies on one line, with a button to do it', () => {
+    const lines = alike([
+      step('Salary sheet', 'Not made yet.', 'One'),
+      step('Incentives', 'Not worked out yet.', 'One'),
+      step('Salary sheet', 'Not made yet.', 'Two', 'make two'),
+      step('Salary sheet', 'Made.', 'Three'),
+    ]);
+    expect(lines.map((l) => [l.first.title, l.first.detail, l.companies])).toEqual([
+      ['Salary sheet', 'Not made yet.', ['Two', 'One']],
+      ['Incentives', 'Not worked out yet.', ['One']],
+      ['Salary sheet', 'Made.', ['Three']],
+    ]);
+    expect(lines[0]?.first.action).toBe('make two');
+  });
 });

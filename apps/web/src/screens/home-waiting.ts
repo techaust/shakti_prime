@@ -113,7 +113,8 @@ export type WaitingButton =
   | 'send'
   | 'bookVisit'
   | 'match'
-  | 'pay';
+  | 'pay'
+  | 'fileIt';
 
 interface KindRule {
   icon: typeof CallIcon;
@@ -382,7 +383,7 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     late: false,
     screen: 'projects-approvals',
     row: (r) => paperHref({ entityId: r.entityId, intakeId: r.id }, { group: 'paper' }),
-    button: 'check',
+    button: 'fileIt',
     list: approvalsOf('paper'),
   },
   tally_records_unmatched: {

@@ -6,7 +6,7 @@ import { purchaseHref, PURCHASES_PATH } from '../../screens/buying-links';
 import { formatCount, formatTime } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
 import type { DaySection } from '../../screens/home';
-import { addPeople, minutesToday } from '../../screens/home-day';
+import { addPeople, minutesToday, visitTone } from '../../screens/home-day';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { atWorkToday, engineerLanes, listCompany } from '../../screens/home-work';
 import { istDay } from '../../screens/ist';
@@ -27,9 +27,12 @@ import { homeWords } from './words';
 // The lanes the homes of the work add to the day line (docs/runs/phase7/vs-home-work.md). A read
 // that fails leaves its lane out: the part it belongs to says so in its own place.
 
+/** A mark that may run through the whole line, for a person away the whole day. */
+type WorkMark = DayMark & { through?: true };
+
 /** A lane of the work, and what stands behind it that the read itself left out. */
 export interface WorkLane {
-  lane: DayLane;
+  lane: Omit<DayLane, 'items'> & { items: readonly WorkMark[] };
   /** Marks beyond those of the lane, and the list that holds them all where it opens. */
   rest?: { count: number; href: Route | undefined };
 }
@@ -73,7 +76,10 @@ async function comingIn(reach: HomeReach, now: Date): Promise<WorkLane[]> {
 }
 
 /** A lane for each person on a visit or away, and how many others the schedule has. */
-async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[]; more: number }> {
+async function engineers(
+  reach: HomeReach,
+  now: Date,
+): Promise<{ lanes: WorkLane['lane'][]; more: number }> {
   const days = await readScheduleToday();
   if (!days.ok) return { lanes: [], more: 0 };
   const t = await getTranslations('home.day');
@@ -82,7 +88,7 @@ async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[
   const { lanes, more } = engineerLanes(days.data, now);
   return {
     more: more + days.data.reduce((n, d) => n + d.moreLanes, 0),
-    lanes: lanes.map((lane): DayLane => {
+    lanes: lanes.map((lane): WorkLane['lane'] => {
       const visits = lane.visits.map((v): DayMark => {
         const from = minutesToday(v.startsAt, now) ?? 0;
         const to = minutesToday(v.endsAt, now);
@@ -97,7 +103,7 @@ async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[
                   ? 'tone.done'
                   : v.state === 'proposed'
                     ? 'tone.proposed'
-                    : 'tone.to_come',
+                    : `tone.${visitTone(v, now)}`,
               ),
           timeText: t('times.span', { from: formatTime(v.startsAt), to: formatTime(v.endsAt) }),
           from,
@@ -107,7 +113,7 @@ async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[
             : {}),
         };
       });
-      const away = lane.away.map((a, i): DayMark => {
+      const away = lane.away.map((a, i): WorkMark => {
         const from = minutesToday(a.startsAt, now);
         const to = minutesToday(a.endsAt, now);
         // Away since before today, or into tomorrow, is the whole of the line on that side.
@@ -124,7 +130,7 @@ async function engineers(reach: HomeReach, now: Date): Promise<{ lanes: DayLane[
               : to === undefined
                 ? t('times.since', { from: formatTime(a.startsAt) })
                 : t('times.span', { from: formatTime(a.startsAt), to: formatTime(a.endsAt) }),
-          ...(whole ? {} : { from: from ?? 0, ...(to === undefined ? {} : { to }) }),
+          ...(whole ? { through: true } : { from: from ?? 0, ...(to === undefined ? {} : { to }) }),
         };
       });
       const [first] = lane.visits;
@@ -244,14 +250,14 @@ async function moneyToday(now: Date): Promise<DayLane[]> {
 }
 
 /** The day's people: at work, not in yet, and on leave. */
-async function staff(now: Date): Promise<DayLane[]> {
+async function staff(now: Date): Promise<WorkLane['lane'][]> {
   const days = await readStaffToday();
   if (!days.ok || days.data.length === 0) return [];
   const t = await getTranslations('home.day');
   const people = days.data.map((d) => d.people);
   const sum = addPeople(people);
   const minute = minutesToday(now.toISOString(), now) ?? 0;
-  const lanes: DayLane[] = [];
+  const lanes: WorkLane['lane'][] = [];
   if (sum.atWork > 0) {
     lanes.push({
       id: 'staff_at_work',
@@ -301,6 +307,7 @@ async function staff(now: Date): Promise<DayLane[]> {
           state: 'next',
           stateText: t('tone.away'),
           timeText: t('times.allDay'),
+          through: true,
         },
       ],
     });
@@ -315,7 +322,7 @@ export async function workLanes(
 ): Promise<{ lanes: WorkLane[]; more: number }> {
   const now = await readNow();
   const has = (...of: DaySection[]) => of.some((s) => sections.includes(s));
-  const none = Promise.resolve<DayLane[]>([]);
+  const none = Promise.resolve<WorkLane['lane'][]>([]);
   const [goods, visits, own, money, day] = await Promise.all([
     has('store', 'inventory') ? comingIn(reach, now) : [],
     has('project') ? engineers(reach, now) : { lanes: [], more: 0 },

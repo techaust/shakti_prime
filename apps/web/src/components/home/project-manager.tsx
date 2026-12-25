@@ -109,6 +109,7 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
   const words = await homeWords(now);
   const nameOf = await visitNamer(words);
   const visits = visitsOf(days.data);
+  const shown = visits.slice(0, VISITS);
   const count = days.data.reduce((n, d) => n + d.visits, 0);
   const day = istDay(new Date(now.getTime() + 24 * 60 * 60 * 1000));
   return (
@@ -129,7 +130,7 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
       ) : (
         <PlainTable
           caption={t('caption')}
-          rows={visits.slice(0, VISITS)}
+          rows={shown}
           rowKey={(v) => v.id}
           columns={[
             {
@@ -153,6 +154,16 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
               phoneLabel: null,
               cell: (v) => v.who.join(', '),
             },
+            ...(shown.some((v) => v.state === 'proposed')
+              ? [
+                  {
+                    id: 'state',
+                    header: t('state'),
+                    phoneLabel: null,
+                    cell: (v: VisitOf) => states(v.state === 'proposed' ? 'proposed' : 'confirmed'),
+                  },
+                ]
+              : []),
             {
               id: 'time',
               header: t('time'),
@@ -160,16 +171,7 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
               numeric: true,
               phonePlace: 'end',
               phoneLabel: null,
-              cell: (v) => (
-                <>
-                  {t('span', { from: formatTime(v.startsAt), to: formatTime(v.endsAt) })}
-                  {v.state === 'proposed' ? (
-                    <span className="text-text-muted text-body-dense block whitespace-normal">
-                      {states('proposed')}
-                    </span>
-                  ) : null}
-                </>
-              ),
+              cell: (v) => t('span', { from: formatTime(v.startsAt), to: formatTime(v.endsAt) }),
             },
           ]}
         />

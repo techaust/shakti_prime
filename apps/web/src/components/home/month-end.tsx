@@ -6,7 +6,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { homeAccountsMonth, homeHrMonth } from '../../actions/home-work';
-import { daysToMonthEnd } from '../../screens/home-work';
+import { alike, daysToMonthEnd } from '../../screens/home-work';
 import type { HomeReach } from '../../screens/home-waiting';
 import { incentivesHref } from '../../screens/incentives';
 import { istDay } from '../../screens/ist';
@@ -66,7 +66,8 @@ export async function MonthEnd({
       id: `${id}-${String(m.entityId)}`,
       icon,
       title,
-      detail: several ? t('inCompany', { step: detail, company }) : detail,
+      detail,
+      company,
       action,
     });
     return [
@@ -134,6 +135,15 @@ export async function MonthEnd({
     ];
   });
   if (steps.length === 0) return null;
+  const say = await getTranslations('home.waiting');
+  /** The companies where a step stands alike, in words: two by name and a count of the rest. */
+  const inCompanies = (names: readonly string[]) => {
+    const [one = '', two] = names;
+    const shown = two === undefined ? one : `${one}, ${two}`;
+    return names.length > 2
+      ? say('namesMore', { names: shown, count: names.length - 2 })
+      : say('names', { names: shown });
+  };
   return (
     <Section title={t('title')}>
       <p className="text-text-muted text-body-dense">
@@ -146,8 +156,14 @@ export async function MonthEnd({
         )}
       </p>
       <TodoList label={t('title')}>
-        {steps.map(({ id, action, ...item }) => (
-          <TodoItem key={id} {...item} {...(action === undefined ? {} : { action })} />
+        {alike(steps).map(({ first, companies: names }) => (
+          <TodoItem
+            key={first.id}
+            icon={first.icon}
+            title={first.title}
+            detail={several ? `${first.detail} ${inCompanies(names)}` : first.detail}
+            {...(first.action === undefined ? {} : { action: first.action })}
+          />
         ))}
       </TodoList>
     </Section>

@@ -13,9 +13,11 @@ import {
   callerLanes,
   dayFrame,
   hoursBeside,
-  inThreeRows,
+  inRows,
   mergeLanes,
   minutesToday,
+  rowsOfStore,
+  visitTone,
 } from '../../screens/home-day';
 import {
   homeListHref,
@@ -36,7 +38,7 @@ import { LINK } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
 import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
-import { workLanes } from './work-lanes';
+import { workLanes, type WorkLane } from './work-lanes';
 
 const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
@@ -134,6 +136,12 @@ export async function HomeDay({
     day.data.lanes.flatMap((l) => l.marks.map((m) => [m.id, l.entityId] as const)),
   );
 
+  /** The state in words: goods that are packed are not to come, nor is a visit that has begun. */
+  const toneOf = (lane: HomeLaneDto['lane'], m: HomeMarkDto) => {
+    if (lane === 'to_leave' && m.tone === 'late') return 'stopped';
+    if (lane === 'to_leave' && m.tone === 'to_come') return 'packed';
+    return lane === 'visits' && m.tone === 'to_come' && !m.allDay ? visitTone(m, now) : m.tone;
+  };
   const toMark = (lane: HomeLaneDto['lane'], m: HomeMarkDto): DayMark => {
     const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
     const to = m.endsAt === null || from === undefined ? undefined : minutesToday(m.endsAt, now);
@@ -150,7 +158,7 @@ export async function HomeDay({
       id: m.id,
       text,
       state: STATE[m.tone],
-      stateText: t(lane === 'to_leave' && m.tone === 'late' ? 'tone.stopped' : `tone.${m.tone}`),
+      stateText: t(`tone.${toneOf(lane, m)}`),
       timeText:
         m.allDay || (from === undefined && m.endsAt === null)
           ? t('times.allDay')
@@ -201,10 +209,14 @@ export async function HomeDay({
     return { count: lane.more, href: restHref(lane.lane, entityIds, istDay(now), reach) };
   };
   /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
-  const withRoom = (own: DayLane, frame: { from: number; to: number }): DayLane => {
+  const withRoom = (
+    own: DayLane,
+    frame: { from: number; to: number },
+    rows: number | undefined,
+  ): DayLane => {
     const rest = restOf(own.id);
     if (rest === undefined) return own;
-    const { shown, left } = inThreeRows(own.items, frame);
+    const { shown, left } = inRows(own.items, frame, rows);
     const count = rest.count + left;
     if (count === 0) return own;
     const { href } = rest;
@@ -253,7 +265,7 @@ export async function HomeDay({
     };
   });
   const moreCallers = team.more + day.data.moreCallers;
-  const lanes = [...kinds, ...work.lanes.map((w) => w.lane), ...callers];
+  const lanes: WorkLane['lane'][] = [...kinds, ...work.lanes.map((w) => w.lane), ...callers];
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
@@ -294,6 +306,18 @@ export async function HomeDay({
   }
   const minutes = lanes.flatMap((l) => l.items.flatMap((m) => [m.from ?? [], m.to ?? []].flat()));
   const frame = dayFrame([...minutes, nowMinute]);
+  // What holds from the start of the day to its end runs through the whole line.
+  const placed = lanes.map((lane) => ({
+    ...lane,
+    items: lane.items.map(({ through, ...m }) => (through === true ? { ...m, ...frame } : m)),
+  }));
+  const rows =
+    sections.includes('store') || sections.includes('inventory')
+      ? rowsOfStore(
+          placed.map((l) => ({ items: l.items, cuts: restOf(l.id) !== undefined })),
+          frame,
+        )
+      : [];
   const clock = (at: number) =>
     `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
   return (
@@ -304,7 +328,7 @@ export async function HomeDay({
         to={frame.to}
         hours={hoursBeside(frame.hours, nowMinute).map((at) => ({ at, text: clock(at) }))}
         now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
-        lanes={lanes.map((lane) => withRoom(lane, frame))}
+        lanes={placed.map((lane, i) => withRoom(lane, frame, rows[i]))}
         emptyText={t('empty')}
         linkAs={MarkLink}
       />
