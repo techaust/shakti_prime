@@ -185,6 +185,19 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 - Between the photo's own write and the draft that names it there are a few milliseconds in which a closed app leaves a selfie and no check-in. The person was not told that they are in, and the photo goes as one no record names.
 - A receipt over 60 days old is dropped as soon as nothing names it, by the brief's rule (60 days after it came). Where the website takes a spend out of a claim and the person then chooses their own version, the change is refused with the sentence that asks for the photo again.
 
+### 25-12-2026, the lead: the review, ruled
+
+**H1, H2, H3, M1, M2 and L1 to L6, all now,** each with the case that fails without it; your engine on a real SQLite file and the real office stays in the repository as the test of it (small enough for CI: the cut points of one of each kind, the long walks behind a script).
+- **H1:** the tests' office refuses as the real one does, from one list both read, so that they cannot part again; each refusal of a claim has a sentence that says what to mend.
+- **H2:** one signature is one command, whatever is written after it; one that can never be taken stops nothing behind it.
+- **H3:** after a refused write the row in memory is read again from the store before anything is sent.
+- **M2:** at the start, and once a day.
+- **The receipt of a claim still on the phone after 60 days:** the phone keeps its own copy until the claim itself has landed, and sends the file again when the office has it no longer. The office's 60 days stand.
+- **A photo kept and the app closed before what names it:** a few milliseconds and nothing was said to be kept: accepted, and said so in the report.
+- **L4:** the hold is told to nobody but an Executive.
+
+`main`'s two migrations and those of `join/two` stand before yours. **Take in `origin/join/two`** at the end, then the whole checks and `report: fu-phone-keeps ready`. Seat 14 brings `fix/fu-phone-empty`, which stands on this branch, behind it.
+
 ## Review
 
 ### 25-12-2026, seat 2: the review (lane 1014)
