@@ -65,6 +65,7 @@ import {
   valuesOf,
   type Customer,
 } from './erasure-support';
+import { arrives, nameOf } from './lead-person-support';
 
 /**
  * One person erased from a customer others share (docs/runs/phase7/fu-erase-own.md): what the data
@@ -2818,6 +2819,25 @@ describe('what was written over while an order is waited for', () => {
     ]);
     for (const record of ['customer', 'sites'] as const)
       expect(erasure.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
+  });
+
+  it('is asked about on a customer of their own too, at a place somebody else asked for', async () => {
+    const own = await customer({ gstin: false });
+    const so = await order(own.account, own.lead, own.site);
+    // His son asks from his phone, and names a place.
+    await arrives('website', { name: nameOf('Vikas'), phone: own.phone });
+    const place = { entityId: ENTITY, accountId: own.account, type: 'borewell' };
+    const { id: siteId } = await run(exec, upsertSite, { ...place, address: 'Lower field' });
+    await asMigrator((m) => m`update opportunities set site_id = ${siteId} where id = ${own.lead}`);
+    const answer = await erase(contact(own.person), 'keep');
+    const address = `Behind the shop of ${own.personName}`;
+    await run(exec, upsertSite, { ...place, siteId, address });
+    await setOrder(so.id, 'cancelled');
+    const items = await itemsOf(answer.id);
+    expect(lines(items)).toEqual([`site:${siteId}`]);
+    for (const item of items) await choose(answer.id, item, 'erase');
+    await eraseNow(answer.id);
+    expect(await placesOf(valuesOf(own))).toEqual([]);
   });
 });
 

@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): every way a lead is made, and whose data it is |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; the brief drafted on seat 6 (lane 758), Opus 5.6 at high, 23-12-2026; the early check built on seat 16 (lane 869) and the rest on seat 16 (lane 943), Opus 5.6 at high, 24-12-2026; the fix round on seat 8, Opus 5.6 at high, 24-12-2026 |
-| State | both reviews' findings are built and stand in the draft of the fix round; its suites and journeys on Postgres have not run on the merged text |
-| Next step | `fix/fu-erase-own` as it is reported ready taken in, one run of the whole suite and one of the journeys, each on a fresh database; then seat 4 looks at its own points again |
+| State | both reviews' findings are built, on the erasure's last text; the whole suite and the journeys have not run on that text |
+| Next step | one run of the whole suite and one of the journeys, each on a fresh database; then seat 4 looks at its own points again |
 
 ## Brief
 Found by `fu-erase-own` (its second question): a lead names its customer and not the person of the customer who asked. When several people are on one customer, an erasure or a copy of somebody's data cannot tell whose a lead is, and a caller cannot tell whom to ask for. It is cheapest before the first real lead.
@@ -344,9 +344,9 @@ What the caller needs to know first is whom they are calling, so all of P1 to P1
 
 ### 24-12-2026, seat 8, the fix round, a draft: the code stands, its last runs wait
 
-Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`. **This is the draft:** the erasure's last text (its N1 to N4), the whole suite and the journeys come after it, and the heading then changes to the finished round.
+Rulings 1 to 5 and P1 to P10 are in the code. Built in the cloud VM on slot 54334 by Opus 5.6 at high; skill loaded: `add-command`. **This is still the draft:** the erasure's last text is in; one run of the whole suite and one of the journeys, each on a fresh database, come after it, and the heading then changes to the finished round.
 
-**What stands under this branch.** `fix/fu-erase-own` at its report (`090a9e74d`) and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
+**What stands under this branch.** `fix/fu-erase-own` as it is ready (`327f5eba4`) and `main` at `23547e136` (#489 to #491), each by a merge commit; `main` was first taken in at `50bb35da5` as asked, and once more when it had moved before the final run. The migrations now: the erasure's are 0477 and 0478, this slice's 0479 to 0482, after `main`'s 0476. The erasure merges first and its prep numbers again; **this slice's four stay last**, since 0480 writes afresh functions that 0478 makes. Nothing in the code cites a number.
 
 #### The first review's rulings
 | # | What was done | Held by |
@@ -413,7 +413,8 @@ No constraint of the database is redefined by both.
 
 #### The four mends of the erasure (N1 to N4), looked for in this slice
 - **A list read before a lock (N1):** two, both mended. `app.set_lead_person()` read the customer's people and numbers under a lock that two callers can share, so two on two leads of one customer could both add the same new person; it now holds the customer first. And a quote already sent, whose message the worker had not made yet, was in no list of messages to stop, so it still went to the person before; the queue now looks for a change of person since the send. This slice's lines in the erasure read their lists after the customers are held, which every writer of `contact_id` holds first.
-- **An audit row found by equal words (N2):** none of this slice's rows holds words. `crm.lead.person.set` keeps ids alone, `crm.enquiry.take` neither name nor number, and its older rows are found by their request and moment. The one line that looks by equal words is the erasure's own, so its mend comes with its text; this slice's `v_by_words` stands in the same statement and takes it along. `sales.quote.send` now takes a name in `seen`, so its audit input leaves that out.
+- **An audit row found by equal words (N2):** none of this slice's rows holds words. `crm.lead.person.set` keeps ids alone, `crm.enquiry.take` neither name nor number, and its older rows are found by their request and moment. The one line that looks by equal words is the erasure's own; its mend (by the moment too) came with its text, and this slice's `v_by_words` stands in the same statement.
+- **Written over while an order is waited for (the erasure's last mend):** it remembers how the places on a customer others share were left. A place somebody else asked for, kept by choice on a customer that is the person's own, was not among them; one line adds it, with a test ("is asked about on a customer of their own too, at a place somebody else asked for"), which has not run yet. `sales.quote.send` now takes a name in `seen`, so its audit input leaves that out.
 - **A version or a mark that the masking touches (N4):** this slice has none. What its inputs hold was tried on the masking itself, 200,000 each: an id whose last twelve places are all digits and a phone with `+91` are never masked. `seen` holds a name and four digits, or a name and an id.
 
 #### Speed
@@ -440,23 +441,36 @@ The failed `explain.log` was my measuring script, which asked for a function by 
 | Typecheck of contracts, db, domain, web; the whole lint; copy-lint | `c951d9812` | clean |
 | Unit tests of all workspaces, not from the cache | `c951d9812` | contracts 392, db 249, domain 4,549, web 3,728 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed. the field app was not looked at |
 | Typecheck, lint of `components` and unit tests of web; `format:check`; the production build | `288c0d0ec` | clean; 3,728 passed, 1 skipped |
-| Page sizes | `288c0d0ec` | all within their limit but the order page, which is the erasure's (above) |
+| Typecheck, whole lint, copy-lint, `format:check`, `db:generate` (nothing to do), the production build, page sizes | `6aa6a9876`, with the erasure's last text | clean; every page within its limit |
+| Unit tests of all workspaces, not from the cache | `6aa6a9876` | contracts 392, db 249, domain 4,552, web 3,736 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed |
 
-#### The two pages over their size
-No limit was raised. Built here from three commits, one after the other on this machine, in kB:
+#### The first runs on a database, before the erasure's last text
+| Run, on 54334 | Result, after the mends |
+|---|---|
+| Every test file of the slice in db (10), domain (25) and web (4) | db 681 passed, domain 690, web 131; none failed |
+| 71 more files of domain and 10 of web that send quotes, make leads, search, call or merge | 1,457 passed; 108 passed, 2 skipped |
+| Journeys: calling, converting, privacy, whatsapp-quotes, schedule, leads, customers, click-to-dial, call-transcript, and in light and on the phone the walk-in, in light the duplicates and the incoming call | light 88 passed, 3 failed; dark 75 and 2; phone 81 and 2 |
 
-| Page, its limit | `main` 23547e136 | `fix/fu-erase-own` 447fff6cc | This slice |
-|---|---|---|---|
-| `/orders/[entityId]/[orderId]`, 212 | 211.7 | **212.1** | **212.1** |
-| `/calling`, 199 | 198.6 | 198.6 | 198.9 |
+**What these runs showed, mended:**
+- the asker counted 5 questions where it is 6: the place is asked about still (above);
+- `app.set_lead_person()` reads the projects' messages, so it stands in the sweep of the projects' functions; `listPrivacyLeftOut` is read on both pools as every read; the search's old query, which its new one is held to, shows who asked too;
+- a copy by a lead that names nobody is refused, as ruled, where a test of `fu-joined-customers` still expected the customer's part of it;
+- two tests of the erasure's own: `command-inputs.ts` gives `privacy.request.erase` a `seen.version` that is no digest, which its own rule now refuses (`agent-refusals.test.ts`, 19 cases); and a paper in `shared-erasure.test.ts` waits with no reason for its review, which no code writes, so the queue of papers cannot be read on a database that test has used (`phase4-sweep.test.ts` of domain). **`fix/fu-erase-own` still holds both.**
 
-- **The order page is the erasure's.** `main` alone is within its limit (GitHub's own build of that commit says 211.7 too), and the erasure's branch alone is over it. This slice adds nothing: on that page its chunks are the erasure's, byte for byte; neither the timeline row nor the words of `en.json` are in them. Nor does the erasure add code there (671.4 kB before compression on all three): the bundler cuts the same code into other chunks, which compress less well. What it cuts differently is the kit's `deferred-part`, which stands in a module of its own there; the one new user of it is `useDeferredPart` in `privacy-case-screen.tsx`. That this is the cause is my reading, not tried. **It has to come off in the erasure's lane, or that branch fails its own build check.**
+**The journeys that failed were not the slice's: the database had been used by the suites.**
+- `duplicates.spec.ts`, "show none": the suites had left 275 open pairs in that company. With them gone it passed, on the same build.
+- `schedule.spec.ts`, "books a visit from the queue over a named clash": the project stood 33rd in the queue, behind the suites' projects, and it was not on the page. With 97 of them put on hold it passed, on the same build.
+- `privacy.spec.ts`, "as the General Manager": 558 open cases stood before it, as `fu-erase-own` found too.
+- The run on a fresh database has to show the three pass; until then this is what I expect, not what I saw there.
+
+#### The two pages that were over their size
+No limit was raised, and every page is within it now: the order page 210.4 of 212 kB (it was the erasure's, which took it off), Calling 198.9 of 199.
 - **Calling was this slice's** (199.5 at first: the names, "Who asked?" and "Add a number"). A call's recording and what became of its transcript now come as one part, with the first row of a history that has them (`recorded-call.tsx`).
+- It has 0.1 kB left, so the merge with `feat/vs-leads` will have to look at that page first.
 
 #### Not checked, and what it needs
-- **No suite on Postgres has run on this text.** The two merges changed the erasure's functions and the migrations' numbers, so the database of this slot no longer matches and every suite refuses it, rightly. Runs of 24-12-2026 before the merges: domain 63 passed (5 files), db 583 (8 files), web security 58 (2 files). Written since and never run on a database: the five questions, the one function of each name, the question's `seen`, two people at once, the send's `seen`, and a quote stopped before it is on its way.
-- **No journey has run on this text:** calling, converting, privacy, whatsapp-quotes, schedule, leads, duplicates, customers, click-to-dial.
-- **Needs:** `fix/fu-erase-own` as it is reported ready; then one fresh database for the whole suite and one for the journeys.
+- **The whole suite has not run on the erasure's last text**, and neither has any journey. The runs below are on `82b1517bb` and `c387d7bec`, before that merge.
+- **Needs:** one fresh database for the whole suite and one, which no suite has used, for the journeys.
 - **For the prep, in the pinned image:** the pictures of Calling, the Converting board and its quote, the leads list, the send dialog, the Co-pilot panel, the call bar, the visit's details, the access case with "What is not in the copy", and the erasure's own five.
 - Not tried by anybody: a real call or message, and a screen reader on the new question.
 
@@ -524,35 +538,35 @@ No limit was raised. Built here from three commits, one after the other on this 
 -             (select l.w from lead l where l.id = o.opportunity_id),
 +             (select case when o.created_at >= l.since then 'asked' else l.before end
 +                from lead l where l.id = o.opportunity_id),
-@@ -113 +148,2 @@
+@@ -114 +149,2 @@
 -    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at, l.w, null::text as words
 +    select 'lead' as kind, l.id, l.entity_id, l.account_id, l.created_at as at,
 +           case when l.since is not null then 'asked' else l.w end as w, null::text as words
-@@ -118 +154,3 @@
--           case when s.w = 'other' then 'other' when s.held then 'held'
+@@ -120 +156,3 @@
+-           case when s.changed then null
 +           case when exists (select 1 from public.opportunities x join lead l on l.id = x.id
 +                              where x.site_id = s.id and s.created_at >= l.since) then 'asked'
-+                when s.w = 'other' then 'other' when s.held then 'held'
-@@ -123 +161,2 @@
++                when s.changed then null
+@@ -126 +164,2 @@
 -           coalesce(app.privacy_whose_then(
 +           case when a.created_at >= (select l.since from lead l where l.id = a.opportunity_id)
 +                then 'asked' else coalesce(app.privacy_whose_then(
-@@ -125 +164 @@
+@@ -128 +167 @@
 -                    (select l.w from lead l where l.id = a.opportunity_id)), a.body
 +                    (select l.before from lead l where l.id = a.opportunity_id)) end, a.body
-@@ -129 +168,2 @@
+@@ -132 +171,2 @@
 -           coalesce(app.privacy_whose_then(
 +           case when k.created_at >= (select l.since from lead l where l.id = k.opportunity_id)
 +                then 'asked' else coalesce(app.privacy_whose_then(
-@@ -131 +171 @@
+@@ -134 +174 @@
 -                    (select l.w from lead l where l.id = k.opportunity_id)), k.title
 +                    (select l.before from lead l where l.id = k.opportunity_id)) end, k.title
-@@ -166,2 +206,2 @@
+@@ -170,2 +210,2 @@
 -           coalesce(l.w, app.privacy_whose_then(
 -             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at, p_people, v_since)), i.note
 +           case when i.created_at >= l.since then 'asked' else coalesce(l.before, app.privacy_whose_then(
 +             app.customer_of_record(i.subject_id, 'inboxItems', i.id), i.created_at, p_people, v_since)) end, i.note
-@@ -201,0 +242,4 @@
+@@ -205,0 +246,4 @@
 +  union all
 +  -- From when what stands on an enquiry is asked about, for the copy.
 +  select 'asked_since', l.id, l.entity_id, l.account_id, l.since, 'asked', false
@@ -649,24 +663,24 @@ No limit was raised. Built here from three commits, one after the other on this 
 +  v_full_leads := array(select l from pg_catalog.unnest(v_full_leads) l where not (l = any (v_kept_by_choice)));
 +  v_by_words := v_person_only || array(select o.account_id from public.opportunities o
 +                                        where o.id = any (v_kept_by_choice) and o.account_id = any (v_full));
-@@ -171,0 +179,2 @@
+@@ -172,0 +180,2 @@
 +    -- What somebody else asked, on a customer of theirs or on another's.
 +    union select t.kind, t.record_id from told t
-@@ -202 +211,4 @@
+@@ -203 +212,4 @@
 -  perform 1 from public.opportunities o where o.id = any (v_shared.leads) order by o.id for update;
 +  perform 1 from public.opportunities o
 +   where o.id = any (v_shared.leads)
 +      or (o.account_id = any (v_full || v_person_only) and o.contact_id = any (v_contacts))
 +   order by o.id for update;
-@@ -300,0 +313 @@
+@@ -305,0 +318 @@
 +                      and not (s.id = any (v_kept_by_choice))
-@@ -457 +470 @@
+@@ -463 +476 @@
 -  if pg_catalog.cardinality(v_person_only) > 0 then
 +  if pg_catalog.cardinality(v_by_words) > 0 then
-@@ -459 +472 @@
+@@ -465 +478 @@
 -      select x.id from app.privacy_customer_audit(v_person_only, null) x
 +      select x.id from app.privacy_customer_audit(v_by_words, null) x
-@@ -468,0 +482,8 @@
+@@ -476,0 +490,8 @@
 +  -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
 +  -- is told by the row of crm.lead.create, written with it in one step of one request.
 +  v_audit_rows := v_audit_rows || array(
@@ -675,59 +689,63 @@ No limit was raised. Built here from three commits, one after the other on this 
 +       and x.command = 'crm.enquiry.take'
 +     where y.aggregate_type = 'opportunity' and y.command = 'crm.lead.create'
 +       and y.aggregate_id = any (array(select l::text from pg_catalog.unnest(v_leads) l)));
-@@ -490 +511,2 @@
+@@ -498 +519,2 @@
 -   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes));
 +   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes))
 +     and not (x.id = any (v_kept_by_choice));
-@@ -509,0 +532 @@
+@@ -517,0 +540 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -517,0 +541 @@
+@@ -525,0 +549 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -617,0 +642,2 @@
+@@ -625,0 +650,2 @@
 +  -- An erased enquiry of theirs keeps the link to them, so a later request reads it as somebody
 +  -- else's; one of a person who stays, chosen to be erased, names nobody.
-@@ -620 +646,2 @@
+@@ -628 +654,2 @@
 -         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
 +         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor,
 +         contact_id = case when x.contact_id = any (v_contacts) then x.contact_id end
-@@ -623,0 +651,5 @@
+@@ -631,0 +659,5 @@
 +  -- And one of theirs that stays, chosen to be kept, no longer says it was theirs.
 +  update public.opportunities x
 +     set contact_id = null, updated_by = v_actor
 +   where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
 +     and not (x.id = any (v_leads)) and x.anonymised_at is null;
-@@ -633 +665 @@
+@@ -641 +673 @@
 -        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_person_only))
 +        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_by_words))
-@@ -636 +668 @@
+@@ -644 +676 @@
 -                                         where o.account_id = any (v_person_only))))
 +                                         where o.account_id = any (v_by_words))))
+@@ -831 +863,2 @@
+-                           where s.account_id = any (v_person_only)
++                           where (s.account_id = any (v_person_only)
++                                  or (s.account_id = any (v_full) and s.id = any (v_kept_by_choice)))
 ```
 </details>
 
 <details><summary><code>app.privacy_erasure_items()</code></summary>
 
 ```diff
-@@ -46 +46,2 @@
+@@ -44 +44,2 @@
 -      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose
 +      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
 +             case s.whose when 'asked' then 'unclear' else s.whose end
-@@ -48 +49 @@
+@@ -46 +47 @@
 -       where s.whose in ('unclear', 'asker')
 +       where s.whose in ('unclear', 'asker', 'asked')
-@@ -50,2 +51,4 @@
+@@ -48,2 +49,4 @@
 -      -- On a customer that is theirs alone, everything.
 -      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, 'asker'
 +      -- On a customer that is theirs alone, everything, but what somebody else asked there.
 +      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker,
 +             case when s.whose = 'asked' and s.kind = any (app.privacy_asked_kinds()) then 'unclear'
 +                  else 'asker' end
-@@ -59,0 +63,4 @@
+@@ -57,0 +61,4 @@
 +      -- On any other, what they or somebody on a number of theirs asked there.
 +      select e.kind, e.record_id, e.entity_id, e.at, e.names_asker, 'unclear'
 +        from app.privacy_asked_elsewhere(v.full_accounts || v.person_accounts, v.people) e
 +      union all
-@@ -100 +107,5 @@
+@@ -99 +106,5 @@
 -    select l.kind, l.record_id, l.entity_id, l.at, l.names_asker, i.choice,
 +    select l.kind, l.record_id, l.entity_id, l.at,
 +           -- An enquiry's words name nobody: it says whose it is itself.
