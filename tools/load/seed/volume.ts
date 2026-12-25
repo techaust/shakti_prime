@@ -12,6 +12,7 @@ import {
   createImportJob,
   executeCommand,
   executeQuery,
+  getImportReconciliation,
   getStoredFile,
   ingestLead,
   mapImportJob,
@@ -242,7 +243,10 @@ async function importOne(
     call.options,
   );
   const previewed = await executeCommand(importer, scope, previewImportJob, ref, call.options);
-  const seen = { readyRows: previewed.validRows, mapping: previewed.mapping };
+  const { suggested } = await executeQuery(importer, scope, (context) =>
+    getImportReconciliation(context, ref),
+  );
+  const seen = { readyRows: previewed.validRows, mapping: previewed.mapping, suggested };
   await executeCommand(importer, scope, commitImportJob, { ...ref, seen }, call.options);
   // The worker's batches, run here to the end, one transaction each, with no outbox nudge.
   const done = await commitInBatches((options) =>

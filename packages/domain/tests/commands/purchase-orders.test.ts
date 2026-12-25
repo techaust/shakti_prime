@@ -111,10 +111,10 @@ beforeAll(async () => {
         (${newId()}, ${f.cable}, ${vendor}, true, ${manager.id}),
         (${newId()}, ${meter}, ${vendor}, true, ${manager.id}),
         (${newId()}, ${f.pump}, ${otherVendor}, true, ${manager.id})`;
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${newId()}, ${vendor}, ${f.cable}, null, 52.5, '2020-01-01', '2099-12-31', ${manager.id}),
-               (${newId()}, ${vendor}, ${f.cable}, 1, 48.25, '2020-01-01', '2099-12-31', ${manager.id}),
-               (${newId()}, ${vendor}, ${f.cable}, 2, 40, '2020-01-01', ${QUOTE_DAY()}, ${manager.id})`;
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${newId()}, 'metre', 1, ${vendor}, ${f.cable}, null, 52.5, '2020-01-01', '2099-12-31', ${manager.id}),
+               (${newId()}, 'metre', 1, ${vendor}, ${f.cable}, 1, 48.25, '2020-01-01', '2099-12-31', ${manager.id}),
+               (${newId()}, 'metre', 1, ${vendor}, ${f.cable}, 2, 40, '2020-01-01', ${QUOTE_DAY()}, ${manager.id})`;
     }),
   );
 });
@@ -227,8 +227,8 @@ describe('procurement.po.create / update', () => {
     const id = newId();
     await asMigrator(
       (m) => m`
-        insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${id}, ${of}, ${f.cable}, ${entityId}, ${rate}, '2020-01-01', '2099-12-31', ${manager.id})`,
+        insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${id}, 'metre', 1, ${of}, ${f.cable}, ${entityId}, ${rate}, '2020-01-01', '2099-12-31', ${manager.id})`,
     );
     return id;
   }

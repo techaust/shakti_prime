@@ -14,16 +14,21 @@ import { itemLine, lineBox, shownRate, type DraftLine } from '../../screens/orde
 import {
   lineWrong,
   linesToSend,
+  packsShown,
   quotesFor,
   wrongBoxes,
   type LineTerms,
 } from '../../screens/order-line-rules';
+import { samePack, storedRate } from '../../screens/order-packs';
+import { formatRate } from '../../screens/procurement';
 import { byThePiece } from '../../screens/order-quantities';
+import { quantityWords } from '../../screens/quantity-words';
 import { FailureMessage } from '../screens/failure';
 import { useCommaWords } from '../screens/use-comma-words';
 import type { CommandFailure } from '../screens/use-command';
 import { ItemPicker } from './item-picker';
 import type * as OrderMoved from './order-moved';
+import { usePackWords } from './pack-words';
 import { useShown } from './use-shown';
 
 /** Reads again a draft that was changed meanwhile; fetched only then, since that is seldom. */
@@ -33,7 +38,7 @@ export const readMoved: typeof OrderMoved.readMoved = async (...of) =>
 const wholeDay = (day: ReactNode) => <span className="md:whitespace-nowrap">{day}</span>;
 
 // What the form sends of the lines, and the boxes that keep it from it: they come with this part.
-export { linesToSend, wrongBoxes };
+export { linesToSend, packsShown, wrongBoxes };
 
 interface LinesProps extends LineTerms {
   lines: readonly DraftLine[];
@@ -147,6 +152,17 @@ function OrderLines({
   const many = useTranslations('procurement.units');
   const each = useTranslations('procurement.perUnit');
   const commaWords = useCommaWords();
+  const qtyWords = quantityWords(useTranslations('procurement.qty'));
+  const packWords = usePackWords();
+  /** What the boxes said before they were emptied, for whoever is to write them again. */
+  const wasQty = (line: DraftLine) => {
+    const { before } = line;
+    if (before === undefined || samePack(before, line)) return undefined;
+    const pack = packWords(line);
+    return before.qty === ''
+      ? t('packNow', { pack })
+      : t('packWas', { qty: qtyWords(before.qty, before.unit), pack });
+  };
   /** What is wrong in a line's box; of a comma that groups no thousands, what to write instead. */
   const wrongHere = (kind: 'qty' | 'rate', line: DraftLine, typed = '') => {
     const wrong = checked ? lineWrong(kind, line, terms) : undefined;
@@ -156,10 +172,20 @@ function OrderLines({
   return (
     <ul className="divide-border border-border flex flex-col divide-y border-b">
       {lines.map((line) => {
-        const [quote] = canRate ? quotesFor(quotes, line.itemId, entityId) : [];
+        const [quote] = canRate ? quotesFor(quotes, line, entityId) : [];
         const ended =
           canRate && quote === undefined ? lastEnded(quotes, line.itemId, entityId) : undefined;
         const rate = shownRate(line);
+        const { before } = line;
+        const wasRate =
+          before === undefined || before.rate === '' || rate !== '' ? null : (
+            <>
+              {t('rateWas', {
+                rate: formatRate(storedRate(before.rate)),
+                each: each(before.unit),
+              })}{' '}
+            </>
+          );
         return (
           <li
             key={line.itemId}
@@ -184,6 +210,7 @@ function OrderLines({
             <Field
               id={lineBox('qty', line.itemId)}
               label={t('qty')}
+              helper={wasQty(line)}
               error={wrongHere('qty', line, line.qty)}
               actions={<span className="text-text-muted">{many(line.unit)}</span>}
             >
@@ -204,6 +231,7 @@ function OrderLines({
                 helper={
                   quote !== undefined ? (
                     <>
+                      {wasRate}
                       {t.rich(line.taken?.id === quote.id ? 'quoteTaken' : 'quoteIs', {
                         rate: formatRupees(rupeesOfRate(quote.rate)),
                         until: formatDate(quote.validUntil),
@@ -211,7 +239,12 @@ function OrderLines({
                       })}
                     </>
                   ) : ended !== undefined ? (
-                    <>{t.rich('quoteEnded', { until: formatDate(ended), date: wholeDay })}</>
+                    <>
+                      {wasRate}
+                      {t.rich('quoteEnded', { until: formatDate(ended), date: wholeDay })}
+                    </>
+                  ) : wasRate !== null ? (
+                    wasRate
                   ) : rate === '' && quotesRead ? (
                     t('noQuote')
                   ) : undefined

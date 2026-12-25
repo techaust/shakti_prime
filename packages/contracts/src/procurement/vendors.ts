@@ -4,6 +4,7 @@ import { EntityGstinSchema, GstStateCodeSchema } from '../commands/org/update-en
 import { EmailSchema } from '../auth/enums';
 import { E164Schema, PhoneInputSchema } from '../crm/phone';
 import { IdSchema } from '../ids';
+import { StockQtySchema } from '../inventory/stock';
 
 /**
  * The group's vendor master (docs/03-roadmap-appendix/phase3.md §6.3, question 6 (a)): one list
@@ -268,7 +269,9 @@ export const ItemVendorDto = z
     sku: z.string(),
     itemName: z.string(),
     category: ItemCategorySchema,
+    /** The unit it is bought in, and how many of its stock unit one holds. */
     unit: ItemUnitSchema,
+    unitFactor: StockQtySchema,
     vendorItemCode: z.string().nullable(),
     isPreferred: z.boolean(),
   })

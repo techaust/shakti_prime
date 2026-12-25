@@ -9,12 +9,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { leadFormOptions } from '../../actions/crm';
-import {
-  commitImportJob,
-  getImportJob,
-  getImportReconciliation,
-  previewImportJob,
-} from '../../actions/imports';
+import { commitImportJob, getImportJob, previewImportJob } from '../../actions/imports';
 import { formatCount } from '../../screens/format';
 import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded, rowParts, type RowView } from '../../screens/import-wizard';
@@ -207,7 +202,6 @@ function PartNote({ view, opening }: { view: RowView; opening: boolean }) {
 
 /** What the question says of the rows, read again once a colleague changed them. */
 interface RowsNow {
-  suggested: number;
   left: number;
   names: RowNames;
 }
@@ -239,46 +233,39 @@ function AddQuestion({
   const [opened] = useState<ImportCheckAsRead>(() => ({
     readyRows: job.validRows - job.committedRows,
     mapping: job.mapping,
+    suggested,
   }));
   const { seen, changed, otherFailure } = useAsRead(opened, failure, {
     readyRows: { label: t('ready'), show: formatCount },
     mapping: { label: t('ready'), show: () => null },
+    suggested: { label: t('maybe'), show: formatCount },
   });
   const [moved, setMoved] = useState<{
     was: ImportCheckAsRead['mapping'];
     now: ImportCheckAsRead['mapping'];
   }>();
   const again = useQuery<RowsNow>();
-  const [rows, setRows] = useState<Omit<RowsNow, 'names'> | undefined>({
-    suggested,
-    left: job.invalidRows + job.skippedRows,
-  });
+  const [left, setLeft] = useState<number | undefined>(job.invalidRows + job.skippedRows);
   const [names, setNames] = useState(NO_NAMES);
   const mappingFacts = useMappingFacts(names);
   const ref = { entityId: job.entityId, jobId: job.id };
   const readRows = () => {
-    setRows(undefined);
+    setLeft(undefined);
     again.load(
       async () => {
-        const [now, reconciliation, options] = await Promise.all([
-          getImportJob(ref),
-          getImportReconciliation(ref),
-          leadFormOptions(),
-        ]);
+        const [now, options] = await Promise.all([getImportJob(ref), leadFormOptions()]);
         if (!now.ok) return now;
-        if (!reconciliation.ok) return reconciliation;
         return {
           ok: true,
           data: {
-            suggested: reconciliation.data.suggested,
             left: now.data.invalidRows + now.data.skippedRows,
             names: options.ok ? options.data : NO_NAMES,
           },
         };
       },
-      ({ names: found, ...now }) => {
-        setNames(found);
-        setRows(now);
+      (now) => {
+        setNames(now.names);
+        setLeft(now.left);
       },
     );
   };
@@ -290,27 +277,25 @@ function AddQuestion({
       onOpenChange={(open) => {
         if (open) return;
         onClose();
-        // The rows behind the question are those of before the change it told.
-        if (changed !== undefined) refresh();
+        // The rows behind the question are those of before what refused it.
+        if (failure !== undefined) refresh();
       }}
       title={t('title', count)}
       detail={
         <>
-          {rows !== undefined && rows.suggested > 0 ? (
+          {seen.suggested > 0 ? (
             <span className="mb-2 block">
               {t('suggested', {
-                count: rows.suggested,
-                shown: formatCount(rows.suggested),
+                count: seen.suggested,
+                shown: formatCount(seen.suggested),
                 all: formatCount(ready),
               })}
             </span>
           ) : null}
-          {rows === undefined ? null : (
-            <span className="block">
-              {t('detail', { left: rows.left, leftShown: formatCount(rows.left) })}
-            </span>
+          {left === undefined ? null : (
+            <span className="block">{t('detail', { left, leftShown: formatCount(left) })}</span>
           )}
-          {kind === 'opening_stock' && rows?.left !== 0 ? (
+          {kind === 'opening_stock' && left !== 0 ? (
             <span className="mt-2 block">{t('opening')}</span>
           ) : null}
         </>

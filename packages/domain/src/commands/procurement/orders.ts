@@ -12,6 +12,7 @@ import {
   PurchaseOrderRefDto,
   PurchaseOrderStateAsRead,
   PurchaseOrderWithRatesAsRead,
+  PurchasePacksAsRead,
   RequestPurchaseOrderPdfInput,
   SendPurchaseOrderInput,
   UpdatePurchaseOrderInput,
@@ -30,6 +31,7 @@ import {
   activeVendor,
   assertRatesAllowed,
   deliveryHub,
+  itemsAsBought,
   lockOrder,
   ORDER_CONSTRAINT_REASONS,
   orderLines,
@@ -37,7 +39,9 @@ import {
   orderRecord,
   orderRef,
   orderTransition,
+  packOfLine,
   replaceLinesUnread,
+  samePack,
   setOrderState,
   writeLines,
   type KeptRate,
@@ -77,9 +81,10 @@ async function draftLines(ctx: CommandContext, purchaseOrderId: string): Promise
 
 /**
  * What the trail keeps of a draft whose lines were replaced: the items whose quantity is another
- * one, new or gone, each with its quantity before and after, and the items whose rate is another
- * one, by name alone. The rates themselves live only in `po_line_rates`. Of the change of a caller
- * who does not read rates it says that rates were kept (`poRatesKept`), and never of which items.
+ * one, new or gone, each with its quantity before and after, and by name alone the items now
+ * ordered in another pack and those whose rate is another one. The rates themselves live only in
+ * `po_line_rates`. Of a caller who does not read rates it says that they saved without seeing them
+ * (`poRatesUnseen`), the same whether the order has a rate or none.
  */
 async function auditedLines(
   ctx: CommandContext,
@@ -90,25 +95,31 @@ async function auditedLines(
     new Map(
       lines.map((l) => [
         l.itemId,
-        { qty: Number(l.qty), rate: Number(rates.get(l.id)?.unitRate ?? NaN) },
+        {
+          qty: Number(l.qty),
+          pack: packOfLine(l),
+          rate: Number(rates.get(l.id)?.unitRate ?? NaN),
+        },
       ]),
     );
   const [before, after] = [byItem(was), byItem(now)];
   const itemIds = [...new Set([...before.keys(), ...after.keys()])];
   const requantified = itemIds.filter((id) => before.get(id)?.qty !== after.get(id)?.qty);
-  const rerated = itemIds.filter((id) => {
-    const [old, next] = [before.get(id), after.get(id)];
-    return old !== undefined && next !== undefined && !Object.is(old.rate, next.rate);
-  });
-  if (requantified.length + rerated.length === 0) return { before: {}, after: {} };
+  type Line = NonNullable<ReturnType<typeof before.get>>;
+  const changed = (is: (old: Line, next: Line) => boolean) =>
+    itemIds.filter((id) => {
+      const [old, next] = [before.get(id), after.get(id)];
+      return old !== undefined && next !== undefined && is(old, next);
+    });
+  const repacked = changed((old, next) => !samePack(old.pack, next.pack));
+  const rerated = changed((old, next) => !Object.is(old.rate, next.rate));
+  const touched = [...requantified, ...repacked, ...rerated];
+  if (touched.length === 0) return { before: {}, after: {} };
   const i = schema.items;
   const skus = new Map(
-    (
-      await ctx.tx
-        .select({ id: i.id, sku: i.sku })
-        .from(i)
-        .where(inArray(i.id, [...requantified, ...rerated]))
-    ).map((item) => [item.id, item.sku]),
+    (await ctx.tx.select({ id: i.id, sku: i.sku }).from(i).where(inArray(i.id, touched))).map(
+      (item) => [item.id, item.sku],
+    ),
   );
   const named = (itemId: string) => ({ itemId, sku: skus.get(itemId) ?? null });
   const quantities = (side: typeof before) =>
@@ -120,6 +131,7 @@ async function auditedLines(
     before: requantified.length === 0 ? {} : { poQuantities: quantities(before) },
     after: {
       ...(requantified.length === 0 ? {} : { poQuantities: quantities(after) }),
+      ...(repacked.length === 0 ? {} : { poPacksChanged: repacked.map(named) }),
       ...(rerated.length === 0 ? {} : { poRatesChanged: rerated.map(named) }),
     },
   };
@@ -136,7 +148,21 @@ async function entityCode(ctx: CommandContext, entityId: number): Promise<string
   return row.code;
 }
 
-/** `procurement.po.create`: a draft purchase order, numbered from the company's series. */
+// A quantity or a rate may be twelve digits that read as an Aadhaar number; masked, it would be
+// another number than the page showed.
+const UNMASKED_LINES = [
+  'lines.qty',
+  'lines.rate',
+  'seen.lines.qty',
+  'seen.lines.unitFactor',
+  'seen.lines.unitRate',
+  'seen.packs.factor',
+] as const;
+
+/**
+ * `procurement.po.create`: a draft purchase order, numbered from the company's series. The form
+ * sends the pack each item was shown in (`seen`), since the quantities were typed for it.
+ */
 export const createPurchaseOrder = defineCommand({
   name: 'procurement.po.create',
   permission: 'procurement.po.write',
@@ -153,6 +179,7 @@ export const createPurchaseOrder = defineCommand({
     expectedAt: input.expectedAt ?? null,
     lines: input.lines.map((l) => ({ itemId: l.itemId, qty: l.qty })),
   }),
+  unmaskedFields: UNMASKED_LINES,
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     if (!ctx.entityIds.includes(input.entityId)) {
@@ -161,6 +188,13 @@ export const createPurchaseOrder = defineCommand({
       });
     }
     assertRatesAllowed(ctx, input.lines);
+    const items = await itemsAsBought(ctx, input.seen.packs);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { packs: items.packs },
+      dto: PurchasePacksAsRead,
+      by: lastChangeOf(items.moved),
+    });
     const vendor = await activeVendor(ctx, input.vendorId);
     const hub = await deliveryHub(ctx, input.deliverToWarehouseId);
     orderTransition(
@@ -197,6 +231,7 @@ export const createPurchaseOrder = defineCommand({
       ctx,
       { id, entityId: input.entityId, vendorId: vendor.id },
       input.lines,
+      items,
     );
     ctx.audit({
       aggregateType: 'purchase_order',
@@ -227,9 +262,12 @@ export const createPurchaseOrder = defineCommand({
  * `procurement.po.update`: a draft's hub, expected date, notes and lines. Lines given replace the
  * draft's lines as a set; a line whose rate is left out keeps the rate its item had, read under
  * the caller's own `procurement.rate.read`. Without that grant nothing is read: the database keeps
- * the rate of a line whose item stays in the same purchase unit, the audit row says that rates were
- * kept, and the caller is not told. Whoever writes the draft becomes its drafter. The form sends the draft it opened with (`seen`),
- * since it saves the lines as a set: a draft a colleague changed meanwhile is told first.
+ * the rate of a line whose item stays in the same pack, and neither the audit row nor the caller is
+ * told that there is one. Whoever writes the draft becomes its drafter.
+ *
+ * The form sends the draft it opened with (`seen`), since it saves the lines as a set: a draft a
+ * colleague changed meanwhile is told first. So is an item bought in another pack since the form
+ * showed it, for the quantity and the rate were typed for the pack before.
  */
 export const updatePurchaseOrder = defineCommand({
   name: 'procurement.po.update',
@@ -238,7 +276,13 @@ export const updatePurchaseOrder = defineCommand({
   peopleOnly: true,
   input: UpdatePurchaseOrderInput,
   output: PurchaseOrderRefDto,
-  auditFields: [...ORDER_AUDIT_FIELDS, 'poQuantities', 'poRatesChanged', 'poRatesKept'],
+  auditFields: [
+    ...ORDER_AUDIT_FIELDS,
+    'poQuantities',
+    'poPacksChanged',
+    'poRatesChanged',
+    'poRatesUnseen',
+  ],
   // Without `seen`, which holds the rates and the notes the form opened with.
   auditInput: (input) => ({
     purchaseOrderId: input.purchaseOrderId,
@@ -246,6 +290,7 @@ export const updatePurchaseOrder = defineCommand({
     expectedAt: input.expectedAt,
     lines: input.lines?.map((l) => ({ itemId: l.itemId, qty: l.qty })),
   }),
+  unmaskedFields: UNMASKED_LINES,
   constraintReasons: ORDER_CONSTRAINT_REASONS,
   async handler(ctx, input) {
     assertRatesAllowed(ctx, input.lines ?? []);
@@ -253,15 +298,17 @@ export const updatePurchaseOrder = defineCommand({
     const was = await draftLines(ctx, row.id);
     const before = was.lines;
     const reads = readsRates(ctx.principal);
+    const items = await itemsAsBought(ctx, input.seen.packs);
     await assertAsRead(ctx, {
       seen: input.seen,
       now: {
         ...row,
         lines: before.map((l) => ({ ...l, unitRate: was.rates.get(l.id)?.unitRate ?? null })),
+        packs: items.packs,
       },
       dto: reads ? PurchaseOrderWithRatesAsRead : PurchaseOrderAsRead,
-      // Every change of a draft's lines writes the order too.
-      by: lastChangeOf([row]),
+      // Every change of a draft's lines writes the order too; a pack is changed in the catalogue.
+      by: lastChangeOf([row, ...items.moved]),
     });
     orderTransition(
       ctx,
@@ -296,21 +343,21 @@ export const updatePurchaseOrder = defineCommand({
       .where(eq(schema.purchaseOrders.id, row.id));
 
     let lineCount = before.length;
-    let ratesKept = false;
     if (input.lines !== undefined && !reads) {
-      ({ lineCount, ratesKept } = await replaceLinesUnread(ctx, row.id, input.lines));
+      lineCount = await replaceLinesUnread(ctx, row.id, input.lines, items);
     } else if (input.lines !== undefined) {
       // The rates the caller may keep: read under their own grant, by item.
       const kept = new Map<string, KeptRate>();
       for (const line of before) {
         const rate = was.rates.get(line.id);
-        if (rate !== undefined) kept.set(line.itemId, rate);
+        if (rate !== undefined) kept.set(line.itemId, { ...rate, pack: packOfLine(line) });
       }
       await ctx.tx.delete(schema.poLines).where(eq(schema.poLines.poId, row.id));
       lineCount = await writeLines(
         ctx,
         { id: row.id, entityId: row.entityId, vendorId: row.vendorId },
         input.lines,
+        items,
         kept,
       );
     }
@@ -335,7 +382,7 @@ export const updatePurchaseOrder = defineCommand({
         poNotes: notes,
         deliverToWarehouseId: hub.id,
         ...changed.after,
-        ...(ratesKept ? { poRatesKept: true } : {}),
+        ...(input.lines === undefined || reads ? {} : { poRatesUnseen: true }),
       },
     });
     return orderRef(row, 'draft');

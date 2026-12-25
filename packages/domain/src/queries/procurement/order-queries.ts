@@ -15,6 +15,7 @@ import {
   PurchaseOrderWithRatesDto,
   ReceiveGoodsDto,
   ReorderRuleRowDto,
+  type ItemPackDto,
   type Principal,
   type PurchaseOrderRowDto,
   type PurchaseOrderPdfVersion,
@@ -242,6 +243,8 @@ interface LineRow extends Record<string, unknown> {
   purchaseUnit: string;
   stockUnit: string;
   unitFactor: string;
+  /** Left out of the copy the PDF is printed from, whose order no longer changes. */
+  boughtIn?: ItemPackDto;
   qtyReceived: string;
   hsn: string;
   taxRateId: string | null;
@@ -249,8 +252,11 @@ interface LineRow extends Record<string, unknown> {
 }
 
 /** A line as every reader's DTO carries it: the tax rate's id stays on the server. */
-function withoutTaxRate(line: LineRow): Omit<LineRow, 'taxRateId'> {
-  const copy: Partial<LineRow> = { ...line };
+function lineDtoOf(line: LineRow): Omit<LineRow, 'taxRateId'> {
+  const copy: Partial<LineRow> = {
+    boughtIn: { unit: line.purchaseUnit as ItemPackDto['unit'], factor: line.unitFactor },
+    ...line,
+  };
   delete copy.taxRateId;
   return copy;
 }
@@ -291,7 +297,11 @@ async function readOrder(
     select l.id, l.line_no as "lineNo", l.item_id as "itemId", i.sku, i.name as "itemName",
            i.is_serial_tracked as "isSerialTracked", i.serial_pattern as "serialPattern",
            i.is_dcr as "isDcr", l.qty::text as qty, l.purchase_unit as "purchaseUnit", i.unit as "stockUnit",
-           l.unit_factor::text as "unitFactor", l.qty_received::text as "qtyReceived", l.hsn,
+           l.unit_factor::text as "unitFactor",
+           json_build_object(
+             'unit', coalesce(i.purchase_unit, i.unit),
+             'factor', coalesce(i.purchase_unit_factor, 1)::numeric(12, 3)::text) as "boughtIn",
+           l.qty_received::text as "qtyReceived", l.hsn,
            l.tax_rate_id as "taxRateId", l.tax_rate_pct::text as "taxRatePct"
       from po_lines l join items i on i.id = l.item_id
      where l.po_id = ${purchaseOrderId}
@@ -309,7 +319,7 @@ function orderDtoOf(row: SheetRow, lines: LineRow[], now: Date): PurchaseOrderDt
     createdAt: iso(row.createdAt),
     updatedAt: iso(row.updatedAt ?? null),
     overdue: purchaseOrderOverdue(row.state, row.expectedAt, now),
-    lines: lines.map(withoutTaxRate),
+    lines: lines.map(lineDtoOf),
   });
 }
 

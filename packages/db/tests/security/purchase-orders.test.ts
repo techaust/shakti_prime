@@ -411,13 +411,18 @@ describe('the receipt and reorder definers', () => {
     }
   });
 
-  it('keep the rates of a draft its writer may not read, and answer only that they did', async () => {
+  it('keep the rates of a draft its writer may not read, and answer nothing of them', async () => {
     const writes = (id: string, grants: Principal['permissions'], entities = [1]) =>
       principalFor('inventory_manager', entities, { id, permissions: grants });
     const writer = writes(drafter.id, [{ key: 'procurement.po.write', scope: 'entity' }]);
     const replace = (order: string, lines: object[]) =>
-      sql`select app.po_lines_replace(${order}::uuid, ${JSON.stringify(lines)}::jsonb) as kept`;
-    const line = (item: string, qty: string) => ({ item_id: item, qty });
+      sql`select app.po_lines_replace(${order}::uuid, ${JSON.stringify(lines)}::jsonb)`;
+    const line = (item: string, qty: string, factor = '1') => ({
+      item_id: item,
+      qty,
+      purchase_unit: 'nos',
+      unit_factor: factor,
+    });
 
     // Nobody without the grant, no agent, nobody of another company, and no order that was sent.
     for (const who of [
@@ -451,11 +456,13 @@ describe('the receipt and reorder definers', () => {
       return row?.lines;
     };
     const both = [line(ids.otherItem, '3'), line(ids.item, '7')];
-    const kept = await withRequestContext(writer, {}, async ({ tx }) => {
-      const rows = (await tx.execute(replace(ids.draft, both))) as unknown as { kept: boolean }[];
-      return rows;
-    });
-    expect(kept).toEqual([{ kept: true }]);
+    // A pack that is not the catalogue's by now: whoever typed the quantity read another one.
+    for (const lines of [[line(ids.item, '7', '6')], [{ item_id: ids.item, qty: '7' }]]) {
+      expect(await attempt(writer, replace(ids.draft, lines))).toMatchObject({
+        constraint: 'purchase_order_pack_moved',
+      });
+    }
+    await withRequestContext(writer, {}, ({ tx }) => tx.execute(replace(ids.draft, both)));
     expect(await read()).toEqual([
       { item: ids.otherItem, qty: '3.000', rate: null, amount: null },
       { item: ids.item, qty: '7.000', rate: '12.5000', amount: '87.50' },

@@ -24,7 +24,11 @@ import { createReferralPartner, setReferralPartner } from '../../src/commands/cr
 import { parseImportFile } from '../../src/imports/parse';
 import { importRowKey } from '../../src/imports/row-key';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { getImportJob, listImportRows } from '../../src/queries/imports/import-queries';
+import {
+  getImportJob,
+  getImportReconciliation,
+  listImportRows,
+} from '../../src/queries/imports/import-queries';
 import type { z } from 'zod';
 import { toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
@@ -903,7 +907,8 @@ describe('what the page of an import showed (AGENTS.md §5)', () => {
   const swapped = { ...mapping, columns: { contactName: 'Village', phone: 'Mobile' } };
   const page = (jobId: string) => async (ctx: Parameters<typeof getImportJob>[0]) => {
     const job = await getImportJob(ctx, { entityId: 1, jobId });
-    return { readyRows: job.validRows - job.committedRows, mapping: job.mapping };
+    const { suggested } = await getImportReconciliation(ctx, { entityId: 1, jobId });
+    return { readyRows: job.validRows - job.committedRows, mapping: job.mapping, suggested };
   };
   type Shown = Awaited<ReturnType<ReturnType<typeof page>>>;
 

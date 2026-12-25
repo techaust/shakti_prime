@@ -22,6 +22,7 @@ import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, eq, gt, ilike, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope, loadJob, toImportJobDto } from '../../commands/imports/shared';
+import { isSuggested } from '../../imports/suggested-rows';
 import { containsPattern } from '../search-text';
 import { vendorNamesakes } from '../procurement/vendor-read';
 import {
@@ -75,18 +76,6 @@ const NEW_TYPES = sql.join(
   Object.entries(MADE_NEW).flatMap(([type, made]) => (made ? [sql`${type}`] : [])),
   sql`, `,
 );
-
-/**
- * A row ready to add that may already be on the list: it was suggested a customer, a vendor or
- * another row of its name, and is not added to the customer it matched; or its GSTIN is of a vendor
- * entered since the file was brought in.
- */
-function isSuggested(state: SQL, dedupe: SQL): SQL {
-  return sql`(${state} = 'valid' and ${dedupe} is not null and ${dedupe} ->> 'linkedTo' is null
-    and (coalesce(jsonb_array_length(${dedupe} -> 'existing'), 0) > 0
-         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null
-         or ${dedupe} -> 'enteredSince' is not null))`;
-}
 
 /**
  * The reconciliation of one import job (IMP-01, IMP-02): every row of the file counted once by

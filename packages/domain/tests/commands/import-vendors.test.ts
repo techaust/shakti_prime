@@ -724,9 +724,9 @@ describe('the vendors import kind', () => {
       await run(colleague, setItemVendor, { vendorId: a, itemId: stock.cable });
       await asMigrator((m) =>
         m.begin(async (tx) => {
-          await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from,
+          await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from,
                                               valid_until, recorded_by)
-            values (${newId()}, ${b ?? ''}, ${stock.cable}, 1, 52.5, '2020-01-01', '2099-12-31',
+            values (${newId()}, 'metre', 1, ${b ?? ''}, ${stock.cable}, 1, 52.5, '2020-01-01', '2099-12-31',
                     ${colleague.id})`;
           await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id,
                                                 deliver_to_warehouse_id, state, drafted_by,

@@ -65,7 +65,8 @@ interface FileColumn {
  * matched before anyone looks: as an earlier file of the same shape was, or by their headings.
  * Matching and checking the rows are two commands, run one after the other, each with its own
  * idempotency key for this rendered form. The first sends the matching this form was shown: one a
- * colleague saved meanwhile is told, and the columns not touched here follow it.
+ * colleague saved meanwhile is told, and the columns not touched here follow it. One who matched them
+ * just as this form does changed nothing for it.
  */
 export function MatchStep({
   job,
@@ -165,6 +166,11 @@ export function MatchStep({
       document.getElementById('match-save-as')?.focus();
       return;
     }
+    send(seen);
+  }
+
+  /** Saves the matching the form shows, of an import that was matched as `held` says. */
+  function send(held: ImportMappingAsRead) {
     const input = buildMapInput({
       entityId: job.entityId,
       jobId: job.id,
@@ -172,7 +178,7 @@ export function MatchStep({
       template,
       saveAs: again && !asBefore ? name : '',
       kind,
-      seen,
+      seen: held,
     });
     map.run(
       input,
@@ -192,11 +198,18 @@ export function MatchStep({
         onFailed: ({ asRead }) => {
           if (asRead === undefined) return;
           const { mapping } = asRead.now as ImportMappingAsRead;
+          const theirs = mapping === null ? undefined : draftForFile(mapping, job.columns);
+          // A colleague matched the columns just as this form does: there is nothing to tell, and the
+          // press goes on.
+          if (theirs !== undefined && draftChanges(theirs, draft, job.columns) === 0) {
+            send({ mapping });
+            return;
+          }
           // Of an import nobody had matched yet, the page showed its own guess from the headings.
-          setMoved({ was: seen.mapping ?? start.draft, now: mapping });
-          if (mapping === null) return;
+          setMoved({ was: held.mapping ?? start.draft, now: mapping });
+          if (mapping === null || theirs === undefined) return;
           setDraft((mine) => followedDraft(mine, start.draft, mapping, job.columns));
-          setStart((now) => ({ ...now, draft: draftForFile(mapping, job.columns) }));
+          setStart((now) => ({ ...now, draft: theirs }));
         },
       },
     );

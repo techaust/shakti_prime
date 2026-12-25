@@ -152,10 +152,10 @@ describe('what changed', () => {
     ]);
   });
 
-  it('says that an order’s rates were kept, and of no item', () => {
-    expect(auditChanges({}, { poRatesKept: true })).toEqual([
+  it('says that an order was changed without seeing its rates, and of no item', () => {
+    expect(auditChanges({}, { poRatesUnseen: true })).toEqual([
       {
-        field: 'poRatesKept',
+        field: 'poRatesUnseen',
         label: '',
         before: { kind: 'empty' },
         after: { kind: 'yesNo', value: true },

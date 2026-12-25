@@ -11,19 +11,44 @@ type Input = Record<string, unknown>;
 const rowOf = async (read: Parameters<typeof asMigrator<Input[]>>[0]) =>
   (await asMigrator(read))[0];
 
+/** How the items of an order's lines are bought today, as its form shows it beside their boxes. */
+async function packsOf(lines: unknown): Promise<unknown[]> {
+  const ids = [...new Set((lines as { itemId: string }[] | undefined)?.map((l) => l.itemId) ?? [])];
+  const rows = await asMigrator(
+    (m) => m<{ itemId: string }[]>`
+      select id as "itemId", coalesce(purchase_unit, unit) as unit,
+             coalesce(purchase_unit_factor, 1)::numeric(12, 3)::text as factor
+        from items where id = any (${ids}::uuid[])`,
+  );
+  // An item that is not there stands as one bought by the piece, for the command to refuse.
+  return ids.map(
+    (itemId) => rows.find((r) => r.itemId === itemId) ?? { itemId, unit: 'nos', factor: '1.000' },
+  );
+}
+
 const seenNow: Readonly<Record<string, (input: Input) => Promise<unknown>>> = {
-  'procurement.po.update': async ({ purchaseOrderId }) =>
-    (await rowOf(
+  'procurement.po.create': async ({ lines }) => ({ packs: await packsOf(lines) }),
+  'procurement.quote.record': async ({ itemId }) => {
+    const [pack] = await packsOf([{ itemId }]);
+    const { unit, factor } = pack as { unit: string; factor: string };
+    return { unit, factor };
+  },
+  'procurement.po.update': async ({ purchaseOrderId, lines: written }) => ({
+    ...((await rowOf(
       (m) => m`
         select p.deliver_to_warehouse_id as "deliverToWarehouseId",
                p.expected_at::text as "expectedAt", p.notes,
                coalesce((select jsonb_agg(jsonb_build_object('itemId', l.item_id, 'qty', l.qty::text,
+                                                             'purchaseUnit', l.purchase_unit,
+                                                             'unitFactor', l.unit_factor::text,
                                                              'unitRate', r.unit_rate::text)
                                           order by l.line_no)
                            from po_lines l left join po_line_rates r on r.po_line_id = l.id
                           where l.po_id = p.id), '[]'::jsonb) as lines
           from purchase_orders p where p.id = ${String(purchaseOrderId)}`,
-    )) ?? { deliverToWarehouseId: purchaseOrderId, expectedAt: null, notes: null, lines: [] },
+    )) ?? { deliverToWarehouseId: purchaseOrderId, expectedAt: null, notes: null, lines: [] }),
+    packs: await packsOf(written),
+  }),
   'procurement.po.cancel': async ({ purchaseOrderId }) =>
     (await rowOf(
       (m) => m`select state from purchase_orders where id = ${String(purchaseOrderId)}`,
@@ -62,10 +87,14 @@ const seenNow: Readonly<Record<string, (input: Input) => Promise<unknown>>> = {
 async function importOf(jobId: unknown): Promise<Input> {
   const job = await rowOf(
     (m) => m`
-      select valid_rows - committed_rows as "readyRows", mapping_json as mapping
-        from import_jobs where id = ${String(jobId)}`,
+      select j.valid_rows - j.committed_rows as "readyRows", j.mapping_json as mapping,
+             (select count(*)::int from import_rows r
+               where r.job_id = j.id and r.state = 'valid' and r.dedupe_json ->> 'linkedTo' is null
+                 and (jsonb_array_length(coalesce(r.dedupe_json -> 'existing', '[]')) > 0
+                      or r.dedupe_json ?| array['vendors', 'sameNameRowNo', 'enteredSince'])) as suggested
+        from import_jobs j where j.id = ${String(jobId)}`,
   );
-  return job ?? { readyRows: 0, mapping: null };
+  return job ?? { readyRows: 0, mapping: null, suggested: 0 };
 }
 
 /** The input with what its page shows now, for the commands above and the schedule's. */

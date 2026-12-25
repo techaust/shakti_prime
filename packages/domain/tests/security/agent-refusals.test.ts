@@ -280,7 +280,7 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
   'imports.job.commit': {
     entityId: 1,
     jobId: newId(),
-    seen: { readyRows: 1, mapping: null },
+    seen: { readyRows: 1, mapping: null, suggested: 0 },
   },
   'imports.job.commit_batch': { entityId: 1, jobId: newId() },
   // J2: a customer's loan is recorded and moved on by a person (crm.account.write).

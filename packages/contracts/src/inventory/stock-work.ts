@@ -291,6 +291,7 @@ export const ItemVendorRatesDto = z
   .object({
     entityId: EntityIdSchema,
     itemId: IdSchema,
+    /** The unit the item is bought in, which the rates are per. */
     unit: ItemUnitSchema,
     /** The day in India the quotes were judged live on. */
     asOf: z.iso.date(),

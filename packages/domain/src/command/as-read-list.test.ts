@@ -34,7 +34,8 @@ const ASKS = `
     knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit
     procurement.po.update procurement.po.cancel procurement.vendor.update
     procurement.vendor.contact.set procurement.item_vendor.set procurement.grn.post
-    procurement.reorder_rule.set imports.job.map imports.job.commit`;
+    procurement.po.create procurement.quote.record procurement.reorder_rule.set
+    imports.job.map imports.job.commit`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -157,8 +158,8 @@ const SAFE: Readonly<Record<string, string>> = {
     sales.order.create sales.dealer_outstanding.record agents.brief.request
     calls.transcript.retry knowledge.file.add knowledge.file.reindex knowledge.playbook.draft
     knowledge.playbook.draft_from_file crm.enquiry.take procurement.vendor.create
-    procurement.quote.record documents.document.file tally.connector.register
-    tally.company.read_again procurement.po.create hr.employee.create hr.leave.request
+    documents.document.file tally.connector.register
+    tally.company.read_again hr.employee.create hr.leave.request
     hr.leave.adjust finance.ageing.export projects.project.create crm.loan.create
     crm.lender.create projects.cost.add hr.attendance.check_in finance.expense.claim.create
     hr.regularisation.request finance.expense.reimbursement.export

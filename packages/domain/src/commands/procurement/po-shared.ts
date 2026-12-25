@@ -2,13 +2,16 @@ import {
   DomainError,
   newId,
   TaxRateRowSchema,
+  type ItemPackDto,
   type PurchaseOrderLineInput,
   type PurchaseOrderRefDto,
   type PurchaseOrderState,
+  type PurchasePacksAsRead,
   type TaxRateRow,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import type { ChangedRow } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { poLineAmount, purchaseOrderTotals } from '../../procurement/po-totals';
@@ -20,7 +23,7 @@ import {
   type PurchaseOrderRecord,
 } from '../../state-machines/machines/purchase-order';
 import { transition } from '../../state-machines/define-machine';
-import { toPaise } from '../../money/paise';
+import { toPaise, toScaled } from '../../money/paise';
 import { resolveRate } from '../../tax';
 
 /** A purchase order row as the commands read it. */
@@ -38,6 +41,7 @@ export const ORDER_CONSTRAINT_REASONS = {
   purchase_order_item_unusable: 'purchase_order_item_unusable',
   purchase_orders_entity_no_unique: 'purchase_order_number_taken',
   po_lines_received_check: 'goods_receipt_over_order',
+  purchase_order_pack_moved: 'concurrent_change',
 } as const;
 
 /** The order, locked for the change, in the request's companies; `purchase_order_missing` else. */
@@ -199,19 +203,51 @@ export async function deliveryHub(
   return { id: hub.id, stateCode };
 }
 
-interface ItemFacts {
+interface ItemFacts extends ChangedRow {
   id: string;
   hsn: string;
   unit: string;
   purchaseUnit: string | null;
   purchaseUnitFactor: string | null;
+  isActive: boolean;
+  archivedAt: Date | null;
+  isStocked: boolean;
 }
 
-/** The items of the lines: in the catalogue, active and stocked. */
-async function orderItems(
+/** How an item is bought: the unit, and how many of its stock unit one holds. */
+export const packOf = (item: Omit<ItemFacts, keyof ChangedRow | 'hsn'>): ItemPackDto => ({
+  unit: (item.purchaseUnit ?? item.unit) as ItemPackDto['unit'],
+  factor: item.purchaseUnitFactor ?? '1.000',
+});
+
+/** The pack a line was ordered in. */
+export const packOfLine = (line: LineRow): ItemPackDto => ({
+  unit: line.purchaseUnit as ItemPackDto['unit'],
+  factor: line.unitFactor,
+});
+
+/** Whether two packs are one: the same unit, holding as many. */
+export const samePack = (a: ItemPackDto, b: ItemPackDto): boolean =>
+  a.unit === b.unit && toScaled(a.factor, 3) === toScaled(b.factor, 3);
+
+/** The items of the lines and how each is bought, read once for a whole command. */
+export interface OrderItems {
+  byId: ReadonlyMap<string, ItemFacts>;
+  /** The packs the form showed, as they are now; what the form named that does not exist stays. */
+  packs: PurchasePacksAsRead['packs'];
+  /** The items bought in another pack since, which say who changed it. */
+  moved: ItemFacts[];
+}
+
+/**
+ * How the items the form showed are bought now, to hold to what it showed (`seen.packs`) and to
+ * write the lines from: the same reading, so no line is written in a pack that nobody was told of.
+ */
+export async function itemsAsBought(
   ctx: CommandContext,
-  itemIds: readonly string[],
-): Promise<Map<string, ItemFacts>> {
+  shown: PurchasePacksAsRead['packs'],
+): Promise<OrderItems> {
+  if (shown.length === 0) return { byId: new Map(), packs: [], moved: [] };
   const i = schema.items;
   const rows = await ctx.tx
     .select({
@@ -223,20 +259,40 @@ async function orderItems(
       isActive: i.isActive,
       archivedAt: i.archivedAt,
       isStocked: i.isStocked,
+      createdBy: i.createdBy,
+      createdAt: i.createdAt,
+      updatedBy: i.updatedBy,
+      updatedAt: i.updatedAt,
     })
     .from(i)
-    .where(inArray(i.id, [...itemIds]));
+    .where(
+      inArray(
+        i.id,
+        shown.map((pack) => pack.itemId),
+      ),
+    );
   const byId = new Map(rows.map((r) => [r.id, r]));
-  for (const itemId of itemIds) {
-    const item = byId.get(itemId);
-    if (!item || !item.isActive || item.archivedAt !== null || !item.isStocked) {
-      throw new DomainError('validation_failed', `item ${itemId} cannot be bought into stock`, {
-        reason: 'purchase_order_item_unusable',
-        itemId,
-      });
-    }
+  const packs = shown.map((pack) => {
+    const item = byId.get(pack.itemId);
+    return item === undefined ? pack : { itemId: pack.itemId, ...packOf(item) };
+  });
+  const moved = shown.flatMap((pack) => {
+    const item = byId.get(pack.itemId);
+    return item === undefined || samePack(pack, packOf(item)) ? [] : [item];
+  });
+  return { byId, packs, moved };
+}
+
+/** An item of a line: in the catalogue, active and stocked. */
+function usableItem({ byId }: OrderItems, itemId: string): ItemFacts {
+  const item = byId.get(itemId);
+  if (!item || !item.isActive || item.archivedAt !== null || !item.isStocked) {
+    throw new DomainError('validation_failed', `item ${itemId} cannot be bought into stock`, {
+      reason: 'purchase_order_item_unusable',
+      itemId,
+    });
   }
-  return new Map(rows.map((r) => [r.id, r]));
+  return item;
 }
 
 /** The GST rate in force today for each item (its own row, else its HSN's); null where none is. */
@@ -283,19 +339,25 @@ export async function lineTaxRates(
  * The rates of the quotes the person took, by quote, read under the caller's own
  * `procurement.rate.read` (row security on `vendor_quotes`): of the vendor's quotes for the order's
  * company or the group, those in force on the day in India. A quote's rate never changes, so the
- * rate is the one that was read.
+ * rate is the one that was read; it is of the pack the quote was given for.
  */
 async function quoteRates(
   ctx: CommandContext,
   entityId: number,
   vendorId: string,
   quoteIds: readonly string[],
-): Promise<Map<string, { itemId: string; rate: string }>> {
+): Promise<Map<string, { itemId: string; rate: string; pack: ItemPackDto }>> {
   if (quoteIds.length === 0) return new Map();
   const q = schema.vendorQuotes;
   const day = istCalendarDate(ctx.now);
   const rows = await ctx.tx
-    .select({ id: q.id, itemId: q.itemId, rate: q.rate })
+    .select({
+      id: q.id,
+      itemId: q.itemId,
+      rate: q.rate,
+      unit: q.purchaseUnit,
+      factor: q.unitFactor,
+    })
     .from(q)
     .where(
       and(
@@ -306,7 +368,12 @@ async function quoteRates(
         or(eq(q.entityId, entityId), isNull(q.entityId)),
       ),
     );
-  return new Map(rows.map((row) => [row.id, { itemId: row.itemId, rate: row.rate }]));
+  return new Map(
+    rows.map(({ id, itemId, rate, unit, factor }) => [
+      id,
+      { itemId, rate, pack: { unit: unit as ItemPackDto['unit'], factor } },
+    ]),
+  );
 }
 
 /** Refuses a typed or quoted rate from a caller without `procurement.rate.read`. */
@@ -326,63 +393,78 @@ export function assertRatesAllowed(
 }
 
 /** An order's lines as asked for, each with its item and the GST rate in force today. */
-async function resolvedLines(ctx: CommandContext, lines: readonly PurchaseOrderLineInput[]) {
-  const items = await orderItems(
+async function resolvedLines(
+  ctx: CommandContext,
+  lines: readonly PurchaseOrderLineInput[],
+  items: OrderItems,
+) {
+  const usable = lines.map((line) => ({ line, item: usableItem(items, line.itemId) }));
+  const taxes = await lineTaxRates(
     ctx,
-    lines.map((l) => l.itemId),
+    usable.map(({ item }) => item),
   );
-  const taxes = await lineTaxRates(ctx, [...items.values()]);
-  return lines.map((line) => {
-    const item = items.get(line.itemId);
-    if (item === undefined) throw new DomainError('internal', 'an order item went missing');
-    return { line, item, tax: taxes.get(item.id) ?? null };
-  });
+  return usable.map(({ line, item }) => ({
+    line,
+    item,
+    pack: packOf(item),
+    tax: taxes.get(item.id) ?? null,
+  }));
 }
 
 /**
  * Replaces a draft's lines for a caller who does not read rates, through `app.po_lines_replace()`:
- * the database carries over the rate of each line whose item stays in the same purchase unit, for
- * its new quantity, and answers only whether it carried any, which is for the audit row and never
- * for the caller.
+ * the database carries over the rate of each line whose item stays in the same pack, for its new
+ * quantity, and answers nothing of it. It writes each line in the pack the caller was held to, and
+ * refuses one the catalogue has changed since.
  */
 export async function replaceLinesUnread(
   ctx: CommandContext,
   orderId: string,
   lines: readonly PurchaseOrderLineInput[],
-): Promise<{ lineCount: number; ratesKept: boolean }> {
+  items: OrderItems,
+): Promise<number> {
   assertRatesAllowed(ctx, lines);
-  const rows = (await resolvedLines(ctx, lines)).map(({ line, item, tax }) => ({
+  const rows = (await resolvedLines(ctx, lines, items)).map(({ line, item, pack, tax }) => ({
     item_id: item.id,
     qty: line.qty,
+    purchase_unit: pack.unit,
+    unit_factor: pack.factor,
     tax_rate_id: tax?.id ?? null,
     tax_rate_pct: tax?.ratePct ?? null,
   }));
-  const [answer] = (await ctx.tx.execute(
-    sql`select app.po_lines_replace(${orderId}::uuid, ${JSON.stringify(rows)}::jsonb) as kept`,
-  )) as unknown as { kept: boolean }[];
-  return { lineCount: rows.length, ratesKept: answer?.kept === true };
+  await ctx.tx.execute(
+    sql`select app.po_lines_replace(${orderId}::uuid, ${JSON.stringify(rows)}::jsonb)`,
+  );
+  return rows.length;
 }
 
-/** A rate the caller kept from the line it replaces. */
-export interface KeptRate {
+/** A line's rate, with the quote it came from. */
+interface LineRate {
   unitRate: string;
   quoteId: string | null;
 }
 
+/** A rate the caller kept from the line it replaces, and the pack it is for. */
+export interface KeptRate extends LineRate {
+  pack: ItemPackDto;
+}
+
 /**
  * Writes a draft's lines as the input lists them, numbered in order: each item's purchase unit,
- * factor and HSN from the catalogue, its GST rate from the tax engine, and its rate typed, taken
- * from a quote or kept (`kept`, by item) under the caller's own grant. Answers how many
- * lines were written.
+ * factor and HSN from the catalogue (`items`, as the caller was held to them), its GST rate from
+ * the tax engine, and its rate typed, taken from a quote or kept (`kept`, by item) under the
+ * caller's own grant. A rate is for one pack: a kept one goes with a pack the item is no longer
+ * bought in, and a quote given for another pack is not taken. Answers how many lines were written.
  */
 export async function writeLines(
   ctx: CommandContext,
   order: { id: string; entityId: number; vendorId: string },
   lines: readonly PurchaseOrderLineInput[],
+  items: OrderItems,
   kept: ReadonlyMap<string, KeptRate> = new Map(),
 ): Promise<number> {
   assertRatesAllowed(ctx, lines);
-  const resolved = await resolvedLines(ctx, lines);
+  const resolved = await resolvedLines(ctx, lines, items);
   const quoted = await quoteRates(
     ctx,
     order.entityId,
@@ -390,7 +472,7 @@ export async function writeLines(
     lines.flatMap((l) => l.quoteId ?? []),
   );
 
-  for (const [index, { line, item, tax }] of resolved.entries()) {
+  for (const [index, { line, item, pack, tax }] of resolved.entries()) {
     const lineId = newId();
     await ctx.tx.insert(schema.poLines).values({
       id: lineId,
@@ -399,18 +481,18 @@ export async function writeLines(
       lineNo: index + 1,
       itemId: item.id,
       qty: line.qty,
-      purchaseUnit: item.purchaseUnit ?? item.unit,
-      unitFactor: item.purchaseUnitFactor ?? '1',
+      purchaseUnit: pack.unit,
+      unitFactor: pack.factor,
       hsn: item.hsn,
       taxRateId: tax?.id ?? null,
       taxRatePct: tax?.ratePct ?? null,
       createdBy: ctx.principal.id,
     });
 
-    let rate: KeptRate | undefined;
+    let rate: LineRate | undefined;
     if (line.quoteId !== undefined) {
       const quote = quoted.get(line.quoteId);
-      if (quote?.itemId !== item.id) {
+      if (quote?.itemId !== item.id || !samePack(quote.pack, pack)) {
         throw new DomainError('conflict', `quote ${line.quoteId} is not in force for ${item.id}`, {
           reason: 'po_quote_missing',
           itemId: item.id,
@@ -420,7 +502,8 @@ export async function writeLines(
     } else if (line.rate !== undefined && line.rate !== null) {
       rate = { unitRate: line.rate, quoteId: null };
     } else if (line.rate === undefined) {
-      rate = kept.get(item.id);
+      const old = kept.get(item.id);
+      rate = old !== undefined && samePack(old.pack, pack) ? old : undefined;
     }
     if (rate !== undefined) {
       await ctx.tx.insert(schema.poLineRates).values({

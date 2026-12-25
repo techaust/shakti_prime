@@ -191,6 +191,8 @@ interface Shortfall {
   warehouse_id: string;
   vendor_id: string | null;
   qty: string;
+  purchase_unit: string;
+  unit_factor: string;
   hsn: string;
 }
 
@@ -226,7 +228,8 @@ export const draftReorders = defineCommand({
       });
     }
     const shortfalls = (await ctx.tx.execute(
-      sql`select item_id, warehouse_id, vendor_id, qty::text as qty, hsn
+      sql`select item_id, warehouse_id, vendor_id, qty::text as qty, purchase_unit,
+                 unit_factor::text as unit_factor, hsn
             from app.reorder_shortfalls(${input.entityId}::smallint)`,
     )) as unknown as Shortfall[];
     const groups = new Map<string, Shortfall[]>();
@@ -258,6 +261,9 @@ export const draftReorders = defineCommand({
         return {
           item_id: row.item_id,
           qty: row.qty,
+          // The pack the quantity was worked out in, whatever the catalogue says by now.
+          purchase_unit: row.purchase_unit,
+          unit_factor: row.unit_factor,
           tax_rate_id: tax?.id ?? null,
           tax_rate_pct: tax?.ratePct ?? null,
         };

@@ -412,8 +412,8 @@ describe('an item: its vendors, their rates and its value', () => {
           from: number,
           until: number,
         ) =>
-          tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-            values (${newId()}, ${v}, ${it}, ${entity}, ${rate},
+          tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+            values (${newId()}, 'metre', 1, ${v}, ${it}, ${entity}, ${rate},
                     (now() at time zone 'Asia/Kolkata')::date + ${from}::int,
                     (now() at time zone 'Asia/Kolkata')::date + ${until}::int, ${exec.id})`;
         await quote(vendor, null, '120.0000', -5, 0);

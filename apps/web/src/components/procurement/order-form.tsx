@@ -115,12 +115,18 @@ export function OrderForm({
   const [sheet, setSheet] = useState(startSheet);
   // The one hub there is, or the draft's own while it is still in use; else the person chooses.
   const onlyHub = hubs.length === 1 && draft === undefined ? hubs[0]?.id : undefined;
-  const startHub = hubs.find((h) => h.id === draft?.hubId)?.id ?? onlyHub ?? '';
+  // A hub a colleague moved the draft to may be newer than the list the page came with.
+  const newer =
+    draft === undefined || draft.hubId === opened?.hubId || hubs.some((h) => h.id === draft.hubId)
+      ? []
+      : [{ id: draft.hubId, name: draft.hubName }];
+  const offered = [...hubs, ...newer];
+  const startHub = offered.find((h) => h.id === draft?.hubId)?.id ?? onlyHub ?? '';
   const [boxes, setBoxes] = useState<DraftBoxes>(() => {
     const day = draft?.expectedAt ?? undefined;
     return {
       hubId: startHub,
-      expected: { iso: day, text: '', from: day },
+      expected: { iso: day, text: '', from: day, turn: 0 },
       notes: draft?.notes ?? '',
       lines: draft?.lines ?? wantedLine(startSheet),
     };
@@ -225,10 +231,11 @@ export function OrderForm({
       notes: notes.trim() === '' ? null : notes.trim(),
       lines: part.linesToSend(lines, canRate),
     };
+    const packs = part.packsShown(lines);
     command.run(
       draft === undefined
-        ? { entityId: companyId, vendorId: vendor?.id, ...order }
-        : { purchaseOrderId: draft.id, ...order, seen: draft.seen },
+        ? { entityId: companyId, vendorId: vendor?.id, ...order, seen: { packs } }
+        : { purchaseOrderId: draft.id, ...order, seen: { ...draft.seen, packs } },
       (ref) => {
         setSaved(true);
         toast.success(t(draft === undefined ? 'created' : 'saved', { number: ref.poNo }));
@@ -236,20 +243,21 @@ export function OrderForm({
       },
       {
         onFailed: (failure) => {
-          if (failure.asRead !== undefined && draft !== undefined) {
+          const { asRead } = failure;
+          if (asRead !== undefined) {
             setTold(null);
-            void loadLines()
-              .then((part) => part.readMoved(draft, hubs, failure))
-              .then(
-                (moved) => {
-                  setTold(moved.told);
-                  setDraft(moved.now);
-                  setBoxes(moved.follow);
-                },
-                () => {
-                  setTold(undefined);
-                },
-              );
+            void part.readMoved(draft, offered, lines, failure).then(
+              (moved) => {
+                setTold(moved.told);
+                setDraft(moved.now);
+                setBoxes(moved.follow);
+                // A quote is for one pack, so what a line may take is another as well.
+                if (asRead.changed.includes('packs')) readVendor(vendor);
+              },
+              () => {
+                setTold(undefined);
+              },
+            );
             return;
           }
           // A quote that was taken has ended or gone since: read again, so that its line says so.
@@ -316,7 +324,7 @@ export function OrderForm({
               }}
             >
               {onlyHub === undefined ? <option value="">{t('chooseHub')}</option> : null}
-              {hubs.map((h) => (
+              {offered.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name}
                 </option>
@@ -330,10 +338,10 @@ export function OrderForm({
             error={wrongIn('order-expected') ?? fieldError('expectedAt')}
           >
             <DateInput
-              key={expected.from}
+              key={expected.turn}
               {...(expected.from === undefined ? {} : { defaultValue: expected.from })}
               onValueChange={(iso, text) => {
-                write({ expected: { iso, text, from: expected.from } });
+                write({ expected: { ...expected, iso, text } });
               }}
             />
           </Field>

@@ -5,7 +5,7 @@ import { DcrCertificateNoSchema } from '../inventory/dcr';
 import { StockReasonSchema } from '../inventory/enums';
 import { SerialNoSchema, StockQtySchema } from '../inventory/stock';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
-import { RateInputSchema } from './quotes';
+import { ItemPackDto, RateInputSchema } from './quotes';
 
 /**
  * Purchase orders, goods receipts and reorder rules (docs/03-roadmap-appendix/phase3.md §7.2).
@@ -79,6 +79,30 @@ const Lines = z
     error: 'each item once',
   });
 
+/**
+ * How each item of the form is bought, as it stood beside the item's boxes. Its quantity and rate
+ * were typed for that pack, so an item bought in another one since is told and not written.
+ */
+export const PurchasePacksAsRead = z.object({
+  packs: z.array(ItemPackDto.extend({ itemId: IdSchema })),
+});
+export type PurchasePacksAsRead = z.infer<typeof PurchasePacksAsRead>;
+
+const Packs = z.array(ItemPackDto.extend({ itemId: IdSchema }).strict()).max(PO_LINES_MAX);
+
+/** Every line's item with the pack its form showed. */
+const packsOfLines = ({
+  lines = [],
+  seen,
+}: {
+  lines?: readonly { itemId: string }[] | undefined;
+  seen: PurchasePacksAsRead;
+}) => {
+  const shown = new Set(seen.packs.map((pack) => pack.itemId));
+  return lines.every((line) => shown.has(line.itemId));
+};
+const NO_PACK = { error: 'the pack of every item', path: ['seen', 'packs'] };
+
 /** `procurement.po.create`: a draft purchase order of a company to a vendor, for a hub. */
 export const CreatePurchaseOrderInput = z
   .object({
@@ -88,15 +112,23 @@ export const CreatePurchaseOrderInput = z
     expectedAt: CalendarDateSchema.nullable().optional(),
     notes: Notes.nullable().optional(),
     lines: Lines,
+    seen: PurchasePacksAsRead.extend({ packs: Packs }).strict(),
   })
-  .strict();
+  .strict()
+  .refine(packsOfLines, NO_PACK);
 export type CreatePurchaseOrderInput = z.input<typeof CreatePurchaseOrderInput>;
 
-const LineAsRead = z.object({ itemId: IdSchema, qty: StockQtySchema });
+/** A line in the pack it was ordered in: ten pieces and ten sets are two orders. */
+const LineAsRead = z.object({
+  itemId: IdSchema,
+  qty: StockQtySchema,
+  purchaseUnit: ItemUnitSchema,
+  unitFactor: StockQtySchema,
+});
 const LineWithRateAsRead = LineAsRead.extend({ unitRate: RateSchema.nullable() });
 
 /** What a draft's form opened with, for whoever does not read rates: it says nothing of them. */
-export const PurchaseOrderAsRead = z.object({
+export const PurchaseOrderAsRead = PurchasePacksAsRead.extend({
   deliverToWarehouseId: IdSchema,
   expectedAt: CalendarDateSchema.nullable(),
   notes: z.string().nullable(),
@@ -124,11 +156,16 @@ export const UpdatePurchaseOrderInput = z
     seen: z.union([
       PurchaseOrderWithRatesAsRead.extend({
         lines: z.array(LineWithRateAsRead.strict()),
+        packs: Packs,
       }).strict(),
-      PurchaseOrderAsRead.extend({ lines: z.array(LineAsRead.strict()) }).strict(),
+      PurchaseOrderAsRead.extend({
+        lines: z.array(LineAsRead.strict()),
+        packs: Packs,
+      }).strict(),
     ]),
   })
-  .strict();
+  .strict()
+  .refine(packsOfLines, NO_PACK);
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
 
 /**
@@ -395,9 +432,12 @@ export const PurchaseOrderLineDto = z
     // J8: a DCR item's line takes the DCR certificate number at receipt.
     isDcr: z.boolean(),
     qty: StockQtySchema,
+    /** The pack it was ordered in, which its quantity and rate are in. */
     purchaseUnit: ItemUnitSchema,
     stockUnit: ItemUnitSchema,
     unitFactor: StockQtySchema,
+    /** How the item is bought today: what a draft's line is written in from now on. */
+    boughtIn: ItemPackDto,
     qtyReceived: StockQtySchema,
     hsn: z.string(),
     taxRatePct: z.string().nullable(),

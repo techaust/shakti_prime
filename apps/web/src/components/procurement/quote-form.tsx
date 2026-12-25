@@ -1,6 +1,6 @@
 'use client';
 
-import type { ItemVendorDto, VendorDto } from '@shakti/contracts';
+import type { ItemDetailDto, ItemPackDto, ItemVendorDto, VendorDto } from '@shakti/contracts';
 import {
   DateInput,
   Field,
@@ -10,17 +10,21 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { withoutCommas } from '@shakti/ui/commas';
 import { useTranslations } from 'next-intl';
 import { useRef, useState, type SyntheticEvent } from 'react';
+import { getItem } from '../../actions/catalogue';
 import { recordVendorQuote } from '../../actions/procurement';
 import { fileTypeKey, sizeParts } from '../../screens/files';
+import { formatQty } from '../../screens/inventory';
 import { rateFromTyped } from '../../screens/typed-rate';
 import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useAsRead } from '../screens/use-as-read';
+import { useCommand, useQuery } from '../screens/use-command';
 import { FormDialog, type OpenedForm } from './form-dialog';
 import { ItemSearch, type FoundItem } from './item-search';
 
@@ -35,12 +39,18 @@ export interface QuoteCompany {
 
 const FIELDS = ['rate', 'moq', 'leadTimeDays', 'validFrom', 'validUntil', 'fileId'] as const;
 
+/** The pack an item was shown in; none before one is chosen, or while it is read. */
+type ShownPack = { [K in keyof ItemPackDto]: ItemPackDto[K] | null };
+const NO_PACK: ShownPack = { unit: null, factor: null };
+
 type Problem = 'item' | 'rate' | 'moq' | 'leadTime' | 'validFrom' | 'validUntil' | 'order';
 
 /**
  * Records a supplier's quote: the item, the company it was given to (or the whole group), the
  * rate per unit before GST, the minimum order, the delivery time and the dates it holds, with the
- * quote document uploaded as a `vendor_quote` file of the company.
+ * quote document uploaded as a `vendor_quote` file of the company. The rate and the smallest order
+ * are for the pack the item is bought in, said beside their boxes: one changed in the catalogue
+ * meanwhile is told, and both boxes are empty again.
  */
 export function QuoteFormDialog({
   vendor,
@@ -49,7 +59,7 @@ export function QuoteFormDialog({
   companies,
   uploadLimit,
   onDone,
-  ...opened
+  ...dialog
 }: OpenedForm & {
   vendor: VendorDto;
   items: readonly ItemVendorDto[];
@@ -64,7 +74,6 @@ export function QuoteFormDialog({
   const many = useTranslations('procurement.units');
   const each = useTranslations('procurement.perUnit');
   const { run, pending, failure } = useCommand(recordVendorQuote);
-  const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const [itemId, setItemId] = useState<string>(
     about ?? (items.length === 1 ? (items[0]?.itemId ?? '') : ''),
   );
@@ -75,7 +84,45 @@ export function QuoteFormDialog({
   const [uploading, setUploading] = useState(false);
   const recorded = useRef<string | undefined>(undefined);
 
-  const unit = items.find((item) => item.itemId === itemId)?.unit;
+  // The pack each item was shown in as the form opened; of one found by the search, as it was found.
+  const [opened] = useState(items);
+  const look = useQuery<ItemDetailDto>();
+  const [found, setFound] = useState<{ itemId: string; pack: ItemPackDto }>();
+  const listed = opened.find((item) => item.itemId === itemId);
+  const shownPack: ItemPackDto | undefined =
+    listed !== undefined
+      ? { unit: listed.unit, factor: listed.unitFactor }
+      : picked !== undefined && found?.itemId === picked.id
+        ? found.pack
+        : undefined;
+  const { seen, changed, otherFailure } = useAsRead<ShownPack>(shownPack ?? NO_PACK, failure, {
+    unit: { label: t('pack'), show: (unit) => (unit === null ? null : many(unit)) },
+    factor: {
+      label: t('packHolds'),
+      show: (factor) => (factor === null ? null : formatQty(factor)),
+    },
+  });
+  const { fieldError, formFailure } = useFieldFailure(
+    otherFailure ?? (picked === undefined ? undefined : look.failure),
+    FIELDS,
+  );
+  const { unit, factor } = seen;
+  // Boxes written for another pack are made anew, so that nothing of it is saved for this one.
+  const packKey = `${unit ?? ''} ${factor ?? ''}`;
+  const readPack = (item: FoundItem) => {
+    look.load(
+      () => getItem({ itemId: item.id }),
+      ({ unit: stocked, purchaseUnit, purchaseUnitFactor }) => {
+        setFound({
+          itemId: item.id,
+          pack: {
+            unit: purchaseUnit ?? stocked,
+            factor: Number(purchaseUnitFactor ?? '1').toFixed(3),
+          },
+        });
+      },
+    );
+  };
   const [only] = companies.length === 1 ? companies : [];
   const entityId = company === 'null' || company === '' ? null : Number(company);
   // The document is stored in the quote's company; a group quote's in the first company listed.
@@ -123,7 +170,7 @@ export function QuoteFormDialog({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending || uploading) return;
+    if (pending || uploading || look.pending) return;
     const data = new FormData(e.currentTarget);
     const chosen = picked?.id ?? itemId;
     const rate = rateFromTyped(formText(data, 'rate'));
@@ -131,7 +178,7 @@ export function QuoteFormDialog({
     const leadText = formText(data, 'leadTimeDays').trim();
     const validFrom = formText(data, 'validFrom');
     const validUntil = formText(data, 'validUntil');
-    const found: Problem | undefined =
+    const wrong: Problem | undefined =
       chosen === ''
         ? 'item'
         : rate === undefined
@@ -147,8 +194,13 @@ export function QuoteFormDialog({
                   : validUntil < validFrom
                     ? 'order'
                     : undefined;
-    setProblem(found);
-    if (found !== undefined || rate === undefined || moqText === undefined) return;
+    setProblem(wrong);
+    if (wrong !== undefined || rate === undefined || moqText === undefined) return;
+    if (unit === null || factor === null) {
+      // How the item is bought could not be read before; the rate is not saved without it.
+      if (picked !== undefined) readPack(picked);
+      return;
+    }
     run(
       {
         vendorId: vendor.id,
@@ -160,6 +212,7 @@ export function QuoteFormDialog({
         validFrom,
         validUntil,
         fileId: fileId ?? null,
+        seen: { unit, factor },
       },
       (saved) => {
         onDone(t('saved', { item: saved.itemName, name: vendor.name }));
@@ -169,11 +222,11 @@ export function QuoteFormDialog({
 
   return (
     <FormDialog
-      {...opened}
+      {...dialog}
       title={t('title', { name: vendor.name })}
       intro={t('intro')}
       submitLabel={t('submit')}
-      pending={pending || uploading}
+      pending={pending || uploading || look.pending}
       changed={picked !== undefined || fileId !== undefined}
       onSubmit={submit}
     >
@@ -201,7 +254,10 @@ export function QuoteFormDialog({
         <ItemSearch
           id="quote-item-search"
           item={picked}
-          onItemChange={setPicked}
+          onItemChange={(item) => {
+            setPicked(item);
+            if (item !== undefined) readPack(item);
+          }}
           error={problem === 'item' && picked === undefined ? t('itemMissing') : undefined}
         />
       )}
@@ -230,12 +286,13 @@ export function QuoteFormDialog({
         <Field
           id="quote-rate"
           label={t('rate')}
-          {...(unit === undefined
+          {...(unit === null
             ? {}
             : { actions: <span className="text-text-muted">{each(unit)}</span> })}
           error={problem === 'rate' ? t('rateWrong') : fieldError('rate')}
         >
           <Input
+            key={packKey}
             name="rate"
             inputMode="decimal"
             maxLength={20}
@@ -247,12 +304,13 @@ export function QuoteFormDialog({
           id="quote-moq"
           label={t('moq')}
           helper={t('moqHelper')}
-          {...(unit === undefined
+          {...(unit === null
             ? {}
             : { actions: <span className="text-text-muted">{many(unit)}</span> })}
           error={problem === 'moq' ? t('moqWrong') : fieldError('moq')}
         >
           <Input
+            key={packKey}
             name="moq"
             inputMode="decimal"
             maxLength={14}
@@ -320,6 +378,7 @@ export function QuoteFormDialog({
         }}
         upload={upload}
       />
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       <FailureMessage failure={formFailure} />
     </FormDialog>
   );

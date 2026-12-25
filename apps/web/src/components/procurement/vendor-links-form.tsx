@@ -254,7 +254,11 @@ export function ItemLinkDialog({
     vendor: ItemVendorAsRead['preferredVendor'];
   }>();
   const holder = first !== undefined && first.itemId === item?.id ? first.vendor : undefined;
-  const { seen, changed, otherFailure } = useAsRead<LinkFacts>(
+  const {
+    seen: read,
+    changed,
+    otherFailure,
+  } = useAsRead<LinkFacts>(
     holder === undefined ? NOT_LISTED : { ...NOT_LISTED, preferredVendor: holder },
     failure,
     {
@@ -264,6 +268,12 @@ export function ItemLinkDialog({
       preferredVendor: { label: t('first'), show: (vendor) => vendor?.name },
     },
   );
+
+  // Told that a colleague gave this vendor the mark, the form knows who has it: nobody to take it
+  // from, whoever had it when the item was chosen.
+  const seen: LinkFacts = read.isPreferred
+    ? { ...read, preferredVendor: { id: vendorId, name: vendorName } }
+    : read;
 
   function readFirst(itemId: string) {
     look.load(
@@ -336,7 +346,7 @@ export function ItemLinkDialog({
         label={t('preferred')}
         stands={seen.isPreferred}
         detail={
-          seen.preferredVendor === undefined
+          seen.isPreferred || seen.preferredVendor === undefined
             ? undefined
             : seen.preferredVendor === null
               ? t('firstNobody')

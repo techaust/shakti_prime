@@ -1,7 +1,7 @@
 // A purchase order as its form keeps it while a person writes (docs/03-roadmap-appendix/phase3.md
 // §7.2): the lines, the rate each box shows, and how many are not as they were. What is wrong in
 // a line and what it sends is in order-line-rules.ts, which comes with the lines' own part.
-import type { ItemUnit, ItemVendorDto } from '@shakti/contracts';
+import type { ItemPackDto, ItemUnit, ItemVendorDto } from '@shakti/contracts';
 
 /** A line as the form keeps it. */
 export interface DraftLine {
@@ -10,6 +10,8 @@ export interface DraftLine {
   sku: string;
   /** The unit it is bought in, which its quantity and its rate are in. */
   unit: ItemUnit;
+  /** How many of its stock unit one holds. */
+  factor: string;
   qty: string;
   /** What the person typed as the rate; undefined while they have typed none. */
   typedRate?: string | undefined;
@@ -17,6 +19,14 @@ export interface DraftLine {
   taken?: QuotedRate | undefined;
   /** The rate the saved draft has. */
   savedRate?: string | undefined;
+  /** What the line said while the item was bought in another pack; its boxes started empty again. */
+  before?: PackBefore | undefined;
+}
+
+/** A quantity and its rate, in the pack they were written for. */
+export interface PackBefore extends ItemPackDto {
+  qty: string;
+  rate: string;
 }
 
 /** What a vendor's quote says of an item's rate. */
@@ -45,27 +55,13 @@ export function changedLines(before: readonly DraftLine[], now: readonly DraftLi
   return changed + before.length - kept;
 }
 
-/** A line of a saved draft, as its form starts. */
-export function savedLine(
-  line: { itemId: string; itemName: string; sku: string; purchaseUnit: ItemUnit; qty: string },
-  rate: string | null | undefined,
-): DraftLine {
-  return {
-    itemId: line.itemId,
-    name: line.itemName,
-    sku: line.sku,
-    unit: line.purchaseUnit,
-    qty: plainNumber(line.qty),
-    savedRate: rate == null ? undefined : plainNumber(rate),
-  };
-}
-
 /** A line of an item just put on, its quantity still to be typed. */
 export const itemLine = (item: ItemVendorDto): DraftLine => ({
   itemId: item.itemId,
   name: item.itemName,
   sku: item.sku,
   unit: item.unit,
+  factor: item.unitFactor,
   qty: '',
 });
 

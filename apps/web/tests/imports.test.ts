@@ -198,7 +198,8 @@ function ok<T>(result: { ok: true; data: T } | { ok: false; error: string }): T 
 /** What the page of an import shows of it just now: how its columns are matched and its rows ready. */
 async function shownOf(job: { entityId: number; jobId: string }) {
   const { mapping, validRows, committedRows } = ok(await getImportJob(job));
-  return { mapping, readyRows: validRows - committedRows };
+  const { suggested } = ok(await getImportReconciliation(job));
+  return { mapping, readyRows: validRows - committedRows, suggested };
 }
 
 /** Matches the columns from a page opened just now. */

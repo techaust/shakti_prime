@@ -4,6 +4,7 @@
 // not the writer's own: a preferred mark another vendor holds, and the rates of a draft whose writer
 // may not read them. Values are test data.
 import { newId, type AsReadChange, type Principal } from '@shakti/contracts';
+import { schema } from '@shakti/db';
 import {
   asMigrator,
   closeDb,
@@ -12,9 +13,11 @@ import {
   testPhone,
   testTag,
 } from '@shakti/db/testing';
+import { inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
+import { createLead } from '../../src/commands/crm/create-lead';
 import { commitImportJob } from '../../src/commands/imports/commit-job';
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
@@ -24,12 +27,18 @@ import {
   createPurchaseOrder,
   updatePurchaseOrder,
 } from '../../src/commands/procurement/orders';
+import { recordVendorQuote } from '../../src/commands/procurement/quotes';
 import { setReorderRule } from '../../src/commands/procurement/reorder';
 import { setItemVendor, setVendorContacts } from '../../src/commands/procurement/vendor-links';
 import { archiveVendor, createVendor, updateVendor } from '../../src/commands/procurement/vendors';
-import { getImportJob } from '../../src/queries/imports/import-queries';
+import { getImportJob, getImportReconciliation } from '../../src/queries/imports/import-queries';
 import { getPurchaseOrder, listReorderRules } from '../../src/queries/procurement/order-queries';
-import { getItemVendorFacts, getVendor } from '../../src/queries/procurement/vendor-queries';
+import {
+  getItemVendorFacts,
+  getVendor,
+  listItemVendorRates,
+  readQuoteComparison,
+} from '../../src/queries/procurement/vendor-queries';
 import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
@@ -83,6 +92,19 @@ async function vendor(what: string): Promise<string> {
   return String(id);
 }
 
+/** How the items of these tests are bought, as the vendor's list shows them beside the boxes. */
+const packs = async (ctx: Parameters<Page>[0]) => {
+  const items = [f.cable, meter, f.pump];
+  const i = schema.items;
+  const rows = await ctx.tx.select().from(i).where(inArray(i.id, items)).orderBy(i.id);
+  return rows.map(({ id, unit, purchaseUnit, purchaseUnitFactor }) => ({
+    itemId: id,
+    unit: purchaseUnit ?? unit,
+    factor: purchaseUnitFactor ?? '1.000',
+  }));
+};
+const newOrderPage: Page = async (ctx) => ({ packs: await packs(ctx) });
+
 const orderPage =
   (purchaseOrderId: string): Page =>
   async (ctx) => {
@@ -91,9 +113,12 @@ const orderPage =
       deliverToWarehouseId: order.deliverToWarehouseId,
       expectedAt: order.expectedAt,
       notes: order.notes,
+      packs: await packs(ctx),
       lines: order.lines.map((l) => ({
         itemId: l.itemId,
         qty: l.qty,
+        purchaseUnit: l.purchaseUnit,
+        unitFactor: l.unitFactor,
         ...('unitRate' in l ? { unitRate: l.unitRate } : {}),
       })),
     };
@@ -110,6 +135,7 @@ const draftOf = async (vendorId: string, who = mine) =>
           { itemId: f.cable, qty: '10', rate: '100' },
           { itemId: meter, qty: '2', rate: '900.5' },
         ],
+        seen: await read(who, newOrderPage),
       })
     ).id,
   );
@@ -123,7 +149,8 @@ const importPage =
   (jobId: string): Page =>
   async (ctx) => {
     const job = await getImportJob(ctx, { entityId: 1, jobId });
-    return { readyRows: job.validRows - job.committedRows, mapping: job.mapping };
+    const { suggested } = await getImportReconciliation(ctx, { entityId: 1, jobId });
+    return { readyRows: job.validRows - job.committedRows, mapping: job.mapping, suggested };
   };
 
 const MAPPING = {
@@ -478,6 +505,36 @@ describe('imports.job.commit: the check that was read', () => {
     expect(await add(importer, jobId, told.now)).toMatchObject({ state: 'committing' });
   });
 
+  // The colleague's own customer came in between, so the check was right when it was read.
+  it('rows found meanwhile to be on the list already are told before they are added', async () => {
+    const jobId = await checkedImport();
+    const seen = await read(importer, importPage(jobId));
+    expect(seen).toMatchObject({ readyRows: 2, suggested: 0 });
+    const [row] = await asMigrator(
+      (m) => m<{ phone: string; name: string }[]>`
+        select normalised_json #>> '{contact,phone}' as phone,
+               normalised_json #>> '{contact,name}' as name
+          from import_rows where job_id = ${jobId} order by row_no limit 1`,
+    );
+    await press(otherImporter, createLead, {
+      entityId: 1,
+      pipelineKey: 'farmer_pumps',
+      contact: { name: row?.name, phone: row?.phone },
+      account: { type: 'farm' },
+      site: { type: 'borewell', village: 'Bassi' },
+    });
+    await press(otherImporter, previewImportJob, { entityId: 1, jobId });
+    const stood = await everything([jobId]);
+    const told = await toldOf(add(importer, jobId, seen));
+    expect(told).toMatchObject({
+      changed: ['suggested'],
+      now: { readyRows: 2, suggested: 1 },
+      by: { kind: 'person' },
+    });
+    expect(await everything([jobId])).toEqual(stood);
+    expect(await add(importer, jobId, told.now)).toMatchObject({ state: 'committing' });
+  });
+
   it('a new match taken back leaves the rows as they were read', async () => {
     const jobId = await checkedImport();
     const seen = await read(importer, importPage(jobId));
@@ -640,6 +697,231 @@ describe('the preferred vendor of an item', () => {
   });
 });
 
+/** What is done while the catalogue says that an item is bought in another pack, by a colleague. */
+async function bought<T>(
+  itemId: string,
+  { unit, factor }: { unit?: string; factor: string },
+  during: () => Promise<T>,
+): Promise<T> {
+  const [was] = await asMigrator(
+    (m) => m<{ purchase_unit: string | null; purchase_unit_factor: string | null }[]>`
+      select purchase_unit, purchase_unit_factor from items where id = ${itemId}`,
+  );
+  const set = (to: string | null, holds: string | null) =>
+    asMigrator(
+      (m) => m`update items set purchase_unit = ${to}, purchase_unit_factor = ${holds},
+                                updated_by = ${theirs.id} where id = ${itemId}`,
+    );
+  await set(unit ?? was?.purchase_unit ?? null, factor);
+  try {
+    return await during();
+  } finally {
+    await set(was?.purchase_unit ?? null, was?.purchase_unit_factor ?? null);
+  }
+}
+
+describe('the pack an item is bought in', () => {
+  const linesOf = (id: string) =>
+    asMigrator(
+      (m) => m`
+        select l.item_id as item, l.qty::text, l.purchase_unit as unit, l.unit_factor::text as factor,
+               r.unit_rate::text as rate
+          from po_lines l left join po_line_rates r on r.po_line_id = l.id
+         where l.po_id = ${id} order by l.line_no`,
+    );
+  const colleague = { kind: 'person', name: 'test inventory_manager' };
+
+  it('a new order typed for another pack is told, and is written only as it is then said', async () => {
+    const vendorId = await vendor('new order');
+    const order = {
+      entityId: 1,
+      vendorId,
+      deliverToWarehouseId: f.hub,
+      lines: [{ itemId: f.cable, qty: '10', rate: '900.5' }],
+    };
+    const seen = await read(mine, newOrderPage);
+    const [before] = await asMigrator(
+      (m) => m`select count(*)::int as orders from purchase_orders`,
+    );
+    await bought(f.cable, { unit: 'set', factor: '6' }, async () => {
+      const told = await toldOf(press(mine, createPurchaseOrder, { ...order, seen }));
+      expect(told).toMatchObject({ changed: ['packs'], by: colleague });
+      expect(told.now.packs).toContainEqual({ itemId: f.cable, unit: 'set', factor: '6.000' });
+      expect(
+        await asMigrator((m) => m`select count(*)::int as orders from purchase_orders`),
+      ).toEqual([before]);
+
+      const lines = [{ itemId: f.cable, qty: '2', rate: '5400' }];
+      const { id } = await press(mine, createPurchaseOrder, { ...order, lines, seen: told.now });
+      expect(await linesOf(String(id))).toEqual([
+        { item: f.cable, qty: '2.000', unit: 'set', factor: '6.000', rate: '5400.0000' },
+      ]);
+    });
+  });
+
+  it('a draft saved with a line nobody touched does not become an order of another number', async () => {
+    const id = await draftOf(await vendor('draft in sets'));
+    const seen = await read(mine, orderPage(id));
+    const stood = await everything([id]);
+    const lines = [
+      { itemId: f.cable, qty: '10' },
+      { itemId: meter, qty: '2' },
+    ];
+    const save = (who: Principal, held: unknown, of = lines) =>
+      press(who, updatePurchaseOrder, {
+        purchaseOrderId: id,
+        notes: 'Hurry',
+        lines: of,
+        seen: held,
+      });
+    const unread = await read(withoutRates, orderPage(id));
+    await bought(f.cable, { unit: 'set', factor: '6' }, async () => {
+      const told = await toldOf(save(mine, seen));
+      expect(told).toMatchObject({ changed: ['packs'], by: colleague });
+      // The same for whoever may not read the rates, and not a word of them.
+      const same = await toldOf(save(withoutRates, unread));
+      expect(same).toMatchObject({ changed: ['packs'], by: colleague });
+      expect(JSON.stringify(same)).not.toMatch(/rate|900/i);
+      expect(await everything([id])).toEqual(stood);
+
+      // Written in the pack of now, the line loses the rate it had for the other one.
+      await save(mine, told.now, [{ itemId: f.cable, qty: '2' }, lines[1]!]);
+      expect(await linesOf(id)).toEqual([
+        { item: f.cable, qty: '2.000', unit: 'set', factor: '6.000', rate: null },
+        { item: meter, qty: '2.000', unit: 'nos', factor: '100.000', rate: '900.5000' },
+      ]);
+      const [row] = await asMigrator(
+        (m) => m`select after_json from audit_logs
+                  where command = 'procurement.po.update' and outcome = 'ok'
+                    and actor_principal_id = ${mine.id} and input_json ->> 'purchaseOrderId' = ${id}`,
+      );
+      expect(row?.after_json).toMatchObject({
+        poPacksChanged: [{ itemId: f.cable }],
+        poRatesChanged: [{ itemId: f.cable }],
+      });
+      expect(JSON.stringify(row)).not.toMatch(/900/);
+    });
+  });
+
+  it('ten sets a colleague wrote are not the ten pieces that were read', async () => {
+    const id = await draftOf(await vendor('ten of another'));
+    const seen = await read(mine, orderPage(id));
+    await bought(f.cable, { unit: 'set', factor: '6' }, async () => {
+      await press(theirs, updatePurchaseOrder, {
+        purchaseOrderId: id,
+        lines: [
+          { itemId: f.cable, qty: '10', rate: '100' },
+          { itemId: meter, qty: '2' },
+        ],
+        seen: await read(theirs, orderPage(id)),
+      });
+      const now = await read(mine, orderPage(id));
+      const told = await toldOf(
+        press(mine, updatePurchaseOrder, {
+          purchaseOrderId: id,
+          notes: 'Hurry',
+          seen: { ...seen, packs: now.packs },
+        }),
+      );
+      expect(told).toMatchObject({ changed: ['lines'], by: colleague });
+    });
+  });
+
+  it('a line whose pack the page did not show is not written', async () => {
+    const id = await draftOf(await vendor('pack unsaid'));
+    const seen = await read(mine, orderPage(id));
+    await expect(
+      press(mine, updatePurchaseOrder, {
+        purchaseOrderId: id,
+        lines: [{ itemId: f.cable, qty: '10' }],
+        seen: { ...seen, packs: [] },
+      }),
+    ).rejects.toMatchObject({ details: { reason: 'conflict' } });
+  });
+
+  it('a quote is recorded for the pack its form showed, and no other pack takes its rate', async () => {
+    const vendorId = await vendor('quotes sets');
+    const day = (from: number) =>
+      new Date(Date.now() + from * 86_400_000).toISOString().slice(0, 10);
+    const quote = {
+      vendorId,
+      itemId: f.cable,
+      entityId: 1,
+      rate: '900.5',
+      validFrom: day(-2),
+      validUntil: day(30),
+    };
+    const shown = { unit: 'metre', factor: '1.000' };
+    const { id: quoteId } = await press(mine, recordVendorQuote, { ...quote, seen: shown });
+    const quotes = async () => {
+      const sheet = await read(mine, async (ctx) => {
+        const { quotes: list } = (await getVendor(ctx, { vendorId })) as { quotes: object[] };
+        return { list };
+      });
+      return sheet.list;
+    };
+    expect(await quotes()).toMatchObject([{ unit: 'metre', unitFactor: '1.000', packInUse: true }]);
+    await bought(f.cable, { unit: 'set', factor: '6' }, async () => {
+      const told = await toldOf(press(mine, recordVendorQuote, { ...quote, seen: shown }));
+      expect(told).toMatchObject({
+        changed: ['unit', 'factor'],
+        now: { unit: 'set', factor: '6.000' },
+        by: colleague,
+      });
+      expect(await quotes()).toMatchObject([
+        { id: quoteId, unit: 'metre', unitFactor: '1.000', rate: '900.5000', packInUse: false },
+      ]);
+      await expect(
+        press(mine, createPurchaseOrder, {
+          entityId: 1,
+          vendorId,
+          deliverToWarehouseId: f.hub,
+          lines: [{ itemId: f.cable, qty: '2', quoteId }],
+          seen: await read(mine, newOrderPage),
+        }),
+      ).rejects.toMatchObject({ details: { reason: 'po_quote_missing' } });
+
+      // Nor is it the lowest of an item it is not a rate for.
+      const dear = await vendor('quotes sets dear');
+      await press(mine, recordVendorQuote, {
+        ...quote,
+        vendorId: dear,
+        rate: '5400',
+        seen: told.now,
+      });
+      const { rates } = await read(mine, (ctx) =>
+        listItemVendorRates(ctx, { entityId: 1, itemId: f.cable }),
+      );
+      expect(rates).toMatchObject([{ vendorId: dear, isLowest: true }]);
+      const cells = await read(mine, async (ctx) => {
+        const { rows } = await readQuoteComparison(ctx, { entityId: 1, category: 'cable' });
+        return { of: rows.find((r) => r.itemId === f.cable)?.cells };
+      });
+      expect(cells.of).toHaveLength(2);
+      expect(cells.of).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ vendorId: dear, unit: 'set', packInUse: true, isLowest: true }),
+          expect.objectContaining({ vendorId, unit: 'metre', packInUse: false, isLowest: false }),
+        ]),
+      );
+    });
+  });
+
+  // Twelve digits that pass the check of an identity number: masked, they were never the page's.
+  it('a quantity of twelve digits is saved again', async () => {
+    const id = await draftOf(await vendor('twelve digits'));
+    const lines = [{ itemId: f.cable, qty: '218750000.000', rate: '1' }];
+    for (const notes of ['Once', 'Twice'])
+      await press(mine, updatePurchaseOrder, {
+        purchaseOrderId: id,
+        notes,
+        lines,
+        seen: await read(mine, orderPage(id)),
+      });
+    expect(await linesOf(id)).toMatchObject([{ qty: '218750000.000' }]);
+  });
+});
+
 describe('the rates of a draft whose writer may not read them', () => {
   const ratesOf = (id: string) =>
     asMigrator(
@@ -678,15 +960,15 @@ describe('the rates of a draft whose writer may not read them', () => {
       { item: meter, at: 2, qty: '3.000', rate: '900.5000', amount: '2701.50' },
       { item: f.cable, at: 3, qty: '10.000', rate: '100.0000', amount: '1000.00' },
     ]);
-    // The trail says that rates were kept, not which nor how much; the writer is told nothing.
+    // The trail says who may not see the rates, never that there is one; the writer is told nothing.
     const trail = await trailOf(id);
-    expect(trail).toMatchObject([{ after_json: { poRatesKept: true, lineCount: 3 } }]);
+    expect(trail).toMatchObject([{ after_json: { poRatesUnseen: true, lineCount: 3 } }]);
     expect(JSON.stringify(trail)).not.toMatch(/900|unitRate|amount|poRatesChanged/);
     expect(Object.keys(answer).sort()).toEqual(['entityId', 'id', 'poNo', 'state']);
     expect(JSON.stringify(await read(withoutRates, orderPage(id)))).not.toMatch(/rate|amount/i);
   });
 
-  it('a line taken out loses its rate for good, and a draft without rates says nothing', async () => {
+  it('a line taken out loses its rate for good, and the trail reads the same without one', async () => {
     const id = await draftOf(await vendor('lost rates'));
     await save(id, [{ itemId: f.pump, qty: '1' }]);
     await save(id, [{ itemId: f.cable, qty: '10' }]);
@@ -695,21 +977,66 @@ describe('the rates of a draft whose writer may not read them', () => {
     ]);
     const trail = await trailOf(id);
     expect(trail).toHaveLength(2);
-    for (const row of trail) expect(row.after_json).not.toHaveProperty('poRatesKept');
+    for (const row of trail) expect(row.after_json).toMatchObject({ poRatesUnseen: true });
+    // Nor does a save that touches no line speak of rates.
+    await press(withoutRates, updatePurchaseOrder, {
+      purchaseOrderId: id,
+      notes: 'Call before unloading',
+      seen: await read(withoutRates, orderPage(id)),
+    });
+    expect((await trailOf(id))[2]?.after_json).not.toHaveProperty('poRatesUnseen');
+  });
+
+  it('keeps who entered a rate with it', async () => {
+    const id = await draftOf(await vendor('entered by'), theirs);
+    await save(id, [{ itemId: f.cable, qty: '12' }]);
+    const [rate] = await asMigrator(
+      (m) => m`select r.created_by from po_line_rates r join po_lines l on l.id = r.po_line_id
+                where l.po_id = ${id}`,
+    );
+    expect(rate).toEqual({ created_by: theirs.id });
+  });
+
+  // A quantity times a rate may be more than an amount holds. Refused, it would tell the writer that
+  // there is a rate, and by halving the quantity what it is.
+  it('no quantity tells whether a line has a rate, nor how much it is', async () => {
+    const most = '999999999.999';
+    const answers = [];
+    for (const rate of [undefined, '0.0001', '1000.01', '9999999999.9999']) {
+      const vendorId = await vendor('largest quantity');
+      const { id } = await press(mine, createPurchaseOrder, {
+        entityId: 1,
+        vendorId,
+        deliverToWarehouseId: f.hub,
+        lines: [{ itemId: f.cable, qty: '1', ...(rate === undefined ? {} : { rate }) }],
+        seen: await read(mine, newOrderPage),
+      });
+      const answer = await save(String(id), [{ itemId: f.cable, qty: most }]);
+      const [row] = await trailOf(String(id));
+      answers.push({ answer: without(answer, 'id', 'poNo'), trail: row?.after_json });
+      const [line] = await ratesOf(String(id));
+      // One whose amount has no room goes, and is typed again by whoever may.
+      expect(line).toMatchObject({
+        qty: most,
+        amount: rate === '0.0001' ? '100000.00' : null,
+      });
+    }
+    expect(new Set(answers.map((a) => JSON.stringify(a))).size).toBe(1);
   });
 
   it('a rate for another pack is not kept', async () => {
     const id = await draftOf(await vendor('another pack'));
-    await asMigrator((m) => m`update items set purchase_unit_factor = 200 where id = ${meter}`);
-    try {
+    await bought(meter, { factor: '200' }, async () => {
       await save(id, [
         { itemId: f.cable, qty: '10' },
         { itemId: meter, qty: '2' },
       ]);
-    } finally {
-      await asMigrator((m) => m`update items set purchase_unit_factor = 100 where id = ${meter}`);
-    }
+    });
     expect((await ratesOf(id)).map((l) => l.rate)).toEqual(['100.0000', null]);
+    expect((await trailOf(id))[0]?.after_json).toMatchObject({
+      poPacksChanged: [{ itemId: meter }],
+      poRatesUnseen: true,
+    });
   });
 
   it('a rate a colleague gives meanwhile is kept as they gave it, and not told', async () => {

@@ -159,6 +159,8 @@ interface CellRow extends Record<string, unknown> {
   quoteId: string;
   entityId: number | null;
   rate: string;
+  cellUnit: string;
+  packInUse: boolean;
   moq: string | null;
   leadTimeDays: number | null;
   validUntil: string;
@@ -195,8 +197,9 @@ function markLowest(live: { rate: string; isLowest: boolean }[]): void {
  * quote across, a page of `COMPARE_PAGE_ITEMS` items at a time by name. The database chooses each
  * cell (review M6): of an active vendor's quotes for the item (the group's or the company's, not
  * withdrawn, already started), the lowest live one, else the one that ended last within
- * `COMPARE_EXPIRED_DAYS`, shown expired. Archived vendors are left out (review L1). The lowest live
- * rate of each row is marked; an expired quote is never marked lowest. An item shows only when it
+ * `COMPARE_EXPIRED_DAYS`, shown expired. A quote given for a pack the item is no longer bought in
+ * comes after every other of the vendor's, since its rate is of another number of goods. Archived vendors are left out (review L1). The lowest live
+ * rate of each row is marked; an expired quote or one of another pack is never marked lowest. An item shows only when it
  * has a cell.
  */
 export async function readQuoteComparison(
@@ -217,7 +220,8 @@ export async function readQuoteComparison(
   const shown = usableQuote(input.entityId, today, COMPARE_EXPIRED_DAYS);
   const rows = (await ctx.tx.execute(sql`
     with page as (
-      select i.id, i.sku, i.name, i.category, coalesce(i.purchase_unit, i.unit) as unit
+      select i.id, i.sku, i.name, i.category, coalesce(i.purchase_unit, i.unit) as unit,
+             coalesce(i.purchase_unit_factor, 1) as factor
         from items i
        where i.archived_at is null
          ${input.category === undefined ? sql`` : sql`and i.category = ${input.category}`}
@@ -228,7 +232,8 @@ export async function readQuoteComparison(
     )
     select p.id as "itemId", p.sku, p.name as "itemName", p.category, p.unit,
            c.vendor_id as "vendorId", v.name as "vendorName", c.id as "quoteId",
-           c.entity_id as "entityId", c.rate::text as rate, c.moq::text as moq,
+           c.entity_id as "entityId", c.rate::text as rate,
+           c.purchase_unit as "cellUnit", c.in_use as "packInUse", c.moq::text as moq,
            c.lead_time_days as "leadTimeDays", c.valid_until::text as "validUntil", c.live,
            c.file_id as "fileId"
       from page p
@@ -237,10 +242,13 @@ export async function readQuoteComparison(
       cross join lateral (
         select distinct on (q.vendor_id)
                q.vendor_id, q.id, q.entity_id, q.rate, q.moq, q.lead_time_days, q.valid_until,
-               q.file_id, (q.valid_until >= ${today}::date) as live
+               q.file_id, q.purchase_unit,
+               (q.purchase_unit = p.unit and q.unit_factor = p.factor) as in_use,
+               (q.valid_until >= ${today}::date) as live
           from vendor_quotes q
          where q.item_id = p.id and ${shown}
-         order by q.vendor_id, (q.valid_until >= ${today}::date) desc,
+         order by q.vendor_id, (q.purchase_unit = p.unit and q.unit_factor = p.factor) desc,
+                  (q.valid_until >= ${today}::date) desc,
                   case when q.valid_until >= ${today}::date then q.rate end asc,
                   q.valid_until desc, q.id
       ) c
@@ -277,6 +285,8 @@ export async function readQuoteComparison(
       quoteId: r.quoteId,
       entityId: r.entityId,
       rate: r.rate,
+      unit: r.cellUnit as ItemUnit,
+      packInUse: r.packInUse,
       moq: r.moq,
       leadTimeDays: r.leadTimeDays,
       validUntil: r.validUntil,
@@ -285,7 +295,9 @@ export async function readQuoteComparison(
       fileId: r.fileId,
     });
   }
-  for (const item of items.values()) markLowest(item.cells.filter((c) => c.status === 'live'));
+  for (const item of items.values()) {
+    markLowest(item.cells.filter((c) => c.status === 'live' && c.packInUse));
+  }
 
   return CompareQuotesDto.parse({
     entityId: input.entityId,
@@ -332,7 +344,8 @@ export async function listItemVendors(
 }
 
 /**
- * Every live quote for one item that a company can use, lowest rate first, for a holder of
+ * Every live quote for one item that a company can use in the pack it is bought in today, lowest
+ * rate first, for a holder of
  * `procurement.rate.read` (vs-stock, the item's page). Which quotes count and which is lowest are
  * the comparison's own rules (`usableQuote()`, `markLowest()`).
  */
@@ -350,7 +363,8 @@ export async function listItemVendorRates(
   }
   const asOf = quoteDay(now);
   const [item] = (await ctx.tx.execute(sql`
-    select unit from items where id = ${input.itemId}`)) as unknown as { unit: string }[];
+    select coalesce(purchase_unit, unit) as unit, coalesce(purchase_unit_factor, 1)::text as factor
+      from items where id = ${input.itemId}`)) as unknown as { unit: string; factor: string }[];
   if (item === undefined) {
     throw new DomainError('not_found', 'item not found', { reason: 'stock_item_missing' });
   }
@@ -361,6 +375,7 @@ export async function listItemVendorRates(
       from vendor_quotes q
       join vendors v on v.id = q.vendor_id
      where q.item_id = ${input.itemId} and ${usableQuote(input.entityId, asOf, 0)}
+       and q.purchase_unit = ${item.unit} and q.unit_factor = ${item.factor}::numeric
      order by q.rate, v.name, q.valid_until desc, q.id
      limit ${ITEM_VENDOR_LIMIT}`)) as unknown as Omit<ItemVendorRateDto, 'isLowest'>[];
   const rates = quotes.map((q) => ({ ...q, isLowest: false }));

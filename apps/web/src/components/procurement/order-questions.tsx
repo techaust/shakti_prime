@@ -15,8 +15,8 @@ import {
 import { formatDate, formatRupees } from '../../screens/format';
 import { quantityWords } from '../../screens/quantity-words';
 import type { OrderQuestion } from '../../screens/order-question';
-import { useAsRead } from '../screens/use-as-read';
-import { useCommand } from '../screens/use-command';
+import { lastChangeWords, useAsRead } from '../screens/use-as-read';
+import { useCommand, type CommandFailure } from '../screens/use-command';
 import { useFailureWords } from './failure-words';
 
 /** One of the vendor's people with an email address, whom the order may be emailed to. */
@@ -31,7 +31,8 @@ export type AskedOrder = OrderQuestion & { kind: 'approve' | 'sent'; changed: bo
 
 interface Asking {
   returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
+  /** Closed without its answer; `refused` where a press was, so the page may be out of date. */
+  onClose: (refused: boolean) => void;
   /** It is done; `message` says what. */
   onDone: (message: string) => void;
 }
@@ -41,9 +42,10 @@ interface AboutOrder extends Asking {
   poNo: string;
 }
 
-const onlyClose = (close: () => void) => (open: boolean) => {
-  if (!open) close();
-};
+const onlyClose =
+  (close: Asking['onClose'], failure: CommandFailure | undefined) => (open: boolean) => {
+    if (!open) close(failure !== undefined);
+  };
 
 /**
  * Asks before an order is approved or marked sent, naming the vendor and, to a reader of rates, the
@@ -80,7 +82,7 @@ export function OrderConfirm({
   return (
     <Question
       open
-      onOpenChange={onlyClose(onClose)}
+      onOpenChange={onlyClose(onClose, failure)}
       title={
         approving
           ? t('approveTitle', { number: poNo, total: total ?? '' })
@@ -139,7 +141,7 @@ export function EmailQuestion({
   return (
     <Question
       open
-      onOpenChange={onlyClose(onClose)}
+      onOpenChange={onlyClose(onClose, send.failure)}
       title={t('emailTitle', { number: poNo })}
       detail={t('emailIntro')}
       field={{
@@ -174,9 +176,13 @@ export function EmailQuestion({
   );
 }
 
+/** The states an order may be cancelled in, as its machine has them. */
+const CANCELLABLE: ReadonlySet<PurchaseOrderDto['state']> = new Set(['draft', 'approved', 'sent']);
+
 /**
  * Cancel or close, each with its reason for the record. Cancelling says where the order stood when
- * the question was opened: one approved or sent meanwhile is told first, and the reason stays.
+ * the question was opened: one approved or sent meanwhile is told first, and the reason stays. One
+ * that has goods in, or is closed or cancelled by now, can't be cancelled, and that is said instead.
  */
 export function EndQuestion({
   kind,
@@ -195,18 +201,21 @@ export function EndQuestion({
   const t = useTranslations('procurement.orderActions');
   const common = useTranslations('common');
   const words = useFailureWords();
+  const changedWords = useTranslations('common.changed');
   const cancel = useCommand(cancelPurchaseOrder);
   const close = useCommand(closePurchaseOrder);
   const cancelling = kind === 'cancel';
-  const { pending } = cancelling ? cancel : close;
+  const { pending, failure } = cancelling ? cancel : close;
   const [opened] = useState({ state });
   const { seen, changed, otherFailure } = useAsRead(opened, cancel.failure, {
     state: { label: t('standing'), show: (stands) => states[stands] },
   });
+  const asRead = cancel.failure?.asRead;
+  const over = asRead !== undefined && !CANCELLABLE.has(seen.state);
   return (
     <Question
       open
-      onOpenChange={onlyClose(onClose)}
+      onOpenChange={onlyClose(onClose, failure)}
       title={t(cancelling ? 'cancelTitle' : 'closeTitle', { number: poNo })}
       detail={t(cancelling ? 'cancelIntro' : 'closeIntro')}
       reason={{
@@ -219,7 +228,14 @@ export function EndQuestion({
       confirmLabel={t(cancelling ? 'cancelConfirm' : 'closeConfirm')}
       keepLabel={t('keep')}
       pending={pending}
-      changed={changed}
+      changed={
+        changed === undefined || !over
+          ? changed
+          : {
+              ...changed,
+              detail: [...lastChangeWords(changedWords, asRead), t('cancelOver')].join(' '),
+            }
+      }
       error={words(cancelling ? otherFailure : close.failure)}
       returnFocusTo={returnFocusTo}
       failed={common('openFailed')}
@@ -273,7 +289,7 @@ export function ReverseQuestion({
   return (
     <Question
       open
-      onOpenChange={onlyClose(onClose)}
+      onOpenChange={onlyClose(onClose, reverse.failure)}
       title={t('reverseTitle', { number: grnNo })}
       detail={t('reverseIntro')}
       reason={{

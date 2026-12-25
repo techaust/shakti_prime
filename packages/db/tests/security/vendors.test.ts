@@ -58,14 +58,14 @@ beforeAll(async () => {
         values (${CONTACT}, ${VENDOR}, 'vendors suite person', '+919800000001', 1, ${OWNER})`;
       await tx`insert into item_vendors (id, item_id, vendor_id, vendor_item_code, is_preferred, created_by)
         values (${LINK}, ${ITEM}, ${VENDOR}, 'VS-1', true, ${OWNER})`;
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${GROUP_QUOTE}, ${VENDOR}, ${ITEM}, null, 41.5000, '2026-01-01', '2099-12-31', ${OWNER})`;
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${GROUP_QUOTE}, 'metre', 1, ${VENDOR}, ${ITEM}, null, 41.5000, '2026-01-01', '2099-12-31', ${OWNER})`;
       for (const e of ALL_ENTITY_IDS) {
-        await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-          values (${quoteOf(e)}, ${VENDOR}, ${ITEM}, ${e}, ${40 + e}, '2026-01-01', '2099-12-31', ${OWNER})`;
+        await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+          values (${quoteOf(e)}, 'metre', 1, ${VENDOR}, ${ITEM}, ${e}, ${40 + e}, '2026-01-01', '2099-12-31', ${OWNER})`;
       }
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${SPARE_QUOTE}, ${VENDOR}, ${ITEM}, 1, 39.0000, '2026-01-01', '2099-12-31', ${OWNER})`;
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${SPARE_QUOTE}, 'metre', 1, ${VENDOR}, ${ITEM}, 1, 39.0000, '2026-01-01', '2099-12-31', ${OWNER})`;
     }),
   );
 });
@@ -123,8 +123,8 @@ const readsVendors = (role: RoleKey) => {
 };
 
 const insertQuote = (entity: number | null, recordedBy: string): SQL =>
-  sql`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-      values (${id(0x0300)}, ${VENDOR}, ${ITEM}, ${entity}, 12.5000, '2026-01-01', '2099-12-31', ${recordedBy})
+  sql`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+      values (${id(0x0300)}, 'metre', 1, ${VENDOR}, ${ITEM}, ${entity}, 12.5000, '2026-01-01', '2099-12-31', ${recordedBy})
       returning id`;
 
 describe('supplier quotes are read only with procurement.rate.read', () => {
@@ -234,8 +234,8 @@ describe('supplier quotes are written only with procurement.rate.read and procur
     const p = principalFor('inventory_manager', [1]);
     const result = await attempt(
       p,
-      sql`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by, withdrawn_at, withdrawn_by)
-          values (${id(0x0300)}, ${VENDOR}, ${ITEM}, 1, 12.5, '2026-01-01', '2099-12-31', ${p.id}, now(), ${p.id})`,
+      sql`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by, withdrawn_at, withdrawn_by)
+          values (${id(0x0300)}, 'metre', 1, ${VENDOR}, ${ITEM}, 1, 12.5, '2026-01-01', '2099-12-31', ${p.id}, now(), ${p.id})`,
     );
     expect(refusedByPolicy(result)).toBe(true);
   });
@@ -478,9 +478,9 @@ describe('a group quote\u2019s document is read with the quote (review M2)', () 
             values (${file}, 1, 'vendor_quote', 'test', ${`1/vendor_quote/${file}.pdf`}, 'quote.pdf',
                     'application/pdf', 1, ${'b'.repeat(64)}, 'ready', ${OWNER})`;
         }
-        await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, file_id, recorded_by)
-          values (${groupDocQuote}, ${VENDOR}, ${ITEM}, null, 10.0000, '2026-01-01', '2099-12-31', ${groupFile}, ${OWNER}),
-                 (${companyDocQuote}, ${VENDOR}, ${ITEM}, 1, 11.0000, '2026-01-01', '2099-12-31', ${companyFile}, ${OWNER})`;
+        await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, file_id, recorded_by)
+          values (${groupDocQuote}, 'metre', 1, ${VENDOR}, ${ITEM}, null, 10.0000, '2026-01-01', '2099-12-31', ${groupFile}, ${OWNER}),
+                 (${companyDocQuote}, 'metre', 1, ${VENDOR}, ${ITEM}, 1, 11.0000, '2026-01-01', '2099-12-31', ${companyFile}, ${OWNER})`;
       }),
     );
   });

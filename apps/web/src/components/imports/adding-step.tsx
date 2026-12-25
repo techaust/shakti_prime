@@ -125,6 +125,9 @@ export function AddingStep({ job, kind, company, may }: StepProps) {
                       seen: {
                         readyRows: current.validRows - current.committedRows,
                         mapping: current.mapping,
+                        // Rows that are being added are past that question here; an import sent back
+                        // to it is told, and the page then asks.
+                        suggested: 0,
                       },
                     },
                     (next) => {

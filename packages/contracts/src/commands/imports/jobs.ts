@@ -338,12 +338,13 @@ export const FailImportJobInput = z.object(JobRef).strict();
 export type FailImportJobInput = z.infer<typeof FailImportJobInput>;
 
 /**
- * The check of a file as its page showed it: how many rows go in now, and how its columns were
- * matched.
+ * The check of a file as its page showed it: how many rows go in now, how its columns were matched,
+ * and how many of the rows may already be on the list.
  */
 export const ImportCheckAsRead = z.object({
   readyRows: z.number().int().min(0),
   mapping: ImportMappingSchema.nullable(),
+  suggested: z.number().int().min(0),
 });
 export type ImportCheckAsRead = z.infer<typeof ImportCheckAsRead>;
 

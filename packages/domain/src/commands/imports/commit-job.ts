@@ -32,6 +32,7 @@ import {
 } from '../../imports/installed-base';
 import { assertImportJobMove } from '../../imports/job-state';
 import { importRowKey } from '../../imports/row-key';
+import { suggestedRows } from '../../imports/suggested-rows';
 import { keepMappedCells, lockFileVendors } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
@@ -154,7 +155,8 @@ const LEAD_WRITE = [
  * part way starts again the same way, with the rows that wait. The rows go in batch by batch
  * through `imports.job.commit_batch`, run by the import worker; asking again while the job commits
  * changes nothing, so the screen can ask the worker to carry on. The page sends the check it showed
- * (`seen`): another person may have matched the columns another way and checked the rows again.
+ * (`seen`): another person may have matched the columns another way, or checked the rows again and
+ * found some that may already be on the list.
  */
 export const commitImportJob = defineCommand({
   name: 'imports.job.commit',
@@ -206,6 +208,7 @@ export const commitImportJob = defineCommand({
       now: {
         readyRows: validRows - committedRows,
         mapping: mappingJson === null ? null : parseStoredMapping(mappingJson),
+        suggested: await suggestedRows(ctx.tx, loaded.job.id),
       },
       dto: ImportCheckAsRead,
       by: lastChangeOf([loaded.job]),

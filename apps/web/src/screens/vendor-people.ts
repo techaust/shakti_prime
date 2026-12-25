@@ -32,26 +32,37 @@ export const personDraft = (person: Person, key: string): PersonDraft => ({
 
 const FIELDS = ['name', 'role', 'phone', 'email'] as const;
 
-/** Where the same person is among others: by name, or else by the number or the email address. */
-function placeOf(person: PersonDraft, among: readonly PersonDraft[]): number {
-  for (const field of ['name', 'phone', 'email'] as const) {
-    const at = among.findIndex((p) => p[field] !== '' && p[field] === person[field]);
-    if (at >= 0) return at;
-  }
-  return -1;
-}
+const alike = (a: PersonDraft, b: PersonDraft, field: (typeof FIELDS)[number]) =>
+  a[field] !== '' && a[field] === b[field];
 
-/** The vendor's people as they are now, each with the key the form has for the same person. */
+/**
+ * Whether a person of another name is the same one, their name put right: the number or the email
+ * address is theirs, and one more thing is. A number alone may be a shop's, which two people share.
+ */
+const renamed = (a: PersonDraft, b: PersonDraft) =>
+  (alike(a, b, 'phone') && (alike(a, b, 'email') || alike(a, b, 'role'))) ||
+  (alike(a, b, 'email') && alike(a, b, 'role'));
+
+/**
+ * The vendor's people as they are now, each with the key the form has for the same person: by name
+ * first, of everybody, and only then those whose name is another.
+ */
 export function keyedAlike(
   now: readonly PersonDraft[],
   was: readonly PersonDraft[],
 ): PersonDraft[] {
   const left = [...was];
-  return now.map((person) => {
-    const at = placeOf(person, left);
-    const [old] = at < 0 ? [] : left.splice(at, 1);
-    return old === undefined ? person : { ...person, key: old.key };
-  });
+  const keys = new Map<PersonDraft, string>();
+  const same = [(a: PersonDraft, b: PersonDraft) => alike(a, b, 'name'), renamed];
+  for (const is of same) {
+    for (const person of now) {
+      if (keys.has(person)) continue;
+      const at = left.findIndex((old) => is(old, person));
+      const [old] = at < 0 ? [] : left.splice(at, 1);
+      if (old !== undefined) keys.set(person, old.key);
+    }
+  }
+  return now.map((person) => ({ ...person, key: keys.get(person) ?? person.key }));
 }
 
 const byKey = (people: readonly PersonDraft[]) => new Map(people.map((p) => [p.key, p]));

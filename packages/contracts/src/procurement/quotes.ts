@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ItemCategorySchema, ItemUnitSchema, RateSchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
+import { StockQtySchema } from '../inventory/stock';
 import { ItemVendorDto, VendorContactDto, VendorDto, VENDOR_DAYS_MAX } from './vendors';
 
 /**
@@ -21,6 +22,14 @@ export const RateInputSchema = z
   .regex(/^\d{1,10}(\.\d{1,4})?$/)
   .refine((value) => Number(value) > 0, { error: 'rate must be above zero' });
 
+/**
+ * How an item is bought: the unit its quantities, rates and smallest orders are in, and how many of
+ * its stock unit one holds. A form shows it beside its boxes and sends it back (`seen`), since what
+ * was typed means another number of goods once the catalogue says another pack.
+ */
+export const ItemPackDto = z.object({ unit: ItemUnitSchema, factor: StockQtySchema });
+export type ItemPackDto = z.infer<typeof ItemPackDto>;
+
 /** A minimum order as a person types it: up to three decimals, above zero. */
 const MoqInputSchema = z
   .string()
@@ -31,7 +40,8 @@ const MoqInputSchema = z
 /**
  * `procurement.quote.record`: a supplier's rate for an item, valid from one date to another, given
  * to one company (`entityId`) or to the group (`null`), with the quote document uploaded first
- * through the files path (purpose `vendor_quote`). Needs `procurement.rate.read` and
+ * through the files path (purpose `vendor_quote`). The rate and the smallest order are in the pack the
+ * form showed (`seen`), which the quote keeps. Needs `procurement.rate.read` and
  * `procurement.po.write` in the company, or acting for every company for a group quote.
  */
 export const RecordVendorQuoteInput = z
@@ -45,6 +55,7 @@ export const RecordVendorQuoteInput = z
     validFrom: CalendarDateSchema,
     validUntil: CalendarDateSchema,
     fileId: IdSchema.nullable().optional(),
+    seen: ItemPackDto.strict(),
   })
   .strict()
   .refine((v) => v.validUntil >= v.validFrom, {
@@ -74,7 +85,11 @@ export const VendorQuoteDto = z
     itemId: IdSchema,
     sku: z.string(),
     itemName: z.string(),
+    /** The pack it was given for: its rate and its smallest order are in this unit. */
     unit: ItemUnitSchema,
+    unitFactor: StockQtySchema,
+    /** Whether the item is still bought in that pack; an order takes the rate only then. */
+    packInUse: z.boolean(),
     /** Null for a quote given to the group. */
     entityId: EntityIdSchema.nullable(),
     rate: RateSchema,
@@ -130,8 +145,9 @@ export type CompareQuotesInput = z.input<typeof CompareQuotesInput>;
 
 /**
  * One cell: the vendor's live quote for the item with the lowest rate, else its quote that ended
- * last within `COMPARE_EXPIRED_DAYS`, shown expired. `isLowest` marks the lowest live rate of the row and is never set on an
- * expired quote.
+ * last within `COMPARE_EXPIRED_DAYS`, shown expired. A quote given for a pack the item is no longer
+ * bought in comes after every other and keeps its own unit. `isLowest` marks the lowest live rate of
+ * the row and is set on neither.
  */
 export const CompareCellDto = z
   .object({
@@ -139,6 +155,8 @@ export const CompareCellDto = z
     quoteId: IdSchema,
     entityId: EntityIdSchema.nullable(),
     rate: RateSchema,
+    unit: ItemUnitSchema,
+    packInUse: z.boolean(),
     moq: QuantitySchema.nullable(),
     leadTimeDays: z.number().int().nullable(),
     validUntil: CalendarDateSchema,
@@ -155,7 +173,7 @@ export const CompareRowDto = z
     sku: z.string(),
     itemName: z.string(),
     category: ItemCategorySchema,
-    /** The unit the rates are per (the item's stock unit until purchase units exist). */
+    /** The unit the item is bought in today. */
     unit: ItemUnitSchema,
     cells: z.array(CompareCellDto),
   })

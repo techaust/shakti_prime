@@ -5254,8 +5254,9 @@
       "expectedAt": "Expected on",
       "poNotes": "Order notes",
       "poQuantities": "Quantities changed",
+      "poPacksChanged": "Items now bought in another pack",
       "poRatesChanged": "Items whose rate changed",
-      "poRatesKept": "Rates kept as they were",
+      "poRatesUnseen": "Changed without seeing the rates",
       "sentVia": "Sent by",
       "closeReason": "Why it was closed",
       "grnNo": "Receipt number",
@@ -6668,6 +6669,7 @@
       "detail": "{left, plural, =0 {Every row of the file is added.} one {{leftShown} other row stays out, because it needs correcting or is repeated.} other {{leftShown} other rows stay out, because they need correcting or are repeated.}}",
       "suggested": "{count, plural, one {{shown} of the {all} may already be on your list, and is added all the same.} other {{shown} of the {all} may already be on your list, and are added all the same.}}",
       "ready": "Rows ready to add",
+      "maybe": "Rows that may already be on your list",
       "opening": "Opening stock is added once for a company, so the rows that stay out can’t be added from a file later.",
       "keep": "Not yet"
     },
@@ -11432,6 +11434,7 @@
       "gstinHelper": "15 characters, as printed on the vendor's invoice. Leave empty if the vendor is not registered for GST.",
       "pan": "PAN",
       "panHelper": "Only for a vendor without a GSTIN.",
+      "panOther": "This is not the PAN inside the GSTIN. Clear it, or correct the GSTIN.",
       "addressHeading": "Address",
       "line1": "Address line 1",
       "line2": "Address line 2",
@@ -11540,6 +11543,8 @@
       "submit": "Save quote",
       "saved": "The quote for {item} from {name} was saved.",
       "chooseItem": "Choose an item",
+      "pack": "Bought in",
+      "packHolds": "How many in each",
       "onlyCompany": "Given to {company}."
     },
     "compare": {
@@ -11569,6 +11574,7 @@
       "loadMore": "Load more items",
       "days": "{count, plural, =0 {Delivered the same day} one {Delivered in # day} other {Delivered in # days}}",
       "failed": "The quotes could not be loaded",
+      "otherPack": "Rate {unit}, for another pack",
       "noQuoteOf": "{count, plural, one {# other vendor} other {# other vendors}}"
     },
     "orderStates": {
@@ -11579,6 +11585,9 @@
       "received": "Received",
       "closed": "Closed",
       "cancelled": "Cancelled"
+    },
+    "pack": {
+      "holds": "{units}, {count} in each"
     },
     "perUnit": {
       "nos": "each",
@@ -11640,6 +11649,7 @@
       "reasonMissing": "Say why, for the record.",
       "keep": "Keep the order",
       "standing": "Where the order stands",
+      "cancelOver": "It can no longer be cancelled. Close this to see the order as it is now.",
       "needsRates": "Every line needs its rate, and its item a GST rate, before this order can be approved.",
       "needsOther": "You drafted this order, so someone else must approve it: an Executive, or another person who may approve purchase orders.",
       "needsExecutive": "This order’s total with GST is at or above your approval limit, so an Executive must approve it.",
@@ -11704,6 +11714,13 @@
       "vendorKeep": "Keep this vendor",
       "movedLine": "{qty} at {rate}",
       "movedNoLine": "Not on the order",
+      "movedPack": "{line}. Now bought in {pack}",
+      "movedOf": "{line}, bought in {pack}",
+      "movedBought": "Bought in {pack}",
+      "movedOver": "It is no longer a draft, so it can’t be changed here. Go back to the order to see it.",
+      "packWas": "Was {qty}. Now bought in {pack}, so enter how many again.",
+      "packNow": "Now bought in {pack}.",
+      "rateWas": "Was {rate} {each}. Enter the rate again.",
       "chooseCompany": "Choose a company",
       "quoteTaken": "Taken from the vendor’s quote, valid until <date>{until}</date>.",
       "takeQuote": "Take the quote",
@@ -18099,6 +18116,7 @@
         "ended": "Ended <day></day>",
         "withdrawn": "Withdrawn",
         "was": "How it ended",
+        "otherPack": "for another pack than the item is bought in now",
         "theirCode": "their code {code}",
         "preferred": "bought here first",
         "notListed": "Not on the list yet. Add it before you order it.",

@@ -1786,11 +1786,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         values (${vendorContact}, ${vendor}, 'matrix vendor person', 1, ${ownerId})`;
       await tx`insert into item_vendors (id, item_id, vendor_id, created_by)
         values (${itemVendor}, ${item}, ${vendor}, ${ownerId})`;
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${groupQuote}, ${vendor}, ${item}, null, 90.0000, '2090-01-01', '2090-12-31', ${ownerId})`;
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${groupQuote}, 'nos', 1, ${vendor}, ${item}, null, 90.0000, '2090-01-01', '2090-12-31', ${ownerId})`;
       for (const e of ALL_ENTITY_IDS) {
-        await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-          values (${per(e, 0x80)}, ${vendor}, ${item}, ${e}, 95.0000, '2090-01-01', '2090-12-31', ${ownerId})`;
+        await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+          values (${per(e, 0x80)}, 'nos', 1, ${vendor}, ${item}, ${e}, 95.0000, '2090-01-01', '2090-12-31', ${ownerId})`;
         rows.vendor_quotes.push({ key: per(e, 0x80), entities: [e] });
       }
       const everyCompany = [...ALL_ENTITY_IDS];

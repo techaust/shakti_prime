@@ -55,17 +55,17 @@ export async function ensureProcurementJourneys(executiveId: string): Promise<vo
         (${ids.solarModule}, ${QUOTE_JOURNEY_IDS.module}, ${ids.solar}, 'MST-540', true, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT})
         on conflict (id) do nothing`;
       const [cableA, cableB, moduleB, ended] = ids.quotes;
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, moq, lead_time_days, valid_from, valid_until, recorded_by, created_at, updated_at) values
-        (${cableA ?? ''}, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, ${company}, 72.5000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
-        (${cableB ?? ''}, ${ids.solar}, ${QUOTE_JOURNEY_IDS.cable}, ${company}, 70.2500, 1000, 10, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
-        (${moduleB ?? ''}, ${ids.solar}, ${QUOTE_JOURNEY_IDS.module}, ${company}, 11250.0000, 20, 10, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
-        (${ended ?? ''}, ${ids.cables}, ${QUOTE_JOURNEY_IDS.module}, ${company}, 10900.0000, 20, 10, '2026-04-01', '2026-04-30', ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT})
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, moq, lead_time_days, valid_from, valid_until, recorded_by, created_at, updated_at) values
+        (${cableA ?? ''}, 'metre', 1, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, ${company}, 72.5000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
+        (${cableB ?? ''}, 'metre', 1, ${ids.solar}, ${QUOTE_JOURNEY_IDS.cable}, ${company}, 70.2500, 1000, 10, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
+        (${moduleB ?? ''}, 'nos', 1, ${ids.solar}, ${QUOTE_JOURNEY_IDS.module}, ${company}, 11250.0000, 20, 10, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
+        (${ended ?? ''}, 'nos', 1, ${ids.cables}, ${QUOTE_JOURNEY_IDS.module}, ${company}, 10900.0000, 20, 10, '2026-04-01', '2026-04-30', ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT})
         on conflict (id) do update set valid_until = excluded.valid_until`;
       // The cable from the cables vendor, dearer than its quote to the snapshot company, so the
       // snapshot company's comparison marks the same cells lowest whatever these add.
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, moq, lead_time_days, valid_from, valid_until, recorded_by, created_at, updated_at) values
-        (${ids.groupQuote}, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, null, 74.0000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
-        (${ids.companyOneQuote}, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, 1, 71.0000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT})
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, moq, lead_time_days, valid_from, valid_until, recorded_by, created_at, updated_at) values
+        (${ids.groupQuote}, 'metre', 1, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, null, 74.0000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT}),
+        (${ids.companyOneQuote}, 'metre', 1, ${ids.cables}, ${QUOTE_JOURNEY_IDS.cable}, 1, 71.0000, 500, 7, '2026-04-01', ${until}, ${executiveId}, ${SEEDED_AT}, ${SEEDED_AT})
         on conflict (id) do update set valid_until = excluded.valid_until`;
     }),
   );

@@ -134,8 +134,8 @@ async function writeCostRows(): Promise<void> {
         values (${c.item}, ${ids.module}, ${E}, 9100.0000, 9050.0000, now())`;
       await tx`insert into vendors (id, name, gstin, state_code, pan, created_by)
         values (${c.vendor}, 'sizing agent test supplier', '08ABCDE1234F1Z5', '08', 'ABCDE1234F', ${exec.id})`;
-      await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
-        values (${c.vendorQuote}, ${c.vendor}, ${ids.module}, ${E}, 8900.0000, '2026-01-01', '2099-12-31', ${exec.id})`;
+      await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, entity_id, rate, valid_from, valid_until, recorded_by)
+        values (${c.vendorQuote}, 'nos', 1, ${c.vendor}, ${ids.module}, ${E}, 8900.0000, '2026-01-01', '2099-12-31', ${exec.id})`;
       await tx`insert into accounts (id, type, name, created_by)
         values (${c.account}, 'household', 'sizing agent test cost customer', ${exec.id})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,

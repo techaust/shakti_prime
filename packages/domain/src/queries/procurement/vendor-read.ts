@@ -223,6 +223,12 @@ export async function readItemVendorFacts(
   };
 }
 
+/** How an item is bought today: its purchase unit, and how many of its stock unit one holds. */
+const boughtColumns = {
+  boughtUnit: sql<string>`coalesce(${schema.items.purchaseUnit}, ${schema.items.unit})`,
+  boughtFactor: sql<string>`coalesce(${schema.items.purchaseUnitFactor}, 1.000)::numeric(12, 3)::text`,
+};
+
 /** The items a vendor supplies, by name; or one link when `itemId` is given. */
 export async function readItemLinks(
   tx: RequestTx,
@@ -238,8 +244,7 @@ export async function readItemLinks(
         sku: i.sku,
         name: i.name,
         category: i.category,
-        unit: i.unit,
-        bought: i.purchaseUnit,
+        ...boughtColumns,
       },
     })
     .from(iv)
@@ -257,7 +262,8 @@ export async function readItemLinks(
     sku: r.item.sku,
     itemName: r.item.name,
     category: r.item.category as ItemVendorDto['category'],
-    unit: (r.item.bought ?? r.item.unit) as ItemVendorDto['unit'],
+    unit: r.item.boughtUnit as ItemVendorDto['unit'],
+    unitFactor: r.item.boughtFactor,
     vendorItemCode: r.link.vendorItemCode,
     isPreferred: r.link.isPreferred,
   }));
@@ -311,7 +317,7 @@ export async function readQuotes(
     .select({
       quote: q,
       vendorName: v.name,
-      item: { sku: i.sku, name: i.name, unit: i.unit, bought: i.purchaseUnit },
+      item: { sku: i.sku, name: i.name, ...boughtColumns },
     })
     .from(q)
     .innerJoin(v, eq(v.id, q.vendorId))
@@ -326,7 +332,10 @@ export async function readQuotes(
     itemId: r.quote.itemId,
     sku: r.item.sku,
     itemName: r.item.name,
-    unit: (r.item.bought ?? r.item.unit) as VendorQuoteDto['unit'],
+    unit: r.quote.purchaseUnit as VendorQuoteDto['unit'],
+    unitFactor: r.quote.unitFactor,
+    packInUse:
+      r.quote.purchaseUnit === r.item.boughtUnit && r.quote.unitFactor === r.item.boughtFactor,
     entityId: r.quote.entityId,
     rate: r.quote.rate,
     moq: r.quote.moq,

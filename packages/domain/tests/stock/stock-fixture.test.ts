@@ -82,8 +82,8 @@ describe('removeStockFixtures', () => {
         await tx`insert into warehouses (id, code, name, kind, state_code, pin_code, created_by)
           values (${hub}, ${`K${f.tag}`}, ${`Kept hub ${f.tag}`}, 'godown', '08', '302001', ${exec.id})`;
         await tx`insert into vendors (id, name, created_by) values (${vendor}, ${`Kept vendor ${f.tag}`}, ${exec.id})`;
-        await tx`insert into vendor_quotes (id, vendor_id, item_id, rate, valid_from, valid_until, recorded_by)
-          values (${quote}, ${vendor}, ${f.cable}, 1.00, '2090-01-01', '2090-01-31', ${exec.id})`;
+        await tx`insert into vendor_quotes (id, purchase_unit, unit_factor, vendor_id, item_id, rate, valid_from, valid_until, recorded_by)
+          values (${quote}, 'metre', 1, ${vendor}, ${f.cable}, 1.00, '2090-01-01', '2090-01-31', ${exec.id})`;
       }),
     );
     try {

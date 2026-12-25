@@ -1,6 +1,6 @@
 'use client';
 
-import type { CompareCellDto, CompareQuotesDto, ItemCategory, ItemUnit } from '@shakti/contracts';
+import type { CompareCellDto, CompareQuotesDto, ItemCategory } from '@shakti/contracts';
 import { Button, CardList, EmptyState, Field, Select, StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
@@ -15,10 +15,14 @@ import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { dayValues } from './day';
 
-/** A phone's order of an item's quotes: the lowest rate first, those that have ended last. */
+/**
+ * A phone's order of an item's quotes: the lowest rate first, then those that have ended, and last
+ * those for a pack the item is no longer bought in.
+ */
 export const quotesFirst = (cells: readonly CompareCellDto[]): CompareCellDto[] =>
   cells.toSorted(
     (a, b) =>
+      Number(b.packInUse) - Number(a.packInUse) ||
       Number(a.status === 'expired') - Number(b.status === 'expired') ||
       Number(a.rate) - Number(b.rate),
   );
@@ -165,7 +169,6 @@ export function CompareScreen({
                     value: (
                       <Cell
                         cell={cell}
-                        unit={row.unit}
                         opening={doc.opening}
                         onOpen={(fileId) => {
                           doc.open(fileId);
@@ -230,7 +233,6 @@ export function CompareScreen({
                           ) : (
                             <Cell
                               cell={cell}
-                              unit={row.unit}
                               opening={doc.opening}
                               onOpen={(fileId) => {
                                 doc.open(fileId);
@@ -260,14 +262,12 @@ export function CompareScreen({
 
 function Cell({
   cell,
-  unit,
   opening,
   onOpen,
   itemName,
   vendorName,
 }: {
   cell: CompareCellDto;
-  unit: ItemUnit;
   opening: boolean;
   onOpen: (fileId: string) => void;
   itemName: string;
@@ -275,6 +275,7 @@ function Cell({
 }) {
   const t = useTranslations('procurement.compare');
   const words = quantityWords(useTranslations('procurement.qty'));
+  const each = useTranslations('procurement.perUnit');
   return (
     <div className="flex flex-col gap-1">
       <p className="font-medium tabular-nums">
@@ -284,8 +285,11 @@ function Cell({
           <StatusBadge tone="neutral">{t('expired')}</StatusBadge>
         ) : null}
       </p>
+      {cell.packInUse ? null : (
+        <p className="text-text-muted">{t('otherPack', { unit: each(cell.unit) })}</p>
+      )}
       <p className="text-text-muted">
-        {cell.moq === null ? t('noMoq') : t('moq', { qty: words(cell.moq, unit) })}
+        {cell.moq === null ? t('noMoq') : t('moq', { qty: words(cell.moq, cell.unit) })}
       </p>
       <p className="text-text-muted">
         {cell.leadTimeDays === null ? t('noLeadTime') : t('days', { count: cell.leadTimeDays })}

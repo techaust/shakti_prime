@@ -289,6 +289,7 @@ export async function VendorSupplies({
                 <span className="flex flex-col">
                   <span>{formatRate(quote.rate)}</span>
                   <span className={muted}>{each(quote.unit)}</span>
+                  {quote.packInUse ? null : <span className={muted}>{t('otherPack')}</span>}
                 </span>
               ),
           },
@@ -428,6 +429,7 @@ export async function VendorSupplies({
                     <span className="flex flex-col">
                       <span>{formatRate(quote.rate)}</span>
                       <span className={muted}>{each(quote.unit)}</span>
+                      {quote.packInUse ? null : <span className={muted}>{t('otherPack')}</span>}
                     </span>
                   ),
                 },

@@ -1,18 +1,24 @@
 // What a line of a purchase order may take, what is still wrong in it and what it sends
 // (docs/03-roadmap-appendix/phase3.md §7.2), once its vendor is known. No amount and no tax is
 // worked out here; the server does both when the draft is saved.
-import type { PurchaseOrderLineInput, VendorQuoteDto } from '@shakti/contracts';
+import type {
+  ItemPackDto,
+  PurchaseOrderLineInput,
+  PurchasePacksAsRead,
+  VendorQuoteDto,
+} from '@shakti/contracts';
 import { lineBox, plainNumber, type DraftLine, type QuotedRate } from './order-draft';
+import { samePack } from './order-packs';
 import { quantityFromTyped } from './typed-quantity';
 import { rateFromTyped } from './typed-rate';
 
 /**
- * The quotes a line may take: in force today, the company's own before the group's, the lowest rate
- * first. The first is the one offered.
+ * The quotes a line may take: in force today and given for the pack the line is in, the company's
+ * own before the group's, the lowest rate first. The first is the one offered.
  */
 export function quotesFor(
   quotes: readonly VendorQuoteDto[],
-  itemId: string,
+  { itemId, ...pack }: { itemId: string } & ItemPackDto,
   entityId: number | undefined,
 ): QuotedRate[] {
   if (entityId === undefined) return [];
@@ -21,6 +27,7 @@ export function quotesFor(
       (q) =>
         q.itemId === itemId &&
         q.status === 'live' &&
+        samePack({ unit: q.unit, factor: q.unitFactor }, pack) &&
         (q.entityId === entityId || q.entityId === null),
     )
     .toSorted(
@@ -56,6 +63,10 @@ export function linesToSend(
   return lines.map((line) => lineToSend(line, canRate));
 }
 
+/** How each item is bought, as the form shows it beside the item's boxes; a save sends it back. */
+export const packsShown = (lines: readonly DraftLine[]): PurchasePacksAsRead['packs'] =>
+  lines.map(({ itemId, unit, factor }) => ({ itemId, unit, factor }));
+
 /** What is wrong in a line, for the box it is wrong in. */
 export function lineProblems(
   line: DraftLine,
@@ -89,7 +100,7 @@ export interface LineTerms {
 
 /** What is wrong in each line, for the box it is wrong in. */
 const problemsOf = (line: DraftLine, { canRate, quotes, entityId }: LineTerms) =>
-  lineProblems(line, canRate, quotesFor(quotes, line.itemId, entityId));
+  lineProblems(line, canRate, quotesFor(quotes, line, entityId));
 
 /** The words of what is wrong in a box of a line; none where it is right. */
 export const lineWrong = (kind: 'qty' | 'rate', line: DraftLine, terms: LineTerms) =>

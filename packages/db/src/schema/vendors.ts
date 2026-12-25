@@ -162,8 +162,9 @@ export const itemVendors = pgTable(
 /**
  * A supplier's quoted rate for an item (restricted, docs/05-database.md §4.3): read only with
  * `procurement.rate.read`, a group quote (`entity_id` null) by a holder acting in any company, a
- * company's quote only by a holder acting in that company. `rate` is per purchase unit, excluding
- * GST. A quote is recorded once and only withdrawn after (`vendor_quotes_guard`).
+ * company's quote only by a holder acting in that company. `rate` and `moq` are in the pack the quote
+ * was given for (`purchase_unit`, `unit_factor`), which stays when the catalogue says another; `rate`
+ * excludes GST. A quote is recorded once and only withdrawn after (`vendor_quotes_guard`).
  */
 export const vendorQuotes = pgTable(
   'vendor_quotes',
@@ -177,6 +178,8 @@ export const vendorQuotes = pgTable(
       .references(() => items.id),
     entityId: smallint('entity_id').references(() => entities.id),
     rate: numeric('rate', { precision: 14, scale: 4 }).notNull(),
+    purchaseUnit: text('purchase_unit').notNull(),
+    unitFactor: numeric('unit_factor', { precision: 12, scale: 3 }).notNull(),
     moq: numeric('moq', { precision: 12, scale: 3 }),
     leadTimeDays: smallint('lead_time_days'),
     validFrom: date('valid_from').notNull(),
@@ -191,6 +194,7 @@ export const vendorQuotes = pgTable(
   },
   (t) => [
     check('vendor_quotes_rate_check', sql`${t.rate} > 0`),
+    check('vendor_quotes_factor_check', sql`${t.unitFactor} >= 1`),
     check('vendor_quotes_moq_check', sql`${t.moq} is null or ${t.moq} > 0`),
     check(
       'vendor_quotes_lead_time_check',

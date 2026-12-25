@@ -56,6 +56,10 @@ function vendorAsRead(vendor: VendorDto | undefined): VendorAsRead {
   };
 }
 
+/** Whether the PAN is the one inside the GSTIN, its third to twelfth characters. */
+const holdsPan = (gstin: string, pan: string) =>
+  gstin.replaceAll(/\s/g, '').toUpperCase().slice(2, 12) === pan.toUpperCase();
+
 /** How the form names each field of a vendor, and says its value. */
 function useVendorFacts(): AsReadWords<VendorAsRead> {
   const t = useTranslations('procurement.vendorForm');
@@ -112,6 +116,8 @@ export function VendorFormDialog({
   const kind = chosenKind ?? (vendor === undefined ? startsAs : seen.kind);
   const [daysWrong, setDaysWrong] = useState<'paymentTermsDays' | 'leadTimeDays' | undefined>();
 
+  const [panOther, setPanOther] = useState(false);
+
   function lookAgain() {
     setNamesakes(undefined);
   }
@@ -136,6 +142,12 @@ export function VendorFormDialog({
       return value === '' ? undefined : value;
     };
     const gstin = text('gstin');
+    const pan = text('pan');
+    // A registered vendor's PAN is the one inside its GSTIN. Another one typed beside it is asked
+    // about and never dropped unsaid, also where a colleague gave the GSTIN meanwhile.
+    const other = gstin !== undefined && pan !== undefined && !holdsPan(gstin, pan);
+    setPanOther(other);
+    if (other) return;
     const address = {
       ...(text('line1') === undefined ? {} : { line1: text('line1') }),
       ...(text('line2') === undefined ? {} : { line2: text('line2') }),
@@ -149,7 +161,7 @@ export function VendorFormDialog({
       // said of it: the old number typed back over a colleague's new one is a change.
       ...(gstin !== undefined && gstin === seen.gstin
         ? {}
-        : { gstin: gstin ?? null, pan: gstin === undefined ? (text('pan') ?? null) : null }),
+        : { gstin: gstin ?? null, pan: gstin === undefined ? (pan ?? null) : null }),
       address,
       paymentTermsDays: terms ?? null,
       leadTimeDays: lead ?? null,
@@ -213,7 +225,12 @@ export function VendorFormDialog({
             onChange={lookAgain}
           />
         </Field>
-        <Field id="vendor-pan" label={t('pan')} helper={t('panHelper')} error={fieldError('pan')}>
+        <Field
+          id="vendor-pan"
+          label={t('pan')}
+          helper={t('panHelper')}
+          error={panOther ? t('panOther') : fieldError('pan')}
+        >
           <FollowingInput
             name="pan"
             maxLength={10}

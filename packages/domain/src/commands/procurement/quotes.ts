@@ -1,5 +1,6 @@
 import {
   DomainError,
+  ItemPackDto,
   newId,
   RecordVendorQuoteInput,
   VendorQuoteDto,
@@ -7,10 +8,12 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { quoteDay, readQuotes } from '../../queries/procurement/vendor-read';
 import { eventEntity } from '../catalogue/shared';
+import { packOf } from './po-shared';
 import { lockVendor } from './vendors';
 
 /**
@@ -76,7 +79,9 @@ async function assertQuoteFile(
 /**
  * `procurement.quote.record`: a supplier's rate for an item, for one company or the group, from
  * one date to another. The vendor must be active and the item still in the catalogue; a quote that
- * has already ended is refused (`vendor_quote_ended`).
+ * has already ended is refused (`vendor_quote_ended`). The quote keeps the pack its form showed
+ * (`seen`): its rate and smallest order are for that pack, and an item bought in another one since
+ * is told first.
  */
 export const recordVendorQuote = defineCommand({
   name: 'procurement.quote.record',
@@ -98,11 +103,13 @@ export const recordVendorQuote = defineCommand({
     validUntil: input.validUntil,
     fileId: input.fileId ?? null,
   }),
+  // Twelve digits of a quantity or a rate may read as an Aadhaar number.
+  unmaskedFields: ['rate', 'moq', 'seen.factor'],
   async handler(ctx, input) {
     await assertQuoteCompany(ctx, input.entityId);
     await lockVendor(ctx, input.vendorId);
     const [item] = await ctx.tx
-      .select({ id: schema.items.id })
+      .select()
       .from(schema.items)
       .where(and(eq(schema.items.id, input.itemId), isNull(schema.items.archivedAt)))
       .limit(1);
@@ -111,6 +118,13 @@ export const recordVendorQuote = defineCommand({
         reason: 'catalogue_item_missing',
       });
     }
+    const pack = packOf(item);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { ...pack },
+      dto: ItemPackDto,
+      by: lastChangeOf([item]),
+    });
     if (input.validUntil < quoteDay(ctx.now)) {
       throw new DomainError('validation_failed', 'the quote has already ended', {
         reason: 'vendor_quote_ended',
@@ -126,6 +140,8 @@ export const recordVendorQuote = defineCommand({
       itemId: input.itemId,
       entityId: input.entityId,
       rate: input.rate,
+      purchaseUnit: pack.unit,
+      unitFactor: pack.factor,
       moq: input.moq ?? null,
       leadTimeDays: input.leadTimeDays ?? null,
       validFrom: input.validFrom,

@@ -356,7 +356,7 @@ async function main(): Promise<void> {
   let current: ImportJobDto = await executeCommand(gm, scope, commitImportJob, {
     entityId: ENTITY,
     jobId,
-    seen: { readyRows: file.job.validRows, mapping: file.job.mapping },
+    seen: { readyRows: file.job.validRows, mapping: file.job.mapping, suggested: 0 },
   });
   const batchTimes: number[] = [];
   while (current.state === 'committing' && seconds(t) < BUDGET_SECONDS) {

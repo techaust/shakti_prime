@@ -437,7 +437,7 @@ describe('a file added while another goes in', () => {
       executeCommand(colleague, {}, commitImportJob, {
         entityId: 1,
         jobId: theirs.id,
-        seen: { readyRows: 5, mapping: job.mapping },
+        seen: { readyRows: 5, mapping: job.mapping, suggested: 1 },
       }),
     );
     expect(told).toMatchObject({ changed: ['readyRows'], now: { readyRows: 1 } });
