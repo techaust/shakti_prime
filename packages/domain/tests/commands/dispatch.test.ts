@@ -67,6 +67,7 @@ import {
   reservationsOf,
   type ReservationFixture,
 } from '../stock/reservation-fixture';
+import { notPicked } from '../stock/returns-fixture';
 import { serialOf, stockFixture, type StockFixture } from '../stock/stock-fixture';
 
 afterAll(closeDb);
@@ -719,11 +720,12 @@ describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
       input: { entityId: E, dispatchId, lineId: second, qty: '1.000' },
     });
     expect(lines.map((l) => l.qtyPicked)).toEqual(['10.000', '0.000']);
-    const press = (shown: unknown) =>
+    const press = async (shown: unknown) =>
       executeCommand(manager, {}, readyDispatch, {
         entityId: E,
         dispatchId,
         seen: shown as { lines: typeof lines },
+        without: await notPicked(dispatchId),
       });
     const numbered = await challans();
 
@@ -767,12 +769,12 @@ describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
         seen,
       });
     const one = (await halfPicked()).dispatchId;
-    const making = (dispatchId: string) => ({
+    const making = async (dispatchId: string) => ({
       by: other,
       command: readyDispatch,
-      input: { entityId: E, dispatchId },
+      input: { entityId: E, dispatchId, without: await notPicked(dispatchId) },
     });
-    const seen = (await readBefore(manager, shown(one), making(one))) as { state: 'draft' };
+    const seen = (await readBefore(manager, shown(one), await making(one))) as { state: 'draft' };
     expect(seen).toEqual({ state: 'draft' });
     const told = await toldOf(press(one, seen));
     expect(told).toEqual({ changed: ['state'], now: { state: 'ready' }, by: null, at: null });
@@ -780,7 +782,7 @@ describe('what the page of a dispatch showed picked (AGENTS.md §5)', () => {
     expect(await press(one, told.now as typeof seen)).toMatchObject({ state: 'cancelled' });
 
     const two = (await halfPicked()).dispatchId;
-    const next = making(two);
+    const next = await making(two);
     const met = await meets(await heldCommand(next.by, next.command, next.input), () =>
       press(two, { state: 'draft' }),
     );
@@ -1123,7 +1125,7 @@ describe('inventory.dispatch.cancel', () => {
     if (!itemLine || !pumpLine) throw new Error('no lines');
     await pick(manager, made.dispatchId, itemLine.id, { qty: '3.000' });
     await pick(manager, made.dispatchId, pumpLine.id, { serialNos: [`CP-${f.tag}-1`] });
-    await ready(manager, made.dispatchId);
+    await ready(manager, made.dispatchId, { without: await notPicked(made.dispatchId) });
     await expect(
       run(manager, cancelDispatch, { entityId: E, dispatchId: made.dispatchId, reason: 'x' }),
     ).rejects.toMatchObject({ code: 'validation_failed' });

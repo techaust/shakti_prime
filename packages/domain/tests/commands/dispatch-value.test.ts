@@ -17,6 +17,7 @@ import {
   readyDispatch,
   recordEwayBill,
 } from '../../src/commands/inventory/dispatch';
+import { fillBackorders } from '../../src/commands/inventory/reservations-jobs';
 import { createReturn, disposeReturn, receiveReturn } from '../../src/commands/inventory/returns';
 import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
@@ -128,6 +129,11 @@ async function picked(
   }
   return dispatchId;
 }
+
+const workers = (): Principal => ({
+  ...principalFor('system:workers', [E]),
+  id: SYSTEM_WORKERS_PRINCIPAL_ID,
+});
 
 const ready = async (dispatchId: string) =>
   run(w.manager, readyDispatch, {
@@ -369,6 +375,8 @@ describe('a kit sent in three parts', () => {
       qty: '1',
       binId: w.s.binA,
     });
+    // Back on its shelf, the panel is held for the order that waits for it, as the platform does.
+    await run(workers(), fillBackorders, { entityId: E, itemId: panels.id });
     const last = await sent(orderId, { [panels.id]: '2', [inverter.id]: '1' });
     // The panel that came back takes off what it went out at: a third of the first three.
     expect(added([first.value, second.value, last.value]) - paise('14476.60')).toBe(paise(TOTAL));
@@ -380,11 +388,7 @@ async function challanOf(dispatchId: string) {
   const [row] = await asMigrator(
     (m) => m<{ id: string }[]>`select id from delivery_challans where dispatch_id = ${dispatchId}`,
   );
-  const workers: Principal = {
-    ...principalFor('system:workers', [E]),
-    id: SYSTEM_WORKERS_PRINCIPAL_ID,
-  };
-  return asPrincipal(workers, (ctx) => loadChallanForPrint(ctx, row?.id ?? ''));
+  return asPrincipal(workers(), (ctx) => loadChallanForPrint(ctx, row?.id ?? ''));
 }
 
 describe('several of one line, from two hubs', () => {
@@ -487,13 +491,15 @@ describe('app.dispatch_ready()', () => {
         m<{ id: string }[]>`select id from sales_order_lines where sales_order_id = ${orderId}`,
     );
     const share = { lineId: line?.id, itemId: frame.id, value: '10.00', kitValue: null };
-    for (const shares of [
-      [],
-      [{ ...share, itemId: panels.id }],
-      [{ ...share, kitValue: '10.00' }],
-      [{ ...share, value: '151200.01' }],
-      [{ ...share, value: null, kitValue: '151200.01' }],
-    ]) {
+    const refused = 'the shares are not those of what is picked';
+    for (const [shares, why] of [
+      [[], refused],
+      [[{ ...share, itemId: panels.id }], refused],
+      // A line has one value or the other, by the table's own check.
+      [[{ ...share, kitValue: '10.00' }], 'dispatch_lines_kit_value_check'],
+      [[{ ...share, value: '151200.01' }], refused],
+      [[{ ...share, value: null, kitValue: '151200.01' }], refused],
+    ] as const) {
       await expect(
         asPrincipal(w.manager, async ({ tx }) => {
           const [no] = (await tx.execute(
@@ -506,7 +512,7 @@ describe('app.dispatch_ready()', () => {
           );
         }),
       ).rejects.toMatchObject({
-        cause: { message: expect.stringContaining('the shares') as unknown },
+        cause: { message: expect.stringContaining(why) as unknown },
       });
     }
     await ready(dispatchId);
