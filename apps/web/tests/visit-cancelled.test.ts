@@ -329,6 +329,7 @@ async function noticesOf(project: Project, type: string): Promise<string[]> {
   return rows.map((r) => r.user_id).sort();
 }
 const notTold = (project: Project) => noticesOf(project, 'visit_cancel_not_told');
+const timeNotTold = (project: Project) => noticesOf(project, 'visit_time_not_told');
 const crewsTold = (project: Project) => noticesOf(project, 'visit_cancelled');
 
 /**
@@ -1248,5 +1249,54 @@ describe('who is told to call', () => {
     await deliver(await eventsOf([visit]));
     expect(await cancellations(project)).toHaveLength(1);
     expect(await notTold(project)).toEqual([]);
+  });
+});
+
+// The visits' fix round (docs/runs/phase7/vs-visits.md, M4): a booking or a move that WhatsApp
+// cannot tell asks somebody to call, as a cancellation does.
+describe('a visit booked or moved that the customer is not told of', () => {
+  it('asks whoever booked it to call, once for each time it is given', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    expect(await timeNotTold(project)).toEqual([]);
+    await deliver(await bookings(visit), 3);
+    expect(await messagesOf(project)).toEqual([]);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    // The first booking again tells nothing of the time the visit left; the move's own event does.
+    await deliver(await bookings(visit), 2);
+    expect(await timeNotTold(project)).toEqual([manager.id, manager.id]);
+    expect(await notTold(project)).toEqual([]);
+  });
+
+  it.each([
+    { of: 'who has not agreed to messages', options: { consent: false }, template: true },
+    { of: 'where no template is chosen', options: {}, template: false },
+  ])('nor one $of; one who is told raises nothing', async ({ options, template: mapped }) => {
+    if (!mapped)
+      await asMigrator(
+        (m) => m`delete from whatsapp_milestones
+      where milestone = 'visit_booked' and entity_id = ${E}`,
+      );
+    const project = await projectOf(await customer(options));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    await deliver(await bookings(visit));
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+    if (!mapped) await mapTo('visit_booked', approved.booked);
+    const told = await projectOf(await customer());
+    await toldVisit(told, 4 * DAY_MS);
+    expect(await timeNotTold(told)).toEqual([]);
+  });
+
+  it('asks nobody about a visit cancelled before its booking was handled: the cancellation does', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const visit = await visitOf(project, 4 * DAY_MS, 'proposed');
+    await confirmVisit(visit);
+    const booked = await bookings(visit);
+    await cancelByHand(visit);
+    await deliver(booked);
+    expect(await timeNotTold(project)).toEqual([]);
   });
 });

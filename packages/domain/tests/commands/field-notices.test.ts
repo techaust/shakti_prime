@@ -372,6 +372,86 @@ describe('visit_cancelled: a confirmed visit cancelled, told to its people', () 
   });
 });
 
+describe('people of a booked visit who changed: whoever it was taken from, whoever joined', () => {
+  const change = (project: Project, slotId: string, left: Principal[], joined: Principal[] = []) =>
+    ({
+      event: 'projects.visit.people_changed',
+      entityId: E,
+      eventId: newId(),
+      slotId,
+      projectId: project.id,
+      startsAt: START,
+      left: left.map((p) => p.id),
+      joined: joined.map((p) => p.id),
+    }) as const;
+  const told = (batch: NoticeBatchDto) => batch.notices.map((n) => [n.userId, n.type]).sort();
+
+  it('tells whoever it was taken from in the words of a cancelled visit, once, and nobody still on it', async () => {
+    const project = await makeProject([eng, crewA]);
+    const slotId = await makeSlot(project, { engineerId: crewA.id }, 'confirmed');
+    const event = change(project, slotId, [eng]);
+    const batch = await notify(event);
+    expect(told(batch)).toEqual([[eng.id, 'visit_cancelled']]);
+    // No name, place or hour on the phone's lock screen, and the project is what it opens.
+    expect(batch.notices[0]).toMatchObject({ payload: {}, subjectId: project.id });
+    expect((await notify(event)).notices).toEqual([]);
+    expect((await notify(change(project, slotId, [crewA]))).notices).toEqual([]);
+    // Taken away a second time, after it was given back, it is another event and told again.
+    expect(told(await notify(change(project, slotId, [eng])))).toEqual([
+      [eng.id, 'visit_cancelled'],
+    ]);
+  });
+
+  it('tells whoever joined with their crew while it stands at that hour, and nobody who left since', async () => {
+    const project = await makeProject([crewA, crewB]);
+    const crewId = await makeCrew([crewA, crewB]);
+    const slotId = await makeSlot(project, { crewId }, 'confirmed');
+    expect(told(await notify(change(project, slotId, [], [crewB, stranger])))).toEqual([
+      [crewB.id, 'visit_assigned'],
+    ]);
+    const kept = await makeSlot(project, { crewId }, 'proposed', LATER);
+    expect(
+      (await notify({ ...change(project, kept, [], [crewB]), startsAt: LATER })).notices,
+    ).toEqual([]);
+    // Moved since: its own booking tells the crew of the hour it has now.
+    expect(
+      (await notify({ ...change(project, slotId, [], [crewB]), startsAt: LATER })).notices,
+    ).toEqual([]);
+  });
+
+  it('tells nobody who no longer works here', async () => {
+    const user = await createTestUser([{ entityId: OTHER, roleKey: 'field_engineer' }], {
+      name: 'field notices phone person',
+    });
+    const project = await makeProject([]);
+    const slotId = await makeSlot(project, { engineerId: eng.id }, 'confirmed');
+    const gone = principalFor('field_engineer', [OTHER], { id: user.id });
+    expect((await notify(change(project, slotId, [gone]))).notices).toEqual([]);
+  });
+});
+
+describe('visit_person_away: leave approved over a visit, told to whoever looks after the project', () => {
+  it('tells its owner once a visit and leave, and names nobody', async () => {
+    const project = await makeProject([eng]);
+    const slotId = await makeSlot(project, { engineerId: eng.id }, 'confirmed');
+    const event = {
+      event: 'projects.visit.person_away',
+      entityId: E,
+      eventId: newId(),
+      slotId,
+      projectId: project.id,
+      awayId: newId(),
+    } as const;
+    const batch = await notify(event);
+    expect(batch.notices.map((n) => [n.userId, n.type, n.subjectId, n.payload])).toEqual([
+      [pm.id, 'visit_person_away', project.id, {}],
+    ]);
+    expect((await notify({ ...event, eventId: newId() })).notices).toEqual([]);
+    expect((await notify({ ...event, awayId: newId() })).notices).toHaveLength(1);
+    expect(await noticesOf(project.id, 'visit_person_away')).toEqual([pm.id, pm.id]);
+  });
+});
+
 describe('qc_rejected: a turned-down check, told to the person who sent it', () => {
   it('tells the submitter on the project once; not one off the project, nor a check still waiting', async () => {
     const project = await makeProject([eng]);
