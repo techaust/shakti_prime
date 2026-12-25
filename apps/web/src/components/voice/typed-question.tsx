@@ -7,8 +7,12 @@ import { useState, type SyntheticEvent } from 'react';
 import type { SourceReader } from '../../screens/ask';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
+import { useEarly } from '../assistants/early';
 import { FailureMessage } from '../screens/failure';
 import { signInAfter, type CommandFailure } from '../screens/use-command';
+
+const loadTurn = () => import('../ask/ask-turn');
+const EARLY = [loadTurn];
 
 /**
  * The text box of `/voice` when a talk cannot be held (docs/03-roadmap-appendix/phase2.md §7.5):
@@ -20,13 +24,14 @@ import { signInAfter, type CommandFailure } from '../screens/use-command';
 export function TypedQuestion({ reader }: { reader: SourceReader }) {
   const t = useTranslations('voice.typed');
   const ask = useTranslations('ask');
+  useEarly(EARLY);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AskMessageDto[]>([]);
   const [sources, setSources] = useState<ReadonlyMap<string, AskSourceLabelDto>>(new Map());
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookup, setLookup] = useState<AskLookup | undefined>();
-  /** How an answer is shown, loaded with the first question: most visits to `/voice` ask none. */
+  /** How an answer is shown: no part of the page's first load, as most visits ask nothing here. */
   const [Answer, setAnswer] = useState<typeof AskTurn | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -44,7 +49,7 @@ export function TypedQuestion({ reader }: { reader: SourceReader }) {
     setFailure(undefined);
     // Before the question goes, so no answer is made that the page then could not show.
     try {
-      const shown = await import('../ask/ask-turn');
+      const shown = await loadTurn();
       setAnswer(() => shown.AskTurn);
     } catch {
       setAsking(false);

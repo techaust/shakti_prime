@@ -22,6 +22,7 @@ import {
 import type { SourceReader } from '../../screens/ask';
 import { askedConversation, askHref } from '../../screens/ask-address';
 import type { StartQuestion } from '../../screens/ask-start';
+import { useEarly } from '../assistants/early';
 import { RelatedPages, type RelatedPage } from '../assistants/related-pages';
 import { DateTime, momentValues } from '../date-time';
 import { ErrorFact, FailureMessage } from '../screens/failure';
@@ -35,9 +36,13 @@ const loadTurn = () => import('./ask-turn');
 const AskTurn = dynamic(() => loadTurn().then((m) => m.AskTurn));
 const Question = dynamic(() => loadTurn().then((m) => m.Question));
 // Only with a conversation open: its menu, and the question before it is deleted.
-const PageMore = dynamic(() => import('../shell/page-more').then((m) => m.PageMore));
-const Ask = dynamic(() => import('@shakti/ui/question').then((m) => m.Question));
+const loadMore = () => import('../shell/page-more');
+const loadQuestion = () => import('@shakti/ui/question');
+const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
+const Ask = dynamic(() => loadQuestion().then((m) => m.Question));
 const Arrived = dynamic(() => loadTurn().then((m) => m.Arrived));
+/** Fetched once the page stands, also for a first question and an answer that finds no signal. */
+const EARLY = [loadTurn, loadMore, loadQuestion];
 
 interface Open {
   conversation: AskConversationDto;
@@ -144,10 +149,7 @@ export function AskScreen({
     keepInAddress(next?.conversation.id);
   }
 
-  useEffect(() => {
-    // One that fails is tried again when an answer is shown.
-    void loadTurn().catch(() => undefined);
-  }, []);
+  useEarly(EARLY);
   useEffect(() => {
     view.current = 0;
     return () => {

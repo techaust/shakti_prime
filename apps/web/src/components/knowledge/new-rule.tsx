@@ -7,14 +7,15 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { playbookHref } from '../../screens/playbook';
+import { useEarly } from '../assistants/early';
 
-// The forms load when they are opened, so the page ships only the list and the rule beside it.
-const DirectiveFormDialog = dynamic(() =>
-  import('./directive-form-dialog').then((m) => m.DirectiveFormDialog),
-);
-const DraftFromFileDialog = dynamic(() =>
-  import('./draft-from-file-dialog').then((m) => m.DraftFromFileDialog),
-);
+// The page ships only the list and the rule beside it; the forms are fetched once it stands.
+const loadForm = () => import('./directive-form-dialog');
+const loadDrafting = () => import('./draft-from-file-dialog');
+const FORM = [loadForm];
+const DRAFTING = [loadDrafting];
+const DirectiveFormDialog = dynamic(() => loadForm().then((m) => m.DirectiveFormDialog));
+const DraftFromFileDialog = dynamic(() => loadDrafting().then((m) => m.DraftFromFileDialog));
 
 /** What a person who writes rules may choose. */
 export interface RuleWriter {
@@ -36,6 +37,7 @@ const newRuleHref = (rule: string | undefined) =>
 
 /** New rule: its button, its form, and the rule beside the others once it is saved. */
 export function NewRule({ writer, label }: { writer: RuleWriter; label?: string }) {
+  useEarly(FORM);
   const t = useTranslations('playbook');
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -70,6 +72,7 @@ export function NewRule({ writer, label }: { writer: RuleWriter; label?: string 
 
 /** Draft from a file: its button, its form, and the first of the rules it gave. */
 export function DraftRules({ writer }: { writer: RuleWriter }) {
+  useEarly(DRAFTING);
   const t = useTranslations('playbook');
   const router = useRouter();
   const [open, setOpen] = useState(false);

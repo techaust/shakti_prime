@@ -14,6 +14,7 @@ export function Refused({
   what,
   reason,
   gone,
+  waits,
   onOpen,
 }: {
   /** The item in the words of its kind: "Reply to Asha". */
@@ -21,6 +22,8 @@ export function Refused({
   reason: string;
   /** It has left the inbox meanwhile, so nothing of it waits there. */
   gone: boolean;
+  /** It was read again, and it still waits here. */
+  waits: boolean;
   onOpen: () => void;
 }) {
   const t = useTranslations('agentInbox.refused');
@@ -31,7 +34,7 @@ export function Refused({
       detail={
         <>
           <ErrorFact reason={reason} />
-          {gone ? null : ` ${t('kept')}`}
+          {waits && !gone ? ` ${t('kept')}` : null}
         </>
       }
       action={

@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import type { InboxItemDto } from '@shakti/contracts';
+import { toast } from '@shakti/ui';
 import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { reply, suggestion } from '../../testing/inbox-items';
 import { button, click, heldAction, mount, press, settled, unmount } from '../../testing/mount';
 import { goTo, router } from '../../testing/navigation';
+import { forgetKeptWords } from '../screens/kept-words';
+import { askBeforeLeaving, heldPresses, unsavedParts } from '../screens/unsaved';
 import { InboxScreen } from './inbox-screen';
 
 // The ten seconds of the Agent Inbox: what is sent, once, for which item and with which words, and
@@ -28,6 +31,8 @@ const words = en.agentInbox;
 const ASHA = reply(1, 'Asha');
 const BINA = reply(2, 'Bina');
 const CHETAN = reply(3, 'Chetan');
+const ME = '01990000-0000-7000-8000-000000000a01';
+const SOMEONE_ELSE = '01990000-0000-7000-8000-000000000a02';
 const done = { ok: true, data: { state: 'approved' } };
 
 const screen = (items: InboxItemDto[], over: Partial<Parameters<typeof InboxScreen>[0]> = {}) => (
@@ -35,6 +40,7 @@ const screen = (items: InboxItemDto[], over: Partial<Parameters<typeof InboxScre
     initial={{ items, nextCursor: null }}
     counts={[{ entityId: 1, group: 'messaging.reply.send', open: items.length }]}
     companies={{ 1: 'Shakti Supreme' }}
+    person={ME}
     {...over}
   />
 );
@@ -79,7 +85,9 @@ const sent = (action: { mock: { calls: unknown[][] } }) =>
 // The parts that load when they are used are there at once.
 beforeAll(() =>
   Promise.all([
+    import('./add-together'),
     import('./inbox-item'),
+    import('./inbox-leaving'),
     import('./inbox-notes'),
     import('./inbox-question'),
     import('@shakti/ui/held-notice'),
@@ -99,6 +107,7 @@ beforeEach(() => {
 afterEach(async () => {
   await settled();
   await unmount();
+  forgetKeptWords();
   vi.useRealTimers();
   vi.clearAllMocks();
 });
@@ -246,6 +255,118 @@ describe('an answer that is refused', () => {
   });
 });
 
+describe('a person on the way out', () => {
+  /** What the shell does with a sign-out or a change of company. */
+  const leaveFor = async () => {
+    const went = vi.fn();
+    askBeforeLeaving(went);
+    await settled();
+    return went;
+  };
+  const asked = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
+
+  it('has the last answer sent and answered first, once, then goes', async () => {
+    const approve = heldAction();
+    actions.approveSuggestion.mockImplementation(approve.action);
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    const went = await leaveFor();
+    expect(actions.approveSuggestion).toHaveBeenCalledTimes(1);
+    expect(went).not.toHaveBeenCalled();
+    expect(page()).toContain(words.leaving.waiting);
+    await approve.answer(0, done);
+    await settled();
+    expect(went).toHaveBeenCalledTimes(1);
+    expect(heldPresses.size).toBe(0);
+    await pass(30_000);
+    expect(actions.approveSuggestion).toHaveBeenCalledTimes(1);
+  });
+
+  it('with no signal is asked, told what is left undone, and may stay or go', async () => {
+    const dropped = new TypeError('Failed to fetch');
+    actions.editSuggestion.mockRejectedValue(dropped);
+    actions.listInbox.mockRejectedValue(dropped);
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('My words');
+    await click(button(words.kinds.reply.approve));
+    const went = await leaveFor();
+    expect(asked()?.textContent).toContain('“Reply to Asha” has not gone through.');
+    expect(asked()?.textContent).toContain(words.leaving.unsentWords);
+    expect(went).not.toHaveBeenCalled();
+    await click(button(en.unsaved.keep));
+    expect(asked()).toBeNull();
+    expect(went).not.toHaveBeenCalled();
+    await click(button(words.refused.open));
+    expect(box()?.value).toBe('My words');
+    // Pressed again, and gone all the same.
+    await pass(600);
+    await click(button(words.kinds.reply.approve));
+    const again = await leaveFor();
+    await click(button(en.unsaved.leave));
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(actions.editSuggestion).toHaveBeenCalledTimes(2);
+  });
+
+  it('is asked about words typed and not sent; from item to item nobody is', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    expect(unsavedParts.size).toBe(0);
+    await type('My words');
+    expect(unsavedParts.size).toBe(1);
+    await click(row('Bina'));
+    expect(openItem()).toBe('Bina');
+    expect(asked()).toBeNull();
+    const went = await leaveFor();
+    expect(asked()?.textContent).toContain('What you changed in “Reply to Asha” is not sent.');
+    await click(button(en.unsaved.keep));
+    expect(went).not.toHaveBeenCalled();
+    await open('Asha');
+    await type(ASHA.fields[0]?.value ?? '');
+    expect(unsavedParts.size).toBe(0);
+  });
+
+  it('finds the words again, and nobody else in the tab sees them', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('My words');
+    await unmount();
+    await mount(screen([ASHA, BINA]));
+    expect(box()?.value).toBe('My words');
+    await unmount();
+    await mount(screen([ASHA, BINA], { person: SOMEONE_ELSE }));
+    expect(box()?.value).toBe(ASHA.fields[0]?.value);
+    await unmount();
+    await mount(screen([ASHA, BINA]));
+    expect(box()?.value).toBe(ASHA.fields[0]?.value);
+  });
+
+  it('leaves no words behind once they are sent, also after the page is left', async () => {
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('My words');
+    await click(button(words.kinds.reply.approve));
+    await unmount();
+    await settled();
+    expect(sent(actions.editSuggestion)).toHaveLength(1);
+    expect(window.sessionStorage).toHaveLength(0);
+  });
+
+  it('is told, once gone, that it did not go through and why, and not that it still waits', async () => {
+    const said = vi.spyOn(toast, 'error');
+    actions.approveSuggestion.mockResolvedValue({ ok: false, error: 'internal' });
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await click(button(words.kinds.reply.approve));
+    await unmount();
+    await settled();
+    expect(said).toHaveBeenCalledWith('This did not go through: Reply to Asha', {
+      description: en.errors.internal,
+    });
+  });
+});
+
 describe('the list while answers are on their way', () => {
   it('an answer that comes late moves neither the open item nor what is typed in it', async () => {
     const approve = heldAction();
@@ -275,6 +396,25 @@ describe('the list while answers are on their way', () => {
     expect(listed()).toEqual(['Bina', 'Chetan']);
     await pass(11_000);
     expect(listed()).toEqual(['Bina', 'Chetan']);
+  });
+});
+
+describe('a kind with more waiting than the page holds', () => {
+  const counts = [{ entityId: 1, group: 'messaging.reply.send' as const, open: 11 }];
+  const first = { items: [ASHA, BINA], nextCursor: 'next' };
+  const more = () =>
+    [...document.querySelectorAll('a')].find((a) => a.textContent === '9 more, show them');
+
+  it('says so under its rows, with the way to that kind alone', async () => {
+    await mount(screen([], { initial: first, counts }));
+    expect(more()?.getAttribute('href')).toBe('/inbox?kind=messaging.reply.send');
+  });
+
+  it('has Load more alone once it is the kind shown', async () => {
+    goTo('/inbox?kind=messaging.reply.send');
+    await mount(screen([], { initial: first, counts }));
+    expect(more()).toBeUndefined();
+    expect(button(words.list.loadMore)).toBeDefined();
   });
 });
 
@@ -419,6 +559,37 @@ describe('calls for the same person', () => {
     expect(new Set(actions.approveSuggestion.mock.calls.map((c: unknown[]) => c[1])).size).toBe(3);
     expect(listed()).toEqual(['Bina']);
     expect(page()).toContain('This did not go through: Call to Bina');
+  });
+
+  it('counts one a colleague had answered meanwhile as gone, and says nothing else of it', async () => {
+    const said = vi.spyOn(toast, 'error');
+    actions.approveSuggestion
+      .mockResolvedValueOnce(done)
+      .mockResolvedValueOnce({ ok: false, error: 'inbox_item_missing' })
+      .mockResolvedValueOnce({ ok: false, error: 'task_outside_hours' });
+    actions.listInbox.mockImplementation(({ itemId }: { itemId?: string }) =>
+      Promise.resolve({
+        ok: true,
+        data: { items: calls.filter((c) => c.id === itemId && c !== calls[1]), nextCursor: null },
+      }),
+    );
+    await mount(screen(calls, { counts }));
+    await click(button('Add all 3'));
+    await vi.waitFor(async () => {
+      await pass(50);
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    });
+    await click(button('Add 3 tasks'));
+    await settled();
+    expect(said.mock.calls.map(([text]) => text)).toEqual([
+      '1 task is added. 1 did not go through and still waits. 1 had left your inbox already.',
+    ]);
+    const notices = [...document.querySelectorAll('[role="alert"], section, div')]
+      .map((n) => n.textContent)
+      .filter((text) => text.startsWith('This did not go through: Call to Bina'));
+    expect(notices.every((text) => !text.startsWith(words.refused.kept))).toBe(true);
+    // The kept words are said of the one that waits, and once only.
+    expect(page().split(words.refused.kept)).toHaveLength(2);
   });
 
   it('with no signal all stay in the list, on the page they stand on', async () => {

@@ -21,6 +21,7 @@ import { useRef, useState, type SyntheticEvent } from 'react';
 import { addKnowledgeFile } from '../../actions/knowledge';
 import { sizeParts } from '../../screens/files';
 import { nameOfFile } from '../../screens/knowledge';
+import { apart } from '../assistants/apart';
 import { useSayError } from '../../i18n/use-error-words';
 import { sendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
@@ -237,7 +238,7 @@ export function AddFileDialog({
               {/* A file refused after this one leaves this one to be added: say which it is. */}
               {landed === undefined ? null : (
                 <p className="text-text-muted break-words">
-                  {t('add.chosen', { name: landed.file.name })}
+                  {t.rich('add.chosen', { file: landed.file.name, ...apart })}
                 </p>
               )}
               {problem === 'uploadFirst' ? (

@@ -34,6 +34,7 @@ import {
   stepDirective,
   type PlaybookLook,
 } from '../../screens/playbook';
+import { useEarly } from '../assistants/early';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -41,17 +42,17 @@ import type { RuleWriter } from './new-rule';
 import type { RuleAct } from './rule-pane';
 import type { AskedOfRule } from './rule-question';
 
-// The list comes first. The open rule and its questions are fetched once it stands; the rest
-// loads when it is first shown.
+// The list comes first. The open rule, its questions and its form are fetched once it stands; the
+// rest loads when it is first shown.
 const loadRule = () => import('./rule-pane');
 const RulePane = dynamic(() => loadRule().then((m) => m.RulePane));
 const loadQuestion = () => import('./rule-question');
 const RuleQuestion = dynamic(() => loadQuestion().then((m) => m.RuleQuestion));
 const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.KeysFold));
 const NoticeBand = dynamic(() => import('@shakti/ui/notice-band').then((m) => m.NoticeBand));
-const DirectiveFormDialog = dynamic(() =>
-  import('./directive-form-dialog').then((m) => m.DirectiveFormDialog),
-);
+const loadForm = () => import('./directive-form-dialog');
+const DirectiveFormDialog = dynamic(() => loadForm().then((m) => m.DirectiveFormDialog));
+const EARLY = [loadRule, loadQuestion, loadForm];
 
 /** How often a rule waiting for its conflict check is read again. */
 const RECHECK_MS = 3_000;
@@ -213,10 +214,7 @@ export function PlaybookScreen({
     const next = stepDirective(rules, rule?.id, shortcut === 'next' ? 1 : -1);
     if (next !== undefined && next !== rule?.id) router.push(hrefOf(next), { scroll: false });
   });
-  useEffect(() => {
-    // One that fails is tried again when a rule is opened.
-    void Promise.all([loadRule(), loadQuestion()]).catch(() => undefined);
-  }, []);
+  useEarly(EARLY);
   useEffect(() => {
     window.addEventListener('keydown', onKey);
     return () => {

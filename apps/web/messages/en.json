@@ -8548,7 +8548,7 @@
       "looking": "Looking inside the files",
       "count": "{count, plural, =0 {No file is close to these words.} one {Found in one file.} other {Found in # files.}}",
       "allFiles": "This looks inside every file you can read, whatever filter is on.",
-      "place": "{title}, part {part}",
+      "place": "<name>{title}</name>, part {part}",
       "noOther": "No other file is close to these words.",
       "ask": "Ask this question",
       "askHint": "Want an answer in a sentence?",
@@ -8583,7 +8583,7 @@
       "title": "Add a file",
       "file": "The file",
       "kinds": "A PDF, photo, Word or Excel file, or a WAV recording.",
-      "chosen": "To be added: {name}",
+      "chosen": "To be added: <name>{file}</name>",
       "wrongType": "This file cannot be added. Choose a PDF, photo, Word or Excel file. Save an MP3, M4A or OGG recording as a WAV file first.",
       "tooLarge": "This file is too large. A document or photo can be up to {size}, and a WAV recording up to {recordingSize}.",
       "uploaded": "Uploaded and checked.",
@@ -8612,7 +8612,7 @@
       "archive": {
         "archiveButton": "Archive the file",
         "title": "Archive this file?",
-        "detail": "“{title}” leaves the list and the search, and the assistants stop using it. This cannot be undone.",
+        "detail": "“<name>{title}</name>” leaves the list and the search, and the assistants stop using it. This cannot be undone.",
         "keepIt": "Keep it",
         "done": "The file is archived.",
         "failed": "This did not open. Check your connection and try again."
@@ -9507,7 +9507,7 @@
       "approved": "Rules in force",
       "retired": "Retired rules",
       "everyCompany": "Every company",
-      "clash": "Clashes with an approved rule",
+      "clash": "To settle with an approved rule",
       "overlap": "Says the same as an approved rule",
       "unsure": "To compare with an approved rule",
       "checking": "Being checked",
@@ -9562,7 +9562,7 @@
       "retiredOn": "Retired",
       "why": "Why it was retired",
       "notFromFile": "Not from a file",
-      "fromPart": "{title}, part {part}",
+      "fromPart": "<name>{title}</name>, part {part}",
       "passage": "The part of the file it comes from",
       "passageGone": "This part is no longer in the file.",
       "byOn": "{name}, <date></date>",
@@ -9573,7 +9573,7 @@
       "conflict": "Settle the clash first",
       "overlap": "An approved rule says the same",
       "unsure": "Compare it with an approved rule first",
-      "detail": "“{title}” is in force. Retire it, or say why both can hold.",
+      "detail": "“<name>{title}</name>” is in force. Retire it, or say why both can hold.",
       "others": "{count, plural, one {One more rule to settle after this one.} other {# more rules to settle after this one.}}",
       "executiveSettles": "An Executive settles it.",
       "checking": {
@@ -9598,7 +9598,7 @@
     "approve": {
       "approveButton": "Approve rule",
       "title": "Approve this rule?",
-      "detail": "All staff and the assistants follow “{title}” from now on. You can retire it later.",
+      "detail": "All staff and the assistants follow “<name>{title}</name>” from now on. You can retire it later.",
       "notYet": "Not yet",
       "done": "The rule is in force. Staff and the assistants follow it now."
     },
@@ -9608,8 +9608,8 @@
     "retire": {
       "openButton": "Retire the rule",
       "title": "Retire this rule?",
-      "detail": "Staff and the assistants stop following “{title}”. This cannot be undone.",
-      "draftDetail": "“{title}” is put away without being approved. This cannot be undone.",
+      "detail": "Staff and the assistants stop following “<name>{title}</name>”. This cannot be undone.",
+      "draftDetail": "“<name>{title}</name>” is put away without being approved. This cannot be undone.",
       "keepIt": "Keep it",
       "why": "Why does it no longer hold?",
       "whyDraft": "Why is it put away?",
@@ -9619,7 +9619,7 @@
     "bothHold": {
       "openButton": "Both can hold",
       "title": "Can both rules hold?",
-      "detail": "“{title}” stays in force, and this rule can then be approved.",
+      "detail": "“<name>{title}</name>” stays in force, and this rule can then be approved.",
       "confirm": "Both can hold",
       "keepIt": "Not yet",
       "why": "Why can both be followed?",
@@ -9629,7 +9629,7 @@
     "retireOther": {
       "openButton": "Retire the approved rule",
       "title": "Retire the approved rule?",
-      "detail": "Staff and the assistants stop following “{title}”. This rule can then be approved. A retired rule does not come back.",
+      "detail": "Staff and the assistants stop following “<name>{title}</name>”. This rule can then be approved. A retired rule does not come back.",
       "confirm": "Retire it",
       "keepIt": "Keep it",
       "why": "Why does it no longer hold?",
@@ -9820,7 +9820,7 @@
       "back": "Back to the question",
       "empty": "You have not asked anything yet.",
       "loadMore": "Show older",
-      "kept": "A question is kept for 90 days after you last open it."
+      "kept": "A question is kept for 90 days after you last ask in it."
     },
     "composer": {
       "label": "Your question",
@@ -15945,6 +15945,7 @@
       "back": "Agent Inbox",
       "nothingChosen": "Choose a suggestion to read it and decide.",
       "loadMore": "Load more",
+      "rest": "{count, plural, one {# more, show it} other {# more, show them}}",
       "late": "{count, plural, one {# day late} other {# days late}}",
       "notSent": "Did not go through",
       "leads": "{count, plural, one {# lead} other {# leads}}",
@@ -16204,14 +16205,22 @@
       "done": "It leaves your inbox."
     },
     "held": {
-      "hint": "The clock stands still while you are here.",
+      "hint": "Press U to undo. The clock stands still while you are here.",
       "undo": "Undo"
     },
     "refused": {
       "title": "This did not go through: {what}",
       "kept": "It is still in your inbox, with the words you typed.",
       "open": "Open it",
-      "left": "This did not go through: {what}. It is still in the Agent Inbox."
+      "left": "This did not go through: {what}"
+    },
+    "leaving": {
+      "typedTitle": "Leave before you send it?",
+      "typed": "{count, plural, one {What you changed in “{what}” is not sent.} other {What you changed in # suggestions is not sent.}} You find it here again in this tab, until you sign out.",
+      "unsentTitle": "Leave before this is sent?",
+      "unsent": "{count, plural, one {“{what}” has not gone through.} other {# of your answers have not gone through.}} If you leave now, look in the Agent Inbox later: it may still wait there.",
+      "unsentWords": "Once you sign out, the words you typed are gone.",
+      "waiting": "Your last answer is sent first"
     },
     "together": {
       "both": "Add both",
@@ -16224,8 +16233,10 @@
       "keep": "Look at each one",
       "noNote": "Call {customer}",
       "at": "{task}, <time>{when}</time>",
-      "added": "{count, plural, one {# task is added.} other {# tasks are added.}}",
-      "some": "{added, plural, =0 {No task was added.} one {# task is added.} other {# tasks are added.}} {refused, plural, one {# was} other {# were}} refused and still {refused, plural, one {waits} other {wait}}.",
+      "added": "{count, plural, =0 {No task was added.} one {# task is added.} other {# tasks are added.}}",
+      "waits": "{count, plural, one {# did not go through and still waits.} other {# did not go through and still wait.}}",
+      "gone": "{count, plural, one {# had left your inbox already.} other {# had left your inbox already.}}",
+      "unsure": "{count, plural, one {# did not go through.} other {# did not go through.}}",
       "failed": "This did not open. Check your connection and try again."
     },
     "decided": {

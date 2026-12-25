@@ -14,6 +14,7 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -25,6 +26,8 @@ import {
   listInbox,
   rejectSuggestion,
 } from '../../actions/agents';
+import { errorWords } from '../../i18n/error-words';
+import { useSayError } from '../../i18n/use-error-words';
 import { inboxKeyAction } from '../../screens/inbox-keys';
 import {
   actYourself,
@@ -51,7 +54,9 @@ import {
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
+import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-words';
 import { answerLost } from '../screens/settle';
+import { askBeforeLeaving } from '../screens/unsaved';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
@@ -63,11 +68,11 @@ import {
   withoutItems,
   type InboxList,
 } from './inbox-list';
+import type { Unsent } from './inbox-leaving';
 import { useInboxWords } from './inbox-words';
 
-// The list comes first. The open item, the notice of the ten seconds, the question a key asks and
-// what is said of a refusal are fetched once it stands: a refusal often comes with a lost line, when
-// nothing more can be fetched. The rest loads when it is first shown.
+// The list comes first. Whatever a press opens, and what is said of a refusal or on the way out, is
+// fetched once it stands: these often come with a lost line, when nothing more can be fetched.
 const loadItem = () => import('./inbox-item');
 const loadNotice = () => import('@shakti/ui/held-notice');
 const ListFilters = dynamic(() => import('../shell/list-filters').then((m) => m.ListFilters));
@@ -82,9 +87,10 @@ const KeysFold = dynamic(() => import('../assistants/keys-fold').then((m) => m.K
 
 const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
-
-/** The question before several calls are added together loads when it is asked. */
-const AddTogether = dynamic(() => import('./add-together').then((m) => m.AddTogether));
+const loadTogether = () => import('./add-together');
+const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
+const loadLeaving = () => import('./inbox-leaving');
+type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
 
 const PAGE_SIZE = 50;
 
@@ -126,6 +132,8 @@ function send({ input, key }: HeldAction<InboxPress>) {
 interface Refusal {
   press: HeldAction<InboxPress>;
   failure: CommandFailure;
+  /** The item was read again since, and it still waits here. */
+  waits?: boolean;
 }
 
 /** Puts the item chosen in the address without asking the server for the page again. */
@@ -155,12 +163,15 @@ export function InboxScreen({
   initial,
   counts,
   companies,
+  person,
   opened,
   openedFailure,
 }: {
   initial: InboxPageDto;
   counts: InboxWaitingDto['groups'];
   companies: Record<number, string>;
+  /** Who is signed in: what they typed is kept for them alone. */
+  person: string;
   /** The item the address names, when the first page lacks it; null when it is not in the inbox. */
   opened?: InboxItemDto | null | undefined;
   /** Why the item the address names could not be read. */
@@ -176,7 +187,14 @@ export function InboxScreen({
   const choice = `${group ?? ''}:${company ?? ''}`;
   const [list, setList] = useState<InboxList>(() => startList(initial, choice, opened));
   if (list.from !== initial) setList(refreshList(list, initial, choice, opened));
-  const [drafts, setDrafts] = useState<Readonly<Record<string, InboxDraft>>>({});
+  const drafts = useSyncExternalStore(
+    watchKeptWords,
+    () => keptWords(person),
+    () => NO_WORDS,
+  );
+  const setDrafts = (change: (now: typeof drafts) => typeof drafts) => {
+    keepWords(person, change);
+  };
   const [answered, setAnswered] = useState<readonly string[]>([]);
   const [left, setLeft] = useState<readonly string[]>([]);
   const [refusals, setRefusals] = useState<Readonly<Record<string, Refusal>>>({});
@@ -185,13 +203,28 @@ export function InboxScreen({
     { itemId: string; decision: InboxDecision; from: HTMLElement } | undefined
   >();
   const [adding, setAdding] = useState<CallsOfOne | undefined>();
+  const [Leaving, setLeaving] = useState<Leaving>();
+  const [unsent, setUnsent] = useState<Unsent | undefined>();
+  const sayError = useSayError();
   const more = useQuery<InboxPageDto>();
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
   useEffect(() => {
     // One that fails is tried again when it is shown.
-    void Promise.all([loadItem(), loadNotice(), loadQuestion(), loadNotes()]).catch(
+    for (const load of [
+      () => loadItem().then((m) => m.loadQuotePanel()),
+      loadNotice,
+      loadQuestion,
+      loadNotes,
+      loadTogether,
+    ]) {
+      load().catch(() => undefined);
+    }
+    loadLeaving().then(
+      (m) => {
+        setLeaving(() => m.InboxLeaving);
+      },
       () => undefined,
     );
   }, []);
@@ -210,6 +243,26 @@ export function InboxScreen({
           subjectType: item.subjectType,
         });
 
+  /** Reads a refused item as it is now; undefined when no answer came. */
+  async function readAgain({
+    itemId,
+    entityId,
+  }: InboxPress): Promise<'waits' | 'gone' | undefined> {
+    const read = await listInbox({ limit: 1, itemId, entityId }).catch(() => undefined);
+    if (read?.ok !== true) return undefined;
+    const [now] = read.data.items;
+    if (now === undefined) {
+      setLeft((ids) => [...ids, itemId]);
+      return 'gone';
+    }
+    setList((all) => changeItems(all, (items) => items.map((i) => (i.id === itemId ? now : i))));
+    setRefusals((all) => {
+      const refusal = all[itemId];
+      return refusal === undefined ? all : { ...all, [itemId]: { ...refusal, waits: true } };
+    });
+    return 'waits';
+  }
+
   const hold = useHeld<InboxPress, unknown>({
     send,
     onSent: ({ input }) => {
@@ -222,28 +275,35 @@ export function InboxScreen({
       router.refresh();
     },
     onRefused: (press, failure, page) => {
-      const { itemId, entityId } = press.input;
+      const { itemId } = press.input;
       if (page.gone) {
-        toast.error(t('refused.left', { what: whatOf(list.known[itemId]) }));
+        // Nobody reads the item again here, so only what is known is said: that it did not go
+        // through, and why.
+        const title = t('refused.left', { what: whatOf(list.known[itemId]) });
+        void errorWords.ready(failure.error).then(() => {
+          toast.error(title, { description: sayError(failure.error, failure.reference) });
+        });
         return;
       }
       setRefusals((now) => ({ ...now, [itemId]: { press, failure } }));
       // Somebody else may have answered it, or the customer written again: read it as it is now.
-      void listInbox({ limit: 1, itemId, entityId }).then(
-        (read) => {
-          if (!read.ok) return;
-          const [now] = read.data.items;
-          if (now === undefined) setLeft((ids) => [...ids, itemId]);
-          else
-            setList((all) =>
-              changeItems(all, (items) => items.map((i) => (i.id === itemId ? now : i))),
-            );
-          // Only now that the server answers: with no signal the browser would leave the page for
-          // its own "no internet" one, and the typed words with it.
-          router.refresh();
-        },
-        () => undefined,
-      );
+      void readAgain(press.input).then((stands) => {
+        // Only now that the server answers: with no signal the browser would leave the page for
+        // its own "no internet" one, and the typed words with it.
+        if (stands !== undefined) router.refresh();
+      });
+    },
+    onLeaving: (presses, leave) => {
+      // Its question could not be fetched either: nothing stands in the way out.
+      if (Leaving === undefined) {
+        leave();
+        return;
+      }
+      setUnsent({
+        what: presses.map((p) => whatOf(list.known[p.input.itemId])),
+        typed: presses.some((p) => p.input.changes !== undefined),
+        leave,
+      });
     },
   });
 
@@ -261,6 +321,11 @@ export function InboxScreen({
   useRowInSight(chosen?.id);
   const isGone = (id: string) =>
     left.includes(id) || (opened === null && list.known[id] === undefined);
+  /** The items with words the person changed and has not sent. */
+  const typed = Object.values(list.known).filter(
+    (i) =>
+      !away.has(i.id) && !isGone(i.id) && pressOf(i, 'approve', drafts[i.id]).changes !== undefined,
+  );
   const askedItem = asking === undefined ? undefined : list.known[asking.itemId];
 
   function open(id: string | null, how: 'push' | 'replace' = 'push') {
@@ -320,7 +385,9 @@ export function InboxScreen({
   function toFirstBox(item: InboxItemDto) {
     if (suggestedQuote(item) && !actYourself(item)) {
       void loadItem().then((m) => {
-        router.push(m.builderOf(item));
+        askBeforeLeaving(() => {
+          router.push(m.builderOf(item));
+        });
       });
       return;
     }
@@ -362,7 +429,10 @@ export function InboxScreen({
       event.preventDefault();
       void loadItem().then((m) => {
         const record = m.recordOf(item);
-        if (record !== undefined) router.push(record.href);
+        if (record === undefined) return;
+        askBeforeLeaving(() => {
+          router.push(record.href);
+        });
       });
     } else {
       const decision = action === 'approve' ? 'approve' : lesserDecision(item);
@@ -445,6 +515,7 @@ export function InboxScreen({
           what={whatOf(list.known[id])}
           reason={refusal.failure.error}
           gone={left.includes(id)}
+          waits={refusal.waits === true}
           onOpen={() => {
             open(id, chosenId === null ? 'push' : 'replace');
           }}
@@ -463,6 +534,15 @@ export function InboxScreen({
                     key={g.group}
                     heading={t(`kinds.${kindOf(g.group)}.heading`)}
                     count={g.open}
+                    // With this kind alone listed, Load more brings the rest.
+                    rest={
+                      group === undefined && g.open > g.items.length
+                        ? {
+                            count: g.open - g.items.length,
+                            href: inboxHref({ group: g.group, company }),
+                          }
+                        : undefined
+                    }
                     together={
                       g.group === 'crm.task.create'
                         ? callsToAddTogether(g.items).map((calls) => ({
@@ -592,6 +672,16 @@ export function InboxScreen({
             onUndo={undo}
           />
         </div>
+        {Leaving === undefined ? null : (
+          <Leaving
+            typed={typed.map(whatOf)}
+            unsent={unsent}
+            waiting={hold.leaving}
+            onStay={() => {
+              setUnsent(undefined);
+            }}
+          />
+        )}
       </div>
       {inOrder.length === 0 ? null : <KeysHelp />}
       {asking === undefined || askedItem === undefined || away.has(askedItem.id) ? null : (
@@ -624,10 +714,20 @@ export function InboxScreen({
             setAdding(undefined);
             setAnswered((now) => [...now, ...added]);
             setList((now) => withoutItems(now, added));
+            setDrafts((now) => added.reduce((all, id) => without(all, id), now));
             setRefusals((now) => ({ ...now, ...turnedDown }));
-            const count = Object.keys(turnedDown).length;
-            if (count === 0) toast.success(t('together.added', { count: added.length }));
-            else toast.error(t('together.some', { added: added.length, refused: count }));
+            // A colleague may have answered one meanwhile, so each refused one is read again before
+            // anything is said of it.
+            const refusedNow = Object.values(turnedDown);
+            void Promise.all(refusedNow.map((r) => readAgain(r.press.input))).then((stand) => {
+              const said = [t('together.added', { count: added.length })];
+              for (const name of ['waits', 'gone', 'unsure'] as const) {
+                const count = stand.filter((s) => (s ?? 'unsure') === name).length;
+                if (count > 0) said.push(t(`together.${name}`, { count }));
+              }
+              if (refusedNow.length === 0) toast.success(said.join(' '));
+              else toast.error(said.join(' '));
+            });
             if (chosenId !== null && added.includes(chosenId)) open(null, 'replace');
             // As above: with no signal the page is not asked for again.
             if (!Object.values(turnedDown).some((r) => answerLost(r.failure))) router.refresh();
@@ -642,17 +742,21 @@ export function InboxScreen({
 function InboxGroupRows({
   heading,
   count,
+  rest,
   together,
   onTogether,
   children,
 }: {
   heading: string;
   count: number;
+  /** Those of this kind that wait further down, and where they are listed. */
+  rest: { count: number; href: ReturnType<typeof inboxHref> } | undefined;
   together: { calls: CallsOfOne; all: boolean }[];
   onTogether: (calls: CallsOfOne) => void;
   children: ReactNode;
 }) {
   const t = useTranslations('agentInbox.together');
+  const list = useTranslations('agentInbox.list');
   const label = ({ calls, all }: { calls: CallsOfOne; all: boolean }) => {
     const size = calls.items.length;
     const { name } = calls;
@@ -681,6 +785,15 @@ function InboxGroupRows({
         ))}
       </div>
       <BesideRows label={heading}>{children}</BesideRows>
+      {rest === undefined ? null : (
+        <Link
+          href={rest.href}
+          prefetch={false}
+          className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start px-3.5 py-1 underline-offset-4 hover:underline"
+        >
+          {list('rest', { count: rest.count })}
+        </Link>
+      )}
     </section>
   );
 }

@@ -3,6 +3,7 @@
 import type { PlaybookDirectiveDto } from '@shakti/contracts';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
+import { apart } from '../assistants/apart';
 import { FailureMessage } from '../screens/failure';
 import type { CommandFailure } from '../screens/use-command';
 import type { RuleAct } from './rule-pane';
@@ -40,7 +41,7 @@ export function RuleQuestion({
     if (asked.kind === 'approve') {
       return {
         title: t('approve.title'),
-        detail: t('approve.detail', { title }),
+        detail: t.rich('approve.detail', { title, ...apart }),
         confirmLabel: t('approve.approveButton'),
         keepLabel: t('approve.notYet'),
       };
@@ -49,7 +50,7 @@ export function RuleQuestion({
       const draft = asked.rule.state === 'draft';
       return {
         title: t('retire.title'),
-        detail: t(draft ? 'retire.draftDetail' : 'retire.detail', { title }),
+        detail: t.rich(draft ? 'retire.draftDetail' : 'retire.detail', { title, ...apart }),
         confirmLabel: t('retire.openButton'),
         keepLabel: t('retire.keepIt'),
         serious: true,
@@ -59,7 +60,10 @@ export function RuleQuestion({
     const both = asked.resolution === 'not_a_conflict';
     return {
       title: t(both ? 'bothHold.title' : 'retireOther.title'),
-      detail: t(both ? 'bothHold.detail' : 'retireOther.detail', { title: asked.otherTitle }),
+      detail: t.rich(both ? 'bothHold.detail' : 'retireOther.detail', {
+        title: asked.otherTitle,
+        ...apart,
+      }),
       confirmLabel: t(both ? 'bothHold.confirm' : 'retireOther.confirm'),
       keepLabel: t(both ? 'bothHold.keepIt' : 'retireOther.keepIt'),
       serious: !both,

@@ -24,6 +24,8 @@ import {
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
 import { filesHref } from '../../screens/knowledge';
+import { apart } from '../assistants/apart';
+import { useEarly } from '../assistants/early';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -33,14 +35,20 @@ import { FileText } from './file-text';
 import { CORRECT_FORM } from './parts';
 
 // Only who may change the vault corrects a recording, and seldom.
-const CorrectWords = dynamic(() => import('./correct-words').then((m) => m.CorrectWords));
+const loadCorrect = () => import('./correct-words');
+const CorrectWords = dynamic(() => loadCorrect().then((m) => m.CorrectWords));
 const RecordingPlayer = dynamic(() => import('./recording-player').then((m) => m.RecordingPlayer));
 const loadStanding = () => import('./file-standing');
 const FileStanding = dynamic(() => loadStanding().then((m) => m.FileStanding));
 const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
 // Only for who may change the vault: the menu, and the question before a file is archived.
-const PageMore = dynamic(() => import('../shell/page-more').then((m) => m.PageMore));
-const Question = dynamic(() => import('@shakti/ui/question').then((m) => m.Question));
+const loadMore = () => import('../shell/page-more');
+const loadQuestion = () => import('@shakti/ui/question');
+const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
+const Question = dynamic(() => loadQuestion().then((m) => m.Question));
+/** What a press opens, fetched once the page stands; a reader's page opens nothing. */
+const KEEPERS = [loadCorrect, loadMore, loadQuestion];
+const NOTHING: typeof KEEPERS = [];
 const RulesOfFile = dynamic(() => import('./rules-of-file').then((m) => m.RulesOfFile));
 
 /** How often the file is read again while it is being transcribed and read. */
@@ -101,6 +109,7 @@ export function KnowledgeFileScreen({
 }) {
   const t = useTranslations('knowledge');
   const router = useRouter();
+  useEarly(keeper === undefined ? NOTHING : KEEPERS);
   const [file, setFile] = useState(initial);
   const [text, setText] = useState(initialText);
   const [readAt, setReadAt] = useState(0);
@@ -319,7 +328,7 @@ export function KnowledgeFileScreen({
           open={archiving}
           onOpenChange={setArchiving}
           title={t('file.archive.title')}
-          detail={t('file.archive.detail', { title: file.title })}
+          detail={t.rich('file.archive.detail', { title: file.title, ...apart })}
           confirmLabel={t('file.archive.archiveButton')}
           keepLabel={t('file.archive.keepIt')}
           serious

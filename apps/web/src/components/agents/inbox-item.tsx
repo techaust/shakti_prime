@@ -33,10 +33,9 @@ import { useAssistantName } from './assistant-name';
 import { useInboxWords } from './inbox-words';
 import { WroteAgain } from './wrote-again';
 
-/** AG1: a suggested quote's panel reads its figures when the item opens, so it loads with it. */
-const QuoteSuggestionPanel = dynamic(() =>
-  import('./quote-suggestion-panel').then((m) => m.QuoteSuggestionPanel),
-);
+/** AG1: a suggested quote's panel reads its figures when the item opens, so it is fetched with it. */
+export const loadQuotePanel = () => import('./quote-suggestion-panel');
+const QuoteSuggestionPanel = dynamic(() => loadQuotePanel().then((m) => m.QuoteSuggestionPanel));
 
 const link = 'text-accent-text underline-offset-4 hover:underline';
 

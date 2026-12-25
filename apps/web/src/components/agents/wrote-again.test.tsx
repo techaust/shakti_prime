@@ -36,6 +36,7 @@ const words = en.agents.inbox;
 const inbox = en.agentInbox;
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
 const THREAD = id(0x70);
+const ME = id(0x99);
 
 type Answers = NonNullable<InboxItemDto['answers']>;
 const asked: Answers = {
@@ -103,6 +104,7 @@ const open = (items: InboxItemDto[], chosen: number | null = 1) => {
       initial={{ items, nextCursor: null }}
       counts={[]}
       companies={{ 2: 'Shakti Motor Pumps' }}
+      person={ME}
     />,
   );
 };

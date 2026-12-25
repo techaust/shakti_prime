@@ -18,6 +18,7 @@ import type { ReactNode } from 'react';
 import { formatDate } from '../../screens/format';
 import { fileHref } from '../../screens/knowledge';
 import { approvable, openPairs } from '../../screens/playbook';
+import { apart } from '../assistants/apart';
 import { BesideHead, roomForBar } from '../assistants/beside-head';
 import { PageMore } from '../shell/page-more';
 
@@ -207,7 +208,9 @@ function Waits({
       )}
       detail={
         <>
-          {other === null ? t('review.otherHidden') : t('band.detail', { title: other.title })}
+          {other === null
+            ? t('review.otherHidden')
+            : t.rich('band.detail', { title: other.title, ...apart })}
           {more === 0 ? '' : ` ${t('band.others', { count: more })}`}
         </>
       }
@@ -306,7 +309,11 @@ function useFactsOf(
           >
             {source.position === null || source.text === null
               ? source.title
-              : t('review.fromPart', { title: source.title, part: source.position + 1 })}
+              : t.rich('review.fromPart', {
+                  title: source.title,
+                  part: source.position + 1,
+                  ...apart,
+                })}
           </Link>
         ),
     },

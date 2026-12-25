@@ -13,5 +13,5 @@ Ask about your leads, quotes, orders, targets and the company's files, in your o
 
 - An answer uses only what you can see yourself.
 - Check a figure on its own page before you act on it.
-- A question is kept for 90 days after you last open it. Only you see it.
+- A question is kept for 90 days after you last ask in it. Only you see it.
 - To look for a file, use [Files](/knowledge). To ask by speaking, use [Talk to Shakti](/voice).

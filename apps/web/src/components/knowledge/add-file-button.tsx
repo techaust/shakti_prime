@@ -7,9 +7,12 @@ import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useEarly } from '../assistants/early';
 
-// The form loads when it is opened, so the page ships only its list and its search.
-const AddFileDialog = dynamic(() => import('./add-file-dialog').then((m) => m.AddFileDialog));
+// The page ships only its list and its search; the form is fetched once it stands.
+const loadForm = () => import('./add-file-dialog');
+const EARLY = [loadForm];
+const AddFileDialog = dynamic(() => loadForm().then((m) => m.AddFileDialog));
 
 /**
  * What an Executive or a General Manager may add: who they may let find a file, and an upload's
@@ -32,6 +35,7 @@ export interface KnowledgeCompany {
 export function AddFileButton({ writer }: { writer: KnowledgeWriter }) {
   const t = useTranslations('knowledge.add');
   const router = useRouter();
+  useEarly(EARLY);
   const [open, setOpen] = useState(false);
   return (
     <>

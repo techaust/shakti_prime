@@ -43,7 +43,7 @@ export default async function InboxPage({
   const waiting = inboxWaiting();
   const body = decided
     ? decidedBody(address, companies, principal.id)
-    : waitingBody(address, companies, waiting);
+    : waitingBody(address, companies, principal.id, waiting);
   const [counted, shown] = await Promise.all([waiting, body]);
   const tabs = (
     <PageTabs label={t('tabs.label')}>
@@ -78,6 +78,7 @@ type Address = ReturnType<typeof inboxAddress>;
 async function waitingBody(
   { group, company, item }: Address,
   companies: Record<number, string>,
+  person: string,
   waiting: ReturnType<typeof inboxWaiting>,
 ) {
   const [page, named, counted] = await Promise.all([
@@ -100,6 +101,7 @@ async function waitingBody(
         initial={page.data}
         counts={counted.ok ? counted.data.groups : []}
         companies={companies}
+        person={person}
         opened={opened}
         openedFailure={named === undefined ? undefined : firstFailure(named)}
       />

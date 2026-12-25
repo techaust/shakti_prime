@@ -51,6 +51,14 @@ it('moves the list just far enough to show the open row, down and up again', asy
   expect(scrolled()).toBe(100);
 });
 
+it('brings the row above the edge of the window, where the list goes on under it', async () => {
+  vi.stubGlobal('innerHeight', 250);
+  await mount(<List first="r6" />);
+  vi.unstubAllGlobals();
+  // Its foot is at 700, and 250 px are in sight.
+  expect(scrolled()).toBe(450);
+});
+
 it('leaves the list alone when nothing is open, or the open item is not in it', async () => {
   await mount(<List />);
   expect(scrolled()).toBe(0);

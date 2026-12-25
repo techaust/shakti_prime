@@ -10,7 +10,9 @@ export function useRowInSight(id: string | undefined): void {
     const list = row?.closest('section[tabindex="-1"]');
     if (row == null || list == null) return;
     const [at, box] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
+    // The list's box may end under the edge of the window, where nobody sees its last rows.
+    const foot = Math.min(box.bottom, window.innerHeight);
     if (at.top < box.top) list.scrollTop -= box.top - at.top;
-    else if (at.bottom > box.bottom) list.scrollTop += at.bottom - box.bottom;
+    else if (at.bottom > foot) list.scrollTop += at.bottom - foot;
   }, [id]);
 }

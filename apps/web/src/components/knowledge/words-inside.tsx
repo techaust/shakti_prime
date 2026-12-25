@@ -9,6 +9,7 @@ import { searchKnowledge } from '../../actions/knowledge';
 import { askAboutHref } from '../../screens/ask-address';
 import { foundPiece } from '../../screens/found-words';
 import { fileHref } from '../../screens/knowledge';
+import { apart } from '../assistants/apart';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 import { Marked } from './marked';
@@ -83,7 +84,7 @@ export function WordsInside({
                     href={fileHref(hit.knowledgeFileId, hit.position + 1, find)}
                     className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start font-medium break-words underline-offset-4 hover:underline"
                   >
-                    {t('place', { title: hit.title, part: hit.position + 1 })}
+                    {t.rich('place', { title: hit.title, part: hit.position + 1, ...apart })}
                   </Link>
                   <p className="break-words">
                     <Marked text={foundPiece(hit.text, find)} find={find} />

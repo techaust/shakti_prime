@@ -33,7 +33,8 @@ import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoo
 
 // The first page is light: what a talk, a request to confirm, a drafted rule or a typed question
 // needs is loaded when there is one (docs/03-roadmap-appendix/phase2.md §7.5). A start loads what
-// its talk shows before it joins the room.
+// its talk shows before it joins the room. The box to type in is fetched as soon as the page
+// stands: it is shown when a talk fails, which is when the signal may be gone.
 const loadTalk = () => import('./live-talk');
 const loadCommands = () => import('./voice-commands');
 const loadDrafts = () => import('./talk-drafts');
@@ -43,7 +44,8 @@ const TalkNotices = dynamic(() => loadTalk().then((m) => m.TalkNotices));
 const VoiceCommands = dynamic(() => loadCommands().then((m) => m.VoiceCommands));
 const TalkDrafts = dynamic(() => loadDrafts().then((m) => m.TalkDrafts));
 const TalkEnded = dynamic(() => loadEnded().then((m) => m.TalkEnded));
-const TypedQuestion = dynamic(() => import('./typed-question').then((m) => m.TypedQuestion));
+const loadTyped = () => import('./typed-question');
+const TypedQuestion = dynamic(() => loadTyped().then((m) => m.TypedQuestion));
 
 /** The talks the first page offers, in its order (VC1 adds Command). */
 const TALKS: readonly TalkMode[] = ['ask', 'command', 'teach'];
@@ -107,6 +109,8 @@ export function VoiceScreen({
   const [stopped, setStopped] = useState(stoppedAtFirst);
   /** A talk could not be held: the text box shows until one is. */
   const [typing, setTyping] = useState(false);
+  /** The box's code is here; asked for with the signal gone, it would take the page away. */
+  const [typedHere, setTypedHere] = useState(false);
   const [left, setLeft] = useState(minutesLeft);
   const [talkLength, setTalkLength] = useState(sessionMaxMinutes);
   const [commands, setCommands] = useState<readonly VoiceCommandDto[]>(() =>
@@ -120,6 +124,17 @@ export function VoiceScreen({
   const talk = useRef<{ live: Live; recorded: boolean; drafted: boolean } | undefined>(undefined);
   const lineId = useRef(0);
   const holding = useRef(false);
+
+  const fetchTyped = () =>
+    loadTyped().then(
+      () => {
+        setTypedHere(true);
+      },
+      () => undefined,
+    );
+  useEffect(() => {
+    void fetchTyped();
+  }, []);
 
   const here = useRef(false);
   useEffect(() => {
@@ -165,7 +180,13 @@ export function VoiceScreen({
   /** A start that did not become a talk: the recording question is asked again, or typing helps. */
   function notStarted() {
     setRecord(undefined);
+    typeInstead();
+    // The button turned off under the focus, which would start again from the top of the page.
+    body.current?.focus({ preventScroll: true });
+  }
+  function typeInstead() {
     setTyping(true);
+    if (!typedHere) void fetchTyped();
   }
   function failStart(error: string) {
     notStarted();
@@ -199,7 +220,7 @@ export function VoiceScreen({
         drafted: last.drafted,
       });
     }
-    if (reason === 'failed' || reason === 'lost') setTyping(true);
+    if (reason === 'failed' || reason === 'lost') typeInstead();
     // Asked again before the next talk; the day's minutes as the server now counts them.
     setRecord(undefined);
     void refreshToday();
@@ -281,6 +302,8 @@ export function VoiceScreen({
       await Promise.all([
         loadTalk(),
         loadEnded(),
+        // A talk needs no box to type in: one that cannot come stops nothing.
+        fetchTyped(),
         ...(mode === 'command' ? [loadCommands()] : []),
         ...(mode === 'teach' ? [loadDrafts()] : []),
       ]);
@@ -372,7 +395,7 @@ export function VoiceScreen({
   }
 
   const canTalk = setUp && !stopped;
-  const instead = live === undefined && canAsk && (typing || !canTalk || left === 0);
+  const instead = live === undefined && canAsk && ((typing && typedHere) || !canTalk || left === 0);
   const today = t('minutesLeft', { minutes: live === undefined ? left : dayMinutesLeft(live) });
 
   return (
