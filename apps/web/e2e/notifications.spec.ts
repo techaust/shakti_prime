@@ -148,6 +148,12 @@ test.describe('notices as a tele-caller', () => {
       name: 'Show “A call of yours is due” in Notifications',
     });
     await expect(showCall).toBeChecked();
+    // Alerts come at first for what cannot wait an hour, and for the rest once she asks for them.
+    await expect(
+      page.getByRole('checkbox', { name: 'Send “A quote on your lead was accepted” as an alert' }),
+    ).not.toBeChecked();
+    // What she finds elsewhere is no kind of notice any more.
+    await expect(page.getByText('Your morning briefing is ready')).toHaveCount(0);
     // A dealer order held for credit is a kind of notice of its own, on until she changes it.
     await expect(
       page.getByRole('checkbox', {

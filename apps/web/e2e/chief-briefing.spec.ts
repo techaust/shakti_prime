@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   showCompany,
   signedInAs,
   snap,
@@ -14,7 +15,7 @@ import { CHIEF_BRIEFING } from './support/users';
 // records today's briefing of the journeys' first company as the Chief, with no model call; the
 // card shows it with its time, and each check that found something, read under the viewer, links
 // to its list. A General Manager sees their company's card alone; a Sales Team Lead sees none; the
-// notice of the briefing waits in the Executive's notification centre.
+// notification centre does not say the same again.
 
 const HEADING = 'This morning';
 
@@ -60,16 +61,18 @@ test.describe('as an Executive', () => {
     }).toPass({ timeout: 45_000 });
   });
 
-  test('finds the notice of the briefing in the notification centre', async ({ page }) => {
+  test('is told of it once: the card is on Home, and no notice says the same', async ({ page }) => {
     await page.goto('/home');
-    const bell = page.getByRole('button', { name: /^Notifications, (\d+|more than 99) unread$/ });
-    await expect(async () => {
-      await page.reload();
-      await expect(bell).toBeVisible({ timeout: 2_000 });
-    }).toPass({ timeout: 30_000 });
-    await bell.click();
+    await expect(card(page)).toBeVisible();
+    await (await hydrated(page.getByRole('button', { name: /^Notifications/ }))).click();
     const centre = page.getByRole('dialog', { name: 'Notifications' });
-    await expect(centre.getByText('Your morning briefing is ready').first()).toBeVisible();
+    await expect(
+      centre
+        .getByRole('listitem')
+        .or(centre.getByText(/^Nothing here yet/))
+        .first(),
+    ).toBeVisible();
+    await expect(centre.getByText('Your morning briefing is ready')).toHaveCount(0);
   });
 });
 

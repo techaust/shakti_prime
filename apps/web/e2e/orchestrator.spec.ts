@@ -110,7 +110,7 @@ test.describe('as a General Manager', () => {
 test.describe('as the Project Manager told', () => {
   test.use(signedInAs('projectManager'));
 
-  test('finds the late step’s notice and marks it Not needed', async ({ page }) => {
+  test('finds the late step’s notice, marks it Not needed, and it is done', async ({ page }) => {
     const projectNo = ORCHESTRATOR_JOURNEY.project[projectName()];
     // The notice is written by the notify worker after the alert's commit.
     const bell = page.getByRole('button', { name: /^Notifications, (\d+|more than 99) unread$/ });
@@ -132,5 +132,10 @@ test.describe('as the Project Manager told', () => {
     await notNeeded.getByRole('button', { name: 'In hand' }).click();
     await expect(page.getByText('Marked not needed.')).toBeVisible();
     await expect(notNeeded).toHaveCount(0);
+    // The answer ended the notice: it stays, says Done, and asks for nothing more.
+    await page.reload();
+    await (await hydrated(page.getByRole('button', { name: /^Notifications/ }))).click();
+    await expect(notice.getByText('Done', { exact: true })).toBeVisible();
+    await expect(notice.getByRole('button')).toHaveCount(0);
   });
 });
