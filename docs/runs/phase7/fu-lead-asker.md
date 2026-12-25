@@ -937,7 +937,7 @@ Still running: the journeys, the planted faults, the suites.
 
 ### The fixes checked, data and rights (seat 11, lane 995)
 
-25-12-2026, Opus 5.6 at high, on `046140d0f` (the fix round's report `08c7e3ed7`), with `main` at `f89d5d880`. Being written; the verdict comes last.
+25-12-2026, Opus 5.6 at high, on `046140d0f` (the fix round's report `08c7e3ed7`), with `main` at `f89d5d880`. The verdict comes last.
 
 #### What the fixes brought (run, the tables read as their owner)
 | # | Severity | Where | What is wrong | Smallest mend |
@@ -968,13 +968,28 @@ Still running: the journeys, the planted faults, the suites.
 #### The bodies against `main` as it is today (by the texts, each statement)
 - `fix/fu-erase-own` is on `main` (#494). Its two migrations there, 0477 and 0478, are word for word those this branch stands on. **Finding 1 is mended:** the four functions of the erasure that this slice writes afresh hold every line of `main`'s but those the report's differences name, and there is one `privacy_shared_records()`.
 - The other functions of `main` it redefines stand on `main`'s latest too: `ensure_account_entity()` 0016, `unmerge_customers()` 0451, `ingest_lead_write()` 0457, and `whatsapp_customer_chat()`, `whatsapp_queue_milestone()` and `visit_cancel_check()` 0473. The two checks of 0481 lose no value of `main`'s and add one each (`person_set`, `person_changed`).
-- **The numbers do not clash today:** `main` ends at 0478 and this slice's are 0479 to 0482. They will once `feat/vs-leads` is on `main`: it has a 0477 of its own that has to move past 0478.
+- **The numbers do not clash today:** `main` ends at 0478 and this slice's are 0479 to 0482. `feat/vs-leads`, whose own was a 0477, has moved it to 0501: whichever merges second numbers its own after the other's last, with later journal times, or the migrator passes them by.
 - **A merge today** has one conflict, `tools/copy-lint/copy-lint.config.json`: both sides' button words stay.
 - **What a merge has to keep, whatever moves:** this slice's four after the erasure's two and after any later migration that writes one of these functions or checks; the old `whatsapp_customer_chat()` of four arguments dropped with its revoke said again for five; `app.ingest_lead_write()` dropped and granted anew, since it answers one column more; and no second `privacy_shared_records()`.
 
 #### Would the tests notice each mend taken out
-Nineteen faults for the database's functions and three for the code are written, each planted alone and put back. They wait for the machine's lock, which the other lane has held since 07:49. Without any fault the files they use are green (`whatsapp-quotes`, `lead-person-told`, `queries/lead-person`: 61; `phase4-sweep`: 71). R1 is one that no test notices, as said above.
+Each fault is planted alone in the function on the database, or in the code, the slice's own suites run on it, and the function put back and compared with the migration. Without a fault the suites are green.
 
-25-12-2026, Opus 5.6 at high. The code judged is the fix round's at `08c7e3ed7`. Under way. The four migrations ran on the empty database, and the build is made.
+| Taken out | Noticed |
+|---|---|
+| The intake says nothing of a stranger's name | yes, `asked-by-another` |
+| An entry nobody could be named for is passed over | yes, `asked-by-another` |
+| Whom the lead named before is forgotten | yes, `set-lead-person` |
+| What was asked on another customer's lead is not looked for | yes, `asked-by-another` |
+| The copy keeps the answers of a form (consumer number, bill) | yes, `asked-by-another` |
+| The copy keeps the sizings made since | **no**, 143 green with `shared-erasure` |
 
-**Found so far, tried on Calling:** after "Who asked?" is saved, a number already shown stays: Mukesh's "+91 … 2102" under "Hariram Farmer, Phone ending 2101"; and "How this call would go out" keeps "Can call" for a person on the do-not-disturb list (the server still refuses). The call on the line, its outcome and the queue are right.
+The rest wait for the machine's lock.
+
+#### Not checked
+- No journey, screen or picture: seat 4's part. No signed delivery from Meta, Google, WhatsApp or a website: the commands behind them were run.
+- The whole suites again, the build, the plans at volume: the round's own figures.
+- The slice merged with `main` or with `feat/vs-leads`: compared by the texts alone.
+
+#### Verdict
+**Not to be merged yet.** R1 blocks it: finding 2 of the first review comes back by one ordinary press on "Who asked?" or "Add a number". R2 and R3 are small and belong in the same round, since both decide whose words go to whom. R4 and the missing test can follow. All else of my five findings is mended, the bodies stand on `main`'s latest text, and nobody is shown a name or number they may not read.
