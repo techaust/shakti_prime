@@ -187,7 +187,6 @@ test.describe('the Inventory home', () => {
         page.getByRole('heading', { name: 'Inventory overview', level: 1 }),
       ).toBeVisible();
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
-      await snap(page, 'inventory-home', { mask: [counts(page)] });
       await expectNoAxeViolations(page);
       await (
         await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
@@ -252,6 +251,9 @@ test.describe('the Inventory home', () => {
       });
       await expect(figure(page, /^0/)).toHaveCount(0);
       await expectNoAxeViolations(page);
+      // The whole page too, of this company alone: no journey beside this one writes to it, so the
+      // same figures stand at zero in every run.
+      await snap(page, 'inventory-home', { mask: [counts(page)] });
       await snap(page, 'inventory-home-section', { element: company, mask: [counts(page)] });
       await unfold(page, /Dispatches to pick$/);
       await expect(figure(page, /^0/).first()).toBeVisible();

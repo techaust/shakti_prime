@@ -59,11 +59,12 @@ export async function DispatchSteps({
   // How many steps are behind it: picked, cleared to leave, on the road, delivered.
   const done = { draft: 0, ready: held ? 1 : 2, in_transit: 3, delivered: 4 }[state];
   const left = linesLeft(dispatch);
-  const details: (string | undefined)[] = [
+  const at = (when: string) => <time dateTime={when}>{day(when)}</time>;
+  const details: ReactNode[] = [
     done === 0 ? (left === 0 ? t('allPicked') : t('left', { count: left })) : undefined,
     done === 1 ? t('waits') : undefined,
-    dispatch.departedAt === null ? undefined : day(dispatch.departedAt),
-    dispatch.deliveredAt === null ? undefined : day(dispatch.deliveredAt),
+    dispatch.departedAt === null ? undefined : at(dispatch.departedAt),
+    dispatch.deliveredAt === null ? undefined : at(dispatch.deliveredAt),
   ];
   const names = [
     t('picked'),
@@ -72,7 +73,7 @@ export async function DispatchSteps({
     t('delivered'),
   ];
   const stateOf = (i: number): StepState => (i < done ? 'done' : i === done ? 'now' : 'next');
-  const at = Math.min(done, names.length - 1);
+  const reached = Math.min(done, names.length - 1);
   const next = names[done + 1];
   return (
     <StepLine
@@ -88,9 +89,9 @@ export async function DispatchSteps({
         };
       })}
       progressText={t('progress', {
-        step: at + 1,
+        step: reached + 1,
         steps: names.length,
-        name: names[at] ?? '',
+        name: names[reached] ?? '',
       })}
       {...(next === undefined ? {} : { nextText: t('next', { name: next }) })}
       allLabel={t('all')}
