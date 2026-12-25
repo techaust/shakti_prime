@@ -309,6 +309,20 @@ describe('a form pressed before the page is ready', () => {
     expect(saved.mock.calls).toEqual([[TYPED]]);
   });
 
+  it('keeps the last of a set of choices when nothing was pressed', async () => {
+    const saved = vi.fn();
+    draw(<Lead onSave={saved} />);
+    document.getElementById('farm')?.click();
+    document.getElementById('home')?.click();
+    await ready(<Lead onSave={saved} />);
+    expect(shown().kind).toBe('home');
+    await act(async () => {
+      save().click();
+      await Promise.resolve();
+    });
+    expect(saved.mock.calls[0]?.[0]).toMatchObject({ kind: 'home' });
+  });
+
   it('is pressed for a button that stands outside its form', async () => {
     const saved = vi.fn();
     const screen = (

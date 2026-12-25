@@ -1,6 +1,5 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import {
-  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -759,6 +758,10 @@ test.describe('the profile on a slow line', () => {
     await signInThroughScreens(page, emailFor(`team-leaver-${projectName()}`));
   };
 
+  /** A number is one person's in a company, so each project has its own. */
+  const own = (last: string) =>
+    `98000 ${{ 'desktop-light': '01', 'desktop-dark': '02', phone: '03' }[projectName()]}${last}`;
+
   test('saves the phone number typed as the page takes over, not the one before', async ({
     page,
   }) => {
@@ -769,49 +772,55 @@ test.describe('the profile on a slow line', () => {
     const section = page.locator('#dial-phone');
     const number = section.getByLabel('Your phone number');
     const save = section.getByRole('button', { name: 'Save' });
-    await number.fill('98000 00192');
+    await number.fill(own('192'));
     parts.shell();
     await hydrated(page.locator('[data-shell] header'));
     expect(await isReady(save)).toBe(false);
-    await number.fill('98000 00193');
+    await number.fill(own('193'));
     await save.click();
     await expect(save).toHaveAttribute('data-pressed-early', '');
     parts.form();
     await expect(page.getByText('Your phone for calls is saved.')).toBeVisible();
-    await expect(number).toHaveValue('+91 98000 00193');
+    await expect(number).toHaveValue(`+91 ${own('193')}`);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
     await page.reload();
-    await expect(number).toHaveValue('+91 98000 00193');
+    await expect(number).toHaveValue(`+91 ${own('193')}`);
   });
 
+  // This person's own colours, which no picture shows.
   test('saves nothing once the person turned to the menu to change the colours', async ({
     page,
   }) => {
     test.slow();
     await signIn(page);
+    const who = someone();
+    const sent = sentWith(page, who.name);
     const parts = await holdScriptsInParts(page);
-    await page.goto('/settings/profile', { waitUntil: 'commit' });
-    const section = page.locator('#dial-phone');
-    const number = section.getByLabel('Your phone number');
-    const save = section.getByRole('button', { name: 'Save' });
-    await number.fill('98000 00194');
-    const sent = sentWith(page, '00194');
+    await page.goto('/leads/new', { waitUntil: 'commit' });
+    const save = await fillNewLead(page, who);
+    await page.getByLabel('Line of business').selectOption({ label: 'Farmer Pumps' });
     await save.click();
     await expect(said(page)).toContainText(WAITS);
     parts.shell();
-    await (await hydrated(await accountButton(page))).click();
+    // The menu's own code comes with the page's part, and the press is over before that.
+    const account = page.getByRole('button', { name: /^Your account: / });
+    const menu = page
+      .getByRole('navigation', { name: 'Main screens' })
+      .getByRole('button', { name: 'Menu' });
+    await (await hydrated(projectName() === 'phone' ? menu : account)).click();
+    await expect(said(page)).toHaveText(STOPPED);
+    expect(await isReady(save)).toBe(false);
+    parts.form();
+    if (projectName() === 'phone') await (await hydrated(account)).click();
     await page.getByRole('menuitemradio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    parts.form();
     await expect.poll(() => isReady(save)).toBe(true);
     await expect(save).not.toHaveAttribute('data-pressed-early');
     await expect(said(page)).toHaveText(STOPPED);
     await page.waitForTimeout(500);
     expect(sent).toHaveLength(0);
-    await expect(number).toHaveValue('98000 00194');
-    await page.unrouteAll({ behavior: 'ignoreErrors' });
-    await page.reload();
-    await expect(number).not.toHaveValue(/00194/);
+    await expect(page.getByLabel('Customer name')).toHaveValue(who.name);
+    expect(await customersNamed(page, who.name)).toBe(0);
   });
 
   test('changes the password once, however often it is pressed, and keeps the person signed in', async ({
