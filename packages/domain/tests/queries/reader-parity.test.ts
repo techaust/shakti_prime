@@ -284,6 +284,7 @@ import {
   readPickBins,
 } from '../../src/queries/inventory/dispatch-work';
 import { readItemOrders } from '../../src/queries/inventory/item-orders';
+import { listReceiptsToPutAway } from '../../src/queries/inventory/put-away';
 import {
   listRunningLow,
   listStockItems,
@@ -1116,6 +1117,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listItemVendors: (ctx) => listItemVendors(ctx, { itemId: NO_RECORD }),
   listItemVendorRates: (ctx) =>
     listItemVendorRates(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listReceiptsToPutAway: (ctx) => listReceiptsToPutAway(ctx, { entityId: 1 }),
   listStockItems: (ctx) => listStockItems(ctx, { limit: 20 }),
   listRunningLow: (ctx) => listRunningLow(ctx, { limit: 20 }, QUOTES_AT),
   readStockTabs: (ctx) => readStockTabs(ctx, { tabs: ['running_low', 'items'] }),

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
   acted,
@@ -333,22 +333,30 @@ describe('a code that no box takes', () => {
 });
 
 describe('leaving the page', () => {
-  const back = () =>
-    document.querySelector<HTMLElement>('a[href="/inventory/dispatch/' + id(1) + '"]');
+  /** The link back to the dispatch; a page without it fails here, not with a press of nothing. */
+  const back = () => {
+    const link = document.querySelector<HTMLElement>(`a[href^="/inventory/dispatch/${id(1)}"]`);
+    if (link === null) throw new Error('no way back to the dispatch');
+    return link;
+  };
+  // The question's code comes on its own: here before the first press, however busy the machine.
+  beforeAll(async () => {
+    await import('../screens/leave-question');
+  });
 
   it('asks while something scanned is not saved, and goes at once when nothing is', async () => {
     await show(line({ tracked: true, unit: 'nos', qty: '2.000' }));
     // Nothing is scanned: the link is the browser's to follow.
     const free = new MouseEvent('click', { bubbles: true, cancelable: true });
     document.body.addEventListener('click', (event) => event.preventDefault(), { once: true });
-    await acted(() => back()?.dispatchEvent(free));
+    await acted(() => back().dispatchEvent(free));
     expect(document.body.textContent).not.toContain('Leave without saving');
     await typeIn(boxOf('pick-serial'), 'SN-1');
     await click(button(en.inventory.shelf.add));
     await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1', lineId: id(2) } });
     await settled();
     await acted(() =>
-      back()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
+      back().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
     );
     // The question's code comes on its own, a moment after the press.
     await vi.waitFor(async () => {

@@ -371,6 +371,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listHubNames listHubNames',
         'listItemVendorRates listItemVendorRates',
         'listItemVendors listItemVendors',
+        'listReceiptsToPutAway listReceiptsToPutAway',
         'listRunningLow listRunningLow',
         'listStockItems listStockItems',
         'readCountDifferences readCountDifferences',

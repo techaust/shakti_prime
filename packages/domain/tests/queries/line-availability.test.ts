@@ -31,6 +31,7 @@ import {
   freshItem,
   gain,
   lotsOf,
+  notPicked,
   photo,
   run,
   type ReturnsWorld,
@@ -96,8 +97,13 @@ function pick(dispatchId: string, lineId: string | undefined, what: Record<strin
   return run(w.manager, pickDispatch, { entityId: E, dispatchId, lineId, ...what });
 }
 
-const ready = (dispatchId: string) =>
-  run(w.manager, readyDispatch, { entityId: E, dispatchId, packages: [] });
+const ready = async (dispatchId: string) =>
+  run(w.manager, readyDispatch, {
+    entityId: E,
+    dispatchId,
+    packages: [],
+    without: await notPicked(dispatchId),
+  });
 const depart = (dispatchId: string) => run(w.manager, departDispatch, { entityId: E, dispatchId });
 const deliver = async (dispatchId: string) =>
   run(w.manager, deliverDispatch, {

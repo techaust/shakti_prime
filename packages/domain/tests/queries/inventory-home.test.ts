@@ -151,7 +151,7 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
       (p) => p.items,
     );
   // Stock health opens the Stock list: Running low, and All items narrowed.
-  const stock = (only: 'no_movement' | 'in_quarantine') =>
+  const stock = (only: 'to_put_away' | 'no_movement' | 'in_quarantine') =>
     countPages(
       (c) =>
         listStockItems(
@@ -169,6 +169,7 @@ async function listCounts(ctx: Ctx, now: Date): Promise<InventoryHomeDto['figure
     awaitingApproval: await orders('awaiting_approval'),
     overdueOrders: await orders('overdue'),
     receiptsToday: await orders('received_today'),
+    toPutAway: await stock('to_put_away'),
     countsOpen: await counts(COUNT_FIGURE_STATES.countsOpen),
     countsCounting: await counts(COUNT_FIGURE_STATES.countsCounting),
     countsInReview: await counts(COUNT_FIGURE_STATES.countsInReview),
