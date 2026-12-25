@@ -1,6 +1,7 @@
 import {
   newId,
   ROLE_KEYS,
+  type BackordersDto,
   type PermissionGrant,
   type Principal,
   type RoleKey,
@@ -454,17 +455,29 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
     );
     expect(waiting.items.map((b) => b.soNo)).toEqual([soNo]);
     // The report of orders waiting for stock, on the screen and in the download.
-    const [screen, download] = await asPrincipal(w.manager, async (ctx) => [
-      await readBackorders(ctx, { entityId: E, limit: 100 }),
-      await readInventoryReportWhole(
+    // The screen's to its last page: the oldest come first, those of other files among them.
+    const [screen, download] = await asPrincipal(w.manager, async (ctx) => {
+      const rows: BackordersDto['rows'] = [];
+      let cursor: string | undefined;
+      do {
+        const page: BackordersDto = await readBackorders(ctx, {
+          entityId: E,
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        rows.push(...page.rows);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      const whole = await readInventoryReportWhole(
         ctx,
         { report: 'backorders', entityId: E, filters: {} },
         new Date(),
-      ),
-    ]);
-    for (const report of [screen, download]) {
-      if (report.report !== 'backorders') throw new Error('another report');
-      expect(report.rows.find((r) => r.itemId === cable)).toMatchObject({
+      );
+      if (whole.report !== 'backorders') throw new Error('another report');
+      return [rows, whole.rows];
+    });
+    for (const rows of [screen, download]) {
+      expect(rows.find((r) => r.itemId === cable)).toMatchObject({
         soNo,
         salesOrderId: orderId,
       });

@@ -8,14 +8,13 @@ import { ALL_ENTITY_IDS } from '../../seeds/entities';
 import { runSeeds } from '../../seeds/index';
 import { grantsForRole } from '../../seeds/role-permissions';
 import { roleId } from '../../seeds/roles';
-import { rawDb } from '../client';
+import { closeDb as closePools, rawDb } from '../client';
 import { withRequestContext, type RequestContext } from '../context';
 import { requireEnv } from '../env';
 import { runMigrations } from '../migrate';
 import { assertLocalDatabase } from './local-database';
 import { inLetters, testTag } from './tag';
 
-export { closeDb } from '../client';
 export { testPhone } from './phone';
 export {
   DAY,
@@ -306,6 +305,23 @@ export async function createTestVoicePrincipal(
   return { ...person, kind: 'voice_session', voiceSessionId };
 }
 
+/** The people `createTestUser()` made in this file, until `closeDb()`. */
+const testUsers: string[] = [];
+
+/**
+ * Closes the pools at the end of a file. The file's people leave their companies first, never the
+ * people themselves, whom the audit trail names. They used to stay, some nine hundred roles a round
+ * of the suites, and a list that shows a company's first 200 people soon held none of the next
+ * run's.
+ */
+export async function closeDb(): Promise<void> {
+  const ids = testUsers.splice(0);
+  if (ids.length > 0) {
+    await asMigrator((m) => m`delete from user_entity_roles where user_id = any(${ids}::uuid[])`);
+  }
+  await closePools();
+}
+
 /** A staff user for identity tests: principal, `users` row and one role per entity. */
 export interface TestUser {
   id: string;
@@ -330,6 +346,7 @@ export async function createTestUser(
       }
     }),
   );
+  testUsers.push(id);
   return { id, email, entityRoles };
 }
 

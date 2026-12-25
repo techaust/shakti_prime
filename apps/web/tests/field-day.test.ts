@@ -5,16 +5,19 @@ import { asMigrator, clearOf, closeDb, createTestUser, INDIA_MIDNIGHT } from '@s
 import {
   completeMilestone,
   executeCommand,
-  executeQuery,
   istCalendarDate,
   memoryFileStore,
   memoryKeyValue,
   memoryLogger,
-  syncPull,
 } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
-import { fieldFixture, uploadFromPhone, type FieldFixture } from './support/field-fixture';
+import {
+  fieldFixture,
+  uploadFromPhone,
+  wholePull,
+  type FieldFixture,
+} from './support/field-fixture';
 import {
   fieldKeys,
   fieldMobileDeps,
@@ -257,14 +260,8 @@ describe("a person's own check-ins", () => {
     const engineer = await person('field_engineer', 'Day Engineer');
     const mine = await checkedIn(engineer, today());
     for (const pool of ['app_user', 'reader'] as const) {
-      const page = await executeQuery(
-        engineer.phone.phone.principal,
-        { entityIds: [E] },
-        syncPull({ limit: 1000, cursorKey: new Uint8Array(32) }),
-        { name: 'fieldDayPull', pool },
-      );
-      if (page.kind !== 'changes') throw new Error('no changes');
-      expect(idsOf(page.response.changes, 'attendance_events')).toEqual([mine]);
+      const changes = await wholePull(engineer.phone.phone.principal, E, pool);
+      expect(idsOf(changes, 'attendance_events')).toEqual([mine]);
     }
   });
 
