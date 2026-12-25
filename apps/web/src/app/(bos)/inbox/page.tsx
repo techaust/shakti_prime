@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { inboxWaiting, listInbox, listInboxDecided } from '../../../actions/agents';
 import { InboxDecided } from '../../../components/agents/inbox-decided';
 import { InboxScreen } from '../../../components/agents/inbox-screen';
-import { FailureMessage } from '../../../components/screens/failure';
+import { FailureLater } from '../../../components/screens/failure-later';
 import { Page } from '../../../components/shell/page';
 import { PageErrorSentences } from '../../../i18n/client-messages';
 import { navRequires } from '../../../nav';
@@ -91,7 +91,7 @@ async function waitingBody(
     item === undefined ? undefined : listInbox({ limit: 1, itemId: item }),
     waiting,
   ]);
-  if (!page.ok) return <FailureMessage failure={firstFailure(page)} />;
+  if (!page.ok) return <FailureLater failure={firstFailure(page)} />;
   const opened = named?.ok === true ? (named.data.items[0] ?? null) : undefined;
   return (
     <PageErrorSentences
@@ -118,6 +118,6 @@ async function decidedBody(
     limit: PAGE_SIZE,
     ...(after === undefined ? {} : { cursor: after }),
   });
-  if (!page.ok) return <FailureMessage failure={firstFailure(page)} />;
+  if (!page.ok) return <FailureLater failure={firstFailure(page)} />;
   return <InboxDecided page={page.data} viewerId={viewerId} companies={companies} after={after} />;
 }

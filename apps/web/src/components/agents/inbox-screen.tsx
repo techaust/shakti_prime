@@ -47,7 +47,7 @@ import {
 } from '../../screens/inbox';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 import { keepWords, keptWords, NO_WORDS, watchKeptWords } from '../screens/kept-words';
 import { answerLost } from '../screens/settle';
 import { askBeforeLeaving } from '../screens/unsaved';
@@ -541,7 +541,7 @@ export function InboxScreen({
                     {t('list.loadMore')}
                   </Button>
                 )}
-                <FailureMessage failure={more.failure} />
+                <FailureLater failure={more.failure} />
               </div>
             }
             chosen={
@@ -578,7 +578,7 @@ export function InboxScreen({
                         openedFailure === undefined ? (
                           <Gone />
                         ) : (
-                          <FailureMessage failure={openedFailure} />
+                          <FailureLater failure={openedFailure} />
                         ),
                     }
                   : null
