@@ -1,94 +1,93 @@
 import { hasGrant } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { notFound } from 'next/navigation';
-import { readReport } from '../../../../actions/reports';
-import { DownloadReport } from '../../../../components/reports/download-report';
-import { ReportScreen } from '../../../../components/reports/report-screen';
-import { FailureMessage } from '../../../../components/screens/failure';
-import { Page } from '../../../../components/shell/page';
-import { navRequires } from '../../../../nav';
-import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam } from '../../../../screens/customers';
+import { notFound, redirect } from 'next/navigation';
 import {
-  isPeriodAnswer,
-  isPeriodReport,
-  REPORT_LIBRARY,
-  reportFilters,
-} from '../../../../screens/reports';
-import { firstFailure } from '../../../../screens/result';
+  PeriodReportPage,
+  type PageReport,
+} from '../../../../components/reports/period-report-page';
+import { StockReportPage } from '../../../../components/reports/stock-report-page';
+import { reportOfSlug } from '../../../../screens/inventory-reports';
+import { movedReportAddress } from '../../../../screens/report-addresses';
+import type { Query } from '../../../../screens/report-choices';
+import { opensReport } from '../../../../screens/report-library';
+import { reportsAccess, reportsTitle } from '../../../../screens/reports-access';
+import { isPeriodReport } from '../../../../screens/reports';
 
 export const dynamic = 'force-dynamic';
+
+/** The library's name of each report read here. */
+const NAMES = {
+  funnel: 'leads_and_orders',
+  quote_to_order: 'quote_to_order',
+  fulfilment: 'fulfilment',
+  project_cycle: 'project_cycle',
+  loan_status: 'loan_status',
+  subsidy_status: 'subsidy_status',
+  stock_on_hand: 'stock_on_hand',
+  movements: 'movements',
+  ageing: 'stock_ageing',
+  backorders: 'backorders',
+  purchase_orders: 'purchase_orders',
+} as const;
+
+/** Which report an address names: one over a period, one of the stock, or none. */
+function reportAt(slug: string) {
+  const stock = reportOfSlug(slug);
+  if (stock !== undefined) return { kind: 'stock' as const, report: stock };
+  if (isPeriodReport(slug) && slug !== 'ad_roi') {
+    return { kind: 'period' as const, report: slug satisfies PageReport };
+  }
+  return undefined;
+}
 
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ report: string }>;
 }): Promise<Metadata> {
-  const { report } = await params;
-  if (!isPeriodReport(report)) return {};
-  const t = await getTranslations('reports');
-  return screenTitle(navRequires('reports'), t(`entries.${report}.title`));
+  const found = reportAt((await params).report);
+  if (found === undefined) return {};
+  const { principal } = await reportsAccess();
+  const name = NAMES[found.report];
+  // The tab names a report to whoever may read it, as the library does.
+  if (!opensReport(principal.permissions, name)) return {};
+  const t = await getTranslations('reportPages.library.reports');
+  return reportsTitle(t(`${name}.name`));
 }
 
 /**
- * One report of the library (`/reports/<report>`, RP1a): `reports.read` and the report's own
- * grant, one company over a period of dates in India. `?company=`, `?from=`, `?to=` and, where
- * the report has them, `?group=` and `?segment=` choose what is read; the Download needs
- * `reports.export` too and is audited.
+ * One report of the library (`/reports/<report>`, docs/runs/phase7/vs-insight.md): the reports over a
+ * period and the five of the stock, each for whoever its own grants open it to. An address that has
+ * moved sends the person on with the choices of the link kept.
  */
-export default async function ReportPage({
+export default async function ReportRoute({
   params,
   searchParams,
 }: {
   params: Promise<{ report: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<Query>;
 }) {
-  const { principal, access, activeEntityId } = await screenAccess(navRequires('reports'));
-  const { report: key } = await params;
-  if (!isPeriodReport(key)) notFound();
-  const entry = REPORT_LIBRARY.find((e) => e.key === key);
-  if (!entry?.requires.every((g) => hasGrant(principal.permissions, g.key, g.scope))) notFound();
-  const query = await searchParams;
-  const asked = companyParam(query.company);
-  if (asked !== undefined && !principal.entityIds.includes(asked)) notFound();
-  const entityId = asked ?? activeEntityId ?? principal.entityIds[0];
-  if (entityId === undefined) notFound();
-  const t = await getTranslations('reports');
-  const names = companyNames(access);
-  const filters = reportFilters(key, query);
-  const report = await readReport({ report: key, entityId, filters });
-  const title = t(`entries.${key}.title`);
-  const canExport = hasGrant(principal.permissions, 'reports.export', 'team');
-  return (
-    <Page
-      title={title}
-      description={t(`entries.${key}.line`)}
-      actions={
-        canExport && report.ok && isPeriodAnswer(report.data) ? (
-          <DownloadReport
-            title={title}
-            input={{
-              report: key,
-              entityId,
-              filters: { ...filters, from: report.data.from, to: report.data.to },
-            }}
-          />
-        ) : undefined
+  const screen = await reportsAccess();
+  const [{ report: slug }, query] = await Promise.all([params, searchParams]);
+  const moved = movedReportAddress(`/reports/${slug}`, query);
+  if (moved !== undefined) redirect(moved);
+  const found = reportAt(slug);
+  if (found === undefined) notFound();
+  return found.kind === 'stock' ? (
+    <StockReportPage
+      report={found.report}
+      screen={screen}
+      mayExport={(entityId) =>
+        hasGrant(
+          screen.access.entities.find((e) => e.entityId === entityId)?.grants ?? [],
+          'reports.export',
+          'entity',
+        )
       }
-    >
-      {key === 'ad_roi' ? <p className="text-text-muted text-sm">{t('noSpend')}</p> : null}
-      {report.ok && isPeriodAnswer(report.data) ? (
-        <ReportScreen
-          key={`${String(entityId)}/${JSON.stringify(filters)}`}
-          report={report.data}
-          companies={Object.fromEntries(
-            principal.entityIds.map((id) => [id, names[id] ?? String(id)]),
-          )}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(report)} />
-      )}
-    </Page>
+      query={query}
+    />
+  ) : (
+    <PeriodReportPage report={found.report} screen={screen} query={query} />
   );
 }

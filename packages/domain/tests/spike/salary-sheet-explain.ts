@@ -250,11 +250,14 @@ async function main(): Promise<void> {
   );
 
   const started = performance.now();
+  const { figures } = await asPrincipal(hr, (ctx) =>
+    checkSalarySheetMonth(ctx, { entityId: 1, month: MONTH }),
+  );
   const content = await asPrincipal(hr, (context) =>
     runCommand(
       issueSalarySheet,
       { context, audit, outbox },
-      { entityId: 1, month: MONTH, seenVersion: 0 },
+      { entityId: 1, month: MONTH, seenVersion: 0, seen: { figures } },
     ),
   );
   const issueMs = Math.round(performance.now() - started);

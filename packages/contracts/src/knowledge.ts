@@ -133,6 +133,15 @@ export const KnowledgeTranscriptSchema = z
   .max(KNOWLEDGE_TRANSCRIPT_MAX_CHARS);
 
 /**
+ * Which text of the recording the page showed: the one of the last correction, or null for the
+ * speech service's own. The text is too long to send back, so the time can only be named.
+ */
+export const TranscriptAsRead = z.object({
+  transcriptCorrectedAt: z.iso.datetime().nullable(),
+});
+export type TranscriptAsRead = z.infer<typeof TranscriptAsRead>;
+
+/**
  * `knowledge.transcript.correct` (people only, `knowledge.vault.write`): a person's corrected
  * transcript of a vault recording replaces the stored one, and the file is read again from it.
  * A transcript in another script is refused by the command with its own reason.
@@ -142,6 +151,7 @@ export const CorrectKnowledgeTranscriptInput = z
     entityId: EntityIdSchema,
     knowledgeFileId: IdSchema,
     transcript: KnowledgeTranscriptSchema,
+    seen: TranscriptAsRead.strict(),
   })
   .strict();
 export type CorrectKnowledgeTranscriptInput = z.input<typeof CorrectKnowledgeTranscriptInput>;
@@ -248,15 +258,61 @@ export const KnowledgeFileDetailDto = KnowledgeFileDto.extend({
 }).strict();
 export type KnowledgeFileDetailDto = z.infer<typeof KnowledgeFileDetailDto>;
 
+/** A vault file's page with who added it, named only to who may change the vault; else null. */
+export const KnowledgeFileFactsDto = KnowledgeFileDetailDto.extend({
+  addedByName: z.string().nullable(),
+}).strict();
+export type KnowledgeFileFactsDto = z.infer<typeof KnowledgeFileFactsDto>;
+
+/** The parts of a file's text one read answers. */
+export const KNOWLEDGE_TEXT_PARTS = 20;
+
+/** `readKnowledgeFileText`: a file's text from the part at `from`, the first being 0. */
+export const ReadKnowledgeFileTextInput = z
+  .object({
+    knowledgeFileId: IdSchema,
+    from: z.number().int().min(0).max(KNOWLEDGE_MAX_CHUNKS).default(0),
+  })
+  .strict();
+export type ReadKnowledgeFileTextInput = z.input<typeof ReadKnowledgeFileTextInput>;
+
+/**
+ * A vault file's text as the assistants read it: its passages in order, identity numbers masked as
+ * they are stored, each without the end of the one before that search keeps at its start.
+ * `position` is a search hit's position; a file with nothing read, or archived, has no part.
+ */
+export const KnowledgeFileTextDto = z
+  .object({
+    knowledgeFileId: IdSchema,
+    /** How many parts the file has in all. */
+    total: z.number().int().min(0),
+    parts: z.array(z.object({ position: z.number().int().min(0), text: z.string() }).strict()),
+    /** The place the next read starts from; null at the end. */
+    next: z.number().int().min(0).nullable(),
+  })
+  .strict();
+export type KnowledgeFileTextDto = z.infer<typeof KnowledgeFileTextDto>;
+
 /** A page of the vault's files, newest first; `nextCursor` reads the next page. */
 export const KnowledgeFilePageDto = z
   .object({ files: z.array(KnowledgeFileDto), nextCursor: z.string().nullable() })
   .strict();
 export type KnowledgeFilePageDto = z.infer<typeof KnowledgeFilePageDto>;
 
-/** The vault list's page: from the start, or after the cursor of the page before. */
+/**
+ * The vault list's page, from the start or after the cursor of the page before: every file, or
+ * those whose name has the words, of one kind, of one company or (`group`) of the whole group.
+ */
 export const ListKnowledgeFilesInput = z
-  .object({ cursor: z.string().max(200).nullable().default(null) })
+  .object({
+    query: z.string().trim().max(100).default(''),
+    sourceType: KnowledgeSourceTypeSchema.nullable().default(null),
+    company: z
+      .union([z.literal('group'), EntityIdSchema])
+      .nullable()
+      .default(null),
+    cursor: z.string().max(200).nullable().default(null),
+  })
   .strict();
 export type ListKnowledgeFilesInput = z.input<typeof ListKnowledgeFilesInput>;
 

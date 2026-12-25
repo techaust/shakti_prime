@@ -2,8 +2,8 @@ import {
   ErrorEnvelope,
   newId,
   type IngestKeyDto,
-  type IngestSourceDto,
   type Principal,
+  type SavedIngestSourceDto,
 } from '@shakti/contracts';
 import { verhoeffCheckDigit } from '@shakti/contracts/masking';
 import { closeWebhookDb } from '@shakti/db/webhooks';
@@ -19,7 +19,9 @@ import {
 import {
   createIngestKey,
   executeCommand,
+  executeQuery,
   ingestIdempotencyKey,
+  listIngestSources,
   memoryKeyValue,
   newIngestKey,
   revokeIngestKey,
@@ -27,6 +29,7 @@ import {
 } from '@shakti/domain';
 import { createHash, createHmac } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { openedSource } from '../src/screens/lead-sources';
 import { fieldCipher, resetFieldCipher } from '../src/crypto/kms-cipher';
 import leadFixture from '../src/integrations/meta-leadgen/fixtures/lead.json';
 import { logger } from '../src/log';
@@ -70,10 +73,27 @@ vi.mock('../src/integrations/meta-leadgen/client', async (original) => {
   };
 });
 
+// The action outside a Next.js request: the headers and the signed-in person are stand-ins.
+const request = vi.hoisted(() => ({ principal: undefined as Principal | undefined }));
+vi.mock('next/headers', () => ({
+  headers: () => Promise.resolve(new Headers()),
+  cookies: () => Promise.resolve({ get: () => undefined, set: () => undefined }),
+}));
+vi.mock('../src/auth/current-principal', () => ({
+  ACTIVE_ENTITY_COOKIE: 'entity',
+  TWO_FACTOR_PENDING_COOKIE: 'shakti.two_factor',
+  currentPrincipal: () => Promise.resolve(request.principal),
+  currentPrincipalQuietly: () => Promise.resolve(request.principal),
+  currentSession: () => Promise.resolve(undefined),
+  forgetPrincipal: () => Promise.resolve(),
+}));
+
 const { TEST_ORIGIN, TEST_WEBHOOK_ENV } = await import('../src/webhooks/signed-deliveries');
 const { POST: LEADGEN } = await import('../src/app/api/v1/webhooks/meta/leadgen/route');
 const { POST: GOOGLE } = await import('../src/app/api/v1/webhooks/google/leadform/route');
-const { processAgain } = await import('../src/webhooks/replay');
+const { setIngestSource: connectForm, archiveIngestSource: disconnectForm } =
+  await import('../src/actions/lead-sources');
+const { readWaiting } = await import('../src/webhooks/read-waiting');
 const { ingestHealthRoute, ingestLeadRoute, INGEST_PER_MINUTE } =
   await import('../src/ingest/routes');
 
@@ -124,7 +144,7 @@ async function connect(
   externalId: string,
   fieldMap: Record<string, string>,
   extra: Record<string, unknown> = {},
-): Promise<IngestSourceDto> {
+): Promise<SavedIngestSourceDto> {
   const cipher = fieldCipher();
   return executeCommand(
     exec,
@@ -331,22 +351,125 @@ describe('Lead Ads', () => {
     logged.mockRestore();
     expect(await leadsOf(phone)).toEqual([]);
 
-    await connect(
-      'meta_leadgen',
-      formId,
-      { full_name: 'fullName', phone_number: 'phone' },
-      { pageToken: `EAAG${newId().replaceAll('-', '')}` },
-    );
-    // Process again, by an Executive acting for the group, as Integration health offers it.
-    const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
-    expect(await settledRow(leadgenId)).toMatchObject({ processed: true });
+    // Connecting the form makes the lead in the same press, and the answer says so.
+    request.principal = exec;
+    const input = {
+      entityId: ENTITY,
+      provider: 'meta_leadgen',
+      externalId: formId,
+      name: 'Waiting form',
+      pipelineId: PUMPS.id,
+      fieldMap: { full_name: 'fullName', phone_number: 'phone' },
+      consent: {
+        questionKey: 'call_consent',
+        textVersion: 'v2',
+        channels: ['call', 'whatsapp'],
+        purpose: 'service',
+      },
+      pageToken: `EAAG${newId().replaceAll('-', '')}`,
+    };
+    const press = newId();
+    const [saved, twice] = await Promise.all([
+      connectForm(input, press),
+      connectForm(input, press),
+    ]);
+    const done = [saved, twice].filter((r) => r.ok).map((r) => r.data);
+    expect(done.length).toBeGreaterThan(0);
+    expect(done[0]?.waiting).toMatchObject({ cameIn: 1, tests: 0, setAside: 0, causes: [] });
+    expect(await settledRow(leadgenId)).toMatchObject({ processed: true, error_code: null });
+    const [made, ...more] = await leadsOf(phone);
+    // One lead for the two presses, with its owner and the consent the form's own question gave.
+    expect(more).toEqual([]);
+    expect(made).toMatchObject({ entity_id: ENTITY, owner_id: caller.id, consents: 2 });
+    // The same press once more, long after: the same answer, and nothing made again.
+    const late = await connectForm(input, press);
+    expect(late).toMatchObject({ ok: true, data: { waiting: { cameIn: 1, waiting: 0 } } });
     expect(await leadsOf(phone)).toHaveLength(1);
+  });
+
+  it('says what still holds the leads up when the form is connected without its questions', async () => {
+    const formId = metaId();
+    const leadgenId = metaId();
+    const phone = `+91${testPhone()}`;
+    fetched.phones.set(leadgenId, phone);
+    await LEADGEN(leadgenRequest(formId, leadgenId));
+    await settledRow(leadgenId);
+    request.principal = exec;
+    const input = {
+      entityId: ENTITY,
+      provider: 'meta_leadgen',
+      externalId: formId,
+      name: 'Form without questions',
+      pipelineId: PUMPS.id,
+      fieldMap: {},
+      consent: null,
+      pageToken: `EAAG${newId().replaceAll('-', '')}`,
+    };
+    const first = await connectForm(input, newId());
+    expect(first).toMatchObject({
+      ok: true,
+      data: { waiting: { cameIn: 0, setAside: 1, causes: ['form_not_matched'], waiting: 0 } },
+    });
+    if (!first.ok) throw new Error('not saved');
+    const second = await connectForm(
+      {
+        ...input,
+        sourceId: first.data.source.id,
+        opened: openedSource(first.data.source),
+        fieldMap: { full_name: 'fullName', phone_number: 'phone' },
+      },
+      newId(),
+    );
+    expect(second).toMatchObject({ ok: true, data: { waiting: { cameIn: 1, setAside: 0 } } });
+    expect(await leadsOf(phone)).toHaveLength(1);
+  });
+
+  it('brings the leads one company left behind to the next one that connects the form', async () => {
+    // Two leads came while company 1 had the form with nothing matched; it let the form go, and
+    // another company connects it, matched.
+    const formId = Number(metaId().slice(-11));
+    const phones = [`+91${testPhone()}`, `+91${testPhone()}`];
+    const leads = [`h-${newId()}`, `h-${newId()}`];
+    const input = {
+      entityId: 1,
+      provider: 'google_leadform',
+      externalId: String(formId),
+      name: 'Form that moves',
+      pipelineId: PUMPS.id,
+      fieldMap: {},
+      consent: null,
+    };
+    request.principal = await createTestPrincipal('executive', [1]);
+    const first = await connectForm(input, newId());
+    if (!first.ok) throw new Error('not saved');
+    for (const [i, leadId] of leads.entries()) {
+      await GOOGLE(googleRequest(formId, leadId, false, phones[i] ?? ''));
+      expect(await settledRow(leadId)).toMatchObject({ error_code: 'form_map_incomplete' });
+    }
+    expect(
+      await disconnectForm({ entityId: 1, sourceId: first.data.source.id }, newId()),
+    ).toMatchObject({ ok: true });
+    for (const leadId of leads) {
+      expect(await settledRow(leadId)).toMatchObject({ failed: true, error_code: 'form_unmapped' });
+    }
+    request.principal = exec;
+    const next = await connectForm(
+      { ...input, entityId: ENTITY, fieldMap: { FULL_NAME: 'fullName', PHONE_NUMBER: 'phone' } },
+      newId(),
+    );
+    expect(next).toMatchObject({
+      ok: true,
+      data: { waiting: { cameIn: 2, setAside: 0, waiting: 0 } },
+    });
+    for (const phone of phones) {
+      const made = await leadsOf(phone);
+      expect(made.map((l) => l.entity_id)).toEqual([ENTITY]);
+    }
   });
 });
 
 describe('a delivery of several leads', () => {
-  it('makes the leads still missing when processed again, and skips one already made', async () => {
+  it('makes the leads still missing once the other form is connected, and skips one already made', async () => {
     const formA = metaId();
     const formB = metaId();
     const [leadA, leadB] = [metaId(), metaId()];
@@ -400,16 +523,25 @@ describe('a delivery of several leads', () => {
       'meta_leadgen',
       formA,
       { full_name: 'fullName', phone_number: 'phone', zip_code: 'pin' },
-      { sourceId: source.id },
+      {
+        sourceId: source.id,
+        opened: {
+          name: source.name,
+          pipelineId: source.pipelineId,
+          fieldMap: source.fieldMap,
+          consent: source.consent,
+          pageTokenSet: source.pageTokenSet,
+        },
+      },
     );
-    await connect(
+    const saved = await connect(
       'meta_leadgen',
       formB,
       { full_name: 'fullName', phone_number: 'phone' },
       { pageToken: token },
     );
-    const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    expect(saved.readAgain).toEqual([row.id]);
+    await readWaiting(saved.readAgain, newId());
     expect(await settledRow(eventId)).toMatchObject({ processed: true });
     expect(await leadsOf(phoneA)).toHaveLength(1);
     expect(await leadsOf(phoneB)).toHaveLength(1);
@@ -456,7 +588,7 @@ describe('Google lead forms', () => {
 });
 
 describe('an identity number typed into a lead form', () => {
-  it('is masked in the stored delivery, and the lead made on Process again holds it masked', async () => {
+  it('is masked in the stored delivery, and the lead made once the form is connected holds it masked', async () => {
     // Made up, its last digit the Verhoeff check digit as a real Aadhaar number's is.
     const aadhaar = `29456789014${verhoeffCheckDigit('29456789014')}`;
     const masked = `Aadhaar XXXXXXXX${aadhaar.slice(8)}, 5 HP pump chahiye`;
@@ -481,13 +613,12 @@ describe('an identity number typed into a lead form', () => {
     // The phone column stays as it came: the lead needs it.
     expect(stored?.payload).toContain(phone);
 
-    await connect('google_leadform', String(formId), {
+    const saved = await connect('google_leadform', String(formId), {
       FULL_NAME: 'fullName',
       PHONE_NUMBER: 'phone',
       NEED: 'message',
     });
-    const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    await readWaiting(saved.readAgain, newId());
     expect(await settledRow(leadId)).toMatchObject({ processed: true });
     const [lead] = await leadsOf(phone);
     expect(lead).toMatchObject({ source: 'google_ads', entity_id: ENTITY });
@@ -739,6 +870,78 @@ describe('the website route', () => {
     });
     // This minute's enquiries with the key are counted; the health check itself is not.
     expect(allowance.rateLimit.remaining).toBeLessThanOrEqual(INGEST_PER_MINUTE - 1);
+  });
+
+  it('notes the website’s last lead with the lead, and with nothing else that arrives', async () => {
+    const lastLead = async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ at: Date | null; questions: unknown }[]>`
+          select last_lead_at as at, last_questions_json as questions from ingest_sources
+           where id = ${key.dto.sourceId}`,
+      );
+      return row;
+    };
+    const forget = () =>
+      asMigrator(
+        (m) => m`update ingest_sources set last_lead_at = null where id = ${key.dto.sourceId}`,
+      );
+    await forget();
+    const phone = `+91${testPhone()}`;
+    const once = { 'idempotency-key': newId() };
+    const started = Date.now();
+    const body = enquiry(phone);
+    const made = await ingestLeadRoute(post(body, once), deps);
+    expect(await made.json()).toMatchObject({ outcome: 'created' });
+    const noted = await lastLead();
+    expect(noted?.at?.getTime()).toBeGreaterThanOrEqual(started - 1000);
+    expect(noted?.questions).toEqual([]);
+    // What the page shows is this moment.
+    const { sources } = await executeQuery(exec, { entityIds: [ENTITY] }, (ctx) =>
+      listIngestSources(ctx, { entityId: ENTITY }),
+    );
+    expect(sources.find((s) => s.id === key.dto.sourceId)?.lastLeadAt).toBe(
+      noted?.at?.toISOString(),
+    );
+
+    // The same enquiry sent twice, one more from the same person, and one that is refused.
+    await forget();
+    expect((await ingestLeadRoute(post(body, once), deps)).status).toBe(200);
+    const joined = await ingestLeadRoute(post(enquiry(phone)), deps);
+    expect(await joined.json()).toMatchObject({ outcome: 'attached' });
+    verdicts.push('bot');
+    expect((await ingestLeadRoute(post(enquiry(`+91${testPhone()}`)), deps)).ok).toBe(false);
+    const unknownLine = { ...enquiry(`+91${testPhone()}`), entityCode: 'NOT-OURS' };
+    expect((await ingestLeadRoute(post(unknownLine), deps)).ok).toBe(false);
+    expect((await lastLead())?.at).toBeNull();
+  });
+
+  it.each([
+    { names: 'its own line', segment: 'farmer_pumps' },
+    { names: 'another line', segment: 'residential_rooftop' },
+  ])('notes the website’s last lead when the enquiry names $names', async ({ segment }) => {
+    const siteId = key.dto.sourceId;
+    await asMigrator((m) => m`update ingest_sources set last_lead_at = null where id = ${siteId}`);
+    const phone = `+91${testPhone()}`;
+    const started = Date.now();
+    const answer = await ingestLeadRoute(post({ ...enquiry(phone), segment }), deps);
+    expect(await answer.json()).toMatchObject({ outcome: 'created' });
+    // The enquiry's line is the lead's, and the website is the one its key belongs to.
+    const [made] = await asMigrator(
+      (m) => m<{ line: string }[]>`
+        select pl.segment as line from opportunities o
+          join pipelines pl on pl.id = o.pipeline_id
+          join account_contacts ac on ac.account_id = o.account_id
+          join contact_phones cp on cp.contact_id = ac.contact_id
+         where cp.e164 = ${phone}`,
+    );
+    expect(made?.line).toBe(segment);
+    const noted = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from ingest_sources
+         where provider = 'website' and last_lead_at >= ${new Date(started - 1000)}
+           and entity_id = ${ENTITY}`,
+    );
+    expect(noted.map((s) => s.id)).toEqual([siteId]);
   });
 
   it('refuses a failed Turnstile check, another company, an unknown key and a revoked key, writing nothing', async () => {

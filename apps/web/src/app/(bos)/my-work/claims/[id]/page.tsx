@@ -67,7 +67,7 @@ export default async function MyClaimPage({ params }: { params: Promise<{ id: st
           id: mine.id,
           entityId: mine.entityId,
           known: true,
-          lines: mine.lines.map((l) => editLine(l, l.id)),
+          lines: mine.lines.map((l) => editLine(l)),
         }}
         savedAt={mine.updatedAt}
         screen={{ projects, claimedProjects }}

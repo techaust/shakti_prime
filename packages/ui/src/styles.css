@@ -24,8 +24,9 @@
   & :is(a, button):not(.inline-flex) {
     @apply -my-3 inline-block max-w-full py-3 text-left;
   }
-  /* Two things to press never share a place. */
-  li:has(dl :is(a, button)) &:has(a, button) {
+  /* Two things to press never share a place, and a row without the second is as high as the others. */
+  li:has(dl :is(a, button)) &:has(a, button),
+  ul:has(.phone-value :is(a, button):not(.inline-flex)) &:has(a, button) {
     @apply mb-3;
   }
 }
@@ -91,6 +92,11 @@
 @utility phone-line {
   @apply text-body-dense order-last flow-root min-w-0 basis-full font-normal;
   font-size: min(var(--font-body-dense-size), 12cqi);
+  /* In a list where one row has something to press among its values, every row is as high as that
+     one, and its words stand in the middle as they do there. */
+  ul:has(.phone-value :is(a, button):not(.inline-flex)) & {
+    @apply min-h-control-phone content-center;
+  }
   & > span,
   &[data-figure]::before {
     @apply text-text-muted float-right ml-3;
@@ -134,11 +140,36 @@
 }
 
 /* The box, a heading and its sorting of a `DataGrid`'s table, for the same reason. */
+/* `relative`: words for a screen reader alone, placed absolutely in a cell, slide with the table and
+   do not widen the page. */
 @utility datagrid-box {
-  @apply border-border bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
+  @apply border-border relative bg-surface focus-visible:outline-focus max-h-[calc(100dvh-12rem)] overflow-auto rounded-lg border focus-visible:outline-2 focus-visible:outline-offset-2;
 }
 @utility datagrid-head {
   @apply bg-surface-2 text-text-muted border-border text-caption sticky top-0 z-10 h-9 border-b px-3 font-medium whitespace-nowrap;
+}
+/* The side of the table where more of it stands: a shade, and an arrow on the edge beside the headings. */
+@utility datagrid-more {
+  @apply from-text/20 pointer-events-none absolute inset-y-px z-20 w-4 to-transparent;
+  &[data-side='left'] {
+    @apply left-px rounded-l-lg bg-linear-to-r;
+  }
+  &[data-side='right'] {
+    @apply right-px rounded-r-lg bg-linear-to-l;
+  }
+  & > button {
+    /* 24 px to see; a finger has 44. */
+    @apply border-border-strong bg-surface text-text hover:bg-surface-2 pointer-events-auto absolute top-1.5 grid size-6 cursor-pointer place-items-center rounded-full border before:absolute before:-inset-2.5;
+  }
+  &[data-side='left'] > button {
+    @apply -left-3;
+  }
+  &[data-side='right'] > button {
+    @apply -right-3;
+  }
+  & > button > svg {
+    @apply size-4;
+  }
 }
 @utility datagrid-sort {
   @apply hover:text-text inline-flex h-full items-center gap-1 rounded-sm font-medium;

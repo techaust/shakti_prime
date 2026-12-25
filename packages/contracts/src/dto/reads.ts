@@ -3,23 +3,26 @@ import { ItemCategorySchema, ItemUnitSchema, MoneySchema } from '../catalogue/en
 import { SegmentSchema, StageKindSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { LeadSortSchema, PriceSortSchema, UserSortSchema } from './list-sort';
-import { SessionDto, UserDto } from './user';
+import { PeopleFilterShape, PeopleViewSchema, PersonRowDto } from './people';
+import { SessionDto } from './user';
 
 /** A page of a keyset-paginated list: `nextCursor` is null on the last page (docs/06-api.md §1). */
 export const pageOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() }).strict();
 
-/** Admin › Team members: staff users with their roles, a page at a time. */
-export const UserPageDto = pageOf(UserDto);
+/** Admin › People: staff users with their roles and what each needs, a page at a time. */
+export const UserPageDto = pageOf(PersonRowDto);
 export type UserPageDto = z.infer<typeof UserPageDto>;
 
-/** Admin › Team members › Sign-ins: one person's sessions, newest first. */
+/** Admin › People: one person's sign-ins, newest first. */
 export const SessionListDto = z.array(SessionDto);
 export type SessionListDto = z.infer<typeof SessionListDto>;
 
-/** Filters of the users list: by name unless another order is asked for. */
+/** Filters of the users list: everyone, by name, unless a view, a filter or an order is asked for. */
 export const ListUsersInput = z
   .object({
+    ...PeopleFilterShape,
+    view: PeopleViewSchema.default('all'),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
     sort: UserSortSchema.optional(),
@@ -125,13 +128,3 @@ export const ListPricesInput = z
   })
   .strict();
 export type ListPricesInput = z.input<typeof ListPricesInput>;
-
-/** What a price list leaves out, asked before it is approved. */
-export const CountUnpricedInput = z.object({ priceListId: IdSchema }).strict();
-export type CountUnpricedInput = z.infer<typeof CountUnpricedInput>;
-
-/** The items and kits still sold that have no price on one list, so no quote can use them from it. */
-export const UnpricedCountDto = z
-  .object({ items: z.number().int().min(0), kits: z.number().int().min(0) })
-  .strict();
-export type UnpricedCountDto = z.infer<typeof UnpricedCountDto>;

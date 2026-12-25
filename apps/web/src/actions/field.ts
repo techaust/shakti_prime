@@ -1,6 +1,6 @@
 'use server';
 
-// Admin › Team members › Phones (F1, docs/03-roadmap-appendix/phase4.md §6.4): a person's phones
+// Admin › People › Phones (F1, docs/03-roadmap-appendix/phase4.md §6.4): a person's phones
 // signed in to the field app, and signing one out (`field.device.revoke`).
 
 import {

@@ -16,6 +16,7 @@ import {
 import { useTextSize } from '../components/text-size';
 import { dayKey } from '../dates';
 import { t } from '../i18n';
+import { commaWords } from '../typed-number';
 import { PhotoTiles } from '../uploads/photo-tiles';
 import { useRemovePhoto } from '../uploads/remove-photo';
 import {
@@ -82,7 +83,8 @@ export function SpendPage({
     gap === 'day' && toCome
       ? t('expenses.wrong.dayToCome')
       : tried && gaps.includes(gap)
-        ? t(`expenses.wrong.${gap as Exclude<LineGap, 'receipt'>}`)
+        ? ((gap === 'amount' ? commaWords(line.amount) : undefined) ??
+          t(`expenses.wrong.${gap as Exclude<LineGap, 'receipt'>}`))
         : undefined;
   const at = (gap: LineGap) => (part: Part | null) => {
     parts.set(gap, part);

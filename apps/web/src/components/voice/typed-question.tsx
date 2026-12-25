@@ -4,10 +4,15 @@ import type { AskLookup, AskMessageDto, AskSourceLabelDto } from '@shakti/contra
 import { Button, Field, Textarea } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
+import type { SourceReader } from '../../screens/ask';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
+import { useEarly } from '../assistants/early';
 import { FailureMessage } from '../screens/failure';
 import { signInAfter, type CommandFailure } from '../screens/use-command';
+
+const loadTurn = () => import('../ask/ask-turn');
+const EARLY = [loadTurn];
 
 /**
  * The text box of `/voice` when a talk cannot be held (docs/03-roadmap-appendix/phase2.md §7.5):
@@ -16,16 +21,17 @@ import { signInAfter, type CommandFailure } from '../screens/use-command';
  * the voice worker, so nothing a Command talk can file is reached by typing here. A second
  * question follows up the first, in one conversation the person finds on `/ask` as well.
  */
-export function TypedQuestion() {
+export function TypedQuestion({ reader }: { reader: SourceReader }) {
   const t = useTranslations('voice.typed');
   const ask = useTranslations('ask');
+  useEarly(EARLY);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<AskMessageDto[]>([]);
   const [sources, setSources] = useState<ReadonlyMap<string, AskSourceLabelDto>>(new Map());
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState(false);
   const [lookup, setLookup] = useState<AskLookup | undefined>();
-  /** How an answer is shown, loaded with the first question: most visits to `/voice` ask none. */
+  /** How an answer is shown: no part of the page's first load, as most visits ask nothing here. */
   const [Answer, setAnswer] = useState<typeof AskTurn | undefined>();
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -43,7 +49,7 @@ export function TypedQuestion() {
     setFailure(undefined);
     // Before the question goes, so no answer is made that the page then could not show.
     try {
-      const shown = await import('../ask/ask-turn');
+      const shown = await loadTurn();
       setAnswer(() => shown.AskTurn);
     } catch {
       setAsking(false);
@@ -68,30 +74,36 @@ export function TypedQuestion() {
   }
 
   return (
-    <section aria-labelledby="voice-typed" className="flex max-w-2xl min-w-0 flex-col gap-4">
+    <section aria-labelledby="voice-typed" className="max-w-form flex min-w-0 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id="voice-typed" className="text-h3">
           {t('heading')}
         </h2>
-        <p className="text-text-muted text-sm">{t('intro')}</p>
+        <p className="text-text-muted">{t('intro')}</p>
       </div>
       {messages.length === 0 || Answer === undefined ? null : (
         <ol className="flex flex-col gap-6">
           {messages.map((m) => (
             <li key={m.id}>
-              <Answer message={m} sources={sources} />
+              <Answer message={m} sources={sources} reader={reader} />
             </li>
           ))}
         </ol>
       )}
       <form onSubmit={(e) => void send(e)} className="flex flex-col gap-3">
+        <FailureMessage failure={failure} />
         <Field
           id="voice-typed-question"
-          label={ask('composer.label')}
-          {...(messages.length === 0 ? {} : { helper: ask('composer.followUp') })}
+          label={ask(messages.length === 0 ? 'composer.label' : 'composer.more')}
+          actions={
+            <Button type="submit" disabled={asking || question.trim() === ''}>
+              {ask('composer.askButton')}
+            </Button>
+          }
         >
           <Textarea
-            rows={3}
+            rows={2}
+            className="block"
             maxLength={QUESTION_MAX}
             value={question}
             onChange={(e) => {
@@ -99,19 +111,9 @@ export function TypedQuestion() {
             }}
           />
         </Field>
-        <FailureMessage failure={failure} />
-        <div className="flex flex-wrap items-center gap-3">
-          <Button type="submit" disabled={asking || question.trim() === ''}>
-            {ask('composer.askButton')}
-          </Button>
-          <p role="status" aria-live="polite" className="text-text-muted text-sm">
-            {asking
-              ? lookup === undefined
-                ? ask('composer.working')
-                : ask(`lookup.${lookup}`)
-              : ''}
-          </p>
-        </div>
+        <p role="status" className="text-text-muted empty:hidden">
+          {asking ? (lookup === undefined ? ask('working') : ask(`lookup.${lookup}`)) : ''}
+        </p>
       </form>
     </section>
   );

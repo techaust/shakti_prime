@@ -19,9 +19,9 @@ import { HR_JOURNEY, seededUsers, storageStatePath, type SignedInRole } from './
 // review; and her team lead a check-in of his own waiting on that day, sent with no place. In order: she sees the three
 // days on her month and asks to correct the absent one; her team lead accepts it and her check-in, with
 // no photo shown him and no decision on his own; she sees the day present, corrected; HR turns
-// down a second request with a reason, which she reads; HR adds an office in HR › Offices and
-// archives it; a Field Engineer has no Attendance of others and is shown the not-found screen. Each
-// run's reasons and office carry a word of their own.
+// down a second request with a reason, which she reads; a Field Engineer has no Attendance of others
+// and is shown the not-found screen. Each run's reasons carry a word of their own. HR's offices are
+// `settings-hr.spec.ts`.
 
 test.describe.configure({ mode: 'serial' });
 
@@ -245,84 +245,6 @@ test.describe('as a tele-caller, her team lead and HR', () => {
     await expect(mine).toContainText('Turned down');
     await expect(mine).toContainText(note);
     await expect((await myDay(page, days.late)).times).toContainText('Late');
-  });
-});
-
-test.describe('HR', () => {
-  test.use(signedInAs('hrAdmin'));
-
-  test('adds an office in HR › Offices, then archives it', async ({ page }) => {
-    // The office is the run's own, archived at once so no check-in is measured from it; the seed
-    // removes the journeys' offices before the next run.
-    const name = `${J.officePrefix}${String(Date.now()).slice(-8)}`;
-    await page.goto(`/hr/offices?company=${String(J.entityId)}`);
-    await expect(page.getByRole('heading', { name: 'Offices', level: 1 })).toBeVisible();
-    await expectNoAxeViolations(page);
-
-    await (await hydrated(page.getByRole('button', { name: 'Add an office' }))).click();
-    const dialog = page.getByRole('dialog', { name: 'Add an office or hub' });
-    await expect(dialog.getByLabel('Name')).toBeVisible();
-    await expectNoAxeViolations(page);
-    await snap(page, 'attendance-office-dialog', { element: dialog });
-    const fillAndSave = async (called: string) => {
-      await dialog.getByLabel('Name').fill(called);
-      await dialog.getByLabel('Latitude').fill('28.022900');
-      await dialog.getByLabel('Longitude').fill('73.311900');
-      await dialog.getByLabel('Counts within (metres)').fill('150');
-      await dialog.getByRole('button', { name: 'Save' }).click();
-      await expect(dialog).toHaveCount(0);
-    };
-    await fillAndSave(name);
-    await expect(page.getByText('Office saved.')).toBeVisible();
-
-    const office = rowOf(dataGrid(page, /^Offices and hubs of /), name);
-    await expect(office).toContainText('150 metres');
-    await expect(office).toContainText('In use');
-    const archive = office.getByRole('button', { name: `Archive ${name}` });
-    await (await hydrated(archive)).click();
-    const question = page.getByRole('dialog', { name: 'Archive this office' });
-    await expect(question).toContainText(`are no longer measured from ${name}.`);
-    await expectNoAxeViolations(page);
-    await question.getByRole('button', { name: 'Cancel' }).click();
-    await expect(archive).toBeFocused();
-    await expect(office).toContainText('In use');
-    await archive.click();
-    await question.getByRole('button', { name: 'Archive' }).click();
-    await expect(
-      page.getByText('Office archived. Check-ins are no longer measured from it.'),
-    ).toBeVisible();
-    await expect(office).toContainText('Archived');
-    const useAgain = office.getByRole('button', { name: `Use again: ${name}` });
-    await expect(useAgain).toBeVisible();
-
-    // An office brought back answers late: the question about another office stays open.
-    const second = name.replace(J.officePrefix, `${J.officePrefix}B `);
-    await page.getByRole('button', { name: 'Add an office' }).click();
-    await fillAndSave(second);
-    const archiveSecond = page
-      .getByRole('button', { name: `Archive ${second}` })
-      .filter({ visible: true });
-    await expect(archiveSecond).toBeVisible();
-    let release: () => void = () => undefined;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    await page.route('**/hr/offices**', async (route) => {
-      if (route.request().method() === 'POST') await held;
-      await route.continue();
-    });
-    await useAgain.click();
-    await archiveSecond.click();
-    await expect(question).toContainText(`are no longer measured from ${second}.`);
-    release();
-    await expect(page.getByText('Office in use again.')).toBeVisible();
-    await expect(question).toContainText(`are no longer measured from ${second}.`);
-    // Both archived again, so no check-in is measured from the run's own offices.
-    await question.getByRole('button', { name: 'Archive' }).click();
-    await expect(question).toHaveCount(0);
-    await office.getByRole('button', { name: `Archive ${name}`, exact: true }).click();
-    await question.getByRole('button', { name: 'Archive' }).click();
-    await expect(question).toHaveCount(0);
   });
 });
 

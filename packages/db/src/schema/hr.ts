@@ -130,6 +130,10 @@ export const employees = pgTable(
     joinedOn: date('joined_on', { mode: 'string' }).notNull(),
     active: boolean('active').notNull().default(true),
     leftOn: date('left_on', { mode: 'string' }),
+    // Whose sign-in was last taken off this record, and the day in India: a record that ends soon
+    // after is still the leaving of that person (`app.left_staff()`).
+    formerUserId: uuid('former_user_id').references(() => users.id),
+    formerUserOn: date('former_user_on', { mode: 'string' }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -156,6 +160,13 @@ export const employees = pgTable(
     check('employees_manager_check', sql`${t.managerId} is null or ${t.managerId} <> ${t.id}`),
     check('employees_active_check', sql`${t.active} = (${t.leftOn} is null)`),
     check('employees_left_check', sql`${t.leftOn} is null or ${t.leftOn} >= ${t.joinedOn}`),
+    index('employees_former_user_idx')
+      .on(t.formerUserId)
+      .where(sql`${t.formerUserId} is not null`),
+    check(
+      'employees_former_user_check',
+      sql`(${t.formerUserId} is null) = (${t.formerUserOn} is null)`,
+    ),
   ],
 );
 

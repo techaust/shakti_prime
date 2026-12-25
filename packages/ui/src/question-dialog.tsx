@@ -29,7 +29,11 @@ const hasWords = (words: ReactNode) =>
   words !== undefined && words !== null && words !== false && words !== '';
 
 /** The caller's own control, by the id its `Field` gives it. */
-const focusField = (id: string) => document.getElementById(id)?.focus();
+const focusField = (id: string, options?: FocusOptions) =>
+  document.getElementById(id)?.focus(options);
+
+/** A long question opens at its title: the focus takes its place without moving the words. */
+const IN_PLACE = { preventScroll: true };
 
 /** What is asked: its words, its field, its reason and its two buttons. It is made anew at each opening. */
 function Asked({
@@ -50,7 +54,7 @@ function Asked({
 }: QuestionProps & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(reason?.typed ?? '');
   const [missing, setMissing] = useState(false);
   const [tries, setTries] = useState(0);
   const wrong = hasWords(field?.problem);
@@ -151,7 +155,7 @@ function Asked({
 }
 
 export function QuestionDialog(props: QuestionProps) {
-  const { open, onOpenChange, pending = false, serious = false, field, returnFocusTo } = props;
+  const { open, onOpenChange, pending = false, serious = false, field } = props;
   const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);
   // Radix gives the focus back to a dialog's own trigger, and a question has none.
@@ -173,12 +177,13 @@ export function QuestionDialog(props: QuestionProps) {
           opener.current = document.activeElement;
           event.preventDefault();
           // A serious act keeps the way out first: a hurried Enter in a box would run it.
-          if (field === undefined || serious) keep.current?.focus();
-          else focusField(fieldId);
+          if (field === undefined || serious) keep.current?.focus(IN_PLACE);
+          else focusField(fieldId, IN_PLACE);
         }}
         returnFocusTo={() => [
+          ...(props.focusAfter?.() ?? []),
           opener.current instanceof HTMLElement ? opener.current : null,
-          ...(returnFocusTo?.() ?? []),
+          ...(props.returnFocusTo?.() ?? []),
         ]}
         // A press beside it is no answer, and would lose a reason half written.
         onInteractOutside={stay}

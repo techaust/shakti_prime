@@ -44,7 +44,8 @@ function requireCompany(ctx: Ctx, entityId: number): void {
 const iso = (value: Date | string | null): string | null =>
   value === null ? null : new Date(value).toISOString();
 
-interface RowFacts {
+/** What every dispatch read selects of a dispatch (`ROW_COLUMNS`). */
+export interface RowFacts {
   id: string;
   entityId: number;
   dispatchNo: number;
@@ -76,7 +77,7 @@ interface OrderFacts extends SiteFacts {
 }
 
 /** The columns every dispatch read selects, over `d` (dispatches). */
-const ROW_COLUMNS = sql`
+export const ROW_COLUMNS = sql`
   d.id, d.entity_id as "entityId", d.dispatch_no as "dispatchNo", d.kind, d.state,
   d.sales_order_id as "salesOrderId", fw.name as "fromHubName", tw.name as "toHubName",
   c.challan_no as "challanNo",
@@ -84,7 +85,7 @@ const ROW_COLUMNS = sql`
     order by e.recorded_at desc, e.id desc limit 1) as "ewayValidUntil",
   d.created_at as "createdAt", d.departed_at as "departedAt", d.delivered_at as "deliveredAt"`;
 
-const ROW_JOINS = sql`
+export const ROW_JOINS = sql`
   join warehouses fw on fw.id = d.from_warehouse_id
   left join warehouses tw on tw.id = d.to_warehouse_id
   left join delivery_challans c on c.dispatch_id = d.id`;
@@ -102,7 +103,7 @@ async function orderFacts(ctx: Ctx, ids: readonly string[]): Promise<Map<string,
  * Whether the reader is a person holding the stock or dispatch grants that
  * app.dispatch_order_facts() asks: an agent reads no customer's name or address through a dispatch.
  */
-function readsDispatches(ctx: Ctx): boolean {
+export function readsDispatches(ctx: Pick<Ctx, 'principal'>): boolean {
   return (
     isPerson(ctx.principal) &&
     (hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity') ||
@@ -148,7 +149,7 @@ function rowOf(r: RowFacts, f: OrderFacts | undefined): DispatchRowDto {
   };
 }
 
-async function rowsOf(ctx: Ctx, rows: readonly RowFacts[]): Promise<DispatchRowDto[]> {
+export async function rowsOf(ctx: Ctx, rows: readonly RowFacts[]): Promise<DispatchRowDto[]> {
   const facts = readsDispatches(ctx)
     ? await orderFacts(
         ctx,
@@ -259,9 +260,13 @@ export const LATEST_EWAY_VALID_UNTIL = sql`(select e.valid_until from eway_bills
  * lapsing list above and the Chief of Staff's check (AG3) count the same dispatches.
  */
 export function lapsingDispatchWhere(now: Date) {
-  const until = new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
   return sql`d.state = 'in_transit'
-       and ${LATEST_EWAY_VALID_UNTIL} <= ${until.toISOString()}::timestamptz`;
+       and ${LATEST_EWAY_VALID_UNTIL} <= ${ewayWarnBefore(now).toISOString()}::timestamptz`;
+}
+
+/** An e-way bill that ends at or before this instant has lapsed on `now`, or is about to. */
+export function ewayWarnBefore(now: Date): Date {
+  return new Date(now.getTime() + WORKSHOP_DEFAULTS.dispatch.ewayWarningHours * HOUR_MS);
 }
 
 interface SheetExtra {
@@ -308,7 +313,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
   }
   const transfer = row.kind === 'transfer';
   const lines = (await ctx.tx.execute(sql`
-    select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName", i.hsn,
+    select l.id, l.position, l.item_id as "itemId", i.sku, i.name as "itemName", i.hsn, i.unit,
            i.is_serial_tracked as tracked,
            (select sol.description from sales_order_lines sol
              where sol.id = l.sales_order_line_id and sol.kit_id is not null) as "kitName",

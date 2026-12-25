@@ -7,7 +7,7 @@ import {
   principalFor,
   testTag,
 } from '@shakti/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
@@ -20,13 +20,16 @@ import { setPrice } from '../../src/commands/pricing/set-price';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { listPriceLists } from '../../src/queries/pricing/list-prices';
+import { asShown } from '../as-shown';
 
 // Approved lists are never cleaned and one live list per tier and company is allowed on any day,
 // so this file works on a tier of its own, made for the run and archived afterwards.
 const tag = testTag(8);
 const tier = { id: newId(), code: `t_${tag}` };
 const ids = { item: newId(), kit: newId(), archivedItem: newId() };
-const today = istCalendarDate(new Date());
+/** The one moment every command here runs at, so "today" stays today past a midnight. */
+const NOW = new Date();
+const today = istCalendarDate(NOW);
 const day = (n: number) =>
   new Date(Date.parse(`${today}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -67,10 +70,12 @@ function run<T = ListOut>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
-  now?: Date,
+  now = NOW,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now ? { now } : {}) }, input),
+  return asShown(principal, command, input, now).then((shown) =>
+    asPrincipal(principal, (context) =>
+      runCommand(command, { context, audit, outbox, now }, shown),
+    ),
   ) as Promise<T>;
 }
 
@@ -130,7 +135,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     const first = await asPrincipal(exec, (context) =>
       runCommand(
         createPriceList,
-        { context, audit: recorded, outbox: emitted },
+        { context, audit: recorded, outbox: emitted, now: NOW },
         { tierCode: tier.code, effectiveFrom: today },
       ),
     );
@@ -195,11 +200,11 @@ describe('a tier from its first list to a scheduled second one', () => {
 
     // 5. Approving the second ends the first where it starts; it is scheduled until then.
     const approvals = memoryOutboxSink();
-    const scheduled = await asPrincipal(exec, (context) =>
+    const scheduled = await asPrincipal(exec, async (context) =>
       runCommand(
         approvePriceList,
-        { context, audit, outbox: approvals },
-        { priceListId: second.id },
+        { context, audit, outbox: approvals, now: NOW },
+        await asShown(exec, approvePriceList, { priceListId: second.id }, NOW),
       ),
     );
     expect(scheduled).toMatchObject({ state: 'scheduled', effectiveTo: null });
@@ -232,7 +237,7 @@ describe('a tier from its first list to a scheduled second one', () => {
     });
 
     // 8. Price Master reads each list with its state.
-    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx));
+    const lists = await asPrincipal(exec, (ctx) => listPriceLists(ctx, NOW));
     const mine = lists.filter((l) => l.tierCode === tier.code);
     expect(mine.map((l) => [l.version, l.state])).toEqual([
       [4, 'draft'],
@@ -332,7 +337,11 @@ describe('a tier from its first list to a scheduled second one', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     const recorded = memoryAuditSink();
     const withdrawn = await asPrincipal(exec, (context) =>
-      runCommand(archivePriceList, { context, audit: recorded, outbox }, { priceListId: draft.id }),
+      runCommand(
+        archivePriceList,
+        { context, audit: recorded, outbox, now: NOW },
+        { priceListId: draft.id, seen: { state: 'draft' } },
+      ),
     );
     expect(withdrawn).toMatchObject({ state: 'ended', open: false });
     expect(recorded.records).toEqual([
@@ -351,8 +360,8 @@ describe('a tier from its first list to a scheduled second one', () => {
     await asPrincipal(exec, (context) =>
       runCommand(
         archivePriceList,
-        { context, audit, outbox: emitted },
-        { priceListId: scheduled.id },
+        { context, audit, outbox: emitted, now: NOW },
+        { priceListId: scheduled.id, seen: { state: 'scheduled' } },
       ),
     );
     expect((await listRow(live.id))?.effective_to).toBeNull();
@@ -403,5 +412,121 @@ describe('a tier from its first list to a scheduled second one', () => {
       code: 'conflict',
       details: { reason: 'price_list_overlap' },
     });
+  });
+});
+
+describe('a price typed on a draft', () => {
+  /** A draft for a day of its own, so no two of these are ever in force together. */
+  const draftOf = (entityId: number, from: number) =>
+    run(exec, createPriceList, { tierCode: tier.code, entityId, effectiveFrom: day(from) });
+  /** Typed on a page that showed a draft, and the price that stands on it now. */
+  const typed = async (priceListId: string, price: string) => ({
+    priceListId,
+    itemId: ids.item,
+    price,
+    seen: { state: 'draft', price: (await priceOf(priceListId)) ?? null },
+  });
+  const notDraft = { code: 'conflict', details: { reason: 'price_list_not_draft' } };
+  const priceOf = async (listId: string) =>
+    (await pricesOf(listId)).find((row) => row.item_id === ids.item)?.price;
+  /** Until one session waits for the row another holds. */
+  const waitsForARow = () =>
+    vi.waitFor(async () => {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_locks where locktype = 'transactionid' and not granted`,
+      );
+      expect(row?.n).toBeGreaterThan(0);
+    }, 5000);
+  /** Runs a command and keeps its transaction open until `finish()`. */
+  function held(command: AnyCommand, input: unknown) {
+    let finish: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => (finish = resolve));
+    let ran: () => void = () => undefined;
+    const done = new Promise<void>((resolve) => (ran = resolve));
+    const committed = asPrincipal(exec, async (context) => {
+      await runCommand(command, { context, audit, outbox }, input);
+      ran();
+      await gate;
+    });
+    return {
+      done,
+      committed,
+      finish: () => {
+        finish();
+        return committed;
+      },
+    };
+  }
+
+  it('is denied without pricing.write, and on another company’s list', async () => {
+    const list = await draftOf(2, 60);
+    await expect(
+      run(
+        await createTestPrincipal('general_manager', [2]),
+        setPrice,
+        await typed(list.id, '100.00'),
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      run(await createTestPrincipal('executive', [1]), setPrice, await typed(list.id, '100.00')),
+    ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
+    expect(await priceOf(list.id)).toBeUndefined();
+  });
+
+  it('is saved on a draft, and refused once the list is approved or withdrawn', async () => {
+    const list = await draftOf(2, 61);
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    expect(await priceOf(list.id)).toBe('100.00');
+    await run(exec, approvePriceList, { priceListId: list.id });
+    await expect(run(exec, setPrice, await typed(list.id, '5.00'))).rejects.toMatchObject(notDraft);
+    expect(await priceOf(list.id)).toBe('100.00');
+    // Set a price, on a page that shows the list as approved, still changes it.
+    await run(exec, setPrice, { priceListId: list.id, itemId: ids.item, price: '110.00' });
+    expect(await priceOf(list.id)).toBe('110.00');
+
+    const withdrawn = await draftOf(2, 62);
+    await run(exec, archivePriceList, { priceListId: withdrawn.id });
+    await expect(run(exec, setPrice, await typed(withdrawn.id, '5.00'))).rejects.toMatchObject({
+      details: { reason: 'price_list_closed' },
+    });
+  });
+
+  it('on a list for all companies still asks for a request for all of them', async () => {
+    const list = await run(exec, createPriceList, { tierCode: tier.code, effectiveFrom: day(63) });
+    await expect(
+      run(await createTestPrincipal('executive', [1]), setPrice, await typed(list.id, '100.00')),
+    ).rejects.toMatchObject({ details: { reason: 'price_list_group_scope' } });
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    await run(exec, archivePriceList, { priceListId: list.id });
+  });
+
+  it('waits for an approval on its way, and is refused when it goes through', async () => {
+    const list = await draftOf(2, 64);
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    const approval = held(
+      approvePriceList,
+      await asShown(exec, approvePriceList, { priceListId: list.id }),
+    );
+    await approval.done;
+    const late = run(exec, setPrice, await typed(list.id, '5.00'));
+    const refused = expect(late).rejects.toMatchObject(notDraft);
+    await waitsForARow();
+    await approval.finish();
+    await refused;
+    expect(await priceOf(list.id)).toBe('100.00');
+  });
+
+  it('holds an approval back until it is saved, so the list approved has the price', async () => {
+    const list = await draftOf(2, 65);
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    const saving = held(setPrice, await typed(list.id, '120.00'));
+    await saving.done;
+    const approved = run(exec, approvePriceList, { priceListId: list.id });
+    await waitsForARow();
+    expect((await listRow(list.id))?.approved_by).toBeNull();
+    await saving.finish();
+    await approved;
+    expect(await priceOf(list.id)).toBe('120.00');
   });
 });

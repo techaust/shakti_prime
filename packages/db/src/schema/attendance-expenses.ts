@@ -71,7 +71,9 @@ export const attendanceSites = pgTable(
  * fix's accuracy, the selfie, and the distance to the nearest office or hub (an office check-in)
  * or to the visit's site (a site check-in at a project the person is on). Outside the geofence,
  * or with a fix less precise than it, the event is marked for review, never refused; so is one with
- * no place at all, sent by a phone whose location was off.
+ * no place at all, sent by a phone whose location was off, and one at a project whose site is not
+ * entered yet, which has no distance to say. A person's check-out of a visit they are checked in at
+ * is theirs whatever became of the project or their place on it (`app.attendance_open_visit()`).
  */
 export const attendanceEvents = pgTable(
   'attendance_events',
@@ -148,11 +150,12 @@ export const attendanceEvents = pgTable(
     ),
     check('attendance_events_distance_check', sql`${t.distanceM} is null or ${t.distanceM} >= 0`),
     // A site check-in names the visit: its project and the project's site; an office one neither.
+    // At a project whose site is not entered yet it names the project alone, and no distance.
     check(
       'attendance_events_place_check',
       sql`case when ${t.type} in ('site_in', 'site_out')
-               then ${t.projectId} is not null and ${t.customerSiteId} is not null
-                    and ${t.attendanceSiteId} is null
+               then ${t.projectId} is not null and ${t.attendanceSiteId} is null
+                    and (${t.customerSiteId} is not null or ${t.distanceM} is null)
                else ${t.projectId} is null and ${t.customerSiteId} is null end`,
     ),
     // Inside the geofence only with a distance measured; outside it is always for review.

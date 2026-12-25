@@ -5,7 +5,7 @@ Who did what, and when. Every change and every refused attempt is kept here and 
 ## What you can do
 
 - Choose the dates to look at, up to three months at a time.
-- Filter by person, action or outcome.
+- Narrow it by result, what happened and person. Each choice applies at once, and the page's address keeps it.
 - Open a line to see what changed, before and after.
 
 ## Good to know

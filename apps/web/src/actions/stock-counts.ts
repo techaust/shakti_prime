@@ -11,6 +11,7 @@ import {
   StartStockCountInput,
   SubmitStockCountInput,
   type StockCountDto,
+  type StockCountRecordedDto,
   type StockCountPageDto,
   type StockCountPostedDto,
   type StockCountReviewDto,
@@ -94,7 +95,7 @@ export async function startStockCount(
 export async function recordStockCount(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<StockCountDto>> {
+): Promise<ActionResult<StockCountRecordedDto>> {
   return countCommand(
     'recordStockCount',
     RecordStockCountInput,

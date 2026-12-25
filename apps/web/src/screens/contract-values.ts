@@ -11,7 +11,7 @@
 // The app shell's own: the theme, contrast and password values.
 export { CONTRASTS, isTheme, PASSWORD_MIN_LENGTH, THEMES } from './theme-values';
 
-// Team members, sessions and what a role may see.
+// People, sessions and what a role may see.
 export {
   USER_STATUSES,
   SESSION_REVOKE_REASONS,
@@ -28,6 +28,7 @@ export {
   SITE_TYPES,
   CUSTOMER_LANGUAGES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   CONSENT_PURPOSES,
   CONSENT_SOURCES,
   TASK_KINDS,
@@ -57,6 +58,7 @@ export {
 
 // WhatsApp and a company's channels.
 export {
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,
@@ -64,6 +66,7 @@ export {
   WHATSAPP_MESSAGE_DIRECTIONS,
   WHATSAPP_MESSAGE_KINDS,
   WHATSAPP_MESSAGE_STATUSES,
+  CHAT_VIEWS,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_STATUSES,
   WHATSAPP_TEMPLATE_PURPOSES,
@@ -80,14 +83,19 @@ export {
   CMC_RENEW_YEARS_MAX,
   QUOTE_SEND_CHANNELS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
+  DEALER_STANDING_VIEWS,
   TARGET_SCOPES,
   TARGET_METRICS,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   QUOTE_ACCEPTED_VIA,
   COMMISSION_ACCRUAL_STATES,
   SUBSIDY_SCHEMES,
   QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT,
 } from './contract-values-by-area/sales';
 
 // Lead sources and incoming messages.
@@ -159,14 +167,19 @@ export {
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
   CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT,
 } from './contract-values-by-area/lists';
 
 // Items, kits and price lists.
 export {
   ITEM_CATEGORIES,
   ITEM_UNITS,
+  PIECE_UNITS,
   PRICE_LIST_STATES,
   PRICE_TIER_CODES,
+  PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
+  PRICED_SORT_COLUMNS,
 } from './contract-values-by-area/catalogue';
 
 // Settings for calling, scoring, stages and commission.
@@ -205,6 +218,7 @@ export {
   STOCK_COUNT_STATES,
   STOCK_COUNT_SCOPES,
   STOCK_COUNT_LINE_STATES,
+  STOCK_ITEMS_ONLY,
 } from './contract-values-by-area/stock';
 
 // Warranty claims.
@@ -227,6 +241,7 @@ export {
 
 // Leave and time away.
 export {
+  REINSTATE_REASON_MAX,
   LEAVE_REQUEST_STATES,
   LEAVE_MOVEMENT_KINDS,
   ISO_WEEKDAYS,
@@ -275,6 +290,7 @@ export {
   PROJECT_SEGMENTS,
   MILESTONE_STATES,
   DEFAULT_PROJECT_STEPS,
+  PROJECT_ORDER_CANCELLED_REASON,
 } from './contract-values-by-area/projects';
 
 // Customer loans.
@@ -308,11 +324,15 @@ export {
   MILESTONE_STEPS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
 } from './contract-values-by-area/payments';
 
 // The help panel.
 export { HELP_FEEDBACK_MAX_LENGTH } from './contract-values-by-area/help';
+
+// The notification centre.
+export { NOTICES_SHOWN_MAX } from './contract-values-by-area/notices';
 
 // Privacy rights.
 export {
@@ -374,6 +394,8 @@ export {
   QUOTE_ORDER_GROUPS,
   JOB_COST_VARIANCE_VIEWS,
   REPORT_GROUPS,
+  REPORT_PERIODS,
+  PROJECT_CYCLE_KINDS,
   REPORT_PERIOD_DAYS_MAX,
   REPORT_ROWS_MAX,
 } from './contract-values-by-area/reports';

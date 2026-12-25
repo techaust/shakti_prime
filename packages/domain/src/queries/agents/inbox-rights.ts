@@ -64,6 +64,29 @@ function notOwnAlert(ctx: Ctx): SQL {
        and op.owner_id = ${ctx.principal.id}::uuid))`;
 }
 
+/**
+ * Work handed to a person (`routed_work`) is for them, and for who may give its lead to somebody, in
+ * the company or in the team it is on: an enquiry must not leave the inbox of who should call by
+ * the press of a colleague of the stock or the accounts. The read policy of `inbox_items` says the
+ * same.
+ */
+export function handedToCaller(ctx: Ctx): SQL | undefined {
+  const i = schema.inboxItems;
+  const may = (scope: 'team' | 'entity') =>
+    (['crm.lead.assign', 'crm.lead.write'] as const).every((key) =>
+      hasGrant(ctx.principal.permissions, key, scope),
+    );
+  if (may('entity')) return eq(i.kind, 'routed_work');
+  const { id, teamId } = ctx.principal;
+  return and(
+    eq(i.kind, 'routed_work'),
+    or(
+      eq(i.assigneeId, id),
+      may('team') && teamId !== undefined ? eq(i.teamId, teamId) : undefined,
+    ),
+  );
+}
+
 /** The place of a scope among the scopes, narrowest first, as a number both sides compare. */
 const scopeRank = (column: SQL) =>
   sql`array_position(array[${sql.join(
@@ -126,15 +149,15 @@ function nobodyCouldDecide(): SQL {
 }
 
 /**
- * The open items of the caller's inbox scope that are theirs to decide: routed work, and each
+ * The open items of the caller's inbox scope that are theirs to decide: work handed to them, or about
+ * a lead they may give to somebody (`handedToCaller()`), and each
  * suggestion whose work they may do themselves, by the requirements the approval's guard checks
  * and the reach its command writes with. An Executive also gets a suggestion nobody in the company
  * could decide, so none is lost. The list, the count, the chat's draft line and the decisions that
- * run nothing (reject and dismiss) ask this one rule; it reads `inbox_items` with its
+ * run nothing (reject, dismiss, and done for handed work) ask this one rule; it reads `inbox_items` with its
  * `agent_actions` row joined.
  */
 export function decidable(ctx: Ctx): SQL | undefined {
-  const i = schema.inboxItems;
   const a = schema.agentActions;
   const byReach: Record<WorkReach, string[]> = { company: [], team: [], own: [] };
   for (const type of Object.values(AGENT_ACTION_TYPES)) {
@@ -147,7 +170,7 @@ export function decidable(ctx: Ctx): SQL | undefined {
       : and(inArray(a.actionType, byReach[reach]), subjectInReach(ctx, reach));
   const theirs = and(
     or(
-      eq(i.kind, 'routed_work'),
+      handedToCaller(ctx),
       byReach.company.length === 0 ? undefined : inArray(a.actionType, byReach.company),
       narrow('team'),
       narrow('own'),

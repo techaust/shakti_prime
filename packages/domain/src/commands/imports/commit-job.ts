@@ -3,6 +3,7 @@ import {
   CommitImportJobInput,
   DomainError,
   hasGrant,
+  ImportCheckAsRead,
   ImportJobDto,
   type ImplementedImportKind,
   type ImportCreatedType,
@@ -10,6 +11,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand, type Requirement } from '../../command/define-command';
 import {
@@ -30,7 +32,7 @@ import {
 } from '../../imports/installed-base';
 import { assertImportJobMove } from '../../imports/job-state';
 import { importRowKey } from '../../imports/row-key';
-import { keepMappedCells } from '../../imports/vendor-rows';
+import { keepMappedCells, lockFileVendors } from '../../imports/vendor-rows';
 import { commitVendorRow } from '../../imports/vendors';
 import { createLead } from '../crm/create-lead';
 import { addsPeopleOrVendors, checkJobRows, rowsMatchedSince } from './preview-job';
@@ -49,6 +51,7 @@ import {
   loadJob,
   lockAdding,
   parseMappingFor,
+  parseStoredMapping,
   toImportJobDto,
   updateJob,
   type LoadedJob,
@@ -68,8 +71,9 @@ const HELD_BY_COLLEAGUE: ImportRowErrorDto = { field: 'phone', code: 'customer_h
 
 /**
  * The refusals of one row that set the row aside with a reason of its own, the rest of the batch
- * going on: a customer a colleague looks after, and a referral code no active partner of the
- * company has (a code stopped, or its partner archived, since the preview checked it).
+ * going on: a customer a colleague looks after, a referral code no active partner of the company
+ * has (a code stopped, or its partner archived, since the preview checked it), and a vendor a
+ * person archived since then.
  */
 function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (isHeldByColleague(error)) return HELD_BY_COLLEAGUE;
@@ -79,6 +83,9 @@ function rowRefusal(error: unknown): ImportRowErrorDto | undefined {
   if (error instanceof InstalledBaseRowRefused) return error.finding;
   if (error instanceof DomainError && error.details?.reason === 'referral_code_unknown') {
     return { field: 'referralCode', code: 'referral_code_unknown' };
+  }
+  if (error instanceof DomainError && error.details?.reason === 'vendor_archived') {
+    return { field: 'gstin', code: 'vendor_archived' };
   }
   return undefined;
 }
@@ -146,7 +153,8 @@ const LEAD_WRITE = [
  * the new match on its row, for the person to see before they add it. A job its batches sent back
  * part way starts again the same way, with the rows that wait. The rows go in batch by batch
  * through `imports.job.commit_batch`, run by the import worker; asking again while the job commits
- * changes nothing, so the screen can ask the worker to carry on.
+ * changes nothing, so the screen can ask the worker to carry on. The page sends the check it showed
+ * (`seen`): another person may have matched the columns another way and checked the rows again.
  */
 export const commitImportJob = defineCommand({
   name: 'imports.job.commit',
@@ -169,7 +177,11 @@ export const commitImportJob = defineCommand({
     assertEntityInScope(ctx.entityIds, input.entityId);
     const loaded = await loadJob(ctx.tx, input.entityId, input.jobId, true);
     const before = jobState(loaded.job);
-    if (before === 'committing') return toImportJobDto(loaded);
+    if (before === 'committing') {
+      // Nothing is changed: the rows go in as whoever started them read them.
+      ctx.heldToPage?.();
+      return toImportJobDto(loaded);
+    }
     assertImportJobMove(before, 'committing');
     // Only a job left before adding is purged with nowhere to go; a finished one says its state.
     assertNotPurged(loaded.job);
@@ -192,6 +204,18 @@ export const commitImportJob = defineCommand({
     if (loaded.job.validRows <= loaded.job.committedRows) {
       throw new DomainError('validation_failed', 'no valid rows to import', {
         reason: 'import_nothing_to_commit',
+      });
+    }
+    if (input.seen !== undefined) {
+      const { validRows, committedRows, mappingJson } = loaded.job;
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: {
+          readyRows: validRows - committedRows,
+          mapping: mappingJson === null ? null : parseStoredMapping(mappingJson),
+        },
+        dto: ImportCheckAsRead,
+        by: lastChangeOf([loaded.job]),
       });
     }
     if ((await rowsMatchedSince(ctx.tx, loaded)).length > 0) {
@@ -275,8 +299,8 @@ async function refuseDealerRows(
  * a relationship per company; offices of the PIN code master), then row by row when the batch
  * holds anything the set-based path does not handle or a row is refused, so the row at fault is
  * the one recorded. A row refused because a colleague looks after that customer in the company
- * (`customer_held_by_colleague`) is marked invalid with that reason, and the rest of the batch
- * goes on. A row that may be a customer or vendor who came since the check is held back before any
+ * (`customer_held_by_colleague`), or because a person archived its vendor since the check
+ * (`vendor_archived`), is marked invalid with that reason, and the rest of the batch goes on. A row that may be a customer or vendor who came since the check is held back before any
  * is added (`rowsMatchedSince`), and the rest go on; the look is made under the lock that lets one
  * job at a time add in the company (`lockAdding`), kept until the batch commits, so of two files
  * with one new name the second sees what the first has added. When only rows held back are left,
@@ -394,6 +418,7 @@ export const commitImportBatch = defineCommand({
     }
     const heldRows = new Set(held);
     const rows = next.filter((row) => !heldRows.has(row.rowNo));
+    if (kind === 'vendors') await lockFileVendors(ctx.tx, rows);
 
     // Every row the batch went through is committed; a row that made a record names it, of the
     // kind's type unless the row says otherwise (a customers row linked to an existing customer).

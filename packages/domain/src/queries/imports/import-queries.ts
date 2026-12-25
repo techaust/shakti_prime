@@ -5,19 +5,24 @@ import {
   ImportMappingSchema,
   ImportRowDto,
   ImportRowPage,
+  ImportTabsDto,
   ImportTemplateDto,
+  hasGrant,
   type GetImportJobInput,
   type ImportCreatedType,
   type ImportJobDto,
   type ImportJobSort,
+  type ImportJobStage,
+  type ImportJobState,
   type ListImportJobsInput,
   type ListImportRowsInput,
   type ListImportTemplatesInput,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, gt, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, gt, ilike, inArray, ne, notInArray, sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope, loadJob, toImportJobDto } from '../../commands/imports/shared';
+import { containsPattern } from '../search-text';
 import { vendorNamesakes } from '../procurement/vendor-read';
 import {
   afterCursor,
@@ -73,12 +78,14 @@ const NEW_TYPES = sql.join(
 
 /**
  * A row ready to add that may already be on the list: it was suggested a customer, a vendor or
- * another row of its name, and is not added to the customer it matched.
+ * another row of its name, and is not added to the customer it matched; or its GSTIN is of a vendor
+ * entered since the file was brought in.
  */
 function isSuggested(state: SQL, dedupe: SQL): SQL {
   return sql`(${state} = 'valid' and ${dedupe} is not null and ${dedupe} ->> 'linkedTo' is null
     and (coalesce(jsonb_array_length(${dedupe} -> 'existing'), 0) > 0
-         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null))`;
+         or ${dedupe} -> 'vendors' is not null or ${dedupe} -> 'sameNameRowNo' is not null
+         or ${dedupe} -> 'enteredSince' is not null))`;
 }
 
 /**
@@ -216,7 +223,10 @@ export async function listImportRows(
     // RLS on `vendors` decides, as for the customers.
     vendors: await vendorNamesakes(
       ctx.tx,
-      dtos.flatMap((row) => row.dedupe?.vendors ?? []),
+      dtos.flatMap((row) => [
+        ...(row.dedupe?.vendors ?? []),
+        ...(row.dedupe?.updates ? [row.dedupe.updates] : []),
+      ]),
     ),
   });
 }
@@ -258,11 +268,52 @@ const IMPORT_JOB_SORT_KEYS: SortKeys<ImportJobSort['column']> = {
   started: { expr: schema.importJobs.createdAt, type: 'timestamptz', nullable: false },
 };
 
+/** Which list of the screen a job stands in. Every state is here, so one added later says so too. */
+const STAGE_OF: Readonly<Record<ImportJobState, ImportJobStage>> = {
+  uploaded: 'to_finish',
+  mapped: 'to_finish',
+  previewed: 'to_finish',
+  committing: 'to_finish',
+  failed: 'to_finish',
+  committed: 'ended',
+  rolled_back: 'ended',
+  discarded: 'ended',
+};
+const TO_FINISH = (Object.keys(STAGE_OF) as ImportJobState[]).filter(
+  (state) => STAGE_OF[state] === 'to_finish',
+);
+
+/**
+ * The jobs a caller may be shown at all: an opening stock file carries what the goods cost, and its
+ * file and rows are hidden from whoever may not read costs, so for them the job is neither counted
+ * nor given a place on a page.
+ */
+function readableJobs(ctx: QueryContext): SQL | undefined {
+  return hasGrant(ctx.principal.permissions, 'finance.cost.read', 'entity')
+    ? undefined
+    : ne(schema.importJobs.kind, 'opening_stock');
+}
+
+/** How many imports of the request's companies are still to finish, and how many ended. */
+export async function readImportTabs(ctx: QueryContext): Promise<ImportTabsDto> {
+  checkPermission(ctx.principal, 'imports.write', 'entity');
+  const j = schema.importJobs;
+  const [counts] = await ctx.tx
+    .select({
+      toFinish: sql<number>`count(*) filter (where ${inArray(j.state, TO_FINISH)})::int`,
+      ended: sql<number>`count(*) filter (where ${notInArray(j.state, TO_FINISH)})::int`,
+    })
+    .from(j)
+    .where(and(inArray(j.entityId, [...ctx.entityIds]), readableJobs(ctx)));
+  return ImportTabsDto.parse(counts ?? { toFinish: 0, ended: 0 });
+}
+
 /**
  * The import jobs of one company, or of every company of the request, newest first unless `sort`
  * asks for another column, keyset paginated by the sort value and id (by default on the
- * `(entity_id, created_at)` index). RLS decides the rows; the people who started them are named
- * from `principals`, which every signed-in person reads.
+ * `(entity_id, created_at)` index); `stage`, `kind` and part of the file's name narrow them. RLS
+ * decides the rows; the people who started them are named from `principals`, which every signed-in
+ * person reads.
  */
 export async function listImportJobs(
   ctx: QueryContext,
@@ -278,21 +329,54 @@ export async function listImportJobs(
     column: 'started',
     direction: 'desc',
   });
-  const rows = await ctx.tx
-    .select({
-      job: j,
-      file: { id: f.id, name: f.name, size: f.size, deletedAt: f.deletedAt },
-      sortValue: sortText(order),
-      creator: p.displayName,
-    })
+  // The page's jobs first, from their own table where nothing else is asked: who may read a file is
+  // decided file by file, so the join is kept for the page itself.
+  const sortedBy = input.sort?.column ?? 'started';
+  const jobs = ctx.tx
+    .select({ id: j.id, sortValue: sortText(order) })
     .from(j)
-    .innerJoin(f, eq(f.id, j.fileId))
-    .leftJoin(p, eq(p.id, j.createdBy))
-    .where(and(inArray(j.entityId, entityIds), afterCursor(order, input.cursor)))
+    .$dynamic();
+  if (input.search !== undefined || sortedBy === 'file') jobs.innerJoin(f, eq(f.id, j.fileId));
+  if (sortedBy === 'startedBy') jobs.leftJoin(p, eq(p.id, j.createdBy));
+  const found = await jobs
+    .where(
+      and(
+        inArray(j.entityId, entityIds),
+        readableJobs(ctx),
+        input.stage === undefined
+          ? undefined
+          : input.stage === 'to_finish'
+            ? inArray(j.state, TO_FINISH)
+            : notInArray(j.state, TO_FINISH),
+        input.kind === undefined ? undefined : eq(j.kind, input.kind),
+        input.search === undefined ? undefined : ilike(f.name, containsPattern(input.search)),
+        afterCursor(order, input.cursor),
+      ),
+    )
     .orderBy(...orderTerms(order))
     .limit(input.limit + 1);
-  const page = rows.slice(0, input.limit);
-  const last = page.at(-1);
+  const ids = found.slice(0, input.limit);
+  const last = ids.at(-1);
+  const rows =
+    ids.length === 0
+      ? []
+      : await ctx.tx
+          .select({
+            job: j,
+            file: { id: f.id, name: f.name, size: f.size, deletedAt: f.deletedAt },
+            creator: p.displayName,
+          })
+          .from(j)
+          .innerJoin(f, eq(f.id, j.fileId))
+          .leftJoin(p, eq(p.id, j.createdBy))
+          .where(
+            inArray(
+              j.id,
+              ids.map((one) => one.id),
+            ),
+          );
+  const byId = new Map(rows.map((row) => [row.job.id, row]));
+  const page = ids.flatMap((one) => byId.get(one.id) ?? []);
   const creators: Record<string, string> = {};
   for (const row of page) {
     if (row.creator !== null) creators[row.job.createdBy] = row.creator;
@@ -302,8 +386,8 @@ export async function listImportJobs(
     creators,
     nextCursor: nextCursor(
       order,
-      rows.length > input.limit,
-      last === undefined ? undefined : { value: last.sortValue, id: last.job.id },
+      found.length > input.limit,
+      last === undefined ? undefined : { value: last.sortValue, id: last.id },
     ),
   });
 }

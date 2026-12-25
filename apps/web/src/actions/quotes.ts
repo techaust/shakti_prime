@@ -3,19 +3,25 @@
 import {
   CreateQuoteInput,
   DomainError,
-  ListQuotesInput,
+  ListQuoteLeadsInput,
+  ListQuoteViewInput,
   QuoteBuilderInput,
+  QuoteFormInput,
+  QuoteDraftInput,
   QuoteRefInput,
   RequoteInput,
+  SearchQuoteItemsInput,
   SendQuoteInput,
   SetAccountTierInput,
   WithdrawQuoteInput,
   type AccountTierDto,
+  type PricedSearchDto,
   type PriceTierOptionDto,
   type QuoteBuilderDto,
   type QuoteDto,
-  type QuotePageDto,
+  type QuoteLeadsDto,
   type QuotePreviewDto,
+  type QuoteViewPageDto,
 } from '@shakti/contracts';
 import {
   createQuote as createQuoteCommand,
@@ -23,11 +29,14 @@ import {
   executeQuery,
   getQuote as getQuoteQuery,
   listPriceTierOptions,
-  listQuotesAcross,
+  listQuoteLeads as listQuoteLeadsAcross,
+  listQuoteView as listQuoteViewAcross,
   loadQuoteBuilder as loadQuoteBuilderQuery,
+  loadQuoteForm as loadQuoteFormQuery,
   previewQuote as previewQuoteQuery,
   readQuoteWhatsAppReadiness,
   requoteQuote as requoteQuoteCommand,
+  searchQuoteItems as searchQuoteItemsQuery,
   sendQuote as sendQuoteCommand,
   setAccountTier as setAccountTierCommand,
   withdrawQuote as withdrawQuoteCommand,
@@ -75,11 +84,42 @@ export async function loadQuoteBuilder(rawInput: unknown): Promise<ActionResult<
   });
 }
 
+/** The form of a new quote for one lead, with the items of the lines filled in already. */
+export async function loadQuoteForm(rawInput: unknown): Promise<ActionResult<QuoteBuilderDto>> {
+  return toResult('loadQuoteForm', async () => {
+    const principal = await signedIn();
+    const input = parseInput(QuoteFormInput, rawInput);
+    const { requestId } = await requestMeta();
+    // Where quotes are written: a copy a moment behind would not name the one just made.
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadQuoteFormQuery(context, input),
+      { name: 'loadQuoteForm', pool: 'app_user' },
+    );
+  });
+}
+
+/** The first items and kits of the customer's price list whose name or code holds the words. */
+export async function searchQuoteItems(rawInput: unknown): Promise<ActionResult<PricedSearchDto>> {
+  return toResult('searchQuoteItems', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SearchQuoteItemsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => searchQuoteItemsQuery(context, input),
+      { name: 'searchQuoteItems' },
+    );
+  });
+}
+
 /** The quote the lines would make today, worked out on the server and not saved. */
 export async function previewQuote(rawInput: unknown): Promise<ActionResult<QuotePreviewDto>> {
   return toResult('previewQuote', async () => {
     const principal = await signedIn();
-    const input = parseInput(CreateQuoteInput, rawInput);
+    const input = parseInput(QuoteDraftInput, rawInput);
     const { requestId } = await requestMeta();
     return executeQuery(
       principal,
@@ -119,16 +159,31 @@ export async function getQuote(rawInput: unknown): Promise<ActionResult<QuoteDto
   });
 }
 
-/** A page of `/quotes`, newest first, in the companies being viewed. */
-export async function listQuotes(rawInput: unknown): Promise<ActionResult<QuotePageDto>> {
-  return toResult('listQuotes', async () => {
+/** A page of a view of `/quotes`, with the views' counts beside the first, in the companies viewed. */
+export async function listQuoteView(rawInput: unknown): Promise<ActionResult<QuoteViewPageDto>> {
+  return toResult('listQuoteView', async () => {
     const principal = await signedIn();
-    const input = parseInput(ListQuotesInput, rawInput);
+    const input = parseInput(ListQuoteViewInput, rawInput);
     const { requestId } = await requestMeta();
-    return listQuotesAcross(
+    return listQuoteViewAcross(
       principal,
       (scope, read) =>
-        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuotes' }),
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteView' }),
+      input,
+    );
+  });
+}
+
+/** Who a new quote is for: the leads ready for one, and those that lack something. */
+export async function listQuoteLeads(rawInput: unknown): Promise<ActionResult<QuoteLeadsDto>> {
+  return toResult('listQuoteLeads', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListQuoteLeadsInput, rawInput);
+    const { requestId } = await requestMeta();
+    return listQuoteLeadsAcross(
+      principal,
+      (scope, read) =>
+        executeQuery(principal, { ...scope, requestId }, read, { name: 'listQuoteLeads' }),
       input,
     );
   });

@@ -1,6 +1,7 @@
 import {
   IdSchema,
-  KnowledgeFileDetailDto,
+  hasGrant,
+  KnowledgeFileFactsDto,
   KNOWLEDGE_EMBEDDING_DIMENSIONS,
   KNOWLEDGE_SEARCH_LIMIT,
   KnowledgeFilePageDto,
@@ -9,12 +10,13 @@ import {
   DomainError,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, desc, eq, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, isNull, ne, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission } from '../../command/run-command';
 import { KNOWLEDGE_FILE_COLUMNS, knowledgeFileDto } from '../../commands/knowledge/shared';
 import { opensArchived } from './vault-upload';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { containsPattern } from '../search-text';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -24,11 +26,19 @@ export const KNOWLEDGE_PAGE_SIZE = 50;
 const VaultCursor = z.object({ t: z.string().max(40), id: IdSchema }).strict();
 const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
 
+/** What the vault list is narrowed to; every file with no filter. */
+export type KnowledgeListFilter = Omit<z.output<typeof ListKnowledgeFilesInput>, 'cursor'>;
+
 /**
- * The vault list's statement: one page and one row more, after the cursor's row. The spike
- * `pnpm spike:knowledge` explains this same statement.
+ * The vault list's statement: one page and one row more, after the cursor's row, of the files whose
+ * name has the words, of one kind and one company or the group. The spikes `pnpm spike:knowledge`
+ * and `tests/spike/assistants-explain.ts` explain this same statement.
  */
-export function knowledgeListQuery(ctx: Ctx, after: { t: string; id: string } | undefined) {
+export function knowledgeListQuery(
+  ctx: Ctx,
+  after: { t: string; id: string } | undefined,
+  filter: KnowledgeListFilter = { query: '', sourceType: null, company: null },
+) {
   const k = schema.knowledgeFiles;
   return (
     ctx.tx
@@ -39,6 +49,13 @@ export function knowledgeListQuery(ctx: Ctx, after: { t: string; id: string } | 
         and(
           or(inArray(k.entityId, [...ctx.entityIds]), isNull(k.entityId)),
           ne(k.state, 'archived'),
+          filter.query === '' ? undefined : ilike(k.title, containsPattern(filter.query)),
+          filter.sourceType === null ? undefined : eq(k.sourceType, filter.sourceType),
+          filter.company === null
+            ? undefined
+            : filter.company === 'group'
+              ? isNull(k.entityId)
+              : eq(k.entityId, filter.company),
           after === undefined
             ? undefined
             : sql`(${k.createdAt}, ${k.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,
@@ -52,7 +69,7 @@ export function knowledgeListQuery(ctx: Ctx, after: { t: string; id: string } | 
 /**
  * The vault files the caller may read (docs/03-roadmap-appendix/phase1.md §8.4): of the request's companies and
  * the whole group's, of a sensitivity the caller holds (`knowledge_files_read`), archived ones left
- * out, newest first, keyset on `(created_at, id)`. Every staff role holds
+ * out, newest first, keyset on `(created_at, id)`, narrowed by name, kind and company. Every staff role holds
  * `knowledge.vault.read.staff`, the screen's own permission.
  */
 export async function listKnowledgeFiles(
@@ -65,7 +82,7 @@ export async function listKnowledgeFiles(
   if (after !== undefined && !PG_TIME.test(after.t)) {
     throw new DomainError('validation_failed', 'cursor is not valid', { cursor: input.cursor });
   }
-  const rows = await knowledgeListQuery(ctx, after);
+  const rows = await knowledgeListQuery(ctx, after, input);
   const page = rows.slice(0, KNOWLEDGE_PAGE_SIZE);
   const last = page.at(-1);
   return KnowledgeFilePageDto.parse({
@@ -81,25 +98,32 @@ export async function listKnowledgeFiles(
  * One vault file the caller may read, for its page (K3): the list's fields with a recording's
  * transcript, by primary key under `knowledge_files_read` (its company and sensitivity), archived
  * or not; undefined when the caller may not read it. An archived recording keeps its transcript from
- * whoever may not open it (`opensArchived()`).
+ * whoever may not open it (`opensArchived()`). Who added the file is named to who may change the
+ * vault.
  */
 export async function getKnowledgeFile(
   ctx: Ctx,
   rawId: unknown,
-): Promise<KnowledgeFileDetailDto | undefined> {
+): Promise<KnowledgeFileFactsDto | undefined> {
   const id = parseQueryInput(IdSchema, rawId, 'knowledge.files.get');
   checkPermission(ctx.principal, 'knowledge.vault.read.staff', 'all');
   const k = schema.knowledgeFiles;
-  const [row] = await ctx.tx
-    .select()
+  const by = schema.principals;
+  const [found] = await ctx.tx
+    .select({ row: k, addedByName: by.displayName })
     .from(k)
+    .leftJoin(by, eq(by.id, k.createdBy))
     .where(and(eq(k.id, id), or(inArray(k.entityId, [...ctx.entityIds]), isNull(k.entityId))))
     .limit(1);
-  if (row === undefined) return undefined;
-  return KnowledgeFileDetailDto.parse({
+  if (found === undefined) return undefined;
+  const { row, addedByName } = found;
+  return KnowledgeFileFactsDto.parse({
     ...knowledgeFileDto(row),
     transcript: row.state === 'archived' && !opensArchived(ctx) ? null : row.transcript,
     transcriptCorrectedAt: row.transcriptCorrectedAt?.toISOString() ?? null,
+    addedByName: hasGrant(ctx.principal.permissions, 'knowledge.vault.write', 'all')
+      ? addedByName
+      : null,
   });
 }
 

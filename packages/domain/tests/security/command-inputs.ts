@@ -27,7 +27,11 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.register': { name: 'Refused connector', key: 'k'.repeat(43) },
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
-  'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
+  'tally.connector.rotate': {
+    connectorId: newId(),
+    key: 'k'.repeat(43),
+    seen: { keyHint: 'aaaa', nextKeyHint: null },
+  },
   'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
@@ -103,7 +107,12 @@ export const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.create': { entityId: 1, orderId: newId(), lenderId: newId(), amount: '1000.00' },
   'crm.loan.sanction': { entityId: 1, loanId: newId(), sanctionedAmount: '1000.00' },
   'crm.loan.disburse': { entityId: 1, loanId: newId() },
-  'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
+  'crm.loan.reject': {
+    entityId: 1,
+    loanId: newId(),
+    reason: 'Refused',
+    seen: { state: 'applied' },
+  },
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 
@@ -119,6 +128,18 @@ const J6_COST_INPUTS: Record<string, unknown> = {
   'projects.cost.reverse': { entityId: 1, lineId: newId() },
 };
 
+/** A pipeline and its stages saved at once: restricted (crm.config.write) and for people only. */
+const PIPELINE_SAVE_INPUTS: Record<string, unknown> = {
+  'crm.pipeline.save': {
+    pipelineId: newId(),
+    opened: { name: 'Refused pipeline', lockHours: 48, firstContactSlaMinutes: null, stages: [] },
+    name: 'Refused pipeline',
+    lockHours: 24,
+    firstContactSlaMinutes: null,
+    stages: [{ removed: false, id: null, name: 'Refused stage', requiredFields: [] }],
+  },
+};
+
 export const RESTRICTED_INPUTS: Record<string, unknown> = {
   // RP1a: the stock valuation's download names `finance.cost.read`.
   'reports.report.export': {
@@ -129,7 +150,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   ...TC2_CONNECTOR_INPUTS,
   ...U2_APPROVE_INPUTS,
   // A customer's price tier decides every price they are quoted (PRICE-1).
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   // The human controls of the agents (SECURITY §3.3): no agent decides on its own suggestions,
   // changes its autonomy or stops agents.
   'agents.config.set': {
@@ -137,6 +158,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     actionType: 'crm.task.create',
     entityId: 1,
     autonomy: 'needs_approval',
+    seen: { autonomy: null, dailySpendCapPaise: null },
+  },
+  'agents.settings.save': {
+    agent: 'agent:copilot',
+    entityId: 1,
+    seen: { dailySpendCapPaise: null, autonomies: [] },
+    autonomies: [{ actionType: 'crm.task.create', autonomy: 'needs_approval' }],
   },
   'agents.inbox.approve': { entityId: 1, itemId: newId() },
   'agents.inbox.edit': { entityId: 1, itemId: newId(), changes: { title: 'Refused edit' } },
@@ -180,12 +208,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     basis: 'fixed',
     amount: '500.00',
     effectiveFrom: '2031-04-01',
+    seen: { openRule: null },
   },
   'crm.disposition.set': {
     entityId: 1,
     segment: null,
+    opened: [],
     dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
   },
+  ...PIPELINE_SAVE_INPUTS,
   'crm.pipeline.update': { pipelineId: newId(), lockHours: 24 },
   'crm.referral_partner.create': {
     entityId: 1,
@@ -193,8 +224,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     phone: '9800000000',
     code: 'AGENT124',
   },
-  'crm.referral_partner.set': { accountId: newId(), code: 'AGENT123', isActive: true },
-  'crm.score_rule.set': { entityId: 1, segment: null, rules: [] },
+  'crm.referral_partner.set': {
+    accountId: newId(),
+    opened: null,
+    code: 'AGENT123',
+    isActive: true,
+  },
+  'crm.score_rule.set': { entityId: 1, segment: null, opened: [], rules: [] },
   'crm.stage.archive': { stageId: newId() },
   'crm.stage.create': { pipelineId: newId(), name: 'Refused stage' },
   'crm.stage.reorder': { pipelineId: newId(), stageIds: [newId()] },
@@ -229,9 +265,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     sku: 'REFUSED-KIT',
     name: 'Refused kit',
     components: [{ itemId: newId(), qty: '1' }],
+    seen: { sku: 'REFUSED-KIT', name: 'Refused kit', components: [] },
   },
   'catalogue.pump_curve.set': {
     itemId: newId(),
+    seen: { curve: [] },
     points: [
       { flowLph: '0', headM: '50' },
       { flowLph: '1000', headM: '20' },
@@ -296,14 +334,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   },
   'crm.ingest_key.revoke': { entityId: 1, keyId: newId() },
   'print.proof.request': { entityId: 1 },
-  'pricing.list.approve': { priceListId: newId() },
-  'pricing.list.archive': { priceListId: newId() },
+  'pricing.list.approve': { priceListId: newId(), seen: { notPriced: 0, setByOthers: [] } },
+  'pricing.list.archive': { priceListId: newId(), seen: { state: 'draft' } },
   'pricing.list.create': { tierCode: 'retail', effectiveFrom: '2031-04-01' },
   'pricing.price.set': {
     priceListId: newId(),
     itemId: newId(),
     price: '1500.00',
     reason: 'Refused price edit',
+    seen: { state: 'draft', price: null },
   },
   'tax.composite.set': {
     segment: 'residential_rooftop',
@@ -313,15 +352,23 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     servicesRatePct: '18.00',
     effectiveFrom: '2031-04-01',
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
   'tax.rate.set': { hsn: '8413', ratePct: '18.00', effectiveFrom: '2031-04-01' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
-  'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
+  'sales.credit.release': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused release',
+    seen: { owesWithOrder: '1000.00', limit: null, creditDays: null, oldestInvoiceNo: null },
+  },
   'sales.dealer_terms.set': {
     entityId: 1,
     accountId: newId(),
     creditLimit: '100000.00',
     creditDays: 30,
+    seen: { creditLimit: null, creditDays: null },
   },
   'sales.dealer_outstanding.record': {
     entityId: 1,
@@ -347,6 +394,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     audience: 'staff',
     title: 'Refused rule',
     text: 'Refused rule text',
+    seen: { type: 'faq', audience: 'staff', title: 'Refused', text: 'Refused edit' },
   },
   // Ask the Business (docs/03-roadmap-appendix/phase2.md §4): a person's own conversation.
   'knowledge.ask.record': {
@@ -361,13 +409,39 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     costPaise: 0,
   },
   'knowledge.ask.delete': { conversationId: newId() },
-  'knowledge.playbook.approve': { entityId: 1, directiveId: newId() },
-  'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
+  'knowledge.playbook.approve': {
+    entityId: 1,
+    directiveId: newId(),
+    seen: { type: 'policy', audience: 'staff', title: 'Refused', text: 'Refused approve' },
+  },
+  'knowledge.playbook.retire': {
+    entityId: 1,
+    directiveId: newId(),
+    reason: 'Refused retire',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused retire',
+      state: 'approved',
+    },
+  },
   'knowledge.playbook.resolve_conflict': {
     entityId: 1,
     checkId: newId(),
     resolution: 'not_a_conflict',
     note: 'Refused note',
+    seen: {
+      type: 'policy',
+      audience: 'staff',
+      title: 'Refused',
+      text: 'Refused draft',
+      otherType: 'policy',
+      otherAudience: 'staff',
+      otherTitle: 'Refused other',
+      otherText: 'Refused other text',
+      otherState: 'approved',
+    },
   },
   'knowledge.playbook.draft_from_file': {
     entityId: 1,
@@ -422,6 +496,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     recordIds: [newId()],
     choice: 'keep',
   },
+  'privacy.request.copy_chat.choose': {
+    entityId: 1,
+    requestId: newId(),
+    threadId: newId(),
+    choice: 'theirs',
+    seen: { at: '2026-11-30T05:00:00.000Z' },
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -441,6 +522,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     name: 'Refused officer',
     email: 'refused@shakti.test',
     phone: '9800000000',
+    seen: { name: null, email: null, phone: null },
   },
   // J6: a project's cost lines (finance.cost.read).
   ...J6_COST_INPUTS,
@@ -453,8 +535,28 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
 /** J5: a crew's lead, who must be among its members. */
 const J5_PERSON = newId();
 
+/** J5: what a page showed of a visit that is moved or cancelled. */
+const J5_VISIT_AS_READ = {
+  startsAt: '2097-03-10T04:30:00.000Z',
+  endsAt: '2097-03-10T05:30:00.000Z',
+  engineerId: J5_PERSON,
+  crewId: null,
+  state: 'proposed',
+};
+
 /** A valid input for each command for people only, so the refusal comes from the guard. */
 export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
+  // A second person of a customer is added by the person who spoke with them.
+  'crm.contact.add': {
+    entityId: 1,
+    accountId: newId(),
+    name: 'Refused second person',
+    role: 'family',
+    phone: '9800000000',
+  },
+  ...PIPELINE_SAVE_INPUTS,
+  // vs-buying: an import is thrown away by a person, as one is started by a person.
+  'imports.job.discard': { entityId: 1, jobId: newId() },
   // H1 stock ledger: hubs, bins and stock moved by hand are people's work in Phase 3.
   'inventory.hub.create': {
     code: 'REFUSED',
@@ -543,6 +645,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'admin.team.rename': RESTRICTED_INPUTS['admin.team.rename'],
   'admin.user.invite': RESTRICTED_INPUTS['admin.user.invite'],
   'admin.user.role.set': RESTRICTED_INPUTS['admin.user.role.set'],
+  'admin.user.reactivate': RESTRICTED_INPUTS['admin.user.reactivate'],
+  'admin.user.suspend': RESTRICTED_INPUTS['admin.user.suspend'],
+  'admin.user.two_factor.reset': RESTRICTED_INPUTS['admin.user.two_factor.reset'],
   'voice.stop.set': RESTRICTED_INPUTS['voice.stop.set'],
   'field.device.revoke': { id: newId() },
   // SR1 hardening: a person's own sign-ins
@@ -593,8 +698,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     returnId: newId(),
     kind: 'supplier',
     reason: 'Refused return',
+    seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -603,7 +709,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     qty: '1',
     note: 'Refused write-off',
   },
-  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.send': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.cancel': {
     entityId: 1,
     returnId: newId(),
@@ -622,7 +728,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     lineId: newId(),
     lots: [{ lotId: newId(), qty: '1' }],
   },
-  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId(), seen: { qty: '0.000' } },
   'inventory.surplus.scrap': {
     entityId: 1,
     lotId: newId(),
@@ -654,6 +760,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'agents.inbox.edit',
       'agents.inbox.reject',
       'agents.killswitch.set',
+      'agents.settings.save',
       // AU1
       'agents.promotion.signoff',
     ].map((name) => [name, RESTRICTED_INPUTS[name]]),
@@ -702,7 +809,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     account: { type: 'farm' },
   },
   'notifications.notice.read': { ids: [newId()] },
-  'notifications.notice.read_all': {},
+  'notifications.notice.read_all': { seenNotices: { ids: [newId()], more: true } },
   'notifications.preferences.set': { types: [], quietFrom: null, quietTo: null },
   'notifications.push.subscribe': {
     endpoint: 'https://fcm.googleapis.com/fcm/send/refused',
@@ -731,7 +838,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'crm.tag.create': { entityId: 1, name: 'Refused tag' },
   'crm.tag.archive': { tagId: newId() },
   'catalogue.item.restore': { itemId: newId() },
-  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null },
+  'crm.account.tier.set': { entityId: 1, accountId: newId(), tierId: null, seen: { tierId: null } },
   'crm.sizing.record': {
     entityId: 1,
     opportunityId: newId(),
@@ -744,7 +851,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   // Click-to-dial, a caller's own dial phone and listening to a recording (phase 2 design §6.3):
   // no agent holds calls.dial or calls.recording.listen, and only people may use them. A chat's
   // voice note is heard by whoever reads the chat, and only people too (docs/07-security.md §8).
-  'calls.call.dial': { entityId: 1, opportunityId: newId() },
+  'calls.call.dial': { entityId: 1, opportunityId: newId(), seen: { phoneLast4: '0191' } },
   'calls.recording.play': { entityId: 1, providerCallId: newId() },
   'messaging.voice_note.play': { entityId: 1, messageId: newId() },
   'crm.caller_profile.set_dial_phone': { entityId: 1, phone: '+919800000000' },
@@ -763,6 +870,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     knowledgeFileId: newId(),
     transcript: 'Refused correction',
+    seen: { transcriptCorrectedAt: null },
   },
   // Orders, acceptance and dealer credit (docs/03-roadmap-appendix/phase1.md §8.3): a person's decisions.
   'sales.quote.accept': { entityId: 1, quoteId: newId(), signedFileId: newId() },
@@ -770,9 +878,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     accountId: newId(),
     lines: [{ itemId: newId(), qty: '1' }],
+    seen: { grandTotal: '1000.00' },
   },
   'sales.order.confirm': { entityId: 1, orderId: newId() },
-  'sales.order.cancel': { entityId: 1, orderId: newId(), reason: 'Refused cancel' },
+  'sales.order.cancel': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused cancel',
+    seen: { state: 'draft' },
+  },
   ...Object.fromEntries(
     [
       'knowledge.playbook.draft',
@@ -820,6 +934,8 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     snapshotId: newId(),
     shown: { recordsMarked: 1, paymentsUndone: 0, mark: 'm'.repeat(43) },
   },
+  'tax.composite.take_back': { compositeRuleId: newId(), reason: 'Refused removal' },
+  'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // U1: the vendor master and supplier quotes are changed by people only.
   ...U1_QUOTE_INPUTS,
   'procurement.vendor.create': { name: 'Rajasthan Cables' },
@@ -859,9 +975,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     flow: 'standard',
     stepKey: 'survey',
     requirementKey: 'electricity_bill',
+    opened: { mandatory: true, acceptedKinds: ['electricity_bill'], active: true },
     mandatory: true,
     acceptedKinds: ['electricity_bill'],
-    position: 1,
     active: true,
   },
   // J7: asking a customer for documents, and the company's trial, are people's alone.
@@ -889,6 +1005,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.po.close': { purchaseOrderId: newId(), reason: 'The rest is not needed' },
   'procurement.grn.post': {
     purchaseOrderId: newId(),
+    seen: { received: [] },
     lines: [{ poLineId: newId(), qty: '1', serialNos: ['SN-0001'] }],
   },
   'procurement.grn.reverse': { receiptId: newId(), reason: 'Posted against the wrong order' },
@@ -911,8 +1028,19 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     shiftId: null,
     office: null,
     joinedOn: '2030-01-01',
+    seen: {
+      userId: null,
+      name: 'Staff member',
+      phone: null,
+      managerId: null,
+      shiftId: null,
+      office: null,
+      joinedOn: '2030-01-01',
+    },
   },
   'hr.employee.deactivate': { id: newId(), leftOn: '2031-01-01' },
+  'hr.employee.leaving.cancel': { id: newId() },
+  'hr.employee.reinstate': { id: newId(), backFrom: '2026-01-02', reason: 'Refused return' },
   'hr.shift.set': {
     entityId: 1,
     name: 'Day',
@@ -922,7 +1050,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     graceMinutes: 10,
     weeklyOffDays: [7],
   },
-  'hr.holiday.set': { entityId: 1, date: '2031-01-26', name: 'Republic Day' },
+  'hr.holiday.set': {
+    entityId: 1,
+    date: '2031-01-26',
+    name: 'Republic Day',
+    expectedUpdatedAt: null,
+  },
   'hr.leave_type.set': {
     entityId: 1,
     name: 'Casual',
@@ -995,10 +1128,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.project.resume': { entityId: 1, projectId: newId() },
   'projects.project.complete': { entityId: 1, projectId: newId() },
   'projects.project.cancel': { entityId: 1, projectId: newId(), reason: 'withdrawn' },
-  'projects.project.assign': { entityId: 1, projectId: newId(), ownerId: null, assigneeIds: [] },
+  'projects.project.assign': {
+    entityId: 1,
+    projectId: newId(),
+    ownerId: null,
+    assigneeIds: [],
+    seen: { owner: null, people: [] },
+  },
   'projects.template.publish': {
     entityId: 1,
     segment: 'farmer_pumps',
+    openedVersion: 0,
     steps: [{ key: 'survey', title: 'Survey', requires: [] }],
   },
   // J11: a handover kit is asked for again, and a CMC renewed, by people only.
@@ -1014,6 +1154,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     segment: 'farmer_pumps',
     stepKey: 'install',
+    openedVersion: 0,
     items: [{ key: 'earthing', label: 'Earthing done', kind: 'yes_no' }],
   },
   'projects.qc.submit': {
@@ -1056,17 +1197,34 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     releaseOn: 'order_paid',
     effectiveFrom: '2099-01',
     slabs: [{ fromPct: '100', perUnit: '1.00' }],
+    expectedVersion: null,
   },
   'hr.incentive.rule.archive': {
     entityId: 1,
     roleKey: 'tele_caller_lc',
     metric: 'orders',
     effectiveFrom: '2099-01',
+    expectedVersion: 1,
   },
-  'hr.incentive.confirm_month': { entityId: 1, month: '2026-01' },
+  'hr.incentive.rule.resume': {
+    entityId: 1,
+    roleKey: 'tele_caller_lc',
+    metric: 'orders',
+    expectedVersion: 1,
+  },
+  'hr.incentive.confirm_month': {
+    entityId: 1,
+    month: '2026-01',
+    seen: { people: 0, amount: '0.00' },
+  },
   'hr.incentive.cancel': { entityId: 1, accrualId: newId(), reason: 'Settled by credit note' },
   // HR4: the monthly sheet for the CA is made, recorded and downloaded by people alone.
-  'hr.salary_sheet.issue': { entityId: 1, month: '2026-01', seenVersion: 0 },
+  'hr.salary_sheet.issue': {
+    entityId: 1,
+    month: '2026-01',
+    seenVersion: 0,
+    seen: { figures: 'x'.repeat(43) },
+  },
   'hr.salary_sheet.file.record': {
     entityId: 1,
     sheetId: newId(),
@@ -1104,8 +1262,14 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: J5_VISIT_AS_READ,
   },
-  'projects.slot.cancel': { entityId: 1, slotId: newId(), reason: 'customer away' },
+  'projects.slot.cancel': {
+    entityId: 1,
+    slotId: newId(),
+    reason: 'customer away',
+    seen: J5_VISIT_AS_READ,
+  },
   'projects.slot.done': { entityId: 1, slotId: newId(), note: null },
   // F3 field jobs in the app.
   'projects.survey.save': {
@@ -1169,6 +1333,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.export',
       'privacy.request.erase',
       'privacy.request.item.choose',
+      'privacy.request.copy_chat.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',
@@ -1190,6 +1355,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
+    seen: {
+      portalApplicationNo: null,
+      consumerNo: null,
+      discom: null,
+      sanctionedLoadKw: null,
+      loadEnhancementRequired: false,
+      registeredOn: null,
+      feasibilityApprovedOn: null,
+      netMeterInstalledOn: null,
+      inspectedOn: null,
+    },
   },
   'projects.subsidy.load.enhance': { entityId: 1, projectId: newId() },
   'projects.subsidy.survey.complete': { entityId: 1, projectId: newId() },
@@ -1205,7 +1381,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.cancel': { entityId: 1, projectId: newId(), reason: 'customer withdrew' },
   'projects.subsidy.gate.submit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
-  'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.approve': {
+    entityId: 1,
+    gateId: newId(),
+    seen: { submittedAt: null },
+  },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
   // J10: a gate's pack for the electricity company is prepared by a person.
   'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
@@ -1217,6 +1397,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     engineerId: newId(),
     startsAt: '2097-03-10T04:30:00.000Z',
     endsAt: '2097-03-10T05:30:00.000Z',
+    seen: { visits: [] },
   }, // AG2: a late step's alert is marked Not needed by a person, never by the agent that raised it.
   'projects.sla.dismiss': { entityId: 1, alertId: newId(), reason: 'in_hand' },
 };
@@ -1453,6 +1634,8 @@ export const PLATFORM_INPUTS: Record<string, unknown> = {
   'projects.visit.remind': { entityId: 1 },
   // AU1: the nightly demotion check, the platform's alone.
   'agents.autonomy.demote_check': { entityId: 1 },
+  // The sign-ins of people who left, the platform's alone.
+  'hr.sign_in.close_left': { entityId: 1 },
   // HR3: a month's close and the incentive ledger's moves on their events, the platform's alone.
   'hr.incentive.close': { entityId: 1, month: '2026-01' },
   'hr.incentive.release': { entityId: 1, orderId: newId(), eventId: newId() },

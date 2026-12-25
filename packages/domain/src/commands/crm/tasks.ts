@@ -23,6 +23,7 @@ import {
   type TaskParams,
   type TaskRecord,
 } from '../../state-machines/machines/task';
+import { withinCallingHours } from '../../telecom/dial-policy';
 import { requireEntity } from './opportunity-shared';
 import { recordReversal } from '../agents/demotion';
 
@@ -132,6 +133,12 @@ export const createTask = defineCommand({
     }
     const dueAt = new Date(input.dueAt);
     fireTask(ctx, { state: null }, 'create', { dueAt });
+    if (input.kind === 'callback' && !withinCallingHours(dueAt)) {
+      throw new DomainError('validation_failed', 'a call back is set inside the calling hours', {
+        reason: 'callback_outside_calling_hours',
+        issues: [{ path: 'dueAt', message: 'callback_outside_calling_hours' }],
+      });
+    }
 
     const assigneeId = input.assigneeId ?? ctx.principal.id;
     if (assigneeId !== ctx.principal.id) await colleague(ctx, assigneeId, input.entityId);

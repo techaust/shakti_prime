@@ -42,7 +42,7 @@ export function DayMap({ tileUrl, points }: { tileUrl: string; points: readonly 
       dot.setAttribute('role', 'img');
       dot.setAttribute(
         'aria-label',
-        t('marker', { projectNo: p.projectNo, time: istTime(p.startsAt) }),
+        t('marker', { name: p.customerName ?? p.projectNo, time: istTime(p.startsAt) }),
       );
       return new Marker({ element: dot }).setLngLat([p.lng ?? 0, p.lat ?? 0]).addTo(map);
     });

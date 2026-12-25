@@ -1,4 +1,4 @@
-import { newId, type Principal, type StaffRoleKey } from '@shakti/contracts';
+import { newId, type Principal, type ProjectCycleDto, type StaffRoleKey } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -421,4 +421,21 @@ export async function removeReportData(data: ReportData): Promise<void> {
       if (data.hub.made) await tx`delete from warehouses where id = ${data.hub.id}`;
     }),
   );
+}
+
+/**
+ * The steps the projects of the days themselves have. A step where any other project of the company
+ * waits now is a row too, whichever days are chosen (docs/runs/phase7/vs-insight.md, review F4), and
+ * the suites before this one leave such projects: each of those rows says how many wait there and
+ * times nothing, or this fails.
+ */
+export function stepsOfTheDays(rows: ProjectCycleDto['rows']): ProjectCycleDto['rows'] {
+  const own = rows.filter((r) => r.done + r.skipped + r.open > 0);
+  for (const row of rows) {
+    if (own.includes(row)) continue;
+    if (row.waitingNow === 0 || row.medianDays !== null || row.p90Days !== null) {
+      throw new Error(`${row.key} is a row though nobody waits there, or times what is not there`);
+    }
+  }
+  return own;
 }

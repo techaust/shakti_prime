@@ -33,6 +33,12 @@ export interface ScheduleDefaults {
   readonly workingDay: { readonly startMin: number; readonly endMin: number };
 }
 
+/**
+ * What becomes of the sign-in of a person HR marked as left: the Executives are told, and close it
+ * themselves (`tell`), or the platform closes it the night after the last day (`close`).
+ */
+export type SignInAfterLeaving = 'tell' | 'close';
+
 export interface WorkshopDefaults {
   readonly tax: {
     readonly placeOfSupplyOrder: readonly SupplySource[];
@@ -81,6 +87,11 @@ export interface WorkshopDefaults {
     /** Days without a movement after which ageing and the home flag an item held (STOCK-1). */
     readonly noMovementDays: number;
   };
+  // R3 warranty claims
+  readonly warranty: {
+    /** Days a claim waits for its vendor's answer before a person has to ask for it. */
+    readonly vendorAnswerDays: number;
+  };
   // HR1 people and leave
   readonly hr: {
     /** The working day in IST, `HH:MM`, which a new shift starts from on the Shifts screen. */
@@ -93,6 +104,8 @@ export interface WorkshopDefaults {
     readonly graceMinutes: number;
     /** A day with fewer hours worked than this counts as half a day (HR2). */
     readonly halfDayUnderHours: number;
+    /** What becomes of the sign-in of a person who left; an Executive's is another Executive's to close. */
+    readonly signInAfterLeaving: SignInAfterLeaving;
     // HR2 attendance review
     /**
      * What a working day with a check-in and no check-out counts as until a regularisation gives
@@ -568,6 +581,11 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     /** Phase 3 design §8.2, §10: stock without movement for 180 days in ageing. For STOCK-1. */
     noMovementDays: 180,
   },
+  // R3 warranty claims
+  warranty: {
+    /** Decided by the owner on 24-12-2026: a claim that waits 15 days for the vendor asks for a person. */
+    vendorAnswerDays: 15,
+  },
   // HR1 people and leave: HR-1's answer of 02-11-2026 (docs/03-roadmap-appendix/phase5.md §10).
   hr: {
     workdayStart: '09:30',
@@ -576,6 +594,11 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     workingDaysPerMonth: 26,
     graceMinutes: 10,
     halfDayUnderHours: 4,
+    // The owner's decision of 25-12-2026: it closes by itself in the night after the last day, but an
+    // Executive's, which another Executive closes (docs/runs/phase7/fu-sign-in-closes.md). The words
+    // that say so are `leaving` and `notifications` in the message catalogue and the help of People
+    // and Staff: they change with it.
+    signInAfterLeaving: 'close',
     // HR2 attendance review
     missingCheckOut: 'half_day',
     leaveTypes: [],

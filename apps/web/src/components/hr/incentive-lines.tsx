@@ -15,7 +15,7 @@ export async function IncentiveLines({
   statement: Pick<IncentiveStatementDto, 'lines' | 'totals'>;
   caption: string;
 }) {
-  const t = await getTranslations('incentives.lines');
+  const t = await getTranslations('incentiveMonth.lines');
   const metrics = await getTranslations('incentives.metric');
   const note = (l: IncentiveStatementLineDto): string | null => {
     if (l.outcome !== 'earned') return t(`outcome.${l.outcome}`);
@@ -83,6 +83,7 @@ export async function IncentiveLines({
     {
       id: 'earned',
       header: t('earned'),
+      phonePlace: 'end',
       align: 'end',
       numeric: true,
       cell: (l) => <span className="font-medium">{formatRupees(l.amount)}</span>,

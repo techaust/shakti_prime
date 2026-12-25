@@ -2,6 +2,7 @@ import { DomainError } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type { AttendancePerson } from './attendance-load';
+import { onStaffSql } from './on-staff';
 
 // Who the attendance queries are about: the caller's own staff records, the people their
 // attendance grant covers (the definers `app.attendance_roster()` and `app.attendance_people()`,
@@ -30,7 +31,7 @@ export async function ownRecords(ctx: PeopleContext): Promise<AttendancePerson[]
       shiftId: e.shiftId,
       joinedOn: e.joinedOn,
       leftOn: e.leftOn,
-      active: e.active,
+      active: onStaffSql(e.leftOn),
     })
     .from(e)
     .where(and(eq(e.userId, ctx.principal.id), inArray(e.entityId, [...ctx.entityIds])))

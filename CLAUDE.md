@@ -95,7 +95,7 @@ The apps and packages, and which may import which: [AGENTS §3](AGENTS.md#3-repo
 - `pnpm db:seed` is safe to re-run after any Admin edit: it writes only code-owned columns (keys, codes, kinds, segments, channels), adds missing rows (a new stage goes last when its position is taken), restores the grants of roles no Executive has customised (`roles.customised_at` null), gives a customised role only permissions created after its customisation, and never overwrites an entity.
 - First sign-in locally: `pnpm --filter web invite-executive -- --email <you> --name <name>` prints the set-password link (add `--force` when the suites have already created Executive users).
 - To check a flow in the browser without an authenticator app, use a person in a role outside Executive, GM and Accounts.
-  - Make one as the first Executive: Admin › Team members › Invite a person (a tele-caller of Shakti Supreme is enough). The console mailer prints the set-password link in the dev server log (on the PC, read it with the desktop app's preview logs); the forgotten-password screen sends a new link the same way.
+  - Make one as the first Executive: Admin › People › Invite a person (a tele-caller of Shakti Supreme is enough). The console mailer prints the set-password link in the dev server log (on the PC, read it with the desktop app's preview logs); the forgotten-password screen sends a new link the same way.
   - The local Turnstile test keys always pass.
 
 ### Adding a table or a command

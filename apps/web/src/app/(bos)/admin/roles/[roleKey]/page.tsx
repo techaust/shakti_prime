@@ -1,15 +1,16 @@
 import { STAFF_ROLE_KEYS, type StaffRoleKey } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
+import { StatusBadge } from '@shakti/ui';
+import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getRoleGrants } from '../../../../../actions/admin';
 import { RoleEditor } from '../../../../../components/roles/role-editor';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { ReadFailed } from '../../../../../components/companies/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { navRequires } from '../../../../../nav';
+import { formatDate } from '../../../../../screens/format';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -40,27 +41,34 @@ export default async function RolePage({ params }: { params: Promise<{ roleKey: 
   const { access } = await screenAccess(navRequires('admin-roles'));
   const { roleKey } = await params;
   if (!isStaffRole(roleKey)) notFound();
-  const t = await getTranslations('adminRoles');
-  const roles = await getTranslations('roles');
-  const back = (
-    <Button variant="secondary" asChild>
-      <Link href="/admin/roles">{t('back')}</Link>
-    </Button>
-  );
   const page = await getRoleGrants({ roleKey });
-  const holdsRole = access.entities.some((e) => e.roleKey === roleKey);
+  if (!page.ok) {
+    const t = await getTranslations('adminRoles');
+    const roles = await getTranslations('roles');
+    return (
+      <Page title={roles(roleKey)} back={{ href: '/admin/roles', label: t('back') }} width="form">
+        <ReadFailed failure={firstFailure(page)} />
+      </Page>
+    );
+  }
+  const t = await getTranslations('adminRoles');
+  const { customisedAt } = page.data.role;
   return (
-    <Page
-      title={t('roleTitle', { role: roles(roleKey) })}
-      description={t('roleIntro')}
-      actions={back}
-      width="detail"
-    >
-      {page.ok ? (
-        <RoleEditor initial={page.data} holdsRole={holdsRole} />
-      ) : (
-        <FailureMessage failure={firstFailure(page)} />
-      )}
-    </Page>
+    <RoleEditor
+      initial={page.data}
+      holdsRole={access.entities.some((e) => e.roleKey === roleKey)}
+      badge={
+        customisedAt === null ? undefined : (
+          <StatusBadge>{t('customised', { date: formatDate(customisedAt) })}</StatusBadge>
+        )
+      }
+      notice={
+        page.data.groupScope ? undefined : (
+          <div role="note">
+            <NoticeBand tone="plain" title={t('groupScopeNotice')} />
+          </div>
+        )
+      }
+    />
   );
 }

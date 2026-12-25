@@ -55,21 +55,31 @@ function SortHeading({
 }) {
   const { by, now } = sort;
   const Sign = now === undefined ? SortableIcon : now.order === 'asc' ? RisingIcon : OpenDownIcon;
+  const sign = (
+    <Sign aria-hidden className={join(ICON_SIZE.inline, 'absolute inline', !atEnd && 'ml-1')} />
+  );
   return cloneElement(by, {
     className: join(
       // High enough to press, and level with the headings that sort nothing.
-      'hover:text-text -my-1 inline-flex min-h-6 items-center align-middle gap-1 rounded-sm text-left',
+      'hover:text-text relative -my-1 inline-flex min-h-6 items-center align-middle rounded-sm text-left',
       // For a finger it is as high as the whole heading, with the space around it.
       'max-md:min-h-control-phone max-md:-my-2',
       // The words stay over their figures.
-      atEnd && 'flex-row-reverse text-right',
+      atEnd && 'text-right',
       now !== undefined && 'text-text font-semibold',
     ),
-    children: (
-      <>
-        <span>{header}</span>
-        <Sign aria-hidden className={join(ICON_SIZE.inline, 'shrink-0')} />
-      </>
+    // The sign stands at the last word, or before the first where the words end over their figures,
+    // on however many lines they are: its room is the words' own padding, which goes with that word.
+    children: atEnd ? (
+      <span>
+        {sign}
+        <span className="pl-5">{header}</span>
+      </span>
+    ) : (
+      <span className="pr-5">
+        {header}
+        {sign}
+      </span>
     ),
   });
 }

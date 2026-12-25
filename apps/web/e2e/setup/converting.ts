@@ -10,10 +10,10 @@
 // catalogue, GST rates and price list screenshots do not show one.
 import { newId } from '@shakti/contracts';
 import { asMigrator, principalFor, testPhoneEnding } from '@shakti/db/testing';
-import { createLead, executeCommand, recordSizing, setAccountTier } from '@shakti/domain';
+import { createLead, executeCommand, recordSizing } from '@shakti/domain';
 import { CONVERTING_LEADS } from '../converting-fixtures';
 import { QUOTE_JOURNEY_COMPANY } from '../support/users';
-import { QUOTE_JOURNEY_IDS } from './quotes';
+import { giveTier, QUOTE_JOURNEY_IDS } from './quotes';
 
 // Shakti Motor Pumps, where the quote journeys work too: the security suite's fixtures own the
 // quote series of company 1 and fail if a journey has numbered a quote there.
@@ -53,11 +53,7 @@ async function freshLeads(ownerId: string, executiveId: string): Promise<void> {
     });
     made[key] = { leadId: created.id, accountId: created.account.id };
     // The customer is on the journeys' tier, so the quote form has a price list.
-    await executeCommand(executive, {}, setAccountTier, {
-      entityId: ENTITY,
-      accountId: created.account.id,
-      tierId: SEEDED.tier,
-    });
+    await giveTier(executive, ENTITY, created.account.id, SEEDED.tier);
     // At Qualified, as the handover leaves a lead. Set directly: moving it through the stage command
     // would ask for a handover, which would take the lead from this converter.
     await asMigrator(
@@ -93,7 +89,9 @@ async function freshLeads(ownerId: string, executiveId: string): Promise<void> {
                                   price_list_id, scheme, place_of_supply_state, supply_kind, valid_until,
                                   state, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total,
                                   created_by)
-               values (${quoteId}, ${ENTITY}, ${`CNV/Q/${newId()}`}, '2026-27', ${lead.leadId}, ${lead.accountId},
+               values (${quoteId}, ${ENTITY},
+                       (select 'CNV/Q/2026-27/' || lpad((count(*) + 1)::text, 4, '0')
+                          from quotes where quote_no like 'CNV/Q/%'), '2026-27', ${lead.leadId}, ${lead.accountId},
                        ${SEEDED.tier}, ${SEEDED.list}, 'none', '08', 'intra',
                        ${new Date(Date.now() + validForMs).toISOString()}, 'sent',
                        60000.00, 3600.00, 3600.00, 0, 7200.00, 0, 67200.00, ${ownerId})`,

@@ -377,12 +377,15 @@ describe('the webhook worker and its failure callback', () => {
       (m) =>
         m`update webhook_inbox set claimed_until = now() - interval '5 minutes' where id = ${id}`,
     );
-    // The row arrived just now; the sweep takes rows idle a minute, so it is aged as the owner.
+    // The row arrived just now; the sweep takes rows idle a minute, so it is aged as the owner. It
+    // takes 200 at a time, the oldest first, so this one is older than those other files left.
     await asMigrator((m) => m`alter table webhook_inbox disable trigger webhook_inbox_guard`);
     try {
       await asMigrator(
         (m) =>
-          m`update webhook_inbox set received_at = now() - interval '5 minutes' where id = ${id}`,
+          m`update webhook_inbox
+               set received_at = (select min(received_at) from webhook_inbox) - interval '5 minutes'
+             where id = ${id}`,
       );
     } finally {
       await asMigrator((m) => m`alter table webhook_inbox enable trigger webhook_inbox_guard`);
@@ -562,7 +565,9 @@ describe('the sweep keeps to its time (review 7)', () => {
     try {
       await asMigrator(
         (m) =>
-          m`update webhook_inbox set received_at = now() - interval '5 minutes' where id = ${id}`,
+          m`update webhook_inbox
+               set received_at = (select min(received_at) from webhook_inbox) - interval '5 minutes'
+             where id = ${id}`,
       );
     } finally {
       await asMigrator((m) => m`alter table webhook_inbox enable trigger webhook_inbox_guard`);

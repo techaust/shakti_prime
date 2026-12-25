@@ -2,7 +2,13 @@
 // on the server from their grants per company (docs/03-roadmap-appendix/phase3.md §9.1). Hiding a
 // company or a button is a courtesy: every query and command checks again.
 
-import { hasGrant, type PermissionGrant, type Principal } from '@shakti/contracts';
+import {
+  hasGrant,
+  type PermissionGrant,
+  type PermissionKey,
+  type Principal,
+} from '@shakti/contracts';
+import type { SourcePurpose } from '../../../../components/returns/source-finder';
 
 interface CompanyAccess {
   entityId: number;
@@ -26,6 +32,24 @@ export function stockCompanies(
   );
 }
 
+/** The right each needs in the company of what it starts from. */
+const SOURCE_RIGHT = {
+  customer: 'inventory.stock.adjust',
+  supplier: 'procurement.grn.write',
+  leftovers: 'inventory.stock.adjust',
+} as const satisfies Record<SourcePurpose, PermissionKey>;
+
+/** The companies where the person may start a return or log leftovers, by id. */
+export function sourceCompanies(
+  purpose: SourcePurpose,
+  principal: Pick<Principal, 'entityIds'>,
+  entities: readonly CompanyAccess[],
+): Record<number, string> {
+  const right = SOURCE_RIGHT[purpose];
+  const may = entities.filter((e) => hasGrant(e.grants, right, 'entity'));
+  return stockCompanies(principal, may);
+}
+
 /** Which kinds of return these grants work: the ledger's grants beside the commands'. */
 export function returnGrants(grants: readonly PermissionGrant[]): {
   customer: boolean;
@@ -39,4 +63,17 @@ export function returnGrants(grants: readonly PermissionGrant[]): {
       hasGrant(grants, 'procurement.grn.write', 'entity') &&
       hasGrant(grants, 'procurement.po.write', 'entity'),
   };
+}
+
+/**
+ * The company a list stands on: the one the address names; else every company of the top bar while
+ * the person reads each of them, since a list over several takes the right in each, and else the
+ * first they read.
+ */
+export function listedCompany(
+  asked: number | undefined,
+  read: readonly number[],
+  viewed: readonly number[],
+): number | undefined {
+  return asked ?? (read.length === 1 || read.length < viewed.length ? read[0] : undefined);
 }

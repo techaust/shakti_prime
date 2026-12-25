@@ -1,33 +1,85 @@
 'use client';
 
 import type { ThreadViewDto, WhatsAppMessageDto } from '@shakti/contracts';
-import { Button, EmptyState, Field, Input, Select, StatusBadge, Textarea, toast } from '@shakti/ui';
+import { Button, Skeleton, StatusBadge, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
+import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { forwardRef, useEffect, useId, useState } from 'react';
-import {
-  loadThread,
-  returnThread,
-  sendWhatsAppMessage,
-  takeOverThread,
-} from '../../actions/messaging';
-import { FailureMessage } from '../../components/screens/failure';
-import { ConciergeDraftLine } from '../concierge/draft-line';
+import { forwardRef, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { rejectSuggestion } from '../../actions/agents';
+import { loadThread, recheckThread, returnThread, takeOverThread } from '../../actions/messaging';
+import { useLoadedAhead } from '../../components/calling/loaded-ahead';
+import { nearDay, useToday } from '../../components/calling/near-time';
+import { PartFailure } from '../../components/calling/signal';
+import { whenHere } from '../../components/calling/when-here';
+import { useCommand, useQuery, type CommandFailure } from '../../components/screens/use-command';
+import { PageMore } from '../../components/shell/page-more';
+import { EndedDraft, SuggestedDraft, useDraft } from '../concierge/draft-line';
 import { draftLineKey } from '../concierge/keys';
-import { VisitOffersLine } from '../concierge/visit-offers';
-import { useCommand, useQuery } from '../../components/screens/use-command';
 import { MESSAGING_REFUSALS, WHATSAPP_MESSAGE_STATUSES } from '../contract-values';
 import { customerHref, isOneOf } from '../customers';
 import { sizeParts } from '../files';
-import { formatDateTime, formatPhone } from '../format';
-import { CustomerFile } from './customer-file';
+import { formatDate, formatPhone, formatTime } from '../format';
+import { istDay } from '../ist';
+import { ChatSkeleton } from './chat-skeleton';
+import { ReplyBox, ReplyFrame } from './reply-box';
+import { isAnswered, lastOf, readAgain, withEarlier, type ShownChat } from './shown-chat';
+import { WAITING_POLL_MS } from './waiting';
+
+const loadReady = whenHere(() => import('./ready-message').then((m) => m.ReadyMessage));
+const loadFile = whenHere(() => import('./customer-file').then((m) => m.CustomerFile));
+const loadOffers = whenHere(() =>
+  import('../concierge/visit-offers').then((m) => m.VisitOffersLine),
+);
+/** What a chat may show next, which must be here should the signal go. */
+const OPENS_LATER = [loadReady, loadFile];
+
+const ReadyMessage = dynamic(loadReady, { loading: () => <Skeleton className="h-40 w-full" /> });
+const CustomerFile = dynamic(loadFile, { loading: () => <Skeleton className="h-9 w-40" /> });
+/** Reads its own offers, and shows nothing until there are any. */
+const VisitOffersLine = dynamic(loadOffers, { loading: () => null });
+
+/** Whether some of a message stands in sight: in the messages' own box, or on the page. */
+function inSight(message: Element, inside: Element | null): boolean {
+  const { top, bottom } = message.getBoundingClientRect();
+  const frame = inside?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+  return top < frame.bottom && bottom > frame.top;
+}
+
+/** The messages in order, a line for each day. */
+function byDay(messages: readonly WhatsAppMessageDto[]) {
+  const days: { day: string; messages: WhatsAppMessageDto[] }[] = [];
+  for (const message of messages) {
+    const day = istDay(new Date(message.createdAt));
+    const last = days.at(-1);
+    if (last?.day === day) last.messages.push(message);
+    else days.push({ day, messages: [message] });
+  }
+  return days;
+}
+
+/** "Today", "Yesterday", or the date. */
+function DayMark({ at }: { at: string }) {
+  const t = useTranslations('messaging.day');
+  const near = nearDay(new Date(at), useToday());
+  return (
+    <p className="text-text-muted text-caption text-center">
+      <time dateTime={istDay(new Date(at))}>
+        {near === 'today' || near === 'yesterday' ? t(near) : formatDate(new Date(at))}
+      </time>
+    </p>
+  );
+}
 
 /**
- * One WhatsApp chat (docs/03-roadmap-appendix/phase2.md §6.1): its messages oldest first with each
- * outbound message's status, files opened through their checks, the reply window, the opt-out and
- * who answers; a reply box while the window is open, else the company's approved templates. The
- * customer's text is shown as stored, masked. Every change goes through its command, then the chat
- * is read again; `onAnswered` runs when that read says no reply is waited for any more.
+ * One WhatsApp chat (docs/03-roadmap-appendix/phase2.md §6.1; docs/runs/phase7/vs-leads.md, point
+ * 5), in Messages, on a lead and on the customer's page: whose it is, its messages by day with each
+ * outbound one's status, files opened through their checks, and one reply box while the customer
+ * may be written to freely, else a ready message. Who answers, the assistant or people, is under
+ * More. The customer's text is shown as stored, masked. Every change goes through its command, then
+ * the chat is read again.
  */
 export const WhatsAppThread = forwardRef<
   HTMLTextAreaElement,
@@ -35,84 +87,238 @@ export const WhatsAppThread = forwardRef<
     entityId: number;
     threadId: string;
     initial?: ThreadViewDto | undefined;
+    /** The chat's company, for a reader of several. */
+    company?: string | undefined;
+    /**
+     * The chat is a screen of its own on a phone: it opens at the newest message, with the reply box
+     * in sight. On a customer's or a lead's page the page's own buttons stand there.
+     */
+    startsAtEnd?: boolean;
+    /** The heading's level: 3 under a heading of the page's part. */
+    level?: 2 | 3;
+    /** A read of the chat says that no reply is waited for any more. */
     onAnswered?: () => void;
   }
->(function WhatsAppThread({ entityId, threadId, initial, onAnswered }, replyRef) {
+>(function WhatsAppThread(
+  { entityId, threadId, initial, company, startsAtEnd = false, level = 2, onAnswered },
+  replyRef,
+) {
   const t = useTranslations('messaging.thread');
-  const id = useId();
-  const [view, setView] = useState<ThreadViewDto | undefined>(initial);
-  const [earlier, setEarlier] = useState<WhatsAppMessageDto[]>([]);
-  const [cursor, setCursor] = useState<string | null>(initial?.nextCursor ?? null);
-  // How often the chat was read again: the assistant's draft is read with it.
-  const [reads, setReads] = useState(0);
-  const read = useQuery<ThreadViewDto>();
+  const reply = useTranslations('messaging.reply');
+  useLoadedAhead(OPENS_LATER);
+  const [chat, setChat] = useState<ShownChat | undefined>(
+    initial === undefined ? undefined : { view: initial, earlier: [], cursor: initial.nextCursor },
+  );
+  const { view, earlier = [], cursor = null } = chat ?? {};
+  // How often the chat was read, by a person's act or by itself: the assistant's draft is read with it.
+  const [reads, setReads] = useState({ count: 0, quiet: false });
+  // How often something came of that, for the parts that need no look every few seconds.
+  const [changes, setChanges] = useState(0);
+  const [ready, setReady] = useState(false);
+  const { load, pending, failure } = useQuery<ThreadViewDto>();
   const more = useQuery<ThreadViewDto>();
+  const box = useRef<HTMLOListElement>(null);
+  const Heading = level === 2 ? 'h2' : 'h3';
 
-  function reload() {
-    read.load(
-      () => loadThread({ entityId, threadId }),
-      (data) => {
-        setView(data);
-        setEarlier([]);
-        setCursor(data.nextCursor);
-        setReads((n) => n + 1);
-        if (!data.thread.needsReply) onAnswered?.();
-      },
-    );
-  }
-
+  /** Which read was asked for last, and which is shown: an older answer that comes late is dropped. */
+  const asked = useRef(0);
+  const answered = useRef(0);
+  const newestRead = useRef(initial === undefined ? undefined : lastOf(initial));
+  const read = useCallback(
+    (by: typeof loadThread) => {
+      const turn = (asked.current += 1);
+      load(
+        () => by({ entityId, threadId }),
+        (data) => {
+          if (turn < answered.current) return;
+          answered.current = turn;
+          setChat((shown) => readAgain(shown, data));
+          const quiet = by === recheckThread;
+          setReads(({ count }) => ({ count: count + 1, quiet }));
+          if (!quiet || lastOf(data) !== newestRead.current) setChanges((n) => n + 1);
+          newestRead.current = lastOf(data);
+        },
+      );
+    },
+    [load, entityId, threadId],
+  );
+  const reload = useCallback(() => {
+    read(loadThread);
+  }, [read]);
   useEffect(() => {
     if (initial === undefined) reload();
     // Read once for the chat it is given; a new chat mounts afresh (its key).
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload is the same read for this chat
-  }, []);
+  }, [initial, reload]);
+
+  // Read again by itself while the page is in sight: the customer may write, and the assistant
+  // files its draft after that.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState === 'visible') read(recheckThread);
+    };
+    const timer = window.setInterval(again, WAITING_POLL_MS);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [read]);
+
+  const tellAnswered = useEffectEvent(() => onAnswered?.());
+  useEffect(() => {
+    if (view?.thread.needsReply === false) tellAnswered();
+  }, [view]);
+
+  const mayAnswer = view?.canSend === true && !view.thread.optedOut;
+  const draft = useDraft({ entityId, threadId, reads, off: !mayAnswer });
+
+  // The newest message stands in sight as the chat opens and as one is sent: at the end of the
+  // messages' own box, or of the page where a phone shows them whole.
+  const newest = view?.messages[0]?.id;
+  const shown = useRef<string>(undefined);
+  /** The newest message as the person sent something of their own; undefined until they do. */
+  const [repliedOn, setRepliedOn] = useState<string | null>();
+  /** The person's own last message, which they have read before the chat is read again with it. */
+  const [ownLast, setOwnLast] = useState<string>();
+  /**
+   * What a send was refused for, as it was not read yet: it is said above the reply, and the
+   * message comes into sight with the next read.
+   */
+  const [unread, setUnread] = useState<{ attempt: number; what: 'newMessage' | 'readyChanged' }>();
+  const showNew = useRef(false);
+  const messagesNow = view?.messages;
+  useEffect(() => {
+    const list = box.current;
+    if (newest === undefined || list === null || shown.current === newest) return;
+    const before = messagesNow?.findIndex((message) => message.id === shown.current) ?? -1;
+    const first = shown.current === undefined;
+    const own = repliedOn === (shown.current ?? null) || showNew.current;
+    showNew.current = false;
+    shown.current = newest;
+    const inBox = list.scrollHeight > list.clientHeight;
+    // One that comes by itself moves nobody who reads further up, or elsewhere on the page.
+    const last = list.children[list.children.length - 1 - before];
+    if (!first && !own && !(before !== -1 && last && inSight(last, inBox ? list : null))) return;
+    if (inBox) list.scrollTop = list.scrollHeight;
+    else if (startsAtEnd || !first) list.lastElementChild?.scrollIntoView({ block: 'nearest' });
+  }, [newest, messagesNow, repliedOn, startsAtEnd]);
+
+  // What the customer wrote last is answered, or the person's own reply is a moment from standing
+  // here: a draft for it, whenever it was filed, would answer them twice. It is not offered, and
+  // where the person answered here it is set aside, so that nobody else sends it either.
+  const answeredHere = repliedOn !== undefined;
+  const { draft: filed, drop } = draft;
+  const isOver =
+    view !== undefined &&
+    (isAnswered(view, filed) || (answeredHere && repliedOn === (newest ?? null)));
+  const late = isOver && answeredHere && filed?.decidable === true ? filed.itemId : undefined;
+  const { run: setAside } = useCommand(rejectSuggestion, `draft-late:${threadId}`);
+  useEffect(() => {
+    if (late === undefined) return;
+    setAside({ entityId, itemId: late }, drop, { subject: late, onFailed: drop });
+  }, [late, setAside, entityId, drop]);
 
   if (view === undefined) {
-    return <FailureMessage failure={read.failure} />;
+    return failure === undefined ? (
+      <ChatSkeleton />
+    ) : (
+      <PartFailure failure={failure} onRetry={reload} />
+    );
   }
   const { thread } = view;
+  // The customer's records went and the number with them: nothing here is theirs to have stopped.
+  const erased = thread.number === null;
   // The page's newest messages first, then the earlier pages; shown oldest first.
   const messages = [...view.messages, ...earlier].reverse();
+  // Ids stand in the order of the messages, so the later of the two is the greater one.
+  const lastRead =
+    [newest, ownLast]
+      .filter((id) => id !== undefined)
+      .sort()
+      .at(-1) ?? null;
+  const sent = (message?: WhatsAppMessageDto) => {
+    setRepliedOn(newest ?? null);
+    setOwnLast(message?.id);
+    setUnread(undefined);
+    setReady(false);
+    reload();
+  };
+  const notAsRead = ({ asRead }: CommandFailure) => {
+    if (asRead === undefined) return;
+    const what = asRead.changed.includes('newestMessageId') ? 'newMessage' : 'readyChanged';
+    setUnread((before) => ({ attempt: (before?.attempt ?? 0) + 1, what }));
+    showNew.current = what === 'newMessage';
+    reload();
+  };
+  const number = thread.number === null ? undefined : formatPhone(thread.number);
+  const name = thread.customerName ?? number ?? t('numberRemoved');
+  const found = isOver ? null : filed;
+  const sendable =
+    found?.decidable === true && !found.visitEnded && thread.windowOpen ? found : undefined;
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" aria-busy={read.pending}>
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <p className="font-medium">
-            {thread.customerName ??
-              (thread.number === null
-                ? t('numberRemoved')
-                : t('chatWith', { number: formatPhone(thread.number) }))}
+    <div
+      className={`flex min-w-0 flex-col gap-4 ${
+        // What a phone shows between its two bars, less the way back to the list.
+        startsAtEnd
+          ? 'max-md:min-h-[calc(100dvh-var(--spacing-topbar)-var(--spacing-phone-bar)-6rem)]'
+          : ''
+      }`}
+      aria-busy={pending}
+    >
+      <div className="border-border flex min-w-0 items-start justify-between gap-3 border-b pb-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <Heading className={`min-w-0 break-words ${level === 2 ? 'text-h2' : 'text-h3'}`}>
+            {thread.accountId === null ? (
+              name
+            ) : (
+              <Link
+                href={customerHref(thread.accountId, entityId)}
+                className="underline underline-offset-4"
+              >
+                {name}
+              </Link>
+            )}
+          </Heading>
+          <p className="text-text-muted break-words">
+            {[thread.customerName === null ? undefined : number, company]
+              .filter((part) => part !== undefined)
+              .join(', ')}
           </p>
-          {thread.number === null ? null : (
-            <p className="text-text-muted text-sm">{formatPhone(thread.number)}</p>
-          )}
+          {thread.optedOut && !erased ? (
+            <span>
+              <StatusBadge tone="danger">{t('optedOut')}</StatusBadge>
+            </span>
+          ) : null}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {thread.optedOut ? <StatusBadge tone="danger">{t('optedOut')}</StatusBadge> : null}
-          <StatusBadge tone={thread.handledBy === 'people' ? 'accent' : 'neutral'}>
-            {t(thread.handledBy)}
-          </StatusBadge>
-          {view.canSend ? <Handover entityId={entityId} view={view} onChanged={reload} /> : null}
-        </div>
+        <ChatMore
+          entityId={entityId}
+          view={view}
+          name={name}
+          onChanged={reload}
+          onReady={
+            mayAnswer && thread.windowOpen && !ready && view.templates.length > 0
+              ? () => {
+                  setReady(true);
+                }
+              : undefined
+          }
+        />
       </div>
-      {view.assistantOn ? null : <p className="text-text-muted text-sm">{t('peopleOnly')}</p>}
-      <FailureMessage failure={read.failure ?? more.failure} />
+      <PartFailure failure={failure ?? more.failure} onRetry={reload} />
       {thread.accountId === null && thread.number !== null ? (
         <Holders view={view} entityId={entityId} />
       ) : null}
       {cursor === null ? null : (
         <Button
-          size="sm"
           variant="secondary"
-          className="self-start"
-          disabled={more.pending}
+          className="self-center"
+          pending={more.pending}
           onClick={() => {
             more.load(
               () => loadThread({ entityId, threadId, cursor }),
               (data) => {
-                setEarlier((shown) => [...shown, ...data.messages]);
-                setCursor(data.nextCursor);
+                setChat((shown) => withEarlier(shown, data));
               },
             );
           }}
@@ -120,46 +326,89 @@ export const WhatsAppThread = forwardRef<
           {t('showEarlier')}
         </Button>
       )}
-      <ol aria-label={t('messagesLabel')} className="flex flex-col gap-2">
-        {messages.map((m) => (
-          <MessageItem key={m.id} message={m} entityId={entityId} offersHeld={view.offersHeld} />
-        ))}
+      <ol
+        ref={box}
+        aria-label={t('messagesLabel')}
+        // It scrolls inside itself beside its list, so the keyboard must reach it.
+        tabIndex={0}
+        className={`flex min-w-0 flex-col gap-2 md:max-h-[55dvh] md:overflow-y-auto md:pr-1 ${startsAtEnd ? 'max-md:scroll-mb-64' : ''}`}
+      >
+        {byDay(messages).flatMap(({ day, messages: ofDay }) =>
+          ofDay.map((message, index) => (
+            <MessageItem
+              key={message.id}
+              message={message}
+              entityId={entityId}
+              offersHeld={view.offersHeld}
+              erased={erased}
+              day={index === 0 ? day : undefined}
+            />
+          )),
+        )}
       </ol>
-      <p className="text-text-muted text-sm">
-        {thread.windowOpen && thread.windowOpenUntil !== null
-          ? t.rich('windowOpen', {
-              when: formatDateTime(thread.windowOpenUntil),
-              time: (chunks) => <time dateTime={thread.windowOpenUntil ?? ''}>{chunks}</time>,
-            })
-          : t('windowClosed')}
-      </p>
       {/* J9: the visit times the assistant offered here, and the customer's pick. */}
       <VisitOffersLine
-        key={`visits:${draftLineKey(view.messages[0]?.id, reads)}`}
+        key={`visits:${draftLineKey(view.messages[0]?.id, changes)}`}
         entityId={entityId}
         threadId={thread.id}
       />
-      {view.canSend && !thread.optedOut ? (
-        <ConciergeDraftLine
-          key={draftLineKey(view.messages[0]?.id, reads)}
-          entityId={entityId}
-          threadId={thread.id}
-          onDecided={reload}
-        />
-      ) : null}
-      {thread.optedOut ? (
-        <p className="text-text-muted text-sm">{t('optedOutNote')}</p>
-      ) : view.canSend ? (
-        <Composer
-          key={String(view.messages[0]?.id)}
-          ref={replyRef}
-          id={id}
-          entityId={entityId}
-          view={view}
-          onSent={reload}
-        />
+      {erased ? null : thread.optedOut ? (
+        <p className="text-text-muted">{t('optedOutNote')}</p>
+      ) : !view.canSend ? (
+        <p className="text-text-muted">{t('readOnly')}</p>
       ) : (
-        <p className="text-text-muted text-sm">{t('readOnly')}</p>
+        <>
+          {found === null || sendable !== undefined ? (
+            <PartFailure failure={draft.failure} onRetry={draft.read} />
+          ) : found.decidable ? (
+            <EndedDraft entityId={entityId} draft={found} onDiscarded={draft.drop} />
+          ) : (
+            <SuggestedDraft draft={found} />
+          )}
+          <ReplyFrame inSight={startsAtEnd}>
+            {unread === undefined ? null : (
+              <div className="mb-3">
+                <ChangedFacts
+                  attempt={unread.attempt}
+                  title={reply(unread.what)}
+                  detail={reply(
+                    unread.what === 'newMessage' ? 'newMessageNote' : 'readyChangedNote',
+                  )}
+                  wasLabel=""
+                  nowLabel=""
+                  facts={[]}
+                />
+              </div>
+            )}
+            {thread.windowOpen && !ready ? (
+              <ReplyBox
+                ref={replyRef}
+                entityId={entityId}
+                view={view}
+                draft={sendable}
+                newest={lastRead}
+                onDraftGone={draft.drop}
+                onSent={sent}
+                onChanged={notAsRead}
+              />
+            ) : (
+              <ReadyMessage
+                entityId={entityId}
+                view={view}
+                newest={lastRead}
+                onSent={sent}
+                onChanged={notAsRead}
+                {...(thread.windowOpen
+                  ? {
+                      onClose: () => {
+                        setReady(false);
+                      },
+                    }
+                  : {})}
+              />
+            )}
+          </ReplyFrame>
+        </>
       )}
     </div>
   );
@@ -169,55 +418,74 @@ export const WhatsAppThread = forwardRef<
 const PERSON_HANDOFF = 'request';
 
 /**
- * Take the chat over from the assistant, or give it back; while no assistant answers chats
- * (`assistantOn` false), a chat with people stays with them and nothing is offered.
+ * What else can be done with a chat: open its customer, send a ready message, and take it over from
+ * the assistant or give it back. While no assistant answers chats (`assistantOn` false), a chat
+ * with people stays with them and nothing of it is offered.
  */
-function Handover({
+function ChatMore({
   entityId,
   view,
+  name,
   onChanged,
+  onReady,
 }: {
   entityId: number;
   view: ThreadViewDto;
+  name: string;
   onChanged: () => void;
+  onReady: (() => void) | undefined;
 }) {
   const t = useTranslations('messaging.thread');
-  const take = useCommand(takeOverThread, `take:${view.thread.id}`);
-  const give = useCommand(returnThread, `give:${view.thread.id}`);
-  const input = { entityId, threadId: view.thread.id };
+  const { thread } = view;
+  const take = useCommand(takeOverThread, `take:${thread.id}`);
+  const give = useCommand(returnThread, `give:${thread.id}`);
+  const input = { entityId, threadId: thread.id };
+  const items: MoreItem[] = [
+    ...(thread.accountId === null
+      ? []
+      : [
+          {
+            id: 'customer',
+            label: t('openCustomer'),
+            href: customerHref(thread.accountId, entityId),
+          },
+        ]),
+    ...(onReady === undefined ? [] : [{ id: 'ready', label: t('sendReady'), onSelect: onReady }]),
+    ...(!view.canSend
+      ? []
+      : thread.handledBy === 'assistant'
+        ? [
+            {
+              id: 'take',
+              label: t('withoutAssistant'),
+              onSelect: () => {
+                take.run({ ...input, reason: PERSON_HANDOFF }, () => {
+                  toast.success(t('takenOver'));
+                  onChanged();
+                });
+              },
+            },
+          ]
+        : view.assistantOn
+          ? [
+              {
+                id: 'give',
+                label: t('withAssistant'),
+                onSelect: () => {
+                  give.run(input, () => {
+                    toast.success(t('givenBack'));
+                    onChanged();
+                  });
+                },
+              },
+            ]
+          : []),
+  ];
   return (
-    <>
-      {view.thread.handledBy === 'assistant' ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={take.pending}
-          onClick={() => {
-            take.run({ ...input, reason: PERSON_HANDOFF }, () => {
-              toast.success(t('takenOver'));
-              onChanged();
-            });
-          }}
-        >
-          {t('takeOver')}
-        </Button>
-      ) : view.assistantOn ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          disabled={give.pending}
-          onClick={() => {
-            give.run(input, () => {
-              toast.success(t('givenBack'));
-              onChanged();
-            });
-          }}
-        >
-          {t('giveBack')}
-        </Button>
-      ) : null}
-      <FailureMessage failure={take.failure ?? give.failure} />
-    </>
+    <div className="flex max-w-xs shrink-0 flex-col items-end gap-2">
+      {items.length === 0 ? null : <PageMore label={t('more', { name })} items={items} />}
+      <PartFailure failure={take.failure ?? give.failure} />
+    </div>
   );
 }
 
@@ -225,10 +493,10 @@ function Handover({
 function Holders({ view, entityId }: { view: ThreadViewDto; entityId: number }) {
   const t = useTranslations('messaging.thread');
   if (view.holders.length === 0) {
-    return <p className="text-text-muted text-sm">{t('noHolders')}</p>;
+    return <p className="text-text-muted">{t('noHolders')}</p>;
   }
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex min-w-0 flex-col gap-1">
       <p className="text-text-muted">{t('holders')}</p>
       <ul className="flex flex-wrap gap-x-4 gap-y-1">
         {view.holders.map((h) => (
@@ -246,72 +514,94 @@ function Holders({ view, entityId }: { view: ThreadViewDto; entityId: number }) 
   );
 }
 
-/** One message: who sent it, what it says or carries, when, and how far an outbound one got. */
+/** One message: what it says or carries, who sent it and when, and how far an outbound one got. */
 function MessageItem({
   message,
   entityId,
   offersHeld,
+  erased,
+  day,
 }: {
   message: WhatsAppMessageDto;
   entityId: number;
   /** The company's offers wait: WhatsApp rates its number Low. */
   offersHeld: boolean;
+  /** The chat lost its number when the customer's records went, and its words with them. */
+  erased: boolean;
+  /** It is the first of its day, which stands above it. */
+  day: string | undefined;
 }) {
   const t = useTranslations('messaging.thread');
   const inbound = message.direction === 'inbound';
   const status =
     message.status !== null && isOneOf(WHATSAPP_MESSAGE_STATUSES, message.status)
       ? t(`status.${message.status}`)
-      : null;
+      : undefined;
+  const refused =
+    message.refusal !== null && isOneOf(MESSAGING_REFUSALS, message.refusal)
+      ? t(`refusal.${message.refusal}`)
+      : undefined;
+  const wrong = message.status === 'failed' || message.status === 'refused';
   return (
-    <li
-      className={
-        inbound
-          ? 'border-border bg-surface-2 flex max-w-xl flex-col gap-1 self-start rounded-lg border p-3'
-          : 'border-border bg-accent-soft flex max-w-xl flex-col gap-1 self-end rounded-lg border p-3'
-      }
-    >
-      <p className="text-text-muted text-xs">
-        {inbound ? t('fromCustomer') : (message.sentByName ?? t('fromSystem'))} ·{' '}
-        <time dateTime={message.createdAt}>{formatDateTime(message.createdAt)}</time>
-      </p>
-      {message.templateName === null ? null : (
-        <p className="text-sm font-medium">
-          {t('template', { name: message.templateLabel ?? t('templateUnnamed') })}
-        </p>
-      )}
-      {message.templateParams === null || message.templateParams.length === 0 ? null : (
-        <p className="text-sm">
-          {t('templateValues', { values: message.templateParams.join(', ') })}
-        </p>
-      )}
-      {message.body === null ? null : <p className="text-sm whitespace-pre-wrap">{message.body}</p>}
-      {message.kind === 'media' ? (
-        message.mediaSummary?.verdict === 'not_kept' ? (
-          <p className="text-sm">{t('videoNotKept')}</p>
-        ) : message.mediaSummary !== null ? (
-          <RemovedFile summary={message.mediaSummary} />
-        ) : message.fileId === null ? (
-          <p className="text-text-muted text-sm">{t('mediaNotKept')}</p>
-        ) : (
-          <CustomerFile entityId={entityId} message={message} />
-        )
-      ) : null}
-      {status === null ? null : (
-        <p className="text-text-muted text-xs">
-          {status}
-          {message.refusal !== null && isOneOf(MESSAGING_REFUSALS, message.refusal)
-            ? ` · ${t(`refusal.${message.refusal}`)}`
-            : ''}
-        </p>
-      )}
-      {message.isOffer && message.status === 'queued' && (offersHeld || message.isHeld) ? (
-        <p className="text-sm">
-          {t(
-            message.sentByName === null ? 'updateHeld' : offersHeld ? 'offerHeld' : 'offerWaiting',
+    <li className="flex min-w-0 flex-col gap-2">
+      {day === undefined ? null : <DayMark at={message.createdAt} />}
+      <div
+        className={
+          inbound
+            ? 'bg-surface-3 flex max-w-5/6 min-w-0 flex-col gap-1 self-start rounded-xl px-3.5 py-2.5'
+            : 'bg-accent-soft flex max-w-5/6 min-w-0 flex-col gap-1 self-end rounded-xl px-3.5 py-2.5'
+        }
+      >
+        {message.templateName === null ? null : (
+          <p className="font-medium break-words">
+            {t('template', { name: message.templateLabel ?? t('templateUnnamed') })}
+          </p>
+        )}
+        {message.templateParams === null || message.templateParams.length === 0 ? null : (
+          <p className="break-words">
+            {t('templateValues', { values: message.templateParams.join(', ') })}
+          </p>
+        )}
+        {message.body !== null ? (
+          <p className="break-words whitespace-pre-wrap">{message.body}</p>
+        ) : erased && (message.kind === 'text' || message.kind === 'button') ? (
+          <p className="text-text-muted">{t('wordsErased')}</p>
+        ) : null}
+        {message.kind === 'media' ? (
+          message.mediaSummary?.verdict === 'not_kept' ? (
+            <p>{t('videoNotKept')}</p>
+          ) : message.mediaSummary !== null ? (
+            <RemovedFile summary={message.mediaSummary} />
+          ) : message.fileId === null ? (
+            <p className="text-text-muted">{t('mediaNotKept')}</p>
+          ) : erased ? (
+            <p className="text-text-muted">{t('fileErased')}</p>
+          ) : (
+            <CustomerFile entityId={entityId} message={message} />
+          )
+        ) : null}
+        <p className={`text-caption ${wrong ? 'text-danger' : 'text-text-muted'}`}>
+          {inbound ? (
+            <span className="sr-only">{t('fromCustomer')}, </span>
+          ) : (
+            `${message.sentByName ?? t('fromSystem')}, `
           )}
+          <time dateTime={message.createdAt}>{formatTime(new Date(message.createdAt))}</time>
+          {status === undefined ? null : `, ${status}`}
+          {refused === undefined ? null : `. ${refused}`}
         </p>
-      ) : null}
+        {message.isOffer && message.status === 'queued' && (offersHeld || message.isHeld) ? (
+          <p>
+            {t(
+              message.sentByName === null
+                ? 'updateHeld'
+                : offersHeld
+                  ? 'offerHeld'
+                  : 'offerWaiting',
+            )}
+          </p>
+        ) : null}
+      </div>
     </li>
   );
 }
@@ -347,7 +637,7 @@ function RemovedFile({ summary }: { summary: NonNullable<WhatsAppMessageDto['med
         })
       : null;
   return (
-    <div className="flex flex-col gap-0.5 text-sm">
+    <div className="flex flex-col gap-0.5">
       {described === null ? null : <p>{described}</p>}
       <p className="text-text-muted">
         {keptYears === undefined ? t('noticePlain') : t('notice', { years: keptYears })}
@@ -355,111 +645,3 @@ function RemovedFile({ summary }: { summary: NonNullable<WhatsAppMessageDto['med
     </div>
   );
 }
-
-/** The reply box while the window is open, else the approved templates with their blanks. */
-const Composer = forwardRef<
-  HTMLTextAreaElement,
-  { id: string; entityId: number; view: ThreadViewDto; onSent: () => void }
->(function Composer({ id, entityId, view, onSent }, replyRef) {
-  const t = useTranslations('messaging.thread');
-  const send = useCommand(sendWhatsAppMessage, `send:${view.thread.id}`);
-  const [body, setBody] = useState('');
-  const [templateName, setTemplateName] = useState('');
-  const [values, setValues] = useState<string[]>([]);
-  const open = view.thread.windowOpen;
-  const template = view.templates.find((tpl) => tpl.name === templateName);
-  const done = () => {
-    toast.success(t('sent'));
-    onSent();
-  };
-
-  if (open) {
-    return (
-      <form
-        className="flex flex-col gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          send.run({ entityId, threadId: view.thread.id, kind: 'text', body }, done);
-        }}
-      >
-        <Field
-          id={`${id}-reply`}
-          label={t('reply')}
-          helper={t('replyHelper')}
-          actions={
-            <Button type="submit" disabled={send.pending || body.trim() === ''}>
-              {t('send')}
-            </Button>
-          }
-        >
-          <Textarea
-            ref={replyRef}
-            rows={2}
-            maxLength={4096}
-            value={body}
-            onChange={(e) => {
-              setBody(e.target.value);
-            }}
-          />
-        </Field>
-        <FailureMessage failure={send.failure} />
-      </form>
-    );
-  }
-  if (view.templates.length === 0) {
-    return <EmptyState message={t('noTemplates')} />;
-  }
-  return (
-    <form
-      className="flex flex-col gap-2"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send.run(
-          { entityId, threadId: view.thread.id, kind: 'template', templateName, params: values },
-          done,
-        );
-      }}
-    >
-      <Field id={`${id}-template`} label={t('templateLabel')}>
-        <Select
-          value={templateName}
-          onChange={(e) => {
-            const next = view.templates.find((tpl) => tpl.name === e.target.value);
-            setTemplateName(e.target.value);
-            setValues(next === undefined ? [] : next.params.map(() => ''));
-          }}
-        >
-          <option value="">{t('templateChoose')}</option>
-          {view.templates.map((tpl) => (
-            <option key={tpl.id} value={tpl.name}>
-              {tpl.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
-      {template?.params.map((meaning, index) => (
-        <Field
-          key={`${template.name}-${String(index)}`}
-          id={`${id}-value-${String(index)}`}
-          label={meaning}
-        >
-          <Input
-            maxLength={1024}
-            value={values[index] ?? ''}
-            onChange={(e) => {
-              setValues((shown) => shown.map((v, i) => (i === index ? e.target.value : v)));
-            }}
-          />
-        </Field>
-      ))}
-      <Button
-        type="submit"
-        className="self-start"
-        disabled={send.pending || template === undefined || values.some((v) => v.trim() === '')}
-      >
-        {t('sendTemplate')}
-      </Button>
-      <FailureMessage failure={send.failure} />
-    </form>
-  );
-});

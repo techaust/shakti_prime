@@ -12,7 +12,9 @@ import {
   ViewKnowledgeFileInput,
   type KnowledgeFileDetailDto,
   type KnowledgeFileDto,
+  type KnowledgeFileFactsDto,
   type KnowledgeFilePageDto,
+  type KnowledgeFileTextDto,
   type KnowledgeSearchDto,
   type Principal,
 } from '@shakti/contracts';
@@ -30,6 +32,7 @@ import {
   reindexKnowledgeFile as reindexKnowledgeFileCommand,
   searchKnowledge as searchKnowledgeQuery,
   openVaultFile,
+  readKnowledgeFileText,
   viewKnowledgeFile,
 } from '@shakti/domain';
 import { countRequest, type CapRule } from '../auth/request-cap';
@@ -51,7 +54,10 @@ import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } fr
  */
 const SEARCH_CAP: CapRule = { window: 60, max: 30 };
 
-/** `/knowledge`: the vault files the caller may read, newest first; the next page after `cursor`. */
+/**
+ * `/knowledge`: the vault files the caller may read, newest first, by name, kind and company; the
+ * next page after `cursor`.
+ */
 export async function listKnowledgeFiles(
   rawInput: unknown,
 ): Promise<ActionResult<KnowledgeFilePageDto>> {
@@ -62,8 +68,12 @@ export async function listKnowledgeFiles(
  * The first page again, read while a file is still being read: not the person's doing, so it never
  * extends their session (WEB-8).
  */
-export async function recheckKnowledgeFiles(): Promise<ActionResult<KnowledgeFilePageDto>> {
-  return toResult('recheckKnowledgeFiles', async () => listFiles(await signedInQuietly(), {}));
+export async function recheckKnowledgeFiles(
+  rawInput: unknown,
+): Promise<ActionResult<KnowledgeFilePageDto>> {
+  return toResult('recheckKnowledgeFiles', async () =>
+    listFiles(await signedInQuietly(), rawInput),
+  );
 }
 
 async function listFiles(principal: Principal, rawInput: unknown): Promise<KnowledgeFilePageDto> {
@@ -77,10 +87,13 @@ async function listFiles(principal: Principal, rawInput: unknown): Promise<Knowl
   );
 }
 
-/** One vault file the caller may read, with a recording's transcript, for its page (K3). */
+/**
+ * One vault file the caller may read, for its page (K3): a recording's transcript with it, and who
+ * added it, named to whoever may change the vault.
+ */
 export async function getKnowledgeFile(
   rawId: unknown,
-): Promise<ActionResult<KnowledgeFileDetailDto>> {
+): Promise<ActionResult<KnowledgeFileFactsDto>> {
   return toResult('getKnowledgeFile', async () => readFile(await signedIn(), rawId));
 }
 
@@ -90,8 +103,41 @@ export async function getKnowledgeFile(
  */
 export async function recheckKnowledgeFile(
   rawId: unknown,
-): Promise<ActionResult<KnowledgeFileDetailDto>> {
+): Promise<ActionResult<KnowledgeFileFactsDto>> {
   return toResult('recheckKnowledgeFile', async () => readFile(await signedInQuietly(), rawId));
+}
+
+/** The text of a vault file the caller may read, some parts from a place in it. */
+export async function getKnowledgeFileText(
+  rawInput: unknown,
+): Promise<ActionResult<KnowledgeFileTextDto>> {
+  return toResult('getKnowledgeFileText', async () => readText(await signedIn(), rawInput));
+}
+
+/** The text once a file has been read while its page is open: not the person's doing (WEB-8). */
+export async function recheckKnowledgeFileText(
+  rawInput: unknown,
+): Promise<ActionResult<KnowledgeFileTextDto>> {
+  return toResult('recheckKnowledgeFileText', async () =>
+    readText(await signedInQuietly(), rawInput),
+  );
+}
+
+async function readText(principal: Principal, rawInput: unknown): Promise<KnowledgeFileTextDto> {
+  const { requestId } = await requestMeta();
+  const text = await executeQuery(
+    principal,
+    { requestId },
+    (context) => readKnowledgeFileText(context, rawInput),
+    { name: 'readKnowledgeFileText' },
+  );
+  // The same answer whether the file is not there or not the caller's to read.
+  if (text === undefined) {
+    throw new DomainError('not_found', 'no such vault file for the caller', {
+      reason: 'knowledge_file_missing',
+    });
+  }
+  return text;
 }
 
 /**
@@ -145,7 +191,7 @@ export async function playKnowledgeRecording(
   });
 }
 
-async function readFile(principal: Principal, rawId: unknown): Promise<KnowledgeFileDetailDto> {
+async function readFile(principal: Principal, rawId: unknown): Promise<KnowledgeFileFactsDto> {
   const id = parseInput(IdSchema, rawId);
   const { requestId } = await requestMeta();
   const file = await executeQuery(

@@ -49,6 +49,7 @@ function event(type: AttendanceEventType, at: Date): DayCheckIn {
     needsReview: false,
     withinGeofence: true,
     noPlace: false,
+    noJobSite: false,
     review: null,
   };
 }

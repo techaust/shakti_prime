@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { formatQuantity, formatRate, rateFromTyped } from './procurement';
+import { formatQuantity, formatRate } from './procurement';
+import { rateFromTyped } from './typed-rate';
 
 describe('procurement formats', () => {
   it('shows a rate with two decimals, and four only when they count', () => {

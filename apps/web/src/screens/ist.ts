@@ -14,3 +14,8 @@ export function istDay(at: Date): string {
 export function istToday(now: Date): string {
   return istDay(now);
 }
+
+/** The whole days from one calendar date to another, fewer than none when it is behind. */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
+}

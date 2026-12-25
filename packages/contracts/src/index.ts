@@ -1,5 +1,9 @@
+export * from './changed-meanwhile';
 export * from './errors';
+export * from './changed-meanwhile';
 export * from './as-read';
+// What a comma in a number means, for a file people bring and for the phone; the browser has its own copy.
+export * from './commas';
 export * from './ids';
 export * from './permissions';
 export * from './roles';
@@ -51,10 +55,18 @@ export * from './inventory/returns';
 export * from './inventory/reports';
 // J8 DCR/ALMM and loan gates on dispatch
 export * from './inventory/dcr';
+// vs-stock: the stock, dispatch and count screens' reads
+export * from './inventory/stock-work';
+export * from './inventory/dispatch-work';
+export * from './inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export * from './inventory/return-work';
+export * from './inventory/claim-work';
 export * from './catalogue/serial-pattern';
 // HR1 people and leave
 export * from './hr/enums';
 export * from './hr/people';
+export * from './hr/leaving';
 export * from './hr/leave';
 export * from './hr/screens';
 // F4 attendance (docs/03-roadmap-appendix/phase4.md §8.5).
@@ -65,18 +77,28 @@ export * from './hr/incentives';
 export * from './hr/attendance-review';
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1).
 export * from './hr/salary-sheets';
+// HR's settings pages (docs/03-roadmap-appendix/phase5.md §5).
+export * from './hr/settings-screens';
 // My work and people (docs/runs/phase7/vs-people.md).
 export * from './hr/people-reads';
 export * from './numbering/document-no';
 export * from './tax/engine';
+export * from './tax/gstin';
 export * from './dto/entity';
 export * from './dto/lead';
 export * from './dto/board';
 export * from './dto/converting';
+export * from './dto/lead-list';
+export * from './dto/customer-list';
+export * from './dto/customer-page';
+export * from './dto/lead-page';
 export * from './dto/item';
 export * from './dto/price';
+export * from './dto/price-views';
+export * from './dto/dealer-standings';
 export * from './dto/catalogue';
 export * from './dto/user';
+export * from './dto/people';
 export * from './dto/team';
 export * from './dto/role';
 export * from './dto/reads';
@@ -85,13 +107,18 @@ export * from './dto/search';
 export * from './dto/record-place';
 export * from './dto/sizing';
 export * from './dto/quote';
+export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
+export * from './dto/order-record';
+export * from './dto/last-change';
+export * from './dto/press-outcome';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './dto/home-day';
+export * from './dto/home-work';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
@@ -140,6 +167,7 @@ export * from './commands/print/print';
 export * from './commands/sales/quotes';
 export * from './commands/sales/orders';
 export * from './commands/sales/targets';
+export * from './commands/sales/targets-grid';
 export * from './imports/enums';
 export * from './commands/imports/jobs';
 export * from './commands/imports/rows';
@@ -164,6 +192,7 @@ export * from './commands/voice/stop';
 export * from './voice-spend';
 // VC1 Voice Command mode
 export * from './commands/voice/commands';
+export * from './commands/voice/links';
 export * from './api/sync';
 export * from './api/sync-records';
 // G4: what waits on a phone, sent with every pull.
@@ -209,5 +238,7 @@ export * from './privacy/coverage';
 // Whose a record is on a customer several people share (docs/runs/phase7/fu-erase-own.md).
 export * from './privacy/items';
 export * from './privacy/shared';
+export * from './privacy/assistant-words';
+export * from './privacy/copy-and-erasure';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

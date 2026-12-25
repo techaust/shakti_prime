@@ -33,6 +33,7 @@ import { uploadKey } from '../../files/limits';
 import { assertBytesStored } from '../../files/row-first';
 import { requireEntity } from '../crm/opportunity-shared';
 import { writeFile } from '../files/shared';
+import { providerIdDigest } from '../../privacy/provider-id';
 import { isoOf, maskMessageText, threadOptedOut } from './shared';
 
 // The platform's WhatsApp commands (docs/03-roadmap-appendix/phase2.md §6.1): run as
@@ -65,6 +66,7 @@ interface InboundRow {
   opted_out: boolean;
   handled_by: string;
   file_id: string | null;
+  erased: boolean;
 }
 
 /**
@@ -75,8 +77,9 @@ interface InboundRow {
  * once by Meta's id. The customer's text is untrusted: masked before it is stored, never logged,
  * never in the audit row. A message stored for the first time emits `messaging.message.received`
  * (or `messaging.button.pressed` for a button reply) with ids only, marked `platform` when the
- * platform answers it itself (STATUS, a one-time code); a repeat changes and emits nothing. A
- * number of no company of the request is not found.
+ * platform answers it itself (STATUS, a one-time code); a repeat changes and emits nothing, and says
+ * when the person it is from was erased since (`erased`). A number of no company of the request is
+ * not found.
  */
 export const recordInboundWhatsApp = defineCommand({
   name: 'messaging.inbound.record',
@@ -86,13 +89,16 @@ export const recordInboundWhatsApp = defineCommand({
   output: InboundWhatsAppRecorded,
   auditFields: [],
   auditWhen: 'changed',
-  auditInput: (input) => ({ kind: input.kind, providerMessageId: input.providerMessageId }),
+  auditInput: (input) => ({
+    kind: input.kind,
+    providerMessageId: providerIdDigest(input.providerMessageId),
+  }),
   unmaskedFields: META_IDS,
   async handler(ctx, input) {
     const body = input.body === null ? null : maskMessageText(input.body);
     const rows = (await ctx.tx.execute(sql`
       select entity_id, thread_id, message_id, duplicate, first_message, account_id,
-             opportunity_id, holders, opted_out, handled_by, file_id
+             opportunity_id, holders, opted_out, handled_by, file_id, erased
         from app.whatsapp_record_inbound(${input.phoneNumberId}, ${input.waId},
                                          ${input.providerMessageId}, ${input.kind}, ${body},
                                          ${input.buttonPayload}, ${input.sentAt}::timestamptz,
@@ -141,6 +147,7 @@ export const recordInboundWhatsApp = defineCommand({
       optedOut: row.opted_out,
       handledBy: WhatsAppThreadHandlerSchema.parse(row.handled_by),
       fileId: row.file_id,
+      erased: row.erased,
     };
   },
 });
@@ -206,6 +213,10 @@ export const recordWhatsAppStatus = defineCommand({
   output: WhatsAppStatusRecorded,
   auditFields: [],
   auditWhen: 'changed',
+  auditInput: (input) => ({
+    ...input,
+    providerMessageId: providerIdDigest(input.providerMessageId),
+  }),
   unmaskedFields: ['providerMessageId'],
   async handler(ctx, input) {
     const rows = (await ctx.tx.execute(sql`
@@ -467,6 +478,10 @@ export const recordWhatsAppSend = defineCommand({
   output: WhatsAppSendRecorded,
   auditFields: [],
   auditWhen: 'changed',
+  auditInput: (input) =>
+    input.status === 'sent'
+      ? { ...input, providerMessageId: providerIdDigest(input.providerMessageId) }
+      : input,
   unmaskedFields: ['providerMessageId'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);

@@ -1,12 +1,13 @@
 import { newId } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import type postgres from 'postgres';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { closeOutboxDb } from '../../src/outbox-client';
 import {
   asMigrator,
   asOutboxPublisher,
   asPrincipal,
+  clearOf,
   closeDb,
   PLATFORM_TABLES,
   principalFor,
@@ -74,6 +75,10 @@ async function deliverOurs(): Promise<void> {
 }
 
 describe('outbox retention (docs/05-database.md §7)', () => {
+  // The nightly job runs in this database too, at 02:45: its run would be counted with the test's
+  // own, one of which waits ten seconds for a lock.
+  beforeEach(() => clearOf('02:45', 15_000));
+
   it('removes events published more than 30 days ago and nothing else, and logs the run', async () => {
     const old = await event({ created: '40 days', published: '31 days' });
     const recent = await event({ created: '40 days', published: '29 days' });

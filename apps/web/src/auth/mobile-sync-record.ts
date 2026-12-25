@@ -7,7 +7,7 @@ import { withCaller, type MobileRouteDeps } from './mobile-routes';
 /**
  * G4 (docs/runs/phase4/g4-phase4-exit.md point 3): the mobile routes' front records how each
  * phone's sync stands after every sync answer, on its `mobile_devices` row through `auth_service`
- * (`DeviceStore.recordSync`), for Admin › Team members › Phones and the `field.sync_failing` and
+ * (`DeviceStore.recordSync`), for Admin › People › Phones and the `field.sync_failing` and
  * `field.uploads_pending` alerts:
  * - a call answered 200 sets when the phone last synced and clears its failures, at most once a
  *   minute per phone (the key-value store holds the minute; a failure ends it, so the first success

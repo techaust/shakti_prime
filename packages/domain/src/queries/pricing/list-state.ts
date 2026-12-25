@@ -17,7 +17,10 @@ export interface PriceListFacts {
  * Where a list stands on `today`: a draft prices nothing; an approved list is scheduled before
  * its start, live from it and ended from its end date (exclusive, AUDIT M19). Archived is ended.
  */
-export function priceListState(list: PriceListFacts, today: string): PriceListState {
+export function priceListState(
+  list: Pick<PriceListFacts, 'effectiveFrom' | 'effectiveTo' | 'approvedAt' | 'archivedAt'>,
+  today: string,
+): PriceListState {
   if (list.archivedAt !== null) return 'ended';
   if (list.approvedAt === null) return 'draft';
   if (list.effectiveTo !== null && list.effectiveTo <= today) return 'ended';

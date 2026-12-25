@@ -1,5 +1,7 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  type InboxItemDto,
+  type InboxPageDto,
   newId,
   ORCHESTRATOR_ACTION_TYPES,
   type PermissionKey,
@@ -432,9 +434,21 @@ describe('a customer who writes again while a drafted reply waits', () => {
     return item;
   }
 
-  const page = async (who: Principal) => asPrincipal(who, (ctx) => listInbox(ctx, { limit: 100 }));
+  /** The whole inbox, to its last page: the drafts are of November, under every other suite's. */
+  const page = async (who: Principal): Promise<InboxItemDto[]> => {
+    const items: InboxItemDto[] = [];
+    let cursor: string | undefined;
+    do {
+      const next: InboxPageDto = await asPrincipal(who, (ctx) =>
+        listInbox(ctx, { limit: 100, ...(cursor === undefined ? {} : { cursor }) }),
+      );
+      items.push(...next.items);
+      cursor = next.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    return items;
+  };
   const answers = async (item: string, who = caller) => {
-    const found = (await page(who)).items.find((i) => i.id === item);
+    const found = (await page(who)).find((i) => i.id === item);
     if (found === undefined) throw new Error('the draft is not on the page');
     return found.answers;
   };

@@ -64,7 +64,10 @@ export default async function AskLeavePage() {
   if (record === undefined) {
     return (
       <Page {...header}>
-        <EmptyState title={words('notOnStaff.title')} message={words('notOnStaff.note')} />
+        <EmptyState
+          title={words(read.data.left ? 'hasLeft.title' : 'notOnStaff.title')}
+          message={words(read.data.left ? 'hasLeft.note' : 'notOnStaff.note')}
+        />
       </Page>
     );
   }

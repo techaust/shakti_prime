@@ -6,8 +6,8 @@ The Store Manager serves walk-in customers at the store: a lead, a quote and an 
 
 | # | Step | Expected result | Pass / Fail |
 |---|---|---|---|
-| 1 | Open **Walk-in customer** and enter a customer who came to the store, with their consent to be called. | The lead is saved as yours, with the consent recorded. | ☐ Pass ☐ Fail |
-| 2 | Open **Customers** and open that customer. | Their page shows the lead, the site, the consent and the timeline. | ☐ Pass ☐ Fail |
+| 1 | Open **Leads**, press **At the counter** and enter a customer who came to the store, with their consent to be called. | The lead is saved as yours, with the consent recorded. | ☐ Pass ☐ Fail |
+| 2 | Open **Customers** and open that customer. | Their page shows the lead under Open now, the place and the consent under People and places, and what happened under History. | ☐ Pass ☐ Fail |
 | 3 | On the customer's page, add a note. | The note appears on the timeline with your name. | ☐ Pass ☐ Fail |
 | 4 | Open **Converting** and open the walk-in lead. | The lead opens with its calls, sizing and quote parts. | ☐ Pass ☐ Fail |
 | 5 | Record the sizing and build a quote. | A quote number is given at the customer's price tier, with tax worked out. | ☐ Pass ☐ Fail |

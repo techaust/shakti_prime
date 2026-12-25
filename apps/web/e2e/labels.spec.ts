@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import jsQR from 'jsqr';
 import {
+  chooseMore,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -44,18 +45,15 @@ test.describe('as the Inventory Manager, labels', () => {
   test('prints the bin labels of a hub', async ({ page }) => {
     await page.goto('/inventory/hubs');
     await expect(page.getByRole('heading', { name: 'Hubs and bins', level: 1 })).toBeVisible();
-    const hub = page.getByRole('region', {
-      name: `${STOCK_JOURNEY.hub.name} (${STOCK_JOURNEY.hub.code})`,
-    });
-    await expect(hub).toBeVisible();
+    await (
+      await hydrated(page.getByLabel('Hub', { exact: true }))
+    ).selectOption({ label: STOCK_JOURNEY.hub.name });
     // A stock handler prints labels; the hubs themselves stay the Executive's to change.
-    await expect(page.getByRole('button', { name: 'Add hub' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Add a hub' })).toHaveCount(0);
     await expectNoAxeViolations(page);
 
-    const print = await hydrated(
-      hub.getByRole('button', { name: `Print labels for ${STOCK_JOURNEY.hub.name}` }),
-    );
-    await print.click();
+    const print = page.getByRole('button', { name: `More about ${STOCK_JOURNEY.hub.name}` });
+    await chooseMore(page, `More about ${STOCK_JOURNEY.hub.name}`, 'Print the bin labels');
     const dialog = page.getByRole('dialog', { name: `Bin labels for ${STOCK_JOURNEY.hub.name}` });
     await expect(dialog).toBeVisible();
     // The stock journeys' four bins, the warranty journeys' quarantine bin (setup/warranty.ts) and
@@ -81,24 +79,22 @@ test.describe('as the Inventory Manager, labels', () => {
   test('prints one bin’s label from its row’s menu', async ({ page }) => {
     const bin = STOCK_JOURNEY.bins[1];
     await page.goto('/inventory/hubs');
-    const hub = page.getByRole('region', {
-      name: `${STOCK_JOURNEY.hub.name} (${STOCK_JOURNEY.hub.code})`,
-    });
-    const actions = await hydrated(hub.getByRole('button', { name: `Actions for ${bin}` }));
-    await actions.click();
-    const menu = page.getByRole('menu');
+    await (
+      await hydrated(page.getByLabel('Hub', { exact: true }))
+    ).selectOption({ label: STOCK_JOURNEY.hub.name });
+    const actions = page
+      .getByRole('button', { name: `More about ${bin}`, exact: true })
+      .filter({ visible: true });
+    await (await hydrated(actions)).click();
     // A stock handler prints a bin's label; changing the bin stays the Executive's.
-    await expect(menu.getByRole('menuitem')).toHaveText([
-      'Print the label',
-      'Print the label again',
-    ]);
+    await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Print the label']);
     await expectNoAxeViolations(page);
-    await menu.getByRole('menuitem', { name: 'Print the label', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Print the label', exact: true }).click();
 
     // A first label needs no reason.
     const dialog = page.getByRole('dialog', { name: `Label for bin ${bin}` });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('textbox')).toHaveCount(0);
+    await expect(dialog.getByLabel('Why it needs a new label')).toHaveValue('');
     await dialog.getByRole('button', { name: 'Print the label' }).click();
     await expect(dialog.getByText('The label is ready to print.')).toBeVisible({
       timeout: 45_000,
@@ -115,26 +111,25 @@ test.describe('as the Inventory Manager, labels', () => {
 
   test('prints a serial’s first label, then the label again, saying why', async ({ page }) => {
     const item = LABEL_JOURNEY.items[projectName()];
-    await page.goto(`/inventory/stock?q=${item.sku}`);
-    const list = dataGrid(page, 'Stock by hub, bin and item');
+    await page.goto(`/inventory/stock?view=items&q=${item.sku}`);
+    const list = dataGrid(page, 'Stock by item');
     await rowOf(list, item.sku).first().getByRole('link', { name: item.name }).click();
     await expect(page.getByRole('heading', { name: item.name, level: 1 })).toBeVisible();
+    await page.getByRole('link', { name: 'Show all movements' }).click();
     await dataGrid(page, 'Stock movements, newest first')
       .getByRole('link', { name: item.serialNo })
       .first()
       .click();
-    await expect(
-      page.getByRole('heading', { name: `Serial number ${item.serialNo}`, level: 1 }),
-    ).toBeVisible();
+    await expect(page).toHaveURL(/\/inventory\/serials\//);
+    await expect(page.getByText(new RegExp(`^Serial number ${item.serialNo}\\.`))).toBeVisible();
+    await expectNoAxeViolations(page);
 
     // A serial that came in without a receipt has never had a label: its first needs no reason.
-    const first = await hydrated(
-      page.getByRole('button', { name: 'Print the label', exact: true }),
-    );
-    await first.click();
+    const menu = `More about ${item.serialNo}`;
+    const more = page.getByRole('button', { name: menu });
+    await chooseMore(page, menu, 'Print the label');
     const firstDialog = page.getByRole('dialog', { name: `Label for ${item.serialNo}` });
     await expect(firstDialog).toBeVisible();
-    await expect(firstDialog.getByRole('textbox')).toHaveCount(0);
     await firstDialog.getByRole('button', { name: 'Print the label' }).click();
     await expect(firstDialog.getByText('The label is ready to print.')).toBeVisible({
       timeout: 45_000,
@@ -145,15 +140,14 @@ test.describe('as the Inventory Manager, labels', () => {
     );
     await firstDialog.getByRole('button', { name: 'Close' }).first().click();
     await expect(firstDialog).toBeHidden();
-    await expect(first).toBeFocused();
+    await expect(more).toBeFocused();
 
-    const again = page.getByRole('button', { name: 'Print the label again' });
-    await again.click();
-    const dialog = page.getByRole('dialog', { name: `New label for ${item.serialNo}` });
+    // The label again, saying why. Too short a reason prints nothing.
+    await chooseMore(page, menu, 'Print the label');
+    const dialog = firstDialog;
     await expect(dialog).toBeVisible();
     await snap(page, 'labels-reprint-dialog', { element: dialog });
-
-    // Why is needed before anything prints.
+    await dialog.getByLabel('Why it needs a new label').fill('No');
     await dialog.getByRole('button', { name: 'Print the label' }).click();
     await expect(dialog.getByText('Say why in 3 to 300 characters.')).toBeVisible();
     await expectNoAxeViolations(page);
@@ -170,7 +164,7 @@ test.describe('as the Inventory Manager, labels', () => {
 
     await dialog.getByRole('button', { name: 'Close' }).first().click();
     await expect(dialog).toBeHidden();
-    await expect(again).toBeFocused();
+    await expect(more).toBeFocused();
   });
 });
 

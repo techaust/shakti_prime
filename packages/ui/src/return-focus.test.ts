@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   canTakeFocus,
   createFocusTargets,
@@ -128,6 +128,32 @@ describe('firstFocusable', () => {
 });
 
 describe('returnFocusHandler', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('leaves the focus with a person who already types in another box, and nowhere else', () => {
+    const opener = element('opener');
+    const closeWith = (holds: string | undefined, places: (() => FocusCandidate[]) | undefined) => {
+      vi.stubGlobal('document', {
+        activeElement:
+          holds === undefined
+            ? null
+            : { matches: (selectors: string) => selectors.split(', ').includes(holds) },
+      });
+      const event = closeEvent();
+      returnFocusHandler(places, undefined)(event);
+      return event.defaultPrevented;
+    };
+    expect(closeWith('input', () => [opener])).toBe(true);
+    expect(opener.focused).toBe(0);
+    // Radix's own return is stopped there too.
+    expect(closeWith('textarea', undefined)).toBe(true);
+    expect(closeWith('button', () => [opener])).toBe(true);
+    expect(opener.focused).toBe(1);
+    expect(closeWith(undefined, undefined)).toBe(false);
+  });
+
   it("focuses the first place that can take it and stops Radix's own return", () => {
     const actions = element('actions');
     const event = closeEvent();

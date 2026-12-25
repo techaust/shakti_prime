@@ -61,6 +61,7 @@ export const MILESTONE_STEPS_MAX = 10;
 
 export const MILESTONE_DUE_DAYS_MAX = 365;
 
+export const MILESTONE_LABEL_MIN = 2;
 export const MILESTONE_LABEL_MAX = 60;
 
 export const MILESTONE_REASON_MAX = 300;

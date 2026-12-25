@@ -36,7 +36,10 @@ export default async function MyLeavePage() {
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {read.ok ? (
         own.length === 0 ? (
-          <EmptyState title={words('notOnStaff.title')} message={words('notOnStaff.note')} />
+          <EmptyState
+            title={words(read.data.left ? 'hasLeft.title' : 'notOnStaff.title')}
+            message={words(read.data.left ? 'hasLeft.note' : 'notOnStaff.note')}
+          />
         ) : (
           <ListPlace label={words('yourLeave')}>
             <div className="flex min-w-0 flex-col gap-7">

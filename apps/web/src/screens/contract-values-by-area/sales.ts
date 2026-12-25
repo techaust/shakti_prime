@@ -1,8 +1,11 @@
 import type {
   CommissionAccrualState,
+  DealerStandingView,
   QuoteAcceptedVia,
   QuoteSendChannel,
+  OrderView,
   QuoteState,
+  QuoteView,
   SalesOrderState,
   SubsidyScheme,
   TargetMetric,
@@ -33,6 +36,23 @@ export const QUOTE_STATES = [
   'withdrawn',
 ] as const satisfies readonly QuoteState[];
 
+/** The views of `/quotes` (`QUOTE_VIEWS`), the first one open when the address names none. */
+export const QUOTE_VIEWS = [
+  'follow_up',
+  'not_sent',
+  'waiting',
+  'accepted',
+  'all',
+] as const satisfies readonly QuoteView[];
+
+/** The views of `/orders` (`ORDER_VIEWS`), the first one open when the address names none. */
+export const ORDER_VIEWS = [
+  'attention',
+  'on_the_way',
+  'delivered',
+  'all',
+] as const satisfies readonly OrderView[];
+
 /** Where a sales order stands (docs/03-roadmap-appendix/phase1.md §8.3). */
 export const SALES_ORDER_STATES = [
   'draft',
@@ -44,6 +64,13 @@ export const SALES_ORDER_STATES = [
   'cancelled',
 ] as const satisfies readonly SalesOrderState[];
 
+/** The views of Dealer credit (`DEALER_STANDING_VIEWS`). */
+export const DEALER_STANDING_VIEWS = [
+  'attention',
+  'by_hand',
+  'all',
+] as const satisfies readonly DealerStandingView[];
+
 /** Whose a target is, what it counts and how long its period is (design §9, TEL-06). */
 export const TARGET_SCOPES = ['caller', 'team'] as const satisfies readonly TargetScope[];
 
@@ -53,6 +80,9 @@ export const TARGET_METRICS = [
   'orders',
   'kw',
 ] as const satisfies readonly TargetMetric[];
+
+/** The largest target one box takes (`TARGET_VALUE_MAX`). */
+export const TARGET_VALUE_MAX = 1_000_000;
 
 export const TARGET_PERIODS = ['day', 'week', 'month'] as const satisfies readonly TargetPeriod[];
 
@@ -78,3 +108,6 @@ export const SUBSIDY_SCHEMES = [
 
 /** The largest quantity one quote line takes (`QUOTE_MAX_QTY`). */
 export const QUOTE_MAX_QTY = 100_000;
+
+/** The most items and kits a form's search shows (`PRICED_SEARCH_LIMIT`). */
+export const PRICED_SEARCH_LIMIT = 8;

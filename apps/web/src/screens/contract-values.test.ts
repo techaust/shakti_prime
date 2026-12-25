@@ -15,6 +15,9 @@ import {
   QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS as CONTRACT_REPORT_PERIODS,
+  TARGET_VALUE_MAX as CONTRACT_TARGET_VALUE_MAX,
+  PROJECT_CYCLE_KINDS as CONTRACT_PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   // H4 the Inventory home and stock reports
   INVENTORY_EXPORT_ROWS_MAX as CONTRACT_INVENTORY_EXPORT_ROWS_MAX,
@@ -30,17 +33,22 @@ import {
   DOCUMENT_REVIEW_REASONS,
   DOCUMENT_KINDS,
   DOCUMENT_REQUIREMENT_KEYS,
+  PAPER_GIVERS,
   DOCUMENT_STEP_KEYS,
   DOCUMENT_STEPS,
   SENSITIVE_DOCUMENT_KINDS,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH as CONTRACT_HELP_FEEDBACK_MAX_LENGTH,
+  NOTICES_SHOWN_MAX as CONTRACT_NOTICES_SHOWN_MAX,
   // FN4 stock valuation reconciliation
   STOCK_CHECK_NOTE_MAX as CONTRACT_STOCK_CHECK_NOTE_MAX,
   STOCK_CHECK_REASON_MAX as CONTRACT_STOCK_CHECK_REASON_MAX,
   // HR3 incentives
   INCENTIVE_MODES as CONTRACT_INCENTIVE_MODES,
+  PIECE_UNITS as CONTRACT_PIECE_UNITS,
+  STOCK_ITEMS_ONLY as CONTRACT_STOCK_ITEMS_ONLY,
   INCENTIVE_REASON_MAX as CONTRACT_INCENTIVE_REASON_MAX,
+  REINSTATE_REASON_MAX as CONTRACT_REINSTATE_REASON_MAX,
   INCENTIVE_RELEASES as CONTRACT_INCENTIVE_RELEASES,
   INCENTIVE_SLAB_PCT_MAX as CONTRACT_INCENTIVE_SLAB_PCT_MAX,
   // HR4 the monthly sheet for the CA
@@ -57,6 +65,7 @@ import {
   CMC_RENEW_YEARS_MAX,
   CMC_RENEW_YEARS_MIN,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_STEPS_MAX,
   MILESTONE_WAIVE_REASON_MAX,
   MilestoneDueRuleSchema,
@@ -108,12 +117,14 @@ import {
   AccountTypeSchema,
   ActivityTypeSchema,
   ConsentChannelSchema,
+  ContactRoleSchema,
   EntityChannelKindSchema,
   MessagingRefusalSchema,
   WhatsAppHandoffReasonSchema,
   WhatsAppMessageDirectionSchema,
   WhatsAppMessageKindSchema,
   WhatsAppMessageStatusSchema,
+  ChatViewSchema,
   WhatsAppTemplateButtonSchema,
   WhatsAppTemplateCategorySchema,
   WhatsAppTemplateHeaderSchema,
@@ -142,6 +153,7 @@ import {
   ConsentSourceSchema,
   CustomerLanguageSchema,
   CUSTOMER_SEARCH_MIN_CHARS as CONTRACT_CUSTOMER_SEARCH_MIN_CHARS,
+  TAB_COUNT_LIMIT as CONTRACT_TAB_COUNT_LIMIT,
   CUSTOMER_SORT_COLUMNS as CONTRACT_CUSTOMER_SORT_COLUMNS,
   ITEM_SORT_COLUMNS as CONTRACT_ITEM_SORT_COLUMNS,
   ITEM_SPEC_FIELDS as CONTRACT_ITEM_SPEC_FIELDS,
@@ -177,8 +189,13 @@ import {
   PumpTypeSchema,
   RooftopSizingInputs,
   PRICE_SORT_COLUMNS as CONTRACT_PRICE_SORT_COLUMNS,
+  PRICE_SHEET_VIEWS as CONTRACT_PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN as CONTRACT_PRICES_BY_OTHERS_SHOWN,
+  PRICED_SORT_COLUMNS as CONTRACT_PRICED_SORT_COLUMNS,
+  DEALER_STANDING_VIEWS as CONTRACT_DEALER_STANDING_VIEWS,
   SavedViewScreenSchema,
   QUOTE_MAX_QTY as CONTRACT_QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT as CONTRACT_PRICED_SEARCH_LIMIT,
   SEARCH_MAX_CHARS as CONTRACT_SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS as CONTRACT_SEARCH_MIN_CHARS,
   SegmentSchema,
@@ -186,6 +203,8 @@ import {
   SizingAdvisorySchema,
   SizingKindSchema,
   QuoteStateSchema,
+  QuoteViewSchema,
+  OrderViewSchema,
   QuoteAcceptedViaSchema,
   SalesOrderStateSchema,
   TargetMetricSchema,
@@ -284,6 +303,7 @@ import {
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
+  BANK_PARTS,
   CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
   HOME_LANE_MARKS_MAX as CONTRACT_LANE_MARKS_MAX,
   HOME_TEAM_NEXT_MAX as CONTRACT_TEAM_NEXT_MAX,
@@ -298,6 +318,8 @@ import {
   JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS,
+  PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX,
   // H4
   INVENTORY_EXPORT_ROWS_MAX,
@@ -318,6 +340,8 @@ import {
   ACCOUNT_TYPES,
   ACTIVITY_TYPES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
@@ -327,6 +351,7 @@ import {
   WHATSAPP_BUTTON_KINDS,
   HIDDEN_AMOUNT_MARK,
   WHATSAPP_MESSAGE_STATUSES,
+  CHAT_VIEWS,
   WHATSAPP_TEMPLATE_CATEGORIES,
   WHATSAPP_TEMPLATE_HEADERS,
   WHATSAPP_TEMPLATE_PURPOSES,
@@ -352,14 +377,21 @@ import {
   CUSTOMER_LANGUAGES,
   CUSTOMER_SEARCH_MIN_CHARS,
   CUSTOMER_SORT_COLUMNS,
+  TAB_COUNT_LIMIT,
   COST_PERMISSION_KEYS,
   ITEM_CATEGORIES,
   ITEM_SORT_COLUMNS,
   ITEM_UNITS,
+  PIECE_UNITS,
+  STOCK_ITEMS_ONLY,
   KIT_PRICE_SORT_COLUMNS,
   KIT_SORT_COLUMNS,
   PRICE_LIST_STATES,
+  PRICE_SHEET_VIEWS,
+  PRICES_BY_OTHERS_SHOWN,
   PRICE_TIER_CODES,
+  PRICED_SORT_COLUMNS,
+  DEALER_STANDING_VIEWS,
   FILE_PURPOSES,
   FILE_REJECT_REASONS,
   FILE_SANITISING,
@@ -382,6 +414,7 @@ import {
   PUMP_TYPES,
   SAVED_VIEW_SCREENS,
   SCOPE_VALUES,
+  PRICED_SEARCH_LIMIT,
   QUOTE_MAX_QTY,
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
@@ -391,11 +424,14 @@ import {
   SIZING_INPUT_LIMITS,
   SIZING_KINDS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   TARGET_METRICS,
   HOME_LANE_MARKS_MAX,
   HOME_TEAM_NEXT_MAX,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
   QUOTE_ACCEPTED_VIA,
@@ -433,6 +469,7 @@ import {
   USER_STATUSES,
   // HP1 in-app help and feedback
   HELP_FEEDBACK_MAX_LENGTH,
+  NOTICES_SHOWN_MAX,
   // H3 stock counts
   STOCK_COUNT_LINE_STATES,
   STOCK_COUNT_SCOPES,
@@ -444,6 +481,7 @@ import {
   CMC_RENEW_YEARS_MIN as CMC_RENEW_YEARS_MIN_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
   MILESTONE_LABEL_MAX as MILESTONE_LABEL_MAX_WEB,
+  MILESTONE_LABEL_MIN as MILESTONE_LABEL_MIN_WEB,
   MILESTONE_LOAN_GATES as MILESTONE_LOAN_GATES_WEB,
   MILESTONE_REASON_MAX,
   MILESTONE_STEPS_MAX as MILESTONE_STEPS_MAX_WEB,
@@ -554,6 +592,7 @@ import {
   INCENTIVE_MODES,
   INCENTIVE_ORDER_METRICS,
   INCENTIVE_REASON_MAX,
+  REINSTATE_REASON_MAX,
   INCENTIVE_RELEASES,
   SALARY_SHEET_REASON_MAX,
   SALARY_SHEET_REASON_MIN,
@@ -566,6 +605,7 @@ import {
   DOCUMENT_FLOWS as DOCUMENT_FLOWS_WEB,
   DOCUMENT_KINDS as DOCUMENT_KINDS_WEB,
   DOCUMENT_REQUIREMENT_KEYS as DOCUMENT_REQUIREMENT_KEYS_WEB,
+  PAPER_GIVERS as PAPER_GIVERS_WEB,
   DOCUMENT_STEP_KEYS as DOCUMENT_STEP_KEYS_WEB,
   DOCUMENT_STEPS as DOCUMENT_STEPS_WEB,
   SENSITIVE_DOCUMENT_KINDS as SENSITIVE_DOCUMENT_KINDS_WEB,
@@ -614,6 +654,8 @@ describe('the contract values copied for the browser', () => {
     expect(COMMISSION_BASES).toEqual(CommissionBasisSchema.options);
     expect(SIZING_KINDS).toEqual(SizingKindSchema.options);
     expect(QUOTE_STATES).toEqual(QuoteStateSchema.options);
+    expect(QUOTE_VIEWS).toEqual(QuoteViewSchema.options);
+    expect(ORDER_VIEWS).toEqual(OrderViewSchema.options);
     expect(SALES_ORDER_STATES).toEqual(SalesOrderStateSchema.options);
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
@@ -621,6 +663,7 @@ describe('the contract values copied for the browser', () => {
     expect(HOME_LANE_MARKS_MAX).toBe(CONTRACT_LANE_MARKS_MAX);
     expect(HOME_TEAM_NEXT_MAX).toBe(CONTRACT_TEAM_NEXT_MAX);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
+    expect(TARGET_VALUE_MAX).toBe(CONTRACT_TARGET_VALUE_MAX);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
     expect(SUBSIDY_SCHEMES).toEqual(SubsidySchemeSchema.options);
@@ -657,6 +700,8 @@ describe('the contract values copied for the browser', () => {
     expect(SITE_TYPES).toEqual(SiteTypeSchema.options);
     expect(CUSTOMER_LANGUAGES).toEqual(CustomerLanguageSchema.options);
     expect(CONSENT_CHANNELS).toEqual(ConsentChannelSchema.options);
+    expect(CONTACT_ROLES).toEqual(ContactRoleSchema.options);
+    expect(BANK_PART_CODES).toEqual(Object.values(BANK_PARTS));
     expect(ENTITY_CHANNEL_KINDS).toEqual(EntityChannelKindSchema.options);
     expect(MESSAGING_REFUSALS).toEqual(MessagingRefusalSchema.options);
     expect(WHATSAPP_THREAD_HANDLERS).toEqual(WhatsAppThreadHandlerSchema.options);
@@ -665,6 +710,7 @@ describe('the contract values copied for the browser', () => {
     expect(CLICK_TO_DIAL_FLAG).toBe(contractClickToDialFlag);
     expect(WHATSAPP_MESSAGE_KINDS).toEqual(WhatsAppMessageKindSchema.options);
     expect(WHATSAPP_MESSAGE_STATUSES).toEqual(WhatsAppMessageStatusSchema.options);
+    expect(CHAT_VIEWS).toEqual(ChatViewSchema.options);
     expect(WHATSAPP_TEMPLATE_CATEGORIES).toEqual(WhatsAppTemplateCategorySchema.options);
     expect(WHATSAPP_TEMPLATE_STATUSES).toEqual(WhatsAppTemplateStatusSchema.options);
     expect(WHATSAPP_TEMPLATE_HEADERS).toEqual(WhatsAppTemplateHeaderSchema.options);
@@ -721,6 +767,7 @@ describe('the contract values copied for the browser', () => {
     expect(DOCUMENT_REVIEW_REASONS_WEB).toEqual(DOCUMENT_REVIEW_REASONS);
     expect(DOCUMENT_REQUEST_SEND_OUTCOMES_WEB).toEqual(DOCUMENT_REQUEST_SEND_OUTCOMES);
     expect(DOCUMENT_REQUIREMENT_KEYS_WEB).toEqual(DOCUMENT_REQUIREMENT_KEYS);
+    expect(PAPER_GIVERS_WEB).toEqual(PAPER_GIVERS);
     expect(DOCUMENT_FLOWS_WEB).toEqual(DOCUMENT_FLOWS);
     expect(DOCUMENT_STEP_KEYS_WEB).toEqual(DOCUMENT_STEP_KEYS);
     expect(DOCUMENT_STEPS_WEB).toEqual(DOCUMENT_STEPS);
@@ -830,6 +877,7 @@ describe('the contract values copied for the browser', () => {
     expect(CMC_RENEW_YEARS_MIN_WEB).toBe(CMC_RENEW_YEARS_MIN);
     expect(CMC_RENEW_YEARS_MAX_WEB).toBe(CMC_RENEW_YEARS_MAX);
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
+    expect(MILESTONE_LABEL_MIN_WEB).toBe(MILESTONE_LABEL_MIN);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
     // FN4 stock valuation reconciliation
@@ -847,11 +895,18 @@ describe('the contract values copied for the browser', () => {
     expect(INCENTIVE_SLABS_MAX).toBe(CONTRACT_INCENTIVE_SLABS_MAX);
     expect(INCENTIVE_SLAB_PCT_MAX).toBe(CONTRACT_INCENTIVE_SLAB_PCT_MAX);
     expect(INCENTIVE_REASON_MAX).toBe(CONTRACT_INCENTIVE_REASON_MAX);
+    expect(REINSTATE_REASON_MAX).toBe(CONTRACT_REINSTATE_REASON_MAX);
     expect(SALARY_SHEET_REASON_MIN).toBe(CONTRACT_SALARY_SHEET_REASON_MIN);
     expect(SALARY_SHEET_REASON_MAX).toBe(CONTRACT_SALARY_SHEET_REASON_MAX);
     expect(ITEM_UNITS).toEqual(ItemUnitSchema.options);
+    expect(PIECE_UNITS).toEqual(CONTRACT_PIECE_UNITS);
+    expect(STOCK_ITEMS_ONLY).toEqual(CONTRACT_STOCK_ITEMS_ONLY);
     expect(PRICE_LIST_STATES).toEqual(PriceListStateSchema.options);
     expect(PRICE_TIER_CODES).toEqual(PriceTierCodeSchema.options);
+    expect(PRICE_SHEET_VIEWS).toEqual(CONTRACT_PRICE_SHEET_VIEWS);
+    expect(PRICES_BY_OTHERS_SHOWN).toBe(CONTRACT_PRICES_BY_OTHERS_SHOWN);
+    expect(PRICED_SORT_COLUMNS).toEqual(CONTRACT_PRICED_SORT_COLUMNS);
+    expect(DEALER_STANDING_VIEWS).toEqual(CONTRACT_DEALER_STANDING_VIEWS);
     expect(FILE_STATUSES).toEqual(FileStatusSchema.options);
     expect(FILE_PURPOSES).toEqual(FilePurposeSchema.options);
     expect(UPLOAD_CONTENT_TYPES).toEqual(UploadContentTypeSchema.options);
@@ -890,11 +945,14 @@ describe('the contract values copied for the browser', () => {
     expect(SEARCH_MIN_CHARS).toBe(CONTRACT_SEARCH_MIN_CHARS);
     expect(SEARCH_MAX_CHARS).toBe(CONTRACT_SEARCH_MAX_CHARS);
     expect(QUOTE_MAX_QTY).toBe(CONTRACT_QUOTE_MAX_QTY);
+    expect(PRICED_SEARCH_LIMIT).toBe(CONTRACT_PRICED_SEARCH_LIMIT);
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
+    expect(TAB_COUNT_LIMIT).toBe(CONTRACT_TAB_COUNT_LIMIT);
     expect(SCOPE_VALUES).toEqual(SCOPES);
     expect(COST_PERMISSION_KEYS).toEqual(COST_PERMISSIONS);
     // HP1 in-app help and feedback.
     expect(HELP_FEEDBACK_MAX_LENGTH).toBe(CONTRACT_HELP_FEEDBACK_MAX_LENGTH);
+    expect(NOTICES_SHOWN_MAX).toBe(CONTRACT_NOTICES_SHOWN_MAX);
   });
 
   it('hold the settings limits the contracts hold', () => {
@@ -923,6 +981,8 @@ describe('the contract values copied for the browser', () => {
         ]),
       ].sort(),
     );
+    expect(REPORT_PERIODS).toEqual(CONTRACT_REPORT_PERIODS);
+    expect(PROJECT_CYCLE_KINDS).toEqual(CONTRACT_PROJECT_CYCLE_KINDS);
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
     // H4 the Inventory home and stock reports

@@ -1,3 +1,4 @@
+import { CancelDispatchInput, DomainError } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted((): { principal: { id: string } | undefined; held: boolean } => ({
@@ -13,7 +14,7 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { signedInIn } = await import('./support');
+const { parseInput, readAsHeld, signedInIn } = await import('./support');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -31,5 +32,83 @@ describe('signedInIn', () => {
     state.principal = { id: 'u1' };
     state.held = true;
     await expect(signedInIn(1)).resolves.toMatchObject({ id: 'u1' });
+  });
+});
+
+describe('readAsHeld', () => {
+  const companiesOf = async (rawInput: unknown) => {
+    const run = vi.fn((_who: unknown, within: { entityIds?: readonly number[] }) =>
+      Promise.resolve(within.entityIds),
+    );
+    return { answer: await readAsHeld('listWork', rawInput, run), run };
+  };
+
+  it('narrows the request to the company its input names, and to none when it names none', async () => {
+    state.principal = { id: 'u1' };
+    expect((await companiesOf({ entityId: 2 })).answer).toEqual({ ok: true, data: [2] });
+    for (const input of [{}, { entityId: undefined }, undefined, null, 'text']) {
+      expect((await companiesOf(input)).answer).toEqual({ ok: true, data: undefined });
+    }
+  });
+
+  it('reads nothing for a company that is none, or when nobody is signed in', async () => {
+    state.principal = { id: 'u1' };
+    const wrong = await companiesOf({ entityId: 'two' });
+    expect(wrong.answer).toMatchObject({ ok: false });
+    expect(wrong.run).not.toHaveBeenCalled();
+    state.principal = undefined;
+    const nobody = await companiesOf({ entityId: 2 });
+    expect(nobody.answer).toMatchObject({ ok: false });
+    expect(nobody.run).not.toHaveBeenCalled();
+  });
+
+  const read = (rawInput: unknown) =>
+    readAsHeld('readWork', rawInput, (who, within) =>
+      Promise.resolve({ who: who.id, entityIds: within.entityIds }),
+    );
+
+  it('acts with the rights of the company its input names, and of the request when it names none', async () => {
+    state.principal = { id: 'u1' };
+    state.held = true;
+    expect(await read({ entityId: 2 })).toEqual({ ok: true, data: { who: 'u1', entityIds: [2] } });
+    state.held = false;
+    expect(await read({ entityId: 2 })).toMatchObject({ ok: false, error: 'forbidden' });
+    expect(await read({})).toEqual({ ok: true, data: { who: 'u1', entityIds: undefined } });
+    state.principal = undefined;
+    for (const input of [{ entityId: 2 }, {}]) {
+      expect(await read(input)).toMatchObject({ ok: false, error: 'unauthorized' });
+    }
+    state.held = true;
+  });
+});
+
+describe('parseInput', () => {
+  const input = {
+    entityId: 1,
+    dispatchId: '018f0000-0000-7000-8000-000000000001',
+    reason: 'Made twice',
+    seen: { state: 'draft' },
+  };
+  const refusalOf = (raw: unknown) => {
+    try {
+      parseInput(CancelDispatchInput, raw);
+    } catch (error) {
+      return error instanceof DomainError ? { ...error.details, code: error.code } : error;
+    }
+    return undefined;
+  };
+
+  it('asks to refresh a page whose facts have another form, and nothing else', () => {
+    expect(refusalOf(input)).toBeUndefined();
+    for (const seen of [{}, { state: 'draft', total: '1.00' }, 'draft', null]) {
+      expect(refusalOf({ ...input, seen })).toEqual({ code: 'conflict', reason: 'conflict' });
+    }
+  });
+
+  it('names what was typed wrong, whatever the page showed', () => {
+    expect(refusalOf({ ...input, reason: '', seen: {} })).toMatchObject({
+      code: 'validation_failed',
+      issues: [{ path: 'reason' }, { path: 'seen.state' }],
+    });
   });
 });

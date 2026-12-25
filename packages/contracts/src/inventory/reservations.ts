@@ -220,6 +220,8 @@ export const ReservationRowDto = z
     qty: StockQtySchema,
     expiresAt: z.iso.datetime(),
     extended: z.boolean(),
+    /** Whether it ends within the days its reminder is sent. */
+    endsSoon: z.boolean(),
   })
   .strict();
 export type ReservationRowDto = z.infer<typeof ReservationRowDto>;

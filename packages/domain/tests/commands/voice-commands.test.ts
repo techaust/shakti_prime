@@ -26,6 +26,7 @@ import {
   proposeVoiceCommand,
 } from '../../src/commands/voice/commands';
 import { startVoiceSession } from '../../src/commands/voice/sessions';
+import { listVoiceCommandLinks } from '../../src/queries/voice/command-links';
 import { listVoiceCommands } from '../../src/queries/voice/commands';
 
 // VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5, SECURITY §3.4, the run file
@@ -721,5 +722,85 @@ describe('voice.command.confirm and discard', () => {
     const muchLater = new Date(Date.now() + 40 * 60_000);
     const gone = await asPrincipal(exec.principal, (ctx) => listVoiceCommands(ctx, {}, muchLater));
     expect(gone.find((c) => c.groupId === filed.groupId)).toBeUndefined();
+  });
+});
+
+describe('listVoiceCommandLinks: what a confirmed request changed (vs-assistants)', () => {
+  const links = (who: Principal, commandIds: readonly string[]) =>
+    asPrincipal(who, (ctx) => listVoiceCommandLinks(ctx, { commandIds: [...commandIds] }));
+  const accountOf = async (leadId: string) =>
+    (
+      await asMigrator(
+        (m) =>
+          m<{ account_id: string }[]>`select account_id from opportunities where id = ${leadId}`,
+      )
+    )[0]?.account_id;
+
+  /** One request of the Executive's, confirmed unless told otherwise. */
+  async function request(spoken: (name: string) => VoiceCommandSpoken, confirm = true) {
+    const name = `Mohan ${newTag()}`;
+    const leadId = await lead(exec.principal, 1, name);
+    const { voice } = await commandSession(exec.principal, [1]);
+    const filed = await propose(voice, spoken(name));
+    const [row] = await groupRows(filed.groupId);
+    if (row === undefined) throw new Error('nothing was filed');
+    if (confirm) {
+      await executeCommand(exec.principal, { entityIds: [1] }, confirmVoiceCommand, {
+        commandId: row.id,
+      });
+    }
+    return { id: row.id, leadId, accountId: await accountOf(leadId) };
+  }
+
+  it('names the lead, its customer and the callback made, or the lead given to a person', async () => {
+    const asked = await request((name) => callback(name));
+    const given = await request((name) => ({
+      actionType: 'crm.opportunity.assign',
+      lead: name,
+      person: colleague.name,
+    }));
+    const [task] = await tasksOn(asked.leadId);
+    const found = await links(exec.principal, [given.id, asked.id]);
+    expect(new Map(found.map((l) => [l.commandId, l]))).toEqual(
+      new Map([
+        [
+          asked.id,
+          {
+            commandId: asked.id,
+            entityId: 1,
+            opportunityId: asked.leadId,
+            accountId: asked.accountId,
+            taskId: task?.id,
+          },
+        ],
+        [
+          given.id,
+          {
+            commandId: given.id,
+            entityId: 1,
+            opportunityId: given.leadId,
+            accountId: given.accountId,
+            taskId: null,
+          },
+        ],
+      ]),
+    );
+  });
+
+  it('answers the speaker alone, in the request’s companies, and only what was confirmed', async () => {
+    const asked = await request((name) => callback(name));
+    const waiting = await request((name) => callback(name), false);
+    expect(await links(exec.principal, [asked.id, waiting.id])).toHaveLength(1);
+    const other = await person('executive', `Aalinks ${newTag()}`, [1, 2]);
+    expect(await links(other.principal, [asked.id])).toEqual([]);
+    expect(await links({ ...exec.principal, entityIds: [2] }, [asked.id])).toEqual([]);
+    // Without the lead they keep their own request, and no customer.
+    const [blind] = await links(without(exec.principal, 'crm.lead.read', 'crm.account.read'), [
+      asked.id,
+    ]);
+    expect(blind).toMatchObject({ opportunityId: asked.leadId, accountId: null });
+    await expect(links(without(exec.principal, 'voice.use'), [asked.id])).rejects.toMatchObject({
+      code: 'forbidden',
+    });
   });
 });

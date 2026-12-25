@@ -54,7 +54,8 @@ describe('testPhoneEnding', () => {
     const firsts = new Set<string>();
     for (let i = 0; i < 20; i += 1) firsts.add((await fresh()).testPhoneEnding('3'));
     expect(firsts.size).toBe(20);
-  });
+    // Twenty times the module itself is loaded anew.
+  }, 30_000);
 });
 
 describe('testGstin', () => {

@@ -94,7 +94,12 @@ const setShiftOf = (employeeId: string, shiftId: string | null) =>
   asMigrator((m) => m`update employees set shift_id = ${shiftId} where id = ${employeeId}`);
 
 const holiday = (date: string) =>
-  run(hr, setHoliday, { entityId: E, date, name: `Leave days holiday ${date} ${TAG}` });
+  run(hr, setHoliday, {
+    entityId: E,
+    date,
+    name: `Leave days holiday ${date} ${TAG}`,
+    expectedUpdatedAt: null,
+  });
 
 async function approved(employeeId: string, fromDate: string, toDate: string) {
   const { id } = await run<LeaveRequestDto>(hr, requestLeave, {
@@ -303,13 +308,18 @@ describe('one number everywhere', () => {
     const [first, last] = [on(week, -4), on(week, 8)];
     const leave = await approved(employee, first, last);
     const month = first.slice(0, 7);
-    const issue = (seenVersion: number, reason?: string) =>
-      run<SalarySheetContentDto>(hr, issueSalarySheet, {
+    const issue = async (seenVersion: number, reason?: string) => {
+      const { figures } = await asPrincipal(hr, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month }),
+      );
+      return run<SalarySheetContentDto>(hr, issueSalarySheet, {
         entityId: E,
         month,
         seenVersion,
+        seen: { figures },
         ...(reason === undefined ? {} : { reason }),
       });
+    };
     // A sheet is never deleted, so a database used before may hold this December's already.
     const [standing] = await asMigrator(
       (m) => m<{ version: number }[]>`

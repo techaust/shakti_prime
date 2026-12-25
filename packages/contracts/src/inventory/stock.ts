@@ -73,6 +73,17 @@ export const CreateHubInput = z
   });
 export type CreateHubInput = z.input<typeof CreateHubInput>;
 
+/** A hub as its form opened with it. */
+export const HubAsRead = z.object({
+  code: z.string(),
+  name: z.string(),
+  address: z.string().nullable(),
+  stateCode: z.string().nullable(),
+  pinCode: z.string().nullable(),
+  pinCodes: z.array(z.string()),
+});
+export type HubAsRead = z.infer<typeof HubAsRead>;
+
 export const UpdateHubInput = z
   .object({
     hubId: IdSchema,
@@ -81,6 +92,8 @@ export const UpdateHubInput = z
     ...siteFields,
     // H2: left out, the hub keeps the PIN codes it has.
     pinCodes: HubPinCodesSchema.optional(),
+    /** The hub the form opened with, whose fields it saves together. */
+    seen: HubAsRead.strict().optional(),
   })
   .strict();
 export type UpdateHubInput = z.input<typeof UpdateHubInput>;
@@ -93,8 +106,20 @@ export const CreateBinInput = z
   .strict();
 export type CreateBinInput = z.input<typeof CreateBinInput>;
 
+/** A bin as its form opened with it. */
+export const BinAsRead = z.object({
+  code: z.string(),
+  kind: BinKindSchema,
+});
+export type BinAsRead = z.infer<typeof BinAsRead>;
+
 export const UpdateBinInput = z
-  .object({ binId: IdSchema, code: BinCodeSchema, kind: EditableBinKindSchema.optional() })
+  .object({
+    binId: IdSchema,
+    code: BinCodeSchema,
+    kind: EditableBinKindSchema.optional(),
+    seen: BinAsRead.strict().optional(),
+  })
   .strict();
 export type UpdateBinInput = z.input<typeof UpdateBinInput>;
 
@@ -127,6 +152,13 @@ export const STOCK_ADJUSTMENTS = ['gain', 'loss', 'damage'] as const;
 export const StockAdjustmentSchema = z.enum(STOCK_ADJUSTMENTS);
 export type StockAdjustment = z.infer<typeof StockAdjustmentSchema>;
 
+/** A quantity as the ledger keeps it: up to nine digits and three decimals, never negative. */
+export const StockQtySchema = z.string().regex(/^\d{1,9}\.\d{3}$/);
+
+/** What an adjustment's form showed: how much of the item the bin held. */
+export const BinStockAsRead = z.object({ onHand: StockQtySchema });
+export type BinStockAsRead = z.infer<typeof BinStockAsRead>;
+
 /** A gain, loss or damage in one bin, with why (`inventory.stock.adjust`). */
 export const AdjustStockInput = z
   .object({
@@ -136,6 +168,7 @@ export const AdjustStockInput = z
     adjustment: StockAdjustmentSchema,
     note: z.string().trim().min(3).max(300),
     ...what,
+    seen: BinStockAsRead.strict().optional(),
   })
   .strict()
   .refine(oneOfWhat, { error: 'a quantity or serials', path: ['qty'] });
@@ -189,9 +222,6 @@ export type ListHubsInput = z.input<typeof ListHubsInput>;
 /** What a stock command answers: the movements it posted, in order, never a cost. */
 export const StockMovedDto = z.object({ movementIds: z.array(IdSchema).min(1) }).strict();
 export type StockMovedDto = z.infer<typeof StockMovedDto>;
-
-/** A quantity as the ledger keeps it: up to nine digits and three decimals, never negative. */
-export const StockQtySchema = z.string().regex(/^\d{1,9}\.\d{3}$/);
 
 export const StockBalanceRowDto = z
   .object({

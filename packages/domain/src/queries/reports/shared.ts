@@ -3,6 +3,7 @@ import {
   REPORT_PERIOD_DAYS_MAX,
   type PermissionKey,
   type ReportKey,
+  type ReportPeriodChoice,
   type Scope,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -48,8 +49,73 @@ export function reportPeriod(
       reason: 'report_period_too_long',
     });
   }
-  const next = new Date((dayNumber(to) + 1) * DAY_MS).toISOString().slice(0, 10);
-  return { from, to, start: `${from}T00:00:00+05:30`, end: `${next}T00:00:00+05:30` };
+  return bounded(from, to);
+}
+
+const dateOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/** The two dates with the instants that bound them in India. */
+const bounded = (from: string, to: string): ReportPeriod => ({
+  from,
+  to,
+  start: `${from}T00:00:00+05:30`,
+  end: `${dateOf(dayNumber(to) + 1)}T00:00:00+05:30`,
+});
+
+/**
+ * The same day `months` earlier, or that month's last day when it is shorter (31 March, a month
+ * earlier, is 28 February).
+ */
+function monthsBefore(date: string, months: number): string {
+  const [year, month, day] = date.split('-').map(Number) as [number, number, number];
+  const lastDay = new Date(Date.UTC(year, month - months, 0)).getUTCDate();
+  return new Date(Date.UTC(year, month - 1 - months, Math.min(day, lastDay)))
+    .toISOString()
+    .slice(0, 10);
+}
+
+/**
+ * The period a page's choice names, by the day in India: this month to today, the whole month
+ * before it, this month and the two before it to today, or the dates chosen (`reportPeriod()`'s
+ * own rules).
+ */
+export function chosenPeriod(
+  choice: ReportPeriodChoice,
+  dates: { from?: string | undefined; to?: string | undefined },
+  now: Date,
+): ReportPeriod {
+  if (choice === 'dates') return reportPeriod(dates, now);
+  const thisMonth = reportPeriod({}, now);
+  if (choice === 'this_month') return thisMonth;
+  if (choice === 'last_3_months') return bounded(monthsBefore(thisMonth.from, 2), thisMonth.to);
+  return bounded(monthsBefore(thisMonth.from, 1), dateOf(dayNumber(thisMonth.from) - 1));
+}
+
+/**
+ * The moment a page's choice counts from: noon in India on the day the page asked (`today`), or now.
+ * The page asks the clock once and sends the day to each of its reads.
+ */
+export const dayAsked = (today: string | undefined, now: Date): Date =>
+  today === undefined ? now : new Date(`${today}T12:00:00+05:30`);
+
+/**
+ * The earlier days a chosen period is set beside, so a part of a month is never compared with a
+ * whole one: this month with last month to the same day (its last day when it is shorter), last
+ * month with the month before it, the last 3 months with the 3 before them to the same day, and
+ * chosen dates with as many days just before them.
+ */
+export function comparedPeriod(choice: ReportPeriodChoice, period: ReportPeriod): ReportPeriod {
+  const from = dayNumber(period.from);
+  switch (choice) {
+    case 'this_month':
+      return bounded(monthsBefore(period.from, 1), monthsBefore(period.to, 1));
+    case 'last_month':
+      return bounded(monthsBefore(period.from, 1), dateOf(from - 1));
+    case 'last_3_months':
+      return bounded(monthsBefore(period.from, 3), monthsBefore(period.to, 3));
+    case 'dates':
+      return bounded(dateOf(2 * from - dayNumber(period.to) - 1), dateOf(from - 1));
+  }
 }
 
 /** `column` falls in the period, as SQL. */

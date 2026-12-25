@@ -46,8 +46,9 @@ export const providerCalls = pgTable(
      */
     opportunityId: uuid('opportunity_id'),
     /**
-     * The customer's phone called; it is never copied here, only named. Cleared when the number
-     * comes off the customer or the customer is anonymised, so the call never holds a number back.
+     * The customer's phone called, or the one an inbound call came from when one person of the
+     * company has it; it is never copied here, only named. Cleared when the number comes off the
+     * customer or the customer is anonymised, so the call never holds a number back.
      */
     contactPhoneId: uuid('contact_phone_id').references(() => contactPhones.id, {
       onDelete: 'set null',
@@ -84,6 +85,11 @@ export const providerCalls = pgTable(
     summaryClaimedUntil: timestamp('summary_claimed_until', { withTimezone: true }),
     /** The person's log of this call, set once when they log it. */
     callId: uuid('call_id').references(() => calls.id),
+    /**
+     * When the call's records went with its person: nothing an assistant still makes of it is
+     * written from then on (`app.records_gone()`).
+     */
+    erasedAt: timestamp('erased_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

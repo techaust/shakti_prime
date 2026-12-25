@@ -9,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { answerRecording } from './support/talk';
 import { seededUsers, VOICE_COMMAND_JOURNEY } from './support/users';
 
 // VC1 Voice Command mode (docs/03-roadmap-appendix/phase6.md §5, PRD AI-03): a spoken request
@@ -77,10 +78,10 @@ async function startCommand(page: Page): Promise<void> {
   await fakeRoom(page);
   const start = await openVoice(page);
   await expect(page.getByRole('heading', { name: 'Talk to Shakti', level: 1 })).toBeVisible();
-  await page.getByLabel('Tell Shakti what to set up').check();
-  await page.getByLabel('No recording').check();
+  await page.getByRole('radio', { name: 'Tell Shakti what to set up' }).check();
+  await answerRecording(page, 'No recording');
   await start.click();
-  await expect(page.getByRole('region', { name: 'Your talk' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Your talk' })).toBeVisible();
 }
 
 /** The worker goes over to the button and typing, as when the speech service fails. */
@@ -91,7 +92,13 @@ async function speechFails(page: Page): Promise<void> {
   });
 }
 
+/** The one request that waits, and what became of the others. */
 const card = (page: Page, text: string) => page.getByRole('article').filter({ hasText: text });
+const after = (page: Page, heading: 'Done' | 'Not done', text: string) =>
+  page
+    .getByRole('region', { name: heading, exact: true })
+    .getByRole('listitem')
+    .filter({ hasText: text });
 
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
@@ -108,45 +115,53 @@ test.describe('as an Executive', () => {
     // A callback for a colleague: in words, with the names read for the viewer.
     await filed(page, groups.callback);
     const callback = card(page, leads.callback.name);
-    await expect(callback).toHaveText(
-      new RegExp(
-        `A callback for ${J.person} on ${leads.callback.name}'s lead in ${leads.callback.village}, ${J.when}\\.`,
-      ),
+    await expect(callback).toContainText(
+      `A callback for ${J.person} on ${leads.callback.name}’s lead in ${leads.callback.village}, ${J.when}.`,
     );
-    // Two leads of one name: a choice between them, Confirm held until one is chosen.
+    // One filed when it was no longer open is never asked about.
+    await filed(page, groups.expired);
+    await expect(after(page, 'Not done', leads.expired.name)).toContainText(
+      'It was not confirmed in time, so nothing was done.',
+    );
+    // The next two wait behind the first: one press never answers two requests.
     await filed(page, groups.twins);
+    await filed(page, groups.discard);
+    await expect(page.getByText('2 more after this.', { exact: false })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Confirm' })).toHaveCount(1);
+    await expectNoAxeViolations(page);
+    await snap(page, 'voice-command-cards');
+
+    // Confirm runs the callback as the Executive; then the next one stands in its place.
+    await callback.getByRole('button', { name: 'Confirm' }).click();
+    await expect(after(page, 'Done', leads.callback.name)).toBeVisible();
+    // Two leads of one name: a choice between them, Confirm held until one is chosen.
     const twins = card(page, leads.twins.name);
     await expect(twins.getByRole('radio')).toHaveCount(2);
     await expect(twins.getByText('Choose one, then tap Confirm.')).toBeVisible();
     await expect(twins.getByRole('button', { name: 'Confirm' })).toBeDisabled();
-    // One filed when it was no longer open.
-    await filed(page, groups.expired);
-    await expect(card(page, leads.expired.name)).toContainText(
-      'This was not confirmed in time, so nothing was done.',
-    );
-    await expect(card(page, leads.expired.name).getByRole('button')).toHaveCount(0);
-    await filed(page, groups.discard);
-    const discard = card(page, leads.discard.name);
-    await expect(discard).toContainText(`A follow-up for you on ${leads.discard.name}'s lead`);
     await expectNoAxeViolations(page);
-    await snap(page, 'voice-command-cards');
-
-    // Confirm runs the callback as the Executive.
-    await callback.getByRole('button', { name: 'Confirm' }).click();
-    await expect(callback.getByRole('status')).toHaveText('Confirmed. It is done.');
     // The chosen reading of the two, in its village.
     await twins.getByRole('radio', { name: new RegExp(leads.twins.villages[0]) }).check();
     await twins.getByRole('button', { name: 'Confirm' }).click();
-    await expect(twins.getByRole('status')).toHaveText('Confirmed. It is done.');
-    await expect(twins).toContainText(`in ${leads.twins.villages[0]}`);
-    // Discard puts the request aside; nothing runs.
-    await discard.getByRole('button', { name: 'Discard' }).click();
-    await expect(discard.getByRole('status')).toHaveText('Put aside. Nothing was done.');
+    await expect(after(page, 'Done', leads.twins.name)).toContainText(
+      `in ${leads.twins.villages[0]}`,
+    );
+    // Leave it puts the request aside; nothing runs.
+    const discard = card(page, leads.discard.name);
+    await expect(discard).toContainText(`A follow-up for you on ${leads.discard.name}’s lead`);
+    await discard.getByRole('button', { name: 'Leave it' }).click();
+    await expect(after(page, 'Not done', leads.discard.name)).toContainText(
+      'Left alone. Nothing was done.',
+    );
+    await expect(page.getByRole('article')).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'voice-command-decided');
 
     // The callback is on the lead's customer, for the colleague named.
     const account = seededUsers().voiceCommands.callbackAccounts[project];
+    await expect(
+      after(page, 'Done', leads.callback.name).getByRole('link', { name: /^Open the customer/ }),
+    ).toHaveAttribute('href', new RegExp(account));
     await page.goto(`/customers/${account}?company=${String(J.company.entityId)}`);
     const tasks = page.getByRole('region', { name: 'Tasks' });
     await expect(tasks).toContainText(`For ${J.person}`);
@@ -161,10 +176,8 @@ test.describe('as a General Manager', () => {
   }) => {
     await startCommand(page);
     await speechFails(page);
-    const box = page.getByLabel('Type what to set up');
-    await expect(box).toHaveAccessibleDescription(
-      'What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.',
-    );
+    const box = page.getByLabel('Or type what to set up');
+    await expect(box).toHaveAccessibleDescription('Nothing is done until you tap Confirm.');
     await expectNoAxeViolations(page);
     const words = 'Neha ko kal das baje callback ke liye bolo';
     await box.fill(words);
@@ -183,11 +196,12 @@ test.describe('as a General Manager', () => {
     await filed(page, seededUsers().voiceCommands.groups[project].assignment);
     const assignment = card(page, leads.assignment.name);
     await expect(assignment).toContainText(
-      `Give ${leads.assignment.name}'s lead in ${leads.assignment.village} to ${J.person}.`,
+      `Give ${leads.assignment.name}’s lead in ${leads.assignment.village} to ${J.person}.`,
     );
     await expectNoAxeViolations(page);
     await assignment.getByRole('button', { name: 'Confirm' }).click();
-    await expect(assignment.getByRole('status')).toHaveText('Confirmed. It is done.');
+    await expect(after(page, 'Done', leads.assignment.name)).toBeVisible();
+    await expect(assignment).toHaveCount(0);
     await snap(page, 'voice-command-gm');
   });
 });

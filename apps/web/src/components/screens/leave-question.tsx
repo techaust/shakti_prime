@@ -4,11 +4,27 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { ConfirmDialog } from './confirm-dialog';
 
+export interface LeaveWords {
+  title: string;
+  body: string;
+  /** The button that keeps the person here, where "Keep editing" is not what it does. */
+  stay?: string;
+}
+
 /**
  * Asks before changes nobody has saved are thrown away (`useLeaveGuard`). In a file of its own, as
  * its words are a group of their own: only the parts of the app that guard a page are sent them.
  */
-export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+export function LeaveQuestion({
+  words,
+  onStay,
+  onLeave,
+}: {
+  /** What is lost, where it is something else than changes a form has not saved. */
+  words?: LeaveWords | undefined;
+  onStay: () => void;
+  onLeave: () => void;
+}) {
   const t = useTranslations('unsaved');
   const common = useTranslations('common');
   // Asked from many places, so what held focus is read as it opens. When that has gone, as a link
@@ -19,9 +35,9 @@ export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave
   );
   return (
     <ConfirmDialog
-      title={t('title')}
+      title={words?.title ?? t('title')}
       submitLabel={t('leave')}
-      cancelLabel={t('keep')}
+      cancelLabel={words?.stay ?? t('keep')}
       closeLabel={common('close')}
       danger
       returnFocusTo={() => [
@@ -31,7 +47,7 @@ export function LeaveQuestion({ onStay, onLeave }: { onStay: () => void; onLeave
       onConfirm={onLeave}
       onClose={onStay}
     >
-      {t('body')}
+      {words?.body ?? t('body')}
     </ConfirmDialog>
   );
 }

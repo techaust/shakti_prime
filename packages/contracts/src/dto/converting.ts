@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { OpportunityStateSchema, SegmentSchema, TaskKindSchema } from '../crm/enums';
 import { SizingKindSchema } from '../crm/sizing';
+import { CallerPresenceSchema } from '../commands/crm/handover';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { QuoteStateSchema } from './quote';
 
@@ -27,6 +28,24 @@ export type ConvertingBoardInput = z.input<typeof ConvertingBoardInput>;
 /** Whether the lead's newest sizing was made by today's engine, an older one, or not at all. */
 export const ConvertingSizingStateSchema = z.enum(['none', 'stale', 'current']);
 export type ConvertingSizingState = z.infer<typeof ConvertingSizingStateSchema>;
+
+/**
+ * What a lead still lacks before its quote can be made: its size, a pump that can be sold, or a
+ * price list (`quoteReadiness()` in the domain decides). `pump_unavailable` is a pump lead whose
+ * sized pump is off sale, has no price on the customer's list or has no tax rate today: the quote
+ * takes that pump alone, so the lead waits for the pump to be sold again or for a size with another
+ * one.
+ */
+export const QuoteGapSchema = z.enum([
+  'size_missing',
+  'size_old',
+  'size_out_of_bounds',
+  'pump_not_chosen',
+  'pump_unavailable',
+  'price_tier_missing',
+  'price_list_missing',
+]);
+export type QuoteGap = z.infer<typeof QuoteGapSchema>;
 
 /** The lead's newest live quote (a draft or a sent one), or its newest quote of any state. */
 export const ConvertingQuoteDto = z
@@ -80,7 +99,11 @@ export const ConvertingLeadDto = z
       .object({ kind: SizingKindSchema, hp: z.number().nullable(), kwp: z.number().nullable() })
       .strict()
       .nullable(),
+    /** What the size still lacks for a quote of this kind of work; null when it lacks nothing. */
+    sizeGap: QuoteGapSchema.nullable(),
     quote: ConvertingQuoteDto.nullable(),
+    /** A quote can be made now by the person who reads the board; false when they may not quote. */
+    quoteReady: z.boolean(),
     heldOrder: ConvertingOrderDto.nullable(),
   })
   .strict();
@@ -91,6 +114,7 @@ export const NextActionRuleSchema = z.enum([
   'callback_due',
   'quote_expiring',
   'order_held',
+  'quote_ready',
   'sizing_missing',
 ]);
 export type NextActionRule = z.infer<typeof NextActionRuleSchema>;
@@ -107,7 +131,7 @@ export const NextActionDto = z
     customerName: z.string(),
     rule: NextActionRuleSchema,
     panel: ConvertingPanelSchema,
-    /** The callback's due time, the quote's last day or the hold's time; null for a missing sizing. */
+    /** The callback's due time, the quote's last day or the hold's time; null for a lead that waits for its quote or its size. */
     at: z.iso.datetime().nullable(),
   })
   .strict();
@@ -124,3 +148,45 @@ export const ConvertingBoardDto = z
   })
   .strict();
 export type ConvertingBoardDto = z.infer<typeof ConvertingBoardDto>;
+
+/** Converting's team, of the whole request or of one company. */
+export const ConvertingTeamInput = z.object({ entityId: EntityIdSchema.optional() }).strict();
+export type ConvertingTeamInput = z.input<typeof ConvertingTeamInput>;
+
+const Count = z.number().int().min(0);
+
+/**
+ * One converter of the team, counted as their own board counts them: a lead is in `late`, `held` or
+ * `unsized` when the board's list has a row of that rule for it, so it can be in more than one.
+ */
+export const ConverterDto = z
+  .object({
+    userId: IdSchema,
+    name: z.string(),
+    entityId: EntityIdSchema,
+    presence: CallerPresenceSchema,
+    /** Leads whose call back is due (`callback_due`). */
+    late: Count,
+    /** Since when the oldest of those calls is due; null with none. */
+    lateSince: z.iso.datetime().nullable(),
+    /** Leads with an order the credit check holds (`order_held`). */
+    held: Count,
+    /** Leads that need a size before their quote (`sizing_missing`). */
+    unsized: Count,
+    /** Leads whose live quote runs out within `QUOTES_ENDING_DAYS`. */
+    quotesEnding: Count,
+    /** The open leads they look after, of those the reader can see. */
+    openLeads: Count,
+    /** The most open leads they take from the handover; null where no limit is set. */
+    maxOpen: z.number().int().min(1).nullable(),
+  })
+  .strict();
+export type ConverterDto = z.infer<typeof ConverterDto>;
+
+/** How far ahead the team's view looks for quotes that run out, in days. */
+export const QUOTES_ENDING_DAYS = 7;
+
+export const ConvertingTeamDto = z
+  .object({ asOf: z.iso.datetime(), people: z.array(ConverterDto) })
+  .strict();
+export type ConvertingTeamDto = z.infer<typeof ConvertingTeamDto>;

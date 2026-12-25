@@ -20,7 +20,9 @@ import { requireEntity } from '../crm/opportunity-shared';
  * events in any order, end the same.
  *
  * No visit is moved: the board names one already booked on those days as a clash
- * (`findScheduleConflicts()`), and a cancelled leave's clash goes.
+ * (`findScheduleConflicts()`), whoever looks after its project is told, once, when the leave is
+ * approved, and a cancelled leave's clash goes. A visit booked over leave later was asked about as
+ * it was saved, so the other two commands tell nobody.
  */
 
 interface ChangedRow {
@@ -57,8 +59,16 @@ async function follow(ctx: CommandContext, entityId: number, call: SQL) {
       ...(row.change === 'added' ? { after: away } : { before: away }),
     });
   }
-  const recorded = rows.filter((r) => r.change === 'added').length;
-  return { recorded, removed: rows.length - recorded };
+  const added = rows.filter((r) => r.change === 'added').map((r) => r.away_id);
+  return { added, done: { recorded: added.length, removed: rows.length - added.length } };
+}
+
+/** A visit to come of somebody whose leave was just written over it. */
+interface VisitOfLeave {
+  away_id: string;
+  slot_id: string;
+  project_id: string;
+  starts_at: Date | string;
 }
 
 /** `projects.unavailability.record_leave`: one leave, after its approval or its cancellation. */
@@ -71,13 +81,34 @@ export const recordLeaveUnavailability = defineCommand({
   auditFields: AUDIT_FIELDS,
   // Run for every event of a leave: a call that changed nothing leaves no audit row.
   auditWhen: 'changed',
-  handler: (ctx, input) =>
-    follow(
+  async handler(ctx, input) {
+    const { added, done } = await follow(
       ctx,
       input.entityId,
       sql`app.record_leave_unavailability(${input.entityId}::smallint,
                                           ${input.leaveRequestId}::uuid)`,
-    ),
+    );
+    if (added.length === 0) return done;
+    const visits = (await ctx.tx.execute(
+      sql`select away_id::text as away_id, slot_id::text as slot_id,
+                 project_id::text as project_id, starts_at
+            from app.visits_of_leave(${input.entityId}::smallint, ${`{${added.join(',')}}`}::uuid[])`,
+    )) as unknown as VisitOfLeave[];
+    for (const visit of visits) {
+      ctx.emit({
+        type: 'projects.visit.person_away',
+        entityId: input.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: visit.slot_id,
+        payload: {
+          projectId: visit.project_id,
+          awayId: visit.away_id,
+          startsAt: new Date(visit.starts_at).toISOString(),
+        },
+      });
+    }
+    return done;
+  },
 });
 
 /**
@@ -93,15 +124,17 @@ export const recordPersonLeaveUnavailability = defineCommand({
   output: RecordLeaveUnavailabilityDto,
   auditFields: AUDIT_FIELDS,
   auditWhen: 'changed',
-  handler: (ctx, input) =>
-    follow(
-      ctx,
-      input.entityId,
-      sql`app.record_person_leave_unavailability(
+  handler: async (ctx, input) =>
+    (
+      await follow(
+        ctx,
+        input.entityId,
+        sql`app.record_person_leave_unavailability(
             ${input.entityId}::smallint,
             ${'employeeId' in input ? input.employeeId : null}::uuid,
             ${'personId' in input ? input.personId : null}::uuid)`,
-    ),
+      )
+    ).done,
 });
 
 /**
@@ -117,6 +150,12 @@ export const settleLeaveUnavailability = defineCommand({
   output: RecordLeaveUnavailabilityDto,
   auditFields: AUDIT_FIELDS,
   auditWhen: 'changed',
-  handler: (ctx, input) =>
-    follow(ctx, input.entityId, sql`app.settle_leave_unavailability(${input.entityId}::smallint)`),
+  handler: async (ctx, input) =>
+    (
+      await follow(
+        ctx,
+        input.entityId,
+        sql`app.settle_leave_unavailability(${input.entityId}::smallint)`,
+      )
+    ).done,
 });

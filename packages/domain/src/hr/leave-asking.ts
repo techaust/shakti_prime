@@ -2,6 +2,7 @@ import { DomainError, hasGrant, LEAVE_REQUEST_MAX_DAYS } from '@shakti/contracts
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
 import { and, eq, isNull, or } from 'drizzle-orm';
 import { isCalendarDate, spanDays } from './leave-days';
+import { isOnStaff } from './on-staff';
 
 // What asking for leave checks, in one place for `hr.leave.request` and for the figures shown before
 // it is sent (`readLeavePreview`). Both count the days with `workingDaysOf()`.
@@ -10,11 +11,13 @@ type AskContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /**
  * The person leave is asked for: the caller themselves, or anyone on the staff for a holder of
- * `hr.employee.write`; in one of the request's companies, and still there.
+ * `hr.employee.write`; in one of the request's companies, and still there: until their last day is
+ * over (`isOnStaff`).
  */
 export async function personAskedFor(
   ctx: AskContext,
   employeeId: string,
+  now: Date,
 ): Promise<typeof schema.employees.$inferSelect> {
   const e = schema.employees;
   const [employee] = await ctx.tx.select().from(e).where(eq(e.id, employeeId)).limit(1);
@@ -36,7 +39,7 @@ export async function personAskedFor(
       reason: 'leave_for_someone_else',
     });
   }
-  if (!employee.active) {
+  if (!isOnStaff(employee.leftOn, now)) {
     throw new DomainError('conflict', `employee ${employee.id} has left`, {
       reason: 'employee_inactive',
     });

@@ -1,4 +1,4 @@
-import { newId, WORKSHOP_DISPOSITIONS, type Principal } from '@shakti/contracts';
+import { newId, WORKSHOP_DISPOSITIONS, type Principal, type Segment } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -9,7 +9,6 @@ import {
   principalFor,
   stageId,
   testPhone,
-  testTag,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -29,13 +28,18 @@ import {
 import { setDispositions } from '../../src/commands/crm/set-dispositions';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { effectiveDispositions } from '../../src/queries/crm/pipeline-settings';
+import { withOpened } from '../fixtures/opened';
+import { pipelineMaker, stagesOf } from '../fixtures/pipelines';
 
 // Pipelines and call outcomes are shared set-up the other suites read, so every test works on
 // pipelines and outcome scopes it makes itself and removes afterwards; the seed tests change the
 // seeded rows and put them back.
 
-const RUN = testTag(8);
-const made = { pipelines: [] as string[] };
+const pipelines = pipelineMaker();
+const testPipeline = pipelines.make;
+/** A save from a page opened at this moment. */
+const opened = <I extends { entityId: number | null; segment: Segment | null }>(input: I) =>
+  withOpened('call_dispositions', input);
 
 let exec: Principal;
 let execOne: Principal;
@@ -57,11 +61,8 @@ afterAll(async () => {
   await asMigrator(async (m) => {
     await m`delete from call_dispositions where created_by = any(${[exec.id, execOne.id, execTwo.id, execThree.id]}::uuid[])`;
     await m`update call_dispositions set archived_at = null where entity_id is null and segment is null and created_by is null`;
-    const ids = made.pipelines;
-    await m`delete from opportunities where pipeline_id = any(${ids}::uuid[])`;
-    await m`delete from pipeline_stages where pipeline_id = any(${ids}::uuid[])`;
-    await m`delete from pipelines where id = any(${ids}::uuid[])`;
   });
+  await pipelines.clean();
   await closeDb();
 });
 
@@ -75,52 +76,6 @@ function refusal(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => undefined,
     (e: unknown) => e,
-  );
-}
-
-/** A pipeline of this run with the six standard stages; `entityId` null for a group pipeline. */
-async function testPipeline(entityId: number | null = null): Promise<{
-  id: string;
-  key: string;
-  stages: Record<'new' | 'contacted' | 'qualified' | 'quoted' | 'won' | 'lost', string>;
-}> {
-  const id = newId();
-  const key = `c3-${RUN}-${made.pipelines.length.toString()}`;
-  made.pipelines.push(id);
-  const keys = ['new', 'contacted', 'qualified', 'quoted', 'won', 'lost'] as const;
-  const stages = Object.fromEntries(keys.map((k) => [k, newId()])) as Record<
-    (typeof keys)[number],
-    string
-  >;
-  await asMigrator(async (m) => {
-    await m`insert into pipelines (id, entity_id, key, name, segment)
-            values (${id}, ${entityId}, ${key}, 'Test pipeline', 'farmer_pumps')`;
-    for (const [i, k] of keys.entries()) {
-      const kind = k === 'won' || k === 'lost' ? k : 'open';
-      await m`insert into pipeline_stages (id, pipeline_id, entity_id, key, name, position, kind)
-              values (${stages[k]}, ${id}, ${entityId}, ${k}, ${k.charAt(0).toUpperCase() + k.slice(1)},
-                      ${i + 1}, ${kind})`;
-    }
-  });
-  return { id, key, stages };
-}
-
-async function stagesOf(pipelineId: string) {
-  return asMigrator(
-    (m) => m<
-      {
-        id: string;
-        key: string;
-        name: string;
-        position: number;
-        kind: string;
-        archived: boolean;
-        rules: unknown;
-      }[]
-    >`
-      select id, key, name, position, kind, archived_at is not null as archived,
-             stage_exit_rules_json as rules
-        from pipeline_stages where pipeline_id = ${pipelineId} order by position`,
   );
 }
 
@@ -691,14 +646,18 @@ describe('the seed keeps what an Executive set (DATABASE §9)', () => {
     expect(seeded).toEqual(
       WORKSHOP_DISPOSITIONS.map((d) => ({ key: d.key, code: d.code, next_action: d.nextAction })),
     );
-    await run(exec, setDispositions, {
-      entityId: null,
-      segment: null,
-      dispositions: [
-        { key: 1, label: 'Interested', nextAction: 'callback' },
-        { key: 2, label: 'Busy, call later', nextAction: 'callback' },
-      ],
-    });
+    await run(
+      exec,
+      setDispositions,
+      await opened({
+        entityId: null,
+        segment: null,
+        dispositions: [
+          { key: 1, label: 'Interested', nextAction: 'callback' },
+          { key: 2, label: 'Busy, call later', nextAction: 'callback' },
+        ],
+      }),
+    );
     await prepareDatabase();
     const after = await asMigrator(
       (m) => m<{ key: number; label: string }[]>`
@@ -725,6 +684,7 @@ describe('crm.disposition.set', () => {
     const input = {
       entityId: 1,
       segment: 'commercial_epc',
+      opened: [],
       dispositions: [{ key: 1, label: 'Interested', nextAction: 'callback' }],
     };
     for (const principal of [gm, principalFor('agent:copilot', [1])]) {
@@ -741,21 +701,30 @@ describe('crm.disposition.set', () => {
     ).toMatchObject({ details: { reason: 'config_group_scope' } });
     expect(
       await refusal(
-        run(exec, setDispositions, { entityId: null, segment: null, dispositions: [] }),
+        run(exec, setDispositions, {
+          entityId: null,
+          segment: null,
+          opened: [],
+          dispositions: [],
+        }),
       ),
     ).toMatchObject({ details: { reason: 'dispositions_group_empty' } });
   });
 
   it('replaces a list as a set: unchanged outcomes keep their row, others are archived', async () => {
     const scope = { entityId: 1, segment: 'dealer_wholesale' as const };
-    const first = (await run(execOne, setDispositions, {
-      ...scope,
-      dispositions: [
-        { key: 1, label: 'Interested', nextAction: 'callback' },
-        { key: 2, label: 'Sample order', nextAction: 'qualified' },
-        { key: 3, label: 'No stock needed', nextAction: 'not_interested' },
-      ],
-    })) as { dispositions: { id: string; key: number; code: string }[] };
+    const first = (await run(
+      execOne,
+      setDispositions,
+      await opened({
+        ...scope,
+        dispositions: [
+          { key: 1, label: 'Interested', nextAction: 'callback' },
+          { key: 2, label: 'Sample order', nextAction: 'qualified' },
+          { key: 3, label: 'No stock needed', nextAction: 'not_interested' },
+        ],
+      }),
+    )) as { dispositions: { id: string; key: number; code: string }[] };
     expect(first.dispositions.map((d) => [d.key, d.code])).toEqual([
       [1, 'interested'],
       [2, 'sample_order'],
@@ -763,17 +732,17 @@ describe('crm.disposition.set', () => {
     ]);
 
     const recorded = memoryAuditSink();
-    const second = await asPrincipal(execOne, (context) =>
+    const second = await asPrincipal(execOne, async (context) =>
       runCommand(
         setDispositions,
         { context, audit: recorded, outbox },
-        {
+        await opened({
           ...scope,
           dispositions: [
             { key: 1, label: 'Interested', nextAction: 'callback' },
             { key: 2, label: 'Sample order', nextAction: 'nurture' },
           ],
-        },
+        }),
       ),
     );
     expect(second.dispositions[0]?.id).toBe(first.dispositions[0]?.id);
@@ -790,16 +759,24 @@ describe('crm.disposition.set', () => {
     );
     expect(archived[0]?.n).toBe(2);
 
-    const cleared = await run(execOne, setDispositions, { ...scope, dispositions: [] });
+    const cleared = await run(
+      execOne,
+      setDispositions,
+      await opened({ ...scope, dispositions: [] }),
+    );
     expect(cleared).toMatchObject({ dispositions: [] });
   });
 
   it('is read by staff of the company: the group list and their own company list, never another company', async () => {
-    await run(execTwo, setDispositions, {
-      entityId: 2,
-      segment: 'residential_rooftop',
-      dispositions: [{ key: 4, label: 'Roof too small', nextAction: 'not_interested' }],
-    });
+    await run(
+      execTwo,
+      setDispositions,
+      await opened({
+        entityId: 2,
+        segment: 'residential_rooftop',
+        dispositions: [{ key: 4, label: 'Roof too small', nextAction: 'not_interested' }],
+      }),
+    );
     const seen = async (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
         const rows = (await tx.execute(
@@ -809,11 +786,15 @@ describe('crm.disposition.set', () => {
       });
     expect(await seen(caller)).toEqual([null]);
     expect(await seen(principalFor('tele_caller_cc', [2]))).toEqual([2, null]);
-    await run(execTwo, setDispositions, {
-      entityId: 2,
-      segment: 'residential_rooftop',
-      dispositions: [],
-    });
+    await run(
+      execTwo,
+      setDispositions,
+      await opened({
+        entityId: 2,
+        segment: 'residential_rooftop',
+        dispositions: [],
+      }),
+    );
   });
 });
 
@@ -827,19 +808,27 @@ describe('effectiveDispositions', () => {
     expect(group).toMatchObject({ entityId: null, segment: null });
     expect(group.dispositions.length).toBeGreaterThan(0);
 
-    await run(execThree, setDispositions, {
-      entityId: 3,
-      segment: null,
-      dispositions: [{ key: 1, label: 'Company wide', nextAction: 'callback' }],
-    });
-    await run(execThree, setDispositions, {
-      entityId: 3,
-      segment: 'dealer_wholesale',
-      dispositions: [
-        { key: 2, label: 'Dealer order', nextAction: 'qualified' },
-        { key: 3, label: 'Dealer later', nextAction: 'callback' },
-      ],
-    });
+    await run(
+      execThree,
+      setDispositions,
+      await opened({
+        entityId: 3,
+        segment: null,
+        dispositions: [{ key: 1, label: 'Company wide', nextAction: 'callback' }],
+      }),
+    );
+    await run(
+      execThree,
+      setDispositions,
+      await opened({
+        entityId: 3,
+        segment: 'dealer_wholesale',
+        dispositions: [
+          { key: 2, label: 'Dealer order', nextAction: 'qualified' },
+          { key: 3, label: 'Dealer later', nextAction: 'callback' },
+        ],
+      }),
+    );
     try {
       const dealer = await read(3, 'dealer_wholesale');
       expect(dealer).toMatchObject({ entityId: 3, segment: 'dealer_wholesale' });
@@ -849,9 +838,21 @@ describe('effectiveDispositions', () => {
       expect(pumps.dispositions.map((d) => d.label)).toEqual(['Company wide']);
       // Another company still gets the group list.
       expect(await read(4, 'dealer_wholesale')).toMatchObject({ entityId: null, segment: null });
+      // As the settings show them: the company's list for every business line, and the shared one,
+      // neither with a row of a narrower list.
+      const settings = (entityId: number | null) =>
+        asPrincipal(execThree, (context) => effectiveDispositions(context, entityId, null));
+      expect((await settings(3)).dispositions.map((d) => d.label)).toEqual(['Company wide']);
+      const shared = await settings(null);
+      expect(shared).toMatchObject({ entityId: null, segment: null });
+      expect(shared.dispositions).toEqual(group.dispositions);
     } finally {
       for (const segment of [null, 'dealer_wholesale'] as const) {
-        await run(execThree, setDispositions, { entityId: 3, segment, dispositions: [] });
+        await run(
+          execThree,
+          setDispositions,
+          await opened({ entityId: 3, segment, dispositions: [] }),
+        );
       }
     }
   });

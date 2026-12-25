@@ -3,28 +3,20 @@
 import {
   DomainError,
   FileDocumentIntakeInput,
-  ListDocumentQueueInput,
   OpenWaitingDocumentInput,
-  ProjectDocumentAsksInput,
   RejectDocumentIntakeInput,
   RequestDocumentsInput,
   SetDocumentTrialInput,
   type DocumentIntakeMoved,
-  type DocumentQueueDto,
-  type WaitingDocumentCountsDto,
   type DocumentSettingsDto,
   type DocumentRequestDto,
-  type ProjectDocumentAsksDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
   executeQuery,
   fileDocumentIntake,
   getStoredFile,
-  listDocumentQueue,
-  waitingDocumentCounts,
   readDocumentSettings,
-  readProjectDocumentAsks,
   rejectDocumentIntake,
   requestDocuments,
   setDocumentTrial as setDocumentTrialCommand,
@@ -56,51 +48,6 @@ export async function askForDocuments(
       input,
       commandOptions(meta, idempotencyKey),
     );
-  });
-}
-
-/** The Documents tab: each step's missing papers and its latest ask. */
-export async function loadProjectDocumentAsks(
-  rawInput: unknown,
-): Promise<ActionResult<ProjectDocumentAsksDto>> {
-  return toResult('loadProjectDocumentAsks', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ProjectDocumentAsksInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => readProjectDocumentAsks(ctx, input),
-      { name: 'loadProjectDocumentAsks' },
-    );
-  });
-}
-
-/** Documents waiting for a person, one page, oldest first. */
-export async function loadDocumentQueue(
-  rawInput: unknown,
-): Promise<ActionResult<DocumentQueueDto>> {
-  return toResult('loadDocumentQueue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListDocumentQueueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (ctx) => listDocumentQueue(ctx, input),
-      { name: 'loadDocumentQueue' },
-    );
-  });
-}
-
-/** How many documents wait in each of the person's companies, so one company's queue names the others. */
-export async function loadWaitingDocumentCounts(): Promise<ActionResult<WaitingDocumentCountsDto>> {
-  return toResult('loadWaitingDocumentCounts', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(principal, { requestId }, (ctx) => waitingDocumentCounts(ctx), {
-      name: 'loadWaitingDocumentCounts',
-    });
   });
 }
 
@@ -149,7 +96,7 @@ export async function rejectWaitingDocument(
  */
 export async function openWaitingDocument(
   rawInput: unknown,
-): Promise<ActionResult<{ url: string }>> {
+): Promise<ActionResult<{ url: string; contentType: string }>> {
   return toResult('openWaitingDocument', async () => {
     const principal = await signedIn();
     const input = parseInput(OpenWaitingDocumentInput, rawInput);
@@ -173,11 +120,11 @@ export async function openWaitingDocument(
       throw new DomainError('not_found', 'file kept in another store', { reason: 'file_missing' });
     }
     const get = await store.presignGet(file.key, { filename: file.name, disposition: 'inline' });
-    return { url: get.url };
+    return { url: get.url, contentType: file.contentType };
   });
 }
 
-/** Settings › Document requirements: whether the company is in its trial. */
+/** Settings › Papers to collect: whether the company is in its trial. */
 export async function loadDocumentSettings(
   rawInput: unknown,
 ): Promise<ActionResult<DocumentSettingsDto>> {
@@ -194,7 +141,7 @@ export async function loadDocumentSettings(
   });
 }
 
-/** Settings › Document requirements: switches the company's trial on or off. */
+/** Settings › Papers to collect: switches the company's trial on or off. */
 export async function setDocumentTrial(
   rawInput: unknown,
   idempotencyKey?: unknown,

@@ -36,6 +36,7 @@ import {
 import { setDialPhone } from '../../src/commands/crm/caller-profiles';
 import { withdrawConsent } from '../../src/commands/crm/consent';
 import { createLead } from '../../src/commands/crm/create-lead';
+import { updateContact } from '../../src/commands/crm/customer';
 import { setEntityChannel } from '../../src/commands/org/channels';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { dialReadiness, toDialReadiness } from '../../src/queries/calls/provider-calls';
@@ -46,6 +47,9 @@ import {
 } from '../../src/ports/click-to-dial';
 import { fixtureDndRegistry, type DndRegistry } from '../../src/ports/dnd';
 import { storeHolding } from '../fixtures/stored-bytes';
+import { asJustRead } from '../as-just-read';
+import { toldOf } from '../as-read-press';
+import { heldCommand } from '../held-command';
 
 // T3 Click-to-dial and recordings (docs/03-roadmap-appendix/phase2.md §6.3; PRD TEL-01 and TEL-04):
 // a person's dial is checked against every calling rule before anything reaches the provider,
@@ -98,17 +102,11 @@ function run(
   input: unknown,
   now?: Date,
 ): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
+  return asPrincipal(principal, async (context): Promise<unknown> =>
     runCommand(
       command,
-      {
-        context,
-        audit,
-        outbox,
-        fileStore: storeHolding(input),
-        ...(now === undefined ? {} : { now }),
-      },
-      input,
+      { context, audit, outbox, fileStore: storeHolding(input), ...(now === undefined ? {} : { now }) },
+      await asJustRead(command.name, input),
     ),
   );
 }
@@ -187,8 +185,15 @@ function deps(
   return { registry, dialler, workers, requestId: newId(), hosted: false, now };
 }
 
+/** The press of Call on a lead's page, which shows the last digits of the number. */
+const pressOf = (lead: Lead) => ({
+  entityId: ENTITY,
+  opportunityId: lead.id,
+  seen: { phoneLast4: lead.e164.slice(-4) },
+});
+
 function dial(lead: Lead, d: PlaceDialDeps, who: Principal = caller): Promise<ProviderCallDto> {
-  return placeDial(who, { entityId: ENTITY, opportunityId: lead.id }, d);
+  return placeDial(who, pressOf(lead), d);
 }
 
 async function providerCall(id: string) {
@@ -347,7 +352,7 @@ describe('crm.caller_profile.set_dial_phone', () => {
 describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
   it('is denied to a role without calls.dial and to an agent, and outside the company', async () => {
     const lead = await leadOf({ source: 'website', consent: true });
-    const input = { entityId: ENTITY, opportunityId: lead.id };
+    const input = pressOf(lead);
     expect(await failure(run(accounts, dialCall, input, nextMinute()))).toMatchObject({
       code: 'forbidden',
     });
@@ -423,6 +428,19 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
       reason: 'dial_refused',
       refusals: ['recipient_on_dnd'],
     });
+    // A number found on the list on another record, though this one's own check is fresh and clean.
+    const [clean, listed] = [await leadOf(), await leadOf()];
+    await asMigrator(
+      (m) => m`update contact_phones set e164 = ${clean.e164} where id = ${listed.phoneId}`,
+    );
+    await checked(clean, false, new Date(NOON.getTime() - 5 * DAY));
+    await checked(listed, true, new Date(NOON.getTime() - DAY));
+    for (const lead of [clean, listed]) {
+      expect(await failure(dial(lead, deps(port)))).toMatchObject({
+        reason: 'dial_refused',
+        refusals: ['recipient_on_dnd'],
+      });
+    }
     // A promotional call whose DND state cannot be had: the register does not answer.
     const unknown = await leadOf();
     const at = nextMinute();
@@ -445,9 +463,10 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
     });
     expect(port.calls).toBe(0);
     // The command itself refuses too, whoever skips the dialler's own check.
-    expect(
-      await failure(run(caller, dialCall, { entityId: ENTITY, opportunityId: late.id }, LATE)),
-    ).toMatchObject({ reason: 'dial_refused', refusals: ['outside_calling_hours'] });
+    expect(await failure(run(caller, dialCall, pressOf(late), LATE))).toMatchObject({
+      reason: 'dial_refused',
+      refusals: ['outside_calling_hours'],
+    });
     const none = await asMigrator(
       (m) => m<{ n: number }[]>`
         select count(*)::int as n from provider_calls
@@ -459,11 +478,10 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
   it("refuses a promotional dial whose DND check is stale, without the dialler's refresh", async () => {
     const lead = await leadOf();
     await checked(lead, false, new Date(NOON.getTime() - 30 * DAY));
-    expect(
-      await failure(
-        run(caller, dialCall, { entityId: ENTITY, opportunityId: lead.id }, nextMinute()),
-      ),
-    ).toMatchObject({ reason: 'dial_refused', refusals: ['dnd_unknown'] });
+    expect(await failure(run(caller, dialCall, pressOf(lead), nextMinute()))).toMatchObject({
+      reason: 'dial_refused',
+      refusals: ['dnd_unknown'],
+    });
     // The dialler refreshes it through the platform first, and the call goes out.
     const port = fakeClickToDial();
     expect(await dial(lead, deps(port))).toMatchObject({ purpose: 'promotional' });
@@ -590,6 +608,52 @@ describe('calls.call.dial (PRD TEL-01, TEL-04)', () => {
         select count(*)::int as n from provider_calls where opportunity_id = ${lead.id}`,
     );
     expect(rows[0]?.n).toBe(0);
+  });
+});
+
+describe('the number the page showed (AGENTS.md §5)', () => {
+  it('rings nobody once a colleague made another number the main one, until it is read', async () => {
+    const lead = await leadOf({ source: 'website', consent: true });
+    const other = testPhone();
+    const change = (input: object) => ({
+      entityId: ENTITY,
+      accountId: lead.accountId,
+      contactId: lead.contactId,
+      ...input,
+    });
+    const port = fakeClickToDial();
+    const press = (seen: { phoneLast4: string }, now?: Date) =>
+      placeDial(caller, { entityId: ENTITY, opportunityId: lead.id, seen }, deps(port, now));
+    const seen = { phoneLast4: lead.e164.slice(-4) };
+    await run(exec, updateContact, change({ addPhones: [{ phone: other }] }));
+    const [added] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from contact_phones
+                where contact_id = ${lead.contactId} and id <> ${lead.phoneId}`,
+    );
+    // The change stands open: the call goes to the number that was read, and waits for nobody.
+    const changing = await heldCommand(exec, updateContact, change({ primaryPhoneId: added?.id }));
+    try {
+      await press(seen);
+    } finally {
+      await changing.commit();
+    }
+    expect(port.placed.map((p) => p.customerNumber)).toEqual([lead.e164]);
+
+    // Nobody is named: the number is another after a joined customer too, whoever saved it last.
+    expect(await toldOf(press(seen))).toEqual({
+      changed: ['phoneLast4'],
+      by: null,
+      at: null,
+      now: { phoneLast4: other.slice(-4) },
+    });
+    // The number comes first, before a rule that speaks of one the page never showed.
+    await toldOf(press(seen, LATE));
+    // The command holds a press to it too, whoever runs it.
+    const direct = { entityId: ENTITY, opportunityId: lead.id, seen };
+    await toldOf(executeCommand(caller, {}, dialCall, direct, { now: nextMinute() }));
+    expect(port.placed).toHaveLength(1);
+    await press({ phoneLast4: other.slice(-4) });
+    expect(port.placed.at(-1)?.customerNumber).toBe(`+91${other}`);
   });
 });
 

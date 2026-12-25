@@ -2,6 +2,7 @@
 // forms' reading of what was typed. The server checks everything again (`@shakti/contracts`).
 
 import type { SpecField } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 
 export interface CurvePoint {
   flowLph: string;
@@ -54,13 +55,14 @@ export function curvePath(
 
 /**
  * A number typed into a specification field, within its range and decimal places, or undefined.
- * Commas as thousands separators are allowed; anything else that is not a plain number is not.
+ * Commas that group thousands are allowed; anything else that is not a plain number is not.
  */
 export function specNumber(
   typed: string,
   field: Extract<SpecField, { kind: 'number' }>,
 ): number | undefined {
-  const plain = typed.trim().replaceAll(',', '');
+  const plain = withoutCommas(typed);
+  if (plain === undefined) return undefined;
   const pattern =
     field.decimals === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{1,${String(field.decimals)}})?$`);
   if (!pattern.test(plain)) return undefined;
@@ -73,7 +75,8 @@ export function specNumber(
  * digits (`numeric(12,2)`), head up to six (`numeric(8,2)`).
  */
 export function curveNumber(typed: string, wholeDigits: 6 | 10): string | undefined {
-  const plain = typed.trim().replaceAll(',', '');
+  const plain = withoutCommas(typed);
+  if (plain === undefined) return undefined;
   const pattern = new RegExp(`^\\d{1,${String(wholeDigits)}}(\\.\\d{1,2})?$`);
   return pattern.test(plain) ? plain : undefined;
 }
@@ -106,10 +109,18 @@ export function readCurve(
   return { ok: true, points };
 }
 
+const QUANTITY_TYPED = /^\d{1,9}(\.\d{1,3})?$/;
+
 /** A kit quantity typed with up to three decimal places, above zero, or undefined. */
 export function kitQuantity(typed: string): string | undefined {
-  const plain = typed.trim();
-  return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) > 0 ? plain : undefined;
+  const plain = withoutCommas(typed) ?? '';
+  return QUANTITY_TYPED.test(plain) && Number(plain) > 0 ? plain : undefined;
+}
+
+/** How much one bought unit holds, typed with up to three decimals, at least 1, or undefined. */
+export function purchaseFactor(typed: string): string | undefined {
+  const plain = withoutCommas(typed) ?? '';
+  return QUANTITY_TYPED.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 
 /** A percentage typed as `18` or `18.5`, from 0 to 100, as the tax commands take it (`18.50`). */

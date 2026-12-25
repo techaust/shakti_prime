@@ -85,6 +85,13 @@ export function withinCallingHours(at: Date): boolean {
   return minute >= CALLING_WINDOW_IST.startMinute && minute < CALLING_WINDOW_IST.endMinute;
 }
 
+/** When the calling hours next begin or end: the next 09:00 or 21:00 IST after `at`. */
+export function callingHoursTurn(at: Date): Date {
+  if (!withinCallingHours(at)) return nextCallingWindowStart(at);
+  const left = CALLING_WINDOW_IST.endMinute - istMinuteOfDay(at);
+  return new Date((Math.floor(at.getTime() / 60_000) + left) * 60_000);
+}
+
 const DAY_MS = 86_400_000;
 
 /** Why a logged call is refused: it started outside calling hours, or is logged too long after. */

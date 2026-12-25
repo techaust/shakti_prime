@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { describeDevice, formatDateTime, formatPhone, moneyFromTyped } from './format';
+import { describeDevice } from './device';
+import { formatDateTime, formatPhone } from './format';
+import { moneyFromTyped } from './typed-money';
 
 describe('screen formats (docs/08-design-system.md §9)', () => {
   it('shows an instant as DD-MM-YYYY HH:mm in IST, 24-hour', () => {
@@ -16,6 +18,14 @@ describe('screen formats (docs/08-design-system.md §9)', () => {
     expect(moneyFromTyped('24,750')).toBe('24750.00');
     expect(moneyFromTyped('₹ 1,24,750.5')).toBe('124750.50');
     expect(moneyFromTyped('0099.99')).toBe('99.99');
+    // A phone's keyboard may put a space after the sign or the number, a hard one too.
+    expect(moneyFromTyped(' ₹\u00a024,750 ')).toBe('24750.00');
+    // Three cells of a sheet in one box are no price.
+    expect(moneyFromTyped('100 200 300')).toBeUndefined();
+    expect(moneyFromTyped('100, 200, 300')).toBeUndefined();
+    expect(moneyFromTyped('24 750')).toBeUndefined();
+    expect(moneyFromTyped('1234567890123')).toBeUndefined();
+    expect(moneyFromTyped(',')).toBeUndefined();
     expect(moneyFromTyped('12.345')).toBeUndefined();
     expect(moneyFromTyped('-5')).toBeUndefined();
     expect(moneyFromTyped('')).toBeUndefined();

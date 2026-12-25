@@ -1,3 +1,5 @@
+import { Section } from '@shakti/ui/section';
+import { getTranslations } from 'next-intl/server';
 import { ownDialPhone } from '../../actions/dialling';
 import { companyNames, screenAccess } from '../../screens/access';
 import { DialPhoneForm } from './dial-phone-form';
@@ -24,11 +26,10 @@ export async function DialPhoneSection() {
   );
   if (rows.length === 0) return null;
   return (
-    <section
-      id="dial-phone"
-      className="bg-surface border-border scroll-mt-20 rounded-lg border p-6"
-    >
-      <DialPhoneForm rows={rows} />
-    </section>
+    <div id="dial-phone" className="scroll-mt-20">
+      <Section title={(await getTranslations('profile.dialPhone'))('heading')}>
+        <DialPhoneForm rows={rows} />
+      </Section>
+    </div>
   );
 }

@@ -468,6 +468,7 @@ function purchaseOrder(
     poNo: 'ASH/PO/2026-27/0021',
     vendorId: ID,
     vendorName: 'Marudhar Pumps and Motors',
+    vendorArchived: false,
     deliverToWarehouseId: ID,
     hubName: 'Jaipur godown',
     state: 'approved',

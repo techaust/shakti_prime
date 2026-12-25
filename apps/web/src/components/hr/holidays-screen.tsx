@@ -1,376 +1,355 @@
 'use client';
 
 import type { HolidayDto, HolidayListDto } from '@shakti/contracts';
-import {
-  Button,
-  DataGrid,
-  DateInput,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  Field,
-  Input,
-  Select,
-  toast,
-  useFocusTargets,
-  type DataGridColumn,
-  type ReturnFocusTo,
-} from '@shakti/ui';
+import { Button, EmptyState, toast, useFocusTargets } from '@shakti/ui';
+import { Fold } from '@shakti/ui/fold';
+import { AddIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
+import { Question } from '@shakti/ui/question';
+import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useRef, useState } from 'react';
 import { listHolidays, setHoliday } from '../../actions/hr';
-import { formatDate } from '../../screens/format';
-import { FailureMessage, useFieldFailure } from '../screens/failure';
-import { formText } from '../screens/form-data';
-import { useCommand, useQuery } from '../screens/use-command';
-import { companyName, useDayName, type CompanyOption } from './hr-text';
+import { useErrorWords } from '../../i18n/use-error-words';
+import { dayWithName } from '../../screens/calendar-days';
+import { holidayOrder } from '../../screens/holidays';
+import { istToday } from '../../screens/ist';
+import { useCommand } from '../screens/use-command';
+import { ListFilters } from '../shell/list-filters';
+import { Page } from '../shell/page';
 import { daysOffLeft } from './holiday-days';
-import { isoDayOf } from './iso-day';
+import { companyName, type CompanyOption } from './hr-text';
+import {
+  besideRow,
+  useBackToPlace,
+  useFormAddress,
+  useRowQuestion,
+  useSettingRows,
+} from './setting-lists';
+import { FormComing, NotFresh, RowActions, SharedRowsNote, useFetchedForm } from './setting-parts';
+import { SettingTable } from './setting-table';
 
-// The question before a holiday is removed loads when it is first asked.
-const ConfirmDialog = dynamic(
-  () => import('../screens/confirm-dialog').then((m) => m.ConfirmDialog),
-  { loading: () => null },
-);
+const HOLIDAYS = '/hr/holidays';
 
-const GROUP = 'group';
+const idOf = (h: HolidayDto) => h.id ?? `${String(h.entityId)}-${h.date}`;
 
-const keyOf = (h: HolidayDto) => h.id ?? `${String(h.entityId)}-${h.date}`;
+/** Several names in one sentence: "Holi, Diwali and Eid". */
+const all = new Intl.ListFormat('en-IN');
 
-/** The holiday listed after `gone`, else the one before it: where the keyboard goes next. */
-const beside = (all: readonly HolidayDto[], gone: HolidayDto) => {
-  const at = all.findIndex((h) => keyOf(h) === keyOf(gone));
-  return at === -1 ? undefined : (all[at + 1] ?? all[at - 1]);
-};
+/** The year whose holidays the page shows, in the address: this year is the page's own. */
+export function HolidayYears({ year, thisYear }: { year: number; thisYear: number }) {
+  const t = useTranslations('hr.holidays');
+  const others = new Set([thisYear - 1, thisYear + 1, year]);
+  others.delete(thisYear);
+  return (
+    <ListFilters
+      label={t('find')}
+      filters={[
+        {
+          param: 'year',
+          label: t('year'),
+          all: t('thisYear', { year: String(thisYear) }),
+          options: [...others]
+            .sort((a, b) => a - b)
+            .map((y) => ({ value: String(y), label: String(y) })),
+        },
+      ]}
+    />
+  );
+}
 
 /**
- * HR › Holidays (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): one year's holidays of each
- * company and of the whole group, the days a leave request leaves out. HR names a holiday,
- * renames it or, once asked, takes the day off the list. None is filled in until HR-2.
+ * HR › Holidays (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02): a year's holidays of each
+ * company and of the whole group, the next one first. HR adds the year's list, renames a day or,
+ * once asked, takes it off the list. None is filled in until HR-2.
  */
 export function HolidaysScreen({
   initial,
   year,
-  years,
+  now,
   companies,
+  coversGroup,
+  canChooseAll,
 }: {
   initial: HolidayListDto;
   year: number;
-  years: readonly number[];
+  /** The moment the page was read, by which a day is past. */
+  now: string;
   companies: readonly CompanyOption[];
+  coversGroup: boolean;
+  /** Whether All companies is there to choose at the top. */
+  canChooseAll: boolean;
 }) {
   const t = useTranslations('hr.holidays');
-  const common = useTranslations('common');
   const hr = useTranslations('hr');
-  const dayName = useDayName();
-  const [shown, setShown] = useState(year);
-  const [holidays, setHolidays] = useState(initial.holidays);
-  const [editing, setEditing] = useState<{ holiday: HolidayDto | undefined } | undefined>();
-  const { load, pending: loading, failure } = useQuery<HolidayListDto>();
-  // Whether the holidays held are the shown year's: a list that could not be read is not shown.
-  const [answered, setAnswered] = useState(true);
-  const [removing, setRemoving] = useState<HolidayDto | undefined>();
-  const removed = useRef(false);
-  const remove = useCommand(setHoliday, removing === undefined ? undefined : keyOf(removing));
-  const addButton = useRef<HTMLButtonElement>(null);
-  const rowButtons = useFocusTargets<string>();
-  const removeButtons = useFocusTargets<string>();
+  const common = useTranslations('common');
+  const router = useRouter();
+  const at = new Date(now);
+  const today = istToday(at);
+  const thisYear = Number(today.slice(0, 4));
+  const hrefOf = (y: number): Route =>
+    y === thisYear ? HOLIDAYS : (`${HOLIDAYS}?year=${String(y)}` as Route);
+  const list = useSettingRows(
+    initial.holidays,
+    () => listHolidays({ year }),
+    (answer: HolidayListDto) => answer.holidays,
+    idOf,
+  );
+  const address = useFormAddress(hrefOf(year));
+  const mayChange = (h: HolidayDto) => h.entityId !== null || coversGroup;
+  // An address kept from before may name a holiday that is not to be changed here: it opens no form.
+  const inList = list.rows.find((h) => idOf(h) === address.changing && mayChange(h));
+  // One another removed while its form is open keeps the form, which says that nothing was saved.
+  const [opened, setOpened] = useState<HolidayDto>();
+  const changed =
+    inList ?? (opened !== undefined && idOf(opened) === address.changing ? opened : undefined);
+  const formOpen = address.adding || changed !== undefined;
+  const form = useFetchedForm(() => import('./holiday-form').then((m) => m.HolidayForm), formOpen);
+  const main = useRef<HTMLButtonElement>(null);
+  const places = useFocusTargets<string>();
+  const backTo = useBackToPlace(
+    !formOpen ? undefined : changed === undefined ? null : idOf(changed),
+    places,
+    main,
+  );
+  // A holiday saved in another year is found on that year's page.
+  useEffect(() => {
+    const saved = window.location.hash.slice(1);
+    if (saved !== '') places.get(saved)[0]?.focus();
+  }, [places]);
 
-  function reload(y = shown) {
-    setAnswered(false);
-    load(
-      () => listHolidays({ year: y }),
-      (list) => {
-        setHolidays(list.holidays);
-        setAnswered(true);
-      },
+  // The question keeps the holiday it was asked about: another person may have removed it.
+  const question = useRowQuestion(places, main);
+  const [askedOf, setAskedOf] = useState<HolidayDto>();
+  const remove = useCommand(setHoliday, question.opening);
+  const words = useErrorWords(remove.failure?.error);
+
+  const whoText = (h: Pick<HolidayDto, 'entityId'>) =>
+    h.entityId === null ? hr('wholeGroup') : companyName(companies, h.entityId);
+
+  const back = { href: hrefOf(year), label: t('title') };
+  if (formOpen) {
+    if (form.Form === undefined) {
+      return (
+        <FormComing
+          title={
+            changed === undefined
+              ? t('form.addTitle')
+              : t('form.renameTitle', { name: changed.name ?? '' })
+          }
+          back={back}
+          failed={form.failed}
+          onRetry={form.retry}
+        />
+      );
+    }
+    return (
+      <form.Form
+        key={changed === undefined ? 'add' : idOf(changed)}
+        holiday={changed}
+        year={year}
+        today={today}
+        holidays={list.rows}
+        companies={companies}
+        back={back}
+        onClose={() => {
+          address.close();
+        }}
+        onChangedMeanwhile={() => {
+          setOpened(changed);
+          list.reload();
+        }}
+        onSaved={(saved, another) => {
+          toast.success(t('form.saved'));
+          const savedYear = Number(saved.date.slice(0, 4));
+          if (savedYear === year) list.keep(saved);
+          if (another) return;
+          if (savedYear !== year) {
+            router.replace(`${hrefOf(savedYear)}#${idOf(saved)}` as Route);
+            return;
+          }
+          backTo(idOf(saved));
+          address.close(list.reload);
+        }}
+      />
     );
   }
 
-  const where = (h: HolidayDto) =>
-    h.entityId === null ? hr('wholeGroup') : companyName(companies, h.entityId);
+  const order = holidayOrder(list.rows, year, at);
+  const shown = [...order.toCome, ...order.earlier];
+  const asked = shown.find((h) => idOf(h) === question.id) ?? askedOf;
 
-  /** Whose day off stays when `h` goes, because another holiday is on the same day. */
+  /** Whose day off stays when a holiday goes, because another one is on the same day. */
   function stays(h: HolidayDto): string {
-    const left = daysOffLeft(holidays, h);
+    const left = daysOffLeft(list.rows, h);
     if (left.group) return t('removeDialog.groupStays');
     if (left.companyIds.length === 0) return t('removeDialog.effect');
     return `${t('removeDialog.effect')} ${t('removeDialog.companiesStay', {
-      companies: new Intl.ListFormat('en-IN').format(
-        left.companyIds.map((id) => companyName(companies, id)),
-      ),
+      companies: all.format(left.companyIds.map((id) => companyName(companies, id))),
     })}`;
   }
 
-  const columns: DataGridColumn<HolidayDto>[] = [
-    {
-      id: 'date',
-      header: t('columns.date'),
-      primary: true,
-      cell: (h) => t('dateLine', { date: formatDate(h.date), day: dayName(isoDayOf(h.date)) }),
-    },
-    { id: 'name', header: t('columns.name'), cell: (h) => h.name ?? '' },
-    { id: 'company', header: t('columns.company'), cell: where },
-    {
-      id: 'actions',
-      header: <span className="sr-only">{t('columns.actions')}</span>,
-      align: 'end',
-      cell: (h) => (
-        <span className="flex justify-end gap-2">
-          <Button
-            ref={rowButtons.ref(keyOf(h))}
-            variant="secondary"
-            size="sm"
-            aria-label={t('renameLabel', { date: formatDate(h.date) })}
-            onClick={() => {
-              setEditing({ holiday: h });
+  /** The names of the next day off; a company's says whose it is, where there are several. */
+  const nextNames = all.format(
+    order.next.map((h) =>
+      h.entityId === null || companies.length === 1
+        ? (h.name ?? '')
+        : t('nameFor', { name: h.name ?? '', who: whoText(h) }),
+    ),
+  );
+  const next = order.next[0];
+
+  const table = (rows: readonly HolidayDto[], caption: string) => (
+    <SettingTable
+      caption={caption}
+      rows={rows}
+      idOf={idOf}
+      columns={[
+        {
+          id: 'day',
+          header: t('columns.day'),
+          numeric: true,
+          // On a phone the day says by itself what it is, and stands with whose it is under the name.
+          phonePlace: 'line',
+          phoneLabel: null,
+          cell: (h) => dayWithName(h.date),
+        },
+        {
+          id: 'name',
+          header: t('columns.name'),
+          primary: true,
+          cell: (h) => <span className="font-semibold">{h.name}</span>,
+        },
+        { id: 'who', header: t('columns.who'), phoneLabel: null, cell: whoText },
+      ]}
+      title={t('title')}
+      buttons={(h) =>
+        mayChange(h) ? (
+          <RowActions
+            name={h.name ?? ''}
+            label={t('rename')}
+            spoken={t('renameLabel', { name: h.name ?? '' })}
+            place={idOf(h)}
+            places={places}
+            onPress={() => {
+              address.change(idOf(h));
             }}
-          >
-            {t('rename')}
-          </Button>
-          <Button
-            ref={removeButtons.ref(keyOf(h))}
-            variant="ghost"
-            size="sm"
-            aria-label={t('removeLabel', { date: formatDate(h.date) })}
-            onClick={() => {
-              removed.current = false;
-              setRemoving(h);
-            }}
-          >
-            {t('remove')}
-          </Button>
-        </span>
-      ),
-    },
-  ];
+            items={[
+              {
+                id: 'remove',
+                label: t('remove'),
+                serious: true,
+                onSelect: () => {
+                  setAskedOf(h);
+                  question.ask(idOf(h));
+                  list.reload();
+                },
+              },
+            ]}
+          />
+        ) : null
+      }
+    />
+  );
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-        <Field id="holidays-year" label={t('year')} className="md:w-48">
-          <Select
-            value={String(shown)}
-            onChange={(e) => {
-              const next = Number(e.currentTarget.value);
-              setShown(next);
-              reload(next);
-            }}
-          >
-            {years.map((y) => (
-              <option key={y} value={String(y)}>
-                {String(y)}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Button
-          ref={addButton}
-          onClick={() => {
-            setEditing({ holiday: undefined });
-          }}
-        >
+    <Page
+      title={t('title')}
+      description={t('intro')}
+      width="detail"
+      primary={
+        <Button ref={main} onClick={address.add}>
+          <AddIcon aria-hidden />
           {t('add')}
         </Button>
-      </div>
-      <FailureMessage failure={failure} />
-      {answered || loading ? null : (
-        <div>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              reload();
-            }}
-          >
-            {t('tryAgain')}
-          </Button>
-        </div>
-      )}
-      {answered || loading ? (
-        <DataGrid
-          caption={t('caption', { year: String(shown) })}
-          columns={columns}
-          rows={holidays}
-          rowKey={keyOf}
-          empty={<EmptyState message={t('empty')} />}
-        />
-      ) : null}
-      {removing === undefined ? null : (
-        <ConfirmDialog
-          title={t('removeDialog.title')}
-          submitLabel={t('removeDialog.submit')}
-          cancelLabel={common('cancel')}
-          closeLabel={common('close')}
-          danger
-          pending={remove.pending}
-          failure={remove.failure}
-          returnFocusTo={() => {
-            const next = beside(holidays, removing);
-            return removed.current
-              ? [next === undefined ? undefined : rowButtons.get(keyOf(next)), addButton.current]
-              : [removeButtons.get(keyOf(removing)), addButton.current];
-          }}
-          onConfirm={() => {
-            remove.run({ entityId: removing.entityId, date: removing.date, name: null }, () => {
-              removed.current = true;
-              setRemoving(undefined);
-              toast.success(t('removed'));
-              reload();
-            });
-          }}
-          onClose={() => {
-            setRemoving(undefined);
-          }}
-        >
-          {t('removeDialog.intro', {
-            name: removing.name ?? '',
-            date: formatDate(removing.date),
-            who: removing.entityId === null ? 'group' : 'company',
-            company: where(removing),
-          })}{' '}
-          {stays(removing)}
-        </ConfirmDialog>
-      )}
-      {editing === undefined ? null : (
-        <HolidayForm
-          holiday={editing.holiday}
-          companies={companies}
-          returnFocusTo={() => [
-            editing.holiday === undefined
-              ? addButton.current
-              : rowButtons.get(keyOf(editing.holiday)),
-            addButton.current,
-          ]}
-          onClose={() => {
-            setEditing(undefined);
-          }}
-          onSaved={(saved) => {
-            setEditing(undefined);
-            const savedYear = Number(saved.date.slice(0, 4));
-            setShown(savedYear);
-            reload(savedYear);
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-function HolidayForm({
-  holiday,
-  companies,
-  returnFocusTo,
-  onClose,
-  onSaved,
-}: {
-  holiday: HolidayDto | undefined;
-  companies: readonly CompanyOption[];
-  returnFocusTo: ReturnFocusTo;
-  onClose: () => void;
-  onSaved: (holiday: HolidayDto) => void;
-}) {
-  const t = useTranslations('hr.holidays.form');
-  const common = useTranslations('common');
-  const { run, pending, failure } = useCommand(setHoliday);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['date', 'name']);
-  const [problem, setProblem] = useState<'company' | 'date' | 'name' | undefined>();
-
-  function submit(e: SyntheticEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const data = new FormData(e.currentTarget);
-    const date = holiday?.date ?? formText(data, 'date');
-    const name = formText(data, 'name');
-    const company = holiday === undefined ? formText(data, 'company') : undefined;
-    if (company === '') {
-      setProblem('company');
-      return;
-    }
-    if (date === '') {
-      setProblem('date');
-      return;
-    }
-    if (name.length === 0) {
-      setProblem('name');
-      return;
-    }
-    setProblem(undefined);
-    const entityId =
-      holiday !== undefined ? holiday.entityId : company === GROUP ? null : Number(company);
-    run({ entityId, date, name }, (saved) => {
-      toast.success(t('saved'));
-      onSaved(saved);
-    });
-  }
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(isOpen) => {
-        if (!isOpen) onClose();
-      }}
+      }
     >
-      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
-        <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <DialogHeader>
-            <DialogTitle>
-              {holiday === undefined
-                ? t('addTitle')
-                : t('renameTitle', { date: formatDate(holiday.date) })}
-            </DialogTitle>
-            <DialogDescription>{t('intro')}</DialogDescription>
-          </DialogHeader>
-          {holiday === undefined ? (
-            <>
-              <Field
-                id="holiday-company"
-                label={t('company')}
-                error={problem === 'company' ? t('companyMissing') : undefined}
-              >
-                <Select name="company" defaultValue="">
-                  <option value="" disabled>
-                    {t('companyChoose')}
-                  </option>
-                  {companies.map((c) => (
-                    <option key={c.id ?? GROUP} value={c.id === null ? GROUP : String(c.id)}>
-                      {c.name}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                id="holiday-date"
-                label={t('date')}
-                helper={t('dateHelper')}
-                error={problem === 'date' ? t('dateMissing') : fieldError('date')}
-              >
-                <DateInput name="date" />
-              </Field>
-            </>
-          ) : null}
-          <Field
-            id="holiday-name"
-            label={t('name')}
-            error={problem === 'name' ? t('nameMissing') : fieldError('name')}
-          >
-            <Input name="name" maxLength={120} defaultValue={holiday?.name ?? ''} />
-          </Field>
-          <FailureMessage failure={formFailure} />
-          <DialogFooter>
-            <Button variant="secondary" onClick={onClose}>
-              {common('cancel')}
-            </Button>
-            <Button type="submit" pending={pending}>
-              {t('submit')}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+      <div className="flex min-w-0 flex-col gap-4">
+        <HolidayYears year={year} thisYear={thisYear} />
+        <NotFresh failure={list.failure} pending={list.reading} onRetry={list.reload} />
+        {next === undefined ? null : (
+          <p className="text-h3">
+            {next.date === today
+              ? t('today', { names: nextNames })
+              : keepDates(t('next', { names: nextNames, day: dayWithName(next.date, 'long') }))}
+          </p>
+        )}
+        {shown.length === 0 ? (
+          <EmptyState
+            title={t('emptyTitle', { year: String(year) })}
+            message={t('empty')}
+            action={
+              <Button variant="secondary" onClick={address.add}>
+                {t('add')}
+              </Button>
+            }
+          />
+        ) : order.toCome.length === 0 ? (
+          <p className="text-text-muted">{t('noneLeft')}</p>
+        ) : (
+          table(
+            order.toCome,
+            t(year === thisYear ? 'captionToCome' : 'caption', { year: String(year) }),
+          )
+        )}
+        {order.earlier.length === 0 ? null : (
+          <Fold title={t('earlier')} count={order.earlier.length}>
+            {table(order.earlier, t('captionEarlier', { year: String(year) }))}
+          </Fold>
+        )}
+        {shown.some((h) => !mayChange(h)) ? <SharedRowsNote canChooseAll={canChooseAll} /> : null}
+      </div>
+      <Question
+        open={question.id !== undefined && asked !== undefined}
+        onOpenChange={(open) => {
+          if (!open) question.close();
+        }}
+        serious
+        title={t('removeDialog.title', { name: asked?.name ?? '' })}
+        detail={
+          asked === undefined
+            ? null
+            : keepDates(
+                `${t('removeDialog.intro', {
+                  name: asked.name ?? '',
+                  date: dayWithName(asked.date, 'long'),
+                  who: asked.entityId === null ? 'group' : 'company',
+                  company: whoText(asked),
+                })} ${stays(asked)}`,
+              )
+        }
+        confirmLabel={t('removeDialog.submit')}
+        keepLabel={t('removeDialog.keep')}
+        pending={remove.pending}
+        error={
+          remove.failure === undefined
+            ? undefined
+            : words(remove.failure.error, { reference: remove.failure.reference })
+        }
+        onConfirm={() => {
+          if (asked === undefined) return;
+          const beside = besideRow(shown, idOf(asked), idOf);
+          remove.run(
+            {
+              entityId: asked.entityId,
+              date: asked.date,
+              name: null,
+              expectedUpdatedAt: asked.updatedAt,
+            },
+            () => {
+              question.done(beside);
+              toast.success(t('removed'));
+              list.drop(idOf(asked));
+              list.reload();
+            },
+            // Somebody changed it meanwhile: the question says so, over the list as it is now.
+            { onFailed: list.reload },
+          );
+        }}
+        returnFocusTo={question.returnFocusTo}
+        failed={common('openFailed')}
+      />
+    </Page>
   );
 }

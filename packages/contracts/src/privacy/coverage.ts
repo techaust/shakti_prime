@@ -33,6 +33,11 @@ export const PRIVACY_LEFT_OUT_REASONS = [
   'tally_mirror',
   // Ids, codes and states with no personal value of their own.
   'no_personal_value',
+  // The person's own words, which an erasure takes and the copy does not hold: whether it must is
+  // with the owner (docs/runs/phase7/fu-erase-assistants.md, the lead's answer of 25-12-2026).
+  'own_words_undecided',
+  // A second writing of what other tables hold, words and all, gone within days.
+  'short_lived_repeat',
   // Sign-in secrets, devices and settings, never written to a file.
   'sign_in',
   // A record of the company's work the person took part in, not a record about them.
@@ -219,6 +224,10 @@ const staffRecord = (copy: PrivacyCopy = out('sign_in'), note?: string): Privacy
 const FIELD_PHOTO =
   'where and when a site, inspection, arrival or signature photo was taken, kept with its record';
 
+/** WhatsApp's id of a message is base64 that anyone can read a customer's number from. */
+const WHATSAPP_ID =
+  'WhatsApp’s id of a message, which holds the number: a digest of itself once its chat is erased';
+
 /** A company's own setting or reference list. */
 const SETTING = 'a company setting or reference list, about no person';
 /** A product, stock or supplier record. */
@@ -259,10 +268,19 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   {
     table: 'agent_actions',
     customer: erased(
-      null,
-      ['input_json.note', 'input_json.title'],
+      'assistant_drafts',
+      [
+        'input_json.body',
+        'input_json.facts',
+        'input_json.note',
+        'input_json.title',
+        'decided_input_json.body',
+        'decided_input_json.facts',
+        'decided_input_json.note',
+        'decided_input_json.title',
+      ],
       out('internal_note'),
-      'the note and title an assistant proposed on an erased lead',
+      'what an assistant wrote about their leads and in their chats (`ASSISTANT_WORDS`)',
     ),
   },
   { table: 'agent_configs', holds: SETTING },
@@ -271,7 +289,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     table: 'agent_run_traces',
     customer: ownRule('agent_traces_scope', out('internal_note')),
   },
-  { table: 'agent_runs', holds: 'what each assistant run cost and how it ended, by id' },
+  {
+    table: 'agent_runs',
+    holds: 'what each assistant run cost and how it ended, by id',
+    checked: { thread_id: 'a chat’s id, with no personal value of its own' },
+  },
   {
     table: 'ask_conversations',
     staff: ownRule(
@@ -513,7 +535,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
     staff: staffRecord(part('feedback'), 'their own words about a help page'),
   },
   { table: 'holidays', holds: SETTING, checked: { name: 'the holiday’s name' } },
-  { table: 'idempotency_keys', customer: ownRule('idempotency_purge', out('no_personal_value')) },
+  {
+    // The answer a repeated press gets: of a message typed, its words.
+    table: 'idempotency_keys',
+    customer: ownRule('idempotency_purge', out('short_lived_repeat')),
+  },
   {
     table: 'identity_documents',
     customer: kept('documents', 'government_records', part('documents'), {
@@ -682,6 +708,7 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   },
   {
     table: 'privacy_requests',
+    keeps: { answer: 'what the person was told of their request, kept with the request' },
     customer: kept('privacy_requests', 'audit_trail', out('work_record'), {
       note: 'the person’s earlier requests and the answers given',
     }),
@@ -938,18 +965,24 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   { table: 'webhook_inbox', customer: ownRule('webhook_purge', out('no_personal_value')) },
   {
     table: 'whatsapp_message_keys',
-    holds: 'the provider’s ids of a message',
-    checked: { thread_id: 'a chat’s id, with no personal value of its own' },
+    holds: 'WhatsApp’s ids of a message, in which it writes the customer’s number',
+    checked: {
+      provider_message_id: WHATSAPP_ID,
+      thread_id: 'a chat’s id, with no personal value of its own',
+    },
   },
   {
     table: 'whatsapp_messages',
     customer: erased(
       'messages',
-      ['body_masked', 'button_payload'],
+      ['body_masked', 'button_payload', 'template_params', 'media_summary.name'],
       part('messages'),
-      'what the person sent',
+      'what the person sent and what we sent',
     ),
-    checked: { template_name: 'the name of a message template' },
+    checked: {
+      provider_message_id: WHATSAPP_ID,
+      template_name: 'the name of a message template',
+    },
   },
   {
     table: 'whatsapp_milestone_sends',
@@ -1020,12 +1053,12 @@ export const PRIVACY_FILE_COVERAGE: readonly PrivacyFileCoverageEntry[] = [
     purpose: 'consent_evidence',
     customer: kept('consents', 'consent_proof', out('no_personal_value')),
   },
-  { purpose: 'call_recording', customer: erased('files', 'rows', out('no_personal_value')) },
+  { purpose: 'call_recording', customer: erased('files', 'rows', out('own_words_undecided')) },
   // Read with the chat, a voice note among them, which the person's copy holds as they sent it. A
   // voice note goes sooner than the rest, when a call recording would (docs/05-database.md §7); a
   // video is not kept while `WORKSHOP_DEFAULTS.whatsapp.keepVideos` is off.
   { purpose: 'whatsapp_media', customer: erased('files', 'rows', part('media')) },
-  { purpose: 'call_transcript', customer: erased('files', 'rows', out('no_personal_value')) },
+  { purpose: 'call_transcript', customer: erased('files', 'rows', out('own_words_undecided')) },
   { purpose: 'vendor_quote', holds: 'a supplier’s quote (cost data)' },
   { purpose: 'label_sheet', holds: 'the QR labels of serials and bins' },
   {
@@ -1106,6 +1139,14 @@ const PERSON_DATA_NAMES = new Set([
   'e164',
   'narrative',
   'payload_json',
+  // The JSON columns that hold what an assistant read or wrote, and what was said on WhatsApp.
+  'input_json',
+  'decided_input_json',
+  'calls_json',
+  'template_params',
+  'media_summary',
+  'question',
+  'answer',
 ]);
 
 /**

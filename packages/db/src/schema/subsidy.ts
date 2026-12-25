@@ -75,7 +75,7 @@ export const subsidyApplications = pgTable(
       columns: [t.projectId, t.entityId],
       foreignColumns: [projects.id, projects.entityId],
     }),
-    // `/projects/subsidy`: the company's applications by stage.
+    // Papers and approvals, and By step: the company's applications by stage.
     index('subsidy_applications_entity_state_idx').on(t.entityId, t.state, t.stateChangedAt),
     check('subsidy_applications_state_check', sql`${t.state} in ${SUBSIDY_STAGES}`),
     check(
@@ -133,6 +133,11 @@ export const subsidyGates = pgTable(
     /** The last submission: who and when. */
     submittedAt: timestamp('submitted_at', { withTimezone: true }),
     submittedBy: uuid('submitted_by').references(() => principals.id),
+    /**
+     * The day the last submission's papers were handed in, as the person sending it gives it; null
+     * where it was not given, as for every submission made before the day was asked.
+     */
+    handedInOn: date('handed_in_on'),
     /** The approval or the last rejection: who and when. */
     decidedAt: timestamp('decided_at', { withTimezone: true }),
     decidedBy: uuid('decided_by').references(() => principals.id),
@@ -161,7 +166,7 @@ export const subsidyGates = pgTable(
     unique('subsidy_gates_id_project_entity_unique').on(t.id, t.projectId, t.entityId),
     // A project's gates, read with it.
     index('subsidy_gates_project_idx').on(t.projectId),
-    // `/projects/subsidy`: the gates waiting for a decision, per company.
+    // Papers and approvals: the gates waiting for a decision, per company.
     index('subsidy_gates_entity_state_idx').on(t.entityId, t.state, t.stateChangedAt),
     check('subsidy_gates_gate_check', sql`${t.gate} in ${SUBSIDY_GATES}`),
     check(
