@@ -1,15 +1,7 @@
 seat: 15
 max_agents: 2
-updated: 25-12-2026 14:18 UTC
+updated: 25-12-2026 15:08 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
-
-lane: 1148
-role: review
-branch: fix/fu-erase-assistants
-run_file: docs/runs/phase7/fu-erase-assistants.md
-wait_for: report: fu-erase-assistants ready
-done_when: review: fu-erase-assistants, last look
-note: R2-1, R2-2, R2-3 and R2-8 by the ways you found them, on the joined branch.
 
 lane: 1158
 role: review
