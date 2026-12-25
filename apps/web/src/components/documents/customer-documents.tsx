@@ -14,6 +14,7 @@ import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
+import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
 import { loadCustomerDocuments } from '../../actions/documents';
 import { DOCUMENT_FLOWS } from '../../screens/document-values';
@@ -38,16 +39,20 @@ const loadDialog = () => import('./documents-dialogs').then((m) => m.DocumentDia
  */
 export function CustomerDocuments({
   initial,
+  flow: first = 'standard',
   limit,
 }: {
   initial: CustomerDocumentsDto;
+  /** The kind of project whose papers show first: that of the customer's own that goes on. */
+  flow?: DocumentFlow;
   /** The upload limits of a customer document. */
   limit: UploadLimitView;
 }) {
   const t = useTranslations('documents');
+  const router = useRouter();
   const { entityId, accountId } = initial;
   const [view, setView] = useState(initial);
-  const [flow, setFlow] = useState<DocumentFlow>('standard');
+  const [flow, setFlow] = useState<DocumentFlow>(first);
   const [dialog, setDialog] = useState<DocumentDialogKind | undefined>();
   const { Part: DocumentDialog, open: openPart } = usePart(loadDialog);
   const papers = useRef<HTMLDivElement>(null);
@@ -127,6 +132,7 @@ export function CustomerDocuments({
       header: t('section.columns.date'),
       align: 'end',
       numeric: true,
+      phonePlace: 'line',
       cell: (d) => <time dateTime={d.filedAt}>{formatDate(d.filedAt)}</time>,
     },
   ];
@@ -243,6 +249,8 @@ export function CustomerDocuments({
           onDone={() => {
             setDialog(undefined);
             read.load(() => loadCustomerDocuments({ entityId, accountId }), setView);
+            // What a project of theirs waits for stands above, drawn by the page.
+            router.refresh();
           }}
           onCancel={() => {
             setDialog(undefined);

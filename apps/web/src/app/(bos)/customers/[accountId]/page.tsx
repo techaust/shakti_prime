@@ -19,6 +19,7 @@ import {
   loadCustomerPeople,
   loadCustomerSales,
 } from '../../../../actions/customers';
+import { loadProjectDocumentAsks } from '../../../../actions/document-collection';
 import { loadCustomerDocuments } from '../../../../actions/documents';
 import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { listAccountLoans } from '../../../../actions/loans';
@@ -29,6 +30,7 @@ import {
   CustomerDocuments,
   HistoryView,
   OpenView,
+  PapersWanted,
   PeopleView,
 } from '../../../../components/customers/views';
 import { AccountProjects } from '../../../../components/projects/account-projects';
@@ -43,6 +45,7 @@ import {
   customerPageView,
   type CustomerPageView,
 } from '../../../../screens/customers';
+import { isLive } from '../../../../screens/papers';
 import { pairHref } from '../../../../screens/pairs';
 import { firstFailure } from '../../../../screens/result';
 
@@ -116,7 +119,11 @@ export default async function CustomerPage({
       ) : view === 'orders' ? (
         <Sales header={header.data} readsProjects={can('projects.read', 'own')} />
       ) : view === 'papers' ? (
-        <Papers header={header.data} />
+        <Papers
+          header={header.data}
+          readsProjects={can('projects.read', 'own')}
+          mayAsk={can('projects.write', 'own')}
+        />
       ) : view === 'people' ? (
         <People header={header.data} companies={companies} />
       ) : (
@@ -202,12 +209,46 @@ async function Sales({
   );
 }
 
-async function Papers({ header }: { header: CustomerHeaderDto }): Promise<ReactNode> {
-  const papers = await loadCustomerDocuments(here(header));
-  return papers.ok ? (
-    <CustomerDocuments initial={papers.data} limit={limitOf('customer_document')} />
-  ) : (
-    <FailureMessage failure={firstFailure(papers)} />
+async function Papers({
+  header,
+  readsProjects,
+  mayAsk,
+}: {
+  header: CustomerHeaderDto;
+  readsProjects: boolean;
+  /** Writes projects, so may ask a customer for the papers of one that goes on. */
+  mayAsk: boolean;
+}): Promise<ReactNode> {
+  const [papers, projects] = await Promise.all([
+    loadCustomerDocuments(here(header)),
+    readsProjects ? accountProjects(here(header)) : undefined,
+  ]);
+  if (!papers.ok) return <FailureMessage failure={firstFailure(papers)} />;
+  const live = projects?.ok === true ? projects.data.filter(isLive) : [];
+  const asks = await Promise.all(
+    mayAsk
+      ? live.map(({ entityId, id }) => loadProjectDocumentAsks({ entityId, projectId: id }))
+      : [],
+  );
+  return (
+    <>
+      {asks.map((one, at) =>
+        one.ok ? (
+          <PapersWanted
+            key={one.data.projectId}
+            asks={one.data}
+            projectNo={live[at]?.projectNo ?? ''}
+            name={header.name}
+            now={new Date().toISOString()}
+          />
+        ) : null,
+      )}
+      <CustomerDocuments
+        initial={papers.data}
+        flow={live[0]?.flow ?? 'standard'}
+        limit={limitOf('customer_document')}
+      />
+    </>
   );
 }
 

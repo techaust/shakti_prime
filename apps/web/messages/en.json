@@ -16241,6 +16241,13 @@
       "showMore": "Show more"
     },
     "notOpened": "This did not open.",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "papers": {
+      "missing": "{count, plural, one {One paper is missing for project {number}} other {{count} papers are missing for project {number}}}",
+      "detail": "{papers}. Needed for: {step}.",
+      "askTitle": "Ask {name} on WhatsApp?",
+      "askDetail": "We send them the list of what is missing: {papers}. You can ask once a day for each step.",
+      "notNow": "Not now"
+    }
   }
 }

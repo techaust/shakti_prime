@@ -70,7 +70,7 @@ export function CustomersList({
         <span className="flex min-w-0 flex-col items-start gap-0.5">
           <Link
             href={customerHref(row.accountId, row.entityId)}
-            className="font-semibold underline-offset-4 hover:underline max-md:min-h-6"
+            className="font-semibold underline-offset-4 hover:underline"
           >
             {row.name}
           </Link>
@@ -79,12 +79,11 @@ export function CustomersList({
               .filter((part) => part !== null && part !== undefined && part !== '')
               .join(', ')}
           </span>
-          {/* On a phone the row is these three lines and its button. */}
-          <span className="font-normal @md:hidden">{open(row)}</span>
         </span>
       ),
     },
-    { id: 'open', header: t('columns.open'), hideOnPhone: true, cell: open },
+    // On a phone the row is who and where, and this, with its button beside them.
+    { id: 'open', header: t('columns.open'), phonePlace: 'line', phoneLabel: null, cell: open },
     {
       id: 'with',
       header: t('columns.with'),

@@ -62,8 +62,8 @@ export function PairsList({
         </span>
       ),
     },
-    { id: 'why', header: t('columns.why'), cell: why },
-    { id: 'sure', header: t('columns.sure'), cell: sure },
+    { id: 'why', header: t('columns.why'), phonePlace: 'own', phoneLabel: null, cell: why },
+    { id: 'sure', header: t('columns.sure'), phonePlace: 'line', phoneLabel: null, cell: sure },
   ];
   if (pages.items.length === 0) return <EmptyState message={t('empty')} />;
   return (

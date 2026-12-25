@@ -1,6 +1,10 @@
-import type { CustomerDocumentsDto, DocumentRequirementDto } from '@shakti/contracts';
+import type {
+  CustomerDocumentsDto,
+  DocumentRequirementDto,
+  ProjectDocumentAsksDto,
+} from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { papersFor } from './papers';
+import { isLive, papersFor, papersWanted } from './papers';
 
 const requirement = (
   requirementKey: DocumentRequirementDto['requirementKey'],
@@ -56,5 +60,36 @@ describe('the papers a project still needs', () => {
       papersFor({ ...view, documents: [paper('site_photos', unfiledAt)] }, 'standard').optional;
     expect(offered(null)).toEqual([]);
     expect(offered('2026-12-20T04:30:00.000Z')).toEqual([photos]);
+  });
+});
+
+describe('the papers a customer is asked for', () => {
+  type Step = ProjectDocumentAsksDto['steps'][number];
+  const asked = (requestedAt: string) => ({ requestedAt }) as unknown as Step['lastAsk'];
+  const survey: Step = { stepKey: 'survey', missing: [], lastAsk: null };
+  const install: Step = { stepKey: 'install', missing: ['electricity_bill'], lastAsk: null };
+  const handover: Step = { stepKey: 'handover', missing: ['agreement'], lastAsk: null };
+  // Half past midnight in India, when the day before has just ended.
+  const NOW = '2026-12-23T19:00:00.000Z';
+
+  it('are those of the first step that misses any', () => {
+    expect(papersWanted({ steps: [survey, install, handover] }, NOW)).toEqual({
+      ...install,
+      askedToday: false,
+    });
+    expect(papersWanted({ steps: [survey] }, NOW)).toBeUndefined();
+  });
+
+  it('were asked for today by the day in India', () => {
+    const on = (at: string) =>
+      papersWanted({ steps: [{ ...install, lastAsk: asked(at) }] }, NOW)?.askedToday;
+    expect(on('2026-12-23T18:31:00.000Z')).toBe(true);
+    expect(on('2026-12-23T18:29:00.000Z')).toBe(false);
+  });
+
+  it('are asked for while the project goes on', () => {
+    expect(
+      (['active', 'on_hold', 'completed', 'cancelled'] as const).map((state) => isLive({ state })),
+    ).toEqual([true, true, false, false]);
   });
 });

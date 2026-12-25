@@ -10,6 +10,9 @@ export const HistoryView = dynamic(() => import('./history-view').then((m) => m.
 export const CustomerDocuments = dynamic(() =>
   import('../documents/customer-documents').then((m) => m.CustomerDocuments),
 );
+export const PapersWanted = dynamic(() =>
+  import('../documents/papers-wanted').then((m) => m.PapersWanted),
+);
 export const AccountLoans = dynamic(() =>
   import('../loans/account-loans').then((m) => m.AccountLoans),
 );

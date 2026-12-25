@@ -85,26 +85,25 @@ export function LeadsList({
         <span className="flex min-w-0 flex-col items-start gap-0.5">
           <Link
             href={leadPageHref(lead.entityId, lead.id)}
-            className="max-md:min-h-6 font-semibold underline-offset-4 hover:underline"
+            className="font-semibold underline-offset-4 hover:underline"
           >
             {lead.customerName}
           </Link>
           <span className="text-text-muted text-body-dense font-normal first-letter:uppercase">
             {place(lead)}
           </span>
-          {/* On a phone the row is these three lines and its button. */}
-          <span className="font-normal @md:hidden">{waits(lead)}</span>
         </span>
       ),
     },
-    { id: 'waits', header: t('columns.waits'), hideOnPhone: true, cell: waits },
+    // On a phone the row is who and where, this and whose it is, with its button beside them.
+    { id: 'waits', header: t('columns.waits'), phonePlace: 'line', phoneLabel: null, cell: waits },
     ...(own
       ? []
       : [
           {
             id: 'with',
             header: t('columns.with'),
-            hideOnPhone: true,
+            phonePlace: 'line' as const,
             cell: (lead: LeadRowDto) =>
               lead.owner === null ? (
                 <span className="text-danger font-medium">{t('nobody')}</span>

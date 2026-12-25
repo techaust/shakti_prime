@@ -102,6 +102,8 @@ export async function SalesView({
     {
       id: 'stands',
       header: t('stands'),
+      phonePlace: 'own',
+      phoneLabel: null,
       cell: (row) => (
         <StatusBadge tone={row.tone} className="h-auto min-h-5 whitespace-normal">
           {row.stands}
@@ -113,6 +115,7 @@ export async function SalesView({
       header: t('date'),
       align: 'end',
       numeric: true,
+      phonePlace: 'line',
       cell: (row) => <time dateTime={row.at}>{formatDate(row.at)}</time>,
     },
     ...(priced
@@ -122,6 +125,8 @@ export async function SalesView({
             header: t('total'),
             align: 'end' as const,
             numeric: true,
+            phonePlace: 'end' as const,
+            phoneLabel: null,
             cell: (row: SalesRow) => (row.total === null ? '' : formatRupees(row.total)),
           },
         ]

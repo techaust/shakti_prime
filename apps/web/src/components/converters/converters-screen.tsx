@@ -95,6 +95,8 @@ export function ConvertersScreen({
     {
       id: 'presence',
       header: t('columns.presence'),
+      phonePlace: 'line',
+      phoneLabel: null,
       cell: (p) => (
         <StatusBadge tone={p.presence === 'present' ? 'success' : 'neutral'}>
           {t(p.presence)}
@@ -104,6 +106,8 @@ export function ConvertersScreen({
     {
       id: 'holds',
       header: t('columns.holds'),
+      phonePlace: 'line',
+      phoneLabel: null,
       cell: (p) => {
         const open = held[p.userId];
         if (open === undefined) return '';
@@ -119,7 +123,7 @@ export function ConvertersScreen({
         );
       },
     },
-    { id: 'takes', header: t('columns.takes'), cell: takes },
+    { id: 'takes', header: t('columns.takes'), phonePlace: 'own', phoneLabel: null, cell: takes },
   ];
   // Whoever does not take leads has nothing set worth a line on a phone, and no limit to say.
   const otherColumns = columns.filter((column) => column.id === 'name');
