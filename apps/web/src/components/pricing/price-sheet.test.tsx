@@ -20,6 +20,7 @@ import {
   unmount,
 } from '../../testing/mount';
 import { CompaniesInViewProvider } from '../screens/opened-for';
+import { keyOf } from '../screens/use-command';
 import { PriceSheet, SheetNotice, SheetTabs, TypedPricesHolder } from './price-sheet';
 import { ApproveList } from './sheet-actions';
 
@@ -313,10 +314,11 @@ describe('against what the database holds', () => {
     loses = 'nothing';
     readsLost = false;
     by = { kind: 'person', name: 'Asha Rao' };
-    actions.setPrice = vi.fn((input: unknown, key: unknown) => {
+    actions.setPrice = vi.fn((input: unknown, sent: unknown) => {
+      const key = keyOf(sent);
       const { itemId = '', price, seen } = input as SetPriceInput;
       if (loses === 'the way') return Promise.reject(new TypeError('no signal'));
-      if (!answered.has(String(key))) {
+      if (!answered.has(key)) {
         if (list.state !== seen.state) {
           return Promise.resolve({ ok: false, error: 'price_list_not_draft' });
         }
@@ -326,11 +328,11 @@ describe('against what the database holds', () => {
           return Promise.resolve({ ok: false, error: 'changed_since_read', asRead });
         }
         stored[itemId] = price;
-        answered.set(String(key), price);
+        answered.set(key, price);
       }
       return loses === 'the answer'
         ? Promise.reject(new TypeError('no signal'))
-        : Promise.resolve(saved(answered.get(String(key)) ?? ''));
+        : Promise.resolve(saved(answered.get(key) ?? ''));
     });
     actions.readPriceSheet = vi.fn((input: unknown) => {
       if (readsLost) return Promise.reject(new TypeError('no signal'));

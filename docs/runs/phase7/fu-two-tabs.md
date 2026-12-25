@@ -422,8 +422,8 @@ The 42 hold the specs of Leads and Customers; Sales is `sales-start`, with `quot
 | `no-signal` "Customers", `settings-people` "a suspended person's leads" | they look for "Find a customer" and "Line of business", which are gone | not run; read on the page |
 | `customers` "records a consent" (phone, dark) | each run leaves a customer of the same name, and the board then shows several | fails |
 | `messages` "Answered today" (phone, dark) | the list goes by when the customer last wrote; that was seeded at 23:24, and these runs came after midnight in India. It passed in light, before midnight | passed, where an earlier run had the customer write again |
-| `messages` "what they write next" (dark; 3 of 7) | an old "Play", scrolled out of sight in the chat, lies at the height of the search box, and the measure counts it | 9 of 9 passed, with other lengths of the chat |
-| `knowledge` "for the whole group" (dark; 1 of 7) | the button was pressed before the page heard it; the journey waits now | passed |
+| `messages` "what they write next" (dark; 3 of 6) | an old "Play", scrolled out of sight in the chat, lies at the height of the search box, and the measure counts it | 9 of 9 passed, with other lengths of the chat |
+| `knowledge` "for the whole group" (dark; 1 of 6) | the button was pressed before the page heard it; the journey waits now | passed |
 
 **Three things of `join/two` itself, not mended here, since the files are other slices':**
 - **The seed takes its own rows away.** `e2e/setup/home-work.ts` numbers its records with `…e2e8`, as `dispatch-gates-fixtures.ts` does, and clears by that number: the dispatch gate's orders and customers are gone after the first seeding, so `dispatch-gates.spec.ts` finds none, and a second seeding of the same database stops at a panel that is there already (`stock_serial_exists`). `home-work.ts` needs a number of its own; it stands so on `join/two` of 25-12-2026 (b80598ef2) too.
