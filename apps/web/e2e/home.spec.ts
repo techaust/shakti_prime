@@ -252,17 +252,18 @@ test.describe('a sales team lead', () => {
     const needs = await page.getByRole('region', { name: 'Needs you' }).boundingBox();
     const line1 = await day(page).boundingBox();
     expect((needs?.y ?? 0) < (line1?.y ?? 0)).toBe(projectName() === 'phone');
+    const target = page.getByRole('region', { name: 'Team target today' });
+    await expect(target.getByText('20 of 120')).toBeVisible();
+    await expectNoAxeViolations(page);
+    await fits(page);
+    await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
+
     // The keyboard goes the way the eye does, on both.
     const { parts, backUp } = await byKeyboard(page);
     const dayFirst = parts.indexOf(DAY) < parts.indexOf('Needs you');
     expect(parts).toEqual(expect.arrayContaining([DAY, 'Needs you']));
     expect(dayFirst).toBe(projectName() !== 'phone');
     expect(backUp).toBe(0);
-    const target = page.getByRole('region', { name: 'Team target today' });
-    await expect(target.getByText('20 of 120')).toBeVisible();
-    await expectNoAxeViolations(page);
-    await fits(page);
-    await snap(page, 'home-lead', { mask: [page.getByText(/\b20\d\d\b/)] });
 
     // The period is a choice of the table; the figures and the target follow it.
     await hydrated(page.getByRole('radio', { name: 'This month' }));
