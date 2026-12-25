@@ -46,10 +46,12 @@ describe('a customer’s page', () => {
     const id = newId();
     const data = { entityId: 1, accountId: id, canEdit: false, erasureWaits: waits };
     reads.loadCustomerHeader.mockResolvedValue({ ok: true, data });
-    const shown = await AccountPage({
+    const page = await AccountPage({
       params: Promise.resolve({ accountId: id }),
       searchParams: Promise.resolve({}),
     });
+    expect(page.type).toBe(DrawnFor);
+    const shown = (page.props as { children: ReactElement }).children;
     expect(shown.type).toBe(CustomerScreen);
     const { notice } = shown.props as Parameters<typeof CustomerScreen>[0];
     if (waits) expect(notice).toMatchObject({ type: ErasureWaitsLine });

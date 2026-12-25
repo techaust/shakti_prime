@@ -14,6 +14,12 @@ import {
 import { signInThroughScreens } from './support/sign-in';
 import { seededUsers } from './support/users';
 
+/** The colour of a control's outline on the page as it is shown now. */
+const outline = (page: Page) =>
+  page
+    .locator('html')
+    .evaluate((html) => getComputedStyle(html).getPropertyValue('--border-strong').trim());
+
 test.describe('a person’s own menu and page', () => {
   // A person of this project's own (from the seed), so switching their theme never changes what
   // another journey running at the same time sees. The sign-in also passes the code screen.
@@ -90,6 +96,45 @@ test.describe('a person’s own menu and page', () => {
     await menu.getByRole('menuitemradio', { name: 'As the device' }).click();
     await page.waitForLoadState('networkidle');
     await shut();
+
+    // Off is a choice too, and it wins over a device set to more contrast.
+    const standard = await outline(page);
+    await page.emulateMedia({ contrast: 'more' });
+    await page.reload();
+    await open();
+    await expect(contrast).not.toBeChecked();
+    expect(await outline(page)).toBe(standard);
+  });
+});
+
+test('a device set to more contrast gets it until a contrast is chosen', async ({ page }) => {
+  await page.goto('/sign-in');
+  const standard = await outline(page);
+  await page.emulateMedia({ contrast: 'more' });
+  const stronger = await outline(page);
+  expect(stronger).not.toBe(standard);
+  // The same outline as the choice itself gives, in this project's own theme.
+  await page.emulateMedia({ contrast: 'no-preference' });
+  await page.locator('html').evaluate((html) => {
+    html.dataset.contrast = 'high';
+  });
+  expect(await outline(page)).toBe(stronger);
+});
+
+test.describe('the switch before a contrast is chosen', () => {
+  // Nobody chooses a contrast for this person, so the switch shows what the device asks for.
+  test.use(signedInAs('hrAdmin'));
+
+  test('shows what the device asks for, and changes with it', async ({ page }) => {
+    await page.emulateMedia({ contrast: 'more' });
+    await page.goto('/settings/profile');
+    await (await accountButton(page)).click();
+    const contrast = page.getByRole('menuitemcheckbox', { name: /^Stronger contrast/ });
+    await expect(contrast).toBeChecked();
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await expect(contrast).not.toBeChecked();
+    // Showing it saved nothing: the page still follows the device.
+    await expect(page.locator('html')).not.toHaveAttribute('data-contrast');
   });
 });
 

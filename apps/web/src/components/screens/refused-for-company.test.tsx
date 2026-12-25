@@ -97,6 +97,7 @@ const voice = (minutesLeft: number) => (
     canAsk
     minutesLeft={minutesLeft}
     sessionMaxMinutes={15}
+    reader={{ playbook: false }}
     companies={[{ id: 1, name: 'Shakti Supreme' }]}
   />
 );

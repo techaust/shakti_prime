@@ -64,9 +64,8 @@ function testPage() {
         told = undefined;
       };
     },
-    pathname: () => '/calling',
-    goTo: (address) => {
-      visited.push(address);
+    signIn: () => {
+      visited.push('sign-in');
     },
   };
   return {
@@ -638,7 +637,7 @@ describe('an answer that never came', () => {
 describe('a sign-in that has ended', () => {
   const ended: ActionResult<string> = { ok: false, error: 'unauthorized' };
 
-  it('goes to sign-in after the screen was told, and back to this screen', async () => {
+  it('goes to sign-in after the screen was told', async () => {
     const t = setUp();
     let toldFirst = false;
     t.hold.follow({
@@ -651,7 +650,7 @@ describe('a sign-in that has ended', () => {
     t.time.pass(HOLD_MS);
     await t.answer(0, ended);
     expect(toldFirst).toBe(true);
-    expect(t.tab.visited).toEqual(['/sign-in?reason=session_ended&returnTo=%2Fcalling']);
+    expect(t.tab.visited).toEqual(['sign-in']);
   });
 
   it('waits until a press held meanwhile has been given back too', async () => {
