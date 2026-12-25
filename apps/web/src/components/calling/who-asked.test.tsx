@@ -22,6 +22,7 @@ vi.mock('../../actions/dialling', () => ({ playRecording: vi.fn() }));
 vi.mock('../../actions/documents', () => ({ openDocument: vi.fn() }));
 
 const { LeadNamesInList, nameOver, WhoAsked } = await import('./who-asked');
+const { DialNumber } = await import('./calling-parts');
 const { TimelineRow } = await import('../customers/timeline-row');
 const { ItemEnquiry } = await import('../privacy/item-parts');
 const { SendDialog } = await import('../quotes/send-dialog');
@@ -102,6 +103,30 @@ describe('on Calling and Converting', () => {
   it('offers "Who asked?" to whoever works the lead, and to nobody else', async () => {
     expect(await said({ canSayWhoAsked: true })).toContain('Who asked?');
     expect(await said({})).not.toContain('Who asked?');
+  });
+
+  it('never says that a person has no number where nobody is named and nobody stands in', async () => {
+    const without = (contactName: string | null) =>
+      words(
+        <DialNumber
+          lead={
+            { customerName: 'Mahesh Privacy', contactName, phoneLast4: null, canSayWhoAsked: true } as CallLeadDto
+          }
+          shown={undefined}
+          failure={undefined}
+          pending={false}
+          leaving={false}
+          onShow={() => undefined}
+          onSet={() => undefined}
+        />,
+      );
+    // The customer may be called after somebody who has one.
+    expect(await without(null)).toBe(
+      "We don't know who asked. Choose who, to see their number.Who asked?",
+    );
+    expect(await without('Mukesh Farmer')).toBe(
+      'We have no phone number for Mukesh Farmer.Add a number',
+    );
   });
 
   it('puts who asked first in a list, with the customer under them when that is another', async () => {

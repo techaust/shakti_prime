@@ -92,6 +92,8 @@ function item(over: Partial<PrivacyItemDto>): PrivacyItemDto {
     owner: null,
     namesAsker: false,
     enquiry: null,
+    answers: null,
+    archives: false,
     choice: null,
     order: null,
     ...over,
@@ -212,6 +214,52 @@ describe('the records an erasure asks about', () => {
       others: ['Ravi'],
     });
     expect(others.text).not.toContain(en.privacy.choices.keepNamed);
+  });
+
+  it('says of the answers on another’s enquiry what they are, whose it is and that it stays', () => {
+    const { html, text } = section([
+      item({
+        kind: 'answers',
+        text: 'Residential Rooftop',
+        answers: { consumerNo: '210055318', monthlyBill: '8642.00', sizings: 2 },
+        enquiry: {
+          theirs: false,
+          names: 'Naresh Rao',
+          asked: [
+            { how: 'asked', name: 'Mahesh Rao', phoneLast4: '7112', at: '2026-11-20T05:00:00.000Z' },
+          ],
+        },
+      }),
+      // One that holds the sizing alone says nothing of a number or a bill.
+      item({ kind: 'answers', answers: { consumerNo: null, monthlyBill: null, sizings: 1 } }),
+    ]);
+    expect(text).toContain(en.privacy.choices.takes.answers);
+    expect(text).toContain(
+      'Consumer number 210055318. Monthly electricity bill ₹8,642.00. 2 sizings.',
+    );
+    expect(text).toContain('Names Naresh Rao. Mahesh Rao, phone ending 7112, asked on 20-11-2026.');
+    expect(text).toContain('1 sizing.');
+    expect(html.match(/type="radio"/g)).toHaveLength(4);
+  });
+
+  it('says that an enquiry kept with nobody left to call is archived, and of no other', () => {
+    const alone = section([item({ kind: 'lead', archives: true }), item({ kind: 'lead' })]);
+    expect(alone.text.split(en.privacy.choices.archives)).toHaveLength(2);
+  });
+
+  it('never says that it could not be told whose a record is that names the person', () => {
+    const names = { theirs: true, names: 'Naresh Rao', asked: [] };
+    const { text } = section([item({ kind: 'lead', enquiry: names })]);
+    expect(text).toContain('Names this person.');
+    expect(text).not.toMatch(/can't tell|could not tell/);
+    const intro = 'Other people are on the same customer or asked on the same enquiry';
+    expect(text).toContain(intro);
+  });
+
+  it('says of a note that it is the name given with an enquiry', () => {
+    expect(section([item({ text: 'Vikas Rao', detail: 'name_given' })]).text).toContain(
+      en.privacy.choices.nameGiven,
+    );
   });
 
   it('say that a customer has a GSTIN, which is asked about even when no one is named', () => {

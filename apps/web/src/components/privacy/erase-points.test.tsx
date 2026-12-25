@@ -35,6 +35,24 @@ describe('what an erasure does, before it is confirmed', () => {
     expect(shown.some((p) => p.includes('erased too'))).toBe(false);
   });
 
+  it('says how many enquiries that stay are archived, since nobody is left to call', () => {
+    const chosen = (archived?: number) =>
+      renderToStaticMarkup(
+        <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+          <ErasePoints
+            joined={null}
+            page={{ own: [], people: 1, orders: [] }}
+            chosen={{
+              erase: [],
+              keep: [{ kind: 'lead', count: 2, ...(archived === undefined ? {} : { archived }) }],
+            }}
+          />
+        </NextIntlClientProvider>,
+      );
+    expect(chosen(1)).toContain('1 enquiry you keep is archived');
+    expect(chosen()).not.toContain('archived');
+  });
+
   it('says neither with no merge', () => {
     expect(points({ erased: 0, reached: 0 })).toHaveLength(4);
     expect(points(null)).toHaveLength(4);

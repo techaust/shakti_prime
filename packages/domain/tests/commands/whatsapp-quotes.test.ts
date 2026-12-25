@@ -65,6 +65,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import { readMilestoneSubject, readStatusSummary } from '../../src/queries/messaging/milestones';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { readQuote } from '../../src/queries/sales/quote-dto';
 
 // S3 WhatsApp quotes, milestones and STATUS (docs/03-roadmap-appendix/phase2.md §7.1, PRD SAL-05,
 // WA-01, WA-03): a quote sent by WhatsApp and the reasons it is refused, the milestone map, a
@@ -541,7 +542,7 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     const send = async () => {
       const draft = await draftQuote(owner);
       await run(lc, sendQuote, { entityId: E, quoteId: draft.id, channel: 'whatsapp' });
-      return () =>
+      const goes = () =>
         run<WhatsAppMilestoneSent>(workers(), sendWhatsAppMilestone, {
           entityId: E,
           milestone: 'quote_sent',
@@ -550,7 +551,13 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
           threadId,
           values: [draft.quoteNo, 'Rs 67,200.00', '01-12-2026'],
         });
+      return { goes, id: draft.id };
     };
+    // Read with the quote, by whoever reads the quote.
+    const stopped = async (id: string, who = lc) =>
+      (await asPrincipal(who, (ctx) => readQuote({ ...ctx, now: new Date() }, E, id)))
+        .messageStopped;
+    const reader = await createTestPrincipal('accounts', [E]);
     const isAskedBy = (contactId: string, askedBy: { id: string; name: string }) =>
       run(lc, setLeadPerson, {
         entityId: E,
@@ -563,10 +570,21 @@ describe('whom a quote on WhatsApp goes to (docs/runs/phase7/fu-lead-asker.md, p
     // The same person said again changes nothing.
     const first = await send();
     await isAskedBy(owner.contactId, before);
-    expect(await first()).toMatchObject({ outcome: 'queued', threadId });
+    expect(await first.goes()).toMatchObject({ outcome: 'queued', threadId });
+    expect(await stopped(first.id)).toBeNull();
     const second = await send();
+    const since = Date.now();
     await isAskedBy(relative.contactId, before);
-    expect(await second()).toEqual({ outcome: 'not_due', messageId: null, threadId: null });
+    // One on its way is stopped then, and one not on its way yet as it would go.
+    const why = { at: expect.any(String) as string, why: 'person_changed' };
+    expect(await stopped(first.id)).toEqual(why);
+    expect(await stopped(second.id)).toBeNull();
+    expect(await second.goes()).toEqual({ outcome: 'not_due', messageId: null, threadId: null });
+    for (const who of [lc, reader]) expect(await stopped(second.id, who)).toEqual(why);
+    const at = (await stopped(second.id))?.at ?? '';
+    expect(Math.abs(new Date(at).getTime() - since)).toBeLessThan(60_000);
+    const elsewhere = await createTestPrincipal('executive', [1]);
+    await expect(stopped(second.id, elsewhere)).rejects.toMatchObject({ code: 'forbidden' });
   });
 
   it('is nobody else when that person stopped messages or never agreed to them', async () => {

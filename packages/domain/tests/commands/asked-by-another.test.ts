@@ -1,26 +1,32 @@
-import { newId, SYSTEM_WORKERS_PRINCIPAL_ID, type Principal } from '@shakti/contracts';
+import { newId, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
-  principalFor,
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createTask } from '../../src/commands/crm/tasks';
 import { addNote } from '../../src/commands/crm/customer';
 import { takeEnquiry } from '../../src/commands/crm/take-enquiry';
-import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
-import { privacyExportRecords } from '../../src/commands/privacy/export';
 import { listPrivacyLeftOut } from '../../src/queries/privacy/items';
+import {
+  asked,
+  askedExecutive,
+  brought,
+  caseOf,
+  contact,
+  copyOf,
+  fatherAndSon,
+  leadState,
+} from './asked-support';
 import {
   accounts,
   BLANK,
   choose,
   eraseNow,
   erase,
-  erasureExecutive,
   inHand,
   itemsOf,
   join,
@@ -40,76 +46,15 @@ import { arrives, forKnown, known, namesGiven, nameOf, number } from './lead-per
  */
 
 let exec: Principal;
-const workers: Principal = {
-  ...principalFor('system:workers', [1]),
-  id: SYSTEM_WORKERS_PRINCIPAL_ID,
-  kind: 'system',
-};
-
 beforeAll(async () => {
-  exec = await erasureExecutive();
+  exec = await askedExecutive();
 });
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 90_000 });
 
-const contact = (id: string | undefined) => ({ kind: 'contact', id: id ?? '' });
-
 /** What the case tells of the enquiries its copy leaves out, or leaves out from a day on. */
 const leftOut = async (requestId: string, who = exec) =>
   (await asPrincipal(who, (ctx) => listPrivacyLeftOut(ctx, { entityId: 1, requestId }))).items;
-
-async function copyOf(person: string | undefined) {
-  return (await caseOf(person)).copy;
-}
-async function caseOf(person: string | undefined) {
-  const requestId = await inHand('access', contact(person));
-  const { fileId } = await run<{ fileId: string }>(exec, exportPrivacyRequest, {
-    entityId: 1,
-    requestId,
-  });
-  const copy =
-    (await asPrincipal(workers, ({ tx }) => privacyExportRecords({ tx }, 1, requestId, fileId))) ??
-    {};
-  return { requestId, copy };
-}
-
-/** The words a request asks about, by kind. */
-const asked = async (requestId: string) =>
-  (await itemsOf(requestId)).map((i) => `${i.kind}: ${i.text ?? ''}`).sort();
-
-async function leadState(id: string) {
-  const [row] = await asMigrator(
-    (m) => m<{ erased: boolean; person: string | null }[]>`
-      select anonymised_at is not null as erased, contact_id as person from opportunities where id = ${id}`,
-  );
-  return row;
-}
-
-/** What the son's form brings, each value found nowhere else. */
-function brought() {
-  const mark = testTag(10);
-  const digits =
-    String(Date.now()).slice(-5) + String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
-  return {
-    message: `Subsidy papers for my own roof ${mark}`,
-    qualification: { discomConsumerNo: digits, monthlyBillRupees: 7431 },
-  };
-}
-
-/** A father alone on his customer, with an open lead, and his son's form from the father's phone. */
-async function fatherAndSon() {
-  const [father, son, phone] = [nameOf('Gopal'), nameOf('Vikas'), number()];
-  const k = await known([{ name: father, phone }]);
-  const person = k.people[0] ?? '';
-  const lead = (await forKnown(k.account)).id;
-  const own = `Pump for the lower well ${testTag(10)}`;
-  await run(exec, addNote, { entityId: 1, accountId: k.account, opportunityId: lead, body: own });
-  const sons = brought();
-  const again = await arrives('website', { name: son, phone }, sons);
-  expect(again).toMatchObject({ leadId: lead, outcome: 'attached' });
-  const values = [son, sons.message, sons.qualification.discomConsumerNo];
-  return { ...k, person, father, son, phone, lead, own, sons, values };
-}
 
 describe('a son who asks from his father’s phone under his own name', () => {
   it('is not in his father’s copy: not his name, words, consumer number or bill', async () => {

@@ -50,6 +50,8 @@ const NOTE: PrivacyItemDto = {
   owner: null,
   namesAsker: false,
   enquiry: null,
+  answers: null,
+  archives: false,
   order: null,
   choice: 'erase',
 };
