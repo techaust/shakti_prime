@@ -96,9 +96,9 @@ Sound, and more proved than was asked. Seat 19 mends what it found, SC1 to SC7, 
 | SC1, SC2 | Built with its tests, in migration 0526: `app.night_closes()` is the one question of the closing, the lists and the notice; not yet run | `ab5dc14e1` and the one after it |
 | SC3 | Built with its tests, not yet run | the same |
 | SC4, SC6, SC7 | Built, not yet run: the row's title is true of both, the comment, the catalogue's word | the same |
-| SC5 | Not done: the sentence in `docs/runbooks/incidents.md` §11 | |
+| SC5 | Done, and phase5 §6.4, DATABASE, SECURITY and the generated documents | `5fb0979fe` |
 
-**Not run yet:** every check. **Next:** the db files on the fresh database, the domain and web files, each guard taken out once, SC5, phase5 §6.4, DATABASE, SECURITY, API and the generated documents.
+**Run:** 18 files of `packages/db` on the fresh database, 1,542 passed. **Not run yet:** the domain and web files, each guard taken out once, typecheck, lint and the unit tests, which are the next step in that order.
 
 ## Review
 
