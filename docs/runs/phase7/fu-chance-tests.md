@@ -108,6 +108,11 @@ Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values
 | 1 | db | 41a7d4a18 | 19:31:38 to 19:40:18 | 3970 passed |
 | 1 | domain | 0df7e451c | 19:50:16 to 20:13:58 | 3663 passed |
 
+**After `main` was taken in again (#491), 25-12-2026, seat 6**, on another database, new and empty at the start and never emptied since:
+| Round | Suite | Commit | UTC | Result |
+|---|---|---|---|---|
+| A | db | d94ec7322 | 00:49:54 to 00:58:47 | 3970 passed |
+
 <!-- end of the rounds -->
 
 **Point 4: the clocks.** Runs with node's clock moved; the database's cannot be moved here (its login is not a superuser), so each was compared with a control at an ordinary hour.
