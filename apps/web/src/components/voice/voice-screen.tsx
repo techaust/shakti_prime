@@ -26,7 +26,7 @@ import {
   type TalkMode,
 } from '../../screens/talk';
 import { FailureMessage } from '../screens/failure';
-import { keepTab } from '../screens/typed-fields';
+import { keepTab } from '../screens/keep-tab';
 import { useOpenedFor } from '../screens/opened-for';
 import { openedForHeader } from '../../opened-for';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';

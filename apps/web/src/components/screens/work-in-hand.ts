@@ -1,4 +1,5 @@
-import { fields, heldBy, kept, type Held } from './typed-fields';
+import { kept } from './keep-tab';
+import { fields, heldBy, type Held } from './typed-fields';
 import { heldPresses, unsavedParts } from './unsaved';
 
 /**

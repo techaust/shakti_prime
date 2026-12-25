@@ -80,6 +80,13 @@ html:has([data-shell]) {
   }
 }
 
+/* What stands in the place of a page that came for another company (`InViewOnly`). */
+[data-company-wait] {
+  height: 10rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-3);
+}
+
 @media (max-width: 767px) and (min-height: 480px) {
   [data-form-page] {
     padding-bottom: calc(var(--page-bar-room, 6rem) + 0.5rem);

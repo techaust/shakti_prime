@@ -11,7 +11,7 @@ import type {
 } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult, FieldProblem } from '../../actions/result';
-import { lookIfChanged, useOpenedFor, useReadHere } from './opened-for';
+import { lookIfChanged, useInView, useOpenedFor } from './opened-for';
 import { settle } from './settle';
 
 /** A failed answer as a form shows it: the catalogue key, the reference and the field. */
@@ -213,6 +213,24 @@ export function useCommand<T, I = unknown>(
   }, []);
 
   return { run, forget, pending, failure: failed?.form === form ? failed?.failure : undefined };
+}
+
+/**
+ * Reads for a list of the page: an answer read with other companies in view than the frame names is
+ * no answer for it, but the same as a refusal for the company, after which the tab looks. So a list
+ * never goes on with another company's rows, whichever way it reads on.
+ */
+export function useReadHere() {
+  const here = useInView();
+  return useCallback(
+    async <T>(read: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> => {
+      const result = await settle(read);
+      return result.ok && here !== '' && (result.inView ?? here) !== here
+        ? { ok: false, error: 'company_changed' }
+        : result;
+    },
+    [here],
+  );
 }
 
 /**

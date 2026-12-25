@@ -3,8 +3,7 @@
 import { useEffect, useEffectEvent, useReducer, useRef } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { scopedListAfter, type ScopedList, type ScopedListStep } from './scoped-list';
-import { useReadHere } from './opened-for';
-import { leaveIfSignedOut } from './use-command';
+import { leaveIfSignedOut, useReadHere } from './use-command';
 
 /**
  * The list of the scope chosen on a settings screen, read with `read` (`ScopedList`). With no

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { keepTab, watchFields } from './typed-fields';
+import { keepTab } from './keep-tab';
+import { watchFields } from './typed-fields';
 import { unsavedParts } from './unsaved';
 import { workInHand } from './work-in-hand';
 

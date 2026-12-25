@@ -1,16 +1,6 @@
 'use client';
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-import type { ActionResult } from '../../actions/result';
-import { settle } from './settle';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
 // What a page and its forms know of the company in view. In one file, as every page of the BOS carries
 // it: apart, each page's own code held a copy of its smallest parts.
@@ -28,6 +18,9 @@ export function CompaniesInViewProvider({
   return <CompaniesInView value={companies}>{children}</CompaniesInView>;
 }
 
+/** The companies in view now, as the frame names them, with commas. */
+export const useInView = (): string => String(useContext(CompaniesInView));
+
 /**
  * The companies in view when this form was opened. They stay the form's own while it is open: when
  * another tab changes the company and the page is drawn again around what the person typed, the
@@ -37,27 +30,6 @@ export function CompaniesInViewProvider({
 export function useOpenedFor(): readonly number[] {
   const companies = useContext(CompaniesInView);
   return useState(companies)[0];
-}
-
-/**
- * Reads for a list of the page: an answer read with other companies in view than the frame names is
- * no answer for it, but the same as a refusal for the company, after which the tab looks. So a list
- * never goes on with another company's rows, whichever way it reads on.
- */
-export function useReadHere(): <T>(
-  read: () => Promise<ActionResult<T>>,
-) => Promise<ActionResult<T>> {
-  const inView = String(useContext(CompaniesInView));
-  const now = useRef(inView);
-  useEffect(() => {
-    now.current = inView;
-  }, [inView]);
-  return useCallback(async (read) => {
-    const result = await settle(read);
-    return result.ok && now.current !== '' && (result.inView ?? now.current) !== now.current
-      ? { ok: false, error: 'company_changed' }
-      : result;
-  }, []);
 }
 
 /** What a save that was refused for the company says to the page. */
@@ -81,6 +53,7 @@ export function lookIfChanged(error: string): void {
  *
  * A page that comes for another company is not even drawn, so nothing of it stays when it is drawn
  * again for the right one; a page that was here already is only hidden, with what was typed in it.
+ * How the waiting block looks is in `globals.css`, so that no page carries it as a script.
  */
 export function InViewOnly({
   companies,
@@ -90,7 +63,7 @@ export function InViewOnly({
   companies: string;
   children: ReactNode;
 }) {
-  const same = String(useContext(CompaniesInView)) === companies;
+  const same = useInView() === companies;
   const [shown, setShown] = useState(same);
   if (same && !shown) setShown(true);
   useEffect(() => {
@@ -110,13 +83,7 @@ export function InViewOnly({
   }, [same, shown, companies]);
   return (
     <>
-      {same ? null : (
-        <div
-          aria-busy
-          data-company-wait={companies}
-          className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none"
-        />
-      )}
+      {same ? null : <div aria-busy data-company-wait={companies} />}
       <div className={same ? 'contents' : 'hidden'}>{shown ? children : null}</div>
     </>
   );
