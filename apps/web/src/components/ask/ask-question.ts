@@ -1,7 +1,6 @@
 import type { AskLookup, AskStreamEvent } from '@shakti/contracts';
 import { openedForHeader, type OpenedFor } from '../../opened-for';
 import { connectionDropped } from '../screens/settle';
-import { noteRefusal } from '../screens/this-page';
 
 /** The longest question the route takes (`ASK_QUESTION_MAX`). */
 export const QUESTION_MAX = 2000;
@@ -36,9 +35,7 @@ export async function askQuestion(
     if (!response.ok || response.body === null) {
       const envelope = (await response.json().catch(() => undefined)) as
         { error?: { code?: string; details?: { reason?: string } } } | undefined;
-      const error = envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal';
-      noteRefusal(error);
-      on.onFailure(error);
+      on.onFailure(envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal');
       return;
     }
     const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();

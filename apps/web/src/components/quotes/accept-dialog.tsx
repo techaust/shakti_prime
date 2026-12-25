@@ -19,7 +19,7 @@ import { acceptQuote } from '../../actions/orders';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
@@ -44,6 +44,7 @@ export function AcceptDialog({
 }) {
   const t = useTranslations('orders.accept');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const common = useTranslations('common');
   const { run, pending, failure } = useCommand(acceptQuote);

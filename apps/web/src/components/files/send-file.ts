@@ -3,12 +3,14 @@
 import type { FileDto, FilePurpose, FilePresignResponse } from '@shakti/contracts';
 import type { UploadControls, UploadResult } from '@shakti/ui';
 import { percentOf } from '@shakti/ui';
+import { useCallback } from 'react';
 import { fileStatus, finishUpload, startUpload } from '../../actions/files';
 import type { ActionResult } from '../../actions/result';
 import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
+import { lookIfChanged } from '../screens/company-look';
 import { settle } from '../screens/settle';
-import { sentNow } from '../screens/this-page';
+import { useSentWith } from '../screens/use-command';
 
 /** How long the uploader waits for the checks before saying they will finish on their own. */
 export const CHECK_WAIT_MS = 30_000;
@@ -75,6 +77,7 @@ function put(
 }
 
 function failedWith<T>(result: Extract<ActionResult<T>, { ok: false }>, text: SendFileText) {
+  lookIfChanged(result.error);
   return {
     status: 'failed' as const,
     message: text.error(result.error, result.reference),
@@ -99,8 +102,10 @@ const pause = (ms: number, signal: AbortSignal) =>
  * as the server records it, for a form that names the file in its own command. `contentType`
  * names the type the upload declares when the browser's guess is not the purpose's (a CSV file
  * on a computer with Excel); `accountId` the customer a customer document is uploaded for.
+ * `sentWith` says whose page it is and which companies it was opened for, as every save does.
  */
-export async function sendFile(
+async function sendFile(
+  sentWith: ReturnType<typeof useSentWith>,
   file: File,
   target: { entityId: number; purpose: FilePurpose; contentType?: string; accountId?: string },
   controls: UploadControls,
@@ -121,7 +126,7 @@ export async function sendFile(
         // A customer document names the customer it is uploaded for (J3).
         ...(target.accountId === undefined ? {} : { accountId: target.accountId }),
       },
-      sentNow(crypto.randomUUID()),
+      sentWith(),
     ),
   );
   if (!slot.ok) return failedWith(slot, text);
@@ -132,14 +137,21 @@ export async function sendFile(
   controls.onProgress(100);
 
   const done = await settle(() =>
-    finishUpload(
-      { fileId: slot.data.fileId, purpose: target.purpose },
-      sentNow(crypto.randomUUID()),
-    ),
+    finishUpload({ fileId: slot.data.fileId, purpose: target.purpose }, sentWith()),
   );
   if (!done.ok) return failedWith(done, text);
   controls.onWaiting(text.checking);
   return waitForChecks(done.data, controls.signal, text);
+}
+
+/** `sendFile()` for a screen, which sends the companies it was opened for with it. */
+export function useSendFile() {
+  const sentWith = useSentWith();
+  return useCallback(
+    (...upload: Parameters<typeof sendFile> extends [unknown, ...infer Rest] ? Rest : never) =>
+      sendFile(sentWith, ...upload),
+    [sentWith],
+  );
 }
 
 async function waitForChecks(

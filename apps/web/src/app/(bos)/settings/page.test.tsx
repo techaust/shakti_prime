@@ -1,4 +1,5 @@
 import { createTranslator } from 'next-intl';
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
@@ -8,6 +9,10 @@ import en from '../../../../messages/en.json';
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: 'settingsList') =>
     Promise.resolve(createTranslator({ locale: 'en', messages: en, namespace })),
+}));
+// Drawn here in one go, which a part that waits for the session does not allow.
+vi.mock('../../../components/shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../../../screens/settings-access', () => ({
   settingsAccess: () =>

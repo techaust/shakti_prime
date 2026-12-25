@@ -1,10 +1,7 @@
+import { DomainError, newId, SentWithSchema, type Principal } from '@shakti/contracts';
 import {
-  DomainError,
-  newId,
-  SentWithSchema,
-  type Principal,
-} from '@shakti/contracts';
-import {
+  assertDrawnFor,
+  companyChanged,
   executeQuery,
   type ClientMeta,
   type CompanyRead,
@@ -112,7 +109,7 @@ export function callerOptions(
 
 /**
  * The options every action passes to `executeCommand`: `callerOptions()`, and what the page sent
- * beside its input (`SentWith`, from `useCommand()` or `sentNow()`). Its companies are compared
+ * beside its input (`SentWith`, from `useCommand()` or `useSentWith()`). Its companies are compared
  * with those in view (`companyChanged()`), and its person with the one signed in
  * (`assertDrawnFor()`): a page that does not say whose it is, one of an earlier release among them,
  * is refused.
@@ -126,13 +123,31 @@ export function commandOptions(meta: { client: ClientMeta }, sentWith: unknown):
 }
 
 /**
- * `commandOptions()` without the form's key, for what is to run at every press: a file opened or
- * made again, a download, a call. Its answer is not kept to be given again.
+ * `commandOptions()` for a write whose answer is never given again (a download, the opening of a
+ * paper, a dial): whose page it was, and for which companies, count, and the key is left out.
  */
-export function everyTimeOptions(meta: { client: ClientMeta }, sentWith: unknown): ExecuteOptions {
+export function unkeyedOptions(meta: { client: ClientMeta }, sentWith: unknown): ExecuteOptions {
   const options = commandOptions(meta, sentWith);
   delete options.idempotencyKey;
   return options;
+}
+
+/**
+ * Runs a write that reads or does something before its command: where another tab's change of
+ * company is why that finds nothing, or is refused, it is said as the command itself says it, and
+ * for a page of somebody else none of it is done (`assertDrawnFor()`).
+ */
+export async function asItsCommandSays<T>(
+  principal: Principal,
+  { openedFor, drawnFor }: ExecuteOptions,
+  write: () => Promise<T>,
+): Promise<T> {
+  assertDrawnFor(principal, drawnFor);
+  try {
+    return await write();
+  } catch (refused) {
+    throw companyChanged(principal, openedFor, { refused }) ?? refused;
+  }
 }
 
 /**

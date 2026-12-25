@@ -38,7 +38,14 @@ import { countRequest, type CapRule } from '../auth/request-cap';
 import { defaultAuthDeps } from '../auth/deps';
 import { aiProvider } from '../integrations/ai';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import {
+  asItsCommandSays,
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+} from './support';
 
 /*
  * The Business Playbook (docs/03-roadmap-appendix/phase2.md §5.4): thin wrappers (docs/06-api.md
@@ -221,31 +228,34 @@ export async function draftFromVaultFile(
       });
     }
     const meta = await requestMeta();
-    const source = await executeQuery(
-      principal,
-      { requestId: meta.requestId },
-      (context) =>
-        playbookSourcePassages(
-          context,
-          input.knowledgeFileId,
-          AGENT_DEFAULTS.playbook.passagesPerDraft,
-        ),
-      { name: 'draftFromVaultFile' },
-    );
-    if (source === undefined) {
-      throw new DomainError('not_found', 'the vault file is not usable', {
-        reason: 'playbook_source_missing',
-      });
-    }
-    const drafts = await proposeDirectives(aiProvider(), source, principal.id);
-    if (drafts.length === 0) return { drafts: [] };
-    return executeCommand(
-      principal,
-      { requestId: meta.requestId },
-      draftPlaybookFromFile,
-      { ...input, drafts },
-      commandOptions(meta, idempotencyKey),
-    );
+    const options = commandOptions(meta, idempotencyKey);
+    return asItsCommandSays(principal, options, async () => {
+      const source = await executeQuery(
+        principal,
+        { requestId: meta.requestId },
+        (context) =>
+          playbookSourcePassages(
+            context,
+            input.knowledgeFileId,
+            AGENT_DEFAULTS.playbook.passagesPerDraft,
+          ),
+        { name: 'draftFromVaultFile' },
+      );
+      if (source === undefined) {
+        throw new DomainError('not_found', 'the vault file is not usable', {
+          reason: 'playbook_source_missing',
+        });
+      }
+      const drafts = await proposeDirectives(aiProvider(), source, principal.id);
+      if (drafts.length === 0) return { drafts: [] };
+      return executeCommand(
+        principal,
+        { requestId: meta.requestId },
+        draftPlaybookFromFile,
+        { ...input, drafts },
+        options,
+      );
+    });
   });
 }
 

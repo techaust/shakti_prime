@@ -7,7 +7,7 @@ const NO_SIGNAL = () => import('./no-signal').then((m) => m.NoSignalGuard);
 /**
  * A part that every page needs and none waits for: its code is asked for once the page works, so
  * that no page's first load carries it. With no signal it does not come, and is asked for again
- * when the tab comes back to the front. `load` stands outside the component that draws this, so
+ * when there is one, or when the tab comes back to the front. `load` stands outside the component that draws this, so
  * that it is the same one each time.
  *
  * It is loaded in an effect, not through `next/dynamic` with `ssr: false`: that puts a Suspense
@@ -32,8 +32,10 @@ export function AfterPage<P extends object>({
       );
     };
     ask();
+    window.addEventListener('online', ask);
     document.addEventListener('visibilitychange', ask);
     return () => {
+      window.removeEventListener('online', ask);
       document.removeEventListener('visibilitychange', ask);
     };
   }, [Part, load]);

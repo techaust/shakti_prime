@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { openDocument } from '../../actions/documents';
+import { lookIfChanged } from '../screens/company-look';
 import { settle } from '../screens/settle';
-import { sentNow } from '../screens/this-page';
-import type { CommandFailure } from '../screens/use-command';
+import { useSentWith, type CommandFailure } from '../screens/use-command';
 
 /**
  * Opens a document's masked copy in a new tab through a short-lived address (`openDocument`, which
@@ -12,6 +12,7 @@ import type { CommandFailure } from '../screens/use-command';
  * click, so no pop-up blocker stops it, and closed again if the address cannot be had.
  */
 export function useOpenDocument() {
+  const sentWith = useSentWith();
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -19,7 +20,7 @@ export function useOpenDocument() {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
     setOpening(true);
-    void settle(() => openDocument({ entityId, documentId }, sentNow())).then((result) => {
+    void settle(() => openDocument({ entityId, documentId }, sentWith())).then((result) => {
       setOpening(false);
       if (result.ok) {
         setFailure(undefined);
@@ -28,6 +29,7 @@ export function useOpenDocument() {
         return;
       }
       tab?.close();
+      lookIfChanged(result.error);
       setFailure((previous) => ({
         error: result.error,
         reference: result.reference,

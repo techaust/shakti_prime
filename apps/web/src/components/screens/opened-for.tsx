@@ -42,6 +42,9 @@ export function PageOfProvider({
   return <PageOf value={page}>{children}</PageOf>;
 }
 
+/** For whom and for which companies the server last drew the frame. */
+export const usePageOf = (): OpenedFor | undefined => useContext(PageOf);
+
 /**
  * Whose page this form stands on, and the companies in view when it was opened. They stay the
  * form's own while it is open: when another tab changes the company or the person and the page is
@@ -50,6 +53,6 @@ export function PageOfProvider({
  * screens.
  */
 export function useOpenedFor(): OpenedFor | undefined {
-  const page = useContext(PageOf);
+  const page = usePageOf();
   return useState(page)[0];
 }

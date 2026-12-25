@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { askQuestion, QUESTION_MAX } from '../ask/ask-question';
 import type { AskTurn } from '../ask/ask-turn';
+import { lookIfChanged } from '../screens/company-look';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
-import { signInAfter } from '../screens/sign-in-after';
-import type { CommandFailure } from '../screens/use-command';
+import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
 
 /**
  * The text box of `/voice` when a talk cannot be held (docs/03-roadmap-appendix/phase2.md §7.5):
@@ -33,8 +33,8 @@ export function TypedQuestion() {
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
   function fail(error: string) {
-    const to = signInAfter(error, window.location.pathname);
-    if (to !== undefined) window.location.assign(to);
+    leaveIfSignedOut(error);
+    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

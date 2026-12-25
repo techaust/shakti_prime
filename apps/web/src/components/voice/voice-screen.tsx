@@ -16,12 +16,10 @@ import { draftDirective } from '../../actions/playbook';
 import { readVoiceCommands, readVoiceToday } from '../../actions/voice';
 import { openedForHeader } from '../../opened-for';
 import { sourceHref } from '../../screens/ask';
+import { lookIfChanged } from '../screens/company-look';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
-import { settle } from '../screens/settle';
-import { signInAfter } from '../screens/sign-in-after';
-import { noteRefusal } from '../screens/this-page';
-import { useCommand, type CommandFailure } from '../screens/use-command';
+import { leaveIfSignedOut, useCommand, type CommandFailure } from '../screens/use-command';
 import { keepTab } from '../screens/work-in-hand';
 import { TypedQuestion } from './typed-question';
 import { voiceRoomConnector, voiceSupported, type VoiceConnection, type VoiceRoom } from './room';
@@ -132,8 +130,8 @@ export function VoiceScreen({
   );
 
   function fail(error: string) {
-    const to = signInAfter(error, window.location.pathname);
-    if (to !== undefined) window.location.assign(to);
+    leaveIfSignedOut(error);
+    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 
@@ -246,9 +244,7 @@ export function VoiceScreen({
       if (!response.ok) {
         const envelope = (await response.json().catch(() => undefined)) as
           { error?: { code?: string; details?: { reason?: string } } } | undefined;
-        const error = envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal';
-        noteRefusal(error);
-        failStart(error);
+        failStart(envelope?.error?.details?.reason ?? envelope?.error?.code ?? 'internal');
         void refreshToday();
         return;
       }

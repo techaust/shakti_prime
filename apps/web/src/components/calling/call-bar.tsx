@@ -14,8 +14,7 @@ import { dialCall, dialReadiness, providerCallStatus } from '../../actions/diall
 import { isTypingTarget } from '../../screens/calling';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
-import { sentNow } from '../screens/this-page';
-import { useQuery } from '../screens/use-command';
+import { useQuery, useSentWith } from '../screens/use-command';
 import { Key } from './calling-parts';
 
 /** What the workspace keeps of a call placed from the screen, for the call's log. */
@@ -171,6 +170,7 @@ export function CallBar({
   const refusalT = useTranslations('calling.plan.refusal');
   const keys = useTranslations('calling.keys');
   const ready = useQuery<DialReadinessDto>();
+  const sentWith = useSentWith();
   const dial = useQuery<DialOutcomeDto>(lead.opportunityId);
   const [readiness, setReadiness] = useState<{ entityId: number; dto: DialReadinessDto }>();
   const [held, setHeld] = useState<HeldCalls>({});
@@ -216,14 +216,12 @@ export function CallBar({
     const timer = setTimeout(() => {
       void settle(() =>
         providerCallStatus({ entityId: shown.entityId, providerCallId: shown.id }),
-      ).then(
-        (result) => {
-          if (result.ok) {
-            const read = result.data;
-            setHeld((calls) => withReread(calls, read));
-          }
-        },
-      );
+      ).then((result) => {
+        if (result.ok) {
+          const read = result.data;
+          setHeld((calls) => withReread(calls, read));
+        }
+      });
     }, POLL_MS);
     const tick = setInterval(() => {
       setNow(Date.now() + offset);
@@ -257,7 +255,7 @@ export function CallBar({
     // The dial leaves now: the server's start of the call is set against this moment.
     const sentAt = Date.now();
     dial.load(
-      () => dialCall({ entityId, opportunityId }, sentNow()),
+      () => dialCall({ entityId, opportunityId }, sentWith()),
       (outcome) => {
         if (outcome.kind === 'placed') {
           const ahead = serverClockOffset(outcome.call.startedAt, sentAt);
@@ -269,7 +267,7 @@ export function CallBar({
         }
       },
     );
-  }, [offered, ok, live, leaving, dial, entityId, opportunityId]);
+  }, [offered, ok, live, leaving, dial, entityId, opportunityId, sentWith]);
 
   useEffect(() => {
     if (!dialKey) return;

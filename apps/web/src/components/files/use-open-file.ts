@@ -3,11 +3,19 @@
 import { useState } from 'react';
 import { openFile } from '../../actions/files';
 import type { ActionResult } from '../../actions/result';
+import { lookIfChanged } from '../screens/company-look';
 import { settle } from '../screens/settle';
-import type { CommandFailure } from '../screens/use-command';
+import { useSentWith, type CommandFailure } from '../screens/use-command';
 
-/** Signs a file's short-lived address: `openFile`, or the action of a kind of file with its own. */
-type SignFile = (id: string, download?: boolean) => Promise<ActionResult<{ url: string }>>;
+/**
+ * Signs a file's short-lived address: `openFile`, or the action of a kind of file with its own,
+ * which records the opening and so takes what every write is sent with.
+ */
+type SignFile = (
+  id: string,
+  download?: boolean,
+  sentWith?: unknown,
+) => Promise<ActionResult<{ url: string }>>;
 
 /**
  * Opens a checked file in a new tab through a short-lived signed address (`openFile`, unless the
@@ -16,6 +24,7 @@ type SignFile = (id: string, download?: boolean) => Promise<ActionResult<{ url: 
  * tab is closed again if it cannot be had. `save` downloads the file instead, on this page.
  */
 export function useOpenFile(sign?: SignFile) {
+  const sentWith = useSentWith();
   const [opening, setOpening] = useState(false);
   const [failure, setFailure] = useState<CommandFailure | undefined>();
 
@@ -30,6 +39,7 @@ export function useOpenFile(sign?: SignFile) {
         return;
       }
       tab?.close();
+      lookIfChanged(result.error);
       onFailed?.();
       setFailure((previous) => ({
         error: result.error,
@@ -43,11 +53,11 @@ export function useOpenFile(sign?: SignFile) {
   function open(fileId: string, onFailed?: () => void) {
     const tab = window.open('about:blank', '_blank');
     if (tab !== null) tab.opener = null;
-    follow(tab, () => (sign ?? openFile)(fileId), onFailed);
+    follow(tab, () => (sign ?? openFile)(fileId, false, sentWith()), onFailed);
   }
 
   function save(fileId: string) {
-    follow(null, () => (sign ?? openFile)(fileId, true));
+    follow(null, () => (sign ?? openFile)(fileId, true, sentWith()));
   }
 
   return { open, save, opening, failure };

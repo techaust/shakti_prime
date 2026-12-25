@@ -17,7 +17,6 @@ import {
 } from '@shakti/contracts';
 import {
   checkSalarySheetMonth as checkQuery,
-  assertDrawnFor,
   executeCommand,
   executeQuery,
   issueSalarySheet as issueCommand,
@@ -41,7 +40,17 @@ import { formatDateTime } from '../screens/format';
 import { salarySheetFileName } from '../screens/salary-sheets';
 import { MONTH_KEYS, monthParts } from '../screens/stock-valuation';
 import { toResult, type ActionResult } from './result';
-import { callerOptions, commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn, testNow, type Schema } from './support';
+import {
+  asItsCommandSays,
+  callerOptions,
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  testNow,
+  unkeyedOptions,
+  type Schema,
+} from './support';
 
 // HR4 the monthly sheet for the CA (docs/03-roadmap-appendix/phase5.md §9.1 points 7 and 12): HR ›
 // Salary sheet for the CA, each call in a request narrowed to the company named. Every read and
@@ -236,21 +245,21 @@ export async function makeSalarySheetFile(
       ReadSalarySheetContentInput,
       rawInput,
     );
-    // The file is stored before the command records it.
-    const options = everyTimeOptions(meta, sentWith);
-    assertDrawnFor(principal, options.drawnFor);
-    const content = await executeQuery(
-      principal,
-      scope,
-      (context) => contentQuery(context, input),
-      { name: 'readSalarySheetContent' },
-    );
-    const fileStored = content.sheet.fileStored
-      ? true
-      : await storeWorkbook(principal, scope, options, content);
-    if (!fileStored) {
-      throw new DomainError('integration_unavailable', 'the salary sheet file was not stored');
-    }
-    return { sheet: { ...content.sheet, fileStored }, fileStored };
+    const options = unkeyedOptions(meta, sentWith);
+    return asItsCommandSays(principal, options, async () => {
+      const content = await executeQuery(
+        principal,
+        scope,
+        (context) => contentQuery(context, input),
+        { name: 'readSalarySheetContent' },
+      );
+      const fileStored = content.sheet.fileStored
+        ? true
+        : await storeWorkbook(principal, scope, options, content);
+      if (!fileStored) {
+        throw new DomainError('integration_unavailable', 'the salary sheet file was not stored');
+      }
+      return { sheet: { ...content.sheet, fileStored }, fileStored };
+    });
   });
 }

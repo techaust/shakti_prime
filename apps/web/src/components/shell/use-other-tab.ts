@@ -5,7 +5,7 @@ import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { companyInView, stayInCompany } from '../../actions/company';
 import { addressAfterSwitch } from '../../screens/company-switch';
-import { lookAgain } from '../screens/company-look';
+import { drawnForOthers, lookAgain } from '../screens/company-look';
 import {
   chooseHere,
   choseHere,
@@ -21,10 +21,17 @@ import { useCommand } from '../screens/use-command';
 import { workInHand } from '../screens/work-in-hand';
 import { firstMoment } from './first-moment';
 
+/** The one company in view, or null for several. */
+const oneOf = (companies: readonly number[]): InView =>
+  companies.length === 1 ? (companies[0] ?? null) : null;
+
 /**
  * Follows the company the tabs of this browser share (`other-tab-question.tsx`). `shown` is the one
  * the server drew the page for; `mine` the one of what is in hand here, whatever was drawn around
  * it since; and `theirs` the one now chosen in another tab, while the person is asked about it.
+ *
+ * A page can also come for another company than the frame's, by a link pressed before the tab had
+ * caught up. It is not shown (`InViewOnly`), so with nothing in hand it is opened again at once.
  *
  * Neither the question nor another page comes while the person is pressing or typing something: it
  * waits until they pause, and a tab at the back asks only once it is at the front.
@@ -60,8 +67,9 @@ export function useOtherTab({ shown }: { shown: InView }) {
 
   function goOn() {
     setTheirs(undefined);
-    // The server may have drawn the other company around the work meanwhile, after a save.
-    if (shown !== mine) router.refresh();
+    // The server may have drawn the other company meanwhile: around the work after a save, or alone
+    // after a link.
+    if (shown !== mine || drawnForOthers()) router.refresh();
   }
 
   const inView = useEffectEvent((company: InView) => {
@@ -82,11 +90,17 @@ export function useOtherTab({ shown }: { shown: InView }) {
   });
 
   const look = useEffectEvent((heard?: InView) => {
-    if (heard === mine && theirs === undefined) return;
+    const page = drawnForOthers();
+    if (page === undefined) {
+      if (heard === mine && theirs === undefined) return;
+    } else if (theirs === undefined && window.navigator.onLine && !workInHand()) {
+      change(oneOf(page));
+      return;
+    }
     callOff.current?.();
     callOff.current = afterPause(() => {
       const asked = performance.now();
-      // Not answered (no signal, the sign-in ended): the next look or the next save says it.
+      // Not answered (no signal, the sign-in ended): it looks again when the signal is back.
       void settle(() => companyInView()).then((answer) => {
         if (!answer.ok) return;
         if (theirs === undefined && pressedSince(asked)) lookAgain();
@@ -100,7 +114,7 @@ export function useOtherTab({ shown }: { shown: InView }) {
     if (choseHere(company)) {
       chooseHere(undefined);
       tellTabs(company);
-    } else if (company !== mine || theirs !== undefined) {
+    } else if (company !== mine || theirs !== undefined || drawnForOthers()) {
       look();
     }
   });

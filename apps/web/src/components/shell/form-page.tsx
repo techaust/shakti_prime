@@ -3,7 +3,7 @@
 import { StatusBadge } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, type ReactNode } from 'react';
-import { PageLayout, type PageProps } from './page';
+import { PageLayout, type PageProps } from './page-layout';
 
 /** What the page keeps free at its top and its foot for the form's header and its bar (`globals.css`). */
 const ROOM = { header: '--page-header-room', bar: '--page-bar-room' } as const;

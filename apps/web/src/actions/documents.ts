@@ -28,7 +28,7 @@ import {
 import { hostedRuntime } from '../auth/deps';
 import { requireFileStore } from '../files/uploads';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, unkeyedOptions } from './support';
 
 /*
  * J3 customer documents (docs/03-roadmap-appendix/phase4.md §6.3): thin wrappers over the
@@ -138,7 +138,13 @@ export async function openDocument(
     const input = parseInput(ViewDocumentInput, rawInput);
     const meta = await requestMeta();
     const scope = { entityIds: [input.entityId], requestId: meta.requestId };
-    const view = await executeCommand(principal, scope, viewDocument, input, everyTimeOptions(meta, sentWith));
+    const view = await executeCommand(
+      principal,
+      scope,
+      viewDocument,
+      input,
+      unkeyedOptions(meta, sentWith),
+    );
     const file = await executeQuery(principal, scope, (ctx) => getStoredFile(ctx, view.fileId), {
       name: 'openDocument',
     });

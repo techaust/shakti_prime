@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { formatDate, formatDateTime } from '../../screens/format';
 import { stockCardHref } from '../../screens/inventory';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { MovementsTable } from './movements-table';
 import { RaiseClaimButton } from './raise-claim-button';
 import { RecordCertificateButton } from './record-certificate-button';
@@ -86,7 +86,7 @@ export function SerialScreen({
       : []),
   ];
   return (
-    <Page
+    <PageLayout
       title={t('heading', { serial: serial.serialNo })}
       description={t('intro')}
       width="detail"
@@ -168,6 +168,6 @@ export function SerialScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }

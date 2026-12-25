@@ -24,7 +24,7 @@ import { fileTypeKey, sizeParts } from '../../screens/files';
 import { moneyFromTyped } from '../../screens/format';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -68,6 +68,7 @@ export function ClaimEditor({
 }) {
   const t = useTranslations('expenses');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);

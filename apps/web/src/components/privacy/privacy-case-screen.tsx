@@ -11,7 +11,7 @@ import { exportPrivacyRequest, startPrivacyRequest } from '../../actions/privacy
 import { PRIVACY_EXPORT_SECTIONS } from '../../screens/contract-values';
 import { formatCount, formatDate, formatDateTime } from '../../screens/format';
 import { PRIVACY_STATE_TONE, PRIVACY_WAITS_TONE, privacyListHref } from '../../screens/privacy';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery } from '../screens/use-command';
 import { ErasureSection, type EraseQuestion } from './erasure-section';
@@ -147,7 +147,7 @@ export function PrivacyCaseScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={t('case.title', { kind: text.kind(request.kind) })}
       description={
@@ -302,6 +302,6 @@ export function PrivacyCaseScreen({
           onSaved={saved}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

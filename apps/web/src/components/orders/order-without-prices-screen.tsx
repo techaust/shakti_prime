@@ -16,7 +16,7 @@ import { formatDateTime } from '../../screens/format';
 import { ORDER_STATE_TONE } from '../../screens/orders';
 import { plainQuantity } from '../../screens/quotes';
 import { AvailabilityValue, availabilityByPosition } from '../inventory/availability';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 
 const ReservationsPanel = dynamic(() =>
   import('../inventory/reservations-panel').then((m) => m.ReservationsPanel),
@@ -64,7 +64,7 @@ export function OrderWithoutPricesScreen({
       : ([[t('page.goesTo'), order.addressLines.join(', ')]] as [string, ReactNode][])),
   ];
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={order.soNo}
       badge={
@@ -111,7 +111,7 @@ export function OrderWithoutPricesScreen({
         />
       )}
       {children}
-    </Page>
+    </PageLayout>
   );
 }
 

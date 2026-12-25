@@ -19,7 +19,6 @@ import {
 } from '@shakti/contracts';
 import {
   dialReadiness as dialReadinessQuery,
-  assertDrawnFor,
   executeCommand,
   executeQuery,
   ownDialPhone as ownDialPhoneQuery,
@@ -39,7 +38,15 @@ import { systemWorkersPrincipal } from '../workers/events/system-principal';
 import { WEBHOOK_CONTRACTS } from '../workers/webhooks/contracts';
 import { handleExotelStatus } from '../workers/webhooks/exotel-status';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, everyTimeOptions, parseInput, requestMeta, signedIn, testNow } from './support';
+import {
+  asItsCommandSays,
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  testNow,
+  unkeyedOptions,
+} from './support';
 
 /**
  * Click-to-dial (docs/03-roadmap-appendix/phase2.md §6.3): thin wrappers (docs/06-api.md §4) over
@@ -91,22 +98,26 @@ export async function dialCall(
     const principal = await signedIn();
     const input = parseInput(DialCallInput, rawInput);
     const meta = await requestMeta();
-    // Before the DND register is asked: `placeDial` also runs a command of the platform's own, which
-    // takes the caller's options and no page's.
-    const { drawnFor, ...options } = everyTimeOptions(meta, sentWith);
-    assertDrawnFor(principal, drawnFor);
     const now = (await testNow()) ?? new Date();
+    // `placeDial` also runs a command of the platform's own, which no page sends.
+    const { drawnFor, ...options } = unkeyedOptions(meta, sentWith);
+    const provider = await dialler();
     try {
-      const call = await placeDial(principal, input, {
-        registry: dndRegistry(),
-        dialler: await dialler(),
-        workers: systemWorkersPrincipal,
-        requestId: meta.requestId,
-        hosted: hostedRuntime(),
-        now,
-        options,
-        logger,
-      });
+      const call = await asItsCommandSays(
+        principal,
+        { ...options, drawnFor: drawnFor ?? null },
+        () =>
+          placeDial(principal, input, {
+            registry: dndRegistry(),
+            dialler: provider,
+            workers: systemWorkersPrincipal,
+            requestId: meta.requestId,
+            hosted: hostedRuntime(),
+            now,
+            options,
+            logger,
+          }),
+      );
       return { kind: 'placed', call };
     } catch (e) {
       if (e instanceof DomainError && e.details?.reason === 'dial_refused') {
@@ -158,7 +169,7 @@ export async function playRecording(
       { entityIds: [input.entityId], requestId: meta.requestId },
       playCallRecording,
       input,
-      everyTimeOptions(meta, sentWith),
+      unkeyedOptions(meta, sentWith),
     );
     // Signed by the store that holds the recording's bucket; one kept elsewhere is not played here.
     if (stored.bucket !== store.bucket) {

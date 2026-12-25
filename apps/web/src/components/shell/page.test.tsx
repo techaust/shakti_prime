@@ -1,14 +1,14 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import { Page, PageLayout, type PageProps } from './page';
+import { PageLayout, type PageProps } from './page-layout';
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/orders' }));
 
 const draw = (props: Partial<PageProps>) =>
   renderToStaticMarkup(
-    <Page title="Sales orders" {...props}>
+    <PageLayout title="Sales orders" {...props}>
       <p>The list</p>
-    </Page>,
+    </PageLayout>,
   );
 
 describe('the bar of a page’s buttons', () => {

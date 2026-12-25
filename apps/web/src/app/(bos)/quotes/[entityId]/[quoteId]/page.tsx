@@ -8,6 +8,7 @@ import { getQuote } from '../../../../../actions/quotes';
 import { getLineAvailability } from '../../../../../actions/reservations';
 import { QuoteScreen } from '../../../../../components/quotes/quote-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -57,25 +58,27 @@ export default async function QuotePage({ params }: { params: Promise<Params> })
     ? (`states.${quote.data.placeOfSupplyState}` as 'states.08')
     : undefined;
   return quote.ok ? (
-    <QuoteScreen
-      // A fresh screen for each quote, so a re-quote opens with its own state.
-      key={quote.data.id}
-      initial={quote.data}
-      availability={availability.ok ? availability.data : undefined}
-      company={companyNames(access)[quote.data.entityId] ?? ''}
-      // For a caller who may record an acceptance once the quote is sent, whatever it is now.
-      {...(can('sales.quote.send', 'own') && can('sales.order.create', 'own')
-        ? { acceptLimit: signedCopyLimit() }
-        : {})}
-      placeOfSupply={
-        stateKey !== undefined && print.has(stateKey)
-          ? print('quote.placeOfSupplyState', {
-              state: print(stateKey),
-              code: quote.data.placeOfSupplyState,
-            })
-          : quote.data.placeOfSupplyState
-      }
-    />
+    <DrawnFor>
+      <QuoteScreen
+        // A fresh screen for each quote, so a re-quote opens with its own state.
+        key={quote.data.id}
+        initial={quote.data}
+        availability={availability.ok ? availability.data : undefined}
+        company={companyNames(access)[quote.data.entityId] ?? ''}
+        // For a caller who may record an acceptance once the quote is sent, whatever it is now.
+        {...(can('sales.quote.send', 'own') && can('sales.order.create', 'own')
+          ? { acceptLimit: signedCopyLimit() }
+          : {})}
+        placeOfSupply={
+          stateKey !== undefined && print.has(stateKey)
+            ? print('quote.placeOfSupplyState', {
+                state: print(stateKey),
+                code: quote.data.placeOfSupplyState,
+              })
+            : quote.data.placeOfSupplyState
+        }
+      />
+    </DrawnFor>
   ) : (
     <Page
       title={t('title')}

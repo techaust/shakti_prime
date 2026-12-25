@@ -34,7 +34,7 @@ import {
   RESTRICTED_INPUTS,
   VISIT_TOOL_INPUTS,
 } from './command-inputs';
-import { scanCommandWrites } from './command-writes';
+import { companiesFromRequest, scanCommandWrites } from './command-writes';
 
 /**
  * Which company a write goes to when the company in view changed after its form was opened
@@ -560,6 +560,26 @@ describe('a command that takes its company from the request', () => {
       [...new Set(places)].sort(),
       'let the form or the record name the company, or run the command in openedCompanies() (docs/07-security.md §3.1), and list the place',
     ).toEqual(Object.keys(FROM_THE_REQUEST).sort());
+  });
+
+  it.each([
+    ['const first = ctx.entityIds[0];', 'ctx.entityIds[0]'],
+    ['const { entityIds } = ctx;', '{ entityIds } taken apart'],
+    ['const { activeEntityId: company } = context;', '{ activeEntityId } taken apart'],
+    ['const { principal: { entityIds: [first] } } = ctx;', '{ entityIds } taken apart'],
+    ['defineCommand({ async handler({ tx, entityIds }, input) {} });', '{ entityIds } taken apart'],
+    ['function own({ entityIds }: CommandContext) {}', '{ entityIds } taken apart'],
+  ])('is seen in `%s`', (source, place) => {
+    expect(companiesFromRequest(source)).toEqual([place]);
+  });
+
+  it.each([
+    'if (!ctx.entityIds.includes(input.entityId)) throw refused;',
+    'const { entityIds } = input;',
+    'defineCommand({ async handler(ctx, { entityIds }) {} });',
+    'function of({ entityIds }: SaveInput) {}',
+  ])('is not seen in `%s`', (source) => {
+    expect(companiesFromRequest(source)).toEqual([]);
   });
 
   it('is a command of the registry', () => {
