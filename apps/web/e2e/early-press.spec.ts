@@ -600,7 +600,10 @@ test.describe('a press that waits when the person goes elsewhere', () => {
 /** A page of our own around the script the staff pages carry, for forms that no page has. */
 async function scriptPage(page: Page, body: string): Promise<void> {
   const html = await (await page.request.get('/leads/new')).text();
-  const script = /<script[^>]*>(\(function[^<]*data-pressed-early[^<]*)<\/script>/.exec(html)?.[1];
+  const script = html
+    .match(/<script[^>]*>[^]*?<\/script>/g)
+    ?.find((one) => one.includes('data-pressed-early'))
+    ?.replace(/^<script[^>]*>|<\/script>$/g, '');
   expect(script, "the staff page's first script").toBeDefined();
   await page.route('**/early-press-forms**', (route) =>
     route.fulfill({

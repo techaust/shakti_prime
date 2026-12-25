@@ -402,7 +402,10 @@ describe('a form pressed before the page is ready', () => {
     expect(said()).toBe(WORDS.stopped);
   });
 
-  it('waits for a part of the form that comes later, and loses nothing typed in it', async () => {
+  it.each([
+    ['waits for a part of the form that comes later, and loses nothing typed in it', false],
+    ['the same when the page draws itself anew before that part is here', true],
+  ])('%s', async (_what, anew) => {
     const saved = vi.fn();
     interface Lines {
       count: string;
@@ -420,6 +423,16 @@ describe('a form pressed before the page is ready', () => {
     function Order({ Part }: { Part: ComponentType<Lines> }) {
       const [count, setCount] = useState('10');
       const [note, setNote] = useState('');
+      const [, setTimes] = useState(0);
+      useEffect(() => {
+        const redraw = () => {
+          setTimes((times) => times + 1);
+        };
+        window.addEventListener('redraw', redraw);
+        return () => {
+          window.removeEventListener('redraw', redraw);
+        };
+      }, []);
       return (
         <form
           onSubmit={(event) => {
@@ -455,6 +468,13 @@ describe('a form pressed before the page is ready', () => {
     type('note', 'By Friday');
     save().click();
     await ready(<Order Part={Late} />);
+    if (anew) {
+      act(() => {
+        window.dispatchEvent(new Event('redraw'));
+      });
+      // React has taken the part's boxes away, with what was typed in them.
+      expect(page.querySelector('[name="count"]')).toBeNull();
+    }
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)));
     // The form is here, and its lines are not: it is not sent with the old ones.
     expect(saved).not.toHaveBeenCalled();

@@ -338,7 +338,7 @@ function earlyPress(words: EarlyPressWords): void {
       if (place && !late.has(place) && !isLater(box)) return;
       for (const other of changed) delete other.typedEarly;
       box.typedEarly = held(box);
-      if (place && !late.has(place)) hear(place, Date.now());
+      if (place && !late.has(place)) hear(place, Date.now(), laterOf(place));
     },
     true,
   );
@@ -379,28 +379,56 @@ function earlyPress(words: EarlyPressWords): void {
     else HTMLFormElement.prototype.requestSubmit.call(hold.form);
   };
 
+  /** The boxes of a form in parts that are still on their way. */
+  const laterOf = (place: Element) => boxesOf(place).filter(isLater);
+  /** A box, or the new one in its place: React draws a part anew that the page changed meanwhile. */
+  const nowOf = (box: Kept, boxes: Kept[]) =>
+    box.isConnected
+      ? box
+      : boxes.find(
+          (one) =>
+            (box.id || box.name) &&
+            one.id === box.id &&
+            one.name === box.name &&
+            (!isTick(box) || one.value === box.value),
+        );
   /**
    * Has the page hear every box of a form, and then makes the press that waits. Not before each part
-   * of the form is here: React draws a part anew that is not, with what the page knows by then.
+   * of the form is here (`later`, the boxes of those that were not): what the page draws in the place
+   * of one holds only what the page knows by then.
    */
-  const hear = (place: Element, since: number) => {
+  const hear = (place: Element, since: number, later: Kept[]) => {
     const boxes = boxesOf(place);
-    const early = boxes.filter((box) => 'typedEarly' in box);
+    const early = [...later, ...boxes].filter((box) => 'typedEarly' in box);
     const waiting = [...holds].filter((hold) => hold.form === place || hold.place === place);
+    const onItsWay = later.some((box) => {
+      const now = nowOf(box, boxes);
+      return !now || isLater(now);
+    });
     if (
       (early.length || waiting.length) &&
-      boxes.some(isLater) &&
+      onItsWay &&
       Date.now() - since < longest &&
       document.contains(place)
     ) {
       late.add(place);
+      // Drawn anew already, with what the page knew: what was typed is put back at once.
+      for (const box of early)
+        if (box.isConnected && !isLater(box) && held(box) !== box.typedEarly) tell(box);
       setTimeout(() => {
-        hear(place, since);
+        hear(place, since, later);
       }, 100);
       return;
     }
     late.delete(place);
-    for (const box of early) tell(box);
+    for (const box of early) {
+      const { typedEarly } = box;
+      const now = nowOf(box, boxes);
+      if (!now) continue;
+      if (now !== box && typedEarly !== undefined && held(now) === asSent(box))
+        now.typedEarly = typedEarly;
+      tell(now);
+    }
     setTimeout(() => {
       // Gone when the person pressed again before this.
       for (const hold of waiting) hold.here = true;
@@ -413,9 +441,10 @@ function earlyPress(words: EarlyPressWords): void {
     const place = button ? button.form : part && pageOf(part);
     if (!place || ready.has(place)) return;
     ready.add(place);
+    const later = laterOf(place);
     // Once every part of the page has made itself ready.
     queueMicrotask(() => {
-      hear(place, Date.now());
+      hear(place, Date.now(), later);
     });
   };
 }
