@@ -2302,6 +2302,7 @@
       "filterMine": "Mine",
       "quantity": "Pumps",
       "quantityHint": "From 1 to 20.",
+      "quantityWrong": "Enter a whole number from 1 to 20.",
       "quantityUnit": "pumps",
       "less": "One less",
       "more": "One more",

@@ -76,8 +76,8 @@ export function NumberStepper({
     );
   };
   return (
-    // The minus, the box and the plus are one thing, and stay on one line: the box gives way.
-    <div className="flex min-w-0 items-center gap-2">
+    // On one line for as long as the box has room for three digits; then the plus goes below.
+    <div className="flex flex-wrap items-center gap-2">
       {button(-1)}
       <UnitInput
         unit={unit}
@@ -97,8 +97,8 @@ export function NumberStepper({
         }}
         className={
           unit === undefined
-            ? 'w-20 min-w-12 shrink text-center tabular-nums'
-            : 'w-14 min-w-10 shrink text-center'
+            ? 'max-w-20 min-w-12 grow basis-12 text-center tabular-nums'
+            : 'w-14 text-center'
         }
       />
       {button(1)}
