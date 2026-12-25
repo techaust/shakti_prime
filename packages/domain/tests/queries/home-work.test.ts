@@ -21,6 +21,7 @@ import {
   seedHomeWork,
   type HomeDayData,
   type HomeWorkData,
+  type MigratorTx,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { countExpenseClaims, listExpenseClaims } from '../../src/queries/finance/expense-approval';
@@ -28,10 +29,16 @@ import { getMyExpenses } from '../../src/queries/finance/expenses';
 import { listPaymentsDue } from '../../src/queries/finance/payments-due';
 import { listReconQueue } from '../../src/queries/finance/reconciliation';
 import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
-import { homeClaimsToPay, homeMoneyWork, homeWhoToAsk } from '../../src/queries/home/accounts';
+import {
+  homeClaimsToPay,
+  homeHadStock,
+  homeMoneyWork,
+  homeWhoToAsk,
+} from '../../src/queries/home/accounts';
 import { homeJob } from '../../src/queries/home/engineer';
 import {
   homeDispatches,
+  homeDispatchesToCollect,
   homeDispatchesWithoutEway,
   homePurchaseOrdersLate,
   homePurchaseOrdersToApprove,

@@ -63,7 +63,7 @@ export const HOME_WAITING_READS: Record<
   customers_past_due: homePastDue,
   projects_late: homeLateProjects,
   dispatches_without_eway: (ctx, input) => homeDispatchesWithoutEway(ctx, input),
-  dispatches_to_collect: (ctx, input) => homeDispatchesToCollect(ctx, input),
+  dispatches_to_collect: homeDispatchesToCollect,
   purchase_orders_to_approve: homePurchaseOrdersToApprove,
   purchase_orders_late: homePurchaseOrdersLate,
   price_lists_unpriced: homeUnpricedLists,

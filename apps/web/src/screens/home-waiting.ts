@@ -92,6 +92,8 @@ export interface WaitingLine {
   late: boolean;
   /** How many of a kind that is not late as a whole are past their limit. */
   past: number;
+  /** How many goods to be collected cannot leave yet, over the companies. */
+  held: number;
   /** The companies where some of them wait, in number order. */
   entityIds: number[];
   /** Every company that was asked, those where none waits included. */
@@ -641,6 +643,7 @@ export function waitingLines(parts: readonly WaitingPart[]): WaitingLine[] {
         time: first.time,
         late: WAITING[kind].late || past > 0,
         past,
+        held: own.reduce((sum, p) => sum + (p.held ?? 0), 0),
         entityIds: [...new Set(own.map((p) => p.entityId))].sort((a, b) => a - b),
         asked: [...new Set(parts.filter((p) => p.kind === kind).map((p) => p.entityId))],
         rows: rowsOnce(own),

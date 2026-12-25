@@ -242,6 +242,7 @@ export { homeJob } from './queries/home/engineer';
 export {
   homeClaimsToPay,
   homeDealersOverLimit,
+  homeHadStock,
   homeMoneyWork,
   homeTallyHeld,
   homeTallyUnmatched,

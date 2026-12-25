@@ -1543,6 +1543,7 @@
         "fieldNow": "{visit}",
         "fieldUntil": "{visit}, until {time}",
         "fieldNext": "Next: {visit}, at {time}",
+        "fieldOver": "{visit}, not marked done yet",
         "accounts": "Money to settle today",
         "hr": "{count, plural, one {# answer to give} other {# answers to give}}",
         "converterMore": "More than {count} next steps for your customers"
@@ -1596,6 +1597,7 @@
       "visit": "{place}, {step}",
       "visitStep": "Visit, {place}",
       "more": "and {count} more",
+      "moreAtLeast": "and at least {count} more",
       "moreCallers": "{count, plural, one {and # more caller with calls today} other {and # more callers with calls today}}",
       "newLeads": "{count} waiting",
       "dispatch": "Dispatch {number}",
@@ -1688,6 +1690,7 @@
       "nextCallback": "{who}: call back {when}",
       "names": "{names}.",
       "namesMore": "{names} and {count} more.",
+      "peopleMore": "{names} and {count, plural, one {# more person} other {# more people}}.",
       "nextCallbackDetail": "Your next callback.",
       "toCall": "{count, plural, one {# lead to call} other {# leads to call}}",
       "toCallDetail": "Your queue has them in the order to call.",
@@ -1778,7 +1781,10 @@
           "one": "Goods for {who} wait to be collected",
           "many": "{count, plural, one {# order waits to be collected} other {# orders wait to be collected}}",
           "detail": "Packed {when}.",
-          "details": "The first was packed {when}."
+          "details": "The first was packed {when}.",
+          "held": "{count, plural, one {# of them cannot leave yet.} other {# of them cannot leave yet.}}",
+          "heldBy": "They cannot leave yet: {hold}.",
+          "askAccounts": "They cannot leave yet. Ask Accounts."
         },
         "purchase_orders_to_approve": {
           "one": "A purchase order to {who} needs approval",
@@ -1976,6 +1982,7 @@
       "dayOff": "Day off",
       "startsLater": "Shift starts later",
       "noShift": "No shift set",
+      "notDue": "Not expected now",
       "empty": "No one is on the staff list yet."
     },
     "orders": {
@@ -2094,7 +2101,7 @@
     },
     "goodsOut": {
       "title": "Goods going out",
-      "link": "All goods to send",
+      "link": "All {count} to send",
       "empty": "Nothing is packed and waiting to leave.",
       "for": "For",
       "order": "Order",
@@ -2103,6 +2110,7 @@
       "orderItems": "{number}{count, plural, =0 {} one {, # item} other {, # items}}",
       "transfer": "To another store{count, plural, =0 {} one {, # item} other {, # items}}",
       "holdsMore": "Held: {hold} and {count} more",
+      "askAccounts": "Waits, ask Accounts",
       "held": "Held: {hold}"
     },
     "goodsIn": {
@@ -2121,16 +2129,19 @@
     },
     "low": {
       "title": "Running low",
-      "link": "All that runs low",
+      "link": "All {count} that run low",
+      "linkMany": "{count} or more run low",
       "at": "{item}, {hub}",
       "of": "{free} of {level}",
-      "note": "What is free now, of the level to buy more at."
+      "note": "What is free now, of the level to buy more at.",
+      "counted": "{hubs} {count, plural, one {is} other {are}} being counted. What runs low there shows again when the count ends."
     },
     "counts": {
       "title": "Stock count",
-      "link": "All open counts",
+      "link": "All {count} open counts",
       "review": "Counted. It waits for its check.",
       "open": "Not started yet.",
+      "going": "It is being counted.",
       "counted": "{counted} of {count, plural, one {# item} other {# items}} counted.",
       "goOn": "Go on",
       "of": "the count of {hub}"
@@ -2159,7 +2170,9 @@
       "several": "{names} {people, plural, one {has} other {have}} {count} visits that clash",
       "visit": "{visit}, {from} to {to}",
       "detail": "{first}, and {second}.{more, plural, =0 {} one { One more visit clashes with them.} other { # more visits clash with them.}}",
-      "detailOne": "{visit}. They are away then, or cannot get there in time."
+      "detailOne": "{visit}. They are away or busy then, or cannot get there in time.",
+      "more": "{count, plural, one {# more clash} other {# more clashes}} today",
+      "moreDetail": "The schedule has them all."
     },
     "tomorrow": {
       "title": "Tomorrow",
@@ -2185,7 +2198,10 @@
     "job": {
       "title": "What this job needs",
       "note": "Done in the field app",
-      "none": "No visit is left today",
+      "none": "No visit of yours is left today",
+      "visit": "Visit",
+      "over": "It was to end at {time}. Not marked done yet.",
+      "notShown": "The goods and the checklist of this job do not show for you here. Ask the Project Manager about them.",
       "next": "Your next visit is {when} at {time}.",
       "noneNext": "New visits show here as soon as they are booked for you.",
       "customer": "Customer",
@@ -2251,6 +2267,7 @@
     },
     "monthEnd": {
       "title": "Month end",
+      "titleOf": "Month end, {company}",
       "ends": "{month} ends {count, plural, =0 {today} one {tomorrow} other {in # days}}. It can be closed from {date}.",
       "ofCompany": "{step}, {company}",
       "stock": "Month-end stock in Tally",
@@ -2274,6 +2291,7 @@
       "day": "{from}.",
       "days": "{from} to {to}.",
       "left": "{count, plural, =0 {No days left to take.} one {# day left to take.} other {# days left to take.}}",
+      "overLeft": "{count, plural, one {# day} other {# days}} over what they have.",
       "nobodyAway": "Nobody else is away then.",
       "away": "{names} {count, plural, one {is} other {are}} away then.",
       "awayMore": "{names} and {count} more are away then."
@@ -2287,7 +2305,8 @@
       "role": "Role",
       "company": "Company",
       "shift": "Shift began",
-      "noRole": "Does not sign in"
+      "noRole": "Does not sign in",
+      "noRoleHere": "No role in this company"
     },
     "lead": {
       "stayNote": "Each person's figures here are for the time they were in this team.",

@@ -59,13 +59,17 @@ export async function anyHolds(
 
 /**
  * A read's answer, or undefined where the person's rights in that company do not cover it: its
- * line or part is then left out of the page, as if it were not there. Any other failure stays one.
+ * line or part is then left out of the page, never said to be empty. A record that is not there for
+ * them (`not_found`) is one of those only where the caller names it. Any other failure stays one.
  */
-export async function whereAllowed<T>(read: () => Promise<T>): Promise<T | undefined> {
+export async function whereAllowed<T>(
+  read: () => Promise<T>,
+  codes: readonly DomainError['code'][] = ['forbidden'],
+): Promise<T | undefined> {
   try {
     return await read();
   } catch (e) {
-    if (e instanceof DomainError && e.code === 'forbidden') return undefined;
+    if (e instanceof DomainError && codes.includes(e.code)) return undefined;
     throw e;
   }
 }

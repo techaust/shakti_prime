@@ -10,8 +10,9 @@ import { addPeople, minutesToday, visitTone } from '../../screens/home-day';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { atWorkToday, engineerLanes, listCompany } from '../../screens/home-work';
 import { istDay } from '../../screens/ist';
+import { firstFailure } from '../../screens/result';
 import { visitDayHref, visitHref } from '../../screens/visit-links';
-import { LINK } from './link';
+import { LINK_IN_WORDS } from './link';
 import { visitNamer } from './project-manager';
 import {
   readGoodsIn,
@@ -145,7 +146,7 @@ async function engineers(
                 <ScreenLink
                   opens={reach.opens(lane.entityId, 'projects-schedule')}
                   href={visitDayHref(lane.entityId, first.startsAt)}
-                  className={LINK}
+                  className={LINK_IN_WORDS}
                 >
                   {t('more', { count: formatCount(lane.more) })}
                 </ScreenLink>
@@ -315,11 +316,18 @@ async function staff(now: Date): Promise<WorkLane['lane'][]> {
   return lanes;
 }
 
-/** The lanes of the person's roles among these, and how many people have no room on the line. */
+/**
+ * The lanes of the person's roles among these, how many people have no room on the line, and the
+ * first of their reads that failed, so that a line without a lane is not said to be an empty day.
+ */
 export async function workLanes(
   sections: readonly DaySection[],
   reach: HomeReach,
-): Promise<{ lanes: WorkLane[]; more: number }> {
+): Promise<{
+  lanes: WorkLane[];
+  more: number;
+  failure: ReturnType<typeof firstFailure>;
+}> {
   const now = await readNow();
   const has = (...of: DaySection[]) => of.some((s) => sections.includes(s));
   const none = Promise.resolve<WorkLane['lane'][]>([]);
@@ -330,6 +338,15 @@ export async function workLanes(
     has('accounts') ? moneyToday(now) : none,
     has('hr') ? staff(now) : none,
   ]);
+  // Each is the read its lane was made of, so none of them is asked for twice.
+  const reads = await Promise.all([
+    has('store', 'inventory') ? readGoodsIn() : undefined,
+    has('project') ? readScheduleToday() : undefined,
+    has('field') ? readOwnWork() : undefined,
+    has('accounts') ? readMoneyDay() : undefined,
+    has('hr') ? readStaffToday() : undefined,
+  ]);
+  const failure = firstFailure(...reads.flatMap((r) => r ?? []));
   const others = [...visits.lanes, ...own, ...money, ...day].map((lane) => ({ lane }));
-  return { lanes: [...goods, ...others], more: visits.more };
+  return { lanes: [...goods, ...others], more: visits.more, failure };
 }

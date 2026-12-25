@@ -108,21 +108,22 @@ export async function homeAttendanceToDecide(
 
 /**
  * The role each of these people holds in the company (`hr.attendance.read` for it), for the table
- * of who is not in yet. A person on the staff who does not sign in has none.
+ * of who is not in yet. A person on the staff who does not sign in is not in the answer; one who
+ * signs in and has no role in this company, as a person of another company has, answers null.
  */
 export async function homeRolesOf(ctx: HomeCtx, rawInput: unknown): Promise<HomePersonRoleDto[]> {
   const { employeeIds } = parseQueryInput(HomeNotInInput, rawInput, 'home.roles_of');
   const entityId = oneCompany(ctx);
   checkPermission(ctx.principal, 'hr.attendance.read', 'entity');
-  const rows = await byId<{ id: string; role_key: string }>(
+  const rows = await byId<{ id: string; role_key: string | null }>(
     ctx,
     [...new Set(employeeIds)],
     (list) => sql`
       select e.id, r.key as role_key
         from employees e
-        join user_entity_roles u on u.user_id = e.user_id and u.entity_id = e.entity_id
-        join roles r on r.id = u.role_id
-       where e.entity_id = ${entityId} and e.id = any(${list})`,
+        left join user_entity_roles u on u.user_id = e.user_id and u.entity_id = e.entity_id
+        left join roles r on r.id = u.role_id
+       where e.entity_id = ${entityId} and e.user_id is not null and e.id = any(${list})`,
   );
   return [...rows.values()].map((r) =>
     HomePersonRoleDto.parse({ employeeId: r.id, roleKey: r.role_key }),

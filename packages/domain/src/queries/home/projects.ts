@@ -284,10 +284,18 @@ export async function homeOwnVisits(
       from (select u.* from (${later}) u order by u.starts_at, u.id limit ${NEXT_VISITS}) v
       ${VISIT_JOINS}
      order by v.starts_at, v.id`)) as unknown as VisitRow[];
+  // Only a full page can have more behind it.
+  const [coming] =
+    next.length < NEXT_VISITS
+      ? []
+      : ((await ctx.tx.execute(sql`select count(*)::int as n from (${later}) u`)) as unknown as {
+          n: number;
+        }[]);
   const marks = await visitMarks(ctx, [...day.rows, ...next], now);
   return HomeOwnVisitsDto.parse({
     entityId,
     lane: lane('visits', entityId, marks.slice(0, day.rows.length), day.total),
     next: marks.slice(day.rows.length),
+    moreNext: Math.max(0, (coming?.n ?? next.length) - next.length),
   });
 }

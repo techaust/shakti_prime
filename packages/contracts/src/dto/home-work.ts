@@ -73,10 +73,12 @@ export const HomeScheduledVisitDto = z
     place: z.string().nullable(),
     step: HomeStepDto,
     /**
-     * The schedule marks it: a person is on two visits, away, or has no time to travel. A visit that
-     * is done never is.
+     * The schedule marks it for this person: they are on two visits, away, or have no time to
+     * travel. A visit that is done never is.
      */
     clashes: z.boolean(),
+    /** The other visits it clashes with for them; none where they are away then. */
+    clashesWith: z.array(IdSchema),
   })
   .strict();
 export type HomeScheduledVisitDto = z.infer<typeof HomeScheduledVisitDto>;
@@ -223,8 +225,11 @@ export type HomeAttendanceToDecideDto = z.infer<typeof HomeAttendanceToDecideDto
 export const HomeNotInInput = z.object({ employeeIds: z.array(IdSchema).max(50) }).strict();
 export type HomeNotInInput = z.input<typeof HomeNotInInput>;
 
-/** The role a person holds in the company, for the table of who is not in yet. */
+/**
+ * The role a person holds in the company, for the table of who is not in yet; null for one who
+ * signs in and has no role there, such as a person of another company of the group.
+ */
 export const HomePersonRoleDto = z
-  .object({ employeeId: IdSchema, roleKey: StaffRoleKeySchema })
+  .object({ employeeId: IdSchema, roleKey: StaffRoleKeySchema.nullable() })
   .strict();
 export type HomePersonRoleDto = z.infer<typeof HomePersonRoleDto>;

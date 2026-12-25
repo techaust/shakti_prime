@@ -5,10 +5,12 @@ import {
   addSummed,
   atWorkToday,
   clashesOf,
+  comingVisit,
   currentVisit,
   daysToMonthEnd,
   engineerLanes,
   isOn,
+  isOver,
   listCompany,
   visitsOf,
   type DayOfVisits,
@@ -50,6 +52,7 @@ const visit = (
   place: 'Dudu',
   step: { key: 'survey', title: null },
   clashes: false,
+  clashesWith: [],
   ...o,
 });
 
@@ -78,9 +81,25 @@ describe('the engineer’s job', () => {
     expect(isOn(next ?? mark('x', 0, 0), NOW)).toBe(false);
   });
 
-  it('is never one that is done or whose hours have passed', () => {
-    const marks = [mark('done', -1, 1, { tone: 'done' }), mark('passed', -3, -2, { tone: 'late' })];
-    expect(currentVisit(marks, NOW)).toBeUndefined();
+  it('stays the one that runs over until the next begins, or it is marked done', () => {
+    const over = mark('over', -3, -1, { tone: 'late' });
+    expect(currentVisit([over], NOW)?.id).toBe('over');
+    expect(isOver(over, NOW)).toBe(true);
+    // The next has not begun yet, and is the one that comes.
+    const marks = [over, mark('next', 1, 2), mark('last', 4, 5)];
+    expect(currentVisit(marks, NOW)?.id).toBe('over');
+    expect(comingVisit(marks, NOW)?.id).toBe('next');
+    // It begins: the engineer is there now, whatever was not marked.
+    expect(currentVisit(marks, new Date(NOW.getTime() + 3_600_000))?.id).toBe('next');
+    expect(currentVisit([{ ...over, tone: 'done' as const }, mark('next', 1, 2)], NOW)?.id).toBe(
+      'next',
+    );
+  });
+
+  it('is never one that is done, nor one before another that has begun', () => {
+    const done = mark('done', -1, 1, { tone: 'done' });
+    expect(currentVisit([mark('passed', -3, -2, { tone: 'late' }), done], NOW)).toBeUndefined();
+    expect(currentVisit([], NOW)).toBeUndefined();
   });
 
   it('is on from its start while it has no end', () => {
@@ -153,8 +172,28 @@ describe('the team’s day of visits', () => {
 });
 
 describe('clashes', () => {
+  it('has a line for each run of visits that touch, not one for the person', () => {
+    const clash = (id: string, from: number, to: number, ...others: string[]) =>
+      visit(id, from, to, { clashes: true, clashesWith: others });
+    const own = [
+      clash('a', 1, 2, 'b'),
+      clash('b', 1.5, 2.5, 'a'),
+      clash('c', 5, 6, 'd'),
+      clash('d', 5.5, 7, 'c', 'e'),
+      clash('e', 6.5, 8, 'd'),
+      // Away then, or a visit of another company this reader does not see.
+      clash('alone', 9, 10, 'elsewhere'),
+    ];
+    expect(
+      clashesOf([day(1, [['Suresh', own]])], NOW).map((c) => c.visits.map((v) => v.id)),
+    ).toEqual([['a', 'b'], ['c', 'd', 'e'], ['alone']]);
+  });
+
   it('names both visits once, whoever goes on them', () => {
-    const pair = [visit('a', 1, 2, { clashes: true }), visit('b', 1.5, 3, { clashes: true })];
+    const pair = [
+      visit('a', 1, 2, { clashes: true, clashesWith: ['b'] }),
+      visit('b', 1.5, 3, { clashes: true, clashesWith: ['a'] }),
+    ];
     const clashes = clashesOf(
       [
         day(1, [
@@ -208,7 +247,7 @@ describe('sums over the companies', () => {
     ).toEqual({ count: 3, total: '2061.05' });
   });
 
-  it('adds stages of the same key, in their order, and leaves out the empty and the nameless', () => {
+  it('adds stages of the same key, in their order, those not started first, and leaves out the empty', () => {
     const lane = (key: string | null, count: number) => ({ key, title: null, count });
     expect(
       addLanes([
@@ -216,6 +255,7 @@ describe('sums over the companies', () => {
         { lanes: [lane('feasibility', 1), lane('net_metering', 4)] },
       ]).map((s) => [s.key, s.count]),
     ).toEqual([
+      [null, 3],
       ['feasibility', 3],
       ['net_metering', 4],
     ]);

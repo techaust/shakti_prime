@@ -20,6 +20,7 @@ import { scheduleHref, visitDayHref, visitHref } from '../../screens/visit-links
 import { FailedPart } from './home-part';
 import { LINK, PRESS } from './link';
 import { readNow, readScheduleToday } from './reads';
+import { Rest } from './rest';
 import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
 import { homeWords, type HomeWords } from './words';
@@ -40,13 +41,22 @@ export async function visitNamer(words: HomeWords) {
 }
 
 /**
- * Each clash of today that is not over, by whom it is about and the visits it is between. It opens
- * the schedule on that day, and never says who is free.
+ * Each clash of today that is not over, by whom it is about and the visits it is between, and how
+ * many more there are. It opens the schedule on that day, and never says who is free.
  */
 export async function Clashes({ reach }: { reach: HomeReach }) {
   const [days, now] = await Promise.all([readScheduleToday(), readNow()]);
   if (!days.ok) return null;
   const clashes = clashesOf(days.data, now);
+  const rest = clashes.slice(CLASHES);
+  const [firstOfRest] = rest;
+  // The day of one company opens; of several companies' clashes no page holds them all.
+  const restOpens =
+    firstOfRest !== undefined &&
+    rest.every((c) => c.entityId === firstOfRest.entityId) &&
+    reach.opens(firstOfRest.entityId, 'projects-schedule')
+      ? firstOfRest.entityId
+      : undefined;
   const t = await getTranslations('home.clash');
   const words = await homeWords(now);
   const nameOf = await visitNamer(words);
@@ -95,6 +105,25 @@ export async function Clashes({ reach }: { reach: HomeReach }) {
           />
         );
       })}
+      {rest.length === 0 ? null : (
+        <TodoItem
+          icon={<VisitScheduleIcon />}
+          title={t('more', { count: rest.length })}
+          detail={t('moreDetail')}
+          lateText={t('word')}
+          {...(restOpens === undefined
+            ? {}
+            : {
+                action: (
+                  <LineButton
+                    href={visitDayHref(restOpens, now.toISOString())}
+                    word={t('open')}
+                    what={t('more', { count: rest.length })}
+                  />
+                ),
+              })}
+        />
+      )}
     </>
   );
 }
@@ -113,20 +142,27 @@ export async function Tomorrow({ reach }: { reach: HomeReach }) {
   const shown = visits.slice(0, VISITS);
   const count = days.data.reduce((n, d) => n + d.visits, 0);
   const day = istDay(new Date(now.getTime() + 24 * 60 * 60 * 1000));
+  const left = count - shown.length;
+  const opens = others.length === 0 && reach.opens(company.entityId, 'projects-schedule');
   return (
     <Section
       title={t('title')}
-      {...(others.length > 0 || !reach.opens(company.entityId, 'projects-schedule')
+      {...(!opens && left <= 0
         ? {}
         : {
             link: (
-              <Link href={scheduleHref({ entityId: company.entityId, tab: 'day', day })}>
-                {count > VISITS ? t('linkAll', { count: formatCount(count) }) : t('link')}
-              </Link>
+              <Rest
+                href={
+                  opens ? scheduleHref({ entityId: company.entityId, tab: 'day', day }) : undefined
+                }
+                left={left}
+              >
+                {left > 0 ? t('linkAll', { count: formatCount(count) }) : t('link')}
+              </Rest>
             ),
           })}
     >
-      {visits.length === 0 ? (
+      {count === 0 ? (
         <p className="text-text-muted">{t('empty')}</p>
       ) : (
         <PlainTable
@@ -188,15 +224,16 @@ export async function Stages({ reach }: { reach: HomeReach }) {
   if (boards.data.length === 0) return null;
   const t = await getTranslations('home.stages');
   const names = await getTranslations('subsidy.stages');
+  const list = await getTranslations('projects.list');
   const lanes = addLanes(boards.data);
   const count = lanes.reduce((n, l) => n + l.count, 0);
   if (count === 0) return null;
-  const list = listCompany(boards.data, reach, 'projects');
-  const query = list?.company === undefined ? {} : { company: list.company };
+  const whole = listCompany(boards.data, reach, 'projects');
+  const query = whole?.company === undefined ? {} : { company: whole.company };
   return (
     <Section
       title={t('title')}
-      {...(list === undefined
+      {...(whole === undefined
         ? {}
         : { link: <Link href={projectsHref('steps', query)}>{t('link')}</Link> })}
     >
@@ -206,14 +243,18 @@ export async function Stages({ reach }: { reach: HomeReach }) {
         nameLabel={t('stage')}
         valueLabel={t('projects')}
         bars={lanes.map((lane) => ({
-          id: lane.key,
+          id: lane.key ?? 'none',
           name: (
             <ScreenLink
-              opens={list !== undefined}
+              opens={whole !== undefined}
               href={laneHref({ flow: 'surya_ghar', key: lane.key }, query)}
               className={join(PRESS, 'text-accent-text')}
             >
-              {names.has(lane.key as 'survey') ? names(lane.key as 'survey') : lane.title}
+              {lane.key === null
+                ? list('stepsNotStarted')
+                : names.has(lane.key as 'survey')
+                  ? names(lane.key as 'survey')
+                  : lane.title}
             </ScreenLink>
           ),
           value: lane.count,
@@ -235,6 +276,8 @@ export async function TeamToday({ reach }: { reach: HomeReach }) {
   const sum = addPeople(people.data);
   if (sum.total === 0) return null;
   const rest = (['notIn', 'onLeave', 'dayOff'] as const).filter((key) => sum[key] > 0);
+  // Who went home, starts later or has no shift, in one line, so that the lines add up to all.
+  const notDue = sum.goneHome + sum.startsLater + sum.noShift;
   return (
     <Section
       title={t('title')}
@@ -268,6 +311,9 @@ export async function TeamToday({ reach }: { reach: HomeReach }) {
             value: formatCount(sum[key]),
             numeric: true,
           })),
+          ...(notDue === 0
+            ? []
+            : [{ id: 'notDue', label: t('notDue'), value: formatCount(notDue), numeric: true }]),
         ]}
       />
     </Section>

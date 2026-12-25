@@ -9,7 +9,7 @@ import { homeOwnWork } from '../../actions/home-work';
 import { formatCount, formatDate, formatTime } from '../../screens/format';
 import { addMoney, minutesToday, weekdayName } from '../../screens/home-day';
 import type { HomeReach } from '../../screens/home-waiting';
-import { currentVisit, isOn } from '../../screens/home-work';
+import { currentVisit, isOn, isOver } from '../../screens/home-work';
 import { MY_CLAIMS_HREF, myAttendanceHref } from '../../screens/my-work';
 import { projectHref } from '../../screens/projects';
 import { firstFailure } from '../../screens/result';
@@ -17,6 +17,7 @@ import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { visitNamer } from './project-manager';
 import { readFieldDay, readNow } from './reads';
+import { Rest } from './rest';
 import { ScreenLink } from './screen-link';
 import { homeWords, rupees } from './words';
 
@@ -41,7 +42,12 @@ export async function readJob() {
     current:
       visit === undefined || day === undefined
         ? undefined
-        : { visit, entityId: day.entityId, needs: day.job },
+        : {
+            visit,
+            entityId: day.entityId,
+            /** Undefined where the job's goods and checks are not theirs to read. */
+            needs: day.jobs.find((j) => j.projectId === visit.opens),
+          },
   };
 }
 
@@ -55,6 +61,7 @@ export async function jobTitle(): Promise<string> {
   const place = visit.place ?? visit.name ?? '';
   const what =
     visit.step === null ? place : t('titles.fieldVisit', { step: words.step(visit.step), place });
+  if (isOver(visit, job.now)) return t('titles.fieldOver', { visit: what });
   return !isOn(visit, job.now)
     ? t('titles.fieldNext', { visit: what, time: formatTime(visit.startsAt) })
     : visit.endsAt === null || minutesToday(visit.endsAt, job.now) === undefined
@@ -62,10 +69,10 @@ export async function jobTitle(): Promise<string> {
       : t('titles.fieldUntil', { visit: what, time: formatTime(visit.endsAt) });
 }
 
-/** The main button: the project of that job. */
+/** The main button: the project of that job, where they are among its people. */
 export async function OpenJobButton() {
   const job = await readJob();
-  if (!job.ok || job.current === undefined) return null;
+  if (!job.ok || job.current === undefined || job.current.visit.name === null) return null;
   const t = await getTranslations('home.actions');
   return (
     <Button asChild>
@@ -77,10 +84,15 @@ export async function OpenJobButton() {
   );
 }
 
-/** What the job needs, as facts: the goods that left for it and its checklist. */
+/**
+ * What the job needs, as facts: the goods that left for it and its checklist; or, where those are
+ * not theirs to read, whom to ask, and never that there are none.
+ */
 export async function JobNeeds() {
   const job = await readJob();
   if (!job.ok) return <FailedPart part="job" failure={job.failure} />;
+  // The visits were not theirs to read in any company: that is not a day without one.
+  if (job.days.length === 0) return null;
   const t = await getTranslations('home.job');
   if (job.current === undefined) {
     const next = job.days
@@ -100,6 +112,7 @@ export async function JobNeeds() {
   }
   const { visit, needs } = job.current;
   const words = await homeWords(job.now);
+  const over = isOver(visit, job.now);
   const goods = (needs?.goods ?? []).map((g) => ({
     id: String(g.dispatchNo),
     label: t('goods'),
@@ -121,21 +134,37 @@ export async function JobNeeds() {
             label: t('customer'),
             value: words.who({ name: visit.name, place: visit.place }),
           },
-          ...(goods.length === 0
-            ? [{ id: 'goods', label: t('goods'), value: t('goodsNone') }]
-            : goods),
-          {
-            id: 'check',
-            label: t('check'),
-            value:
-              check === null
-                ? t('checkNone')
-                : check.sent === null || check.sent === 'rejected'
-                  ? t(check.sent === null ? 'checkToFill' : 'sentBack', { count: check.points })
-                  : t(check.sent === 'signed_off' ? 'checkSigned' : 'checkSent'),
-          },
+          ...(over && visit.endsAt !== null
+            ? [
+                {
+                  id: 'visit',
+                  label: t('visit'),
+                  value: t('over', { time: formatTime(visit.endsAt) }),
+                },
+              ]
+            : []),
+          ...(needs === undefined
+            ? []
+            : [
+                ...(goods.length === 0
+                  ? [{ id: 'goods', label: t('goods'), value: t('goodsNone') }]
+                  : goods),
+                {
+                  id: 'check',
+                  label: t('check'),
+                  value:
+                    check === null
+                      ? t('checkNone')
+                      : check.sent === null || check.sent === 'rejected'
+                        ? t(check.sent === null ? 'checkToFill' : 'sentBack', {
+                            count: check.points,
+                          })
+                        : t(check.sent === 'signed_off' ? 'checkSigned' : 'checkSent'),
+                },
+              ]),
         ]}
       />
+      {needs === undefined ? <p className="text-text-muted">{t('notShown')}</p> : null}
     </Section>
   );
 }
@@ -144,10 +173,11 @@ export async function JobNeeds() {
 export async function NextVisits({ reach }: { reach: HomeReach }) {
   const [days, now] = await Promise.all([readFieldDay(), readNow()]);
   if (!days.ok) return <FailedPart part="nextVisits" failure={firstFailure(days)} />;
-  const visits = days.data
+  const all = days.data
     .flatMap((d) => d.visits.next.map((v) => ({ ...v, entityId: d.entityId })))
-    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt))
-    .slice(0, VISITS);
+    .sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+  const visits = all.slice(0, VISITS);
+  const left = days.data.reduce((n, d) => n + d.visits.moreNext, 0) + all.length - visits.length;
   if (visits.length === 0) return null;
   const t = await getTranslations('home.nextVisits');
   const words = await homeWords(now);
@@ -175,7 +205,7 @@ export async function NextVisits({ reach }: { reach: HomeReach }) {
             primary: true,
             cell: (v) => (
               <ScreenLink
-                opens={reach.opens(v.entityId, 'projects')}
+                opens={v.name !== null && reach.opens(v.entityId, 'projects')}
                 href={projectHref(v.entityId, v.opens)}
                 className={LINK}
               >
@@ -210,6 +240,14 @@ export async function NextVisits({ reach }: { reach: HomeReach }) {
           },
         ]}
       />
+      {left === 0 ? null : (
+        <p className="text-text-muted text-body-dense">
+          {/* No page holds a person's visits, so there is no way to the rest. */}
+          <Rest href={undefined} left={left}>
+            {null}
+          </Rest>
+        </p>
+      )}
     </Section>
   );
 }

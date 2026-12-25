@@ -38,6 +38,7 @@ import {
   readTeamQueues,
   readWaiting,
 } from './reads';
+import { Rest } from './rest';
 import { jobTitle } from './field-engineer';
 import { readToPick } from './inventory-manager';
 import { LineButton, WaitingLineItem } from './waiting';
@@ -354,20 +355,31 @@ export async function HomeWaits({
           </Link>,
         ]
       : []),
-    ...(leaveCount > LEAVES_SHOWN && reach.page('hr', 'hr-leave')
+    ...(leaveCount > LEAVES_SHOWN
       ? [
-          <Link key="leaves" href="/hr/leave">
+          <Link
+            key="leaves"
+            href={
+              reach.page('hr', 'hr-leave')
+                ? '/hr/leave'
+                : homeListHref('leave_to_decide', { figureOf: 'hr' })
+            }
+          >
             {t('sections.allLeaves', { count: leaveCount })}
           </Link>,
         ]
       : []),
-    ...(stepCount > STEPS_SHOWN && steps?.ok === true && reach.page('converter', 'converting')
+    ...(stepCount > STEPS_SHOWN && steps?.ok === true
       ? [
-          <Link key="steps" href="/converting">
+          <Rest
+            key="steps"
+            href={reach.page('converter', 'converting') ? '/converting' : undefined}
+            left={stepCount - STEPS_SHOWN}
+          >
             {t(steps.data.cut ? 'sections.allStepsMore' : 'sections.allSteps', {
               count: stepCount,
             })}
-          </Link>,
+          </Rest>,
         ]
       : []),
   ];
@@ -485,7 +497,8 @@ export async function HomeTitle({ section }: { section: DaySection }) {
   }
   if (section === 'project') {
     const days = await readScheduleToday();
-    if (!days.ok) return t('title');
+    // Of a schedule that was not read, or is not theirs to read, no count is said.
+    if (!days.ok || days.data.length === 0) return t('title');
     const visits = sum(days.data.map((d) => d.visits));
     const clashing = clashesOf(days.data, await readNow()).length;
     return visits === 0
@@ -497,10 +510,10 @@ export async function HomeTitle({ section }: { section: DaySection }) {
   if (section === 'field') return jobTitle();
   if (section === 'hr') {
     const [leaves, waiting] = await Promise.all([readLeavesAsked(), readWaiting()]);
-    const asked = waitingLines(waiting.ok ? waiting.data : []).filter(
-      (l) => l.kind === 'attendance_to_decide',
-    );
-    const count = (leaves.ok ? leaves.count : 0) + thingsIn(asked);
+    // Without one of them the count would be too small, and nothing would say so.
+    if (!leaves.ok || !waiting.ok) return t('title');
+    const asked = waitingLines(waiting.data).filter((l) => l.kind === 'attendance_to_decide');
+    const count = leaves.count + thingsIn(asked);
     return count === 0 ? t('title') : t('titles.hr', { count });
   }
   if (section === 'accounts') {

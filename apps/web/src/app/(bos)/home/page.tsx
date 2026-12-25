@@ -595,7 +595,8 @@ async function DayHome({ access, query }: { access: Access; query: Query }) {
               )}
               {sections.map((s) =>
                 main[s] === null ? null : (
-                  <div key={s} className="flex min-w-0 flex-col gap-8">
+                  // A role whose parts have nothing to say has no heading over nothing either.
+                  <div key={s} className="flex min-w-0 flex-col gap-8 has-[>h2:only-child]:hidden">
                     <RoleHeading section={s} show={several} />
                     {main[s]}
                   </div>

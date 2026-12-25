@@ -1416,6 +1416,7 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeTallyHeld: (ctx) => homeAccounts.homeTallyHeld(firstCompany(ctx)),
   homeClaimsToPay: (ctx) => homeAccounts.homeClaimsToPay(firstCompany(ctx)),
   homeWhoToAsk: (ctx) => homeAccounts.homeWhoToAsk(firstCompany(ctx), new Date(NOW)),
+  homeHadStock: (ctx) => homeAccounts.homeHadStock(firstCompany(ctx), new Date(NOW)),
   homeMoneyWork: (ctx) => homeAccounts.homeMoneyWork(firstCompany(ctx), new Date(NOW)),
   homeDealersOverLimit: (ctx) =>
     homeAccounts.homeDealersOverLimit(firstCompany(ctx), {}, new Date(NOW)),

@@ -23,8 +23,7 @@ import { homeToday, oneCompany, readList, waiting, waitingPage, type HomeCtx } f
 /**
  * One day of the schedule for whoever books visits (`projects.schedule.write`): the visits and the
  * clashes of its board, those not over yet as its band counts them, and a lane for each person who
- * has a visit or is away. Why somebody is away is
- * left out, and nobody is proposed as free.
+ * has a visit or is away. Why somebody is away is left out, and nobody is proposed as free.
  */
 export async function homeSchedule(
   ctx: HomeCtx,
@@ -39,6 +38,7 @@ export async function homeSchedule(
   const members = new Map(board.crewMembers.map((c) => [c.crewId, c.memberIds]));
   const visits = board.slots.map((s) => ({
     people: s.engineerId === null ? (members.get(s.crewId ?? '') ?? []) : [s.engineerId],
+    conflicts: s.state === 'done' ? [] : s.conflicts,
     visit: {
       id: s.id,
       projectId: s.projectId,
@@ -48,12 +48,21 @@ export async function homeSchedule(
       name: s.customerName,
       place: s.village,
       step: { key: s.stepKey, title: s.stepTitle },
-      // What is done clashes with nothing any more, as on the schedule.
-      clashes: s.conflicts.length > 0 && s.state !== 'done',
     },
   }));
   const lanes = board.rows.flatMap((row) => {
-    const own = visits.filter((v) => v.people.includes(row.id)).map((v) => v.visit);
+    // What is done clashes with nothing any more, as on the schedule; and of a crew only whoever
+    // cannot go has the clash.
+    const own = visits
+      .filter((v) => v.people.includes(row.id))
+      .map(({ visit, conflicts }) => {
+        const theirs = conflicts.filter((c) => c.personId === row.id);
+        return {
+          ...visit,
+          clashes: theirs.length > 0,
+          clashesWith: [...new Set(theirs.flatMap((c) => c.slotId ?? []))],
+        };
+      });
     const away = board.away
       .filter((a) => a.personId === row.id)
       .map(({ startsAt, endsAt }) => ({ startsAt, endsAt }));
@@ -71,7 +80,7 @@ export async function homeSchedule(
     entityId,
     day,
     visits: visits.length,
-    clashing: visits.filter(({ visit }) => visit.clashes && new Date(visit.endsAt) > now).length,
+    clashing: visits.filter((v) => v.conflicts.length > 0 && new Date(v.visit.endsAt) > now).length,
     lanes: lanes.filter((l) => shown.has(l)),
     moreLanes: lanes.length - shown.size,
   });

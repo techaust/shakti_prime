@@ -131,7 +131,7 @@ export async function WhoToAsk({ reach }: { reach: HomeReach }) {
   );
 }
 
-/** The dealers over their limit, the furthest over first. */
+/** The dealers over their limit, the furthest over of every company first. */
 export async function DealersOver({ reach }: { reach: HomeReach }) {
   const over = await homeDealersOver();
   if (!over.ok) return <FailedPart part="dealers" failure={firstFailure(over)} />;
@@ -140,6 +140,7 @@ export async function DealersOver({ reach }: { reach: HomeReach }) {
   const t = await getTranslations('home.dealers');
   const rows = over.data
     .flatMap((o) => o.rows.map((r) => ({ ...r, entityId: o.entityId })))
+    .sort((a, b) => Number(b.overBy) - Number(a.overBy))
     .slice(0, DEALERS);
   return (
     <Section

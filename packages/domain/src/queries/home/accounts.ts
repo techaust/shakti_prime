@@ -1,4 +1,5 @@
 import {
+  hasGrant,
   HOME_WHO_TO_ASK_ROWS,
   HomeMoneyWorkDto,
   HomeWaitingDto,
@@ -176,6 +177,28 @@ export async function homeMoneyWork(
     receiptsUnmatched: { count: row?.count ?? 0, total: row?.total ?? '0.00' },
     reminders: { count: row?.sent ?? 0, from: at(row?.first_at), to: at(row?.last_at) },
   });
+}
+
+/**
+ * Whether the company had stock to value by the end of last month in India (`finance.recon.write`):
+ * a month-end value once recorded, goods moved or a record of Tally from before this month. On a
+ * company's first days no month has ended for it, and nothing of one is asked for. Yes for a reader
+ * who does not read the stock, since for them nothing found does not mean that nothing is there.
+ */
+export async function homeHadStock(ctx: HomeCtx, now: Date = new Date()): Promise<boolean> {
+  const entityId = oneCompany(ctx);
+  requireQueue(ctx, entityId);
+  if (!hasGrant(ctx.principal.permissions, 'inventory.stock.read', 'entity')) return true;
+  const thisMonth = `${homeToday(now).day.slice(0, 7)}-01`;
+  const [row] = (await ctx.tx.execute(sql`
+    select exists (select 1 from stock_valuation_checks k where k.entity_id = ${entityId})
+        or exists (select 1 from tally_vouchers v
+                    where v.entity_id = ${entityId} and v.voucher_date < ${thisMonth}::date)
+        or exists (select 1 from stock_movements m
+                    where m.entity_id = ${entityId}
+                      and m.moved_at < ${istMidnight(thisMonth).toISOString()}::timestamptz)
+           as had`)) as unknown as { had: boolean }[];
+  return row?.had === true;
 }
 
 /** Where a page of the dealers ended: how far over the last was, in paise, and who it was. */

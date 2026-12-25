@@ -1,3 +1,4 @@
+import { DispatchHoldSchema } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { TodoItem } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
@@ -53,6 +54,16 @@ function cannotKey(kind: WaitingLine['kind'], row: WaitingRow | undefined): stri
   return `kind.${kind}.${own ? row.reason : 'cannot'}`;
 }
 
+/** What keeps goods from being collected, as the row says it; whom to ask where that is not told. */
+async function heldBy(kind: WaitingLine['kind'], row: WaitingRow): Promise<string | undefined> {
+  const hold =
+    kind === 'dispatches_to_collect' ? DispatchHoldSchema.safeParse(row.reason).data : undefined;
+  if (hold === undefined) return undefined;
+  const t = await getTranslations('home.waiting.kind.dispatches_to_collect');
+  const holds = await getTranslations('dispatch.work.holds');
+  return hold === 'accounts_to_clear' ? t('askAccounts') : t('heldBy', { hold: holds(hold) });
+}
+
 /** The sentences of one record of a kind: its title and the facts under it. */
 async function recordWords(
   kind: WaitingLine['kind'],
@@ -89,8 +100,10 @@ async function recordWords(
           : kind === 'counts_to_check' && row.differ !== null
             ? 'differ'
             : 'detail';
+  const held = await heldBy(kind, row);
   const facts = [
     say(`kind.${kind}.${detail}`, values),
+    ...(held === undefined ? [] : [held]),
     ...(row.overBy === null ? [] : [say('over', { amount: rupees(row.overBy) })]),
     // What is the reader's own needs no name beside it.
     ...(row.person === null || row.person.id === me
@@ -192,6 +205,7 @@ export async function WaitingLineItem({
   const days = first?.days ?? null;
   // Who they are, where the line does not already say who has them.
   const names = [...new Set(line.rows.flatMap((r) => r.name ?? []))].slice(0, 2);
+  const people = have.slice(0, 4).join(', ');
   const more = count - names.length;
   const named =
     names.length === 0 || have.length > 0
@@ -215,7 +229,14 @@ export async function WaitingLineItem({
               time: words.time(line.at),
             }),
           ]),
-      ...(have.length === 0 ? [] : [`${have.slice(0, 4).join(', ')}.`]),
+      ...(line.held > 0 ? [say(`kind.${kind}.held`, { count: line.held })] : []),
+      ...(have.length === 0
+        ? []
+        : [
+            have.length > 4
+              ? say('peopleMore', { names: people, count: have.length - 4 })
+              : say('names', { names: people }),
+          ]),
       ...(cannot && say.has(cannotKey(kind, first)) ? [say(cannotKey(kind, first))] : []),
     ].join(' ');
   const { stop } = WAITING[kind];

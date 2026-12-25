@@ -51,7 +51,7 @@ export async function LeavesAsked({ reach, primary }: { reach: HomeReach; primar
   const beside = (b: HomeLeaveBesideDto) => {
     const others = b.away.count - b.away.names.length;
     return [
-      t('left', { count: b.left }),
+      b.left < 0 ? t('overLeft', { count: -b.left }) : t('left', { count: b.left }),
       b.away.count === 0
         ? t('nobodyAway')
         : others > 0
@@ -107,6 +107,7 @@ export async function NotInYet({
   if (company === undefined) return null;
   const t = await getTranslations('home.notIn');
   const names = await getTranslations('roles');
+  const people = await getTranslations('home.people');
   const count = staff.data.reduce((n, s) => n + s.people.notIn.count, 0);
   const rows = staff.data
     .flatMap(({ people, roles }) =>
@@ -147,7 +148,9 @@ export async function NotInYet({
             })}
     >
       {rows.length === 0 ? (
-        <p className="text-text-muted">{t('empty')}</p>
+        <p className="text-text-muted">
+          {staff.data.every((s) => s.people.total === 0) ? people('empty') : t('empty')}
+        </p>
       ) : (
         <PlainTable
           caption={t('title')}
@@ -176,7 +179,12 @@ export async function NotInYet({
               id: 'role',
               header: t('role'),
               phoneLabel: null,
-              cell: (r) => (r.roleKey === undefined ? t('noRole') : names(r.roleKey)),
+              cell: (r) =>
+                r.roleKey === undefined
+                  ? t('noRole')
+                  : r.roleKey === null
+                    ? t('noRoleHere')
+                    : names(r.roleKey),
             },
             ...(others.length === 0
               ? []

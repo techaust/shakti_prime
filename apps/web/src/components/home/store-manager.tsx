@@ -1,4 +1,10 @@
-import type { DispatchWorkRowDto, HomeGoodsInRowDto, RunningLowRowDto } from '@shakti/contracts';
+import {
+  LOW_STOCK_NEEDS,
+  TAB_COUNT_LIMIT,
+  type DispatchWorkRowDto,
+  type HomeGoodsInRowDto,
+  type RunningLowRowDto,
+} from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { StockCountsIcon } from '@shakti/ui/icons';
 import { LimitBar } from '@shakti/ui/limit-bar';
@@ -6,7 +12,6 @@ import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { homeGoodsOut, homeOpenCounts } from '../../actions/home-work';
 import { purchaseHref, PURCHASES_PATH } from '../../screens/buying-links';
 import { dispatchHref } from '../../screens/dispatch';
@@ -22,6 +27,7 @@ import { countHref } from '../../screens/stock-counts';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readGoodsIn, readNow, readRunningLow } from './reads';
+import { Rest } from './rest';
 import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
 
@@ -58,31 +64,35 @@ export async function dispatchNames(rows: readonly DispatchWorkRowDto[], reach: 
   };
 }
 
-/** What is packed and has not left: ready, or what it still waits for. */
+/** What is packed and has not left: ready, what it still waits for, or whom to ask. */
 export async function GoodsOut({ reach }: { reach: HomeReach }) {
   const out = await homeGoodsOut();
   if (!out.ok) return <FailedPart part="goodsOut" failure={firstFailure(out)} />;
   if (out.data.length === 0) return null;
   const t = await getTranslations('home.goodsOut');
   const holds = await getTranslations('dispatch.work.holds');
-  const all = out.data
+  const count = out.data.reduce((n, c) => n + c.count, 0);
+  const rows = out.data
     .flatMap((c) => c.rows)
-    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
-  const rows = all.slice(0, ROWS);
-  const more = all.length > rows.length || out.data.some((c) => c.more);
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
+    .slice(0, ROWS);
   const name = await dispatchNames(rows, reach);
   const list = listCompany(out.data, reach, 'inventory-dispatch');
   return (
     <Section
       title={t('title')}
-      {...(more && list !== undefined
+      {...(count > rows.length
         ? {
             link: (
-              <Link
-                href={withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'ready' })}
+              <Rest
+                href={
+                  list &&
+                  withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'ready' })
+                }
+                left={count - rows.length}
               >
-                {t('link')}
-              </Link>
+                {t('link', { count: formatCount(count) })}
+              </Rest>
             ),
           }
         : {})}
@@ -114,13 +124,16 @@ export async function GoodsOut({ reach }: { reach: HomeReach }) {
               phoneLabel: null,
               cell: (r) => {
                 const [first, ...others] = r.holds;
-                return first === undefined ? (
-                  <StatusBadge tone="success">{t('ready')}</StatusBadge>
-                ) : (
+                if (first === undefined) {
+                  return <StatusBadge tone="success">{t('ready')}</StatusBadge>;
+                }
+                return (
                   <StatusBadge tone="danger">
-                    {others.length === 0
-                      ? t('held', { hold: holds(first) })
-                      : t('holdsMore', { hold: holds(first), count: others.length })}
+                    {first === 'accounts_to_clear'
+                      ? t('askAccounts')
+                      : others.length === 0
+                        ? t('held', { hold: holds(first) })
+                        : t('holdsMore', { hold: holds(first), count: others.length })}
                   </StatusBadge>
                 );
               },
@@ -149,12 +162,15 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      {...(count > rows.length && list !== undefined
+      {...(count > rows.length
         ? {
             link: (
-              <Link href={withQuery(PURCHASES_PATH, { ...list, view: 'due' })}>
+              <Rest
+                href={list && withQuery(PURCHASES_PATH, { ...list, view: 'due' })}
+                left={count - rows.length}
+              >
                 {t('link', { count: formatCount(count) })}
-              </Link>
+              </Rest>
             ),
           }
         : {})}
@@ -216,17 +232,30 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
   );
 }
 
-/** The items shortest against the level to buy more at, or short for orders. */
+const LOW_SHOWN = 3;
+
+/** The order of Stock's own list: the most pressing need first, and within one need by name. */
+const byNeed = (a: RunningLowRowDto, b: RunningLowRowDto) =>
+  LOW_STOCK_NEEDS.indexOf(a.need) - LOW_STOCK_NEEDS.indexOf(b.need) ||
+  a.itemName.localeCompare(b.itemName, 'en-IN');
+
+/**
+ * The items at or under the level to buy more at, or short for orders, the most pressing of every
+ * company first. What a live count hides from who counts is not said to be enough.
+ */
 export async function RunningLow({ reach }: { reach: HomeReach }) {
   const low = await readRunningLow();
   if (!low.ok) return <FailedPart part="runningLow" failure={firstFailure(low)} />;
-  const rows = low.data.flatMap((c) => c.items);
+  const rows = low.data.flatMap((c) => c.items).sort(byNeed);
+  const counted = [...new Set(low.data.flatMap((c) => c.hiddenHubs.map((h) => h.hubName)))];
   // A figure of nothing is left out: the whole set stays with Stock.
-  if (rows.length === 0) return null;
+  if (rows.length === 0 && counted.length === 0) return null;
   const t = await getTranslations('home.low');
   const needs = await getTranslations('inventory.lowList');
   const qty = quantityWords(await getTranslations('procurement.qty'));
-  const cut = low.data.some((c) => c.nextCursor !== null) || rows.length > LOW_SHOWN;
+  const count = low.data.reduce((n, c) => n + (c.count ?? c.items.length), 0);
+  // Stock counts so far and no further.
+  const many = low.data.some((c) => (c.count ?? 0) >= TAB_COUNT_LIMIT);
   const list = listCompany(low.data, reach, 'inventory-stock');
   /** The hub where it is shortest against its level; none where only an order waits for it. */
   const shortest = (row: RunningLowRowDto) =>
@@ -237,17 +266,21 @@ export async function RunningLow({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      {...(cut && list !== undefined
+      {...(count > shown.length
         ? {
             link: (
-              <Link href={withQuery('/inventory/stock', { ...list, view: 'low' })}>
-                {t('link')}
-              </Link>
+              <Rest
+                href={list && withQuery('/inventory/stock', { ...list, view: 'low' })}
+                left={count - shown.length}
+                atLeast={many}
+              >
+                {t(many ? 'linkMany' : 'link', { count: formatCount(count) })}
+              </Rest>
             ),
           }
         : {})}
     >
-      <ul className="flex flex-col gap-4">
+      <ul className="flex flex-col gap-4 empty:hidden">
         {shown.map((row) => {
           const hub = shortest(row);
           return (
@@ -281,11 +314,14 @@ export async function RunningLow({ reach }: { reach: HomeReach }) {
       {shown.some((row) => row.lowAt.length > 0) ? (
         <p className="text-text-muted text-body-dense">{t('note')}</p>
       ) : null}
+      {counted.length === 0 ? null : (
+        <p className="text-text-muted text-body-dense">
+          {t('counted', { hubs: counted.join(', '), count: counted.length })}
+        </p>
+      )}
     </Section>
   );
 }
-
-const LOW_SHOWN = 3;
 
 /** The counts not finished: how far each is, and the way on. */
 export async function StockCounts({ reach }: { reach: HomeReach }) {
@@ -294,20 +330,27 @@ export async function StockCounts({ reach }: { reach: HomeReach }) {
   // What there is still to count comes before what waits for its check by somebody else.
   const rows = counts.data
     .flatMap((c) => c.rows)
-    .sort((a, b) => Number(a.state === 'review') - Number(b.state === 'review'));
+    .sort(
+      (a, b) =>
+        Number(a.state === 'review') - Number(b.state === 'review') ||
+        Date.parse(b.startedAt) - Date.parse(a.startedAt),
+    );
   if (rows.length === 0) return null;
   const t = await getTranslations('home.counts');
-  const cut = counts.data.some((c) => c.more) || rows.length > LOW_SHOWN;
+  const count = counts.data.reduce((n, c) => n + c.count, 0);
   const list = listCompany(counts.data, reach, 'inventory-counts');
   return (
     <Section
       title={t('title')}
-      {...(cut && list !== undefined
+      {...(count > LOW_SHOWN
         ? {
             link: (
-              <Link href={withQuery('/inventory/counts', { ...list, view: 'open' })}>
-                {t('link')}
-              </Link>
+              <Rest
+                href={list && withQuery('/inventory/counts', { ...list, view: 'open' })}
+                left={count - LOW_SHOWN}
+              >
+                {t('link', { count: formatCount(count) })}
+              </Rest>
             ),
           }
         : {})}
@@ -325,12 +368,14 @@ export async function StockCounts({ reach }: { reach: HomeReach }) {
               detail={
                 checks
                   ? t('review')
-                  : progress === null || progress.itemsInBins === 0
-                    ? t('open')
-                    : t('counted', {
-                        counted: progress.itemsInBins - Math.min(left, progress.itemsInBins),
-                        count: progress.itemsInBins,
-                      })
+                  : progress === null && row.state !== 'open'
+                    ? t('going')
+                    : progress === null || progress.itemsInBins === 0
+                      ? t('open')
+                      : t('counted', {
+                          counted: progress.itemsInBins - Math.min(left, progress.itemsInBins),
+                          count: progress.itemsInBins,
+                        })
               }
               // Who counts does not check: a count that waits for its check is out of their hands.
               {...(checks || !reach.opens(row.entityId, 'inventory-counts')

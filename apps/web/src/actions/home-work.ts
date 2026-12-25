@@ -24,6 +24,7 @@ import {
   getMyExpenses,
   homeDealersOverLimit,
   homeGoodsIn as homeGoodsInQuery,
+  homeHadStock,
   homeJob,
   homeLeaveAsked,
   homeMoneyWork,
@@ -37,6 +38,7 @@ import {
   listIncentiveMonths,
   listRunningLow,
   listSalarySheets,
+  readCountTabs,
   readInventoryHome,
   readMyAttendanceMonth,
   readProjectBoard,
@@ -45,7 +47,7 @@ import {
 } from '@shakti/domain';
 import { previousMonth } from '../screens/stock-valuation';
 import { istDay } from '../screens/ist';
-import { currentVisit } from '../screens/home-work';
+import { comingVisit, currentVisit, isOver } from '../screens/home-work';
 import { eachWhereAllowed, whereAllowed } from './home-support';
 import { toResult, type ActionResult } from './result';
 
@@ -60,12 +62,18 @@ const ROWS = 5;
 /** The items beside "Running low" and the counts beside "Stock count". */
 const FEW = 3;
 
-/** The first rows of an area's own list in one company, and whether there are more. */
+/** The first rows of an area's own list in one company, and how many the list has. */
 export interface HomeRows<T> {
   entityId: number;
   rows: T[];
-  more: boolean;
+  count: number;
 }
+
+/** How many a list has: its page where that is all of it, and else the list's own count. */
+const countOf = async (
+  page: { items: readonly unknown[]; nextCursor: string | null },
+  count: () => Promise<number>,
+): Promise<number> => (page.nextCursor === null ? page.items.length : await count());
 
 /** What is packed at a company's stores and has not left, the store's own list. */
 export async function homeGoodsOut(): Promise<ActionResult<HomeRows<DispatchWorkRowDto>[]>> {
@@ -81,7 +89,11 @@ export async function homeGoodsOut(): Promise<ActionResult<HomeRows<DispatchWork
             { entityId, view: 'to_do', kind: 'ready', limit: ROWS },
             now,
           );
-          return { entityId, rows: page.items, more: page.nextCursor !== null };
+          const count = await countOf(page, async () => {
+            const home = await readInventoryHome(context, { entityId, figures: ['ready'] }, now);
+            return home.figures.ready ?? page.items.length;
+          });
+          return { entityId, rows: page.items, count };
         },
         { name: 'homeGoodsOut' },
       ),
@@ -129,7 +141,11 @@ export async function homeOpenCounts(): Promise<ActionResult<HomeRows<CountWorkR
         async (context) => {
           const [entityId = 0] = scope.entityIds;
           const page = await listCountWork(context, { entityId, view: 'open', limit: FEW });
-          return { entityId, rows: page.items, more: page.nextCursor !== null };
+          const count = await countOf(page, async () => {
+            const tabs = await readCountTabs(context, { entityId });
+            return tabs.open;
+          });
+          return { entityId, rows: page.items, count };
         },
         { name: 'homeOpenCounts' },
       ),
@@ -140,7 +156,13 @@ export async function homeOpenCounts(): Promise<ActionResult<HomeRows<CountWorkR
 /** What is to be picked, oldest first, with how much there is and what does not move. */
 export async function homeStore(): Promise<
   ActionResult<
-    { entityId: number; toPick: DispatchWorkRowDto[]; figures: InventoryHomeDto['figures'] }[]
+    {
+      entityId: number;
+      toPick: DispatchWorkRowDto[];
+      figures: InventoryHomeDto['figures'];
+      /** A live count hides some shelves from this person, and the figures leave them out. */
+      hiddenByCount: boolean;
+    }[]
   >
 > {
   return toResult('homeStore', () =>
@@ -160,7 +182,8 @@ export async function homeStore(): Promise<
             { entityId, figures: ['toPick', 'noMovement'] },
             now,
           );
-          return { entityId, toPick: page.items, figures: home.figures };
+          const { figures, hiddenByCount } = home;
+          return { entityId, toPick: page.items, figures, hiddenByCount };
         },
         { name: 'homeStore' },
       ),
@@ -219,12 +242,16 @@ export async function homeTeamToday(): Promise<ActionResult<HomePeopleDto[]>> {
   );
 }
 
-/** The engineer's own visits, and what the job of this hour or the next one today needs. */
+/**
+ * The engineer's own visits, and what the job of this hour or the next one today needs. While one
+ * runs over there are two jobs: that one, and the next, which is theirs once another company's
+ * visit has begun.
+ */
 export interface HomeFieldDay {
   entityId: number;
   visits: HomeOwnVisitsDto;
-  /** Null when no visit of today is still to be done, or its goods and checks are not theirs. */
-  job: HomeJobDto | null;
+  /** A job whose goods and checks are not theirs to read is not among them. */
+  jobs: HomeJobDto[];
 }
 
 export async function homeFieldDay(): Promise<ActionResult<HomeFieldDay[]>> {
@@ -236,12 +263,20 @@ export async function homeFieldDay(): Promise<ActionResult<HomeFieldDay[]>> {
         async (context) => {
           const [entityId = 0] = scope.entityIds;
           const visits = await homeOwnVisits(context, now);
-          const visit = currentVisit(visits.lane.marks, now);
-          const job =
-            visit === undefined
-              ? undefined
-              : await whereAllowed(() => homeJob(context, { projectId: visit.opens }));
-          return { entityId, visits, job: job ?? null };
+          const { marks } = visits.lane;
+          const visit = currentVisit(marks, now);
+          const next =
+            visit !== undefined && isOver(visit, now) ? comingVisit(marks, now) : undefined;
+          const jobs: HomeJobDto[] = [];
+          for (const projectId of new Set([visit?.opens ?? [], next?.opens ?? []].flat())) {
+            // A visit may be booked for somebody who is not among the project's people.
+            const job = await whereAllowed(
+              () => homeJob(context, { projectId }),
+              ['forbidden', 'not_found'],
+            );
+            if (job !== undefined) jobs.push(job);
+          }
+          return { entityId, visits, jobs };
         },
         { name: 'homeFieldDay' },
       ),
@@ -337,8 +372,11 @@ export interface HomeMonthEnd {
   month: string;
   /** The month-end stock still to be recorded. */
   stock: TallyWorkCountsDto['monthsToRecord'];
-  /** Whether the month's incentives are confirmed; null while the month is not closed. */
-  incentives: boolean | null;
+  /**
+   * Whether the month's incentives are confirmed, null while the month is not closed; and null as a
+   * whole where they are not the reader's to see, or the company had nobody on its staff that month.
+   */
+  incentives: { confirmed: boolean | null } | null;
   /** The month's salary sheet: when it was made, or null while it is not. */
   salarySheet: { madeAt: string | null } | null;
 }
@@ -355,17 +393,24 @@ const monthEnd = (section: 'accounts' | 'hr') => () =>
           section === 'accounts'
             ? await whereAllowed(() => readTallyWorkCounts(context, { entityId }, now))
             : undefined;
+        const toRecord = counts?.monthsToRecord ?? null;
         const closed =
           section === 'hr'
             ? await whereAllowed(() => listIncentiveMonths(context, { entityId }))
             : undefined;
         const sheets = await whereAllowed(() => listSalarySheets(context, { entityId }, now));
         const sheet = sheets?.items.find((s) => s.month === month);
+        // The sheets begin with the month the company's first person joined.
+        const hadPeople = sheets === undefined || sheets.items.length > 0;
         return {
           entityId,
           month,
-          stock: counts?.monthsToRecord ?? null,
-          incentives: closed?.months.find((m) => m.month === month)?.confirmed ?? null,
+          // On a company's first days the month before it is not one to record.
+          stock: toRecord === null || !(await homeHadStock(context, now)) ? null : toRecord,
+          incentives:
+            closed === undefined || !hadPeople
+              ? null
+              : { confirmed: closed.months.find((m) => m.month === month)?.confirmed ?? null },
           salarySheet: sheet === undefined ? null : { madeAt: sheet.current?.madeAt ?? null },
         };
       },

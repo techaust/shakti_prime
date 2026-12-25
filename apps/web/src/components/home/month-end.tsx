@@ -23,7 +23,8 @@ import { LineButton } from './waiting';
 /**
  * What the month that has just ended still needs, a step a line, and when the present one can be
  * closed (docs/runs/phase7/vs-home-work.md, points 17 and 18). A step that is done says so and has
- * no button; one the person's menu does not open has none either.
+ * no button; one the person's menu does not open has none either. Where several companies are
+ * viewed and the part is of one of them, its title names it: another role's may stand beside it.
  */
 export async function MonthEnd({
   section,
@@ -92,17 +93,17 @@ export async function MonthEnd({
                   ),
                 ),
           ]),
-      ...(section !== 'hr'
+      ...(m.incentives === null
         ? []
         : [
             step(
               'incentives',
               <IncentivesIcon />,
               t('incentives'),
-              m.incentives === null
+              m.incentives.confirmed === null
                 ? t('incentivesOpen', { month })
-                : t(m.incentives ? 'incentivesDone' : 'incentivesToConfirm', { month }),
-              m.incentives === false
+                : t(m.incentives.confirmed ? 'incentivesDone' : 'incentivesToConfirm', { month }),
+              m.incentives.confirmed === false
                 ? button(
                     'hr-incentives',
                     incentivesHref(m.entityId, m.month),
@@ -145,7 +146,13 @@ export async function MonthEnd({
       : say('names', { names: shown });
   };
   return (
-    <Section title={t('title')}>
+    <Section
+      title={
+        several || reach.viewed.length === 1
+          ? t('title')
+          : t('titleOf', { company: companies[first.entityId] ?? '' })
+      }
+    >
       <p className="text-text-muted text-body-dense">
         {keepDates(
           t('ends', {

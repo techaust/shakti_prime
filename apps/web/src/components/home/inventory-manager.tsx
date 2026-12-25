@@ -16,6 +16,7 @@ import { firstFailure } from '../../screens/result';
 import { FailedPart } from './home-part';
 import { LINK } from './link';
 import { readNow, readStore } from './reads';
+import { Rest } from './rest';
 import { dispatchNames } from './store-manager';
 import { homeWords } from './words';
 
@@ -66,14 +67,18 @@ export async function ToPick({ reach }: { reach: HomeReach }) {
   return (
     <Section
       title={t('title')}
-      {...(pick.count > rows.length && list !== undefined
+      {...(pick.count > rows.length
         ? {
             link: (
-              <Link
-                href={withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'to_pick' })}
+              <Rest
+                href={
+                  list &&
+                  withQuery('/inventory/dispatch', { ...list, view: 'to_do', kind: 'to_pick' })
+                }
+                left={pick.count - rows.length}
               >
                 {t('link', { count: formatCount(pick.count) })}
-              </Link>
+              </Rest>
             ),
           }
         : {})}
@@ -118,7 +123,8 @@ export async function ToPick({ reach }: { reach: HomeReach }) {
 
 /**
  * The items with no movement for the workshop's days, a figure a company, since the report each
- * opens is of one company; nothing where every item moves.
+ * opens is of one company; nothing where every item moves. What a live count hides from who counts
+ * is said to be left out.
  */
 export async function NotMoving({
   reach,
@@ -132,28 +138,33 @@ export async function NotMoving({
   const still = store.data.flatMap(({ entityId, figures }) =>
     (figures.noMovement ?? 0) > 0 ? [{ entityId, count: figures.noMovement ?? 0 }] : [],
   );
-  if (still.length === 0) return null;
+  const hidden = store.data.some((s) => s.hiddenByCount);
+  if (still.length === 0 && !hidden) return null;
   const t = await getTranslations('home.notMoving');
+  const counts = await getTranslations('inventoryHome');
   return (
     <Section title={t('title')} note={t('note', { days: WORKSHOP_DEFAULTS.stock.noMovementDays })}>
-      <Figures>
-        {still.map(({ entityId, count }) => (
-          <Figure
-            key={entityId}
-            label={store.data.length > 1 ? companies[entityId] : t('label')}
-            value={formatCount(count)}
-            {...(reach.opens(entityId, 'inventory-home')
-              ? {
-                  action: (
-                    <Link href={figureHref('noMovement', entityId)} className={LINK}>
-                      {t('link', { count })}
-                    </Link>
-                  ),
-                }
-              : {})}
-          />
-        ))}
-      </Figures>
+      {still.length === 0 ? null : (
+        <Figures>
+          {still.map(({ entityId, count }) => (
+            <Figure
+              key={entityId}
+              label={store.data.length > 1 ? companies[entityId] : t('label')}
+              value={formatCount(count)}
+              {...(reach.opens(entityId, 'inventory-home')
+                ? {
+                    action: (
+                      <Link href={figureHref('noMovement', entityId)} className={LINK}>
+                        {t('link', { count })}
+                      </Link>
+                    ),
+                  }
+                : {})}
+            />
+          ))}
+        </Figures>
+      )}
+      {hidden ? <p className="text-text-muted text-body-dense">{counts('hiddenByCount')}</p> : null}
     </Section>
   );
 }

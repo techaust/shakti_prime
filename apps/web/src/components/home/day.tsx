@@ -34,7 +34,7 @@ import { firstFailure } from '../../screens/result';
 import { withQuery } from '../../screens/grown-list';
 import { scheduleHref } from '../../screens/visit-links';
 import { FailedPart } from './home-part';
-import { LINK } from './link';
+import { LINK_IN_WORDS } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
 import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
@@ -93,7 +93,9 @@ function markHref(
     return mark.accountId === null ? undefined : customerHref(mark.accountId, entityId);
   }
   if (lane === 'quotes') return quoteHref(entityId, mark.opens);
-  return lane === 'visits' ? projectHref(entityId, mark.opens) : dispatchHref(mark.opens);
+  if (lane !== 'visits') return dispatchHref(mark.opens);
+  // A project they are not among the people of names no customer to them, and does not open.
+  return mark.name === null ? undefined : projectHref(entityId, mark.opens);
 }
 
 /** The app's own link in the shape the kit's line asks for: an address that may be missing. */
@@ -128,6 +130,11 @@ export async function HomeDay({
   // What waits and the team's queues say so in their own place when they cannot be read; the day's
   // own lanes stand without them.
   if (!day.ok) return <FailedPart part="day" failure={firstFailure(day)} />;
+  const marked = day.data.lanes.some((l) => l.marks.length > 0);
+  // With nothing else on the line, a lane that could not be read is not an hour with nothing in it.
+  if (work.failure !== undefined && work.lanes.length === 0 && !marked) {
+    return <FailedPart part="day" failure={work.failure} />;
+  }
   const t = await getTranslations('home.day');
   const words = await homeWords(now);
   const nowMinute = minutesToday(now.toISOString(), now) ?? 0;
@@ -136,11 +143,14 @@ export async function HomeDay({
     day.data.lanes.flatMap((l) => l.marks.map((m) => [m.id, l.entityId] as const)),
   );
 
+  /** A visit nobody has marked done, which the schedule and its engineer are told of alike. */
+  const isOpenVisit = (lane: HomeLaneDto['lane'], m: HomeMarkDto) =>
+    lane === 'visits' && (m.tone === 'to_come' || m.tone === 'late') && !m.allDay;
   /** The state in words: goods that are packed are not to come, nor is a visit that has begun. */
   const toneOf = (lane: HomeLaneDto['lane'], m: HomeMarkDto) => {
     if (lane === 'to_leave' && m.tone === 'late') return 'stopped';
     if (lane === 'to_leave' && m.tone === 'to_come') return 'packed';
-    return lane === 'visits' && m.tone === 'to_come' && !m.allDay ? visitTone(m, now) : m.tone;
+    return isOpenVisit(lane, m) ? visitTone(m, now) : m.tone;
   };
   const toMark = (lane: HomeLaneDto['lane'], m: HomeMarkDto): DayMark => {
     const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
@@ -157,7 +167,7 @@ export async function HomeDay({
     return {
       id: m.id,
       text,
-      state: STATE[m.tone],
+      state: isOpenVisit(lane, m) ? 'next' : STATE[m.tone],
       stateText: t(`tone.${toneOf(lane, m)}`),
       timeText:
         m.allDay || (from === undefined && m.endsAt === null)
@@ -228,7 +238,7 @@ export async function HomeDay({
         href === undefined ? (
           words
         ) : (
-          <Link href={href} className={LINK}>
+          <Link href={href} className={LINK_IN_WORDS}>
             {words}
           </Link>
         ),
@@ -337,7 +347,7 @@ export async function HomeDay({
           <ScreenLink
             opens={reach.page('project', 'projects-schedule')}
             href="/projects/schedule"
-            className={LINK}
+            className={LINK_IN_WORDS}
           >
             {t('morePeople', { count: work.more })}
           </ScreenLink>
@@ -345,7 +355,11 @@ export async function HomeDay({
       ) : null}
       {moreCallers > 0 ? (
         <p className={join('text-text-muted text-body-dense', roomForLinks)}>
-          <ScreenLink opens={reach.page('lead', 'calling')} href="/calling" className={LINK}>
+          <ScreenLink
+            opens={reach.page('lead', 'calling')}
+            href="/calling"
+            className={LINK_IN_WORDS}
+          >
             {t('moreCallers', { count: moreCallers })}
           </ScreenLink>
         </p>

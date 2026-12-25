@@ -129,7 +129,8 @@ export const HomeWaitingRowDto = z
     amount: MoneySchema.nullable().default(null),
     /**
      * Why an order is held for credit, or an approver may not approve a purchase order; of a team's
-     * late call, which call it is.
+     * late call, which call it is; and of goods to be collected, the first thing that keeps them,
+     * or that Accounts sees to one the reader may not know (`DispatchHoldSchema`).
      */
     reason: z.string().nullable().default(null),
     /** How far a held order takes its dealer over the limit; only for who decides on credit. */
@@ -171,6 +172,8 @@ export const HomeWaitingDto = z
     limitSet: z.boolean().nullable().default(null),
     /** How many of them are past that limit, for a kind that also holds those that are not. */
     late: count.nullable().default(null),
+    /** How many goods to be collected cannot leave yet; null for a kind nothing holds back. */
+    held: count.nullable().default(null),
     /** How many of them are the whole group's, so that every company answers the same ones. */
     shared: count.default(0),
     rows: z.array(HomeWaitingRowDto).max(HOME_WAITING_PAGE_MAX),
@@ -323,7 +326,13 @@ export type HomeVisitsDto = z.infer<typeof HomeVisitsDto>;
 
 /** The person's own visits: today's, and the next ones after today. */
 export const HomeOwnVisitsDto = z
-  .object({ entityId: EntityIdSchema, lane: HomeLaneDto, next: z.array(HomeMarkDto) })
+  .object({
+    entityId: EntityIdSchema,
+    lane: HomeLaneDto,
+    next: z.array(HomeMarkDto),
+    /** The visits after today beyond those of `next`. */
+    moreNext: count,
+  })
   .strict();
 export type HomeOwnVisitsDto = z.infer<typeof HomeOwnVisitsDto>;
 
