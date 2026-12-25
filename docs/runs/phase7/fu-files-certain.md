@@ -187,7 +187,11 @@ In none of them was a row left `ready` with no bytes or with others than it name
 
 **Every place that names a stored file, from the schema and the rows by script, not from the builder's list:** 27 foreign keys to `files`, two ids without one (`privacy_requests.export_requested_file_id`, `qc_inspections.photo_file_ids`), and a key itself only in `files.key` and `files.scan_result` (`originalKey`); the trail's copies in `audit_logs.input_json` open nothing. Every text, `jsonb`, `uuid` and array column of every table was searched for a key and for a file's id over 2,277 files of nine kinds. `app.stored_keys_standing()` asks both places, and by the id in the key as well. No record holds a key of its own, so no file with a live row goes by a key the function does not ask for.
 
-*Running now: two at once at every step, both orders.*
+**7. Low, ran it: a WhatsApp file whose row was refused is still given to its message** (`packages/domain/src/commands/messaging/platform.ts`, `messaging.media.attach`). The command turns away a row of another file or a deleted one, not a refused one: the message then names a file that is `rejected`, the store is not asked, and its unmasked bytes lie there (as in 3, the round only counts them). It takes a run that stops for a day between its row and its record, so it is a gap in the rule more than a thing that will happen. Smallest fix: `existing.status === 'rejected'` beside `existing.deletedAt !== null`, as `calls.recording.attach` has it.
+
+**Two at once, ran:** one delivery stands before each of its steps in turn, and beside it runs, from start to end, the same job; the same job whose record fails and drops the bytes; the sweep a day later; the round over bytes five days old; an erasure; an erasure and the sweeps. Where the second must wait for the first it did, and nobody was left in a deadlock. Paper copy 60, transcript 92, recording 42, WhatsApp 54, export 42, checked photo 36, salary sheet 20 cases: no `ready` row without its bytes and none with others. Wrong was only finding 7 (once), and what stands on `main` already: a message that reaches us after its sender was erased begins a new chat with its photo, and an export stays open for its days.
+
+*Running now: the pairs of the PDF's pages and of a quote; then the plans at 200,000 rows and the tests.*
 
 ### 25-12-2026, seat 1 (lane 1154)
 *Under way; the verdict comes first here when it is done. What is proved so far:*
