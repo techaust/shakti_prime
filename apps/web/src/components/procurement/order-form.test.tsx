@@ -89,6 +89,13 @@ describe('OrderForm', () => {
     expect(chosenHub(await render({ hubs: [north], ...draft('gone') }))).toBe(words.chooseHub);
   });
 
+  it('says why there is no hub to choose, and who adds the first one', async () => {
+    const html = await render({ hubs: [] });
+    expect(html).toContain('No hub is set up yet, so nothing can be delivered.');
+    expect(html).toContain('An Executive adds the first one under Stock, Hubs and bins.');
+    expect(await render({})).not.toContain('No hub is set up yet');
+  });
+
   it('asks which company when there are several, and not when there is one', async () => {
     const companies = [
       { id: 1, name: 'Company one', canRate: true },

@@ -633,6 +633,20 @@ describe('My work, Leave', () => {
     );
   });
 
+  it('tells a kind of leave nobody set up from days HR has not given in this company', async () => {
+    const screen = (leaveTypes: LeaveScreenDto['leaveTypes']) => {
+      actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen({ leaveTypes, balances: [] })));
+      return LeavePage().then(pageMarkup);
+    };
+    const kind = { id: newId(), name: 'Casual leave' };
+    // The group's kind is offered here too, though this person has no days of it here.
+    expect(await screen([{ ...kind, entityId: null }])).toContain(
+      'HR has not given you days in this company yet.',
+    );
+    expect(await screen([{ ...kind, entityId: 4 }])).toContain('HR has not set up any leave yet.');
+    expect(await screen([])).toContain('HR has not set up any leave yet.');
+  });
+
   it('says so when no leave was asked for, when it did not load, and with no staff record', async () => {
     expect(await leave()).toContain('You have not asked for leave yet');
     actions.hr.getLeaveScreen.mockReturnValue(ok(leaveScreen({ own: [] })));

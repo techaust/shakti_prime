@@ -45,12 +45,12 @@ const rates = [
   rate(1, { ratePct: '5.00', effectiveFrom: '2025-04-01', lastDay: '2026-03-31' }),
 ];
 
-const show = (rows = rates) =>
+const show = (rows = rates, view: 'rates' | 'split' = 'rates') =>
   mount(
     <TaxSettingsScreen
       settings={{ rates: rows, compositeRules: [], coversAllCompanies: true }}
       splitWork={['residential_rooftop', 'commercial_epc']}
-      view="rates"
+      view={view}
       today={TODAY}
       canChooseAll={false}
     />,
@@ -247,5 +247,17 @@ describe('adding a rate', () => {
     });
     // The form is still there, under the question.
     expect(field('rate-from').value).toBe('01-01-2027');
+  });
+});
+
+describe('the splits', () => {
+  it('are offered for the work that is taxed as one job, and for nothing taxed item by item', async () => {
+    await show([], 'split');
+    await open(button('Add a split'));
+    const offered = [...document.querySelectorAll('#rule-segment option')].map(
+      (o) => o.textContent,
+    );
+    expect(offered).toEqual(['Home rooftop solar', 'Commercial solar projects']);
+    expect(text()).toContain('Farmer pumps and dealers’ goods are taxed item by item');
   });
 });

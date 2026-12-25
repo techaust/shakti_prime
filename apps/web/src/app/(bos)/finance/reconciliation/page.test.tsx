@@ -249,6 +249,12 @@ describe('the records to match', () => {
   it('is calm with nothing to match, and keeps its tabs when a read failed', async () => {
     queue();
     expect(await records()).toContain('Every record is matched');
+    // Nothing was ever read: that is not the same as everything matched.
+    tally.readTallyLastRead.mockReturnValue(ok({ entityId: 1, lastReadAt: null, book: null }));
+    const never = await records();
+    expect(never).toContain('Nothing has come from Tally yet');
+    expect(never).toContain('An Executive connects Tally in Settings.');
+    expect(never).not.toContain('Every record is matched');
     tally.listReconQueue.mockResolvedValue({ ok: false, error: 'internal', reference: 'AB12' });
     tally.readTallyWorkCounts.mockResolvedValue({ ok: false, error: 'internal' });
     tally.readTallyLastRead.mockResolvedValue({ ok: false, error: 'internal' });

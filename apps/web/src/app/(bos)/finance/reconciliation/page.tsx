@@ -76,7 +76,7 @@ export default async function ReconciliationPage({ searchParams }: { searchParam
   const lastRead =
     q === undefined && data?.items.length === 0 ? await readLastRead(entityId) : undefined;
   const none =
-    lastRead?.ok === true && lastRead.data.lastReadAt === null ? (
+    lastRead?.ok === true && lastRead.data.lastReadAt === null && lastRead.data.book === null ? (
       <EmptyState title={t('toMatch.never')} message={t('toMatch.neverNote')} />
     ) : q !== undefined ? (
       <EmptyState
