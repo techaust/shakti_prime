@@ -5,8 +5,8 @@
 | Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
 | Tier | A: points 6 and 7 delete files. Without them it is B |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026, and finished by seat 14, Opus 5.6 at high, 25-12-2026; fix round by seat 2, Opus 5.6 at high, 25-12-2026 |
-| State | the fix round is built and `join/two` is in; the checks on the merged tree are being run |
-| Next step | the checks ("Where it stands") |
+| State | ready: the fix round is built, `join/two` is in at `082b53011`, and the checks are run |
+| Next step | the prep; js-budget is over on `join/two` itself |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -252,13 +252,29 @@ Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phon
 - `uploader.ts`: a receipt's file stays after it lands, and a photo removed on its way stays removed.
 - Tests: `sqliteDatabase()`, `phoneFiles()`, `office.refuseNext()`, `clearUnused()`, `websiteReceipt()`.
 
+**Checks on the merged tree** (`join/two` at `082b53011`; the suites on the new, empty database on 54332)
+
+| Check | Result |
+|---|---|
+| Typecheck of contracts, db, domain, field and web (its two passes) | pass |
+| Unit tests | field 968; contracts 408; db 259; domain 4,954; ui 313; tokens 218; voice 51; copy-lint 20; web 6,672 passed, 1 skipped, 2 failed: `menu.test.ts`, the order of the catalogue after my merge, mended; `doors.test.ts`, one case out of its 5 seconds under load. Both files pass run again |
+| Security suite, db | 4,148 passed |
+| Security suite, domain | 5,635 passed, 1 failed: `click-to-dial.test.ts:438`, no file of this slice; `join/two` mended it after the commit I took (`f51cc1e24`) |
+| Security suite, web | 1,357 passed, 3 skipped, 1 failed: the set-up of a new case of mine in `field-refusals.test.ts`, mended; that file passes run again, 49. The whole suite was not run again |
+| The walks on the merged tree | days 300 to 339, and two versions of a claim at each step (158 cases): nothing wrong |
+| Lint, format, copy-lint, build | pass |
+| js-budget | **fails**, on 11 pages this slice does not touch, by 2.4 kB at most (`/calling`). I built `082b53011` alone: the same 11 pages, the same weights. It is `join/two`'s |
+| `db:generate`; `db:docs`; `machines:docs` | nothing to generate; the documents are the merged tree's |
+| `feature_flags_read`; the functions, checks and indexes | the policy's latest text before mine is 0248's, and mine adds one line to it; every other name is this slice's alone |
+| Links of the documents | 1 bad, `main`'s own (in `fu-label-files.md`) |
+| Journeys | none run: no page of `apps/web` changed |
+
+After the catalogue's order and the new case were mended, only the four files of web that read them, `field-refusals.test.ts`, the build and the format check of those files were run again.
+
 #### Where it stands (25-12-2026)
-- **Done:** all of the ruling, the merge of `join/two` at `082b53011` (`33d7a6b5e`), pushed.
-- **Checked on the merged tree so far**, on the new database: the types of contracts, db, domain, field and web (pass); the field app's unit tests (968 passed); the security suites: db 4,148 passed; domain 5,635 passed and 1 failed (`click-to-dial.test.ts:438`, which `join/two` itself mended later, in `f51cc1e24`); web 1,357 passed, 3 skipped (`main`'s own) and 1 failed, the set-up of a new case in `field-refusals.test.ts`, mended: that file run again passes, 49.
-- **Not done:** the unit tests but the field app's, copy-lint, lint, format, build and js-budget. They run in that order.
-- **Next command:** `pnpm test`, then `pnpm copy-lint`, `pnpm lint`, `pnpm format:check`, `pnpm build` and `pnpm --filter web js-budget`, each through `bash tools/integration/heavy.sh`.
-- **Database:** none is needed any more (54332 is migrated to 0527).
-- **The last checks before this merge** (on `28c709ce5`): the unit tests passed but two files of web (`errors-catalogue.test.ts`, mended with this section's commit; `menu.test.ts`, no file of this slice); lint had not finished.
+- **Done:** all of the ruling, with `join/two` at `082b53011`, and every check above. Pushed.
+- **Not done:** `join/two` has moved on since (over 60 commits at 17:10 UTC); it is not taken in again, as ruled.
+- **Next:** the prep. The database on 54332 holds the suites' and the walks' people, so the next suite or journey needs a fresh one.
 
 ## Review
 
