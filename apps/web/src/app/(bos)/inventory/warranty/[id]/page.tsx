@@ -133,7 +133,7 @@ export default async function WarrantyClaimPage({
           href: withQuery(CLAIMS_PATH, { view: claimTab(claim.state) }),
           label: t('title'),
         }}
-        {...(turnsDown && claim.account.name !== null
+        {...(turnsDown && hasGrant(grants, 'crm.account.read', 'entity')
           ? {
               secondary: (
                 <Button asChild variant="secondary">

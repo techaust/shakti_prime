@@ -135,16 +135,16 @@ describe('who is told no customer', () => {
       expect(answers[1]).toEqual(answers[0]);
       return answers[0];
     };
-    expect(await asked(principalFor('store_manager', [TWO]))).toEqual({
+    expect(await asked(await createTestPrincipal('store_manager', [TWO]))).toEqual({
       facts: [{ id: claim(TWO), name: farm(TWO), village: VILLAGE }],
       found: [claim(TWO)],
     });
     const { permissions } = principalFor('executive', [ONE]);
     for (const who of [
       // No right to the claims, whatever customers they read.
-      principalFor('tele_caller_cc', [ONE]),
-      principalFor('sales_team_lead', [ONE]),
-      principalFor('hr_admin', [ONE]),
+      await createTestPrincipal('tele_caller_cc', [ONE]),
+      await createTestPrincipal('sales_team_lead', [ONE]),
+      await createTestPrincipal('hr_admin', [ONE]),
       // No person, whatever rights they came with.
       {
         ...principalFor('agent:chief', [ONE], { id: AGENT_PRINCIPAL_IDS['agent:chief'] }),
@@ -152,7 +152,7 @@ describe('who is told no customer', () => {
       },
       await createTestVoicePrincipal('executive', [ONE]),
     ]) {
-      await expect(asked(who), who.kind).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(asked(who), who.roleKey).rejects.toMatchObject({ cause: { code: '42501' } });
     }
   });
 });

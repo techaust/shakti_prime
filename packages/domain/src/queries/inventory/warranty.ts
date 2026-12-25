@@ -9,7 +9,7 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { assertEntityInScope } from '../../commands/imports/shared';
-import { checkPermission } from '../../command/run-command';
+import { checkPermission, isPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
 import { vendorWait } from './claim-wait';
 
@@ -75,8 +75,8 @@ const serialJson = (column: SQL) => sql`
 const CLAIM_SELECT = sql`
   c.id, c.entity_id as "entityId", c.claim_no as "claimNo", c.state,
   c.state_changed_at as "stateChangedAt", c.created_at as "createdAt",
-  c.account_id as "accountId", a.name as "accountName",
-  c.site_id as "siteId", cs.village as "siteVillage", cs.type as "siteType",
+  c.account_id as "accountId", w.name as "accountName",
+  c.site_id as "siteId", w.village as "siteVillage", cs.type as "siteType",
   c.item_id as "itemId", i.sku, i.name as "itemName", c.reported_fault as "reportedFault",
   c.vendor_id as "vendorId", v.name as "vendorName", c.supplier_rma_ref as "supplierRmaRef",
   c.settlement, c.rejected_reason as "rejectedReason",
@@ -84,8 +84,17 @@ const CLAIM_SELECT = sql`
   ${serialJson(sql`c.replacement_serial_id`)} as replacement,
   ${serialJson(sql`c.supplier_serial_id`)} as "supplierSerial"`;
 
-const CLAIM_JOINS = sql`
-  left join accounts a on a.id = c.account_id
+/**
+ * Whose the claim is: whoever reads it is told, as on the list; an agent only by the customers' own
+ * policies, for `app.warranty_claim_customers()` answers nobody but a person.
+ */
+const claimJoins = (person: boolean): SQL => sql`
+  left join lateral (${
+    person
+      ? sql`select x.customer_name as name, x.village from app.warranty_claim_customers(array[c.id]) x`
+      : sql`select (select a.name from accounts a where a.id = c.account_id) as name,
+                   (select y.village from customer_sites y where y.id = c.site_id) as village`
+  }) w on true
   left join customer_sites cs on cs.id = c.site_id
   left join items i on i.id = c.item_id
   left join vendors v on v.id = c.vendor_id`;
@@ -132,7 +141,7 @@ export async function getWarrantyClaim(
   readGuard(ctx, input.entityId);
   const [row] = (await ctx.tx.execute(sql`
     select ${CLAIM_SELECT}
-      from warranty_claims c ${CLAIM_JOINS}
+      from warranty_claims c ${claimJoins(isPerson(ctx.principal))}
      where c.id = ${input.claimId} and c.entity_id = ${input.entityId}`)) as unknown as ClaimRow[];
   if (!row) {
     throw new DomainError('not_found', 'warranty claim not found', {

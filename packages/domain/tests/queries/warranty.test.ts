@@ -63,7 +63,7 @@ describe('getWarrantyClaim', () => {
     asPrincipal(who, (ctx) => getWarrantyClaim(ctx, { entityId: 4, claimId }));
 
   it('reads one claim with its customer, products and vendor, and no cost, whoever reads it', async () => {
-    const claim = await read(principalFor('inventory_manager', [4]));
+    const claim = await read(await createTestPrincipal('inventory_manager', [4]));
     expect(claim).toMatchObject({
       state: 'rma_raised',
       account: { id: account, name: `Claims farm ${tag}` },
@@ -72,9 +72,9 @@ describe('getWarrantyClaim', () => {
       vendor: { id: vendor },
       supplierRmaRef: 'RMA-9',
     });
-    const asExec = await read(principalFor('executive', [4]));
+    const asExec = await read(await createTestPrincipal('executive', [4]));
     expect(withoutIds(asExec)).not.toMatch(/18500|16250|cost|credit/i);
-    const gm = principalFor('general_manager', [4]);
+    const gm = await createTestPrincipal('general_manager', [4]);
     expect(await read(gm, claims[2])).toMatchObject({
       state: 'rejected',
       rejectedReason: 'Physical damage',

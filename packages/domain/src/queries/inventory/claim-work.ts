@@ -67,7 +67,7 @@ type ClaimRow = Omit<ClaimWorkRowDto, 'waitsFor' | 'since' | 'days' | 'askVendor
 const claimFound = (find: WorkSearch): SQL => sql`and (
            c.claim_no ilike ${find.serial ?? null}::text
            or c.claim_no ~ ${find.number === undefined ? null : `(^|\\D)0*${String(find.number)}$`}::text
-           or exists (select 1 from accounts a where a.id = c.account_id and ${holds(sql`a.name`, find)})
+           or ${find.name === '' ? sql`false` : sql`c.id in (select app.warranty_claims_of_customer(${find.name}))`}
            or ${serialHolds(sql`c.serial_id, c.replacement_serial_id, c.supplier_serial_id`, find)})`;
 
 /**
@@ -103,14 +103,13 @@ export async function listClaimWork(
        order by ${finished ? sql`${at} desc, c.id desc` : sql`${at}, c.id`}
        limit ${input.limit + 1})
     select c.id, c.entity_id as "entityId", c.claim_no as "claimNo", c.state,
-           a.name as "customerName", cs.village, i.name as "itemName", s.serial_no as "serialNo",
+           w.customer_name as "customerName", w.village, i.name as "itemName", s.serial_no as "serialNo",
            c.reported_fault as "reportedFault", v.name as "vendorName",
            c.supplier_rma_ref as "supplierRmaRef", c.settlement,
            came.serial_no as "supplierSerialNo", c.rejected_reason as "rejectedReason", c.sort_at as since,
            ${microsecondText(sql`c.sort_at`)} as "sortKey"
       from page c
-      left join accounts a on a.id = c.account_id
-      left join customer_sites cs on cs.id = c.site_id
+      left join app.warranty_claim_customers(array(select p.id from page p)) w on w.claim_id = c.id
       left join items i on i.id = c.item_id
       left join serials s on s.id = c.serial_id
       left join vendors v on v.id = c.vendor_id
