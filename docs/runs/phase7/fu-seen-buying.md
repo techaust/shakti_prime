@@ -110,11 +110,15 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 
 ## Review
 
-### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa` (being written)
+### 25-12-2026, seat 11 (lane 1180): two people on the built app, at `364d311fa`
+
+**Verdict: not yet. Two high findings block: 1 (the buying unit) and 8 (customers added twice). The lead's ruling of 17:59 came before 8 to 14: 8 is high and 9 and 14 are medium, so they need a look before seat 17 closes the round.** With those mended, and the rest as ruled, nothing here stands against the merge: two people on one draft, one vendor or one import are told, keep what they typed, and go on.
 
 Run: driven on the built app (port 3032, its own new database), one browser context for each person, the rows read after each press. Read: from the code alone. At 1280 and 400 px, light; the notice also at 320 px, with double text at 400 px, and dark.
 
-**Findings so far**
+Pictures are in this seat's scratchpad, `seen-buying-review/shots`, and go with its VM.
+
+**Findings**
 
 1. **High, run. An item's buying unit changed in the catalogue changes what a draft orders, with no word to anybody** (`orders.ts` `updatePurchaseOrder`, `po-shared.ts` `writeLines`, `contracts/procurement/orders.ts`). All through the pages; the Executive changes the item in the catalogue's own form (*Bought in: Set*, *How much one bought unit holds: 6*). That form saves with no word that an open draft has the item (`Journey pump 5 HP is saved.`). Three cases, each on a draft of 10 pieces at 500:
    - **While the form stands open.** The form shows *10 pieces*, *500 each*. The Inventory Manager writes a note and saves: no notice. Row before `10 nos @500`, after `10.000 set @500.0000`; the order's page then says *10 sets, ₹500.00*. Sixty pumps where the page said ten, at the rate of one. The trail names the note alone: neither the unit nor the quantity.
@@ -130,13 +134,17 @@ Run: driven on the built app (port 3032, its own new database), one browser cont
 
 8. **High, run. Customers a colleague's re-check found to be on the list already are added twice, with no word to the one who presses** (`contracts/commands/imports/jobs.ts` `ImportCheckAsRead`, `commit-job.ts`). The General Manager's question stands: *Add 2 customers? Every row of the file is added.* Another file brings the same two names and village onto the list. The Executive presses *Check the rows* on the first import with the same matching: their page says *On the list already? 2*, *Look at each one first, so that nothing is entered twice* (picture `m7ex-1280.png`). The General Manager presses *Add 2 customers*: both go in, no notice. Rows: both `committed`, each with `dedupe_json.existing` naming the customer of the same name and village; the names stand twice. Without the re-check `rowsMatchedSince()` would have sent the rows back; the re-check writes the likenesses into the rows, so they are no longer news, and `seen` holds the count of ready rows (2 and 2) and the matching (the same) only. Mend: the number of likenesses the question showed (`suggested`) as a fact of `ImportCheckAsRead`; better a mark over the ready rows and their likenesses.
 
-9. **Medium, run. What was typed about one person is written on another** (`vendor-people.ts`, `placeOf`). The vendor's one person is Ramesh Jain with the shop's number. The Inventory Manager gives him an email address and *Owner, call after 5*. The Executive puts Vikas Soni in his place, on the same number. After the notice the form holds `Vikas Soni, Owner, call after 5, +91 98290 11111, ramesh@x.in`, and the next press writes that: Ramesh's email on Vikas, to whom an order is then emailed. The two are taken for one because a number is alike, and a shop's people share one number. The notice lists both lists, but not that the boxes moved to another person. Mend: another name with the same number is the same person only where the email or the role is alike too; else what was written stays as a person of its own.
+9. **Medium, run. What was typed about one person is written on another** (`vendor-people.ts`, `placeOf`). The vendor's one person is Ramesh Jain with the shop's number. The Inventory Manager gives him an email address and *Owner, call after 5*. The Executive puts Vikas Soni in his place, on the same number. After the notice the form holds `Vikas Soni, Owner, call after 5, +91 98290 11111, ramesh@x.in`, and the next press writes that: Ramesh's email on Vikas, who is then offered as the person an order is emailed to (read). The two are taken for one because a number is alike, and a shop's people share one number. The notice lists both lists, but not that the boxes moved to another person. Mend: another name with the same number is the same person only where the email or the role is alike too; else what was written stays as a person of its own.
 10. **Low, run. A mark the colleague gave this same vendor is told twice, with a sentence that is not so** (`vendor-links-form.tsx`, `ItemLinkDialog`). The Executive adds the item to this vendor first, marked, code EX-9. Told; the tick and the code follow, and under the tick stands *B is the first choice for it now. Tick this to buy it here first instead*, though it is ticked and B has it no more. The next press is refused again (*First choice: B, now A*), and then the line says *A is the first choice for it now. Tick this to buy it here first instead* on A's own form. The third press passes. Mend: read who has the mark again when a refusal says the link itself moved, and say nothing of another vendor where this one has it.
 11. **Low, run. A PAN typed here is dropped without a word when a colleague gave a GSTIN** (`vendor-form.tsx`). The box says `ABCDE1234F` at the press, the row has `AAACR5055K`. The notice does show the PAN of now. The form drops a typed PAN beside a GSTIN in any case; here it was not the person who gave the GSTIN.
 
 12. **Low, run. A draft moved to a hub that is new since the page was opened cannot be kept there.** Told *Deliver to: Journey godown, now Review godown*; the box then says *Choose a hub*, and Review godown is not among those offered. The person can only move the order back or lose what they typed. Mend: the hubs read again with the order, or the order's own hub added to the list.
 
 13. **Low, run. After a told change of an import, *Not yet* leaves the keyboard nowhere.** The page is read again and made anew, so the button the focus should return to is gone and the focus is on the page's body (computer and phone). Mend: the focus to the new page's own button.
+
+14. **Medium, run. Nothing notices when the count of ready rows is no longer held** (`buying-seen.test.ts`, the import's cases). With `readyRows` taken out of the comparison in `commit-job.ts`, all 52 pass: the re-check of the test changes the matching too, so the count is never what refuses. Mend: a re-check with the same matching that leaves another count, and with 8 mended the same count with another likeness. In the same way nothing in `order-moved.test.ts`, `seen-forms.test.tsx` and `order-form.test.tsx` notices when a hub no longer offered is left in the box (`order-moved.tsx`).
+
+**For the lead to decide, run:** cancelling holds the order's place only. A draft whose quantity a colleague raised from 100 to 9,000 while the question stood was cancelled without a word. That is as written (`PurchaseOrderStateAsRead`), and the question names no line.
 
 **Holds, run**
 - A draft: the colleague first, the colleague while the press is on its way (also what was typed meanwhile), both at once three times, a colleague's change between two presses three times over. The boxes written in stay, the rest follow and are named, one of two at once is told, and the rows are what the page showed. A line both added keeps my quantity. A quote taken here stands over a rate typed there. No accessibility finding, nothing wider than the page, the focus on the notice.
@@ -147,13 +155,30 @@ Run: driven on the built app (port 3032, its own new database), one browser cont
 - An item's vendors: the mark moved to a third vendor (told by both names, the code and the tick stay); two who mark at once (one mark, the other told); a mark that moved but is not taken asks nothing; a double click writes one row of the trail; the item or the vendor archived meanwhile, refused with a sentence; *Take off the list* after a code and a mark were given, and after it was taken off.
 - A vendor's people: renamed here and there, one taken off there and one added on each side, one taken off here and changed there, both at once. A vendor's details: every box followed or stayed as it should, but the PAN (11).
 - The writer without rates (the General Manager given *Purchase orders*, not the rates): neither the form nor the order's page says that a rate exists.
-- The phone (400 px): every case above again, the same answers and the same rows, no accessibility finding, nothing wider than the page. The notice on a draft and in the cancel question at 320 px, with double text, and dark: no accessibility finding, nothing cut off (`n-320.png`, `n-400x2-q.png`, `n-dark.png`).
+- The phone (400 px): the draft's cases of the first line, the lost answer and the double click, the cancel question (dark), a vendor's items and people, and every case of an import again: the same answers and the same rows, no accessibility finding, nothing wider than the page. The notice on a draft and in the cancel question at 320 px, with double text, and dark: no accessibility finding, nothing past its box; the question scrolls (`n-320.png`, `n-400x2-q.png`, `n-dark.png`).
 - The keyboard: Enter in a box saves, the notice takes the focus, a hurried second Enter writes nothing, Enter in a box again saves.
 - The writer without rates, a colleague changing the rate alone: the save passes, the colleague's rate stays, and nothing is said. A rate changed with a quantity or a line: only the quantity or the line is told. No answer to that person's browser carries a rate (every answer of the purchasing pages searched). The reader of rates is told of that writer's quantity, with the rate as it stands.
 - The Executive's order of another company: not found for the Inventory Manager of company 1. The same person on a computer and on a phone: told *by you*.
 - Goods received while the cancel question stands: told *On its way*, now *Partly received*, and the order is not cancelled. An import added and then undone by a colleague while a matching and a question stand: both refused, nothing added.
 
-**Still to come:** the new tests with their mends taken out (waiting for the heavy-command lock).
+**The new tests with a mend taken out** (each planted alone, the file put back after; the untouched ones passed first: web 27, domain 52)
+
+| Taken out | Noticed |
+|---|---|
+| A draft: a typed quantity stays; the boxes follow; the next press sends the new reading; the day's box made anew | yes, each |
+| A vendor: the mark is not taken while nobody read who has it; people carried over; the page read again beside a refused row | yes, each |
+| The cancel question sends what was told; an import's counts read again; a first matching told against the guess | yes, each |
+| A hub no longer offered is taken out of the box | **no** (14) |
+| Commands: the cancel held; the order's lock; the mark held; the turn under the item's lock; the matching held | yes, each |
+| Commands: the count of ready rows held | **no** (14) |
+
+**Not checked**
+- On the phone: an order approved or cancelled under a draft's form, an item or vendor archived, the day of finding 2, the vendor's details changed by both.
+- The import of vendors, leads, items and opening stock; only customers were driven. More than two people at once. A slow line other than a lost answer and a held press.
+- Whether `join/two` as seat 17 has it now behaves the same: everything was judged at `364d311fa`. Two of seat 17's commits on the branch, by their subjects, touch *a GSTIN typed back* and *a quote's rate to the paisa*; I read neither.
+- The definer, the trail's rights and the rates in general, which are lane 1179's.
+
+**Set-up, and what was left:** no role but the Executive and the Inventory Manager writes orders as seeded, so the General Manager was given `procurement.po.write` in this database, and that was taken back at the end. The pump *JRN-PMP-5* got its missing measures and has its own unit again; one hub, *Review godown*, stays, since an order names it. Planted faults are put back and the worktree is clean; the server is stopped.
 
 ### 25-12-2026, seat 2 (lane 1179): rates and rights
 
