@@ -1023,7 +1023,7 @@ None blocks the merge.
 
 ### 25-12-2026, seat 9 (lane 1155): the join with "a person who leaves", on `c8efbdad8`
 
-**Not finished:** two trials on Postgres are still running. **Verdict so far: it may merge, through `join/two`.** Nothing critical, high or medium is open; four are low. Nothing the old Team members did is missing. Two buttons are offered and then refused, J1 and J2; both came with `fix/fu-person-leaves`, and the join left them.
+**Verdict: it may merge, through `join/two`; nothing has to come first.** Nothing critical, high or medium is open; four are low. Nothing the old Team members did is missing. Two buttons are offered and then refused, J1 and J2; both came with `fix/fu-person-leaves`, and the join left them.
 
 This seat built neither side. *Tried* is on a production build with invented people, and each command was also run as each viewer and undone. "One" is an Executive of RCREF alone, and an Executive of all with RCREF chosen: they were offered the same everywhere. "All" is all companies chosen. HR and the General Manager get "We couldn't find this screen" on both People pages.
 
@@ -1062,8 +1062,8 @@ This seat built neither side. *Tried* is on a production build with invented peo
 | J3 | Low, *confirmed* | `person-screen.tsx:443` | With `seen` taken out of the page's *Suspend*, all 3,990 of web's unit tests pass, and the journey cancels that question. A later change could suspend somebody HR has just put back | One test, or the journey presses it there on a stale page |
 | J4 | Low, *confirmed* | `admin/users/[id]/page.tsx:85` | With the page never reading what stands in the name, the same tests pass and no journey looks for that section | One test of the page |
 
-**Rules taken out, one at a time, all put back:** `handsOver()` without who can still sign in, *Send invitation again* without the company condition, the band's *Suspend* without its step: each failed a test that names it. J3 and J4 failed none.
+**Rules taken out, one at a time, all put back:** `handsOver()` without who can still sign in, *Send invitation again* without the company condition, the band's *Suspend* without its step, a person's page read whatever the company, the number without whom the night closed: each failed a test that names it. J3 and J4 failed none.
 
 **The builder's open items:** the phone's 4 pixels: right, low (about 5 in my picture). Beyond 100 people: right, low, read only. "Invited already" said nowhere: right, low; no screen reads `alreadyInvited`. The commands that wait for `seen`: right, no finding. The two helpers: right, no finding.
 
-**Run:** `pnpm build`; `person-leaves` and `settings-people` on a desktop and a phone, pictures ignored: 45 passed, 3 skipped (phone only); my walk. **Not run:** the dark project, every other journey, the pictures against their stored ones, the whole suites, lint and types. **Left out for time:** signing out a browser or a phone by hand, the notice and the push delivered.
+**Run:** `pnpm build`; `person-leaves` and `settings-people` on a desktop and a phone, pictures ignored: 45 passed, 3 skipped (phone only); `person-leaves.test.ts` and `people.test.ts` on Postgres, 91 passed; my walk. **Not run:** the dark project, every other journey, the pictures against their stored ones, the whole suites, lint and types. **Left out for time:** signing out a browser or a phone by hand, the notice and the push delivered. The slot's database (54331) holds my invented people.
