@@ -56,6 +56,7 @@ const item = { entityId: 1, itemId: newId() };
 const CALLS: Record<keyof typeof actions, () => Promise<Outcome>> = {
   listHubNames: () => actions.listHubNames(),
   listStockItems: () => actions.listStockItems({}),
+  listReceiptsToPutAway: () => actions.listReceiptsToPutAway({ entityId: 1 }),
   listRunningLow: () => actions.listRunningLow({ entityId: 1 }),
   readStockTabs: () => actions.readStockTabs({ tabs: ['items'] }),
   readItemOrders: () => actions.readItemOrders(item),

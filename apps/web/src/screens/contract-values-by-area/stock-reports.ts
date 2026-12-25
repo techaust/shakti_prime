@@ -23,6 +23,7 @@ export const INVENTORY_HOME_FIGURES = [
   'claimsSerialIdentified',
   'claimsReplacementIssued',
   'supplierClaims',
+  'toPutAway',
   'belowReorder',
   'noMovement',
   'inQuarantine',

@@ -302,6 +302,7 @@ const eventCatalogue = {
       'Stock moved in a company: up to 200 movements of the batch with their items, bins, quantities and reasons (never a cost), and how many it held.',
     emittedBy: [
       'inventory.stock.transfer',
+      'inventory.receipt.put_away',
       'inventory.stock.adjust',
       'inventory.stock.reverse',
       'imports.job.commit_batch',

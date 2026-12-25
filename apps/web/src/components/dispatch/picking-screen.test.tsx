@@ -350,8 +350,11 @@ describe('leaving the page', () => {
     await acted(() =>
       back()?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })),
     );
-    await settled();
-    expect(document.body.textContent).toContain('Leave without saving what you scanned?');
+    // The question's code comes on its own, a moment after the press.
+    await vi.waitFor(async () => {
+      await settled();
+      expect(document.body.textContent).toContain('Leave without saving what you scanned?');
+    });
     expect(document.body.textContent).toContain('1 serial number is scanned and not saved.');
   });
 });

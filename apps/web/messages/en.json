@@ -4427,6 +4427,7 @@
       "binUpdate": "Bin changed",
       "binArchive": "Bin archived",
       "stockTransfer": "Stock moved between bins",
+      "receiptPutAway": "Received goods put on their shelves",
       "stockAdjust": "Stock adjusted",
       "stockReverse": "Stock movement reversed",
       "warrantyRaise": "Warranty claim raised",

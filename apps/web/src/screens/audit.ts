@@ -142,6 +142,7 @@ const ACTIONS = {
   'inventory.bin.update': 'binUpdate',
   'inventory.bin.archive': 'binArchive',
   'inventory.stock.transfer': 'stockTransfer',
+  'inventory.receipt.put_away': 'receiptPutAway',
   'inventory.stock.adjust': 'stockAdjust',
   'inventory.stock.reverse': 'stockReverse',
   // H3 stock counts
