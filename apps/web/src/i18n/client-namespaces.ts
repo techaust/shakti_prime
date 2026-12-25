@@ -244,6 +244,8 @@ export const CLIENT_SCOPES = {
     'companies',
     // J3: Settings › Document requirements.
     'documents',
+    // The boxes of the change of password and of the code.
+    'fields',
     'files',
     'finance',
     'leadSources',
