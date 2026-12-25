@@ -17,6 +17,5 @@ export function sentWith(
   openedFor: OpenedFor | undefined,
 ): SentWith | string | undefined {
   if (openedFor === undefined) return key;
-  const { person, companies } = openedFor;
-  return { ...(key === undefined ? {} : { key }), person, openedFor: [...companies] };
+  return { key, person: openedFor.person, openedFor: [...openedFor.companies] };
 }

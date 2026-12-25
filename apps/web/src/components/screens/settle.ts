@@ -33,6 +33,9 @@ export function mayBeSaved(failure: { error: string }): boolean {
   return failure.error === 'internal' || failure.error === 'connection_lost';
 }
 
+/** The answer to a page whose person is not the one signed in. */
+const NOT_ITS_PERSONS = { ok: false, error: 'person_changed' } as const;
+
 /**
  * Waits for a server action's answer. An action never throws (it answers an `ActionResult`), so a
  * rejected call means the answer never arrived: the connection dropped (`connection_lost`), or the
@@ -50,7 +53,7 @@ export function mayBeSaved(failure: { error: string }): boolean {
 export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<ActionResult<T>> {
   // Under the cover nothing is sent: it would be asked as the second person, and an answer can bring
   // their page with it, in place of the one kept here.
-  if (isCovered()) return { ok: false, error: 'person_changed' };
+  if (isCovered()) return NOT_ITS_PERSONS;
   let result: ActionResult<T>;
   try {
     result = await call();
@@ -58,13 +61,11 @@ export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<A
     const error: ErrorKey = connectionDropped(e) ? 'connection_lost' : 'internal';
     return { ok: false, error };
   }
-  if (isForAnother(result.person)) {
+  // For somebody else, or for nobody, whose sign-in ended while the page was being covered: it waits
+  // for its own person then, and does not go to sign-in.
+  if (isForAnother(result.person) || (result.person === undefined && isCovered())) {
     personChanged();
-    result = { ok: false, error: 'person_changed' };
-  } else if (!result.ok && result.error === 'unauthorized' && isCovered()) {
-    // Covered while it was on its way, and nobody is signed in now. The page waits for its own
-    // person, and does not go to sign-in.
-    result = { ok: false, error: 'person_changed' };
+    return NOT_ITS_PERSONS;
   }
   if (!result.ok) await errorWords.ready(result.error);
   return result;

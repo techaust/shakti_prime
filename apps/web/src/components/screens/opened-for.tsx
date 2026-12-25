@@ -82,9 +82,8 @@ export function lookIfChanged(error: string): void {
  * asks first where something is in hand; for another person it is covered. An ordinary press of a
  * link finds both the same, and nothing waits.
  *
- * A page that comes for others is not even drawn, so nothing of it stays when it is drawn again for
- * the right ones; a page that was here already is only hidden, with what was typed in it. Another
- * person's page is not put in its place, not even hidden: what was typed would go with it.
+ * A page that comes for others is not even drawn. One that was here already stays as it was drawn
+ * last, only hidden: were theirs put in its place, what was typed in it would go with it.
  */
 export function InViewOnly({
   person,
@@ -99,10 +98,8 @@ export function InViewOnly({
   const frame = useContext(PageOf);
   const own = (frame?.person ?? '') === person;
   const same = own && String(frame?.companies ?? '') === companies;
-  const [shown, setShown] = useState(same);
-  const [kept, setKept] = useState(children);
-  if (same && !shown) setShown(true);
-  if (own && kept !== children) setKept(children);
+  const [kept, setKept] = useState(same ? children : null);
+  if (same && kept !== children) setKept(children);
   useEffect(() => {
     if (!own) personChanged();
     else if (!same) lookAgain();
@@ -116,7 +113,7 @@ export function InViewOnly({
           className="bg-surface-3 h-40 animate-pulse rounded-sm motion-reduce:animate-none"
         />
       )}
-      <div className={same ? 'contents' : 'hidden'}>{shown ? (own ? children : kept) : null}</div>
+      <div className={same ? 'contents' : 'hidden'}>{same ? children : kept}</div>
     </>
   );
 }
