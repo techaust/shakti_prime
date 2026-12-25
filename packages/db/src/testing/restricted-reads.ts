@@ -115,6 +115,8 @@ export const REVIEWED_COLUMNS: Readonly<Record<string, string>> = {
     'a sale’s value with GST from the order’s snapshot (a delivery’s, never a transfer’s), read by the order’s readers and the e-way bill gate (D2)',
   'dispatch_lines.value':
     'the picked share of the order line’s total with GST, a sale’s price from the order, never a cost (D2)',
+  'dispatch_lines.kit_value':
+    'the worth of the kit a line is a part of, a sale’s total from the order, never a cost (fu-goods-parts)',
   'po_lines.tax_rate_id':
     'the GST rate the line is taxed at, a tax version, not a supplier rate (U2)',
   'po_lines.tax_rate_pct': 'the GST percentage of that tax version, not a supplier rate (U2)',
@@ -167,13 +169,6 @@ export interface RestrictedDefiner {
  * (`procurement.po.print`, the vendor's PDF; U2): the registry's one exception.
  */
 export const RESTRICTED_DEFINERS = {
-  'app.dispatch_gate(dispatches)': {
-    of: 'D2',
-    reads: ['dispatch_costs'],
-    checks:
-      'none of its own: called only inside D2’s depart definer, which checks inventory.dispatch.write',
-    answers: 'closed',
-  },
   'app.dispatch_needs_eway(uuid)': {
     of: 'D2',
     reads: ['dispatch_costs'],
@@ -181,7 +176,7 @@ export const RESTRICTED_DEFINERS = {
       'inventory.stock.read, inventory.dispatch.write or inventory.eway.write for the company',
     answers: 'nothing',
   },
-  'app.dispatch_ready(uuid,text,integer,text,jsonb,text,text,text)': {
+  'app.dispatch_ready(uuid,text,integer,text,jsonb,text,text,text,jsonb)': {
     of: 'D2',
     reads: ['item_costs', 'dispatch_costs'],
     checks: 'inventory.dispatch.write for the company',

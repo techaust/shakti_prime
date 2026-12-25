@@ -1,6 +1,7 @@
 // The delivery challan's structure (D2, docs/03-roadmap-appendix/phase3.md §8.1), without Chromium:
 // the lines with quantities, HSN, serials and their value with GST; a kit as the order's one kit
-// line with its value and its components under it with no value; a transfer with no value at all.
+// line with its value and its components under it, each at its own; a part of a kit without values;
+// a transfer with no value at all.
 import type { ChallanForPrint } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import type { CompanyPrint } from './company';
@@ -52,6 +53,7 @@ const delivery: ChallanForPrint = {
       kit: false,
       qty: '1.000',
       value: '20000.00',
+      partOfValue: null,
       serials: ['SP-0001'],
       components: [],
     },
@@ -63,6 +65,7 @@ const delivery: ChallanForPrint = {
       kit: true,
       qty: '1',
       value: '47200.00',
+      partOfValue: null,
       serials: [],
       components: [
         {
@@ -70,6 +73,7 @@ const delivery: ChallanForPrint = {
           description: 'Solar panel 540 W',
           unit: 'nos',
           qty: '6.000',
+          value: '30100.00',
           serials: [],
         },
         {
@@ -77,6 +81,7 @@ const delivery: ChallanForPrint = {
           description: 'Inverter 3 kW',
           unit: 'nos',
           qty: '1.000',
+          value: '17100.00',
           serials: ['IN-9'],
         },
       ],
@@ -121,7 +126,7 @@ describe('the delivery challan', () => {
     expect(page).not.toContain('Total value with GST');
   });
 
-  it('prints each line with its value, a kit once with its value and its parts without one', () => {
+  it('prints each line with its value, a kit with its value and each of its parts with its own', () => {
     const { html } = renderChallan(delivery, company, '2026-11-29');
     expect(html).toContain('Delivery challan');
     expect(html).toContain('SS/DC/2026-27/0003');
@@ -133,12 +138,45 @@ describe('the delivery challan', () => {
     expect(html).toContain('20,000.00');
     expect(html).toContain('47,200.00');
     expect(html).toContain('₹67,200.00');
-    // The kit's parts, in the kit's own line, with their quantities and serials and no value.
+    // The kit's parts, in the kit's own line, with their quantities, values and serials.
     const parts = /<ul class="parts">([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? '';
     expect(words(html)).toContain('In this kit:');
-    expect(words(parts)).toContain('Solar panel 540 W, PANEL-540 6 nos');
-    expect(words(parts)).toContain('Inverter 3 kW, INV-3KW 1 nos Serial numbers: IN-9');
-    expect(parts).not.toMatch(/\d,?\d{3}\.\d{2}/);
+    expect(words(parts)).toContain('Solar panel 540 W, PANEL-540 6 nos, ₹30,100.00');
+    expect(words(parts)).toContain('Inverter 3 kW, INV-3KW 1 nos, ₹17,100.00 Serial numbers: IN-9');
+  });
+
+  it('says that a kit goes in part, and never counts what is not there', () => {
+    const [pump, kit] = delivery.lines;
+    if (pump === undefined || kit === undefined) throw new Error('no lines');
+    const inverter = kit.components.slice(1);
+    const page = (line: ChallanForPrint['lines'][number], total: string) =>
+      words(
+        renderChallan(
+          { ...delivery, lines: [pump, line], consignmentValue: total },
+          company,
+          '2026-11-29',
+        ).html,
+      );
+    const priced = page({ ...kit, qty: '0', value: '17100.00', components: inverter }, '37100.00');
+    expect(priced).toContain('In part');
+    expect(priced).toContain('INV-3KW 1 nos, ₹17,100.00');
+    expect(priced).toContain('Total value with GST ₹37,100.00');
+    expect(priced).not.toContain('Part of a kit');
+    // One part of the kit had no price: the paper names the kit's worth, and adds up nothing.
+    const unpriced = page(
+      {
+        ...kit,
+        qty: '0',
+        value: null,
+        partOfValue: '47200.00',
+        components: inverter.map((part) => ({ ...part, value: null })),
+      },
+      '67200.00',
+    );
+    expect(unpriced).toContain('Part of a kit worth ₹47,200.00 with GST');
+    expect(unpriced).toContain('INV-3KW 1 nos Serial numbers: IN-9');
+    expect(unpriced).not.toContain('Total value with GST');
+    expect(unpriced).not.toContain('67,200.00');
   });
 
   it('prints a line to write on for each thing that is not recorded yet, and no line when all are', () => {

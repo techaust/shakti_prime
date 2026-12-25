@@ -32,6 +32,7 @@ import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { assertWholePieces } from '../../stock/whole-pieces';
 import { requireEntity } from '../crm/opportunity-shared';
+import { dispatchShares } from './dispatch-consignment';
 import {
   dispatchCall,
   dispatchRecord,
@@ -246,8 +247,8 @@ async function assertPicksAsRead(
 
 /**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
- * `challan` series in this transaction (no gaps), the packages recorded, the value set; the
- * challan's PDF prints from `print.document.requested`. The packages' labels are
+ * `challan` series in this transaction (no gaps), the packages recorded, and each line given what
+ * it is worth (`dispatchShares()`), which decides whether an e-way bill is needed; the challan's PDF prints from `print.document.requested`. The packages' labels are
  * printed on their own, with `inventory.label.print`. The page sends what it showed picked
  * (`seen`), since the challan names what is picked by then.
  * `inventory.dispatch.write`.
@@ -267,6 +268,8 @@ export const readyDispatch = defineCommand({
       now: ctx.now,
       params: {},
     });
+    // The order's lock first, for the values and all that follows, then the number's.
+    const shares = await dispatchShares(ctx, d.id);
     const number = await nextDocumentNo(
       ctx,
       d.entityId,
@@ -283,7 +286,8 @@ export const readyDispatch = defineCommand({
       ctx.tx,
       sql`select app.dispatch_ready(${d.id}::uuid, ${number.fy}, ${number.no}::integer,
                  ${number.formatted}, ${packages}::jsonb, ${input.vehicleNo ?? null},
-                 ${input.driverName ?? null}, ${input.driverPhone ?? null}) as "challanId"`,
+                 ${input.driverName ?? null}, ${input.driverPhone ?? null},
+                 ${JSON.stringify(shares)}::jsonb) as "challanId"`,
     );
     if (!row) throw new DomainError('internal', 'the dispatch answered no challan');
     if (input.seen !== undefined) await assertPicksAsRead(ctx, d.id, input.seen);

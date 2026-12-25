@@ -110,7 +110,7 @@ export async function Carries({
 }) {
   const t = await getTranslations('dispatch.sheet');
   const picking = dispatch.state === 'draft';
-  const valued = dispatch.lines.some((line) => line.value !== null);
+  const valued = dispatch.lines.some((line) => line.value !== null || line.kitValue !== null);
   const shelfOf = (line: DispatchLineDto) => bins?.lines.find((entry) => entry.lineId === line.id);
   return (
     <Section title={t('linesCaption')} note={String(dispatch.lines.length)}>
@@ -174,7 +174,11 @@ export async function Carries({
                   align: 'end' as const,
                   numeric: true,
                   cell: (line: DispatchLineDto) =>
-                    line.value === null ? '' : formatRupees(line.value),
+                    line.value !== null
+                      ? formatRupees(line.value)
+                      : line.kitValue !== null
+                        ? t('ofKitWorth', { value: formatRupees(line.kitValue) })
+                        : '',
                 },
               ]
             : []),
@@ -263,7 +267,18 @@ export async function DispatchSheet({
     ),
     ...(dispatch.consignmentValue === null
       ? []
-      : [fact('value', formatRupees(dispatch.consignmentValue), true)]),
+      : [
+          fact(
+            'value',
+            <>
+              {formatRupees(dispatch.consignmentValue)}
+              {dispatch.valuedByKit ? (
+                <span className={`${muted} block font-normal`}>{t('trip.wholeKit')}</span>
+              ) : null}
+            </>,
+            true,
+          ),
+        ]),
     fact('vehicle', dispatch.vehicleNo ?? t('trip.notRecorded'), true),
     ...(dispatch.driverName === null && dispatch.driverPhone === null
       ? []

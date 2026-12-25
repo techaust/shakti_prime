@@ -28,6 +28,7 @@ const dispatch = {
       hsn: null,
       serials: [],
       value: null,
+      kitValue: null,
       qty: '2.000',
       qtyPicked: '0.000',
     },
@@ -50,6 +51,31 @@ describe('what a dispatch carries', () => {
     expect(hidden).toContain('Being counted');
     expect(hidden).not.toContain('No bin holds it');
     expect(await carried({ bins: [], counted: false })).toContain('No bin holds it');
+  });
+});
+
+describe('what a part of a kit is worth', () => {
+  const line = { ...dispatch.lines[0], kitName: 'Rooftop kit 3 kW' };
+  const drawn = async (value: string | null, kitValue: string | null) =>
+    renderToStaticMarkup(
+      <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+        {await Carries({
+          dispatch: {
+            ...dispatch,
+            state: 'ready',
+            lines: [{ ...line, value, kitValue }],
+          } as unknown as DispatchSheetDto,
+          bins: undefined,
+        })}
+      </NextIntlClientProvider>,
+    );
+
+  it('is its own value, or where it has none the worth of its kit, said to be that', async () => {
+    const own = await drawn('19302.13', null);
+    expect(own).toContain('₹19,302.13');
+    expect(own).not.toContain('Part of a kit worth');
+    expect(await drawn(null, '151200.00')).toContain('Part of a kit worth ₹1,51,200.00');
+    expect(await drawn(null, null)).not.toContain('₹');
   });
 });
 

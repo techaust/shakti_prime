@@ -317,7 +317,7 @@ export type ChallanPdfDto = z.infer<typeof ChallanPdfDto>;
 
 const PrintSerials = z.array(z.string());
 
-/** One line of a printed challan: an item, or a kit with its components under it (no values). */
+/** One line of a printed challan: an item, or a kit with its components under it. */
 export const ChallanPrintLineSchema = z
   .object({
     sku: z.string(),
@@ -325,9 +325,15 @@ export const ChallanPrintLineSchema = z
     hsn: z.string().nullable(),
     unit: z.string(),
     kit: z.boolean(),
+    /** For a kit, the whole kits this dispatch carries: 0 when it goes in part. */
     qty: z.string(),
-    /** The line's value with GST; null on a transfer, whose value would be a cost. */
+    /**
+     * The value with GST of what goes; null on a transfer, whose value would be a cost, and for a
+     * part of a kit whose parts have no values of their own (`partOfValue`).
+     */
     value: z.string().nullable(),
+    /** The worth with GST of the kit the goods are a part of, where that is all that is known. */
+    partOfValue: z.string().nullable(),
     serials: PrintSerials,
     components: z.array(
       z
@@ -336,6 +342,8 @@ export const ChallanPrintLineSchema = z
           description: z.string(),
           unit: z.string(),
           qty: z.string(),
+          /** The part's own value with GST; null where its kit is valued as a whole. */
+          value: z.string().nullable(),
           serials: PrintSerials,
         })
         .strict(),
@@ -514,9 +522,11 @@ export const DispatchLineDto = z
     qtyPicked: StockQtySchema,
     /**
      * The line's value with GST, for a delivery from `ready` on, to whoever reads an order's
-     * amounts; never a transfer's.
+     * amounts; never a transfer's, nor a part's of a kit that is valued as a whole.
      */
     value: z.string().nullable(),
+    /** The worth with GST of the kit it is a part of, where a part had no price of its own. */
+    kitValue: z.string().nullable(),
     serials: z.array(z.string()),
   })
   .strict();
@@ -543,6 +553,8 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   driverPhone: z.string().nullable(),
   addressLines: z.array(z.string()),
   consignmentValue: z.string().nullable(),
+  /** The value counts a whole kit, since a part of it had no price when the order was made. */
+  valuedByKit: z.boolean(),
   needsEwayBill: z.boolean().nullable(),
   cancelReason: z.string().nullable(),
   arrivalPhotoFileId: IdSchema.nullable(),

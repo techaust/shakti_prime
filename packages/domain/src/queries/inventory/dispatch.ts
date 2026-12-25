@@ -286,7 +286,7 @@ interface SheetExtra {
  * `inventory.dispatch.read`: one dispatch's sheet: its lines with what was picked and their serials,
  * its packages, challan and e-way bills, the vehicle and the arrival. A delivery's line values and
  * consignment value are the order's prices with GST, the line values only for whoever reads an
- * order's amounts; a transfer's consignment value is a cost and comes only to a holder of
+ * order's amounts, while whether a whole kit was counted is told to everyone; a transfer's consignment value is a cost and comes only to a holder of
  * `finance.cost.read`, its lines never with a value.
  */
 export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<DispatchSheetDto> {
@@ -318,6 +318,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
            (select sol.description from sales_order_lines sol
              where sol.id = l.sales_order_line_id and sol.kit_id is not null) as "kitName",
            l.qty::text as qty, l.qty_picked::text as "qtyPicked", l.value::text as value,
+           l.kit_value::text as "kitValue",
            coalesce((select array_agg(s.serial_no order by s.serial_no)
                        from dispatch_serials ds join serials s on s.id = ds.serial_id
                       where ds.dispatch_line_id = l.id), '{}') as serials
@@ -357,6 +358,7 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
     driverPhone: row.driverPhone,
     addressLines: addressLinesOf(facts),
     consignmentValue: value,
+    valuedByKit: lines.some((l) => l.kitValue !== null),
     needsEwayBill: row.needsEwayBill,
     cancelReason: row.cancelReason,
     arrivalPhotoFileId: row.arrivalPhotoFileId,
@@ -369,7 +371,11 @@ export async function readDispatchSheet(ctx: Ctx, rawInput: unknown): Promise<Di
             pdfFileId: row.challanPdfFileId,
             cancelledPdfFileId: row.challanCancelledPdfFileId,
           },
-    lines: lines.map((l) => ({ ...l, value: transfer || noAmounts ? null : l.value })),
+    lines: lines.map((l) => ({
+      ...l,
+      value: transfer || noAmounts ? null : l.value,
+      kitValue: noAmounts ? null : l.kitValue,
+    })),
     packages,
     ewayBills: bills.map((b) => ({
       ...b,

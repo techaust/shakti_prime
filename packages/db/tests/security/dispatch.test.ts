@@ -209,8 +209,9 @@ describe('the dispatch definers check their own grant and company', () => {
       ['pick', sql`select app.dispatch_pick(${ids.transfer}::uuid, ${ids.line}::uuid, 1, null)`],
       [
         'ready',
-        sql`select app.dispatch_ready(${ids.transfer}::uuid, '2098-99', 1, 'X', '[]'::jsonb, null, null, null)`,
+        sql`select app.dispatch_ready(${ids.transfer}::uuid, '2098-99', 1, 'X', '[]'::jsonb, null, null, null, '[]'::jsonb)`,
       ],
+      ['consignment', sql`select app.dispatch_consignment(${ids.transfer}::uuid)`],
       ['depart', sql`select app.dispatch_depart(${ids.transfer}::uuid, null, null, null)`],
       ['deliver', sql`select app.dispatch_deliver(${ids.transfer}::uuid, ${newId()}::uuid)`],
       ['cancel', sql`select app.dispatch_cancel(${ids.transfer}::uuid, 'Refused cancel')`],

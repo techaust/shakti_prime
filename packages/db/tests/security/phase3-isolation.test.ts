@@ -565,7 +565,7 @@ const none = sql`null`;
 
 const CALLS: Readonly<Record<string, DefinerCall>> = {
   'app.dispatch_needs_eway(uuid)': { args: () => [id(ADDED.readyDispatch)] },
-  'app.dispatch_ready(uuid,text,integer,text,jsonb,text,text,text)': {
+  'app.dispatch_ready(uuid,text,integer,text,jsonb,text,text,text,jsonb)': {
     args: () => [
       id(ADDED.draftDispatch),
       sql`'2098-99'`,
@@ -575,6 +575,9 @@ const CALLS: Readonly<Record<string, DefinerCall>> = {
       none,
       none,
       none,
+      sql`(select jsonb_agg(jsonb_build_object('lineId', l.sales_order_line_id, 'itemId', l.item_id,
+                                               'value', '1.00', 'kitValue', null))
+             from dispatch_lines l where l.dispatch_id = ${id(ADDED.draftDispatch)})`,
     ],
   },
   'app.finance_alert_counts()': { args: () => [], by: 'system:workers' },

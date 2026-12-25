@@ -30,7 +30,7 @@ const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
  * One consignment from one hub (D2, docs/03-roadmap-appendix/phase3.md §8.1): a delivery of a
  * sales order to its customer, a customer collecting at the hub, or a transfer between two hubs
  * (no order). Its state is the `dispatch` machine. `consignment_value` is a sale's value: the
- * lines' value with GST from the order's snapshot, set by `app.dispatch_ready()` and read by the
+ * lines' value with GST by the order's own prices (`consignmentValue()` of the domain), set by `app.dispatch_ready()` and read by the
  * e-way bill gate of `app.dispatch_depart()`. A transfer's value is a cost (the moving average of
  * what was picked), so it is never here: it lives in `dispatch_costs`, which only a holder of
  * `finance.cost.read` reads. Every row and child row is written only by the dispatch definers (no
@@ -151,12 +151,6 @@ export const dispatches = pgTable(
 );
 
 /**
- * What a dispatch carries of one item (a kit line, each component): the order line's reserved
- * quantity at the hub when the dispatch was made (`qty`), and what was picked (`qty_picked`); the
- * rest of a partly reserved line stays on the order. `value` is the picked quantity's share of the
- * order line's total with GST, set on `ready` for a delivery; a transfer's lines carry none.
- */
-/**
  * A transfer's consignment value (D2): what was picked at the company's moving average, a cost.
  * Restricted: read only with `finance.cost.read` for the company, on both pools; written once, by
  * `app.dispatch_ready()` alone, and read by the e-way bill gate (`app.dispatch_gate()`) and the
@@ -182,6 +176,15 @@ export const dispatchCosts = pgTable(
   ],
 );
 
+/**
+ * What a dispatch carries of one item (a kit line, each component): the order line's reserved
+ * quantity at the hub when the dispatch was made (`qty`), and what was picked (`qty_picked`); the
+ * rest of a partly reserved line stays on the order. What it is worth is set on `ready` for a
+ * delivery, by `consignmentShares()` of the domain, in one of two ways: `value`, its own share of
+ * the order line's total with GST, by the parts' prices when the order was made; or `kit_value`,
+ * where a part of its kit had no price: the worth of the whole kits it can belong to, the same on
+ * each line of that kit and counted once in `consignment_value`. A transfer's lines carry neither.
+ */
 export const dispatchLines = pgTable(
   'dispatch_lines',
   {
@@ -198,6 +201,7 @@ export const dispatchLines = pgTable(
     qty: quantity('qty').notNull(),
     qtyPicked: quantity('qty_picked').notNull().default('0'),
     value: money('value'),
+    kitValue: money('kit_value'),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => principals.id),
@@ -220,6 +224,10 @@ export const dispatchLines = pgTable(
       sql`${t.qty} > 0 and ${t.qtyPicked} >= 0 and ${t.qtyPicked} <= ${t.qty}`,
     ),
     check('dispatch_lines_value_check', sql`${t.value} is null or ${t.value} >= 0`),
+    check(
+      'dispatch_lines_kit_value_check',
+      sql`${t.kitValue} is null or (${t.kitValue} >= 0 and ${t.value} is null)`,
+    ),
     index('dispatch_lines_order_line_idx').on(t.salesOrderLineId),
     index('dispatch_lines_item_idx').on(t.itemId),
   ],

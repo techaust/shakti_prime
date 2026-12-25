@@ -4,7 +4,8 @@
 // the packages stand first, each with a line to write on while it is not recorded, because the
 // challan is printed once and an e-way bill may be recorded after it; then the lines by order line
 // with their quantities, HSN, serials and value with GST (a challan for supply carries it), a kit's
-// parts under it without values; and room for whoever hands over and whoever receives to sign. A
+// parts under it, each at its own value; a part of a kit that has none says what the kit is worth,
+// and then no total is printed, since it would count goods that are not there; and room for whoever hands over and whoever receives to sign. A
 // transfer between the company's hubs prints the two hubs and no value, which would be a cost. Every
 // amount arrives computed by the domain; this only places it. Only the render worker prints it
 // (ADR 0009).
@@ -116,6 +117,13 @@ export function renderChallan(
           <div class="detail">${line.sku}</div>
           ${serials(line.serials)}
           ${
+            line.partOfValue === null
+              ? ''
+              : html`<div class="detail">
+                  ${t('challan.partOfKit', { value: formatAmount(line.partOfValue) })}
+                </div>`
+          }
+          ${
             line.components.length === 0
               ? ''
               : html`<div class="detail">${t('challan.kitParts')}</div>
@@ -125,7 +133,16 @@ export function renderChallan(
                         html`<li>
                           <div class="part">
                             <span>${part.description}, ${part.sku}</span
-                            ><span>${plainQty(part.qty)} ${unit(part.unit)}</span>
+                            ><span
+                              >${
+                                part.value === null
+                                  ? `${plainQty(part.qty)} ${unit(part.unit)}`
+                                  : t('challan.partValue', {
+                                      quantity: `${plainQty(part.qty)} ${unit(part.unit)}`,
+                                      value: formatAmount(part.value),
+                                    })
+                              }</span
+                            >
                           </div>
                           ${serials(part.serials)}
                         </li>`,
@@ -134,7 +151,9 @@ export function renderChallan(
           }
         </td>
         <td class="code">${line.hsn ?? ''}</td>
-        <td class="num">${plainQty(line.qty)} ${unit(line.unit)}</td>
+        <td class="num">
+          ${line.kit && line.qty === '0' ? t('challan.inPart') : `${plainQty(line.qty)} ${unit(line.unit)}`}
+        </td>
         ${
           transfer
             ? ''
@@ -145,7 +164,7 @@ export function renderChallan(
   const ending = html`${
     transfer
       ? html`<p class="aside">${t('challan.transferNote')}</p>`
-      : data.consignmentValue === null
+      : data.consignmentValue === null || data.lines.some((line) => line.partOfValue !== null)
         ? ''
         : totalAlone(t('challan.total'), data.consignmentValue)
   }

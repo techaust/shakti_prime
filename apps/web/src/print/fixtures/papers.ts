@@ -364,6 +364,7 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
       kit: i === 0,
       qty: line.qty,
       value: values[i % SEVEN.length] ?? null,
+      partOfValue: null,
       serials:
         i === 1
           ? Array.from({ length: 9 }, (_x, n) => `WR540-26-${String(88412 + n)}`)
@@ -378,6 +379,7 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
                 description: 'Pump, 5 HP, with its motor',
                 unit: 'nos',
                 qty: '1.000',
+                value: '112000.00',
                 serials: ['VK5-26-01183'],
               },
               {
@@ -385,6 +387,7 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
                 description: 'Pump cable, flat, 3 core',
                 unit: 'metre',
                 qty: '80.500',
+                value: '14070.00',
                 serials: [],
               },
               {
@@ -392,6 +395,7 @@ function challan(over: Partial<ChallanForPrint> = {}, count = 4): ChallanForPrin
                 description: 'Clamp and rope set',
                 unit: 'set',
                 qty: '1.000',
+                value: '4130.00',
                 serials: [],
               },
             ]
@@ -451,6 +455,24 @@ const withoutValues = (data: ChallanForPrint): ChallanForPrint => ({
   ...data,
   lines: data.lines.map((l) => ({ ...l, value: null })),
 });
+/** Two kits that go in part: the first's parts had prices, one of the second's had none. */
+function kitsInPart(): ChallanForPrint {
+  const [kit] = challan({}, 1).lines;
+  if (kit === undefined) throw new Error('no kit');
+  const pump = kit.components.slice(0, 1);
+  return challan({
+    lines: [
+      { ...kit, qty: '0', value: '112000.00', components: pump },
+      {
+        ...kit,
+        qty: '0',
+        value: null,
+        partOfValue: '130200.00',
+        components: pump.map((part) => ({ ...part, value: null, serials: ['VK5-26-01184'] })),
+      },
+    ],
+  });
+}
 
 function purchaseOrder(
   over: Partial<PurchaseOrderWithRatesDto> = {},
@@ -790,6 +812,7 @@ export function papers(images: PaperImages): Record<string, () => Promise<PrintD
     'challan-transfer': delivery(withoutValues(challan(TRANSFER))),
     'challan-many': delivery(challan({}, 40)),
     'challan-cancelled': delivery(challan(CANCELLED)),
+    'challan-kits-in-part': delivery(kitsInPart()),
     'challan-longest': delivery(
       challan({
         customerName: long(120, 'Ramesh Kumar Meena and Sons, '),
