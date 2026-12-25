@@ -550,11 +550,12 @@ Then `pnpm test:security` whole on a fresh database, the unit tests, the build w
 **Checks so far**
 | Check | On | Result |
 |---|---|---|
-| Lint, whole repository | `6da56756f` | clean |
-| Typecheck, all workspaces | the commit of this entry | 12 of 12 |
-| Unit tests | `6da56756f`, `web` its two failures after the mend | `web` 4,779 passed, 1 skipped; `domain` 4,845; `contracts` 399; `db` 259; `ui` 307; `tokens` 218; `copy-lint` 20; `voice` 51; `voice-agent` 72; `tally-connector` 151, 1 skipped |
+| Lint | whole repository on `6da56756f`; the files changed since on `8b58eb179` | clean |
+| Typecheck, all workspaces | the tree of `8b58eb179` | 12 of 12 |
+| Unit tests | `web` and `field` on `8b58eb179`; the others on `6da56756f` | `web` 4,779 passed, 1 skipped; `field` 702; `domain` 4,845; `contracts` 399; `db` 259; `ui` 307; `tokens` 218; `copy-lint` 20; `voice` 51; `voice-agent` 72; `tally-connector` 151, 1 skipped |
+| The `web` files on Postgres this round touched, six of them, on a used database | `8b58eb179` | 144 passed |
 | Build and `js-budget` | `efc06f8d5` | 185 pages within their limits, none raised here |
-| Format, copy lint, `db:generate`, `db:docs` | the commit of this entry | clean |
+| Format, copy lint, `db:generate`, `db:docs` | the tree of `8b58eb179` | clean |
 | Links of the documents | `efc06f8d5` | 3 bad ones, all the joined tree's |
 
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
