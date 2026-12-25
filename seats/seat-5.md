@@ -1,7 +1,15 @@
 seat: 5
 max_agents: 2
-updated: 25-12-2026 12:32 UTC
+updated: 25-12-2026 12:36 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1186
+role: fix
+branch: feat/vs-insight
+run_file: docs/runs/phase7/vs-insight.md
+wait_for: none
+done_when: report: vs-insight ready
+note: Taken over from seat 17: built, the last join and the runs are missing. The lead's word at the end of the report is the list.
 
 lane: 1135
 role: review
