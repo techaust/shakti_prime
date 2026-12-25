@@ -31,7 +31,8 @@ const ASKS = `
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
-    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit`;
+    knowledge.playbook.resolve_conflict knowledge.transcript.correct
+    finance.expense.claim.update finance.expense.claim.submit`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -141,7 +142,7 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
   "an assistant's draft, which runs as the person who approves it in the Automation Inbox": `
     crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
   'another command, which runs it within its own change': `
-    projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
+    projects.slot.confirm crm.opportunity.stage.move`,
   'a new record, which nobody has read; its input asks for `seen` of a change': `
     projects.crew.save`,
   'an import, and its undo: the file is what was read': `
@@ -209,7 +210,7 @@ const SAFE: Readonly<Record<string, string>> = {
     inventory.dispatch.deliver inventory.return.dispose inventory.return.cancel
     inventory.surplus.reuse inventory.surplus.scrap integrations.dlq.replay
     webhooks.event.replay sales.order.confirm agents.inbox.approve agents.inbox.edit
-    agents.inbox.reject agents.inbox.dismiss knowledge.playbook.resolve_conflict
+    agents.inbox.reject agents.inbox.dismiss
     agents.inbox.complete procurement.quote.withdraw documents.intake.file
     documents.intake.reject procurement.po.close procurement.grn.reverse
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
