@@ -1,7 +1,15 @@
 seat: 13
 max_agents: 2
-updated: 25-12-2026 06:01 UTC
+updated: 25-12-2026 06:02 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1120
+role: fix
+branch: feat/vs-customers
+run_file: docs/runs/phase7/vs-customers.md
+wait_for: none
+done_when: report: vs-customers fixes
+note: The lead's ruling of 25-12-2026 at the end of the report is the list. Seat 5 looks at the data beside you (lane 1111): read its findings before you report. Do not take main in: it is about to move a great deal; the lead says when.
 
 lane: 1119
 role: review
