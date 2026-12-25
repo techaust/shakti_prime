@@ -1,6 +1,7 @@
 import type {
   JobCostRowDto,
   JobCostsAgainstBudgetDto,
+  ConfirmedOrdersDto,
   LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
   ProjectCycleDto,
@@ -75,7 +76,6 @@ const leads = (over: Partial<LeadsAndOrdersDto> = {}): LeadsAndOrdersDto => ({
     { key: 'b', name: 'Walk-in', ...totals, leads: 38, orders: 8 },
   ],
   totals,
-  confirmed: null,
   ...over,
 });
 const before = (over: Partial<typeof totals> = {}): ActionResult<LeadsAndOrdersBeforeDto> => ({
@@ -90,6 +90,7 @@ const leadsPage = (
     <LeadsReport
       report={report}
       earlier={Promise.resolve(earlier)}
+      confirmed={Promise.resolve({ ok: true, data: null })}
       period="this_month"
       allRows={false}
       allRowsHref={HREF}
@@ -139,36 +140,48 @@ describe('where leads and orders come from', () => {
   });
 
   it('sets the orders confirmed in the days beside those of the leads, as Home counts them (F3)', async () => {
-    const page = (report: LeadsAndOrdersDto, href?: Route) => (
+    const page = (
+      answer: ActionResult<ConfirmedOrdersDto | null>,
+      href?: Route,
+      report: LeadsAndOrdersDto = leads(),
+    ) => (
       <LeadsReport
         report={report}
         earlier={Promise.resolve(before())}
+        confirmed={Promise.resolve(answer)}
         period="this_month"
         allRows={false}
         allRowsHref={HREF}
         confirmedHref={href}
       />
     );
-    const confirmed = { orders: 105, ordersValue: '9876543.00' };
+    const confirmed = { ok: true, data: { orders: 105, ordersValue: '9876543.00' } } as const;
     const href = '/reports/fulfilment?company=1' as Route;
-    const said = await text(page(leads({ confirmed }), href));
+    const said = await text(page(confirmed, href));
     expect(said).toContain(
       'These are the orders of the leads that came in during these days, whenever the order was confirmed. 105 orders worth ₹98,76,543.00 were confirmed in these days, as Home counts them. See the orders confirmed in these days',
     );
-    expect(await sent(page(leads({ confirmed }), href))).toContain(`href="${href}"`);
+    expect(await sent(page(confirmed, href))).toContain(`href="${href}"`);
     // Whoever may not open them reads the count without the way there.
-    expect(await text(page(leads({ confirmed })))).not.toContain('See the orders');
-    expect(await text(page(leads({ confirmed, segment: 'farmer_pumps' }), href))).toContain(
+    expect(await text(page(confirmed))).not.toContain('See the orders');
+    expect(await text(page(confirmed, href, leads({ segment: 'farmer_pumps' })))).toContain(
       'For Farmer pumps, 105 orders worth ₹98,76,543.00 were confirmed in these days',
     );
-    const none = { orders: 0, ordersValue: '0.00' };
-    expect(await text(page(leads({ confirmed: none }), href))).toContain(
+    const none = { ok: true, data: { orders: 0, ordersValue: '0.00' } } as const;
+    expect(await text(page(none, href))).toContain(
       'No order was confirmed in these days, as Home counts them. ',
     );
-    // A team lead is told of no company's count, only which orders these are.
-    const lead = await text(page(leads(), href));
-    expect(lead).toContain('These are the orders of the leads that came in during these days');
-    expect(lead).not.toMatch(/as Home counts them|See the orders/);
+    // A team lead is told of no company's count, only which orders these are; so is anybody when
+    // the count could not be read, and the report beside it stands.
+    for (const untold of [
+      { ok: true, data: null },
+      { ok: false, error: 'internal' },
+    ] as const) {
+      const lead = await text(page(untold, href));
+      expect(lead).toContain('These are the orders of the leads that came in during these days');
+      expect(lead).toContain('Facebook adverts 252');
+      expect(lead).not.toMatch(/as Home counts them|See the orders/);
+    }
   });
 
   it('says there are no leads yet in place of a rate, and draws no empty table', async () => {

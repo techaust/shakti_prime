@@ -7,6 +7,7 @@ import {
   LeadsAndOrdersInput,
   ReportBeforeInput,
   ReportPageInput,
+  type ConfirmedOrdersDto,
   type JobCostsAgainstBudgetDto,
   type LeadsAndOrdersBeforeDto,
   type LeadsAndOrdersDto,
@@ -21,6 +22,7 @@ import {
   readJobCostsAgainstBudget as readJobCostsQuery,
   readLeadsAndOrdersBefore as readLeadsBeforeQuery,
   readLeadsAndOrders as readLeadsQuery,
+  readOrdersConfirmed as readConfirmedQuery,
   readReportBefore as readBeforeQuery,
   readReportPage as readPageQuery,
 } from '@shakti/domain';
@@ -83,6 +85,26 @@ export async function readLeadsAndOrdersBefore(
       (context) => readLeadsBeforeQuery(context, input),
       {
         name: 'readLeadsAndOrdersBefore',
+      },
+    );
+  });
+}
+
+/**
+ * The orders confirmed in its days, as Home counts them, read beside it; null for whoever Home
+ * shows no such count.
+ */
+export async function readOrdersConfirmed(
+  rawInput: unknown,
+): Promise<ActionResult<ConfirmedOrdersDto | null>> {
+  return toResult('readOrdersConfirmed', async () => {
+    const { principal, input, requestId } = await asking(LeadsAndOrdersInput, rawInput);
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => readConfirmedQuery(context, input),
+      {
+        name: 'readOrdersConfirmed',
       },
     );
   });

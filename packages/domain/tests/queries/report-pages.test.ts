@@ -41,6 +41,7 @@ import {
   readJobCostsAgainstBudget,
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
   readProjectCycle,
   readQuoteToOrder,
   readReportBefore,
@@ -351,23 +352,20 @@ describe('where leads and orders come from (point 3)', () => {
 describe('the orders confirmed in the days, beside the orders of these leads (review F3)', () => {
   // The fixture's month as it ends: the days so far are the whole month Home counts.
   const inMonth = () => new Date(`${data.to}T18:00:00+05:30`);
+  const input = (segment?: 'farmer_pumps' | 'dealer_wholesale') => ({
+    entityId: E,
+    period: 'this_month',
+    filters: segment === undefined ? {} : { segment },
+  });
   const read = (who: Principal, segment?: 'farmer_pumps' | 'dealer_wholesale') =>
-    as(who, (c) =>
-      readLeadsAndOrders(
-        c,
-        {
-          entityId: E,
-          period: 'this_month',
-          filters: segment === undefined ? {} : { segment },
-        },
-        inMonth(),
-      ),
-    );
+    as(who, (c) => readOrdersConfirmed(c, input(segment), inMonth()));
+  const ofLeads = async (who: Principal) =>
+    (await as(who, (c) => readLeadsAndOrders(c, input(), inMonth()))).totals;
 
   it('are the ones Home counts this month, for whoever Home answers', async () => {
     for (const role of ['executive', 'general_manager', 'accounts'] as const) {
       const who = data.people[role];
-      const { confirmed, totals } = await read(who);
+      const confirmed = await read(who);
       const [home] = (await as(who, (c) => homeSales(c, inMonth()))).filter(
         (company) => company.entityId === E,
       );
@@ -377,7 +375,7 @@ describe('the orders confirmed in the days, beside the orders of these leads (re
       });
       expect(confirmed?.orders, role).toBeGreaterThan(0);
       // They are another count than the orders of the leads of these days.
-      expect(confirmed?.orders, role).not.toBe(totals.orders);
+      expect(confirmed?.orders, role).not.toBe((await ofLeads(who)).orders);
     }
   });
 
@@ -388,7 +386,7 @@ describe('the orders confirmed in the days, beside the orders of these leads (re
     );
     for (const segment of ['farmer_pumps', 'dealer_wholesale'] as const) {
       const line = lines?.segments.find((l) => l.segment === segment);
-      expect((await read(who, segment)).confirmed, segment).toEqual({
+      expect(await read(who, segment), segment).toEqual({
         orders: line?.orders ?? 0,
         ordersValue: line?.ordersValue ?? '0.00',
       });
@@ -398,9 +396,8 @@ describe('the orders confirmed in the days, beside the orders of these leads (re
   it('are not told to a team lead, whom Home shows no such count', async () => {
     const who = data.people.sales_team_lead;
     await expect(as(who, (c) => homeSales(c, inMonth()))).rejects.toMatchObject(forbidden);
-    const page = await read(who);
-    expect(page.confirmed).toBeNull();
-    expect(page.totals.leads).toBe(3);
+    expect(await read(who)).toBeNull();
+    expect((await ofLeads(who)).leads).toBe(3);
   });
 });
 
@@ -419,6 +416,10 @@ describe('a page opened as the day ends (review F10)', () => {
     expect(
       (await as(who, (c) => readJobCostsAgainstBudget(c, opened, after))).answer,
     ).toMatchObject(days);
+    // The orders confirmed are those of that month too, not of the one that has begun.
+    expect(await as(who, (c) => readOrdersConfirmed(c, opened, after))).toEqual(
+      await as(who, (c) => readOrdersConfirmed(c, input, new Date(`${data.to}T18:00:00+05:30`))),
+    );
     const before = await as(who, (c) => readLeadsAndOrdersBefore(c, opened, after));
     expect(before.from).toBe(monthsAfter(-1, 1).toISOString().slice(0, 10));
     expect(
@@ -788,6 +789,7 @@ describe('the library of each role (point 1)', () => {
       await expect(as(who, (c) => readLeadsAndOrdersBefore(c, input))).rejects.toMatchObject(
         forbidden,
       );
+      await expect(as(who, (c) => readOrdersConfirmed(c, input))).rejects.toMatchObject(forbidden);
       for (const report of ['quote_to_order', 'fulfilment', 'project_cycle'] as const) {
         await expect(
           as(who, (c) => readReportBefore(c, { ...input, report })),
@@ -798,6 +800,9 @@ describe('the library of each role (point 1)', () => {
     const { executive } = people;
     await expect(
       as(executive, (c) => readLeadsAndOrdersBefore(c, { ...input, entityId: OTHER })),
+    ).rejects.toMatchObject(forbidden);
+    await expect(
+      as(executive, (c) => readOrdersConfirmed(c, { ...input, entityId: OTHER })),
     ).rejects.toMatchObject(forbidden);
     await expect(
       as(executive, (c) =>

@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import {
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
   readReportBefore,
   readReportPage,
 } from '../../actions/reports';
@@ -252,12 +253,14 @@ async function Figures({
   if (report === 'funnel') {
     // Asked for at once and waited for apart: the days on the page come first.
     const earlier = readLeadsAndOrdersBefore(input);
+    const confirmed = readOrdersConfirmed(input);
     return (
       <ReportOf answer={await readLeadsAndOrders(input)}>
         {(answer) => (
           <LeadsReport
             report={answer}
             earlier={earlier}
+            confirmed={confirmed}
             period={period}
             allRows={allRows}
             allRowsHref={allRowsHref}

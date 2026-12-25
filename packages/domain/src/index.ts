@@ -1758,6 +1758,7 @@ export {
   readJobCostsAgainstBudget,
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
   readReportBefore,
   readReportPage,
   reportLibrary,

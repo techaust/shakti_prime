@@ -15,6 +15,7 @@ const asked = vi.hoisted(() => ({
   step: 0,
   read: vi.fn<(input: { today?: string }) => Promise<unknown>>(),
   before: vi.fn<(input: { today?: string }) => Promise<unknown>>(),
+  confirmed: vi.fn<(input: { today?: string }) => Promise<unknown>>(),
   rows: vi.fn(),
   screen: undefined as ScreenAccess | undefined,
 }));
@@ -39,6 +40,7 @@ vi.mock('next-intl/server', () => ({
 vi.mock('../../actions/reports', () => ({
   readLeadsAndOrders: asked.read,
   readLeadsAndOrdersBefore: asked.before,
+  readOrdersConfirmed: asked.confirmed,
 }));
 vi.mock('../../actions/inventory-reports', () => ({
   readBackorders: asked.rows,
@@ -89,6 +91,7 @@ beforeEach(() => {
   const refused = { ok: false, error: 'internal' };
   asked.read.mockReset().mockResolvedValue(refused);
   asked.before.mockReset().mockResolvedValue(refused);
+  asked.confirmed.mockReset().mockResolvedValue(refused);
   asked.rows.mockReset();
 });
 afterEach(() => {
@@ -109,7 +112,7 @@ describe('the days of a page', () => {
     expect(page).toContain('01-12-2026');
     expect(page).toContain('31-12-2026');
     expect(page).not.toMatch(/2027/);
-    for (const read of [asked.read, asked.before]) {
+    for (const read of [asked.read, asked.before, asked.confirmed]) {
       expect(read).toHaveBeenCalledExactlyOnceWith(
         expect.objectContaining({ period: 'this_month', today: '2026-12-31' }),
       );

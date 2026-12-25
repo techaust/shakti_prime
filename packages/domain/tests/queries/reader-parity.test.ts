@@ -433,6 +433,7 @@ import {
   readJobCostVariance,
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
   readReportBefore,
   readReportPage,
 } from '../../src/queries/reports/index';
@@ -868,6 +869,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readLeadsAndOrdersBefore: (ctx) =>
     readLeadsAndOrdersBefore(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01' },
+    }),
+  readOrdersConfirmed: (ctx) =>
+    readOrdersConfirmed(ctx, {
       entityId: 1,
       period: 'dates',
       filters: { from: '2025-12-02', to: '2026-12-01' },

@@ -53,6 +53,7 @@ const {
   readJobCostsAgainstBudget,
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
   readReportBefore,
   readReportPage,
 } = await import('../src/actions/reports');
@@ -222,6 +223,7 @@ const SALES: Record<string, (entityId: number) => Promise<Answer>> = {
   'leads by caller': (e) => readLeadsAndOrders(page(e, { groupBy: 'caller' })),
   'leads by business line': (e) => readLeadsAndOrders(page(e, { groupBy: 'segment' })),
   'leads, the days before': (e) => readLeadsAndOrdersBefore(page(e)),
+  'leads, the orders confirmed in the days': (e) => readOrdersConfirmed(page(e)),
   'quotes by caller': (e) =>
     readReportPage({ report: 'quote_to_order', ...page(e, { groupBy: 'caller' }) }),
   'quotes, the days before': (e) => readReportBefore({ report: 'quote_to_order', ...page(e) }),

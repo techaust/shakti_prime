@@ -61,7 +61,6 @@ function leads(
         segment: null,
         truncated,
         rows,
-        confirmed: null,
         totals: {
           leads: sum((r) => r.leads),
           qualified: 0,

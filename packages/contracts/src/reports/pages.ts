@@ -163,8 +163,6 @@ export const LeadsAndOrdersDto = z
     /** More groups matched than the page keeps; the totals still count every lead. */
     truncated: z.boolean(),
     totals: LeadsAndOrdersFiguresDto,
-    /** Beside the orders of these leads; null for a reader Home shows no such count. */
-    confirmed: ConfirmedOrdersDto.nullable(),
   })
   .strict();
 export type LeadsAndOrdersDto = z.infer<typeof LeadsAndOrdersDto>;

@@ -1,12 +1,11 @@
 import {
+  ConfirmedOrdersDto,
   hasGrant,
   LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
   LeadsAndOrdersInput,
   REPORT_ROWS_MAX,
-  type ConfirmedOrdersDto,
   type LeadsAndOrdersFiguresDto,
-  type Segment,
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { isAgent } from '../../command/run-command';
@@ -21,14 +20,7 @@ import {
   type FunnelFiguresRow,
   type OrderFiguresRow,
 } from './lead-figures';
-import {
-  chosenPeriod,
-  comparedPeriod,
-  dayAsked,
-  requireReport,
-  type ReportCtx,
-  type ReportPeriod,
-} from './shared';
+import { chosenPeriod, comparedPeriod, dayAsked, requireReport, type ReportCtx } from './shared';
 
 type FiguresRow = FunnelFiguresRow & OrderFiguresRow;
 
@@ -65,24 +57,25 @@ function asked(ctx: ReportCtx, raw: unknown, now: Date) {
 /**
  * The orders confirmed in the days themselves, by Home's own statement (`salesBySegmentSql()`), for
  * whoever Home answers: a person who reads the company's leads. Null for anyone else. Row security
- * decides the orders, as it does there.
+ * decides the orders, as it does there. A read of its own, with the page's own input: over a year
+ * it takes 40 ms, which the report beside it need not wait for.
  */
-async function confirmedOrders(
+export async function readOrdersConfirmed(
   ctx: ReportCtx,
-  entityId: number,
-  period: ReportPeriod,
-  segment: Segment | null,
+  raw: unknown,
+  now: Date = new Date(),
 ): Promise<ConfirmedOrdersDto | null> {
+  const { entityId, segment, period } = asked(ctx, raw, now);
   if (isAgent(ctx.principal)) return null;
   if (!hasGrant(ctx.principal.permissions, 'crm.lead.read', 'entity')) return null;
   const lines = (await ctx.tx.execute(
     salesBySegmentSql([entityId], new Date(period.start), new Date(period.end)),
   )) as unknown as { segment: string | null; orders: number; orders_value: string }[];
   const counted = lines.filter((line) => segment === null || line.segment === segment);
-  return {
+  return ConfirmedOrdersDto.parse({
     orders: counted.reduce((n, line) => n + line.orders, 0),
     ordersValue: moneyFromPaise(counted.reduce((n, line) => n + toPaise(line.orders_value), 0n)),
-  };
+  });
 }
 
 /**
@@ -92,7 +85,7 @@ async function confirmedOrders(
  * once. A caller and a business line have no order figures: a lead's orders are told by where the
  * lead came from. Needs both reports' grants (`reports.read` and `crm.lead.read`); row security
  * decides the leads and their orders, so a team lead's page is their team's. Beside the orders of
- * these leads stand the orders confirmed in the days (`confirmedOrders()`), which Home counts.
+ * these leads the page sets the orders confirmed in the days (`readOrdersConfirmed()`).
  */
 export async function readLeadsAndOrders(
   ctx: ReportCtx,
@@ -102,8 +95,7 @@ export async function readLeadsAndOrders(
   const { entityId, groupBy, segment, period } = asked(ctx, raw, now);
   const group = LEAD_GROUPS[groupBy];
   const max = REPORT_ROWS_MAX.funnel;
-  const [found, confirmed] = await Promise.all([
-    ctx.tx.execute(sql`
+  const answered = (await ctx.tx.execute(sql`
     with l as materialized (${leadsQuotedWithOrdersSql(entityId, period, segment)}),
     g as (
       select false as is_total, ${group.key} as key, ${group.name} as name,
@@ -116,10 +108,7 @@ export async function readLeadsAndOrders(
     select * from g
     union all
     select true, null, null, ${FUNNEL_FIGURES}, ${ORDER_FIGURES} from l
-     order by is_total, leads desc, key nulls last`),
-    confirmedOrders(ctx, entityId, period, segment),
-  ]);
-  const answered = found as unknown as (FiguresRow & {
+     order by is_total, leads desc, key nulls last`)) as unknown as (FiguresRow & {
     is_total: boolean;
     key: string | null;
     name: string | null;
@@ -140,7 +129,6 @@ export async function readLeadsAndOrders(
     })),
     truncated: groups.length > max,
     totals: figuresOf(answered.find((r) => r.is_total) ?? NOTHING),
-    confirmed,
   });
 }
 

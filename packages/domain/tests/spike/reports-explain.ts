@@ -34,6 +34,7 @@ import {
   readLeadsAndOrders,
   readLeadsAndOrdersBefore,
   readLoanStatus,
+  readOrdersConfirmed,
   readProjectCycle,
   readQuoteToOrder,
   readReportBefore,
@@ -361,6 +362,9 @@ async function main(): Promise<void> {
         ),
       );
     }
+    await page(`page: the orders confirmed in a year, the ${name}`, who, (c) =>
+      readOrdersConfirmed(c, { entityId: E, period: 'dates', filters: lastYear }, NOW),
+    );
     await page(
       `page: leads and orders, only the comparison of a full year, the ${name}`,
       who,

@@ -26,7 +26,11 @@ export { readIncentiveStatements, readsEveryStatement } from './incentive-statem
 export { readJobCostVariance } from './job-cost-variance';
 // The report pages (docs/runs/phase7/vs-insight.md).
 export { readJobCostsAgainstBudget } from './job-costs-against-budget';
-export { readLeadsAndOrders, readLeadsAndOrdersBefore } from './leads-and-orders';
+export {
+  readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
+} from './leads-and-orders';
 export { reportLibrary } from './library';
 export { readReportBefore, readReportPage } from './report-page';
 

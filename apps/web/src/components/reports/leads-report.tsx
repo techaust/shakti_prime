@@ -1,4 +1,5 @@
 import type {
+  ConfirmedOrdersDto,
   LeadsAndOrdersBeforeDto,
   LeadsAndOrdersDto,
   LeadsAndOrdersFiguresDto,
@@ -11,7 +12,7 @@ import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { formatCount, formatRupees } from '../../screens/format';
 import { leadsAnswer, ordersPer100 } from '../../screens/report-answers';
@@ -41,6 +42,7 @@ const STAGES = ['leads', 'qualified', 'quoted', 'won'] as const;
 export async function LeadsReport({
   report,
   earlier,
+  confirmed,
   period,
   allRows,
   allRowsHref,
@@ -48,6 +50,8 @@ export async function LeadsReport({
 }: {
   report: LeadsAndOrdersDto;
   earlier: Promise<ActionResult<LeadsAndOrdersBeforeDto>>;
+  /** The orders confirmed in the days, read beside the report; null when they are not told. */
+  confirmed: Promise<ActionResult<ConfirmedOrdersDto | null>>;
   period: ReportPeriodChoice;
   allRows: boolean;
   allRowsHref: Route;
@@ -155,7 +159,13 @@ export async function LeadsReport({
                   },
                 ]}
               />
-              <OrdersConfirmed report={report} href={confirmedHref} />
+              <Suspense fallback={<ReportNote>{t('notes.ordersOfLeads')}</ReportNote>}>
+                <OrdersConfirmed
+                  confirmed={confirmed}
+                  segment={report.segment}
+                  href={confirmedHref}
+                />
+              </Suspense>
               {totals.leads === 0 ? null : (
                 <BarChart
                   caption={t('chart.leadsTitle')}
@@ -246,17 +256,21 @@ export async function LeadsReport({
 /**
  * Which orders the figures count, and beside them the orders confirmed in the days, by Home's own
  * count, for whoever Home shows it to (review F3): a reader who lays the two pages side by side
- * finds both numbers here, each with its name.
+ * finds both numbers here, each with its name. A count that could not be read is left out.
  */
 async function OrdersConfirmed({
-  report: { confirmed, segment },
+  confirmed: reading,
+  segment,
   href,
 }: {
-  report: LeadsAndOrdersDto;
+  confirmed: Promise<ActionResult<ConfirmedOrdersDto | null>>;
+  segment: LeadsAndOrdersDto['segment'];
   href: Route | undefined;
 }) {
   const t = await getTranslations('reportPages.notes');
   const names = await getTranslations('reports.segments');
+  const answer = await reading;
+  const confirmed = answer.ok ? answer.data : null;
   if (confirmed === null) return <ReportNote>{t('ordersOfLeads')}</ReportNote>;
   const values = {
     orders: confirmed.orders,
