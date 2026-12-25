@@ -27,9 +27,12 @@ const EmptyPhoneQuestion = onDemand(
   },
 );
 
-/** A row is narrow on a phone: with large text a button's words go on two lines, inside it. */
+/**
+ * A row is narrow on a phone: with large text a button's words go on two lines, inside it. In the
+ * table, whose last column is as narrow as what it holds, they stay on one.
+ */
 const WRAPS =
-  'h-auto min-h-8 max-w-full shrink py-1 whitespace-normal max-md:h-auto max-md:min-h-control-phone';
+  'h-auto min-h-8 max-w-full shrink py-1 whitespace-normal max-md:h-auto max-md:min-h-control-phone @md:whitespace-nowrap';
 
 /** An order to empty the phone stands: it is signed out, and what is on it is still there. */
 const isToEmpty = ({ empty }: MobileDeviceDto) => empty?.emptied === null;
@@ -58,7 +61,7 @@ export function PersonPhones({
   const [asked, setAsked] = useState<
     { phone: MobileDeviceDto; to: 'signOut' | 'empty' } | undefined
   >();
-  // What an act answered stands until the page is read again, also when that read is lost.
+  // What an act answered stands until the page is read again, however long that takes.
   const [since, setSince] = useState<{
     of: typeof data;
     phones: Readonly<Record<string, Partial<MobileDeviceDto>>>;
@@ -138,7 +141,7 @@ export function PersonPhones({
       const { empty } = phone;
       if (phone.emptiedWithColleague || (empty !== null && empty.toldAt !== null)) return null;
       return (
-        <span className="flex flex-wrap gap-2">
+        <span className="flex flex-wrap gap-2 @md:justify-end @3xl:flex-nowrap">
           {live ? (
             <Button
               ref={buttons.ref(`${phone.id} signOut`)}

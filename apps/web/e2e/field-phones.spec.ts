@@ -232,7 +232,7 @@ test.describe('as an Executive', () => {
     ).toBeVisible();
     await expect(first.getByText(new RegExp(colleague))).toHaveCount(0);
     await expect(first.getByRole('button')).toHaveCount(0);
-    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    await expectNoAxeViolations(page);
   });
 
   test('sees how a phone stands when somebody, or the phone, was first', async ({
@@ -315,23 +315,30 @@ test.describe('as an Executive', () => {
     await (
       await hydrated(item.getByRole('button', { name: `Sign out and empty ${phone.model}` }))
     ).click();
-    // The order goes through; the page read again after it is lost on the way.
-    let sent = 0;
-    await page.route('**/hr/phones**', async (route) => {
+    // The order goes through; the page read again after it is long on the way.
+    let read = 0;
+    let arrive = () => {};
+    const arrived = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await page.route('**/hr/phones/**', async (route) => {
       if (route.request().method() === 'POST') return route.fallback();
-      sent += 1;
-      return route.abort();
+      read += 1;
+      await arrived;
+      return route.fallback();
     });
     await page
       .getByRole('alertdialog', { name: `Empty ${phone.model}?` })
       .getByRole('button', { name: 'Sign out and empty' })
       .click();
     await expect(item.getByText('To be emptied', { exact: true })).toBeVisible();
-    await expect.poll(() => sent).toBeGreaterThan(0);
+    await expect.poll(() => read).toBeGreaterThan(0);
     await expect(item.getByText(/^The Executives of the company are told/)).toHaveCount(0);
     const register = item.getByRole('link', { name: 'Enter it in the register' });
     await expect(register).toBeVisible();
-    await page.unroute('**/hr/phones**');
+    arrive();
+    await page.unroute('**/hr/phones/**');
+    await expect(register).toBeVisible();
 
     await register.click();
     const record = page.getByRole('dialog', { name: 'Record a privacy incident' });
@@ -370,7 +377,7 @@ test.describe('as an Executive', () => {
     // it (reported to the shell, whose part it is), so the list is waited for as a person reads it.
     await expect(page).toHaveURL(/[?&]q=/);
     await people.getByRole('link', { name: owner, exact: true }).click();
-    const phones = dataGrid(page, 'Phones with the field app');
+    const phones = dataGrid(page, IN_HAND);
     const out = phones.getByRole('button', { name: `Sign out ${FIELD_PHONES.ownerModel}` });
     await (await hydrated(out)).click();
     const question = page.getByRole('alertdialog', {
@@ -385,9 +392,11 @@ test.describe('as an Executive', () => {
       ),
     ).toBeVisible();
     await expect(out).toHaveCount(0);
-    await page.locator('summary').filter({ hasText: 'Phones signed out' }).click();
+    await openFold(page);
     await expect(
-      dataGrid(page, 'Phones signed out of the field app').getByText('Signed out from the website'),
+      rowOf(dataGrid(page, SIGNED_OUT), FIELD_PHONES.ownerModel).getByText(
+        'Signed out from the website',
+      ),
     ).toBeVisible();
   });
 });
