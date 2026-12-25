@@ -577,7 +577,7 @@ export const choosePrivacyCopyChat = defineCommand({
       ),
     )) as unknown as PrivacyItemRow[];
     // Written, then taken back when it is not the caller's to open.
-    if (was === undefined || was.closed !== null) {
+    if (was?.closed !== null) {
       throw new DomainError('forbidden', 'the caller may not open this chat', {
         reason: 'privacy_item_hidden',
       });

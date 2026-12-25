@@ -181,12 +181,17 @@ describe('a chat with no customer, in the person’s copy', () => {
     const requestId = await inHand('access', about(c.person));
     for (const role of ['general_manager', 'tele_caller_cc', 'system:workers'] as const) {
       const who = await createTestPrincipal(role, [1]);
-      expect(await reasonOf(say(requestId, chat.thread, 'theirs', who)), role).toBeDefined();
-      expect(await reasonOf(askedOf(requestId, who)), role).toBeDefined();
+      await expect(say(requestId, chat.thread, 'theirs', who), role).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      await expect(askedOf(requestId, who), role).rejects.toMatchObject({ code: 'forbidden' });
     }
+    // An Executive of another company.
     const away = await createTestPrincipal('executive', [2]);
-    expect(await reasonOf(say(requestId, chat.thread, 'theirs', away))).toBeDefined();
-    expect(await reasonOf(askedOf(requestId, away))).toBeDefined();
+    await expect(say(requestId, chat.thread, 'theirs', away)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(askedOf(requestId, away)).rejects.toMatchObject({ code: 'forbidden' });
     for (const not of [elsewhere.thread, newId()]) {
       expect(await reasonOf(say(requestId, not, 'theirs'))).toBe('privacy_item_missing');
     }
@@ -304,7 +309,7 @@ function held(copy: Copy, where: string, value: string): boolean {
     if (typeof v === 'number' || /^-?\d+(\.\d+)?$/.test(value)) {
       if (Number(v) === Number(value)) return true;
     }
-    return String(typeof v === 'object' ? JSON.stringify(v) : v).includes(value);
+    return (typeof v === 'string' ? v : JSON.stringify(v)).includes(value);
   });
 }
 

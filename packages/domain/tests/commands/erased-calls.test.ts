@@ -167,7 +167,7 @@ function summarise(call: Call, during: () => Promise<unknown> = () => Promise.re
       paisePerHour: 3_000,
       durationMs: () => 60_000,
       transcribe: (_bytes, options) => {
-        options.sent?.(60_000);
+        options.sent(60_000);
         return Promise.resolve(
           `Namaste, main ${name}. ${call.mark}. Bore 187 feet, consumer ${call.consumerNo}.`,
         );
