@@ -200,4 +200,5 @@ First results, to be ranked at the end:
 - **The random play, seeds 1 to 60** (840 steps, 58 closings, 87 full writes, 402 pieces of work, two people on one phone): nothing twice, nothing lost once the phone said that it was kept, nothing under another person.
 - **Another person signing in** after the app was closed at each step (186 cases): nothing sent, shown or kept under them.
 - **The seven mends, each taken out:** a test goes red for every one.
+- **The store of `main`'s app, opened by this one** after a closing or a full write at each step (273 cases): it opens and goes on; the signature's fault is `main`'s too. **The sweep's rules, each taken out of the database:** 13 of 15 turn a test red. Seeds 1001 to 1120: nothing twice, lost or another's.
 
