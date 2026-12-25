@@ -158,7 +158,7 @@ export const UpdateReturnInput = z
     reason: Reason.optional(),
     lines: ReturnLines.optional(),
     /** The return the form opened with, whose lines it replaces as a whole. */
-    seen: ReturnAsRead.strict().optional(),
+    seen: ReturnAsRead.strict(),
   })
   .strict();
 export type UpdateReturnInput = z.input<typeof UpdateReturnInput>;
@@ -168,7 +168,7 @@ export const ReceiveReturnInput = z
   .object({
     entityId: EntityIdSchema,
     returnId: IdSchema,
-    seen: ReturnLinesAsRead.strict().optional(),
+    seen: ReturnLinesAsRead.strict(),
   })
   .strict();
 export type ReceiveReturnInput = z.input<typeof ReceiveReturnInput>;
@@ -181,7 +181,7 @@ export const SendReturnInput = z
     vehicleNo: VehicleNoSchema.optional(),
     ewbNo: EwayBillNoSchema.optional(),
     ewbValidUntil: z.iso.datetime().optional(),
-    seen: ReturnLinesAsRead.strict().optional(),
+    seen: ReturnLinesAsRead.strict(),
   })
   .strict()
   .refine((v) => (v.ewbNo === undefined) === (v.ewbValidUntil === undefined), {
@@ -303,7 +303,7 @@ export const UnholdSurplusInput = z
     entityId: EntityIdSchema,
     dispatchId: IdSchema,
     lineId: IdSchema.optional(),
-    seen: HeldLeftoversAsRead.strict().optional(),
+    seen: HeldLeftoversAsRead.strict(),
   })
   .strict();
 export type UnholdSurplusInput = z.input<typeof UnholdSurplusInput>;

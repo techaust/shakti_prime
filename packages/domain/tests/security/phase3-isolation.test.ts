@@ -100,7 +100,7 @@ import * as vendorRead from '../../src/queries/procurement/vendor-read';
 import { readArrivalRecord } from '../../src/queries/projects/field-records';
 import { readStockValuationReport } from '../../src/queries/reports/stock-valuation';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
-import { countSeen, orderSeen } from '../fixtures/seen';
+import { countSeen, orderSeen, returnSeen } from '../fixtures/seen';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   confirmedOrder,
@@ -333,7 +333,7 @@ beforeAll(async () => {
       lines: [{ sourceLineId: deliveryLine?.id, qty: '1' }],
     })
   ).returnId;
-  await act(manager, receiveReturn, { entityId: E, returnId: ids.customerReturn });
+  await act(manager, receiveReturn, await returnSeen(manager, E, ids.customerReturn));
   const [returnLine] = await asMigrator(
     (m) => m<{ id: string }[]>`
       select id from stock_return_lines where return_id = ${ids.customerReturn}`,
@@ -357,7 +357,7 @@ beforeAll(async () => {
       lines: [{ sourceLineId: received.receiptLines[ids.pump], qty: '1' }],
     })
   ).returnId;
-  await act(manager, sendReturn, { entityId: E, returnId: ids.supplierReturn });
+  await act(manager, sendReturn, await returnSeen(manager, E, ids.supplierReturn));
 
   // A return still to receive, of an item another order waits for.
   const waited = await freshItem(w);

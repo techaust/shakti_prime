@@ -31,7 +31,8 @@ const ASKS = `
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
-    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit`;
+    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -76,12 +77,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.stock.adjust': "An item's stock: Adjust",
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
-  },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
   },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',

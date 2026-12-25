@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { listedCompany } from '../app/(bos)/inventory/returns/companies';
-import { searchParam } from './grown-list';
 import {
   formerLeftovers,
   formerReturns,
@@ -68,7 +67,8 @@ describe('the returns screens’ helpers', () => {
     expect(lineQty('1.2345', '4.000')).toEqual({ kind: 'wrong', why: 'decimals' });
     expect(lineQty('0.0000001', '4.000')).toEqual({ kind: 'wrong', why: 'decimals' });
     expect(lineQty('4.0001', '4.000')).toEqual({ kind: 'wrong', why: 'over' });
-    for (const text of ['two', '7.', '1,5', '-3', '1e3', '1234567890']) {
+    expect(lineQty('1,200.5', '1500.000')).toEqual({ kind: 'qty', qty: '1200.5' });
+    for (const text of ['two', '7.', '1,5', '12,34', '-3', '1e3', '1234567890']) {
       expect(lineQty(text, '4.000'), text).toEqual({ kind: 'wrong', why: 'no_number' });
     }
   });
@@ -151,16 +151,6 @@ describe('the form of what comes back', () => {
         qtyScrapped: '0.000',
       }),
     ).toBe(0.1);
-  });
-});
-
-describe('what the address searches for', () => {
-  it('is what a person typed, without the spaces around it, 80 characters at most', () => {
-    expect(searchParam('  Hari  ')).toBe('Hari');
-    expect(searchParam('x'.repeat(90))).toHaveLength(80);
-    for (const nothing of [undefined, '', '   ', ['a', 'b']]) {
-      expect(searchParam(nothing)).toBeUndefined();
-    }
   });
 });
 

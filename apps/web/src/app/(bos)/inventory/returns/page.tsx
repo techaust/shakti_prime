@@ -74,7 +74,7 @@ export default async function ReturnsPage({
   const scope = entityId === undefined ? {} : { entityId };
   const ask = returnsAsk(query);
   const hubId = typeof query.hub === 'string' && UUID.test(query.hub) ? query.hub : undefined;
-  const q = searchParam(query.q);
+  const q = searchParam(query.q, 1);
   const steps = stepsParam(query.show);
   const now = new Date();
   const several = ids.length > 1 && entityId === undefined ? companies : undefined;

@@ -2,6 +2,7 @@
 // (docs/03-roadmap-appendix/phase3.md §9.1). Nothing here computes a value or a cost. Hiding a
 // button is a courtesy: every command checks again, and row security decides the rows.
 
+import { withoutCommas } from '@shakti/ui/commas';
 import { numberProblem } from '@shakti/ui/number-value';
 import type { Route } from 'next';
 import type { RETURN_STATES } from './contract-values';
@@ -209,8 +210,8 @@ export function lineQty(
   | { kind: 'none' }
   | { kind: 'qty'; qty: string }
   | { kind: 'wrong'; why: 'no_number' | 'over' | 'decimals' } {
-  const text = typed.trim();
-  if (text === '') return { kind: 'none' };
+  if (typed.trim() === '') return { kind: 'none' };
+  const text = withoutCommas(typed) ?? '';
   if (!/^\d{1,9}(\.\d+)?$/.test(text)) return { kind: 'wrong', why: 'no_number' };
   const qty = Number(text);
   if (qty === 0) return { kind: 'none' };

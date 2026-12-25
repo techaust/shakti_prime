@@ -306,6 +306,27 @@ describe('the vendor’s answer', () => {
     );
     expect(document.activeElement).toBe(came);
   });
+
+  it.each([
+    ['1,200', '1200.00'],
+    ['₹ 1,25,000.5', '125000.50'],
+    ['1,5', undefined],
+    ['12,50', undefined],
+    ['0', undefined],
+  ])('takes a credit note of “%s” as it was meant, or not at all', async (typed, creditAmount) => {
+    await mount(<AnswerDialog {...ask({ state: 'rma_raised', vendor: 'Vikas' })} />);
+    await click(radio(words.ask.credit));
+    await type(field('claim-credit'), typed);
+    await click(button(words.ask.answerSubmit));
+    await settled();
+    expect(field('claim-credit').value).toBe(typed);
+    if (creditAmount === undefined) {
+      expect(writes.settleWarrantyClaim).not.toHaveBeenCalled();
+      expect(page()).toContain(words.ask.amountWrong);
+    } else {
+      expect(writes.settleWarrantyClaim.mock.calls[0]?.[0]).toMatchObject({ creditAmount });
+    }
+  });
 });
 
 describe('a form that is fetched when it is asked for', () => {

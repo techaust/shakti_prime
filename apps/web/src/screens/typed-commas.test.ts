@@ -11,6 +11,7 @@ import { quantityFromTyped } from './inventory';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
 import { measurement } from './sizing';
 import { countedQtyFromTyped } from './stock-counts';
+import { lineQty } from './returns';
 import { loadFromTyped } from './subsidy';
 import { rateFromTyped } from './typed-rate';
 import { readTypedPrice } from './typed-price';
@@ -44,6 +45,10 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   'how many a kit holds': kitQuantity,
   'how much a bought unit holds': purchaseFactor,
   'the load of a connection': loadFromTyped,
+  'what comes back, goes back or is left over': (typed) => {
+    const read = lineQty(typed, '999999.000');
+    return read.kind === 'qty' ? read.qty : undefined;
+  },
 };
 
 describe.each(Object.entries(READERS))('%s', (_name, read) => {
@@ -93,7 +98,11 @@ describe('what a box says of a number it cannot take', () => {
     en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
     en.targets.form.valueInvalid,
-    en.warranty.dialogs.creditInvalid,
+    en.returns.decide.noNumber,
+    en.returns.form.noNumber,
+    en.returns.leftoverList.noNumber,
+    en.returns.leftovers.noNumber,
+    en.warranty.ask.amountWrong,
   ])('shows where the point goes: %s', (sentence) => {
     expect(sentence).toMatch(/\d\.\d|(?:after|with) (?:a|the) point/);
   });

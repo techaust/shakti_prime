@@ -65,10 +65,12 @@ const TYPED = [
   ['0.125', '0.125'],
   [' 7 ', '7'],
   ['7.', undefined],
+  ['1,200', '1200'],
   ['1,5', undefined],
+  ['1,2,3', undefined],
   ['2.5555', undefined],
   ['minus 3', undefined],
-  ['90', undefined],
+  ['1,300', undefined],
 ] as const;
 
 const source: ReturnSourceDto = {
@@ -86,7 +88,7 @@ const source: ReturnSourceDto = {
       sku: 'CBL-4',
       itemName: 'Cable 4 mm',
       tracked: false,
-      available: '40.500',
+      available: '1240.500',
       serials: [],
       binId: null,
     },
@@ -101,7 +103,7 @@ const line: ReturnLineDto = {
   sku: 'CBL-4',
   itemName: 'Cable 4 mm',
   tracked: false,
-  qty: '40.500',
+  qty: '1240.500',
   binCode: null,
   serials: [],
   qtyToStorage: '0.000',
@@ -161,7 +163,7 @@ describe('a number box of a return', () => {
       />,
     );
     // All of it stands there to begin with, the half metre too.
-    expect(box('decide-qty').value).toBe('40.5');
+    expect(box('decide-qty').value).toBe('1240.5');
     await type(box('decide-qty'), typed);
     await acted(() => document.querySelector('form')?.requestSubmit());
     await settled();
@@ -178,7 +180,7 @@ describe('a number box of a return', () => {
     );
     for (const [typed, words] of [
       ['2.5555', 'Write a number with up to three decimals.'],
-      ['90', 'Only 40.5 '],
+      ['1,300', 'Only 1240.5 '],
     ] as const) {
       await type(box('return-source-qty-sl1'), typed);
       await acted(() => document.querySelector('form')?.requestSubmit());
@@ -233,7 +235,7 @@ describe('a number box of a return', () => {
   it.each(TYPED)('writes “%s” of a leftover off', async (typed, qty) => {
     await mount(
       <WriteOffQuestion
-        lot={{ id: 'x1', entityId: 1, itemName: 'Cable 4 mm', qty: '40.500', single: false }}
+        lot={{ id: 'x1', entityId: 1, itemName: 'Cable 4 mm', qty: '1240.500', single: false }}
         returnFocusTo={() => []}
         onClose={vi.fn()}
       />,
@@ -242,7 +244,7 @@ describe('a number box of a return', () => {
     const amount = document.querySelector<HTMLInputElement>('input[inputmode="decimal"]');
     const why = document.querySelector('textarea');
     if (amount === null || why === null) throw new Error('the question has two boxes');
-    expect(amount.value).toBe('40.5');
+    expect(amount.value).toBe('1240.5');
     await type(amount, typed);
     await type(why, 'Cut in many places');
     await click(button(words.leftoverList.writeOff));
@@ -256,9 +258,9 @@ describe('a number box of a return', () => {
     <UseLeftoversDialog
       entityId={1}
       dispatchId="d9"
-      line={{ id: 'dl1', itemId: 'i1', itemName: 'Cable 4 mm', open: 60 }}
+      line={{ id: 'dl1', itemId: 'i1', itemName: 'Cable 4 mm', open: 1300 }}
       lots={[
-        { lotId: 'x1', qty: '40.500', serialNo: null },
+        { lotId: 'x1', qty: '1240.500', serialNo: null },
         { lotId: 'x2', qty: '12.000', serialNo: null },
       ]}
       onClose={vi.fn()}

@@ -33,6 +33,7 @@ import {
   type ReturnsWorld,
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
+import { returnSeen } from '../fixtures/seen';
 
 afterAll(closeDb);
 
@@ -390,7 +391,7 @@ describe('a product that is no longer ours, or not free', () => {
     const one = await came();
     const returnId = await backToVendor(one);
     await refused(claimId, one.no);
-    await run(w.manager, sendReturn, { entityId: E, returnId });
+    await run(w.manager, sendReturn, await returnSeen(w.manager, E, returnId));
     expect((await serialOf(pump, one.no)).state).toBe('with_supplier');
     await refused(claimId, one.no);
     // A return given up leaves the product free, and it ends the claim.
@@ -461,11 +462,10 @@ describe('a product that is no longer ours, or not free', () => {
       const claimId = await sent();
       const one = await came();
       const returnId = i % 2 === 0 ? undefined : await backToVendor(one);
+      const seen = returnId === undefined ? undefined : await returnSeen(w.manager, E, returnId);
       const [ended, gone] = await Promise.allSettled([
         settle(claimId, one.no),
-        returnId === undefined
-          ? writeOff(one.no)
-          : run(w.manager, sendReturn, { entityId: E, returnId }),
+        seen === undefined ? writeOff(one.no) : run(w.manager, sendReturn, seen),
       ]);
       expect(gone).toMatchObject({ status: 'fulfilled' });
       if (returnId !== undefined) expect(ended.status).toBe('rejected');

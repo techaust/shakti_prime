@@ -60,9 +60,9 @@ export default async function WarrantyPage({
   const ask = claimsAsk(query.view, query.state);
   // The tabs and the filters read the address, so one that names a state alone gets its tab.
   if (query.view === undefined && query.state !== undefined) {
-    redirect(withQuery(CLAIMS_PATH, { company, ...ask, q: searchParam(query.q) }));
+    redirect(withQuery(CLAIMS_PATH, { company, ...ask, q: searchParam(query.q, 1) }));
   }
-  const q = searchParam(query.q);
+  const q = searchParam(query.q, 1);
   const steps = stepsParam(query.show);
   const [t, tabs, list] = await Promise.all([
     getTranslations('warranty'),

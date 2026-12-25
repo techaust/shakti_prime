@@ -113,8 +113,15 @@ const CHANGES: Record<Exclude<keyof typeof returns | keyof typeof claims, ReadNa
       lines: [{ sourceLineId: line, qty: '1' }],
     }),
   updateReturn: (entityId) =>
-    returns.updateReturn({ entityId, returnId: record, kind: 'customer', reason }),
-  receiveReturn: (entityId) => returns.receiveReturn({ entityId, returnId: record }),
+    returns.updateReturn({
+      entityId,
+      returnId: record,
+      kind: 'customer',
+      reason,
+      seen: { reason, lines: [] },
+    }),
+  receiveReturn: (entityId) =>
+    returns.receiveReturn({ entityId, returnId: record, seen: { lines: [] } }),
   disposeReturn: (entityId) =>
     returns.disposeReturn({
       entityId,
@@ -123,7 +130,7 @@ const CHANGES: Record<Exclude<keyof typeof returns | keyof typeof claims, ReadNa
       decision: 'surplus',
       qty: '1',
     }),
-  sendReturn: (entityId) => returns.sendReturn({ entityId, returnId: record }),
+  sendReturn: (entityId) => returns.sendReturn({ entityId, returnId: record, seen: { lines: [] } }),
   cancelReturn: (entityId) =>
     returns.cancelReturn({ entityId, returnId: record, kind: 'customer', reason }),
   logSurplus: (entityId) =>
@@ -140,7 +147,8 @@ const CHANGES: Record<Exclude<keyof typeof returns | keyof typeof claims, ReadNa
       lineId: line,
       lots: [{ lotId: other, qty: '1' }],
     }),
-  unholdSurplus: (entityId) => returns.unholdSurplus({ entityId, dispatchId: record }),
+  unholdSurplus: (entityId) =>
+    returns.unholdSurplus({ entityId, dispatchId: record, seen: { qty: '0.000' } }),
   scrapSurplus: (entityId) =>
     returns.scrapSurplus({ entityId, lotId: record, qty: '1', reason: 'Cracked in the yard' }),
   raiseWarrantyClaim: (entityId) =>

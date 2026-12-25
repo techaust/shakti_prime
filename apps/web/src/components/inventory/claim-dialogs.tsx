@@ -17,7 +17,7 @@ import {
   replaceWarranty,
   settleWarrantyClaim,
 } from '../../actions/warranty';
-import { moneyFromTyped } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { FormDialog } from '../dispatch/dispatch-actions';
 import { useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';

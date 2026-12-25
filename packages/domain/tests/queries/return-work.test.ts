@@ -51,6 +51,7 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 import { everyPage } from '../stock/work-fixture';
+import { returnSeen } from '../fixtures/seen';
 
 // The Returns and leftovers screen's reads (vs-returns): what each return waits for, what a return
 // can be started from, the orders that wait for a returned item and the dispatches that could use a
@@ -175,7 +176,7 @@ beforeAll(async () => {
   const second = await delivered(ONE, [pump, cable]);
   ids.secondDelivery = second.dispatchId;
   ids.toDecide = await customerReturn(ONE, second.dispatchId, '3');
-  await run(w.manager, receiveReturn, { entityId: ONE, returnId: ids.toDecide });
+  await run(w.manager, receiveReturn, await returnSeen(w.manager, ONE, ids.toDecide));
   const [, cableLine] = await linesOf(ids.toDecide);
   await decide(ONE, ids.toDecide, cableLine?.id ?? '', { decision: 'surplus', qty: '3' });
   const bought = await receivedOrder(w, [{ itemId: pump, qty: '6', rate: '10.00' }]);
@@ -187,7 +188,7 @@ beforeAll(async () => {
   const third = await delivered(ONE, [pump], '2');
   ids.thirdDelivery = third.dispatchId;
   ids.closed = await customerReturn(ONE, third.dispatchId, '2');
-  await run(w.manager, receiveReturn, { entityId: ONE, returnId: ids.closed });
+  await run(w.manager, receiveReturn, await returnSeen(w.manager, ONE, ids.closed));
   const [only] = await linesOf(ids.closed);
   await decide(ONE, ids.closed, only?.id ?? '', {
     decision: 'storage',
@@ -202,7 +203,7 @@ beforeAll(async () => {
   const back = await receivedOrder(w, [{ itemId: cable, qty: '5', rate: '10.00' }]);
   ids.sentReceipt = back.receiptId;
   ids.sent = await supplierReturn(ONE, back.receiptId, back.receiptLines[cable] ?? '', '5');
-  await run(w.manager, sendReturn, { entityId: ONE, returnId: ids.sent });
+  await run(w.manager, sendReturn, await returnSeen(w.manager, ONE, ids.sent));
   ids.cancelled = await customerReturn(ONE, first.dispatchId, '1');
   await run(w.manager, cancelReturn, {
     entityId: ONE,
@@ -642,7 +643,7 @@ describe('an order that waits for a returned item', () => {
     const told = { returnId, items: [{ itemId: waiting, orders: 2, qty: '4.500' }] };
     expect(await waiters(returnId)).toEqual(told);
     // Received, its own order waits for the goods again, and that is no tip.
-    await run(w.manager, receiveReturn, { entityId: ONE, returnId });
+    await run(w.manager, receiveReturn, await returnSeen(w.manager, ONE, returnId));
     const before = await asMigrator(
       (m) =>
         m`select id, qty_backordered from reservation_needs where item_id = ${waiting} order by id`,

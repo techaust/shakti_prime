@@ -37,6 +37,7 @@ import {
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
 import { everyPage } from '../stock/work-fixture';
+import { returnSeen } from '../fixtures/seen';
 
 // The search over the returns and the leftovers (vs-returns): by the customer or the vendor, a
 // serial number or the return's number, in the list's own order. It tells no more than the rows
@@ -145,7 +146,7 @@ beforeAll(async () => {
   });
   ids.toVendor = back.returnId;
   ids.done = await returned(near, no(505));
-  await run(near.manager, receiveReturn, { entityId: ONE, returnId: ids.done });
+  await run(near.manager, receiveReturn, await returnSeen(near.manager, ONE, ids.done));
   const [line] = await asMigrator(
     (m) => m<{ id: string }[]>`
       select id from stock_return_lines where return_id = ${ids.done ?? ''}`,
@@ -344,7 +345,7 @@ describe('app.returned_from_customer()', () => {
 
 describe('a return that was sent', () => {
   it('is found by the product that went', async () => {
-    await run(near.manager, sendReturn, { entityId: ONE, returnId: ids.toVendor });
+    await run(near.manager, sendReturn, await returnSeen(near.manager, ONE, ids.toVendor ?? ''));
     expect(await returns(no(404), 'finished')).toEqual(['toVendor']);
   });
 });

@@ -76,6 +76,7 @@ import {
 import { stockFixture } from '../stock/stock-fixture';
 import { executeCommand, executeQuery } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
+import { returnSeen, returnShown } from '../fixtures/seen';
 
 afterAll(closeDb);
 
@@ -439,10 +440,11 @@ describe('customer returns (point 4)', () => {
     expect(made).toMatchObject({ kind: 'customer', state: 'draft', orderState: null });
     returnId = made.returnId;
 
-    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
-      entityId: E,
-      returnId,
-    });
+    const received = await run<ReturnChangedDto>(
+      w.manager,
+      receiveReturn,
+      await returnSeen(w.manager, E, returnId),
+    );
     expect(received).toMatchObject({ state: 'received', orderState: 'partially_dispatched' });
     expect(await orderState(orderId)).toBe('partially_dispatched');
 
@@ -554,7 +556,7 @@ describe('customer returns (point 4)', () => {
       reason: 'The site was given up',
       lines: [{ sourceLineId: line?.id, serialNos: units }],
     });
-    await run(w.manager, receiveReturn, { entityId: E, returnId: made.returnId });
+    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, made.returnId));
     const [returned] = await returnLines(made.returnId);
     await run(w.manager, disposeReturn, {
       entityId: E,
@@ -625,7 +627,7 @@ describe('customer returns (point 4)', () => {
     await setQuarantineKind('storage');
     try {
       await expect(
-        run(w.manager, receiveReturn, { entityId: E, returnId: keptId }),
+        run(w.manager, receiveReturn, await returnSeen(w.manager, E, keptId)),
       ).rejects.toMatchObject({ details: { reason: 'return_quarantine_bin_missing' } });
     } finally {
       await setQuarantineKind('quarantine');
@@ -667,10 +669,11 @@ describe('cancellation after dispatch (BLUEPRINT §16)', () => {
       reason: 'Customer withdrew the order',
       lines: [{ sourceLineId: line?.id, qty: '2' }],
     });
-    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
-      entityId: E,
-      returnId: made.returnId,
-    });
+    const received = await run<ReturnChangedDto>(
+      w.manager,
+      receiveReturn,
+      await returnSeen(w.manager, E, made.returnId),
+    );
     expect(received.orderState).toBe('confirmed');
     expect(await orderState(orderId)).toBe('confirmed');
     expect(
@@ -725,10 +728,11 @@ describe('supplier returns (point 5)', () => {
         { sourceLineId: receiptLines[cable], qty: '4' },
       ],
     });
-    const sent = await run<ReturnChangedDto>(w.manager, sendReturn, {
-      entityId: E,
-      returnId: made.returnId,
-    });
+    const sent = await run<ReturnChangedDto>(
+      w.manager,
+      sendReturn,
+      await returnSeen(w.manager, E, made.returnId),
+    );
     expect(sent.state).toBe('sent');
     expect((await costsOf('stock_return', made.returnId)).map((c) => c.reason)).toEqual([
       'return_supplier',
@@ -770,7 +774,7 @@ describe('supplier returns (point 5)', () => {
     await confirmedOrder(w, [{ itemId: cable, qty: '5', total: '250.00' }]);
     const made = await create('1');
     await expect(
-      run(w.manager, sendReturn, { entityId: E, returnId: made.returnId }),
+      run(w.manager, sendReturn, await returnSeen(w.manager, E, made.returnId)),
     ).rejects.toMatchObject({ details: { reason: 'stock_reserved_insufficient' } });
     await run(w.manager, cancelReturn, {
       entityId: E,
@@ -795,8 +799,9 @@ describe('supplier returns (point 5)', () => {
       reason: 'Dead on arrival',
       lines: [{ sourceLineId: receiptLines[pump], serialNos: serials }],
     });
+    const seen = await returnSeen(w.manager, E, made.returnId);
     const send = (extra: Record<string, unknown>) =>
-      run(w.manager, sendReturn, { entityId: E, returnId: made.returnId, ...extra });
+      run(w.manager, sendReturn, { ...seen, ...extra });
     const until = new Date(Date.now() + 24 * 3_600_000).toISOString();
     await expect(send({})).rejects.toMatchObject({ details: { reason: 'eway_bill_required' } });
     await expect(send({ ewbNo: '281234567891', ewbValidUntil: until })).rejects.toMatchObject({
@@ -827,10 +832,11 @@ describe('supplier returns (point 5)', () => {
       reason: 'Dead on arrival',
       lines: [{ sourceLineId: receiptLines[pump], serialNos: serials }],
     });
-    const sent = await run<ReturnChangedDto>(w.manager, sendReturn, {
-      entityId: E,
-      returnId: made.returnId,
-    });
+    const sent = await run<ReturnChangedDto>(
+      w.manager,
+      sendReturn,
+      await returnSeen(w.manager, E, made.returnId),
+    );
     expect(sent.state).toBe('sent');
     // One movement each, out of the quarantine bin: no set-aside into the bin it is already in.
     const moves = await asMigrator(
@@ -918,6 +924,7 @@ describe('reuse through the dispatch (point 7)', () => {
       entityId: E,
       dispatchId: draft,
       lineId: line?.id,
+      seen: { qty: '1.000' },
     });
     expect(released.qty).toBe('1.000');
     expect((await dispatchLinesOf(draft))[0]).toMatchObject({ qtyPicked: '0.000' });
@@ -1020,10 +1027,11 @@ describe('one bound on what comes back from a customer (review fix 1)', () => {
     expect(await logByDefiner('dispatch', 1)).toBe('surplus_exceeds_delivered');
 
     // Received, 3 leftovers and 1 back make the 4 delivered; the order keeps 3 delivered.
-    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
-      entityId: E,
-      returnId: draft.returnId,
-    });
+    const received = await run<ReturnChangedDto>(
+      w.manager,
+      receiveReturn,
+      await returnSeen(w.manager, E, draft.returnId),
+    );
     expect(received).toMatchObject({ state: 'received', orderState: 'partially_dispatched' });
     const fromOrder = (await lotsOf(item)).filter((l) => l.sourceKind === 'order');
     expect(fromOrder.reduce((sum, l) => sum + Number(l.qty), 0)).toBe(3);
@@ -1080,7 +1088,12 @@ describe('a leftover that went out with a dispatch comes back as leftover stock 
     });
     // A held serial leaves the line only with the dispatch's cancellation.
     await expect(
-      run(w.manager, unholdSurplus, { entityId: E, dispatchId, lineId: pumpLine }),
+      run(w.manager, unholdSurplus, {
+        entityId: E,
+        dispatchId,
+        lineId: pumpLine,
+        seen: { qty: '1.000' },
+      }),
     ).rejects.toMatchObject({ details: { reason: 'surplus_serial_on_dispatch' } });
     await completeDispatch(w, dispatchId);
     const itemAvg = await averageOf(E, item);
@@ -1098,10 +1111,11 @@ describe('a leftover that went out with a dispatch comes back as leftover stock 
         { sourceLineId: pumpLine, serialNos: [left] },
       ],
     });
-    const received = await run<ReturnChangedDto>(w.manager, receiveReturn, {
-      entityId: E,
-      returnId: first.returnId,
-    });
+    const received = await run<ReturnChangedDto>(
+      w.manager,
+      receiveReturn,
+      await returnSeen(w.manager, E, first.returnId),
+    );
     expect(received.state).toBe('received');
     expect(
       (await costsOf('stock_return', first.returnId)).map((c) => [c.reason, c.qty, c.cost]).sort(),
@@ -1139,10 +1153,11 @@ describe('a leftover that went out with a dispatch comes back as leftover stock 
       reason: 'Customer sent back the extra',
       lines: [{ sourceLineId: itemLine, qty: '1' }],
     });
-    const closed = await run<ReturnChangedDto>(w.manager, receiveReturn, {
-      entityId: E,
-      returnId: second.returnId,
-    });
+    const closed = await run<ReturnChangedDto>(
+      w.manager,
+      receiveReturn,
+      await returnSeen(w.manager, E, second.returnId),
+    );
     expect(closed).toMatchObject({ state: 'closed', orderState: 'confirmed' });
     expect((await costsOf('stock_return', second.returnId)).map((c) => [c.reason, c.cost])).toEqual(
       [['surplus_in', '0.0000']],
@@ -1177,14 +1192,20 @@ function guardCases(): [AnyCommand, Record<string, unknown>][] {
     ],
     [
       updateReturn,
-      { entityId: E, returnId: someone(), kind: 'customer', reason: 'Changed reason' },
+      {
+        entityId: E,
+        returnId: someone(),
+        kind: 'customer',
+        reason: 'Changed reason',
+        seen: { reason: 'Customer sent it back', lines: [] },
+      },
     ],
-    [receiveReturn, { entityId: E, returnId: someone() }],
+    [receiveReturn, { entityId: E, returnId: someone(), seen: { lines: [] } }],
     [
       disposeReturn,
       { entityId: E, returnId: someone(), lineId: someone(), decision: 'surplus', qty: '1' },
     ],
-    [sendReturn, { entityId: E, returnId: someone() }],
+    [sendReturn, { entityId: E, returnId: someone(), seen: { lines: [] } }],
     [cancelReturn, { entityId: E, returnId: someone(), kind: 'supplier', reason: 'Not needed' }],
     [
       logSurplus,
@@ -1204,7 +1225,7 @@ function guardCases(): [AnyCommand, Record<string, unknown>][] {
         lots: [{ lotId: someone(), qty: '1' }],
       },
     ],
-    [unholdSurplus, { entityId: E, dispatchId: someone() }],
+    [unholdSurplus, { entityId: E, dispatchId: someone(), seen: { qty: '0.000' } }],
     [scrapSurplus, { entityId: E, lotId: someone(), qty: '1', reason: 'Broken in the yard' }],
   ];
 }
@@ -1483,7 +1504,7 @@ describe('a draft return and another write, on two connections', () => {
       createReturn,
       customerDraft(first.dispatchId, firstLine?.id, [twice]),
     );
-    await run(w.manager, receiveReturn, { entityId: E, returnId: back.returnId });
+    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, back.returnId));
     const [line] = await returnLines(back.returnId);
     await run(w.manager, disposeReturn, {
       entityId: E,
@@ -1504,6 +1525,8 @@ describe('a draft return and another write, on two connections', () => {
       customerDraft(second, secondLine?.id, [third]),
     );
 
+    const seen = await asPrincipal(w.manager, returnShown(E, changed.returnId));
+
     const draft = await heldCommand(
       w.manager,
       createReturn,
@@ -1515,6 +1538,7 @@ describe('a draft return and another write, on two connections', () => {
         returnId: changed.returnId,
         kind: 'customer',
         lines: [{ sourceLineId: secondLine?.id, serialNos: [third, twice] }],
+        seen,
       }),
     );
     expect(met).toMatchObject({ waited: true, refused: 'return_serial_invalid' });
@@ -1685,19 +1709,7 @@ describe('the returns and leftover stock reads (point 9)', () => {
 });
 
 describe('what the page of a return showed (AGENTS.md §5)', () => {
-  const sheet = (returnId: string) => async (ctx: Parameters<typeof readReturnSheet>[0]) => {
-    const { reason, lines } = await readReturnSheet(ctx, { entityId: E, returnId });
-    return {
-      reason,
-      lines: lines.map(({ itemId, qty, binCode, serials }) => ({
-        itemId,
-        qty,
-        binCode,
-        serialNos: serials.map((s) => s.serialNo),
-      })),
-    };
-  };
-  type Shown = Awaited<ReturnType<ReturnType<typeof sheet>>>;
+  type Shown = Awaited<ReturnType<ReturnType<typeof returnShown>>>;
   const linesOnly = ({ lines }: Shown) => ({ lines });
   const linesStored = (returnId: string) => () =>
     asMigrator((m) => m`select * from stock_return_lines where return_id = ${returnId}`);
@@ -1715,10 +1727,16 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
       lines: [{ sourceLineId: line?.id, qty: '1' }],
     });
     const lines = (qty: string) => [{ sourceLineId: line?.id ?? '', qty }];
-    const makeIt = (qty: string) => ({
+    const makeIt = async (qty: string) => ({
       by: w.checker,
       command: updateReturn,
-      input: { entityId: E, returnId, kind: 'customer', lines: lines(qty) },
+      input: {
+        entityId: E,
+        returnId,
+        kind: 'customer',
+        lines: lines(qty),
+        seen: await asPrincipal(w.checker, returnShown(E, returnId)),
+      },
     });
     return { returnId, lines, makeIt };
   }
@@ -1727,9 +1745,9 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
     const { returnId, lines, makeIt } = await customerReturn();
     const { told } = await expectHeldToPage({
       reader: w.manager,
-      page: sheet(returnId),
-      first: makeIt('2'),
-      second: makeIt('3'),
+      page: returnShown(E, returnId),
+      first: await makeIt('2'),
+      second: () => makeIt('3'),
       press: (seen: Shown) =>
         executeCommand(w.manager, {}, updateReturn, {
           entityId: E,
@@ -1761,9 +1779,9 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
     const { returnId, makeIt } = await customerReturn();
     const { told, answer } = await expectHeldToPage({
       reader: w.manager,
-      page: sheet(returnId),
-      first: makeIt('2'),
-      second: makeIt('3'),
+      page: returnShown(E, returnId),
+      first: await makeIt('2'),
+      second: () => makeIt('3'),
       press: (seen: Shown) =>
         executeCommand(w.manager, {}, receiveReturn, {
           entityId: E,
@@ -1794,17 +1812,23 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
       reason: 'Wrong rating supplied',
       lines: line(0),
     });
-    const makeIt = (...n: number[]) => ({
+    const makeIt = async (...n: number[]) => ({
       by: w.checker,
       command: updateReturn,
-      input: { entityId: E, returnId, kind: 'supplier', lines: line(...n) },
+      input: {
+        entityId: E,
+        returnId,
+        kind: 'supplier',
+        lines: line(...n),
+        seen: await asPrincipal(w.checker, returnShown(E, returnId)),
+      },
     });
     const { told } = await expectHeldToPage({
       reader: w.manager,
-      page: sheet(returnId),
+      page: returnShown(E, returnId),
       // One serial still, and another one.
-      first: makeIt(1),
-      second: makeIt(2, 1),
+      first: await makeIt(1),
+      second: () => makeIt(2, 1),
       press: (seen: Shown) =>
         executeCommand(w.manager, {}, sendReturn, { entityId: E, returnId, seen: linesOnly(seen) }),
       record: () => costsOf('stock_return', returnId),
@@ -1838,7 +1862,7 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
                     where item_id = ${pump} and serial_no = ${from}`;
         }),
       );
-    const page = () => executeQuery(w.manager, {}, sheet(returnId));
+    const page = () => executeQuery(w.manager, {}, returnShown(E, returnId));
 
     await renumber(long, whole);
     const seen = await page();
