@@ -67,10 +67,18 @@ export type ReserveFileDto = z.infer<typeof ReserveFileDto>;
  * `files.file.drop_bytes`: the bytes stored for a file whose row does not hold them (still
  * `pending`, refused, or deleted) are deleted while the row is held, so no other run can record
  * them in between. `forGood` also refuses a pending file, whose id no later try uses again.
+ * `checkedCopy` deletes the checked copy an earlier delivery stored beside an upload still in its
+ * checks, and nothing else.
  */
 export const DropFileBytesInput = z
-  .object({ entityId: EntityIdSchema, fileId: IdSchema, forGood: z.boolean().default(false) })
-  .strict();
+  .object({
+    entityId: EntityIdSchema,
+    fileId: IdSchema,
+    forGood: z.boolean().default(false),
+    checkedCopy: z.boolean().default(false),
+  })
+  .strict()
+  .refine((input) => !(input.forGood && input.checkedCopy), { path: ['checkedCopy'] });
 export type DropFileBytesInput = z.infer<typeof DropFileBytesInput>;
 
 /** `dropped` is false when the row holds its bytes (or is not there), and nothing was deleted. */

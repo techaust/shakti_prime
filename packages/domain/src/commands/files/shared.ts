@@ -36,6 +36,11 @@ export interface ScanResult {
    * customer document, which its filing keeps as the identity document's (SECURITY §5).
    */
   lastFour?: { aadhaar: string[]; bankAccount: string[] };
+  /**
+   * How a quote's customer stood with erasure before the paper that waits for its bytes was made
+   * (`app.quote_erasure_mark()`); it goes with those bytes, or when the quote takes the paper.
+   */
+  erasureSeen?: string;
   /** The customer sent it as a WhatsApp sticker (`messaging.media.attach`). */
   sticker?: boolean;
 }

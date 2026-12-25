@@ -3,10 +3,10 @@ import { schema } from '@shakti/db';
 import { eq } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
-import { assertBytesStored } from '../../files/row-first';
+import { assertBytesStored, StoredBytesOther } from '../../files/row-first';
 import { assertEntityInScope } from '../imports/shared';
 import { attachQuotePdf } from '../sales/attach-quote-pdf';
-import { toFileDto, writeFile, type FileRow } from './shared';
+import { scanResultOf, toFileDto, writeFile, type FileRow } from './shared';
 import { reserveAgain } from './stored-bytes';
 
 /**
@@ -58,8 +58,9 @@ export const recordRenderedFile = defineCommand({
       scanner: 'none',
       sanitising: 'rendered',
       ...(input.documentVersion === undefined ? {} : { documentVersion: input.documentVersion }),
-      // Asked for again by the attach below, in this transaction, which takes it out of the row.
-      ...(waits || input.erasureSeen === undefined ? {} : { erasureSeen: input.erasureSeen }),
+      // How the customer stood when the bytes were made: kept while they wait, and asked for again
+      // by the attach below, which takes it out of the row.
+      ...(input.erasureSeen === undefined ? {} : { erasureSeen: input.erasureSeen }),
     };
     const after = {
       fileStatus: waits ? 'pending' : 'ready',
@@ -129,7 +130,7 @@ export const recordRenderedFile = defineCommand({
     const existing = await read();
     if (waits) {
       const again = input.purpose !== 'package_label_sheet';
-      const reservation = await reserveAgain(ctx, existing, again);
+      const reservation = await reserveAgain(ctx, existing, again, input.erasureSeen);
       const file = toFileDto(await read());
       // A file an erasure deleted while it was waiting is as good as refused.
       return reservation === 'refused' ? { ...file, status: 'rejected' as const } : file;
@@ -140,6 +141,8 @@ export const recordRenderedFile = defineCommand({
         reason: 'file_upload_mismatch',
       });
     }
+    // Bytes made before an erasure this try has seen: they go, and it stores its own.
+    if (scanResultOf(existing).erasureSeen !== input.erasureSeen) throw new StoredBytesOther(key);
     const { size, sha256 } = input;
     const ready = await writeFile(ctx, existing, { status: 'ready', scanResult, size, sha256 });
     return finish(ready, { fileStatus: existing.status });

@@ -30,6 +30,7 @@ import { executeQuery } from '../../src/command/execute';
 import type { output, ZodType } from 'zod';
 import type { Command } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { storeHolding } from '../fixtures/stored-bytes';
 import { markFileReady, rejectFile } from '../../src/commands/files/check-file';
 import {
   addKnowledgeFile,
@@ -87,7 +88,9 @@ const run = <I extends ZodType, O extends ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+  asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
+  );
 
 /** A vault upload of `uploader`, stored with its bytes, in the given status. */
 async function upload(

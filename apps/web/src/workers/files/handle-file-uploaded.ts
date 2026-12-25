@@ -234,7 +234,11 @@ export async function handleFileUploaded(
   const sha256 = sha256Hex(checked.bytes);
   const replaced = sha256 !== file.sha256 || checked.contentType !== file.contentType;
   const key = replaced ? checkedKey(file, checked.contentType) : file.key;
-  if (replaced) await storeBeside(deps.store, file, key, checked.bytes, checked.contentType);
+  if (replaced) {
+    await storeBeside(deps.store, file, key, checked.bytes, checked.contentType, () =>
+      run(dropFileBytes, { entityId: file.entityId, fileId, checkedCopy: true }),
+    );
+  }
   const ready = {
     entityId: file.entityId,
     fileId,

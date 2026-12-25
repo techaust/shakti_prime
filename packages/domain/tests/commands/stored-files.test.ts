@@ -379,6 +379,32 @@ describe('a process that dies on the way (storeRowFirst)', () => {
     expect(await row(file.fileId)).toMatchObject({ marked: false });
   });
 
+  it('after the bytes: the next try records its own bytes, not the ones that lie there', async () => {
+    const store = memoryFileStore(bucketOf());
+    const file = recordingOf(store);
+    await until('put', store, file);
+    const again = (drop?: () => Promise<unknown>) =>
+      storeRowFirst({
+        store,
+        key: file.key,
+        bytes: OTHER,
+        contentType: file.contentType,
+        reserve: async () =>
+          (await run<{ reservation: 'reserved' }>(worker, reserveFile, file)).reservation,
+        record: (stored) => Promise.resolve(sha256Hex(stored)),
+        ...(drop === undefined ? {} : { drop }),
+      });
+    // Where the caller may not delete, it records what lies there as what it is.
+    expect(await again()).toMatchObject({ outcome: 'stored', recorded: sha256Hex(PDF) });
+    // A store that refuses the deletion leaves nothing recorded, for the next delivery.
+    await expect(again(dead)).rejects.toThrow('the process died');
+    const { entityId, fileId } = file;
+    expect(
+      await again(() => run(worker, dropFileBytes, { entityId, fileId }, store)),
+    ).toMatchObject({ outcome: 'stored', recorded: sha256Hex(OTHER) });
+    expect(sha256Hex(store.objects.get(file.key)?.bytes ?? PDF)).toBe(sha256Hex(OTHER));
+  });
+
   it('and nothing but the keys a file’s row names is stored beside an upload', async () => {
     const store = memoryFileStore(bucketOf());
     const upload = { key: `1/knowledge/${newId()}.pdf`, contentType: 'application/pdf' };
@@ -497,32 +523,40 @@ describe('an erasure that comes between two steps wins', () => {
   };
 
   /** A quote's print as the render worker makes it, with what happens before it is recorded. */
-  async function printed(store: FileStore, quote: string, between: () => Promise<void>) {
-    const fileId = newId();
+  async function printed(
+    store: FileStore,
+    quote: string,
+    between: () => Promise<void>,
+    { fileId = newId(), bytes = PDF, diesAt = 'never' as 'never' | 'reserved' | 'stored' } = {},
+  ) {
+    const dead = () => Promise.reject(new Error('the process died'));
     const seen = await executeQuery(worker, { entityIds: [E] }, (ctx) =>
       quoteErasureMark(ctx, E, quote),
     );
     const file = {
-      ...paperOf(store, fileId),
+      ...paperOf(store, fileId, bytes),
       purpose: 'quote_pdf',
       key: uploadKey(E, 'quote_pdf', fileId, 'application/pdf'),
       quoteId: quote,
       erasureSeen: seen,
     };
     const outcome = await storeRowFirst({
-      store,
+      store: diesAt === 'reserved' ? { ...store, put: dead } : store,
       key: file.key,
-      bytes: PDF,
+      bytes,
       contentType: 'application/pdf',
       reserve: async () => {
         await run(worker, recordRenderedFile, { ...file, awaitingBytes: true }, store);
         return 'reserved';
       },
-      record: async () => {
+      record: async (stored) => {
+        if (diesAt === 'stored') return dead();
         await between();
-        return run(worker, recordRenderedFile, file, store);
+        const as = { size: stored.length, sha256: sha256Hex(stored) };
+        return run(worker, recordRenderedFile, { ...file, ...as }, store);
       },
-      drop: () => run(worker, dropFileBytes, { entityId: E, fileId }, store),
+      drop: () =>
+        diesAt === 'never' ? run(worker, dropFileBytes, { entityId: E, fileId }, store) : dead(),
     }).then(
       (result) => result.outcome,
       (error: unknown) => error,
@@ -559,6 +593,79 @@ describe('an erasure that comes between two steps wins', () => {
     expect((await printing).outcome).toMatchObject({ code: 'conflict' });
     expect(await pdfOf(quote)).toBeNull();
     expect(store.objects.size).toBe(0);
+  });
+
+  const seenOf = async (fileId: string) => {
+    const [found] = await asMigrator(
+      (m) => m<{ seen: string | null }[]>`
+        select scan_result ->> 'erasureSeen' as seen from files where id = ${fileId}`,
+    );
+    return found?.seen;
+  };
+
+  it('over a quote whose first try died with its bytes stored: the next try’s own paper is the quote’s', async () => {
+    const store = memoryFileStore(bucketOf());
+    const c = await customer();
+    const quote = await quoteOf(c);
+    const nothing = () => Promise.resolve();
+    const { fileId } = await printed(store, quote, nothing, { diesAt: 'stored' });
+    expect(store.objects.size).toBe(1);
+    await erase({ kind: 'lead', id: c.lead });
+    // The queue delivers the job again: what it prints now names nobody.
+    const { outcome } = await printed(store, quote, nothing, { fileId, bytes: OTHER });
+    expect(outcome).toBe('stored');
+    expect([...store.objects.values()].map((o) => sha256Hex(o.bytes))).toEqual([sha256Hex(OTHER)]);
+    expect(await row(fileId)).toMatchObject({ status: 'ready', size: OTHER.length });
+    expect(await pdfOf(quote)).toBe(fileId);
+    expect(await seenOf(fileId)).toBeNull();
+  });
+
+  it('over a quote whose first try died: bytes stored under its mark are never recorded with a later one', async () => {
+    const store = memoryFileStore(bucketOf());
+    const c = await customer();
+    const quote = await quoteOf(c);
+    const nothing = () => Promise.resolve();
+    const { fileId } = await printed(store, quote, nothing, { diesAt: 'stored' });
+    const first = await seenOf(fileId);
+    expect(first).toEqual(expect.any(String));
+    await erase({ kind: 'lead', id: c.lead });
+    const seen = await executeQuery(worker, { entityIds: [E] }, (ctx) =>
+      quoteErasureMark(ctx, E, quote),
+    );
+    expect(seen).not.toBe(first);
+    const file = {
+      ...paperOf(store, fileId),
+      purpose: 'quote_pdf',
+      key: uploadKey(E, 'quote_pdf', fileId, 'application/pdf'),
+      quoteId: quote,
+      erasureSeen: seen,
+    };
+    // Reserved again, the row still says how the customer stood when its bytes were made.
+    await run(worker, recordRenderedFile, { ...file, awaitingBytes: true }, store);
+    expect(await seenOf(fileId)).toBe(first);
+    await expect(run(worker, recordRenderedFile, file, store)).rejects.toBeInstanceOf(
+      StoredBytesMissing,
+    );
+    expect(await pdfOf(quote)).toBeNull();
+    // The mark goes with the bytes it is of, and the next reservation writes its own.
+    await run(worker, dropFileBytes, { entityId: E, fileId }, store);
+    expect(await seenOf(fileId)).toBeNull();
+    await run(worker, recordRenderedFile, { ...file, awaitingBytes: true }, store);
+    expect(await seenOf(fileId)).toBe(seen);
+  });
+
+  it('over a quote whose first try died before any byte: the next try ends with its own paper', async () => {
+    const store = memoryFileStore(bucketOf());
+    const c = await customer();
+    const quote = await quoteOf(c);
+    const nothing = () => Promise.resolve();
+    const { fileId } = await printed(store, quote, nothing, { diesAt: 'reserved' });
+    expect(store.objects.size).toBe(0);
+    await erase({ kind: 'lead', id: c.lead });
+    const { outcome } = await printed(store, quote, nothing, { fileId, bytes: OTHER });
+    expect(outcome).toBe('stored');
+    expect(await pdfOf(quote)).toBe(fileId);
+    expect(store.objects.size).toBe(1);
   });
 
   it('and a copy recorded first is one it finds: no ready copy stands that the quote does not name', async () => {

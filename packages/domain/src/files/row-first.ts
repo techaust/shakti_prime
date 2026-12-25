@@ -20,6 +20,12 @@ export class StoredBytesMissing extends DomainError {
 }
 
 /**
+ * The bytes under the key, or what their row says of them, are another try's: they must go before
+ * this one stores and records its own.
+ */
+export class StoredBytesOther extends StoredBytesMissing {}
+
+/**
  * Called by the command that makes a file `ready`, after it wrote the row and so holds it until
  * its transaction ends: the store has exactly the bytes the row names. Bytes are deleted only by
  * whoever holds the row, so once this passes nobody deletes them before the row is `ready`.
@@ -51,12 +57,15 @@ export interface RowFirst<T> {
   /** Makes the row `ready` for exactly these bytes (`assertBytesStored()` in its command). */
   record: (stored: Uint8Array) => Promise<T>;
   /**
-   * Has the bytes deleted when they could not be recorded (`files.file.drop_bytes`), unless the
-   * row holds them after all. What it throws is passed to `dropFailed` and goes no further. Left
-   * out where the caller may not delete: the row stays `pending`, and the hourly files sweep takes
-   * both a day later.
+   * Has the bytes under the key deleted (`files.file.drop_bytes`), unless the row holds them:
+   * - `again`: they are another try's, and this one goes on to store its own;
+   * - otherwise nothing could be recorded. What it throws then is passed to `dropFailed` and goes
+   *   no further.
+   * Left out where the caller may not delete, and what it stores says the same on every try: what
+   * another try stored is recorded as it is, and after a failure the row stays `pending`, and the
+   * hourly files sweep takes both a day later.
    */
-  drop?: () => Promise<unknown>;
+  drop?: (again: boolean) => Promise<unknown>;
   dropFailed?: (error: unknown) => void;
 }
 
@@ -67,8 +76,8 @@ export type RowFirstOutcome<T> =
   /** The file was deleted or refused meanwhile (an erasure, a newer file): nothing is stored. */
   | { outcome: 'refused' };
 
-/** How often a run stores again when another run of the same file dropped its bytes meanwhile. */
-const TRIES = 3;
+/** How often a run stores again when its bytes were dropped, or were not the ones that lay there. */
+const TRIES = 5;
 
 /**
  * Stores a file's bytes: its row first, then the bytes, then the row made `ready`. What is left
@@ -78,14 +87,17 @@ const TRIES = 3;
  * - after the bytes: a `pending` row and its bytes; the same two, and an erasure that knows the
  *   customer by the row;
  * - after the record: nothing is left to do.
- * Two runs of one file may be anywhere in here at once. The store keeps the first bytes put under
- * a key, so a run records what is there and not what it made; and a run whose bytes another run
- * dropped finds that out while it holds the row (`StoredBytesMissing`), and stores them again.
+ * The store keeps the first bytes put under a key, and what a paper says may change between two
+ * tries (a customer is erased, a person's records grow), so a run never records what another left
+ * there: it has it dropped under the row and stores its own.
+ * Two runs of one file may be anywhere in here at once. A run whose bytes another dropped finds that
+ * out while it holds the row (`StoredBytesMissing`), and stores them again; once one is recorded, the
+ * other's next reservation says so.
  */
 export async function storeRowFirst<T>(file: RowFirst<T>): Promise<RowFirstOutcome<T>> {
   const drop = async () => {
     try {
-      await file.drop?.();
+      await file.drop?.(false);
     } catch (error) {
       file.dropFailed?.(error);
     }
@@ -95,20 +107,29 @@ export async function storeRowFirst<T>(file: RowFirst<T>): Promise<RowFirstOutco
     if (reservation !== 'reserved') return { outcome: reservation };
     try {
       await file.store.put(file.key, file.bytes, file.contentType);
-      const stored = await storedAs(file.store, file.key, file.bytes);
+      const stored = await storedAs(file);
       return { outcome: 'stored', recorded: await file.record(stored), bytes: stored };
     } catch (error) {
-      if (error instanceof StoredBytesMissing && attempt < TRIES) continue;
+      let cause = error;
+      if (error instanceof StoredBytesMissing && attempt < TRIES) {
+        try {
+          if (error instanceof StoredBytesOther) await file.drop?.(true);
+          continue;
+        } catch (refused) {
+          cause = refused;
+        }
+      }
       await drop();
-      throw error;
+      throw cause;
     }
   }
 }
 
-/** The bytes under a key just put there: these, or the ones another run put there first. */
-async function storedAs(store: FileStore, key: string, bytes: Uint8Array): Promise<Uint8Array> {
+/** The bytes under a key just put there: these, or another try's where nobody may delete them. */
+async function storedAs<T>({ store, key, bytes, drop }: RowFirst<T>): Promise<Uint8Array> {
   const there = await store.head(key);
   if (there?.size === bytes.length && there.sha256 === sha256Hex(bytes)) return bytes;
+  if (drop !== undefined) throw new StoredBytesOther(key);
   const stored = await store.get(key);
   if (stored === undefined) throw new StoredBytesMissing(key);
   return stored;
@@ -117,7 +138,9 @@ async function storedAs(store: FileStore, key: string, bytes: Uint8Array): Promi
 /**
  * Stores what the checks keep beside an upload whose row stands: its checked copy, or a masked
  * page of it. The key must be one the row answers for (`stored-keys.ts`), so an erasure or a
- * refusal that comes meanwhile deletes it with the rest.
+ * refusal that comes meanwhile deletes it with the rest. The checks may make another copy on another
+ * try, so where one lies there already, `dropOther` has it deleted under the upload's row and these
+ * bytes take its place; the command that records the copy looks once more (`assertBytesStored()`).
  */
 export async function storeBeside(
   store: FileStore,
@@ -125,10 +148,16 @@ export async function storeBeside(
   key: string,
   bytes: Uint8Array,
   contentType: string,
+  dropOther?: () => Promise<unknown>,
 ): Promise<void> {
   const page = file.contentType === 'application/pdf' && key.startsWith(pagesFolder(file));
   if (!page && !namedKeys(file).includes(key)) {
     throw new DomainError('internal', 'a file’s checks store only under the keys its row names');
   }
+  await store.put(key, bytes, contentType);
+  if (dropOther === undefined) return;
+  const there = await store.head(key);
+  if (there?.size === bytes.length && there.sha256 === sha256Hex(bytes)) return;
+  await dropOther();
   await store.put(key, bytes, contentType);
 }

@@ -20,6 +20,7 @@ import {
 } from '../../src/commands/files/check-file';
 import { completeUpload } from '../../src/commands/files/complete-upload';
 import { recheckFiles } from '../../src/commands/files/recheck-files';
+import { storeHolding } from '../fixtures/stored-bytes';
 import { filePurposeGrant } from '../../src/files/purposes';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import {
@@ -56,7 +57,9 @@ function logo(overrides: Record<string, unknown> = {}) {
 }
 
 const run = (principal: Principal, command: Parameters<typeof runCommand>[0], input: unknown) =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+  asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox, fileStore: storeHolding(input) }, input),
+  );
 
 async function begin(principal: Principal = executive, input: Record<string, unknown> = {}) {
   return asPrincipal(principal, (context) =>

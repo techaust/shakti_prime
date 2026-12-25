@@ -200,7 +200,7 @@ export async function takeInWhatsAppDocument(
       reserve: async () => (await run<ReserveFileDto>(reserveIntakeCopy, copy)).reservation,
       record: () => run(maskDocumentIntake, copy),
       // Not recorded, so never read: the copy goes for good, whatever stopped it.
-      drop: () => run(dropFileBytes, { entityId, fileId: copyId, forGood: true }),
+      drop: (again) => run(dropFileBytes, { entityId, fileId: copyId, forGood: !again }),
       dropFailed: (error) => {
         // Its `pending` row stands, by which the hourly files sweep finds it a day later.
         log.log('warn', 'documents.intake_copy_not_dropped', {

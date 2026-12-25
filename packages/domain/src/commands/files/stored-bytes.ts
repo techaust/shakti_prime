@@ -14,7 +14,7 @@ import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { EXTENSIONS } from '../../files/limits';
-import { storedKeysOf } from '../../files/stored-keys';
+import { namedKeys, storedKeysOf } from '../../files/stored-keys';
 import { assertEntityInScope } from '../imports/shared';
 import { scanResultOf, type FileRow } from './shared';
 
@@ -44,12 +44,14 @@ export function isAbandoned(row: Pick<FileRow, 'status' | 'deletedAt' | 'scanRes
  * Holds a file reserved before and says what stands. A `pending` row is reserved again from now,
  * so the sweep of abandoned uploads counts its day from the latest try; and so is one that sweep
  * refused, when a later try may still store it (`again`): a paper whose id is worked out from its
- * record would otherwise never be stored.
+ * record would otherwise never be stored. `erasureSeen` is written only where none stands: the mark
+ * is of the bytes that may lie there already, and goes with them (`files.file.drop_bytes`).
  */
 export async function reserveAgain(
   ctx: CommandContext,
   existing: FileRow,
   again: boolean,
+  erasureSeen?: string,
 ): Promise<FileReservation> {
   if (existing.deletedAt !== null) return existing.status === 'ready' ? 'recorded' : 'refused';
   if (existing.status === 'pending' || (again && isAbandoned(existing))) {
@@ -58,7 +60,8 @@ export async function reserveAgain(
       .update(f)
       .set({
         status: 'pending',
-        scanResult: sql`(coalesce(${f.scanResult}, '{}'::jsonb) - 'rejectReason')
+        scanResult: sql`jsonb_strip_nulls(jsonb_build_object('erasureSeen', ${erasureSeen ?? null}::text))
+                        || (coalesce(${f.scanResult}, '{}'::jsonb) - 'rejectReason')
                         || jsonb_build_object('reservedAt', now())`,
         updatedBy: ctx.principal.id,
       })
@@ -181,6 +184,8 @@ export const reserveFile = defineCommand({
  * recording: that run waits for the row, then finds the bytes gone and stores them again.
  * - A row that holds its bytes keeps them; an upload its checked copy replaced goes all the same.
  * - `forGood` also refuses a `pending` file, for an id no later try uses.
+ * - `checkedCopy` is of an upload in its checks: the copy an earlier delivery stored and never
+ *   recorded goes, so this one can store its own, and the upload stays.
  * The store's refusal fails the command, and nothing is recorded of a deletion that was not made.
  */
 export const dropFileBytes = defineCommand({
@@ -208,6 +213,12 @@ export const dropFileBytes = defineCommand({
       return { fileId: input.fileId, dropped: false };
     }
     const file = { ...row, originalKey: scanResultOf(row).originalKey };
+    if (input.checkedCopy) {
+      const checking = row.status === 'scanned' || row.status === 'not_scanned';
+      if (!checking || row.deletedAt !== null) return { fileId: input.fileId, dropped: false };
+      for (const key of namedKeys(file)) if (key !== row.key) await store.delete(key);
+      return { fileId: input.fileId, dropped: true };
+    }
     const none = holdsNoBytes(row);
     // Once ready, only the checked copy is the file's: its upload and its pages are left-overs.
     if (!none && (row.status !== 'ready' || file.originalKey === undefined)) {
@@ -217,12 +228,14 @@ export const dropFileBytes = defineCommand({
       if (none || key !== row.key) await store.delete(key);
     }
     const refuse = input.forGood && row.status === 'pending' && row.deletedAt === null;
-    if (refuse || row.deleteRefusedSince !== null) {
+    const marked = none && scanResultOf(row).erasureSeen !== undefined;
+    if (refuse || marked || row.deleteRefusedSince !== null) {
       await ctx.tx
         .update(f)
         .set({
           deleteRefusedSince: null,
           updatedBy: ctx.principal.id,
+          ...(marked ? { scanResult: sql`${f.scanResult} - 'erasureSeen'` } : {}),
           ...(refuse
             ? { status: 'rejected', scanResult: { rejectReason: 'file_upload_abandoned' } }
             : {}),

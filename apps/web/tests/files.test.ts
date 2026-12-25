@@ -547,6 +547,42 @@ describe('the file checks', () => {
       expect(store.objects.has(`1/knowledge/${fileId}.png`)).toBe(false);
     });
 
+    it('keeps the copy of the delivery that records it, not one an earlier delivery left', async () => {
+      const store = memoryFileStore('test-bucket');
+      const fileId = await vaultPhoto(store);
+      const key = `1/knowledge/${fileId}-checked.jpg`;
+      const copy = (background: string) =>
+        sharp({ create: { width: 4, height: 4, channels: 3, background } }).jpeg().toBuffer();
+      const [first, second] = [await copy('#000000'), await copy('#ff0000')];
+      // The second look hides one number more than the first.
+      const masking = (image: Buffer, rects: number) => () =>
+        Promise.resolve({
+          mask: () => Promise.resolve({ status: 'masked', image, rects } as never),
+          close: () => Promise.resolve(),
+        });
+      const deps = { principal: worker, hosted: false };
+      const dead = () => Promise.reject(new Error('the process died'));
+      const dying: FileStore = {
+        ...store,
+        put: async (...args) => {
+          await store.put(...args);
+          return dead();
+        },
+      };
+      const event = uploaded(fileId, 1, 'knowledge');
+      await expect(
+        handleFileUploaded(event, { ...deps, store: dying, masker: masking(first, 1) }),
+      ).rejects.toThrow('the process died');
+      expect(store.objects.has(key)).toBe(true);
+      expect(
+        await handleFileUploaded(event, { ...deps, store, masker: masking(second, 2) }),
+      ).toEqual({ status: 'ready' });
+      const kept = await row(fileId);
+      expect(kept).toMatchObject({ key, size: second.length, sha256: sha256Hex(second) });
+      expect(sha256Hex(store.objects.get(key)?.bytes ?? first)).toBe(sha256Hex(second));
+      expect(store.objects.has(`1/knowledge/${fileId}.png`)).toBe(false);
+    });
+
     it('refuses a photo whose mask hangs once it has its turn, within the deadline', async () => {
       const store = memoryFileStore('test-bucket');
       const fileId = await vaultPhoto(store);

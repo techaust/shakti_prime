@@ -14,6 +14,7 @@ import {
 import { sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { assertBytesStored } from '../../files/row-first';
 import type { FileUploadState } from '../../state-machines/machines/file-upload';
 import { assertEntityInScope } from '../imports/shared';
 import { fireKnowledgeFileAsJob, holdVaultUpload } from '../knowledge/shared';
@@ -145,6 +146,8 @@ export const markFileReady = defineCommand({
           : {}),
       },
     });
+    // Another delivery of the same upload may have put its own copy there meanwhile.
+    await assertBytesStored(ctx, updated);
     // J7: a customer's photo or PDF, checked, may answer a request for documents. A sticker, a voice
     // note or a video is no document: it stays in the chat, and no model is ever shown it.
     if (row.purpose === 'whatsapp_media' && mayBeDocument(row, input.stored.contentType)) {

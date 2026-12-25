@@ -165,6 +165,49 @@ describe('the privacy export worker', () => {
     expect(opened[0]).toMatch(/^Records \d{2}-\d{2}-\d{4}\.zip$/);
   });
 
+  it('records the archive it made, with its own counts, where an earlier try died with another stored', async () => {
+    const again = newId();
+    const person = newId();
+    const asked = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+          values (${person}, ${`Export again ${tag}`}, ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, is_primary, created_by)
+          values (${newId()}, ${person}, ${`+91${testPhone()}`}, true, ${exec.id})`;
+        await tx`insert into privacy_requests (id, entity_id, kind, subject_kind, contact_id, details,
+                   received_on, due_on, state, handled_by, export_requested_at, export_requested_file_id, created_by)
+          values (${asked}, 1, 'access', 'contact', ${person}, 'Asked for a copy',
+                  '2026-11-25', '2026-12-25', 'in_progress', ${exec.id}, now(), ${again}, ${exec.id})`;
+      }),
+    );
+    const key = `1/privacy_export/${again}.zip`;
+    // Its process ends once the bytes are in the store: nothing after that runs.
+    const dead = () => Promise.reject(new Error('the process died'));
+    const dying = { ...store, head: dead, get: dead, delete: dead };
+    await expect(
+      buildPrivacyExportJob(event(again, asked), { ...deps(), store: dying }),
+    ).rejects.toThrow('the process died');
+    expect(unzip(store.objects.get(key)?.bytes ?? new Uint8Array()).has('Phone numbers.csv')).toBe(
+      true,
+    );
+    // What the platform holds of them changes before the queue delivers it again.
+    await asMigrator((m) => m`delete from contact_phones where contact_id = ${person}`);
+    expect(await buildPrivacyExportJob(event(again, asked), deps())).toMatchObject({
+      outcome: 'built',
+      attached: true,
+    });
+    expect([...unzip(store.objects.get(key)?.bytes ?? new Uint8Array()).keys()]).toEqual([
+      'Read me.txt',
+      'People.csv',
+    ]);
+    const [recorded] = await asMigrator(
+      (m) => m<{ export_counts: Record<string, number> }[]>`
+        select export_counts from privacy_requests where id = ${asked}`,
+    );
+    expect(recorded?.export_counts).toEqual({ people: 1 });
+  });
+
   it('builds nothing again for a file already recorded', async () => {
     expect(await buildPrivacyExportJob(event(fileId), deps())).toEqual({
       outcome: 'already',

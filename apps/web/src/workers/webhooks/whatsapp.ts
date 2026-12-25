@@ -644,7 +644,7 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
         },
         record: () => run(attachWhatsAppMedia, { ...stored, messageId, sticker }),
         // Not attached, so never checked: the stored original goes for good, whatever stopped it.
-        drop: () => run(dropFileBytes, { entityId, fileId, forGood: true }),
+        drop: (again) => run(dropFileBytes, { entityId, fileId, forGood: !again }),
         dropFailed: (error) => {
           // Its `pending` row stands, by which the hourly files sweep finds it a day later.
           log.log('error', 'messaging.media_not_dropped', { messageId, fileId, error });
