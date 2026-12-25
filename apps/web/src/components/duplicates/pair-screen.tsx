@@ -29,20 +29,24 @@ const listed = new Intl.ListFormat('en-IN');
  * One pair that may be one record (docs/runs/phase7/vs-customers.md, point 14): the two side by
  * side, what differs on top, so that a person knows which one they keep. Join them and Not the
  * same each ask first and say what happens; the next pair opens after either answer. A pair that is
- * a manager's to join says so in the place of the button, and one answered meanwhile says how.
+ * a manager's to join, or for someone who works for another company too, says so in the place of the
+ * button, and one answered meanwhile says how.
  */
 export function PairScreen({
   initial,
   companies,
+  maySwitch,
 }: {
   initial: DuplicatePairDto;
   companies: Readonly<Record<number, string>>;
+  /** The reader works for more companies than they are looking at now. */
+  maySwitch: boolean;
 }) {
   const t = useTranslations('pairs');
   const common = useTranslations('common');
   const router = useRouter();
   const why = useReasonWords();
-  const { pair, place, next } = initial;
+  const { pair, place, next, otherCompany } = initial;
   const facts = usePairFacts(companies)(initial);
   const customers = pair.kind === 'customer';
   const forced = openLeadOf(pair);
@@ -65,8 +69,12 @@ export function PairScreen({
   const { load } = counting;
   const { entityId } = pair;
   const open = pair.state === 'open';
+  // Why these two are not this reader's to join, said in the place of the button.
+  const elsewhere = maySwitch ? 'otherCompanySwitch' : 'otherCompany';
+  const notYours = pair.mergeByManager ? 'byManager' : otherCompany ? elsewhere : undefined;
+  const joins = notYours === undefined;
   useEffect(() => {
-    if (!customers || !open || pair.mergeByManager) return;
+    if (!customers || !open || !joins) return;
     load(
       () =>
         previewCustomerMerge({
@@ -78,7 +86,7 @@ export function PairScreen({
         setCounted({ kept: kept.accountId, moved });
       },
     );
-  }, [load, customers, open, pair.mergeByManager, entityId, kept.accountId, other.accountId]);
+  }, [load, customers, open, joins, entityId, kept.accountId, other.accountId]);
   const moved = counted?.kept === kept.accountId ? movesNamed(counted.moved) : undefined;
   const moves =
     moved === undefined
@@ -145,7 +153,7 @@ export function PairScreen({
         .join(' ')}
       {...(open
         ? {
-            ...(pair.mergeByManager
+            ...(!joins
               ? {}
               : {
                   primary: (
@@ -187,7 +195,7 @@ export function PairScreen({
             title={t(pair.state === 'merged' ? 'answered.merged' : 'answered.dismissed')}
           />
         )}
-        {open && pair.mergeByManager ? <WaitBand tone="others" title={t('byManager')} /> : null}
+        {open && notYours !== undefined ? <WaitBand tone="others" title={t(notYours)} /> : null}
         <table className="w-full max-w-form table-fixed border-collapse">
           <caption className="sr-only">{t('sidesCaption')}</caption>
           <colgroup>
@@ -279,7 +287,7 @@ export function PairScreen({
             );
           })}
         </table>
-        {open && customers && !pair.mergeByManager ? (
+        {open && customers && joins ? (
           <p className="text-text-muted max-w-form" aria-live="polite">
             {t('after', { name: kept.accountName, moves })}
           </p>

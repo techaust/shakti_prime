@@ -97,6 +97,7 @@ export function PairsList({
             count: pages.items.length,
             shown: formatCount(pages.items.length),
           })}
+          soFar={t('soFar', { shown: formatCount(pages.items.length) })}
           moreLabel={t('showMore')}
           onMore={pages.more}
           pending={pages.pending}

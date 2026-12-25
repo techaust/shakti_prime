@@ -10,7 +10,8 @@ import type {
 } from '@shakti/contracts';
 import { Button, toast } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
-import { CallIcon, LeadsIcon, OrdersIcon, ProjectsIcon, WaitsIcon } from '@shakti/ui/icons';
+import { LeadsIcon, OrdersIcon, ProjectsIcon, WaitsIcon } from '@shakti/ui/icons';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Section } from '@shakti/ui/section';
 import { TodoItem, TodoList } from '@shakti/ui/todo-list';
 import { useTranslations } from 'next-intl';
@@ -25,7 +26,9 @@ import { oneOf } from '../../screens/words';
 import { PartFailure } from '../calling/signal';
 import { useCommand } from '../screens/use-command';
 import { PageMore } from '../shell/page-more';
+import { CallPerson } from './call-person';
 import { useCustomerAsk, workHref } from './customer-screen';
+import { useLeadName } from './lead-name';
 import { TimelineRow } from './timeline-row';
 import { WorkBadge } from './work-badge';
 
@@ -53,6 +56,7 @@ export function OpenView({
   const { accountId, entityId } = header;
   const closed = view.leads.filter((lead) => lead.state === 'won' || lead.state === 'lost');
   const states = useTranslations('leads.state');
+  const leadName = useLeadName(view.leads);
   return (
     <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
       <div className="flex min-w-0 flex-col gap-8">
@@ -61,14 +65,18 @@ export function OpenView({
             <p className="text-text-muted">{t('nothing')}</p>
           ) : (
             <TodoList label={t('title', { count: view.work.length })}>
-              {view.work.map((work) => (
-                <Work
-                  key={work.id}
-                  work={work}
-                  entityId={entityId}
-                  lead={view.leads.find((lead) => lead.id === work.id)}
-                />
-              ))}
+              {view.work.map((work) => {
+                const lead = view.leads.find((one) => one.id === work.id);
+                return (
+                  <Work
+                    key={work.id}
+                    work={work}
+                    entityId={entityId}
+                    lead={lead}
+                    leadName={lead === undefined ? undefined : leadName(lead)}
+                  />
+                );
+              })}
             </TodoList>
           )}
         </Section>
@@ -104,7 +112,7 @@ export function OpenView({
                     href={leadPageHref(entityId, lead.id)}
                     className="font-medium underline-offset-4 hover:underline"
                   >
-                    {lead.pipelineName}
+                    {keepDates(leadName(lead))}
                   </Link>
                   <span className="text-text-muted">{`, ${states(lead.state)}`}</span>
                 </li>
@@ -126,10 +134,13 @@ function Work({
   work,
   entityId,
   lead,
+  leadName,
 }: {
   work: CustomerWorkDto;
   entityId: number;
   lead: CustomerLeadDto | undefined;
+  /** The lead's own name among the customer's leads. */
+  leadName: string | undefined;
 }) {
   const t = useTranslations('customerPage');
   const words = useTranslations('customers.leads');
@@ -137,7 +148,7 @@ function Work({
   const Icon = ICONS[work.kind];
   const title =
     work.kind === 'lead'
-      ? work.pipelineName
+      ? (leadName ?? work.pipelineName)
       : work.kind === 'order'
         ? t('bandOrder', { number: work.soNo })
         : t('bandProject', { number: work.projectNo });
@@ -146,7 +157,7 @@ function Work({
       icon={<Icon />}
       title={
         <Link href={workHref(work, entityId)} className="underline-offset-4 hover:underline">
-          {title}
+          {keepDates(title)}
         </Link>
       }
       {...(work.kind === 'lead'
@@ -285,7 +296,6 @@ function Who({
   contact: CustomerOpenDto['contact'];
 }) {
   const t = useTranslations('customerPage.open');
-  const page = useTranslations('customerPage');
   const leads = useTranslations('leadsList');
   const { callLeadId, callBlock, entityId } = header;
   return (
@@ -305,15 +315,7 @@ function Who({
             </p>
           </div>
           {callLeadId === null || callBlock !== null ? null : (
-            <Button asChild size="sm" variant="secondary">
-              <Link
-                href={leadPageHref(entityId, callLeadId)}
-                aria-label={leads('callName', { name: contact.name })}
-              >
-                <CallIcon aria-hidden />
-                {page('call')}
-              </Link>
-            </Button>
+            <CallPerson href={leadPageHref(entityId, callLeadId)} name={contact.name} />
           )}
         </div>
       )}

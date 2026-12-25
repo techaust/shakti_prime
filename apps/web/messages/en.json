@@ -6165,6 +6165,8 @@
       "withdrawTitle": "Withdraw this consent",
       "withdrawIntro": "The customer will no longer be contacted this way for this purpose. A withdrawal can't be undone; record a new consent if they agree again.",
       "tagTitle": "Add a tag",
+      "tagLead": "Which lead",
+      "chooseLead": "Choose the lead the tag goes on.",
       "tagIntro": "Tags group leads, such as a scheme, an exhibition or a village drive.",
       "tag": "Tag",
       "noTags": "There are no tags to choose yet.",
@@ -15930,6 +15932,9 @@
       "filtered": "No lead matches. Check the spelling, or take a filter off."
     },
     "seeOpen": "See all open leads",
+    "endsIn": "ends in {digits}",
+    "shown": "{shown} shown",
+    "shownOf": "{shown} of {total} shown",
     "callAgain": "Call again"
   },
   "customerWork": {
@@ -16001,6 +16006,7 @@
     "compare": "Compare",
     "compareName": "Compare {first} and {second}",
     "allShown": "{count, plural, one {The one pair is shown} other {All {shown} pairs are shown}}",
+    "soFar": "{shown} shown",
     "empty": "No two records look like one now.",
     "back": "May be the same",
     "titleCustomer": "Is this one customer?",
@@ -16056,6 +16062,8 @@
     "joined": "The two customers are one now.",
     "joinedLeads": "The two leads are one now.",
     "apart": "We do not ask about this pair again.",
+    "otherCompany": "One of these customers is also with a company of the group that you do not work in. Ask an Executive, or someone who works for both companies, to join them.",
+    "otherCompanySwitch": "One of these customers is also with a company you are not looking at now. Switch to all companies to join them.",
     "byManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to join them.",
     "answered": {
       "merged": "These two were joined.",
@@ -16113,6 +16121,8 @@
       "claim": "Raise a warranty claim"
     },
     "opening": "Opening this for you.",
+    "leadIn": "{work}, {village}, {day}",
+    "leadOf": "{work}, {day}",
     "bandLead": "{lead}, {stage}",
     "bandOrder": "Order {number}",
     "bandProject": "Project {number}",
@@ -16171,6 +16181,7 @@
       "agreed": "What they agreed to",
       "record": "Record consent",
       "agreedNothing": "No consent is recorded yet.",
+      "wording": "wording {version}",
       "ended": "Ended on {when}",
       "end": "End it",
       "endName": "End the consent to {name}",
@@ -16186,6 +16197,7 @@
       "addTag": "Add a tag",
       "noTags": "None",
       "removeTag": "Take off the tag {name}",
+      "removeTagFrom": "Take off the tag {name} from {lead}",
       "askTag": "Take off the tag {name}?",
       "askTagDetail": "It comes off the lead {lead}. You can put it back later.",
       "confirmTag": "Take it off",
