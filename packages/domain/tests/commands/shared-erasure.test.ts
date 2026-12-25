@@ -1,10 +1,19 @@
-import { newId, type Principal, type PrivacyItemDto } from '@shakti/contracts';
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type NoticeBatchDto,
+  type Principal,
+  type PrivacyItemDto,
+  type RoleKey,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  createTestUser,
   PIPELINE_SEED,
+  principalFor,
   stageId,
   testPhone,
   testTag,
@@ -12,16 +21,26 @@ import {
   whatsappChannel,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { addNote, updateAccount, upsertSite } from '../../src/commands/crm/customer';
+import { scanNotices } from '../../src/commands/notifications/notify';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
 import {
   answerPrivacyRequest,
   choosePrivacyItem,
   exportPrivacyRequest,
+  logPrivacyRequest,
+  privacyRequestDueOn,
   refusePrivacyRequest,
+  startPrivacyRequest,
 } from '../../src/commands/privacy/requests';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import { listPrivacyItems } from '../../src/queries/privacy/items';
-import { getPrivacyRequest, leadHasSeveralPeople } from '../../src/queries/privacy/privacy';
+import {
+  getPrivacyRequest,
+  leadHasSeveralPeople,
+  listPrivacyRequests,
+} from '../../src/queries/privacy/privacy';
 import {
   accounts,
   choose,
@@ -189,7 +208,7 @@ async function paper(
 /** A chat on the person's number, with one message of theirs and a photo. */
 async function chat(
   account: string,
-  who: Someone,
+  who: Omit<Someone, 'phoneId'> & { phoneId: string | null },
   text: string,
   leadId: string | null = null,
 ): Promise<{ id: string; file: string }> {
@@ -2456,5 +2475,346 @@ describe('a copy that leaves something out', () => {
     expect(JSON.stringify(copy)).toContain(own);
     expect(JSON.stringify(copy)).not.toContain(words);
     expect(copy.leftOut).toBe(true);
+  });
+});
+
+/**
+ * `work` run while somebody else dispatches the order on a connection of their own, which commits
+ * only once `work` waits for it.
+ */
+async function whileDispatching<T>(orderId: string, work: () => Promise<T>): Promise<T> {
+  const running: Promise<PromiseSettledResult<T>[]>[] = [];
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`update sales_orders set state = 'dispatched', updated_by = ${exec.id} where id = ${orderId}`;
+      running.push(Promise.allSettled([work()]));
+      for (let tries = 0; ; tries += 1) {
+        const [row] = await tx<{ waits: boolean }[]>`
+          select exists (select 1 from pg_stat_activity a
+                          where pg_backend_pid() = any (pg_blocking_pids(a.pid))) as waits`;
+        if (row?.waits === true) break;
+        if (tries === 200) throw new Error('nothing waited for the order');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+    }),
+  );
+  const [end] = (await Promise.all(running)).flat();
+  if (end?.status !== 'fulfilled') throw end?.reason;
+  return end.value;
+}
+
+describe('an order dispatched at the same moment', () => {
+  it('keeps the name and GSTIN of its buyer at the erasure, and tells it', async () => {
+    const own = await customer();
+    const so = await order(own.account, own.lead, own.site);
+    const requestId = await inHand('erasure', contact(own.person));
+    const { erasure } = await whileDispatching(so.id, () => eraseNow(requestId));
+    expect(await accounts(own.account)).toMatchObject([{ name: own.name, gstin: own.gstin }]);
+    expect(erasure.kept).toContainEqual({ record: 'customer', count: 1, reason: 'tax_records' });
+    expect(erasure.waiting).toEqual([]);
+  });
+
+  it('keeps them when what is left is erased, of two orders one cancelled before', async () => {
+    const own = await customer();
+    const cancelled = await order(own.account, own.lead, own.site);
+    const so = await order(own.account, await lead(own.account, own.site), own.site);
+    const answer = await erase(contact(own.person));
+    await setOrder(cancelled.id, 'cancelled');
+    const { erasure } = await whileDispatching(so.id, () => eraseNow(answer.id));
+    expect(await accounts(own.account)).toMatchObject([{ name: own.name, gstin: own.gstin }]);
+    expect(erasure.kept).toContainEqual({ record: 'customer', count: 1, reason: 'tax_records' });
+    expect(erasure.waiting).toEqual([]);
+  });
+});
+
+describe('a note chosen to be erased that holds a telephone number', () => {
+  const addTo = (account: string, body: string) =>
+    run(exec, addNote, { entityId: ENTITY, accountId: account, body });
+
+  it('leaves no word of it in the audit trail, before an order closes or after', async () => {
+    const first = await customer({ gstin: false });
+    const stays = await addPerson(first.account);
+    const so = await order(first.account, first.lead, first.site);
+    const [early, late] = [testTag(10), testTag(10)];
+    const words = (mark: string) => [
+      // Somebody's number and no name, one with the asker's name too, and one with neither.
+      `Call ${testPhone()} after the rain ${mark}`,
+      `${first.personName} is on ${testPhone()} ${mark}`,
+      `Call ${stays.phone} for the keys ${mark}`,
+      `Rings after six ${mark}`,
+    ];
+    for (const body of words(early)) await addTo(first.account, body);
+    // Another's note of the same moment as none of them, which is chosen to stay.
+    await addTo(first.account, 'The gate is blue');
+    const pick = (i: PrivacyItemDto) =>
+      i.kind === 'note' && i.text !== 'The gate is blue' ? 'erase' : 'keep';
+    const answer = await erase(contact(first.person), pick);
+    expect(await placesOf([early])).toEqual([]);
+
+    for (const body of words(late)) await addTo(first.account, body);
+    await setOrder(so.id, 'cancelled');
+    for (const item of await itemsOf(answer.id)) await choose(answer.id, item, 'erase');
+    await eraseNow(answer.id);
+    expect(await placesOf([late])).toEqual([]);
+    expect(
+      await asMigrator(
+        (m) => m`select 1 from audit_logs
+                  where command = 'crm.note.add' and input_json ->> 'accountId' = ${first.account}
+                    and input_json ->> 'body' = 'The gate is blue'`,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('leaves the row of a kept note whole, though both say the same', async () => {
+    const first = await customer({ gstin: false });
+    await addPerson(first.account);
+    const words = `No answer ${testTag(10)}`;
+    await addTo(first.account, words);
+    await addTo(first.account, words);
+    let chosen = 0;
+    const answer = await erase(contact(first.person), (i) =>
+      i.kind === 'note' && i.text === words && (chosen += 1) === 1 ? 'erase' : 'keep',
+    );
+    expect(answer.id).not.toBe('');
+    expect(chosen).toBe(2);
+    expect(
+      await asMigrator(
+        (m) => m`select 1 from audit_logs
+                  where command = 'crm.note.add' and input_json ->> 'body' = ${words}`,
+      ),
+    ).toHaveLength(1);
+  });
+});
+
+describe('an order that comes while the question is open', () => {
+  it('is said before the erasure, though it is the other person’s and nothing else changed', async () => {
+    const mark = testTag(10);
+    const first = await customer({ personName: `Prabhu ${mark}` });
+    await asMigrator(
+      (m) => m`update accounts set name = ${`Prabhu ${mark} farm`} where id = ${first.account}`,
+    );
+    await addPerson(first.account);
+    const theirLead = await lead(first.account);
+    const requestId = await inHand('erasure', contact(first.person));
+    for (const item of await itemsOf(requestId))
+      await choose(requestId, item, item.kind === 'lead' ? 'keep' : 'erase');
+    const shown = await seenNow(requestId);
+    const so = await order(first.account, theirLead, null);
+    // The page said that the name goes; now it waits for this order.
+    expect(await reasonOf(eraseSeen(requestId, shown))).toBe('privacy_erasure_changed');
+    const page = await pageOf(requestId);
+    expect(page.items.find((i) => i.kind === 'customer')?.order?.id).toBe(so.id);
+    expect(seenOf(page).choices).toEqual(shown.choices);
+    expect((await eraseNow(requestId)).erasure.waiting).toMatchObject([{ record: 'customer' }]);
+  });
+});
+
+describe('what was written over while an order is waited for', () => {
+  /** A customer others share and a place of theirs, given the erased person's name meanwhile. */
+  async function renamed() {
+    const [stays, own] = [await customer(), await customer()];
+    const orders = [
+      await order(own.account, own.lead, own.site),
+      await order(own.account, await lead(own.account, own.site), own.site),
+    ] as const;
+    await join(stays.account, own.account);
+    const answer = await erase(contact(own.person), 'keep');
+    await run(exec, updateAccount, {
+      entityId: ENTITY,
+      accountId: stays.account,
+      name: `${own.personName} and family`,
+    });
+    await run(exec, upsertSite, {
+      entityId: ENTITY,
+      accountId: stays.account,
+      siteId: stays.site,
+      type: 'borewell',
+      address: `Behind the shop of ${own.personName}`,
+    });
+    await setOrder(orders[0].id, 'cancelled');
+    return { stays, own, orders, requestId: answer.id };
+  }
+
+  it('is asked about again, and goes with its audit rows', async () => {
+    const f = await renamed();
+    const items = await itemsOf(f.requestId);
+    expect(lines(items)).toEqual([`customer:${f.stays.account}`, `site:${f.stays.site}`]);
+    for (const item of items) await choose(f.requestId, item, 'erase');
+    await eraseNow(f.requestId);
+    await setOrder(f.orders[1].id, 'cancelled');
+    await eraseNow(f.requestId);
+    expect(await accounts(f.stays.account)).toMatchObject([{ name: f.stays.personName }]);
+    expect(await placesOf(valuesOf(f.own))).toEqual([]);
+  });
+
+  it('is asked about once when it is kept, though another order is still open', async () => {
+    const f = await renamed();
+    for (const item of await itemsOf(f.requestId)) await choose(f.requestId, item, 'keep');
+    await eraseNow(f.requestId);
+    await setOrder(f.orders[1].id, 'cancelled');
+    expect(await itemsOf(f.requestId)).toEqual([]);
+    const { erasure } = await eraseNow(f.requestId);
+    expect(await accounts(f.stays.account)).toMatchObject([
+      { name: `${f.own.personName} and family` },
+    ]);
+    for (const record of ['customer', 'sites'] as const)
+      expect(erasure.kept).toContainEqual({ record, count: 1, reason: 'may_be_others' });
+  });
+});
+
+describe('a chat taken in late', () => {
+  it('counts by the day it reached us, not the day its message was sent', async () => {
+    const first = await customer({ gstin: false });
+    await addPerson(first.account);
+    const so = await order(first.account, first.lead, first.site);
+    const answer = await erase(contact(first.person), 'keep');
+    const late = await chat(
+      first.account,
+      { person: '', name: '', phone: `+91${testPhone()}`, phoneId: null },
+      'Sent long before',
+    );
+    await asMigrator(
+      (m) =>
+        m`update whatsapp_threads set last_inbound_at = now() - interval '2 days' where id = ${late.id}`,
+    );
+    await setOrder(so.id, 'cancelled');
+    expect(lines(await itemsOf(answer.id))).toEqual([`chat:${late.id}`]);
+  });
+});
+
+describe('when an order an erasure waited for has closed', () => {
+  /** A case long past its day, erased as far as its customer's open orders let it be. */
+  async function waiting(orders = 1) {
+    const own = await customer();
+    const made = [];
+    for (let i = 0; i < orders; i += 1)
+      made.push(await order(own.account, await lead(own.account, own.site), own.site));
+    const { id } = await run(exec, logPrivacyRequest, {
+      entityId: ENTITY,
+      kind: 'erasure',
+      subject: contact(own.person),
+      receivedOn: '2026-01-05',
+      details: 'Asked by letter',
+    });
+    await run(exec, startPrivacyRequest, { entityId: ENTITY, requestId: id });
+    expect(await listed(id)).toMatchObject({ waits: null, overdue: true });
+    await eraseNow(id);
+    return { own, id, orders: made.map((o) => o.id) as [string, ...string[]] };
+  }
+
+  /** The case as the list and as its own page say it, which is the same. */
+  async function listed(id: string) {
+    const [row, own] = await asPrincipal(exec, async (ctx) => {
+      let cursor: string | undefined;
+      for (;;) {
+        const page = await listPrivacyRequests(ctx, { entityId: ENTITY, limit: 100, cursor });
+        const found = page.items.find((r) => r.id === id);
+        if (found !== undefined || page.nextCursor === null)
+          return [found, await getPrivacyRequest(ctx, { entityId: ENTITY, requestId: id })];
+        cursor = page.nextCursor;
+      }
+    });
+    expect(own).toMatchObject({ waits: row?.waits, overdue: row?.overdue, dueOn: row?.dueOn });
+    return row;
+  }
+
+  /** Someone on the staff, with their role in one company. */
+  const staff = async (roleKey: RoleKey, entityId = ENTITY, status = 'active') =>
+    (await createTestUser([{ entityId, roleKey }], { status })).id;
+
+  /** Who the notice scan tells of the case now. */
+  async function told(id: string): Promise<string[]> {
+    const workers = principalFor('system:workers', [ENTITY], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+    const batch = await run<NoticeBatchDto>(workers, scanNotices, { entityId: ENTITY });
+    const about = batch.notices.filter((n) => n.subjectId === id);
+    for (const n of about) expect(n).toMatchObject({ type: 'erasure_ready', payload: {} });
+    return about.map((n) => n.userId);
+  }
+  const counted = () => privacyRequestDueOn(istCalendarDate(new Date()));
+
+  it.each(['cancelled', 'dispatched'] as const)(
+    'tells whoever may finish it, once, and counts its day from there, when it is %s',
+    async (how) => {
+      const holders = [await staff('executive'), await staff('executive')];
+      const others = [
+        await staff('executive', 2),
+        await staff('general_manager'),
+        await staff('executive', ENTITY, 'suspended'),
+      ];
+      const f = await waiting();
+      // Nobody can finish it yet, so it is not late.
+      expect(await listed(f.id)).toMatchObject({
+        waits: 'order',
+        overdue: false,
+        dueOn: '2026-02-04',
+      });
+      expect(await told(f.id)).toEqual([]);
+      expect(await listed(f.id)).toMatchObject({ waits: 'order' });
+
+      await setOrder(f.orders[0], how);
+      const people = await told(f.id);
+      expect(people).toEqual(expect.arrayContaining(holders));
+      for (const id of others) expect(people).not.toContain(id);
+      expect(new Set(people).size).toBe(people.length);
+      expect(await listed(f.id)).toMatchObject({
+        waits: 'ready',
+        overdue: false,
+        dueOn: counted(),
+      });
+      expect(await told(f.id)).toEqual([]);
+
+      expect((await eraseNow(f.id)).erasure.waiting).toEqual([]);
+      expect(await listed(f.id)).toMatchObject({ waits: null, dueOn: counted() });
+      expect(await told(f.id)).toEqual([]);
+    },
+  );
+
+  it('tells again when what was left waited for a second order, and that has closed too', async () => {
+    const holder = await staff('executive');
+    const f = await waiting(2);
+    await setOrder(f.orders[0], 'cancelled');
+    expect(await told(f.id)).toContain(holder);
+    await eraseNow(f.id);
+    expect(await listed(f.id)).toMatchObject({ waits: 'order', overdue: false });
+    expect(await told(f.id)).toEqual([]);
+    // A second look begins in another second than the first, as in life.
+    await new Promise((r) => setTimeout(r, 1_100));
+    await setOrder(f.orders[1] ?? '', 'cancelled');
+    expect(await told(f.id)).toContain(holder);
+    expect(await listed(f.id)).toMatchObject({ waits: 'ready' });
+  });
+
+  it('waits again when the order is taken back from its dispatch', async () => {
+    const holder = await staff('executive');
+    const f = await waiting();
+    await setOrder(f.orders[0], 'dispatched');
+    expect(await told(f.id)).toContain(holder);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update sales_orders set state = 'confirmed' where id = ${f.orders[0]}`;
+      }),
+    );
+    expect(await told(f.id)).toEqual([]);
+    expect(await listed(f.id)).toMatchObject({ waits: 'order', overdue: false });
+    expect(await reasonOf(eraseNow(f.id))).toBe('privacy_orders_under_way');
+  });
+
+  it('writes the new day in the trail, and leaves the day of every other case alone', async () => {
+    const f = await waiting();
+    await setOrder(f.orders[0], 'cancelled');
+    await told(f.id);
+    const rows = await asMigrator(
+      (m) => m<{ after: unknown }[]>`
+        select after_json as after from audit_logs
+         where command = 'notifications.due.scan' and aggregate_id = ${f.id}`,
+    );
+    expect(rows).toEqual([{ after: { dueOn: counted() } }]);
+    const other = await inHand('access', contact((await customer()).person));
+    expect(
+      await reasonOf(
+        asMigrator((m) => m`update privacy_requests set due_on = '2099-01-01' where id = ${other}`),
+      ),
+    ).toMatch(/its due day is counted anew only when an order closed/);
   });
 });

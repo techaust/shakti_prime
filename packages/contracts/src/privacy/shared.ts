@@ -212,7 +212,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     table: 'delivery_challans',
     shownBy: ['record'],
     unclear: ORDER,
-    links: ['dispatch_id', 'pdf_file_id'],
+    links: ['dispatch_id', 'pdf_file_id', 'cancelled_pdf_file_id'],
     holds: [],
     codes: ['challan_no', 'fy'],
   },

@@ -34,6 +34,12 @@ export const PRIVACY_ITEM_CHOICES = ['erase', 'keep'] as const;
 export const PrivacyItemChoiceSchema = z.enum(PRIVACY_ITEM_CHOICES);
 export type PrivacyItemChoice = z.infer<typeof PrivacyItemChoiceSchema>;
 
+/**
+ * What a case shows, but the choices, as one digest (`app.privacy_erasure_items()`); empty when it
+ * shows nothing. No text a person types, so that the command may leave it unmasked.
+ */
+const PrivacyVersionSchema = z.string().regex(/^(?:[0-9a-f]{32})?$/);
+
 /** The most records one choice is made about at once. */
 export const PRIVACY_ITEMS_AT_ONCE = 500;
 
@@ -145,7 +151,7 @@ export const PrivacyItemsDto = z
     /** Their orders under way, which hold back what they need of the person's. */
     orders: z.array(PrivacyOpenOrderSchema),
     /** All of the above but the choices, in one word, for `ErasePrivacyRequestInput.seen`. */
-    version: z.string().max(64),
+    version: PrivacyVersionSchema,
   })
   .strict();
 export type PrivacyItemsDto = z.infer<typeof PrivacyItemsDto>;
@@ -157,7 +163,7 @@ export type PrivacyItemsDto = z.infer<typeof PrivacyItemsDto>;
  */
 export const PrivacySeenSchema = z
   .object({
-    version: z.string().max(64),
+    version: PrivacyVersionSchema,
     choices: z
       .array(
         z

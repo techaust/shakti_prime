@@ -467,7 +467,18 @@ export const PrivacySubjectDto = z
   .strict();
 export type PrivacySubjectDto = z.infer<typeof PrivacySubjectDto>;
 
-/** A case in the register. `overdue`: still open after the day it was due, in India. */
+/**
+ * What an erasure that is not finished stands at: some of it still waits for an open order, or the
+ * order has closed and what is left can be erased.
+ */
+export const PRIVACY_WAITS = ['order', 'ready'] as const;
+export const PrivacyWaitsSchema = z.enum(PRIVACY_WAITS);
+export type PrivacyWaits = z.infer<typeof PrivacyWaitsSchema>;
+
+/**
+ * A case in the register. `overdue`: still open after the day it was due, in India. One that waits
+ * for an order is never overdue: nobody can finish it, and its day is counted anew once they can.
+ */
 export const PrivacyRequestRowDto = z
   .object({
     id: IdSchema,
@@ -478,6 +489,7 @@ export const PrivacyRequestRowDto = z
     dueOn: Day,
     state: PrivacyRequestStateSchema,
     overdue: z.boolean(),
+    waits: PrivacyWaitsSchema.nullable(),
   })
   .strict();
 export type PrivacyRequestRowDto = z.infer<typeof PrivacyRequestRowDto>;

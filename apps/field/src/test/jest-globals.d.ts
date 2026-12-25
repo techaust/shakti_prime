@@ -10,7 +10,7 @@ declare global {
   // vs-field's tests: the same case for each row of a table.
   type Each<R> = <const T extends unknown[]>(
     rows: T[],
-  ) => (name: string, body: (...row: T) => R) => void;
+  ) => (name: string, body: (...row: T) => R, timeout?: number) => void;
   namespace describe {
     const each: Each<void>;
   }

@@ -25,7 +25,8 @@ import { PRIVACY_JOURNEY, privacyJourneyOf, privacySharedNotes } from './support
 // reads the missing-officer notice of a company with none.
 // On a customer two people share she chooses Keep or Erase for each record nothing shows whose, one
 // by one, before the erasure, which the answer to the person then names (fu-erase-own); an order
-// under way holds back what it stands on until it is closed; and an erasure about a lead of such a
+// under way holds back what it stands on until it is closed, and the list then says that the case can be
+// finished; and an erasure about a lead of such a
 // customer asks for the person.
 // The General Manager reads the register and a case and cannot change them, nor what an erasure
 // asks about; a tele-caller opens neither. Anyone can read the
@@ -292,6 +293,7 @@ test.describe('as the Executive, privacy cases', () => {
     // The case stays open: it is neither answered nor refused while something waits.
     await expect(page.getByRole('button', { name: 'Mark answered' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Refuse' })).toHaveCount(0);
+    await expect(page.getByText('Waits for an order', { exact: true })).toBeVisible();
     const waits = page.getByRole('list', { name: 'Records that wait for an order' });
     await expect(waits.getByRole('listitem')).toHaveCount(2);
     await expectNoAxeViolations(page);
@@ -355,6 +357,39 @@ test.describe('as the Executive, privacy cases', () => {
     const answer = page.getByRole('dialog', { name: 'Mark this case answered' });
     await answer.getByRole('button', { name: 'Mark answered' }).click();
     await expect(page.getByText('Answered', { exact: true })).toBeVisible();
+  });
+
+  test('sees in the list which case can be finished, its order closed, and finishes it', async ({
+    page,
+  }) => {
+    await page.goto(REGISTER);
+    // One for each project, all alike: any of them is this one's to finish.
+    const ready = rowOf(dataGrid(page, 'Privacy cases'), 'Can be finished now');
+    await expect(ready.first()).toBeVisible();
+    await expect(ready.first()).not.toContainText('Overdue');
+    await expectNoAxeViolations(page);
+    await ready.first().getByRole('link').first().click();
+    await expect(page.getByText('You can finish this case now')).toBeVisible();
+    await expect(page.getByText('Can be finished now', { exact: true })).toBeVisible();
+    await expect(page.getByText('Some records wait for an open order')).toHaveCount(0);
+    const left = page.getByRole('button', { name: 'Erase what is left' });
+    await expect(left).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'privacy-can-finish', {
+      mask: [
+        page.getByText(/Received \d/),
+        page.getByText(/^\d{2}-\d{2}-\d{4}$/),
+        page.getByText(/^Erased on/),
+        page.getByRole('list', { name: 'Records that wait for an order' }),
+      ],
+    });
+    await (await hydrated(left)).click();
+    const again = page.getByRole('dialog', { name: 'Erase what is left' });
+    await again.getByLabel("I understand the records can't be brought back.").check();
+    await again.getByRole('button', { name: 'Erase records' }).click();
+    await expect(page.getByText('You can finish this case now')).toHaveCount(0);
+    await expect(page.getByText('Can be finished now', { exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Mark answered' })).toBeVisible();
   });
 
   test('is asked for the person when an erasure is about a lead several people share', async ({

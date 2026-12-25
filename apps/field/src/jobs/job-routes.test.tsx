@@ -394,14 +394,61 @@ async function sign(name: string): Promise<void> {
   await screen.findByText(t('signature.signedWaits'));
 }
 
+const goTo = (place: '/check-in' | '/expenses' | '/settings') =>
+  act(() => {
+    router.navigate(place);
+  });
+/** A new claim's first spend, with only its amount typed: it stays on the phone. */
+async function openSpend(): Promise<void> {
+  await goTo('/expenses');
+  await fireEvent.press(await screen.findByRole('button', { name: t('expenses.newClaim') }));
+  await fireEvent.changeText(await screen.findByLabelText(t('expenses.amount')), '640');
+}
+
 /**
  * Every question and sheet of the app but the one that signs out over the authenticator code, where
  * no job shows: how it is opened on the first job, and its words.
  */
 const ASKED: Record<
   string,
-  { handover?: { visit: boolean }; open: (a: Job) => Promise<void>; says: string }
+  {
+    handover?: { visit: boolean };
+    open: (a: Job) => Promise<void>;
+    says: string;
+    /** The place of the bar it was opened on, when that is no job's page. */
+    place?: '/check-in' | '/expenses' | '/settings';
+  }
 > = {
+  'the person checked out': {
+    open: async () => {
+      await goTo('/check-in');
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.takePhoto') }));
+      await press('shutter');
+      await waitFor(async () => {
+        expect(await inputs('hr.attendance.check_in')).toHaveLength(1);
+      });
+      await fireEvent.press(await screen.findByRole('button', { name: t('checkIn.checkOut') }));
+    },
+    says: t('checkIn.askOut'),
+    place: '/check-in',
+  },
+  'the sheet of what a spend also offers': {
+    open: async () => {
+      await openSpend();
+      await press(t('expenses.moreForSpend'));
+    },
+    says: t('parts.close'),
+    place: '/expenses',
+  },
+  'a spend removed': {
+    open: async () => {
+      await openSpend();
+      await press(t('expenses.moreForSpend'));
+      await press(t('expenses.removeLine'));
+    },
+    says: t('expenses.askRemove'),
+    place: '/expenses',
+  },
   'a step marked done': {
     handover: { visit: false },
     open: async (a) => {
@@ -508,12 +555,13 @@ const ASKED: Record<
       await fireEvent.press(await screen.findByRole('button', { name: t('settings.signOut') }));
     },
     says: t('settings.askSignOut'),
+    place: '/settings',
   },
 };
 
 describe('what is open when an alert opens another job', () => {
   const asked = (says: string) => screen.queryAllByText(says, { includeHiddenElements: true });
-  for (const [what, { handover, open, says }] of Object.entries(ASKED)) {
+  for (const [what, { handover, open, says, place }] of Object.entries(ASKED)) {
     it(
       `closes, and is asked of neither job: ${what}`,
       async () => {
@@ -528,13 +576,23 @@ describe('what is open when an alert opens another job', () => {
         await phone.tapNotice(b.id);
         await screen.findByRole('header', { name: 'Kamla Devi' });
         expect(asked(says)).toHaveLength(0);
-        for (const yes of [t('jobs.askYes'), t('photos.removeYes'), t('settings.signOutYes')]) {
+        for (const yes of [
+          t('jobs.askYes'),
+          t('photos.removeYes'),
+          t('settings.signOutYes'),
+          t('checkIn.askOutYes'),
+          t('expenses.removeYes'),
+        ]) {
           expect(screen.queryByRole('button', { name: yes })).toBeNull();
         }
         // Nor does it wait on the first job for the person's next look at it.
         await phone.tapNotice(a.id);
         await screen.findByRole('header', { name: 'Bhanwar Lal' });
         expect(asked(says)).toHaveLength(0);
+        if (place !== undefined) {
+          await goTo(place);
+          expect(asked(says)).toHaveLength(0);
+        }
         expect(await done()).toEqual(before);
       },
       TEST_MS,
@@ -595,30 +653,97 @@ describe('what is open when an alert opens another job', () => {
         });
       await go('/check-in');
       await fireEvent.press(await screen.findByRole('radio', { name: new RegExp(a.no) }));
-      await press(t('checkIn.takeSelfie'));
+      await press(t('checkIn.takePhoto'));
       await alert();
+      // The camera is closed, and the place still chosen: a photo of now is taken for it.
       await go('/check-in');
+      expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      await press(t('checkIn.takePhoto'));
       await press('shutter');
-      await screen.findByText(t('checkIn.selfieTaken'));
-      await press(t('checkIn.checkIn'));
       await waitFor(async () => {
         expect(await inputs('hr.attendance.check_in')).toMatchObject([{ projectId: a.id }]);
       });
 
       await go('/expenses');
       await fireEvent.press(await screen.findByRole('button', { name: t('expenses.newClaim') }));
-      await screen.findByRole('button', { name: t('expenses.addReceipt') });
       const job = () => screen.getByRole('radio', { name: new RegExp(`^Bhanwar Lal.*${a.no}`) });
       await fireEvent.press(job());
-      await press(t('expenses.addReceipt'));
+      await press(t('expenses.photograph'));
       await alert();
       await go('/expenses');
+      expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      expect(job().props.accessibilityState).toEqual({ selected: true });
+      await press(t('expenses.photograph'));
       await press('shutter');
-      expect(await screen.findByText(t('expenses.receiptAdded'))).toBeTruthy();
+      expect(await screen.findByText(t('expenses.receiptPhoto'))).toBeTruthy();
       expect(job().props.accessibilityState).toEqual({ selected: true });
     },
     TEST_MS,
   );
+});
+
+/** The three screens that take a photo of the job, by its purpose, up to the open camera. */
+const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
+  survey_photo: async (job) => {
+    await fromToday(job, WORK.survey);
+    await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
+  },
+  qc_photo: async (job) => {
+    await fromToday(job, WORK.checklist);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
+  },
+  arrival_photo: async (job) => {
+    await fromToday(job, WORK.material);
+    await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
+  },
+};
+
+describe('what is open when the office takes the job away, and gives it back', () => {
+  /** The office takes the job from the person, and the phone hears of it; then it comes back. */
+  async function takenAndBack({ office, phone }: Opened, job: Job): Promise<void> {
+    const record = office.records.get(job.id)?.record ?? {};
+    office.setOnline(true);
+    office.remove(job.id);
+    await phone.wake();
+    expect(await screen.findByText(t('jobs.missing'))).toBeTruthy();
+    office.put('projects', job.id, record);
+    await phone.wake();
+    await waitFor(() => {
+      expect(screen.queryByText(t('jobs.missing'))).toBeNull();
+    });
+  }
+
+  for (const [what, { handover, open, says, place }] of Object.entries(ASKED)) {
+    if (place !== undefined) continue;
+    it(
+      `does not ask again by itself: ${what}`,
+      async () => {
+        const opened = await twoJobs(handover);
+        opened.office.setOnline(false);
+        await open(opened.a);
+        expect(await screen.findByText(says)).toBeTruthy();
+        await takenAndBack(opened, opened.a);
+        expect(screen.queryAllByText(says, { includeHiddenElements: true })).toHaveLength(0);
+      },
+      TEST_MS,
+    );
+  }
+
+  for (const purpose of Object.keys(CAMERAS)) {
+    it(
+      `does not open the camera again by itself: ${purpose}`,
+      async () => {
+        const opened = await twoJobs();
+        opened.office.setOnline(false);
+        await CAMERAS[purpose]?.(opened.a);
+        expect(screen.getByRole('button', { name: 'shutter' })).toBeTruthy();
+        await takenAndBack(opened, opened.a);
+        expect(screen.queryByRole('button', { name: 'shutter' })).toBeNull();
+      },
+      TEST_MS,
+    );
+  }
 });
 
 describe("a job's work", () => {
@@ -725,22 +850,6 @@ describe("a job's work", () => {
   );
 });
 
-/** The three screens that take a photo of the job, by its purpose, up to the open camera. */
-const CAMERAS: Record<string, (job: Job) => Promise<void>> = {
-  survey_photo: async (job) => {
-    await fromToday(job, WORK.survey);
-    await fireEvent.changeText(await screen.findByLabelText(t('survey.fields.staticLevelM')), '9');
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.survey }));
-  },
-  qc_photo: async (job) => {
-    await fromToday(job, WORK.checklist);
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.checklist }));
-  },
-  arrival_photo: async (job) => {
-    await fromToday(job, WORK.material);
-    await fireEvent.press(await screen.findByRole('button', { name: TAKE.material }));
-  },
-};
 /** What each screen's list of photos says with one taken, and the button that asks to remove it. */
 const PHOTO = t('photos.number', { number: 1 });
 const TAKEN: Record<string, { says: string; remove: string }> = {

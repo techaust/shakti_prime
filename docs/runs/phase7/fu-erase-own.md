@@ -5,9 +5,9 @@
 | Branch | `fix/fu-erase-own` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
-| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026; the screen, the journeys and the fix round by seat 8, Opus 5.6 at high, 24-12-2026 |
-| State | the fix round is done: both reviews mended, the whole suite, the unit tests, the journeys and the pictures run on the final code (seat 8, 24-12-2026) |
-| Next step | both reviewers' second look, then the prep: `main` again and the Linux baselines |
+| Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026; the screen, the journeys and the fix rounds by seat 8, Opus 5.6 at high, 24-12-2026 and 25-12-2026 |
+| State | ready for `main`: the check's findings mended, `main` taken in at `23547e136`, migrations 0477 and 0478 (seat 8, 25-12-2026) |
+| Next step | the Linux baselines (four new pictures, one changed); seat 20's look at N1, N2 and N4; the pull request |
 
 ## Brief
 A person asks for their data to be erased. When theirs is the only person on the customer, everything goes. When others are on it, `app.erase_privacy_subject()` erases the person's own record and number and leaves the customer. What was only theirs then stays: a note with their name and number, a bill in their name, an upload never filed, and with a full record their identity papers. The next person's copy of their data lists them, the last four digits of an Aadhaar number among them. Seat 7 tried it on 23-12-2026 (`fu-joined-customers.md`, lane 718, finding N2, with N3). It is so on `main` too, for two people typed into one customer, with no join.
@@ -304,6 +304,116 @@ Every finding of the first review, set against the code as it then was, with wha
 1. Should whoever opens the customer see that somebody asked to be erased, as now, or only those who may write there?
 2. A person we hold nothing on cannot be a case: a slice of its own?
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+**N1, N2, N3 and N4, and the low ones, now;** N1 and N2 with the reviewer's own cases as tests, N1 on two connections. N4 for good: a version, a fingerprint or a mark is never masked as an identity number: it is named in `unmaskedFields`, and one test holds every such field of the product to it (`markOf()` too). N3: when the order an erasure waited for has closed, in either way, whoever holds `privacy.write` in the company is told once, the list marks the case "Can be finished now", and the due day counts from there no longer as overdue without a word.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit; its migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function it redefines compared with `main`'s latest text, line by line in the report; typecheck, lint, unit tests, build. The whole suites run on GitHub. `report: fu-erase-own ready`; seat 20 looks at N1, N2 and N4 alone, and then it merges. `fix/fu-lead-asker`, `fix/fu-joined-retention` and `fix/fu-erase-assistants` stand on it and take it from there.
+
+### 25-12-2026, seat 8 (cloud worktree): the last mends, and ready for `main` (lane 1054)
+
+SQL is in `0478_fu_erase_own_rls.sql`; tests are in `shared-erasure.test.ts` where none is named. "Seen to fail" is on the functions or the screen as they were before this round.
+
+| | What was done | Held by |
+|---|---|---|
+| **N1** | The open orders of the customers in question are locked before the law's list is read (1431 to 1434), as well as where they were (1487). | "an order dispatched at the same moment" (2, on two connections: one order; two orders, one cancelled before). Both seen to fail: the name was empty |
+| **N2** | The note's audit row is also found by its own moment: `crm.note.add`, written in one transaction with the note. | "a note chosen to be erased that holds a telephone number", at both looks. Seen to fail: `audit_logs.input_json` still held it |
+| **N4** | `seen.version` of `privacy.request.erase` is in `unmaskedFields`, and its schema takes a digest or nothing. **For good:** one test walks the input of every command, those of #491 included, and gives each text field a version, digest or mark (32, 40 or 64 hex, 43 or 44 of base64, as `markOf()` writes): a field that takes one, or is named version, fingerprint, digest, checksum, hash, etag, signature or mark, must be in `unmaskedFields`. A second test shows that it finds one under any name. | `unmasked-fields.test.ts`, 101 passed. Without the line three of its cases fail, the walk and the masker's own among them. No other field was missing |
+| **N3** | (1) **The notice** `erasure_ready`, written by the notice scan every five minutes, to everyone active who holds `privacy.write` in the company, once: "An erasure can be finished now", and it opens the case. (2) **The mark:** "Waits for an order" or "Can be finished now" in the list and on the case, and the case's band says so. (3) **The due day:** while an order is waited for a case is not overdue; when one has closed it is due 30 days from then (`requestDueDays`, the named default), never earlier than it was, and the change is in the audit trail. An order taken back from its dispatch puts all three back; a second order that closes tells again. | "when an order an erasure waited for has closed" (5, all seen to fail, for want of the function), `privacy-items.test.ts` (who may run it, and that no one else moves the day; new with the function, so not seen to fail), `privacy-register-screen.test.tsx` (2), `erasure-choices.test.tsx`, `notices.test.ts` (those of the screens seen to fail but one, which guards the other cases), a new journey |
+| **The rule no test noticed** | The version holds the order each record waits for: the other person's order alone comes while the question is open. | "an order that comes while the question is open": seen to fail with `l.order_id` taken out of the version in the database, then put back |
+| Low: written over | What an erasure leaves of a customer's name and GSTIN and of a site is remembered as a digest (`erasure_json.reach.left`, answered by no query, gone when the last order is settled). One that says something else at the next look is asked about again, by `app.privacy_changed_since()`. | "what was written over while an order is waited for" (2), seen to fail on the functions as they were |
+| Low: typed in again | The names of the others are shown at every second look, asked or not. | `erasure-choices.test.tsx`, seen to fail |
+| Low: a chat's day | The later of the day its message was sent and the day it reached us. | "a chat taken in late", seen to fail |
+| Low: the words | The customer's page says "once an open order is closed". | the journey |
+
+**Found while making it ready, and mended**
+- **A clash with #491 that no conflict shows.** Outside production the runner now fails a command that was sent `seen` and never says it checked it (`ctx.heldToPage()`). `erasePrivacyRequest` says so now. `fu-lead-asker` and `fu-joined-retention` get it with this branch.
+- **A column `main` added** (#489, `delivery_challans.cancelled_pdf_file_id`) had no place in the list of point 1, and the suite said so. It is kept with its challan, as the first paper is.
+- **The three widened checks are added `NOT VALID`** in `0477_fu_erase_own.sql`, as the migrations' rule asks (a widening needs no scan). `privacy_requests.ready_at` has a check of its own, so `main`'s are unchanged.
+- **The order page was over its limit: 212.1 of 212 kB, now 210.4.** Nothing of this slice is on it. The kB it gained are not code: the same modules were cut into other chunks, which pack worse, because the case's page changed what the pages share (measured by building with one part at a time put back; `privacy-case-screen.tsx` alone moves it). On `main` it stood 0.3 kB under, so any slice could tip it. So something of its own came off it: the form that records a DCR certificate loads when its button is pressed.
+- **That form lost the keyboard's place on closing** (on `main` too: the focus went to the page, not to the button). It goes back to the button now. `record-certificate-button.test.tsx` (3): the focus after Escape and after *Not now*; a slow load shows on the button and opens nothing for someone who has gone elsewhere; a failed load says so and the next press opens it.
+- **The case's own page is lighter than on `main`:** its list of choices loads by React's `lazy` in place of `next/dynamic`.
+
+**A clash the prep of `feat/vs-returns` and `feat/vs-stock` meets** (`feat/vs-home-work` changes the file too): `7ad670d47` there makes the same cut. The file (`record-certificate-button.tsx`), the export and what stays in `serial-dcr.tsx` have the same names here, with `main`'s body. Take theirs whole, but for two things: `serial-screen.tsx` here still hands the button a `current` number, and `record-certificate-button.test.tsx` holds this one's words for a failed load (`common.openFailed`), where theirs has `AskedForm`.
+
+**Page weights** (kB, gzip; `main` as built here at `23547e136`):
+
+| Page | `main` | Here | Limit |
+|---|---|---|---|
+| `/orders/[entityId]/[orderId]` | 211.7 | 210.4 | 212 |
+| `/admin/privacy/[id]` | 187.7 | 187.4 | 189 |
+| `/admin/privacy` | 189.4 | 189.9 | 192 |
+| `/admin/privacy/incidents`, and one incident | 189.8 | 190.9 | 192 |
+| Within 1 kB of the limit, all of them on `main` too: `/calling` | 198.6 | 198.6 | 199 |
+| `/settings/payment-terms` | 187.6 | 187.6 | 188 |
+| `/customers/[accountId]` | 192.4 | 192.4 | 193 |
+| `/settings/lead-sources` | 189.4 | 189.4 | 190 |
+| `/admin/integrations/tally` | 189.2 | 189.2 | 190 |
+| `/admin/teams` | 209.1 | 209.1 | 210 |
+| `/converting` | 201.0 | 201.0 | 202 |
+| `/inbox` | 191.9 | 192.0 | 193 |
+
+The other 126 pages stand further off; all 139 pass, and no limit was raised.
+
+**The migrations.** `main` was taken in at `23547e136` (#489 to #491) and has not moved since; its last is 0476. This slice's are `0477_fu_erase_own` and `0478_fu_erase_own_rls`, their journal times after it. `pnpm db:generate` finds nothing; `pnpm db:docs` is committed. Both files were run over `main`'s shape in one transaction on 54333, then rolled back: the 745 functions and their rights equal those the suites ran on, and the 2,185 constraints too, but for the words `NOT VALID`.
+
+**Changed since `090a9e74d`**, for `fu-lead-asker` and `fu-joined-retention`, with today's lines:
+
+| Function | Lines | Changed at |
+|---|---|---|
+| `app.privacy_shared_records` | 223 to 449 | 314 (the chat's day), 328-329 and 340-343 and 380-381 (sites, written over), 434-438 (the customer, written over), 445 |
+| `app.privacy_changed_since` | 519 to 523 | new |
+| `app.privacy_can_finish` | 530 to 536 | new |
+| `app.privacy_erasure_items` | 592 to 710 | 625 (`privacy_can_finish`), 650, 677-678 (the chat's day, written over) |
+| `app.erase_privacy_subject` | 1214 to 2057 | 1368-1370 (a comment), 1431-1434 (N1), 1663-1664 (a comment), 1686-1688 (N2), 2029 (`ready_at` emptied), 2036-2045 (`reach` with `request` and `left`) |
+| `app.privacy_requests_guard` | 2062 to 2149 | 2093-2094, 2125-2126, 2130-2136 (`ready_at`, `due_on`) |
+| `app.notice_erasures_ready` | 2156 to 2193 | new |
+
+**Against `main`'s latest text, line by line.** Eight functions of this slice exist on `main`; the migration that last wrote each is still the one this slice started from, so nothing `main` added is dropped. The 28 others are new.
+
+| Function (`main`'s last) | Lines + and − | What differs |
+|---|---|---|
+| `activities_append_only` (0142) | +4 −2 | one more exception: a row named by its own id while a person is erased; the header on two lines |
+| `copilot_notes_append_only` (0207) | +5 −2 | the same, by the call |
+| `audit_logs_append_only` (0142) | +4 −2 | the same |
+| `erase_privacy_finance` (0386) | +2 −1 | reminders of the orders handed to it, not only of a whole customer |
+| `erase_privacy_projects` (0451) | +25 −9 | five more lists of ids (papers, papers kept, uploads, projects, what waits), each joined by `or` to `main`'s conditions; its old form with six arguments is dropped |
+| `privacy_requests_guard` (0367) | +27 −4 | waiting keeps the case open, an erased case is not refused, `erasure_json` may be written again, `ready_at` and `due_on` |
+| `privacy_export_records` (0467) | +113 −13 | what is shown to be somebody else's is left out; the three keys of leave taken back stand |
+| `erase_privacy_subject` (0451) | +498 −87 | the 87: `main`'s lists by whole customer now also take what is shown to be theirs or was chosen, less what waits; names are found as whole words; what is waited for is written down. Each of `main`'s deletes, blankings and counts has its line here |
+
+**Decisions the findings did not settle**
+- The mark in the list comes with the scan, so up to five minutes after the order closed; the case itself knows at once.
+- The notice goes to whoever holds the right, not to the one who took the case, as the lead's word has it. It names no person.
+- The due day moves for the case as a whole, though a second order may still be open.
+- The fields that take a version-like word and are not marks are named in the test with why: the five `textVersion`s of the caller scripts, and the Tally version a connector reports.
+- **A small gap, seen, not mended:** a record kept at the first look, then written over and erased at the second, is still told as kept too.
+
+**Speed.** The scan's search of the cases that wait, over 376 requests of a company, 31 waiting: 0.3 ms (`EXPLAIN (ANALYZE)`, a sequential read of a small table); with the look at each one's orders 24 ms, every five minutes.
+
+**The checks**, on 54333, on `f65d052e6`, or on `d5f2de3db`, from which it differs by one helper of `shared-erasure.test.ts`:
+
+| Check | Result |
+|---|---|
+| Domain, on Postgres: `shared-erasure`, `joined-erasure`, `privacy`, `notifications`, `visit-cancelled`, `queries/privacy`, `privacy-coverage` | 234 passed (106 of them `shared-erasure`), and `shared-erasure` once more on the last commit |
+| Database: `privacy-items`, `privacy-shared`, `privacy-coverage`, `privacy`, `notifications`, `field-notices`, `enum-sync`, `grants`, `role-entity-matrix` | 598 passed |
+| Unit tests of every workspace, forced | passed: domain 4,552, web 3,716 (1 skipped), contracts 392, ui 275, db 249, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20 |
+| Typecheck, the whole lint, `format:check`, copy-lint, build, page weights | clean |
+| Journeys: `privacy.spec.ts` in desktop light, desktop dark and phone | 56 passed |
+| Journeys: `dispatch-gates.spec.ts` in desktop light, for the certificate form | 27 passed |
+
+**The two journeys that failed first, and why.** "Sees in the list which case can be finished" and the General Manager's "reads the register and a case" failed in all three projects, twice. The suites had left 677 open cases of company 1 in this database; the list shows the 50 due first, and both journeys' cases are due in 30 days, so neither was on the first page. The General Manager does see the cases, with the mark and the day: the page of the failed run lists 50 of them, some reading "Waits for an order". With the suites' cases closed by hand in the database, and nothing else changed, all 56 pass. My first try at closing them missed them, hence the second failure. `fu-lead-asker`'s same failure has the same signs on a database the suites used; I did not look into it there. A fresh database, as GitHub has, holds five.
+
+**For the prep: pictures.** New: `privacy-before-erasing`, `privacy-choices`, `privacy-waits-for-order`, `privacy-can-finish`; changed: `privacy-erase-dialog`; each in the three projects. **The journeys on GitHub fail until their Linux baselines are made.** None was made here.
+
+**Pictures opened**, taken here: `privacy-can-finish` in light, dark and phone, `privacy-waits-for-order` in light and phone, `serial-dcr` in light. They read right. The mark in the list was not opened as a picture: the journey reads it, and checks it for accessibility.
+
+**Not run:** the whole security suite (GitHub's), journeys of other areas but `dispatch-gates`, the gitleaks scan (it needs Docker).
+
+### 25-12-2026, the lead: the last look is in
+
+It may merge. The kept note's row is mended with seat 20's lines, but the match by words stays for every other command, so nothing it covered is lost; the case "both say the same" is in `shared-erasure.test.ts` and runs on GitHub first. The refusal list sent `seen.version` as `v1`, which the schema refuses now: it sends a digest.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 852), Opus 5.6 at high: the first review
@@ -407,4 +517,140 @@ Faults put into the slice's functions in the database, unrelated ones together t
 Dark; the two new pictures against their Linux baselines; an erasure with real file bytes; the letter of a customer with a finished subsidy project; a screen reader; the ZIP of a copy itself (its records were read as the worker gets them). The whole suites were not run again: no code changed after the builder's last run of them but the name on a case. A second person on a case was the same Executive in another tab.
 
 ### The check after the fixes (seat 20, lane 949)
-24-12-2026, Opus 5.6 at high, on `090a9e74d`. Under way. **Two High so far, both seen in the data:** (1) `0475` line 1400 reads which customers the law keeps before the orders are locked (1451), so an order dispatched at the same moment loses its customer's name and GSTIN for good, while the order is told as kept; (2) line 1598 finds a note's audit row by equal words, but the audit trail writes long numbers masked, so an erased note with a telephone number in it keeps its words there, and at the second look with the person's name. The first review's findings hold as mended.
+24-12-2026, Opus 5.6 at high, on `090a9e74d`, on this branch's own database (54331), by scripts through the real commands. SQL lines are of `0475_fu_erase_own_rls.sql`.
+
+**May it go to the prep? No. Two High block it (N1, N2), and N4 goes with them, since it fails the suite now and then. Each is mended by about one line, and each mend was tried.** All else of both reviews that can be seen without a browser is mended. After the three mends, with a test for each, it may go; no third full review is needed, only those three looked at.
+
+#### New, High
+| # | Where | What happens, to whom, how seen | Smallest fix |
+|---|---|---|---|
+| N1 | 1400, before the lock at 1451; used at 1458 | **An order dispatched at the same moment loses its buyer's name and GSTIN for good.** The function reads which customers the law keeps, then waits for the orders' lock, then reads the orders anew. An order whose dispatch commits during that wait is no longer open, so its customer waits for nothing, and is not in the older list of kept ones either. Two connections: one sets the order dispatched and commits after 1.5 s, the other erases from 0.5 s on. After it the customer's name is empty and its GSTIN null, while the case tells "orders, quotes and sites kept for tax" and no customer. The same at the second look, with two orders, one closed and the other being dispatched. Rare, but nothing brings the name back, and the invoice has none. A proforma or a first payment committing in that wait goes the same way (read, not run). *Came with this fix round*: before it, the list was read after the lock. On `main` (`0451`, read) the function locks no order and waits for none, so there any order not yet dispatched loses the name without a race; this slice is what promises better | Take the open orders' lock (1451, for `app.privacy_open_orders()` of the same customers) just before line 1400 as well. Tried: both runs keep the name and GSTIN, and the first tells "customer: tax_records" |
+| N2 | 1650 | **An erased note stays readable in the audit trail when it holds a telephone number.** The note's audit row is found by equal words, but the audit trail writes long numbers masked, so the words never match. Row before and after, at the second look: the note is deleted, and its row still reads `{"body":"Ammcea Quillfdndefgc on +********5725 is ill"}`; the note beside it with no number became `{"body":"removed"}`. At the first look the asker's full name saves the row; a note with a number and no full name ("Call 98… after the rain, his wife is ill") stays there too, as does one with anybody's number. At the second look the name helps no more, since it is gone by then. It touches the notes on a customer others share that hang on no enquiry and were chosen to be erased: the most ordinary note there is. The case and the letter say "The record of who did what, without personal details", and a second case for the same person is refused, so nothing mends it later. *This slice's*: on `main` no note of a shared customer is erased, and on a customer erased whole every row goes by the customer's id, there and here | Find the row by its own moment too: add `or (x.command = 'crm.note.add' and x.created_at = n.created_at)`; both are written in one transaction. Tried: of ten notes in both looks no word is left |
+
+#### New, Medium
+| # | Where | What happens | Smallest fix |
+|---|---|---|---|
+| N4 | `packages/domain/src/commands/privacy/requests.ts`, `erasePrivacyRequest`; `seen.version` | **About one case in a thousand can never be erased, and is told something untrue.** The version is a digest of 32 letters and digits. The command runner masks whatever looks like an Aadhaar number in a command's input, and some digests hold twelve such digits in a row: one that ends in them arrives with eight of them as X, no longer equals the database's, and the press is refused with "Something on this case changed while the question was open". Nothing had; reading the case again gives the same version and the same refusal, until something on the customer happens to change. Seen three ways: by chance in one of my suite runs ("keeps the name for good when the law comes to keep the order", 1 failed of 154), by chance in a loop of the same case, and by the masking alone (290 of 300,000 digests). The suite presses often enough to fail by it now and then, in CI too. *This slice's* | `unmaskedFields: ['seen.version']` on the command, and its line where SECURITY §5 lists such fields. Tried on the masking: the version arrives whole and a number elsewhere in the input is still masked. The lead: `fix/fu-read-then-done` has a `seen` as well; the same look there |
+| N3 | no code; `admin-privacy.md` says "Then open the case again" | **Nobody learns that the order has closed.** The second look is started by a person alone: whoever holds `privacy.write` (the Executive) and presses *Erase what is left*. No notice, no job and no mark on the list says that a case can now be finished; only the due day's *overdue* shows, and that says the same for an order still open. Until somebody remembers, the name, GSTIN, site, papers and what was written since stay, and the customer's page goes on saying "once their open order is closed". Order that never closes: the case stays open and overdue, for ever | A notice to the one who handles the case when the last or any waited order closes; or, smaller, a line in the list of cases: "Its order is closed: erase what is left". A slice of its own is enough |
+
+#### New, Low
+- **What was written over, not written new, is not looked at again** (648, by the day a record was made). On a shared customer, while the order is waited for: the customer renamed to the asker's name, or the other person's site address given the asker's name. Both stay, unasked and untold, with their audit rows (tried). A renamed customer is the likelier; ask about `customer` again when its name or GSTIN holds a part of it, or compare `updated_at`.
+- **A person typed in again on the customer while it waits** is "somebody else" to the second look: the customer is called by that name and stays "for its other people" (tried by SQL; I found no command that puts a second person on a customer: a new enquiry makes a customer of its own). The names of the others are on the page only when something is asked. Show them always at the second look.
+- **A WhatsApp chat counts by the day its message was sent, not received** (377): one sent before the erasure and taken in after it is neither asked about nor told, if its number is nobody's (tried by SQL; hardly reachable, since such a chat gets no customer by itself). Use the later of the two days.
+- **"Their open order"** on the customer's page is untrue when the name waits for the other person's order, and when it has closed. "an open order" is true in both.
+
+#### The first review, each by the way it was found
+| | Now |
+|---|---|
+| H1 | **Mended**, but for N2's audit rows. Written while an order was waited for: notes, a file, a paper, a site, an enquiry, a passed-on note, a call, a chat. Alone on the customer all of it went, unasked and counted; shared, each was asked about once, *erase* took it and *keep* told it. A note, task or answer on the erased enquiry, a new enquiry on a customer erased whole and a new name for the erased person are refused |
+| H2 | **Mended**: nine forms: on a number two people have, on the asker's, another's and no enquiry, the chat and the call are asked about each time, and kept, nothing was lost; on a number theirs alone they go |
+| H3 | **Mended**: joined as alone, "documents: tax records" is told |
+| M1 | **Mended**: a changed site and chat lost their choice; the erasure was refused |
+| M2, M3 | **Mended**: a GSTIN alone, a part of the name, and a first name each way raise the question |
+| L1 | **Mended**: "Ali" blanked no row of "Vaishali" or "quality" |
+| L2, L3, L4, L6 | **Mended**: the sentence, `leftOut`, the counts and the claim, two tests (all read; the counts and `leftOut` run too) |
+| L5 | **Mended**: a second case counts nothing, and while the first waits it waits with it and cannot be answered |
+| L7 | **Mended**: `seen`, but for N4 |
+
+**Review 2 (seat 15), by data:** H1 mended (as H2 above). H2 mended: a changed choice, a new person, a new order, a new note and no `seen` at all were each refused with nothing erased. H3 mended: the name waited for the other person's order, went when it was cancelled (the customer then bears the one who stays, no GSTIN), and stayed, told for tax, when it was dispatched. M1, M3, M4 and M7 mended in what the page is given; M8's cases are in the suite; an erased case can be neither refused nor answered early. M2, M5, M6 and the Lows on focus and layout: read only.
+
+#### Waiting for an order, the rest
+- Two orders, one closed after the other: the look settles what the first held, and what is still needed moves to the second; nothing is asked twice. Both open: refused, "still under way". A new order made meanwhile is waited for as well, the other person's at the asker's site too (the site alone waits).
+- Cancelled: all goes. Dispatched: name, site, quote, order and papers stay, told for tax. Dispatched and taken back before the look: it waits again.
+- Two connections: the order's cancelling uncommitted when the look begins, or when the first erasure does (it is waited for, right end); two looks at once (the second is told it is done); a note not yet committed (the look is refused as changed, nothing lost); a join, an undoing, a choice and a refusal beside an erasure (as in the first review, right each time). No deadlock. N1 is the one that ends wrong.
+- Stopped before its commit: not one row of any table had changed, and the next look finished.
+- Another company's note is asked about there; one who works in one company alone sees its kind only and cannot finish.
+
+#### The whole database, before and after
+226 tables of every schema, each row as text, the partitioned ones whole; two and three people on joined customers, with two orders and with none, *erase* and *keep*. With no telephone number in a loose note (N2), of the erased person there stay: what the case tells; the raw WhatsApp delivery in `webhook_inbox`, until its purge; and our own message to them, "Namaste <name>", in `whatsapp_messages`. The last two stand on `main` too; the message is told nowhere and deserves a line under what is kept. The search columns, notices, events, traces and stored names were clean. The other way: every changed row was compared; of the other two people nothing changed but `erasure_reached_at`, the person off their customer, and the records chosen to go.
+
+#### The words against the data
+The case, its waits, what was erased and kept, and the letter were drawn from the real components in five states (before; waiting for two; one closed; waiting for one; done) beside counts of the rows. They agree, but for "without personal details" (N2), a name lost untold (N1) and the Low above. The help page is true; the letter cannot be sent while anything waits.
+
+#### Against `main`
+- The eight functions that exist there were compared with its last text: only this slice's lines differ, and the three keys of leave taken back are in the copy. The new ones all have `search_path = ''`; every helper is closed to `app_user`; the definers check their right in the body and refuse nulls, no context, another company and every role but the Executive's (19 roles; `customer_erasure_waits()` answers yes or no to those who read customers). The new table is forced and written by no role.
+- **`main` has moved since:** #489 brought its own 0474 to 0476, so this slice's two must be renumbered to come after them, and its snapshots and journal made again. It redefines none of these functions. Conflicts: the journal, two snapshots, `05-database.md`, the dictionary and the ERD.
+
+#### Rules broken on purpose
+On the base: 154 in `shared-erasure`, `joined-erasure` and `privacy`, 12 in `privacy-items` and `privacy-shared`, all pass. One rule at a time in the database, then put back; at the end all 742 functions equal those of before.
+
+| Broken | Noticed |
+|---|---|
+| What was written since may be the erased person's too (`privacy_whose_then`) | yes, 1 |
+| A name chosen to go waits for the order | yes, 3 |
+| A choice counts only while the record says the same | yes, 1 |
+| Nothing is done while every order is open | yes, 3 |
+| A part of a name is a whole word (`privacy_name_pattern`) | yes, 1 |
+| What was decided is not asked twice | yes, 9 |
+| **The version holds the order each record waits for, and its words** (`privacy_erasure_items`, last lines) | **no**: a case where only the other person's order comes while the question is open is missing (the rule works, tried) |
+
+An eighth, the customer page's `erased_at is not null`, changed nothing that can be seen: without `reach` the answer is no anyway. Its run is the one that failed by N4.
+
+#### Not checked
+What only a browser shows: focus, layout, the page read again after a refusal, the dialogs' order, the help page as drawn. Visits offered, surveys, loans, payments and import rows in the comparison of every row (the suite has them; I made none). `main`'s function was read, not run. The speed was not measured again. Whole suites, lint and typecheck: the builder's, not run again; only the slice's own five files were.
+
+### The last look at N1, N2 and N4 (25-12-2026, seat 20, lane 1055, Opus 5.6 at high)
+
+**May it merge: yes.** N1 and N4 are mended. N2 is mended as far as the erased note goes: no word of one is left. Its other half does not hold in two narrow cases: the trail row of a note that was **kept** loses its words when the note was written in the same transaction as an erased one, which no command does, or has exactly the same words. Low, below, with a fix of three lines that I ran. No open High or Medium in what I looked at.
+
+Looked at: `327f5eba4`, on the new database of 54331. `00c3ae4ce` (blank pictures) came in meanwhile and touches none of it.
+
+#### N1: mended
+
+Two connections, the second begun 0.4 to 0.5 s after the first, which held its transaction open for 1.2 s. The dispatch and the proforma are the one statement each writes. The payment is `app.recon_link()`'s locks in its order, typed by hand. The cancelling is the command itself.
+
+| | It first, the erasure waits | The erasure first, it waits |
+|---|---|---|
+| Dispatch | name and GSTIN stay, `customer: tax_records` told | they stay and wait for the order; the next look keeps and tells them |
+| Proforma | the same | the same |
+| First payment | second look: the same. First look: refused with `privacy_erasure_changed`, nothing written; asked again, they stay and are told | the same |
+| `sales.order.cancel` | the name goes, as it should | it waits; goes at the next look |
+
+Dispatch, proforma and payment: at the first look and at the second, of two orders with one closed before. After a proforma or a payment, cancelling the order changes nothing: the name stays.
+
+**The order of the locks** in `app.erase_privacy_subject` (`0478_fu_erase_own_rls.sql`): the case, customers (1335), enquiries (1345), people (1346), the shared customers' enquiries (1416), **open orders (1434, the new one)**, chats (1461), all their orders (1487). Several rows of a kind go by id.
+
+- **Dispatch** takes the order, then the dispatch. **Cancelling** takes the order, then its holds, then the quote, which the erasure touches only after the order. No deadlock: 16 pairs begun within 42 ms of each other all ended well.
+- **A second erasure, a join, an undoing** take the case or the customers first, as this one does, so they wait there. The 14 pairs of the first review ran again, with two people of one customer that has an open order, and a join beside an erasure with one, in both orders: no deadlock.
+- **One deadlock, Low, not from the new lock.** Matching a payment holds the order, then needs the customer for its foreign key; the erasure holds the customer and wants the order. Run, with the payment held up between its two steps: Postgres ends one of them, the erasure (`concurrent_change`) or the payment. Nothing is half done, and the erasure asked again kept and told the name. The lock at 1487 crossed it already, and a join crosses it on `main` (read). Opening a project from an order takes the same two in the same order (read). In life the window is one short function. Whether the matching tries again by itself I did not check.
+
+#### N2: mended for the erased note
+
+Ten notes at each look: the asker's number with and without the country code, somebody else's, two numbers in one, the other person's number, an e-mail address, the name, name and number, and one with none. All erased: **no word of any in the audit trail**. The rows of four notes kept on that customer, two of them with a number, and of one on another customer were compared whole: 5 of 5 unchanged, at both looks.
+
+**Low, this slice's: the row of a kept note loses its words** (lines 1686 to 1688). The note itself stays; its audit row then says "removed" for the words and the company, for good.
+- *Written in the same instant* on the same customer (five notes added in one transaction): the rows of both kept notes there were changed, at both looks; the one on another customer was not. Each command has a transaction of its own and only `crm.note.add` writes notes, so today it takes two people in the same microsecond.
+- *The same words* ("No answer" twice, one erased, one kept): both rows changed. This can happen in ordinary use. It comes from the match by words, which stood before this round; I had not seen it.
+- *The smallest fix, run at both looks:* the row must be the note's own in moment **and** words, with what the trail hides standing for anything. All ten notes still left nothing, and every kept row stayed whole in both cases. In place of 1687 and 1688, followed by three closing brackets and the semicolon:
+
+```sql
+and x.command = 'crm.note.add' and x.created_at = n.created_at
+and n.body like pg_catalog.regexp_replace(pg_catalog.regexp_replace(
+      x.input_json ->> 'body', '([\\%_])', '\\\1', 'g'), '[*]+', '%', 'g')
+```
+
+#### N4: mended
+
+- The bad digest of the check goes through the masker whole with the command's own list, and is altered without it. An Aadhaar-shaped number typed in four other places of the same input is masked in each. The schema refuses anything but a digest or nothing as the version.
+- End to end: I looked for real cases whose version holds such a number, and found two. Each was refused with `privacy_erasure_changed` by the command without the line, and erased by the command as it stands.
+- `unmasked-fields.test.ts` knows the field, by name and by its walk over every command.
+
+#### The function after the renumbering
+
+- Against my last text, `app.erase_privacy_subject` differs in six places: the lock (N1), the moment (N2), `ready_at` emptied (N3), `reach` with `request` and `left` (the Low on what is written over), and two comments. Nothing else.
+- Against `main` (none of its commits is missing here): its last text of the function is still 0451, −87 and +498, the counts the builder gives. The eight functions this slice redefines start from `main`'s latest, and `privacy_export_records` keeps the lines on leave taken back (0467).
+
+#### Each mend taken out
+
+`shared-erasure.test.ts` passes whole (106), `unmasked-fields.test.ts` too (101).
+
+| Taken out | Seen to fail |
+|---|---|
+| The lock at 1433 and 1434 | 2: both of "an order dispatched at the same moment" |
+| The match by moment | 1: "leaves no word of it in the audit trail, before an order closes or after" |
+| `unmaskedFields` | 3 of `unmasked-fields.test.ts`: the examples, the walk, and the field left whole |
+
+The first two in this database only, the third in memory as the file was loaded, so no code changed. Put back: all 745 functions are as they were before.
+
+#### Not checked
+A dispatch by its own commands, with stock (its locks were read); the matching of a Tally receipt by its own command; anything in a browser; the whole suites. N3, the Lows, the certificate form and the page weights were not this look's.

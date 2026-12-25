@@ -5,6 +5,7 @@ import type {
   PrivacyRequestState,
   PrivacyRequestView,
   PrivacySubjectDto,
+  PrivacyWaits,
 } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
@@ -51,6 +52,11 @@ export const PRIVACY_STATE_TONE: Record<PrivacyRequestState, StatusTone> = {
   in_progress: 'info',
   answered: 'success',
   refused: 'neutral',
+};
+
+export const PRIVACY_WAITS_TONE: Record<PrivacyWaits, StatusTone> = {
+  order: 'neutral',
+  ready: 'accent',
 };
 
 /** One record an erasure asks about, told apart from every other. */

@@ -114,6 +114,33 @@ describe('action results (review 3)', () => {
     expect(actionFailure('x', e).field).toBe('contact.phone');
   });
 
+  it('hand on what changed since the page was read, only of a conflict and only whole', () => {
+    const asRead = {
+      changed: ['qty'],
+      by: { kind: 'person', name: 'Meera' },
+      at: '2026-12-24T11:20:00.000Z',
+      now: { qty: '60.000' },
+    };
+    const refused = (code: 'conflict' | 'forbidden', details: Record<string, unknown>) =>
+      actionFailure('x', new DomainError(code, 'x', { reason: 'changed_since_read', ...details }));
+    expect(refused('conflict', { asRead, unitRate: '88' })).toEqual({
+      ok: false,
+      error: 'changed_since_read',
+      asRead,
+    });
+    const bare = { ok: false, error: 'changed_since_read' };
+    expect(refused('forbidden', { asRead })).toEqual(bare);
+    for (const wrong of [
+      { ...asRead, cost: '88' },
+      { ...asRead, by: { kind: 'system', name: 'system:workers' } },
+      { ...asRead, changed: ['rate'] },
+      { ...asRead, changed: [] },
+      'the rate is 88 now',
+    ]) {
+      expect(refused('conflict', { asRead: wrong }), JSON.stringify(wrong)).toEqual(bare);
+    }
+  });
+
   it('hand on no other detail, and no field that is not a path of the input', () => {
     const itemId = '01970000-0000-7000-8000-000000000001';
     const facts = { reason: 'stock_insufficient', itemId, line: 2, serialNo: 'SN 1', sku: 'A-1' };

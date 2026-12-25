@@ -20,9 +20,9 @@ vi.mock('../../actions/privacy', () => ({ choosePrivacyItem: none, erasePrivacyR
 vi.mock('../../actions/dialling', () => ({ playRecording: none }));
 vi.mock('../../actions/documents', () => ({ openDocument: none }));
 // The part of the section that loads beside the page, at once.
-vi.mock('next/dynamic', async () => {
+vi.mock('react', async (original) => {
   const { ErasureChoices } = await import('./erasure-choices');
-  return { default: () => ErasureChoices };
+  return { ...(await original<object>()), lazy: () => ErasureChoices };
 });
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined }) }));
 
@@ -56,6 +56,7 @@ const CASE: PrivacyRequestDto = {
   dueOn: '2026-12-25',
   state: 'in_progress',
   overdue: false,
+  waits: null,
   details: 'Asked by letter',
   stateChangedAt: '2026-11-25T05:00:00.000Z',
   createdAt: '2026-11-25T05:00:00.000Z',
@@ -372,6 +373,24 @@ describe('once erased', () => {
     expect(text).toContain(en.privacy.erasure.erasedTitle);
     expect(text).toContain(en.privacy.erasure.eraseLeft);
     expect(html).not.toContain(`>${en.privacy.erasure.eraseRecords}<`);
+  });
+
+  it('says who else is on the customer though nothing is asked about, once an order closed', () => {
+    const { text } = section([], { ...done, erasure: { ...ERASURE, waiting } }, true, {
+      others: ['Asha'],
+    });
+    expect(text).toContain('Other people on the same customer: Asha.');
+  });
+
+  it('says that the case can be finished once an order it waited for has closed', () => {
+    const over = { ...done, erasure: { ...ERASURE, waiting } };
+    const still = section([], { ...over, waits: 'order' }).text;
+    expect(still).toContain(en.privacy.erasure.waitTitle);
+    expect(still).not.toContain(en.privacy.erasure.readyTitle);
+    const ready = section([], { ...over, waits: 'ready' }).text;
+    expect(ready).toContain(en.privacy.erasure.readyTitle);
+    expect(ready).toContain(en.privacy.erasure.readyDetail);
+    expect(ready).not.toContain(en.privacy.erasure.waitDetail);
   });
 
   it('erases nothing of what is left when the page could not read it', () => {

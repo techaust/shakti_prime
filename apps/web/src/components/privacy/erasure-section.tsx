@@ -4,13 +4,15 @@ import type { PrivacyItemsDto, PrivacyRequestDto, PrivacySeen } from '@shakti/co
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { formatDateTime } from '../../screens/format';
 import type { Chosen } from './erasure-choices';
 
-// Only an erasure in hand asks about records: every other case is read without this part.
-const ErasureChoices = dynamic(() => import('./erasure-choices').then((m) => m.ErasureChoices));
+// Only an erasure in hand asks about records: every other case is read without this part. `lazy`,
+// because nothing else here needs the 2 kB of `next/dynamic`.
+const ErasureChoices = lazy(() =>
+  import('./erasure-choices').then((m) => ({ default: m.ErasureChoices })),
+);
 
 /** What the last question before an erasure says of the choices made; none when none was asked. */
 export interface EraseQuestion {
@@ -53,23 +55,25 @@ export function ErasureSection({
   const inHand = request.state === 'in_progress';
   const { erasure, erasedAt } = request;
   const choices = (page: PrivacyItemsDto, left: boolean) => (
-    <ErasureChoices
-      requestId={request.id}
-      entityId={request.entityId}
-      items={page.items}
-      companies={companies}
-      others={page.others.length > 0}
-      left={left}
-      onErase={(chosen, made, button) => {
-        onErase({
-          chosen: page.items.length === 0 ? undefined : chosen,
-          page,
-          seen: { version: page.version, choices: made },
-          left,
-          button,
-        });
-      }}
-    />
+    <Suspense>
+      <ErasureChoices
+        requestId={request.id}
+        entityId={request.entityId}
+        items={page.items}
+        companies={companies}
+        others={page.others.length > 0}
+        left={left}
+        onErase={(chosen, made, button) => {
+          onErase({
+            chosen: page.items.length === 0 ? undefined : chosen,
+            page,
+            seen: { version: page.version, choices: made },
+            left,
+            button,
+          });
+        }}
+      />
+    </Suspense>
   );
 
   if (erasure === null || erasedAt === null) {
@@ -101,7 +105,11 @@ export function ErasureSection({
     <Frame settled={`${erasedAt}:${String(erasure.waiting.length)}`}>
       <p className="text-sm">{t('erasure.done', { at: formatDateTime(erasedAt) })}</p>
       {erasure.waiting.length === 0 ? null : (
-        <WaitBand tone="others" title={t('erasure.waitTitle')} detail={t('erasure.waitDetail')} />
+        <WaitBand
+          tone={request.waits === 'ready' ? 'you' : 'others'}
+          title={request.waits === 'ready' ? t('erasure.readyTitle') : t('erasure.waitTitle')}
+          detail={request.waits === 'ready' ? t('erasure.readyDetail') : t('erasure.waitDetail')}
+        />
       )}
       {waits}
       {erasure.waiting.length === 0 || !canWrite || !inHand ? null : before === undefined ? (
