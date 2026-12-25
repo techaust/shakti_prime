@@ -330,6 +330,17 @@ The failure in the db part stopped `pnpm test:security` there, so the domain and
 
 Seats 7 and 15 review it as it stands; point 1 and what they find is one round after both.
 
+### 25-12-2026, the lead: both reviews, ruled
+
+**All of R1-1 and R1-3 to R1-6, and R2-1 to R2-5 and R2-8, before the merge,** each with the test that fails without it; R1-2 is closed by `fix/fu-files-certain`, whose join holds a test of it. With them the person's copy (the word above).
+- **R2-1:** the claim reads the chat again after it holds the message, so nothing goes out after the commit. Held by the real worker beside a real erasure.
+- **R2-2:** one order of locks for both, the chat before the item.
+- **R2-3:** the provider's ids of an erased chat become digests, in both tables, and a late receipt still finds its message by the digest. The register (`coverage.ts`) says what such an id holds. Look for the same in every other id a provider gives us (calls, lead forms, mail) and list them in the report.
+- **R2-8 and R2-4:** chosen once, locked, looked at once more; whatever changed meanwhile is named in the case and never silently kept.
+- **R2-6 is asked of the owner:** built so that it can be either: a number that said STOP may be kept as a digest for that alone, behind one setting in `WORKSHOP_DEFAULTS`, off until the answer. **R2-7** likewise waits for the owner's answer on the legal hold.
+
+Then the join with `fix/fu-lead-asker` (both yours; its bodies first, this slice's lines onto them), then `origin/join/two` (the retention's two migrations stand there as 0488 and 0489: this branch's own copies fall away), then the whole checks and `report: fu-erase-assistants ready`. Seat 15 looks at R2-1, R2-2 and R2-8 once more.
+
 ## Review
 
 ### Review 1, places and people (seat 7)
