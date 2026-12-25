@@ -848,11 +848,11 @@ describe('a call or a message on a number counts for everyone who has it', () =>
     const callSid = `contact${newId().replaceAll('-', '')}`;
     let erased: Promise<unknown> = Promise.resolve();
     const call = await asPrincipal(workersOf(1), async (context) => {
-      const recorded = (await runCommand(
+      const recorded = await runCommand(
         recordInboundCall,
         { context, audit, outbox },
         { entityId: 1, series: 'ivr', callSid, from: c.phone },
-      )) as InboundCallRecordDto;
+      );
       erased = eraseSeen(requestId, seen);
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       return recorded;
