@@ -7,7 +7,7 @@ import { mountAfter, settled, unmount } from '../../testing/mount';
 import type { DispatchFacts } from './dispatch-dialogs';
 import { DispatchTasks } from './dispatch-tasks';
 
-vi.mock('next/dynamic', () => ({ default: () => () => <p>The form</p> }));
+vi.mock('./dispatch-dialogs', () => ({ DepartDialog: () => <p>The form</p> }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => '/inventory/dispatch/1',

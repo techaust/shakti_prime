@@ -1,5 +1,6 @@
 'use client';
 
+import { formAsDrawn } from '@shakti/ui/form-ready';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** What a form's boxes hold, by name; boxes of one name, such as ticks, count as one. */
@@ -37,7 +38,7 @@ export function useFormChanges(): {
   const [typed, setTyped] = useState(0);
   const ref = useCallback((node: HTMLFormElement | null) => {
     form.current = node;
-    if (node !== null) drawn.current = valuesOf(node);
+    if (node !== null) drawn.current = valuesOf(formAsDrawn(node));
   }, []);
   const onInput = useCallback(() => {
     setTyped((n) => n + 1);

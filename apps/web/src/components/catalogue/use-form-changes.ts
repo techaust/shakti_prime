@@ -1,5 +1,6 @@
 'use client';
 
+import { formAsDrawn } from '@shakti/ui/form-ready';
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 /** What each box of a form holds, by its name; an empty box and none at all are the same. */
@@ -50,7 +51,7 @@ export function useFormChanges(stands?: string) {
   useEffect(() => {
     if (form.current === null) return;
     const now = boxesOf(form.current);
-    first.current ??= now;
+    first.current ??= boxesOf(formAsDrawn(form.current));
     if (last.current !== undefined && last.current.stands !== stands) {
       follow(first.current, last.current.boxes, now);
     }
