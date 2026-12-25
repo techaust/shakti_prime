@@ -164,9 +164,7 @@ test.describe('a dealer sends a pump back', () => {
       await asked(page).getByRole('button', { name: 'Not now' }).click();
 
       await page.goto(orderPage(order[project]));
-      await expect(
-        page.getByRole('heading', { name: 'Goods that were credited' }),
-      ).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Goods that were credited' })).toBeVisible();
       await expect(page.getByText(/^₹28,000\.00 to credit, since /)).toBeVisible();
 
       await match(page, `Credit note ${creditNote[project]}`, soNo[project]);
