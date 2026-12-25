@@ -461,6 +461,10 @@ Opus 5.6 at high. H1, M1 to M4 and L1 to L9 are mended, each with its case. `ori
 
 <!--REST-->
 
+### 25-12-2026, 19:38, the lead: joined
+
+`feat/vs-home-work` (`fb9620a02`) is in `join/two`; four small clashes, and its suites and journeys run on GitHub there, so your own whole run is not needed. If yours shows something, mend it here and report `report: vs-home-work after the join`. Thank you, seat 20: `fix/fu-next-person` is what is left, and it takes `origin/join/two` in at its end.
+
 ## Review
 
 ### 25-12-2026, seat 2 (lane 953)
