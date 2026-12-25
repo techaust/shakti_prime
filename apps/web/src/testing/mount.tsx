@@ -16,6 +16,12 @@ Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as
 
 // Nor does it scroll.
 Element.prototype.scrollIntoView = () => undefined;
+// Nor does it tell when a box changes size, which none does here.
+globalThis.ResizeObserver = class {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+};
 
 let root: Root | undefined;
 
@@ -78,6 +84,41 @@ export async function click(element: HTMLElement): Promise<void> {
     element.focus();
     element.click();
   });
+}
+
+/** Types into a box, as a keyboard does: the whole of its new value at once. */
+export async function type(box: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  await acted(() => {
+    box.focus();
+    // React keeps a value of its own on the element, so the browser's setter is the one to use.
+    const kind = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** Chooses an option of a select, as a person does. */
+export async function choose(box: HTMLSelectElement, value: string) {
+  await acted(() => {
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+/** The control with this id. */
+export function field(id: string): HTMLInputElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no field "${id}"`);
+  return found;
+}
+
+/** The choice with this id. */
+export function select(id: string): HTMLSelectElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLSelectElement)) throw new Error(`no choice "${id}"`);
+  return found;
 }
 
 /** The button with exactly these words, inside `within` or the whole page. */

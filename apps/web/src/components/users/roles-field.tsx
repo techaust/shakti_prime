@@ -1,7 +1,7 @@
 'use client';
 
 import type { EntityRoleDto, OpenLeadsDto, TeamOptionsDto } from '@shakti/contracts';
-import { Field, Select } from '@shakti/ui';
+import { Button, Field, Select } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import type { RoleNameKey } from '../../i18n/types';
@@ -27,6 +27,7 @@ export function RolesField({
   teamOptions,
   current = [],
   openLeads,
+  onMoveLeads,
   choices,
   onChange,
   error,
@@ -43,6 +44,8 @@ export function RolesField({
    * does not see every lead.
    */
   openLeads?: readonly OpenLeadsDto[] | null | undefined;
+  /** Opens Move all leads for one company, before the access there is taken away. */
+  onMoveLeads?: (entityId: number) => void;
   choices: RoleChoices;
   onChange: (next: RoleChoices) => void;
   error?: ReactNode;
@@ -55,8 +58,8 @@ export function RolesField({
   const errorCompany = errorRow === undefined ? undefined : chosen[errorRow]?.id;
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="text-text-muted mb-1 text-sm font-medium">{t('legend')}</legend>
-      <p className="text-text-subtle text-xs">{t('helper')}</p>
+      <legend className="text-text-muted mb-1 text-body font-medium">{t('legend')}</legend>
+      <p className="text-text-subtle text-caption">{t('helper')}</p>
       {companies.map((c, index) => {
         const choice: RoleChoice = choices[c.id] ?? { roleKey: '', teamId: '' };
         const change = (part: Partial<RoleChoice>) => {
@@ -88,6 +91,25 @@ export function RolesField({
                 ))}
               </Select>
             </Field>
+            {choice.roleKey !== '' ? null : (
+              <LeadsStaying
+                count={
+                  // Not known to whoever does not see every lead: they are told so where the person
+                  // works now, and nothing where they never did.
+                  openLeads === null && current.some((r) => r.entityId === c.id)
+                    ? null
+                    : (openLeads?.find((x) => x.entityId === c.id)?.openLeads ?? 0)
+                }
+                onMove={
+                  onMoveLeads === undefined
+                    ? undefined
+                    : () => {
+                        onMoveLeads(c.id);
+                      }
+                }
+                company={c.name}
+              />
+            )}
             {choice.roleKey === '' ? null : (
               <Field
                 id={`${idPrefix}-team-${String(c.id)}`}
@@ -134,6 +156,44 @@ export function RolesField({
         );
       })}
     </fieldset>
+  );
+}
+
+/**
+ * Under No access: the open leads the person has there stay with them, and the way to move them; or
+ * that nobody can say, when the count is not known.
+ */
+function LeadsStaying({
+  count,
+  company,
+  onMove,
+}: {
+  count: number | null;
+  company: string;
+  onMove: (() => void) | undefined;
+}) {
+  const t = useTranslations('users.rolesField');
+  return (
+    // Read out when it comes: the choice above it brings it.
+    <div aria-live="polite" className="contents">
+      {count === 0 ? null : count === null ? (
+        <p className="text-text-muted">{t('leavesLeadsNotSeen')}</p>
+      ) : (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-warning">{t('leavesLeads', { count })}</p>
+          {onMove === undefined ? null : (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label={t('moveLeadsAt', { company })}
+              onClick={onMove}
+            >
+              {t('moveLeads')}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

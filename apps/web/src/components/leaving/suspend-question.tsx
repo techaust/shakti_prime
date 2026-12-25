@@ -12,9 +12,9 @@ import { useRefusal } from './use-act';
 const REASON_MAX = 200;
 
 /**
- * Suspends somebody who left, in the words of Team members. HR may have put them back on a staff
- * list since the page was read: the press is then refused, and the question says so. Drawn for one
- * opening.
+ * Suspends a person, from their own page and beside whoever left. Of somebody who left, HR may have
+ * put them back on a staff list since the page was read: the press is then refused, and the question
+ * says so. Drawn for one opening.
  */
 export function SuspendQuestion({
   userId,
@@ -26,8 +26,11 @@ export function SuspendQuestion({
 }: {
   userId: string;
   name: string;
-  /** As the list they were pressed in says: whether a company has them on its staff list. */
-  onStaffElsewhere: boolean;
+  /**
+   * Of somebody who left, as the page that named them says: whether a company still has them on its
+   * staff list. Left out of anybody else, whom the page says nothing of the kind about.
+   */
+  onStaffElsewhere?: boolean | undefined;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onDone: () => void;
@@ -35,12 +38,16 @@ export function SuspendQuestion({
   const t = useTranslations('leaving.suspend');
   const common = useTranslations('leaving');
   const { run, pending, failure } = useCommand(suspendUser);
-  const { seen, changed, otherFailure } = useAsRead({ onStaffElsewhere }, failure, {
-    onStaffElsewhere: {
-      label: t('staffList'),
-      show: (on) => t(on ? 'onStaffList' : 'offStaffList'),
+  const { seen, changed, otherFailure } = useAsRead(
+    { onStaffElsewhere: onStaffElsewhere ?? false },
+    failure,
+    {
+      onStaffElsewhere: {
+        label: t('staffList'),
+        show: (on) => t(on ? 'onStaffList' : 'offStaffList'),
+      },
     },
-  });
+  );
   const refusal = useRefusal(otherFailure);
   return (
     <Question
@@ -64,7 +71,8 @@ export function SuspendQuestion({
       returnFocusTo={returnFocusTo}
       failed={common('openFailed')}
       onConfirm={(reason) => {
-        run({ userId, seen, ...(reason === '' ? {} : { reason }) }, () => {
+        const showed = onStaffElsewhere === undefined ? {} : { seen };
+        run({ userId, ...showed, ...(reason === '' ? {} : { reason }) }, () => {
           toast.success(t('done', { name }));
           onDone();
         });

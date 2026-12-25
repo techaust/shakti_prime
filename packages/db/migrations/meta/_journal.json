@@ -3466,6 +3466,34 @@
       "when": 1798164103172,
       "tag": "0494_vs_buying_import_undo_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1798164104172,
+      "tag": "0495_vs_settings_tax_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1798164105172,
+      "tag": "0496_vs_settings_tax_periods_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1798164106172,
+      "tag": "0497_vs_settings_company_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1798164107172,
+      "tag": "0498_vs_settings_company_rules_rls",
+      "breakpoints": true
     }
   ]
 }

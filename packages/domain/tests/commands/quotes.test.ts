@@ -30,6 +30,10 @@ import { expireQuotes } from '../../src/commands/sales/expire-quotes';
 import { requoteQuote } from '../../src/commands/sales/requote';
 import { sendQuote } from '../../src/commands/sales/send-quote';
 import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
+import { setCompositeRule } from '../../src/commands/tax/set-composite-rule';
+import { setTaxRate } from '../../src/commands/tax/set-tax-rate';
+import { takeBackCompositeRule } from '../../src/commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../../src/commands/tax/take-back-tax-rate';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadAccount360 } from '../../src/queries/crm/customers';
 import {
@@ -99,8 +103,10 @@ async function removeQuoteRows(): Promise<void> {
       await tx`delete from quotes where price_list_id = ${ids.list}`;
       await tx`alter table quote_lines enable trigger quote_lines_append_only`;
       await tx`alter table quote_versions enable trigger quote_versions_append_only`;
-      await tx`delete from tax_rates where id in (${ids.ratePump}, ${ids.rateModule}, ${ids.rateCable}, ${ids.rateDear})`;
-      await tx`delete from composite_supply_rules where id = ${ids.rule}`;
+      await tx`delete from tax_rates where item_id in (${ids.pump}, ${ids.module}, ${ids.cable}, ${ids.dear})`;
+      await tx`delete from composite_supply_rules
+                where id = ${ids.rule}
+                   or (segment = 'residential_rooftop' and effective_from >= '2031-01-01')`;
     }),
   );
 }
@@ -1245,5 +1251,136 @@ describe('the quote reads', () => {
     await expect(
       asPrincipal(workers(1), (context) => loadQuoteForPrint(context, quote.id)),
     ).rejects.toMatchObject({ code: 'not_found' });
+  });
+});
+
+describe('the days and the papers of a GST rate and a split (H1, D2)', () => {
+  let accounts: Principal;
+  let lead: { id: string; accountId: string };
+
+  beforeAll(async () => {
+    accounts = await createTestPrincipal('accounts');
+    lead = await newLead('residential_rooftop');
+    await sizeRooftop(lead.id);
+  });
+
+  const lines = [
+    { itemId: ids.cable, qty: '10' },
+    { kitId: ids.kit, qty: '1', worksContract: true },
+  ];
+
+  /** The lead's quote as it would be made at `now`. */
+  const quoteAt = (now: Date, hold: () => Promise<void> = () => Promise.resolve()) =>
+    asPrincipal(lc, async (context) => {
+      const quote = await runCommand(
+        createQuote,
+        { context, audit, outbox, now },
+        { entityId: E, opportunityId: lead.id, lines },
+      );
+      await hold();
+      return quote;
+    });
+
+  async function setAt(from: string, lastDay: string | undefined) {
+    const days = { effectiveFrom: from, ...(lastDay === undefined ? {} : { lastDay }) };
+    const rate = await run<{ id: string }>(accounts, setTaxRate, {
+      itemId: ids.cable,
+      ratePct: '5.00',
+      ...days,
+    });
+    const rule = await run<{ id: string }>(accounts, setCompositeRule, {
+      segment: 'residential_rooftop',
+      goodsSharePct: '60.00',
+      servicesSharePct: '40.00',
+      goodsRatePct: '5.00',
+      servicesRatePct: '18.00',
+      ...days,
+    });
+    return { taxRateId: rate.id, compositeRuleId: rule.id };
+  }
+
+  const reason = 'Entered by mistake';
+
+  /** Waits until a statement of this file's own database waits for a lock another one holds. */
+  async function somebodyWaits(): Promise<void> {
+    for (let i = 0; i < 100; i += 1) {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where datname = current_database() and wait_event_type = 'Lock'`,
+      );
+      if ((row?.n ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    throw new Error('nobody waited');
+  }
+
+  it('taxes a quote for an item and a kit by them on their last day, and by the ones after it from the next', async () => {
+    const made = await setAt('2031-04-01', '2031-06-30');
+    const onDay = async (at: string) =>
+      (await quoteAt(new Date(at))).lines.map((l) => [l.taxRatePct, l.goodsRatePct]);
+    const before = [
+      ['18.00', null],
+      [null, '12.00'],
+    ];
+    const during = [
+      ['5.00', null],
+      [null, '5.00'],
+    ];
+    expect(await onDay('2031-03-31T23:59:00+05:30')).toEqual(before);
+    expect(await onDay('2031-04-01T00:01:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-29T12:00:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-30T00:01:00+05:30')).toEqual(during);
+    expect(await onDay('2031-06-30T23:59:00+05:30')).toEqual(during);
+    expect(await onDay('2031-07-01T00:01:00+05:30')).toEqual(before);
+    // Quotes carry both now, so neither can be taken back.
+    expect(
+      await failure(accounts, takeBackTaxRate, { taxRateId: made.taxRateId, reason }),
+    ).toMatchObject({ code: 'conflict', reason: 'tax_rate_used' });
+    expect(
+      await failure(accounts, takeBackCompositeRule, {
+        compositeRuleId: made.compositeRuleId,
+        reason,
+      }),
+    ).toMatchObject({ code: 'conflict', reason: 'composite_rule_used' });
+  });
+
+  it('refuses to take back what a quote made at the same moment carries', async () => {
+    const made = await setAt('2032-04-01', undefined);
+    for (const taking of [
+      () => failure(accounts, takeBackTaxRate, { taxRateId: made.taxRateId, reason }),
+      () =>
+        failure(accounts, takeBackCompositeRule, { compositeRuleId: made.compositeRuleId, reason }),
+    ]) {
+      let refused: ReturnType<typeof failure> | undefined;
+      const quote = await quoteAt(new Date('2032-05-01T12:00:00+05:30'), async () => {
+        refused = taking();
+        await somebodyWaits();
+      });
+      expect(quote.lines[0]?.taxRateId).toBe(made.taxRateId);
+      expect(quote.lines[1]?.compositeRuleId).toBe(made.compositeRuleId);
+      expect((await refused)?.reason).toMatch(/^(tax_rate|composite_rule)_used$/);
+    }
+  });
+
+  it('asks for a quote again that was made with a rate being taken back', async () => {
+    const made = await setAt('2033-04-01', undefined);
+    const at = new Date('2033-05-01T12:00:00+05:30');
+    let quoting: Promise<unknown> | undefined;
+    await asPrincipal(accounts, async (context) => {
+      await runCommand(
+        takeBackTaxRate,
+        { context, audit, outbox },
+        { taxRateId: made.taxRateId, reason },
+      );
+      quoting = quoteAt(at).catch((e: unknown) => e);
+      await somebodyWaits();
+    });
+    expect(await quoting).toMatchObject({
+      code: 'validation_failed',
+      details: { reason: 'tax_changed_meanwhile' },
+    });
+    // Tried again, it takes the rate that goes on.
+    expect((await quoteAt(at)).lines[0]).toMatchObject({ taxRatePct: '5.00' });
   });
 });
