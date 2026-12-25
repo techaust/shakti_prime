@@ -680,6 +680,15 @@ Exactly what was asked for. **Every high and medium finding, and L2 to L5, go in
 
 If keeping the copy for 30 days needs a line in `infra/aws/backups.yaml`, write it and name it in the report: it is a file the owner sees. Seat 18 looks at part one with the same eyes.
 
+### 25-12-2026, the lead: part one, answered
+
+- **H1 as built is confirmed.** Comparing every row's text with the copy, before the question and with the tables held, is stronger than PostgreSQL's counters, and a good run is not refused by a late one. The same for a changed database: refused, and a new copy first.
+- **DATABASE §10 is wrong today and is corrected in part two:** a copy goes back into an empty database, never over one in use. Part two writes the way that was walked from its first line to its last, and the monthly drill's page says the same.
+- **`infra/aws/backups.yaml`'s second rule stands** (`clean-start/`, 30 days). The owner reads it with the pull request.
+- **The two tests that need PostgreSQL 17's tools** print `NOT PROVED HERE` in CI. That is right as long as DEPLOY §6 names them as a step before the clean start, run on the computer that does it. If it does not, part two adds the step.
+- **`CLAUDE.md` line 137 and the skill `migrate-hosted`:** the lead changes them with this slice's pull request.
+- **Now:** seats 18 and 1 review part one, each with their own half. Nothing more is built here until both are in. Part two (the documents of section 1, and what the last merges bring) comes after the last area has merged.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
