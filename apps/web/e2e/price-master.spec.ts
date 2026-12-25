@@ -248,7 +248,7 @@ test.describe('as an Executive with a new price list', () => {
     await box(panel).fill('12500');
     await box(panel).press('Enter');
     const again = page
-      .getByRole('button', { name: `Try the price of ${panel} again` })
+      .getByRole('button', { name: `Try again, the price of ${panel}` })
       .filter({ visible: true });
     await expect(again).toBeVisible();
     await expect(box(panel)).toHaveValue('12500');
