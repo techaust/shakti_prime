@@ -155,7 +155,7 @@ test.describe('as the Executive, privacy cases', () => {
       page.getByText('1 suggestion an assistant wrote about them', { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByText('and is removed 90 days after it was last used.', { exact: false }),
+      page.getByText('which is removed 90 days after it was last used.', { exact: false }),
     ).toBeVisible();
     await savedMessagesGone(page);
     await snap(page, 'privacy-erased', {
@@ -314,7 +314,7 @@ test.describe('as the Executive, privacy cases', () => {
     await expect(page.getByText('Someone else has the same phone number,')).toBeVisible();
     await expect(page.getByText('Other people are on the same customer')).toHaveCount(0);
     await expect(page.getByText('1 of 1 records still needs a choice.')).toBeVisible();
-    await expect(page.getByText(PRIVACY_NUMBER_CHAT)).toBeVisible();
+    await expect(page.getByText(PRIVACY_NUMBER_CHAT, { exact: true })).toBeVisible();
     await expect(page.getByText('This chat is not on any customer.')).toBeVisible();
     await expectNoAxeViolations(page);
     await savedMessagesGone(page);
