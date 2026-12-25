@@ -5,6 +5,7 @@ import {
   type HomeMarkDto,
   type HomeWaitingDto,
   type Principal,
+  type PurchaseOrderApprovalHold,
 } from '@shakti/contracts';
 import { sql, type SQL } from 'drizzle-orm';
 import { toPaise } from '../../money/paise';
@@ -16,6 +17,7 @@ import {
   readsOrders,
 } from '../procurement/order-queries';
 import { readsRates } from '../procurement/vendor-read';
+import { dispatchHoldsOf } from '../inventory/dispatch-holds';
 import { lane, MARK, readLane, type LaneRow } from './lanes';
 import {
   at,
@@ -24,6 +26,7 @@ import {
   homeToday,
   isoOf,
   oneCompany,
+  readList,
   readSet,
   waiting,
   waitingPage,
@@ -40,7 +43,7 @@ export const readsDispatches = (principal: Principal): boolean =>
   hasGrant(principal.permissions, 'inventory.stock.read', 'entity') ||
   hasGrant(principal.permissions, 'inventory.dispatch.write', 'entity');
 
-function requireDispatches(principal: Principal): void {
+export function requireDispatches(principal: Principal): void {
   if (!readsDispatches(principal)) {
     throw new DomainError('forbidden', `${principal.roleKey} reads no dispatch of the company`, {
       permission: 'inventory.stock.read',
@@ -56,7 +59,7 @@ interface DispatchWords {
 }
 
 /** A dispatch's number and where it goes: the order's customer, or the hub a transfer is for. */
-async function dispatchWords(ctx: HomeCtx, ids: readonly string[]) {
+export async function dispatchWords(ctx: HomeCtx, ids: readonly string[]) {
   const wanted = [...new Set(ids)];
   const rows = await byId<{ id: string; dispatch_no: number; hub: string | null }>(
     ctx,
@@ -162,7 +165,7 @@ export async function homeDispatches(
 }
 
 /** The ready dispatches of a company with a further condition, by when each was packed. */
-const readySql = (entityId: number, where: SQL): SQL => sql`
+export const readySql = (entityId: number, where: SQL): SQL => sql`
   select d.id, d.state_changed_at as at from dispatches d
    where d.entity_id = ${entityId} and d.state = 'ready' and ${where}`;
 
@@ -182,23 +185,46 @@ export async function homeDispatchesWithoutEway(
   return waiting('dispatches_without_eway', entityId, set, words);
 }
 
-/** The orders packed for the customer to collect. */
+/**
+ * The orders packed for the customer to collect, and what keeps each from being handed over, as its
+ * own page answers this reader (`dispatchHoldsOf()`): a payment or a loan they may not know of is
+ * said as something Accounts sees to, never left out, since the customer may stand at the counter.
+ */
 export async function homeDispatchesToCollect(
   ctx: HomeCtx,
   rawInput: unknown = {},
+  now: Date = new Date(),
 ): Promise<HomeWaitingDto> {
   const page = waitingPage(rawInput, 'home.dispatches_to_collect');
   const entityId = oneCompany(ctx);
   requireDispatches(ctx.principal);
-  const set = await readSet(ctx, readySql(entityId, sql`d.kind = 'collect'`), page);
+  const ready = (await ctx.tx.execute(readySql(entityId, sql`d.kind = 'collect'`))) as unknown as {
+    id: string;
+    at: Date | string;
+  }[];
+  const holds = await dispatchHoldsOf(
+    ctx,
+    ready.map((r) => r.id),
+    now,
+  );
+  const set = readList(
+    ready.map((r) => ({ id: r.id, at: new Date(r.at) })),
+    page,
+  );
   const words = await dispatchWords(
     ctx,
     set.rows.map((r) => r.id),
   );
-  return waiting('dispatches_to_collect', entityId, set, words);
+  return waiting(
+    'dispatches_to_collect',
+    entityId,
+    set,
+    (r) => ({ ...words(r), reason: holds.get(r.id)?.[0] ?? null }),
+    { held: ready.filter((r) => (holds.get(r.id)?.length ?? 0) > 0).length },
+  );
 }
 
-function requireOrders(principal: Principal): void {
+export function requireOrders(principal: Principal): void {
   if (!readsOrders(principal)) {
     throw new DomainError('forbidden', `${principal.roleKey} reads no purchase order`, {
       permission: 'inventory.stock.read',
@@ -221,6 +247,14 @@ interface OrderWords {
   drafted_by: string;
   vendor_active: boolean | null;
 }
+
+/** Why an approver cannot approve a draft, the reason that names another person first. */
+const WHY_NOT = [
+  'po_approval_limit',
+  'po_self_approval',
+  'purchase_order_vendor_inactive',
+  'po_lines_incomplete',
+] as const satisfies readonly PurchaseOrderApprovalHold[];
 
 interface RatedLine {
   po_id: string;
@@ -266,8 +300,10 @@ export async function homePurchaseOrdersToApprove(
       : [];
   const linesOf = groupRows(lines, (l) => l.po_id);
   const approves = rates && hasGrant(principal.permissions, 'procurement.po.approve', 'entity');
-  const decide = (o: OrderWords): { amount: string | null; mayDecide: boolean } => {
-    if (!rates) return { amount: null, mayDecide: false };
+  const decide = (
+    o: OrderWords,
+  ): { amount: string | null; mayDecide: boolean; reason: string | null } => {
+    if (!rates) return { amount: null, mayDecide: false, reason: null };
     const own: TotalsLine[] = (linesOf.get(o.id) ?? []).map((l) => ({
       amount: l.amount,
       taxRatePct: l.tax_rate_pct,
@@ -289,7 +325,13 @@ export async function homePurchaseOrdersToApprove(
       principal,
       now,
     );
-    return { amount: totals?.grandTotal ?? null, mayDecide: approves && holds.length === 0 };
+    return {
+      amount: totals?.grandTotal ?? null,
+      mayDecide: approves && holds.length === 0,
+      // Above the limit only an Executive approves, whoever drafted it, before what the draft itself
+      // still lacks; only an approver is told.
+      reason: approves ? (WHY_NOT.find((h) => holds.includes(h)) ?? null) : null,
+    };
   };
   return waiting('purchase_orders_to_approve', entityId, set, (r) => {
     const o = orders.get(r.id);

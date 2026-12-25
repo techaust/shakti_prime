@@ -103,6 +103,7 @@ import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
 import { ensurePersonLeavesJourney } from './person-leaves';
+import { ensureHomeWorkJourney } from './home-work';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -161,6 +162,7 @@ import {
   E2E_PASSWORD,
   emailFor,
   HOME_JOURNEY,
+  HOME_WORK_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
   PERSON_LEAVES_JOURNEY,
@@ -1602,6 +1604,23 @@ const homeAt = await ensureHomeJourney({
     HOME_JOURNEY.entityId,
   ]),
   third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
+const { engineers } = HOME_WORK_JOURNEY.projects;
+await ensureHomeWorkJourney(homeAt, {
+  store: ids.homeStore ?? '',
+  stores: ids.homeStores ?? '',
+  projects: ids.homeProjects ?? '',
+  engineer: ids.homeEngineer ?? '',
+  accounts: ids.homeAccounts ?? '',
+  hr: ids.homeHr ?? '',
+  executive: ids.homeExecutive ?? '',
+  second: await ensureUser(emailFor('home-engineer-2'), engineers.second, 'field_engineer', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-engineer-3'), engineers.third, 'field_engineer', [
     HOME_JOURNEY.entityId,
   ]),
 });

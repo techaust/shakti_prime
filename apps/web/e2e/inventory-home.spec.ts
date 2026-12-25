@@ -146,11 +146,10 @@ test.describe('the Inventory home', () => {
     test('shows each figure as a link to the list it counts, and each count matches', async ({
       page,
     }) => {
-      // Seventeen figures, each read on the home and again on its list.
+      // Seventeen figures, each read here and again on its list. Home names only what needs a hand
+      // (`home-work.spec.ts`); the whole set stands here.
       test.setTimeout(180_000);
-      await page.goto('/home');
-      const section = page.getByRole('region', { name: 'Inventory overview' });
-      await expect(section).toBeVisible();
+      await page.goto('/inventory');
       // The stock health figures come after the page.
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
       await expect(page.getByRole('main')).not.toContainText('₹');
@@ -161,7 +160,7 @@ test.describe('the Inventory home', () => {
       // again until it agrees.
       for (const [label, list] of FIGURE_LISTS) {
         await expect(async () => {
-          await page.goto('/home');
+          await page.goto('/inventory');
           await unfold(page, label);
           const link = figure(page, label);
           await expect(link).toBeVisible();

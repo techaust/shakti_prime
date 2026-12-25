@@ -425,13 +425,15 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // Accounts reads the held orders from the count on its home, and opens this one.
+    // Accounts finds the held orders on its home: this one, or the list when others are held too.
     const orderNo = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
     await accounts.goto('/home');
-    await accounts.getByRole('link', { name: /held for credit, open the list$/ }).click();
-    await expect(accounts).toHaveURL(/\/orders\?show=held$/);
+    await accounts.getByRole('link', { name: /held for credit$/ }).click();
+    await expect(accounts).toHaveURL(/\/orders(\?show=held$|\/)/);
     await expectNoAxeViolations(accounts);
-    await dataGrid(accounts, 'Orders').getByRole('link', { name: orderNo }).click();
+    if (accounts.url().endsWith('show=held')) {
+      await dataGrid(accounts, 'Orders').getByRole('link', { name: orderNo }).click();
+    }
     // Accounts cannot release it; only the Executive may, with a reason.
     await expect(accounts).toHaveURL(page.url());
     await expect(accounts.getByText('This order is held for credit.')).toBeVisible();

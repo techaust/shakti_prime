@@ -232,6 +232,31 @@ export { homePastDue } from './queries/home/past-due';
 export { homePeople } from './queries/home/people';
 export { homeLateProjects, homeOwnVisits, homeVisits } from './queries/home/projects';
 export { homeWeek } from './queries/home/week';
+// The homes of the work: the store's, the Project Manager's, the engineer's, Accounts' and HR's.
+export {
+  homeClaimsAtSupplier,
+  homeCountsToCheck,
+  homeDispatchesToSend,
+  homeGoodsIn,
+} from './queries/home/inventory';
+export {
+  homeApprovalsToSend,
+  homeChecksToSign,
+  homePapersToFile,
+  homeSchedule,
+  homeVisitsToBook,
+} from './queries/home/project-manager';
+export { homeJob } from './queries/home/engineer';
+export {
+  homeClaimsToPay,
+  homeDealersOverLimit,
+  homeHadStock,
+  homeMoneyWork,
+  homeTallyHeld,
+  homeTallyUnmatched,
+  homeWhoToAsk,
+} from './queries/home/accounts';
+export { homeAttendanceToDecide, homeLeaveAsked, homeRolesOf } from './queries/home/hr';
 export {
   isPeriodStart,
   periodBounds,

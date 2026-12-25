@@ -201,6 +201,7 @@ interface LineOptions {
   time?: 'since' | 'until';
   limitSet?: boolean;
   late?: number;
+  held?: number;
   shared?: number;
 }
 
@@ -220,6 +221,7 @@ export function waitingParts<Row extends SetRow>(
     time: options.time ?? ('since' as const),
     limitSet: options.limitSet ?? null,
     late: options.late ?? null,
+    held: options.held ?? null,
     shared: options.shared ?? 0,
     rows: set.rows.map((r) => ({ id: r.id, at: isoOf(r.at), ...row(r) })),
     next: set.next,

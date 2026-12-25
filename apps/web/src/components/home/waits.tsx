@@ -16,22 +16,31 @@ import {
   lateCallsHref,
   listedLines,
   thingsIn,
+  WAITING,
   waitingLines,
   type HomeReach,
   type WaitingLine,
   type WaitingPerson,
 } from '../../screens/home-waiting';
+import { clashesOf } from '../../screens/home-work';
 import { firstFailure } from '../../screens/result';
+import { readSums } from './accounts';
 import { FailedPart } from './home-part';
+import { LEAVES_SHOWN, LeavesAsked, readLeavesAsked } from './hr';
+import { Clashes } from './project-manager';
 import {
   readCaller,
   readInbox,
   readLanes,
   readNow,
+  readScheduleToday,
   readSteps,
   readTeamQueues,
   readWaiting,
 } from './reads';
+import { Rest } from './rest';
+import { jobTitle } from './field-engineer';
+import { readToPick } from './inventory-manager';
 import { LineButton, WaitingLineItem } from './waiting';
 import { homeWords, rupees } from './words';
 
@@ -39,6 +48,9 @@ import { homeWords, rupees } from './words';
 const STEPS_SHOWN = 5;
 /** How far the assistants' open suggestions are counted (`INBOX_COUNT_LIMIT`). */
 const COUNTED_TO = 100;
+
+/** The homes of the work, whose list is headed by what needs the person (`vs-home-work.md`). */
+const WORK: readonly DaySection[] = ['inventory', 'project', 'accounts'];
 
 const sum = (numbers: readonly number[]) => numbers.reduce((n, x) => n + x, 0);
 
@@ -209,28 +221,38 @@ export async function HomeWaits({
   primaryHere: boolean;
 }) {
   const has = (section: DaySection) => sections.includes(section);
+  const works = sections.some((s) => WORK.includes(s));
   const suggests = has('executive') && reach.answers('inbox');
-  const [waiting, day, now, caller, queues, steps, inbox] = await Promise.all([
-    readWaiting(),
-    readLanes(),
-    readNow(),
-    has('caller') ? readCaller() : undefined,
-    has('lead') ? readTeamQueues() : undefined,
-    has('converter') ? readSteps() : undefined,
-    suggests ? readInbox() : undefined,
-  ]);
+  const [waiting, day, now, caller, queues, steps, inbox, clashes, leaves, sumOf] =
+    await Promise.all([
+      readWaiting(),
+      readLanes(),
+      readNow(),
+      has('caller') ? readCaller() : undefined,
+      has('lead') ? readTeamQueues() : undefined,
+      has('converter') ? readSteps() : undefined,
+      suggests ? readInbox() : undefined,
+      has('project') ? readScheduleToday() : undefined,
+      has('hr') ? readLeavesAsked() : undefined,
+      readSums(),
+    ]);
   if (!waiting.ok) return <FailedPart part="waiting" failure={firstFailure(waiting)} />;
   const t = await getTranslations('home');
   const words = await homeWords(now);
   const lines = listedLines(waitingLines(waiting.data), sections);
   const teamCalls = has('lead') ? await readTeamCalls() : undefined;
-  const late = lines.filter((l) => l.late);
-  const other = lines.filter((l) => !l.late);
-  const next = has('caller') || has('converter') ? firstOf(day.ok ? day.data.next : []) : null;
+  // For who sends goods or enters the number, goods that cannot leave come before what is late.
+  const stopped = (l: WaitingLine) => works && WAITING[l.kind].stop !== undefined;
+  const late = [...lines.filter(stopped), ...lines.filter((l) => l.late && !stopped(l))];
+  const other = lines.filter((l) => !l.late && !stopped(l));
+  const next =
+    has('caller') || has('converter') || has('store') ? firstOf(day.ok ? day.data.next : []) : null;
   const toCall = caller?.ok === true ? sum(caller.data.map((c) => c.waiting)) : 0;
   const suggestions = inbox?.ok === true ? inbox.data.open : 0;
   const callersDue = teamCalls?.people ?? [];
   const stepCount = steps?.ok === true ? steps.data.steps.length : 0;
+  const clashCount = clashes?.ok === true ? clashesOf(clashes.data, now).length : 0;
+  const leaveCount = leaves?.ok === true ? leaves.count : 0;
   /** A part whose own read failed says so in its place, so the list is never called empty. */
   const failures = [
     { part: 'calls' as const, failure: caller?.ok === false ? firstFailure(caller) : undefined },
@@ -240,9 +262,21 @@ export async function HomeWaits({
       part: 'suggestions' as const,
       failure: inbox?.ok === false ? firstFailure(inbox) : undefined,
     },
+    {
+      part: 'clashes' as const,
+      failure: clashes?.ok === false ? firstFailure(clashes) : undefined,
+    },
+    { part: 'leaves' as const, failure: leaves?.ok === false ? leaves.failure : undefined },
   ].filter((f) => f.failure !== undefined);
   const pressing = lines.filter((l) => l.kind !== 'quotes_unanswered');
-  const found = pressing.length + suggestions + callersDue.length + stepCount + toCall;
+  const found =
+    pressing.length +
+    suggestions +
+    callersDue.length +
+    stepCount +
+    toCall +
+    clashCount +
+    leaveCount;
   if (failures.length === 0 && found === 0) {
     const visit = day.ok
       ? day.data.lanes
@@ -276,6 +310,7 @@ export async function HomeWaits({
       reach={reach}
       now={now}
       primary={lead && i === 0}
+      sum={sumOf(line.kind, line.count)}
     />
   );
   // The count stops at a hundred, as the top bar's does.
@@ -308,9 +343,11 @@ export async function HomeWaits({
   const title: ReactNode =
     sections.length === 1 && (only === 'caller' || only === 'converter')
       ? t('sections.nextUp')
-      : sections.length === 1 && only === 'lead'
-        ? t('sections.needsYou')
-        : t('sections.waits');
+      : sections.length === 1 && only === 'store'
+        ? t('sections.customers')
+        : sections.length === 1 && (only === 'lead' || works)
+          ? t('sections.needsYou')
+          : t('sections.waits');
   const links = [
     ...(callersDue.length > STEPS_SHOWN && teamCalls !== undefined
       ? [
@@ -319,13 +356,31 @@ export async function HomeWaits({
           </Link>,
         ]
       : []),
-    ...(stepCount > STEPS_SHOWN && steps?.ok === true && reach.page('converter', 'converting')
+    ...(leaveCount > LEAVES_SHOWN
       ? [
-          <Link key="steps" href="/converting">
+          <Link
+            key="leaves"
+            href={
+              reach.page('hr', 'hr-leave')
+                ? '/hr/leave'
+                : homeListHref('leave_to_decide', { figureOf: 'hr' })
+            }
+          >
+            {t('sections.allLeaves', { count: leaveCount })}
+          </Link>,
+        ]
+      : []),
+    ...(stepCount > STEPS_SHOWN && steps?.ok === true
+      ? [
+          <Rest
+            key="steps"
+            href={reach.page('converter', 'converting') ? '/converting' : undefined}
+            left={stepCount - STEPS_SHOWN}
+          >
             {t(steps.data.cut ? 'sections.allStepsMore' : 'sections.allSteps', {
               count: stepCount,
             })}
-          </Link>,
+          </Rest>,
         ]
       : []),
   ];
@@ -351,7 +406,11 @@ export async function HomeWaits({
           {has('converter') ? (
             <Steps reach={reach} primary={primaryHere && callersDue.length === 0} />
           ) : null}
+          {clashCount > 0 ? <Clashes reach={reach} /> : null}
           {late.map((l, i) => item(l, i))}
+          {leaveCount > 0 ? (
+            <LeavesAsked reach={reach} primary={linesLead && late.length === 0} />
+          ) : null}
           {next === null ? null : (
             <TodoItem
               icon={<CallIcon />}
@@ -388,7 +447,7 @@ export async function HomeWaits({
                 : {})}
             />
           ) : null}
-          {other.map((l, i) => item(l, i, linesLead && late.length === 0))}
+          {other.map((l, i) => item(l, i, linesLead && late.length === 0 && leaveCount === 0))}
           {suggestions === 0 ? null : (
             <TodoItem
               icon={<InboxIcon />}
@@ -431,6 +490,38 @@ export async function HomeTitle({ section }: { section: DaySection }) {
   if (section === 'lead') {
     const count = (await readTeamCalls())?.count ?? 0;
     return count === 0 ? t('title') : t('titles.lead', { count });
+  }
+  if (section === 'store') return t('titles.store');
+  if (section === 'inventory') {
+    const pick = await readToPick();
+    return !pick.ok || pick.count === 0 ? t('title') : t('titles.inventory', { count: pick.count });
+  }
+  if (section === 'project') {
+    const days = await readScheduleToday();
+    // Of a schedule that was not read, or is not theirs to read, no count is said.
+    if (!days.ok || days.data.length === 0) return t('title');
+    const visits = sum(days.data.map((d) => d.visits));
+    const clashing = clashesOf(days.data, await readNow()).length;
+    return visits === 0
+      ? t('titles.projectNone')
+      : clashing === 0
+        ? t('titles.project', { count: visits })
+        : t('titles.projectClash', { count: visits, clashing });
+  }
+  if (section === 'field') return jobTitle();
+  if (section === 'hr') {
+    const [leaves, waiting] = await Promise.all([readLeavesAsked(), readWaiting()]);
+    // Without one of them the count would be too small, and nothing would say so.
+    if (!leaves.ok || !waiting.ok) return t('title');
+    const asked = waitingLines(waiting.data).filter((l) => l.kind === 'attendance_to_decide');
+    const count = leaves.count + thingsIn(asked);
+    return count === 0 ? t('title') : t('titles.hr', { count });
+  }
+  if (section === 'accounts') {
+    const waiting = await readWaiting();
+    return listedLines(waitingLines(waiting.ok ? waiting.data : []), ['accounts']).length === 0
+      ? t('title')
+      : t('titles.accounts');
   }
   return t('title');
 }

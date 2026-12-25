@@ -18,7 +18,7 @@ import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { NAV_ITEMS } from '../../../nav';
-import { DAY_SECTIONS, daySections, homeSections, sectionEntities } from '../../../screens/home';
+import { DAY_SECTIONS, homeSections, sectionEntities } from '../../../screens/home';
 import {
   FIGURE_KINDS,
   homeList,
@@ -31,7 +31,7 @@ import { opensReport, REPORT_PATHS } from '../../../screens/report-library';
 
 // Every address on Home leads to a page that opens (docs/runs/phase7/vs-home.md, finding N1). The
 // page is drawn whole, with something in every line, lane and figure, for a person of each two
-// different day roles in two companies; and each address is held against what `screenAccess()` asks:
+// different roles in two companies; and each address is held against what `screenAccess()` asks:
 // the grants held in every company viewed.
 
 const NOW = '2026-12-23T05:30:00.000Z';
@@ -45,6 +45,12 @@ const ROLES = [
   'sales_team_lead',
   'general_manager',
   'executive',
+  'store_manager',
+  'inventory_manager',
+  'project_manager',
+  'field_engineer',
+  'accounts',
+  'hr_admin',
 ] as const satisfies readonly StaffRoleKey[];
 
 interface Held {
@@ -173,7 +179,13 @@ const LANES_OF = {
   lead: ['callbacks'],
   manager: ['visits', 'left', 'to_leave'],
   executive: ['visits', 'left', 'to_leave'],
-} as const;
+  store: ['callbacks', 'left', 'to_leave'],
+  inventory: ['left', 'to_leave'],
+  project: [],
+  field: ['visits'],
+  accounts: [],
+  hr: [],
+} as const satisfies Record<(typeof DAY_SECTIONS)[number], readonly HomeLaneDto['lane'][]>;
 const queue = (entityId: number) => ({
   callerId: CALLER.id,
   callerName: CALLER.name,
@@ -182,6 +194,19 @@ const queue = (entityId: number) => ({
   due: world.count,
   late: 0,
   callsToday: 1,
+});
+
+const people = (entityId: number) => ({
+  entityId,
+  day: '2026-12-23',
+  total: 5,
+  atWork: 3,
+  goneHome: 0,
+  onLeave: 0,
+  dayOff: 0,
+  startsLater: 0,
+  noShift: 0,
+  notIn: waiting('people_not_in', entityId),
 });
 
 // Somebody whose roles go, one to suspend and one the night closed, in each company viewed.
@@ -251,9 +276,9 @@ vi.mock('../../../actions/home-day', () => ({
             LANES_OF[s].map((key) => lane(key, e, s === 'lead' ? CALLER : null)),
           ),
         ),
-        next: [...sectionEntities(held(), 'caller'), ...sectionEntities(held(), 'converter')].map(
-          (e) => ({ ...HomeWaitingDto.shape.rows.element.parse(row(9, e)), entityId: e }),
-        ),
+        next: (['caller', 'converter', 'store'] as const)
+          .flatMap((s) => sectionEntities(held(), s))
+          .map((e) => ({ ...HomeWaitingDto.shape.rows.element.parse(row(9, e)), entityId: e })),
         moreCallers: 2,
       },
     }),
@@ -289,18 +314,7 @@ vi.mock('../../../actions/home-day', () => ({
     visitsDone: null,
     dispatchesDelivered: null,
   })),
-  homePeopleToday: each(['manager'], (entityId) => ({
-    entityId,
-    day: '2026-12-23',
-    total: 5,
-    atWork: 3,
-    goneHome: 0,
-    onLeave: 0,
-    dayOff: 0,
-    startsLater: 0,
-    noShift: 0,
-    notIn: waiting('people_not_in', entityId),
-  })),
+  homePeopleToday: each(['manager'], people),
   homeOrdersMonth: each(['executive'], (entityId) => ({
     entityId,
     month: '2026-12-01',
@@ -310,14 +324,200 @@ vi.mock('../../../actions/home-day', () => ({
     lastMonthDays: [],
     toDate: { thisMonth: { orders: 1, value: '10.00' }, lastMonth: { orders: 0, value: '0.00' } },
   })),
-  homePastDues: each(['executive'], (entityId) => ({
-    ...waiting('customers_past_due', entityId),
-    asOf: '2026-12-23',
-    amount: '20.00',
-    bucketDays: [30, 60, 90],
-    buckets: { first: '20.00', second: '0.00', third: '0.00', beyond: '0.00' },
-  })),
+  homePastDues: (section: 'executive' | 'accounts') =>
+    each([section], (entityId) => ({
+      ...waiting('customers_past_due', entityId),
+      asOf: '2026-12-23',
+      amount: '20.00',
+      bucketDays: [30, 60, 90],
+      buckets: { first: '20.00', second: '0.00', third: '0.00', beyond: '0.00' },
+    }))(),
   homeProjectsLate: each(['executive'], (entityId) => waiting('projects_late', entityId)),
+}));
+/** Rows of a part: more of them than it shows, so that each has the way to its list. */
+const MANY = 12;
+const many = (of: (n: number) => unknown) => Array.from({ length: MANY }, (_, n) => of(n));
+const dispatch = (entityId: number) => (n: number) => ({
+  id: id(entityId * 1000 + n),
+  entityId,
+  dispatchNo: n,
+  soNo: 'SO-1',
+  customerName: 'A customer',
+  place: 'A village',
+  toHubName: null,
+  createdAt: '2026-12-22T05:30:00.000Z',
+  lines: 3,
+  linesPicked: 1,
+  holds: [],
+});
+const mark = (entityId: number, n: number, over: object = {}) => ({
+  id: id(entityId * 1000 + 700 + n),
+  opens: id(entityId * 1000 + 800 + n),
+  startsAt: '2026-12-23T05:00:00.000Z',
+  endsAt: '2026-12-23T07:00:00.000Z',
+  allDay: false,
+  tone: 'to_come',
+  number: '1',
+  name: 'A customer',
+  place: 'A village',
+  who: null,
+  step: { key: 'survey', title: null },
+  accountId: null,
+  ...over,
+});
+const schedule = (entityId: number) => ({
+  entityId,
+  day: '2026-12-23',
+  visits: MANY,
+  clashing: 2,
+  lanes: many((n) => ({
+    person: { id: id(entityId * 1000 + 100 + n), name: `Engineer ${String(n)}` },
+    visits: Array.from({ length: 5 }, (_, v) => ({
+      id: id(entityId * 1000 + 200 + n * 5 + v),
+      projectId: id(entityId * 1000 + 300 + n),
+      startsAt: '2026-12-23T07:00:00.000Z',
+      endsAt: '2026-12-23T08:00:00.000Z',
+      state: 'confirmed',
+      name: 'A customer',
+      place: 'A village',
+      step: { key: 'survey', title: null },
+      clashes: n < 5,
+      gone: null,
+      clashesWith: [],
+    })),
+    away: [],
+  })),
+  moreLanes: 1,
+});
+const month = (entityId: number) => ({
+  entityId,
+  month: '2026-11',
+  stock: { months: 2, oldest: '2026-10' },
+  incentives: { confirmed: false },
+  salarySheet: { madeAt: null },
+});
+vi.mock('../../../actions/home-work', () => ({
+  homeGoodsOut: each(['store'], (entityId) => ({
+    entityId,
+    rows: many(dispatch(entityId)),
+    count: MANY + 1,
+  })),
+  homeGoodsIn: each(['store', 'inventory'], (entityId) => ({
+    entityId,
+    count: MANY,
+    late: 1,
+    rows: many((n) => ({
+      id: id(entityId * 1000 + n),
+      poNo: 'PO-1',
+      vendorName: 'A vendor',
+      hubName: 'A hub',
+      firstItem: 'A pump',
+      moreItems: 0,
+      expectedAt: '2026-12-23',
+      daysLate: null,
+    })),
+    today: many((n) => mark(entityId, n, { allDay: true, endsAt: null, step: null })),
+    more: 1,
+  })),
+  homeRunningLow: each(['store', 'inventory'], (entityId) => ({
+    entityId,
+    items: many((n) => ({
+      entityId,
+      itemId: id(entityId * 1000 + n),
+      itemName: 'A pump',
+      unit: 'nos',
+      need: 'nothing_ordered',
+      waiting: { orders: 0, qty: '0' },
+      lowAt: [{ hubId: id(7), hubName: 'A hub', free: '1.000', reorderLevel: '5.000' }],
+    })),
+    nextCursor: 'more',
+    count: MANY + 1,
+    hiddenHubs: [{ entityId, hubId: id(8), hubName: 'Another hub' }],
+  })),
+  homeOpenCounts: each(['store'], (entityId) => ({
+    entityId,
+    rows: many((n) => ({
+      id: id(entityId * 1000 + n),
+      entityId,
+      hubName: 'A hub',
+      state: 'counting',
+      startedAt: NOW,
+      progress: { itemsInBins: 3, toCount: 1, recountOpen: 0 },
+    })),
+    count: MANY + 1,
+  })),
+  homeStore: each(['inventory'], (entityId) => ({
+    entityId,
+    toPick: many(dispatch(entityId)),
+    figures: { entityId, toPick: MANY, noMovement: 3 },
+    hiddenByCount: false,
+  })),
+  homeScheduleToday: each(['project'], schedule),
+  homeScheduleTomorrow: each(['project'], schedule),
+  homeStages: each(['project'], (entityId) => ({
+    entityId,
+    lanes: [
+      { flow: 'surya_ghar', key: null, title: null, count: 2, late: 0 },
+      { flow: 'surya_ghar', key: 'feasibility', title: null, count: 4, late: 0 },
+    ],
+  })),
+  homeTeamToday: each(['project'], people),
+  homeFieldDay: each(['field'], (entityId) => ({
+    entityId,
+    visits: {
+      entityId,
+      lane: { ...lane('visits', entityId), marks: [mark(entityId, 0)] },
+      next: many((n) => mark(entityId, n + 1, { startsAt: '2026-12-24T05:00:00.000Z' })),
+      moreNext: 1,
+    },
+    jobs: [],
+  })),
+  homeOwnWork: each(['field'], () => ({
+    month: { totals: { daysPresent: 3, onLeave: 0, waitingReview: 0 }, days: [] },
+    claims: { waiting: ['1.00'], toPay: '1.00', toPayCount: 1 },
+  })),
+  homeMoneyDay: each(['accounts'], (entityId) => ({
+    entityId,
+    work: {
+      entityId,
+      claimsToCheck: { count: 2, total: '2.00' },
+      claimsToPay: { count: 2, total: '2.00' },
+      receiptsUnmatched: { count: 2, total: '2.00' },
+      reminders: { count: 1, from: NOW, to: NOW },
+    },
+    lastReadAt: NOW,
+  })),
+  homeWhoToAsk: each(['accounts'], (entityId) => ({
+    entityId,
+    customers: MANY,
+    pastDue: '20.00',
+    rows: many((n) => ({
+      accountId: id(entityId * 1000 + n),
+      name: 'A customer',
+      order: null,
+      orders: 2,
+      oldestDueOn: '2026-11-01',
+      daysLate: 52,
+      lastReminderOn: null,
+      owed: '10.00',
+    })),
+  })),
+  homeDealersOver: each(['accounts'], (entityId) => ({
+    entityId,
+    count: MANY,
+    rows: many((n) => ({ ...row(n, entityId), creditLimit: '5.00', overBy: '1.00' })),
+  })),
+  homeAccountsMonth: each(['accounts'], month),
+  homeHrMonth: each(['hr'], month),
+  homeLeaves: each(['hr'], (entityId) => ({
+    waiting: {
+      ...waiting('leave_to_decide', entityId),
+      count: MANY,
+      rows: many((n) => ({ ...row(n, entityId), from: '2026-12-28', to: '2026-12-29' })),
+    },
+    beside: [],
+  })),
+  homeStaffToday: each(['hr'], (entityId) => ({ people: people(entityId), roles: [] })),
 }));
 vi.mock('../../../actions/targets', () => ({
   myProgress: ok([]),
@@ -413,15 +613,6 @@ vi.mock('../../../actions/home', () => ({
   homeCash: () =>
     ok(sum({ outstanding: '1.00', beyond: '1.00', beyondDays: 90, receivedThisMonth: '1.00' }))(),
   homeAgents: ok(null),
-  homeCredit: () =>
-    ok(
-      sectionEntities(held(), 'accounts').map((entityId) => ({
-        entityId,
-        heldOrders: 2,
-        dealersOverLimit: 1,
-        overdueInvoices: 1,
-      })),
-    )(),
   homeMargins: () =>
     ok({
       from: '2026-04-01',
@@ -484,13 +675,19 @@ function screenOf(path: string): string | undefined {
   )[0]?.id;
 }
 
-/** How widely each day role reads the records its Home names. */
+/** How widely each role reads the records its Home names. */
 const READS_AT = {
   tele_caller_cc: 'own',
   tele_caller_lc: 'own',
   sales_team_lead: 'team',
   general_manager: 'entity',
   executive: 'entity',
+  store_manager: 'own',
+  inventory_manager: 'entity',
+  project_manager: 'entity',
+  field_engineer: 'own',
+  accounts: 'entity',
+  hr_admin: 'entity',
 } as const satisfies Record<(typeof ROLES)[number], Scope>;
 
 /** The grant a record's own page reads by (`getCustomer`, `getQuote`, `getOrder`, `getProject`). */
@@ -527,9 +724,7 @@ function answers(href: string): boolean {
   if (key === undefined || record === null) return true;
   // The ids above carry their company: 3000 to 3999 and 4000 to 4999.
   const of = held().find((e) => e.entityId === Math.floor(Number(record[1]) / 1000));
-  return (
-    of !== undefined && hasGrant(permissions, key, READS_AT[of.roleKey as keyof typeof READS_AT])
-  );
+  return of !== undefined && hasGrant(permissions, key, READS_AT[of.roleKey]);
 }
 
 const PAIRS = ROLES.flatMap((one) =>
@@ -543,17 +738,19 @@ beforeEach(() => {
 });
 
 describe('every address on Home answers a page', () => {
-  it('has the twenty pairs of day roles', () => {
-    expect(PAIRS).toHaveLength(20);
+  it('has every pair of the eleven roles', () => {
+    expect(PAIRS).toHaveLength(110);
   });
 
   it.each(PAIRS)('%s in one company and %s in the other', async (one, two) => {
     as([ONE, one], [TWO, two]);
-    const sections = daySections(homeSections([one, two]));
+    const sections = homeSections([one, two]);
+    const steers = sections.some((s) => s === 'manager' || s === 'executive');
     const pages: Record<string, string> = {};
     for (const count of [1, 2]) {
       world.count = count;
-      for (const view of ['day', 'figures', 'inventory']) {
+      // The other views are the General Manager's and the Executive's; for anybody else both are the day.
+      for (const view of steers ? ['day', 'figures', 'inventory'] : ['day']) {
         pages[`${view} of ${String(count)}`] = await html({ view });
       }
     }
@@ -603,6 +800,21 @@ describe('every address on Home answers a page', () => {
   });
 });
 
+describe('a person of two roles', () => {
+  it('has no heading over a role whose part has nothing to say', async () => {
+    as([ONE, 'project_manager'], [TWO, 'field_engineer']);
+    const page = await html();
+    for (const role of ['project', 'field'] as const) {
+      // Alone in its block, without a part beside it, the heading goes with the block.
+      const [, block] =
+        new RegExp(`<div class="([^"]*)"><h2 class="text-h2">${en.home.roles[role]}</h2>`).exec(
+          page,
+        ) ?? [];
+      expect(block, role).toContain('has-[&gt;h2:only-child]:hidden');
+    }
+  });
+});
+
 describe('who left, on Home', () => {
   it('is named to an Executive of every company viewed, with a way to each', async () => {
     as([ONE, 'executive']);
@@ -618,7 +830,7 @@ describe('who left, on Home', () => {
     expect(await html()).not.toContain('Closed at night');
   });
 
-  it('is told to HR on the page of cards', async () => {
+  it('is told to HR on a day of their own', async () => {
     as([ONE, 'hr_admin']);
     const page = await html();
     expect(page).toContain('Closed at night');
@@ -649,7 +861,8 @@ describe('what Home opens', () => {
 });
 
 describe('and n more of the goods to leave', () => {
-  const READY = `/inventory/dispatch?company=${String(ONE)}&view=ready`;
+  // Dispatch's own address of today, which no longer leads on to another.
+  const READY = `/inventory/dispatch?company=${String(ONE)}&view=to_do&kind=ready`;
 
   it.each(['general_manager', 'executive'] as const)(
     'opens for a %s the list of what is marked ready in that company',
@@ -678,7 +891,7 @@ describe('and n more of the goods to leave', () => {
 
   it('has no link where two companies have goods to leave', async () => {
     as([ONE, 'executive'], [TWO, 'executive']);
-    expect(addresses(await html()).filter((href) => href.includes('view=ready'))).toEqual([]);
+    expect(addresses(await html()).filter((href) => href.includes('kind=ready'))).toEqual([]);
   });
 });
 
