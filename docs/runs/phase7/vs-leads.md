@@ -548,7 +548,15 @@ In a first whole run two cases of `workspaces.test.tsx` failed while another lan
 
 ### Room on Calling, 25-12-2026, seat 19 (lane 1089)
 
-In work: the last build and the last whole run of the checks wait in the shared VM's queue; the numbers below are filled in from them.
+Built and checked in the cloud on seat 19. Each of the three pages has more than 1 kB (1,024 bytes) of room and no limit is raised.
+
+| Page | Before (`36d8685c6`) | After | Limit | Room |
+|---|---|---|---|---|
+| Calling | 198,911 | 197,720 | 199,000 | 1,280 |
+| Converting | 201,318 | 199,606 | 202,000 | 2,394 |
+| A customer's page | 192,537 | 191,514 | 193,000 | 1,486 |
+
+All 140 pages are within their budgets. 100 pages shrank and 35 grew, most of them by a few bytes. Three grew by more than 200 bytes: `/price-master` 1,124 (3,070 left), `/quotes/new` 900 (713 left) and `/leads/board` 577 (2,148 left). Their own code grew by 70 to 190 bytes; the rest is the bundler cutting its files differently, which compresses less well.
 
 **What comes late, and how**
 
@@ -565,6 +573,34 @@ Not late but no longer sent: `formatCount` and the call-back helpers have files 
 **Nothing to save:** the key help, the call bar's end, Everything so far and the last call's line were in files of their own already, and the team's tables are drawn on the server.
 
 **With the page, as before:** the outcomes, Call, the rule whether one may call, the numbers and a call already running at opening.
+
+**A press while a part is on its way** waits at its button and opens the part when it comes, if the person is still there. With no signal the page says so (`common.openFailed`, for More `shell.moreFailed`) and the next press asks again. The keyboard stays on the button.
+
+**A fault mended on the way:** the dialogs of a customer's page never gave the keyboard back when they closed. The old code named no button for it; each dialog now names the button that opened it.
+
+**Checks**
+
+- Build and `js-budget` on the final code: every page within its budget.
+- Journeys `calling`, `converting` and `lead-page`: 40 passed in desktop-light, 40 in desktop-dark, 39 in phone with 1 skipped (the keys, which a phone has not).
+- Journeys `customers` and `no-signal` in desktop-light: 34 passed; `customers` again in desktop-light and phone on the final build, passed.
+- In a real browser, desktop-light and phone, by a journey that is not in the branch: a lost file for a question, for More's entries, for a customer's dialog and for the chats is said, and comes with the next press. It found the fault above.
+- Whole-repository lint, typecheck, `format:check` and `copy-lint`: clean. Unit tests of `@shakti/ui`: 275 passed.
+- Unit tests of `web` on the final code: still in the queue.
+
+**Not checked**
+- No picture was compared or written (`--ignore-snapshots`). None should change: by design only what is on its way looks different. GitHub's run decides.
+- The journeys `calling`, `converting` and `lead-page` ran before the last two mends, which touch only `components/customers`; `customers` and the build ran after them. `no-signal` ran before them, in desktop-light only.
+- An incoming call was not tried in a browser by hand; its code (`shell`) is not changed.
+
+**Choices the entry did not settle (lead to confirm)**
+- `useDeferredPart()` serves what is pressed. The empty pages and the parts that stand on a customer's page have no press, so they use a dynamic part and React's `lazy`.
+- The questions and the entries of More are still fetched ahead, so that they open if the signal goes after the page stands.
+- The key help stays as it was: made a pressed part it would cost the page more than it saves.
+
+**For the merges to come**
+- `use-part-on-press.ts` is the unchanged copy from `feat/vs-stock`. `raise-claim-button.tsx` is changed on both branches, a small clash in its imports.
+- `feat/vs-customers` deletes `account-screen.tsx`: the delete wins, and the room on a customer's page must then be measured again.
+- `defaultCallbackLocal`, `inCallingHours` and `suggestedLostReason` moved from `screens/calling.ts` to `screens/call-details.ts`: a branch that imports them from the old place fails its typecheck until the import is changed.
 
 ## Review
 
