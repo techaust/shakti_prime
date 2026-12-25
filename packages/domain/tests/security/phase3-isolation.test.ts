@@ -519,6 +519,7 @@ beforeAll(async () => {
     warehouseId: s.hub,
     reorderLevel: '1',
     reorderQty: '2',
+    seen: { reorderLevel: null, reorderQty: null },
   });
   ids.heldOrder = (
     await confirmedOrder(w, [{ itemId: ids.pump, qty: '1', total: '1000.00' }])

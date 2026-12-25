@@ -81,6 +81,28 @@ describe('a supplier’s form', () => {
     expect(await save()).toMatchObject({ gstin: null, pan: 'ABCDE1234F' });
   });
 
+  it('sends the first GSTIN again when it is typed back over a colleague’s, and leaves theirs out when it stays', async () => {
+    const theirs = '08AAACR5055K1Z7';
+    const now = { ...vendor, gstin: theirs, pan: 'AAACR5055K' };
+    actions.updateVendor.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['gstin'],
+        by: { kind: 'person', name: 'Bina Rao' },
+        at: vendor.updatedAt,
+        now,
+      },
+    });
+    await show();
+    await type(field('vendor-name'), 'Meena Pipes and Fittings');
+    await save();
+    expect(field('vendor-gstin').value).toBe(theirs);
+    expect(await save()).not.toHaveProperty('gstin');
+    await type(field('vendor-gstin'), vendor.gstin ?? '');
+    expect(await save()).toMatchObject({ gstin: vendor.gstin, seen: { gstin: theirs } });
+  });
+
   it('sends the PAN of a supplier without a GSTIN as it stands', async () => {
     actions.updateVendor.mockResolvedValue({ ok: true, data: vendor });
     await show({ ...vendor, gstin: null, pan: 'ABCDE1234F' });

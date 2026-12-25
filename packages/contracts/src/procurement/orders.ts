@@ -347,7 +347,7 @@ export const SetReorderRuleInput = z
     warehouseId: IdSchema,
     reorderLevel: RuleQty,
     reorderQty: RuleQty.refine((v) => Number(v) > 0, { error: 'above zero' }),
-    seen: ReorderRuleAsRead.strict().optional(),
+    seen: ReorderRuleAsRead.strict(),
   })
   .strict();
 export type SetReorderRuleInput = z.input<typeof SetReorderRuleInput>;

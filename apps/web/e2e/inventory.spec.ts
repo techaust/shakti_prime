@@ -243,6 +243,58 @@ test.describe('as the Inventory Manager, an item’s stock card', () => {
     await expect(levels.getByText('No reorder level is set')).toBeVisible();
   });
 
+  test('a reorder level a colleague set meanwhile is told before it is replaced', async ({
+    page,
+    browser,
+  }) => {
+    const item = STOCK_JOURNEY.items[projectName()];
+    const hub = STOCK_JOURNEY.hub.name;
+    const menu = `More about ${item.name}`;
+    const levelOf = async (of: Page) => {
+      await chooseMore(of, menu, 'Set a reorder level');
+      const dialog = of.getByRole('dialog', { name: `Reorder level of ${item.name}` });
+      await dialog.getByLabel('Hub').selectOption({ label: hub });
+      return dialog;
+    };
+    await openItem(page, item);
+    const mine = await levelOf(page);
+    await mine.getByLabel(/^Quantity to order/).fill('300');
+
+    // The Executive has the same item open, and saves first.
+    const elsewhere = await browser.newContext(signedInAs('executive'));
+    const colleague = await elsewhere.newPage();
+    await colleague.goto(page.url());
+    const theirs = await levelOf(colleague);
+    await theirs.getByLabel(/^Reorder level/).fill('20');
+    await theirs.getByLabel(/^Quantity to order/).fill('200');
+    await theirs.getByRole('button', { name: 'Save the level' }).click();
+    await expect(theirs).toBeHidden();
+    await elsewhere.close();
+
+    await mine.getByLabel(/^Reorder level/).fill('10');
+    await mine.getByRole('button', { name: 'Save the level' }).click();
+    const told = mine.getByRole('group', { name: 'This changed while it was open on your screen' });
+    await expect(told).toBeFocused();
+    await expect(told).toContainText('Arvind Mehta');
+    await expect(told).toContainText('200');
+    await expect(mine.getByLabel(/^Reorder level/)).toHaveValue('10');
+    await expect(mine.getByLabel(/^Quantity to order/)).toHaveValue('300');
+    await expectNoAxeViolations(page);
+    await mine.getByRole('button', { name: 'Save the level' }).click();
+    await expect(mine).toBeHidden();
+    await expect(
+      page.getByText(
+        `When less than 10 is free or due in at ${hub}, a purchase order for 300 metres is drafted.`,
+      ),
+    ).toBeVisible();
+    await chooseMore(page, menu, `Remove the level at ${hub}`);
+    await page
+      .getByRole('alertdialog', { name: `Remove the reorder level at ${hub}?` })
+      .getByRole('button', { name: 'Remove the level' })
+      .click();
+    await expect(page.getByText('No reorder level is set')).toBeVisible();
+  });
+
   test('sees first what runs low, with what each item needs', async ({ page }) => {
     // JRN-CNL-1's order of company 1 waits for more than its hub holds (`e2e/setup`).
     await page.goto('/inventory/stock?q=JRN-CNL-1');

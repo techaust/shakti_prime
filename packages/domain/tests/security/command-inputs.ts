@@ -953,6 +953,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     warehouseId: newId(),
     reorderLevel: '10',
     reorderQty: '20',
+    seen: { reorderLevel: null, reorderQty: null },
   },
   'procurement.reorder_rule.remove': { ruleId: newId() },
   // HR1: the staff list, HR's settings and leave are people's work only.

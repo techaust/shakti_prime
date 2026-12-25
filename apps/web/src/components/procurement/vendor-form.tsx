@@ -145,8 +145,9 @@ export function VendorFormDialog({
     const input = {
       name: formText(data, 'name'),
       // Checked when it is changed: an older mistyped one, which stays with its PAN, stops no other
-      // change. A registered vendor's PAN is read from its GSTIN.
-      ...(gstin !== undefined && gstin === vendor?.gstin
+      // change. A registered vendor's PAN is read from its GSTIN. Changed is against what the form last
+      // said of it: the old number typed back over a colleague's new one is a change.
+      ...(gstin !== undefined && gstin === seen.gstin
         ? {}
         : { gstin: gstin ?? null, pan: gstin === undefined ? (text('pan') ?? null) : null }),
       address,

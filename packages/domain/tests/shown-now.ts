@@ -49,6 +49,13 @@ const seenNow: Readonly<Record<string, (input: Input) => Promise<unknown>>> = {
       preferredVendor: preferred ?? null,
     };
   },
+  'procurement.reorder_rule.set': async ({ entityId, itemId, warehouseId }) =>
+    (await rowOf(
+      (m) => m`
+        select reorder_level::text as "reorderLevel", reorder_qty::text as "reorderQty"
+          from reorder_rules where entity_id = ${Number(entityId)} and item_id = ${String(itemId)}
+           and warehouse_id = ${String(warehouseId)}`,
+    )) ?? { reorderLevel: null, reorderQty: null },
   'imports.job.map': async ({ jobId }) => ({ mapping: (await importOf(jobId)).mapping }),
   'imports.job.commit': (input) => importOf(input.jobId),
 };

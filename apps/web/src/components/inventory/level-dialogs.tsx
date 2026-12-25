@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReorderRuleRowDto, StockItemDto } from '@shakti/contracts';
+import type { ReorderRuleAsRead, ReorderRuleRowDto, StockItemDto } from '@shakti/contracts';
 import {
   Button,
   Dialog,
@@ -10,20 +10,22 @@ import {
   DialogHeader,
   DialogTitle,
   Field,
-  Input,
   Select,
   toast,
   type ReturnFocusTo,
 } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState, type SyntheticEvent } from 'react';
 import { removeReorderRule, setReorderRule } from '../../actions/purchase-orders';
 import { formatQty, quantityFromTyped } from '../../screens/inventory';
+import { FollowingInput } from '../catalogue/following';
 import { useCatalogueText } from '../catalogue/use-spec-text';
 import { useFieldFailure } from '../screens/failure';
 import { FailureWords, SaveFailure } from '../screens/save-failure';
 import { formText } from '../screens/form-data';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import type { HubChoice } from './stock-dialogs';
@@ -37,7 +39,8 @@ interface LevelProps {
 /**
  * The reorder level of an item at a hub (docs/03-roadmap-appendix/phase3.md §7.2): below it the
  * reorder job drafts a purchase order of the quantity, from the item's preferred vendor and with
- * no rate. It opens on what the hub chosen has now.
+ * no rate. It opens on what the hub chosen has, and a save sends that: a level a colleague set
+ * meanwhile is told first, and a box nobody wrote in then follows it.
  */
 export function LevelDialog({
   entityId,
@@ -57,12 +60,29 @@ export function LevelDialog({
   const common = useTranslations('common');
   const catalogue = useCatalogueText();
   const commaWords = useCommaWords();
-  const [hubId, setHubId] = useState(rules[0]?.warehouseId ?? hubs[0]?.id ?? '');
-  const rule = rules.find((r) => r.warehouseId === hubId);
-  const { run, pending, failure } = useCommand(setReorderRule);
-  const { fieldError, formFailure } = useFieldFailure(failure, ['reorderLevel', 'reorderQty']);
-  const [problem, setProblem] = useState<{ of: 'level' | 'qty'; words: string } | undefined>();
+  // As they stood when the form opened, also when the page is read again under it.
+  const [opened] = useState(rules);
+  const [hubId, setHubId] = useState(opened[0]?.warehouseId ?? hubs[0]?.id ?? '');
+  const rule = opened.find((r) => r.warehouseId === hubId);
   const unit = catalogue.unit(item.unit);
+  // Named by its hub, so that one hub's refusal is not told of another.
+  const { run, pending, failure } = useCommand(setReorderRule, hubId);
+  const { seen, changed, otherFailure } = useAsRead<ReorderRuleAsRead>(
+    { reorderLevel: rule?.reorderLevel ?? null, reorderQty: rule?.reorderQty ?? null },
+    failure,
+    {
+      reorderLevel: {
+        label: t('level', { unit }),
+        show: (qty) => (qty === null ? null : formatQty(qty)),
+      },
+      reorderQty: {
+        label: t('qty', { unit }),
+        show: (qty) => (qty === null ? null : formatQty(qty)),
+      },
+    },
+  );
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['reorderLevel', 'reorderQty']);
+  const [problem, setProblem] = useState<{ of: 'level' | 'qty'; words: string } | undefined>();
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -81,7 +101,7 @@ export function LevelDialog({
       return;
     }
     setProblem(undefined);
-    run({ entityId, itemId: item.id, warehouseId: hubId, reorderLevel, reorderQty }, () => {
+    run({ entityId, itemId: item.id, warehouseId: hubId, reorderLevel, reorderQty, seen }, () => {
       toast.success(t('saved'));
       onSaved();
     });
@@ -120,12 +140,12 @@ export function LevelDialog({
             helper={t('levelHelper')}
             error={problem?.of === 'level' ? problem.words : fieldError('reorderLevel')}
           >
-            <Input
+            <FollowingInput
               key={`level-${hubId}`}
               name="reorderLevel"
               inputMode="decimal"
               autoComplete="off"
-              defaultValue={rule === undefined ? '' : formatQty(rule.reorderLevel)}
+              stands={seen.reorderLevel === null ? '' : formatQty(seen.reorderLevel)}
             />
           </Field>
           <Field
@@ -134,14 +154,15 @@ export function LevelDialog({
             helper={t('qtyHelper')}
             error={problem?.of === 'qty' ? problem.words : fieldError('reorderQty')}
           >
-            <Input
+            <FollowingInput
               key={`qty-${hubId}`}
               name="reorderQty"
               inputMode="decimal"
               autoComplete="off"
-              defaultValue={rule === undefined ? '' : formatQty(rule.reorderQty)}
+              stands={seen.reorderQty === null ? '' : formatQty(seen.reorderQty)}
             />
           </Field>
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
           <SaveFailure failure={formFailure} />
           <DialogFooter>
             <Button variant="secondary" onClick={onClose}>
