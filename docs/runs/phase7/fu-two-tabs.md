@@ -5,9 +5,9 @@
 | Branch | `fix/fu-two-tabs` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
-| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026 |
-| State | the fix round is done and looked at by seat 14; the join with `join/two` is under way (seat 11, lane 1209), as "Where it stands" says |
-| Next step | the join: "Where it stands" of seat 11, lane 1209 |
+| Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026; the fix round by seat 11 (lane 1092), Opus 5.6 at high, 25-12-2026; the join by seat 11 (lane 1209), the same |
+| State | the fix round is done and looked at by seat 14, who lets it go to `main` with the join; joined with `join/two` at 0d671aee7 by seat 11 (lane 1209) |
+| Next step | the lead: a new database at 54336 and the three suites once unbroken; then into `join/two`, whose later commits (up to b80598ef2 on 25-12-2026) are not in here |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -404,7 +404,14 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 **Checks since the merge**
 | Check | On | Result |
 |---|---|---|
-| Typecheck, format, copy-lint, migrations, lint, unit tests, the three suites | b701ec8e2 | **running**; before it each passed on 9ef4a2d7d or 942854bd3, or its failures were mended and run alone |
+| Typecheck, all 12 workspaces; format; copy-lint; `db:generate` | b701ec8e2 | passed, nothing to make; `web` and format again on 85f2e948a |
+| `db:docs`, `machines:docs` | 85f2e948a | nothing changed |
+| Lint, whole repository | b701ec8e2 | clean; the one test file changed since, alone: clean |
+| Unit tests, all workspaces | b701ec8e2 | all passed (`@shakti/domain` 4,945) but 3 of `web`, all in the test file of the commit before; mended, and `web` whole again on 85f2e948a: **6,773 passed, 1 skipped, none failed** |
+| Suite `db` | 824005e01 | **4,119 passed** |
+| Suite `domain` | 824005e01 | 6,063 passed, 3 failed, in `schedule.test.ts` and `home-work.test.ts`: lists that are asked for their first 50 or 100 rows. All three passed in the first run, on the new database; each run leaves about 300 projects in it, and this was the second. The 9 that failed in the first run pass |
+| Suite `web` | 85f2e948a | **1,334 passed, 3 skipped**, run by itself, since the run before stops at `domain` |
+| **The three suites unbroken in one run** | | **not had.** It needs a new database at 54336, which I may not make. **One to watch there:** `reports-margins-export.test.ts` "writes no event and no notification" failed once in the first run, on the new database, with one event too many; the row was gone when I looked, alone and in the second run it passes, and I did not find where it came from. This slice touches nothing it reads |
 | Build, `js-budget` | 942854bd3 | built; the 11 pages of point 6 over, no other. After it only tests, documents and one comment changed |
 | The 42 specs with `returns`, `sales-start`, `lead-page` and `no-signal` (46), light | ca69fb7b0 | 410 passed, 12 failed, 26 skipped, 4 did not run |
 | The same, phone | b815ba4b0 | 417 passed, 14 failed, 17 skipped, 4 did not run |
@@ -431,6 +438,12 @@ The 42 hold the specs of Leads and Customers; Sales is `sales-start`, with `quot
 - **A chat answered today leaves "Answered today" at midnight's edge:** the list goes by the customer's last message, not by the answer, so one written yesterday evening and answered this morning is under neither "Waiting" nor "Answered today".
 
 **How I used the databases:** 54336 for the suites, twice. 54331 for the journeys, one seeding; the second one, begun by mistake, stopped at the panel above after it had given the people new sign-in codes, so I ran the seed through once more with that step skipped, uncommitted and put back.
+
+**For the lead's join:** against `join/two` at b80598ef2 five files clash: `screens/use-command.ts` and its test, `shell/page.tsx`, `shell/page-actions.test.ts` (deleted there, changed here) and `targets/targets-grid.tsx`. In `use-command.ts` keep `useReadHere()`, `keyOf()` and the look in `leaveIfSignedOut()`; in `page.tsx` `DrawnFor` round the layout. `drawn-for.test.ts`, `bare-keys.test.ts` and `company-of-a-write.test.ts` name whatever new screen or write does not say its companies.
+
+**Decisions of my own:** a list's answer for another company is a refusal, not a silent second read, so that nobody reads on in the wrong one; the waiting page waits 5 seconds and never loads itself under an open dialog; the words of `en.json` are `join/two`'s with this slice's 16 and no other change.
+
+**Skills:** none loaded in this lane; the brief names none for it.
 
 **Linux baselines:** this slice changes no picture of its own; the look is `join/two`'s.
 
