@@ -112,7 +112,7 @@ const MAY_HOLD =
  */
 function placesOf(file: string, text: string): string[] {
   if (!MAY_HOLD.test(text)) return [];
-  const kind = /x$/.test(file) ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
   const constants = new Map<string, ts.Expression>();
   const places: string[] = [];

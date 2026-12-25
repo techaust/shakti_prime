@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { newId, type LeadQualificationDto, type ScoreRuleDto } from '@shakti/contracts';
-import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
@@ -165,7 +164,7 @@ describe('a number typed with a comma', () => {
         whose="Shakti Supreme"
         initial={[rule]}
         sources={[]}
-        back={'/' as Route}
+        back={'/'}
       />,
     );
     const words = en.pipelineSettings;
