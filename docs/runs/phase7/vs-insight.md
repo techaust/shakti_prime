@@ -5,9 +5,9 @@
 | Branch | `feat/vs-insight` on GitHub, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
-| Usage | the fix round on seat 20 (lane 1016), Opus 5.6 at high, 24-12-2026; the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
-| State | the fix round after the review: F1 to F12 built, `main` taken in with pull request 490; the suites and the journeys are running (seat 20, lane 1016) |
-| Next step | the review, then the lead's prep: `main` and `feat/vs-shell` as they stand by then |
+| Usage | the fix round on seat 20 (lane 1016), Opus 5.6 at high, 24 and 25-12-2026; the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; the early check built on seat 12 (lane 742), Opus 5.6 at high |
+| State | the fix round after the review is done: F1 to F12 and the lead's points built but for the sources' links (blocked, first in the report), `main` in with pull request 490, the suites and the journeys run (seat 20, lane 1016) |
+| Next step | the reviewer looks at the points again, not at the figures; then the lead's prep: the pictures listed in the report, in the Linux image |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings Reports and Targets to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js` and `pages/insight.css` with the report of the lane `insight`, and the audit's `home` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -459,6 +459,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 **For the lead, first**
 - **A team's figures on Targets are now Home's,** the one figure changed that no finding asked for. `main` counts a team's work by the days each caller was in it, and refuses a team lead the reading the grid used. So the grid takes a team from `teamWorkOf()` (`packages/domain/src/queries/sales/targets.ts:212`); a team lead reads a caller's work in their own team, and who sets the company's targets reads the caller's whole period. Held by `packages/domain/tests/commands/targets.test.ts:736`.
 - **A year of leads and orders is at the edge of NFR-01's 300 ms,** by itself and before this round's count: see "How fast".
+- **A signal lost in the first 1.5 seconds of a page is not told,** on any page of the app: the kit's gap, at the end of this section.
 - **Two sentences of this round were untrue and are mended.** An empty Reorder alerts said "No item is at its reorder level.", but that report lists drafted orders, not items: "No reorder alert is open." Waiting for approval, which leaves the alerts out: "Besides the reorder alerts, no purchase order waits for approval."
 
 **Not done**
@@ -471,8 +472,8 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | F1 | The grid's columns go by the room its own box has against the size of the text; with less, a person's targets stand under each other | `components/targets/targets-grid.tsx:275`, `target-row.tsx:48` | `e2e/targets.spec.ts:497`: nine widths, and text at twice its size |
 | F2 | No choices are drawn where there is nothing to choose | `components/reports/report-page.tsx:201` | `report-page.test.tsx:144` |
 | F3 | "Orders from these leads" and "Value of orders from these leads"; a line under them gives the orders confirmed in the days and their value by Home's own rule (`salesBySegmentSql()`), with a link to Time to deliver orders for the same days for whoever may open it. It is read beside the report, which does not wait for it. Who is shown no such count on Home, a team lead for one, is not shown the line | `packages/domain/src/queries/reports/leads-and-orders.ts:63`, `components/reports/leads-report.tsx:261` | `report-pages.test.ts:365`, `:382`, `:396`; `reports.test.tsx:142`; `e2e/reports.spec.ts:190`, beside Home |
-| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:520`, `reports.test.tsx:477` |
-| F5 | `signedInIn()` for the grid and for setting a target; the sentence of an empty grid goes by the company's own grants | `actions/targets.ts:40`, `:98`; `app/(bos)/targets/page.tsx:44` | `report-companies.test.ts:372` to `:412`, `targets/page.test.tsx:56` |
+| F4 | Every step at which a project waits is a row, whichever days are chosen; the sentence says so when none started | `packages/domain/src/queries/reports/project-cycle.ts:109`, `screens/report-answers.ts:153` | `report-pages.test.ts:520`, `reports.test.tsx:464` |
+| F5 | `signedInIn()` for the grid and for setting a target; the sentence of an empty grid goes by the company's own grants | `actions/targets.ts:40`, `:98`; `app/(bos)/targets/page.tsx:45` | `report-companies.test.ts:374` to `:414`, `targets/page.test.tsx:56` |
 | F6 | The tab names a report only to whoever may open it | `app/(bos)/reports/[report]/page.tsx:54` | `report-page.test.tsx:180` |
 | F7 | A dash where a loan or an application is over | `components/reports/standing-report.tsx:37`, `:54` | `reports.test.tsx:477` |
 | F8 | A tab with no signal keeps the page and says why, on the reports, the jobs and Targets | `components/reports/view-link.tsx:12` | `view-link.test.tsx:55`, `:60`, `:66`; `e2e/reports.spec.ts:290` |
@@ -501,7 +502,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | `pnpm build`, `js-budget` | `0a323763a` | pass; 139 pages within their limits |
 | `check-doc-links.py` | the last commit | `bad 1`, `main`'s run file of fu-label-files |
 | `pnpm test:security`, whole, on a new empty database | `08bcd0fa8` | db 122 files, 3,970 passed; web 85 files, 1,118 passed, 3 skipped; domain 217 files, 3,723 passed, **6 failed** (below) |
-| The domain suite whole again, on another new empty database | `0a323763a` | DOMAIN |
+| The domain suite whole again, on another new empty database | `3e25e07a9` | 217 files, 3,729 passed |
 | The report files after the last change: `report-pages`, `reports`, `reader-parity`, `reports-export`, `home`; `report-companies` | as `0a323763a` but for an unused import | 94 passed; 119 passed |
 | Journeys on the production build, new database, the three projects, pictures not compared: `reports`, `targets`, `margins`, `inventory-home`, `job-costs`, `phase6-reports`, `help`, `teams`, `team-lead-across`, `shell`, `deferred-menus` | `2d60bfce4` | light 150 passed, 3 failed, 1 on its second try; dark 149 passed, 2 failed; phone 151 passed, 2 failed (below) |
 | `inventory-home` after the mends, the three projects | `1d318c769` | passed |
@@ -509,7 +510,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 | `reports` after F3's count was read apart, the three projects, a used database | the build of `0a323763a` | light 42 passed; dark 40 passed and **1 on its second try** (below), 1 skipped; phone 41 passed, 1 skipped |
 | `reports` with its journey mended, no second try allowed | the same build | 84 passed, 2 skipped; "with no signal" and the team lead's case five times more in each project: all passed |
 
-**The failures of the journeys** were all in `inventory-home` and `targets`; "keep their figures with no signal" passes in the three projects.
+**The failures of the journeys** in the first run were all in `inventory-home` and `targets`.
 - `inventory-home` waited for "Nothing matches these filters.", which this round took away where no filter is set. It names each list's own sentence now, and showed that two of those were untrue (above).
 - `targets` looked for a box as soon as it was in the page. A production build sends the grid hidden first, so the journey took a box in plain sight for a hidden one and waited for "Add a target", which is rightly not there. It waits for the grid now.
 - `targets`, on the phone: `main`'s rows put the new target before what it replaced. The journey looks for the same words in any order.
@@ -518,6 +519,8 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - "Keep their figures with no signal" needed a second try once, in dark: no toast came. The kit fetches what shows a toast up to 1.5 seconds after the page works, and the journey took the signal away before that. It waits for the toast region now. **The gap behind it is real, and the kit's** (below).
 - The team lead's journey now also asserts that the page tells no count of orders confirmed, and offers no link to them.
 - **Not run again after `0a323763a`:** the other ten files.
+
+**The db and web suites ran before `0a323763a`** and not whole since: nothing under `packages/db` has changed, and of the web suite `report-companies.test.ts`, the file that calls the reports' actions, ran again (119 passed).
 
 **The six failures were this round's own,** in `report-pages.test.ts` (4), `reports.test.ts` and `reports-export.test.ts`, all on the project steps. Since F4 a step where anybody waits now is a row whichever days are chosen, and the files run before these leave 12 active projects at another step of the same company. The tests expected the steps of their own projects and no other row, which holds only while nobody else waits. The code does what F4 asks, so the tests were wrong and are mended: they compare the steps of their own days, and each further row must have somebody waiting and time nothing (`stepsOfTheDays()` in `tests/fixtures/report-data.ts`). On the same database the six fail as they were and pass as they are, and F4's test still fails on the code before F4.
 
@@ -554,7 +557,7 @@ F1 to F12 and the lead's extra points are built, each with a test, but for one: 
 - In the stock reports on a phone, "Free", "Days since" and "Quantity" are the figures at the right.
 
 **For the lead**
-- **A signal lost in the first 1.5 seconds of a page is not told,** on any page: `toast()` (`packages/ui/src/toast.tsx`) then has nothing to show it with, and the failed fetch is not tried again. Shown here three times out of three with that fetch held back: the figures stay and no sentence comes. The file is the kit's, so it is not mended here; it would have to try again and keep the sentence, or fetch the region sooner.
+- **A signal lost in the first 1.5 seconds of a page is not told,** on any page: `toast()` (`packages/ui/src/toast.tsx`) then has nothing to show it with, and that sentence is lost. Shown here three times out of three with that fetch held back: the figures stay and no sentence comes. The file is the kit's, so it is not mended here; the kit would have to keep the sentence and try again, or fetch the region sooner.
 - At 820 px with text at twice its size the page still scrolls sideways: it is the shell's top bar, `vs-shell`'s. No part of the reports or of Targets runs past the page.
 
 ## Review
