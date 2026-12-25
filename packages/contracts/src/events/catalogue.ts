@@ -53,7 +53,7 @@ interface CatalogueEntrySpec {
    * import neither waits in the outbox ahead of every later event nor costs a queue message each.
    */
   undeliveredWhen?: string;
-  payload: z.ZodType;
+  payload: z.core.$ZodType;
 }
 
 const eventCatalogue = {
