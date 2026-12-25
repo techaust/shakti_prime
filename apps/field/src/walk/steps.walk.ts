@@ -235,8 +235,8 @@ const WORKS: Readonly<Record<string, Work>> = {
     before: (at) => [is(at, 'draft', 'first')],
     after: (at, phone) => [is(at, 'draft', 'first'), nothingLeft(phone)],
   },
-  'two versions, mine': choosing('mine'),
-  'two versions, theirs': choosing('theirs'),
+  'mine of two versions': choosing('mine'),
+  'theirs of two versions': choosing('theirs'),
 };
 
 const chosen = (from: string | undefined, all: readonly string[]) =>
