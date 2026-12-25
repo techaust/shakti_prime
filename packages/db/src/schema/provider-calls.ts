@@ -85,6 +85,11 @@ export const providerCalls = pgTable(
     summaryClaimedUntil: timestamp('summary_claimed_until', { withTimezone: true }),
     /** The person's log of this call, set once when they log it. */
     callId: uuid('call_id').references(() => calls.id),
+    /**
+     * When the call's records went with its person: nothing an assistant still makes of it is
+     * written from then on (`app.records_gone()`).
+     */
+    erasedAt: timestamp('erased_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

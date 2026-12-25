@@ -285,7 +285,9 @@ export const whatsappMessages = pgTable(
  * Meta's message ids, each once across every monthly partition of `whatsapp_messages`: an inbound
  * message or an outbound one once sent. A repeated delivery of a message finds its key and
  * changes nothing; a status names its message by it. Written and read only by the platform's
- * definers; no request role reads it.
+ * definers; no request role reads it. Meta writes the customer's number into its ids, so once the
+ * number of a chat goes, its messages' ids here and in `whatsapp_messages` are digests of
+ * themselves (`app.provider_id_digest()`), by which a repeated or late delivery still finds them.
  */
 export const whatsappMessageKeys = pgTable(
   'whatsapp_message_keys',

@@ -100,6 +100,9 @@ function Row({
             <Closed item={item} entityId={entityId} company={company} />
           </p>
         )}
+        {item.closed === null && item.kind === 'chat' && item.customer === null ? (
+          <p className="text-sm">{t('sameNumber')}</p>
+        ) : null}
         {item.closed === null && item.kind === 'document' && item.entityId !== null ? (
           <Button
             size="sm"
@@ -291,7 +294,12 @@ export function ErasureChoices({
       {items.length === 0 ? null : (
         <div className="flex flex-col gap-3">
           <h3 className="font-medium">{t('choices.title')}</h3>
-          <p className="text-sm">{t(again ? 'choices.introLeft' : 'choices.intro')}</p>
+          <p className="text-sm">
+            {
+              // With nobody else on their customers, what is asked about is a chat on a shared number.
+              t(again ? 'choices.introLeft' : others ? 'choices.intro' : 'choices.introNumber')
+            }
+          </p>
           <p className="text-sm">{t('choices.keepSays')}</p>
           {groups.map((g) => {
             const upTo = shown[g.kind] ?? SHOWN_ROWS;

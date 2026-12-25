@@ -315,12 +315,7 @@ export {
   replaceWarranty,
   settleWarrantyClaim,
 } from './commands/inventory/warranty';
-export {
-  getWarrantyClaim,
-  listClaimSerials,
-  listWarrantyClaims,
-  readWarrantyClaimCosts,
-} from './queries/inventory/warranty';
+export { getWarrantyClaim, readWarrantyClaimCosts } from './queries/inventory/warranty';
 // Q1 labels
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
@@ -343,6 +338,20 @@ export {
   readPickBins,
 } from './queries/inventory/dispatch-work';
 export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
+// vs-returns: the returns, leftovers and warranty claims screens' reads
+export {
+  listReturnSources,
+  listReturnWork,
+  readReturnTabs,
+  readReturnWaiters,
+} from './queries/inventory/return-work';
+export { listLeftovers } from './queries/inventory/leftovers';
+export {
+  listClaimWork,
+  listCustomerProducts,
+  readClaimLog,
+  readClaimTabs,
+} from './queries/inventory/claim-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -408,9 +417,6 @@ export {
   unholdSurplus,
 } from './commands/inventory/surplus';
 export {
-  findDeliveredDispatch,
-  listReturns,
-  listSurplus,
   listSurplusSuggestions,
   readReturnSheet,
   readReturnSource,
@@ -920,6 +926,7 @@ export {
 } from './numbering/financial-year';
 export { nextDocumentNo } from './numbering/next-document-no';
 export { readsNoOrderAmounts } from './privacy/order-amounts';
+export { providerIdDigest } from './privacy/provider-id';
 export { verhoeffCheckDigit, verhoeffValid } from './privacy/verhoeff';
 export {
   AADHAAR_VISIBLE_FROM,
@@ -1897,6 +1904,7 @@ export { guideFileIds } from './help/guide-file';
 // (docs/runs/phase7/dp1-privacy-rights.md).
 export {
   answerPrivacyRequest,
+  choosePrivacyCopyChat,
   choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
@@ -1944,7 +1952,7 @@ export {
   listPrivacyRequests,
   publishedGrievanceContacts,
 } from './queries/privacy/privacy';
-export { listPrivacyItems } from './queries/privacy/items';
+export { listPrivacyItems, listPrivacyLeftOut } from './queries/privacy/items';
 // J4 PM Surya Ghar and subsidy gates (docs/03-roadmap-appendix/phase4.md §7.1).
 export {
   approveSubsidyFeasibility,

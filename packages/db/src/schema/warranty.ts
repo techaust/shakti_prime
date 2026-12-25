@@ -49,7 +49,7 @@ export const warrantyClaims = pgTable(
     vendorId: uuid('vendor_id').references(() => vendors.id),
     supplierRmaRef: text('supplier_rma_ref'),
     settlement: text('settlement'),
-    /** The supplier's replacement serial, received into stock at settlement. */
+    /** The product the supplier sent in its place, in stock by the goods receipt that brought it. */
     supplierSerialId: uuid('supplier_serial_id'),
     rejectedReason: text('rejected_reason'),
     ...timestamps,
@@ -116,9 +116,8 @@ export const warrantyClaims = pgTable(
     uniqueIndex('warranty_claims_open_serial_unique')
       .on(t.serialId)
       .where(sql`${t.serialId} is not null and ${t.state} not in ('closed', 'rejected')`),
-    // The list by state, and of every state, newest first.
+    // The claims of a company by state and time.
     index('warranty_claims_list_idx').on(t.entityId, t.state, t.createdAt.desc(), t.id.desc()),
-    index('warranty_claims_entity_created_idx').on(t.entityId, t.createdAt.desc(), t.id.desc()),
     index('warranty_claims_account_idx').on(t.accountId),
     index('warranty_claims_serial_idx')
       .on(t.serialId)
@@ -126,7 +125,8 @@ export const warrantyClaims = pgTable(
     index('warranty_claims_replacement_serial_idx')
       .on(t.replacementSerialId)
       .where(sql`${t.replacementSerialId} is not null`),
-    index('warranty_claims_supplier_serial_idx')
+    // One product answers one claim.
+    uniqueIndex('warranty_claims_supplier_serial_unique')
       .on(t.supplierSerialId)
       .where(sql`${t.supplierSerialId} is not null`),
     index('warranty_claims_vendor_idx')

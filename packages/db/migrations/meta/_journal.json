@@ -3618,14 +3618,70 @@
       "idx": 516,
       "version": "7",
       "when": 1798188491754,
-      "tag": "0516_vs_customers_numbers",
+      "tag": "0516_vs_returns_product_came",
       "breakpoints": true
     },
     {
       "idx": 517,
       "version": "7",
       "when": 1798188492754,
-      "tag": "0517_vs_customers_waiting",
+      "tag": "0517_vs_returns_product_came_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1798188493754,
+      "tag": "0518_vs_returns_unneeded_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 519,
+      "version": "7",
+      "when": 1798188494754,
+      "tag": "0519_vs_returns_search_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 520,
+      "version": "7",
+      "when": 1798188495754,
+      "tag": "0520_vs_returns_blind_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 521,
+      "version": "7",
+      "when": 1798188496754,
+      "tag": "0521_vs_returns_claims_and_drafts_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 522,
+      "version": "7",
+      "when": 1798188497754,
+      "tag": "0522_fu_erase_assistants",
+      "breakpoints": true
+    },
+    {
+      "idx": 523,
+      "version": "7",
+      "when": 1798188498754,
+      "tag": "0523_fu_erase_assistants_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 524,
+      "version": "7",
+      "when": 1798188499754,
+      "tag": "0524_vs_customers_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 525,
+      "version": "7",
+      "when": 1798188500754,
+      "tag": "0525_vs_customers_waiting",
       "breakpoints": true
     }
   ]

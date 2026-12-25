@@ -36,6 +36,7 @@ import { getSalesOrder } from '../../src/queries/sales/list-orders';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
 import { previewSalesOrder } from '../../src/queries/sales/order-facts';
 import { previewQuote } from '../../src/queries/sales/quote-builder';
+import { asShown } from '../as-shown';
 import { heldCommand, meets } from '../held-command';
 
 // What a person read is what happens, on the pages of quotes and orders: each case reads the page,
@@ -54,8 +55,9 @@ const moduleItem = newId();
 const taxRate = newId();
 const tiers: string[] = [];
 
-const act = <T>(who: Principal, command: AnyCommand, input: unknown): Promise<T> =>
-  executeCommand(who, { entityIds: [E] }, command, input) as Promise<T>;
+/** A press, with what its page shows for the prices and the terms this file sets up with. */
+const act = async <T>(who: Principal, command: AnyCommand, input: unknown): Promise<T> =>
+  (await executeCommand(who, { entityIds: [E] }, command, await asShown(who, command, input))) as T;
 
 /** What a press came to: the refusal's code, reason and the facts it hands back. */
 async function refused(pressed: Promise<unknown>) {
@@ -239,7 +241,11 @@ describe('a total is made as it was read', () => {
     const customer = await dealer(tier);
     const form = await orderForm(customer, 5);
     const priceListId = await nextList(code, '15000.00');
-    const approval = await heldCommand(exec, approvePriceList, { priceListId });
+    const approval = await heldCommand(
+      exec,
+      approvePriceList,
+      await asShown(exec, approvePriceList, { priceListId }),
+    );
     const met = await meets(approval, () => act<SalesOrderDto>(lc, createSalesOrder, form));
     // The order was priced before the new list was approved: it is made, and at what was read.
     expect(met).toMatchObject({ other: { totals: { grandTotal: '67200.00' } } });

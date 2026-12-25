@@ -641,6 +641,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     shownBy: ['chat'],
     unclear: { follows: 'whatsapp_threads' },
     links: ['thread_id', 'file_id', 'drafted_by_agent_action_id'],
+    // `provider_message_id` holds the number too, and is a digest of itself once the chat goes.
     holds: ['body_masked', 'button_payload', 'template_params', 'media_summary'],
     codes: ['provider_message_id', 'template_name'],
   },

@@ -4,7 +4,7 @@
 // both kinds' states (written as the table owner against plan transfers between two hubs
 // `RSX-…`), and 60,000 lots of leftover stock of 200 items in the first hub's surplus bin in the
 // four states, then prints `EXPLAIN (ANALYZE, BUFFERS)` of every statement the returns list, the
-// return sheet, the leftover stock list and the suggestions run, under the policies as an
+// return's page, the leftovers list and the suggestions run, under the policies as an
 // Inventory Manager of company 1, and removes its rows again. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
@@ -17,12 +17,9 @@ import {
   prepareDatabase,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
-import {
-  listReturns,
-  listSurplus,
-  listSurplusSuggestions,
-  readReturnSheet,
-} from '../../src/queries/inventory/returns';
+import { listLeftovers } from '../../src/queries/inventory/leftovers';
+import { listReturnWork } from '../../src/queries/inventory/return-work';
+import { listSurplusSuggestions, readReturnSheet } from '../../src/queries/inventory/returns';
 
 const RETURNS = 60_000;
 const LOTS = 60_000;
@@ -128,17 +125,17 @@ async function main(): Promise<void> {
   const exec = await createTestPrincipal('executive');
   const manager = await createTestPrincipal('inventory_manager', [1]);
   await seed(exec.id);
-  const open = await explained('returns list, open', manager, (ctx) =>
-    listReturns(ctx, { entityId: 1, view: 'open', limit: 50 }),
+  const open = await explained('returns to do', manager, (ctx) =>
+    listReturnWork(ctx, { entityId: 1, view: 'to_do', limit: 50 }),
   );
-  if (open.next !== null) {
-    const after = open.next;
-    await explained('returns list, open, next page', manager, (ctx) =>
-      listReturns(ctx, { entityId: 1, view: 'open', limit: 50, after }),
+  if (open.nextCursor !== null) {
+    const cursor = open.nextCursor;
+    await explained('returns to do, next page', manager, (ctx) =>
+      listReturnWork(ctx, { entityId: 1, view: 'to_do', limit: 50, cursor }),
     );
   }
-  await explained('returns list, done, from customers', manager, (ctx) =>
-    listReturns(ctx, { entityId: 1, view: 'done', kind: 'customer', limit: 50 }),
+  await explained('finished returns, from customers', manager, (ctx) =>
+    listReturnWork(ctx, { entityId: 1, view: 'finished', kind: 'customer', limit: 50 }),
   );
   const first = open.items[0];
   if (first !== undefined) {
@@ -147,12 +144,12 @@ async function main(): Promise<void> {
     );
   }
   const lots = await explained('leftover stock, available', manager, (ctx) =>
-    listSurplus(ctx, { entityId: 1, state: 'available', limit: 50 }),
+    listLeftovers(ctx, { entityId: 1, state: 'available', limit: 50 }),
   );
   const lot = lots.items[0];
   if (lot !== undefined) {
     await explained('leftover stock, one hub and item', manager, (ctx) =>
-      listSurplus(ctx, { entityId: 1, hubId: lot.hubId, itemId: lot.itemId, limit: 50 }),
+      listLeftovers(ctx, { entityId: 1, hubId: lot.hubId, itemId: lot.itemId, limit: 50 }),
     );
     const items = [...new Set(lots.items.map((l) => l.itemId))].slice(0, 20);
     await explained('leftover suggestions, 20 items', manager, (ctx) =>

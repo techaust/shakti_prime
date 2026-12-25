@@ -496,6 +496,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     recordIds: [newId()],
     choice: 'keep',
   },
+  'privacy.request.copy_chat.choose': {
+    entityId: 1,
+    requestId: newId(),
+    threadId: newId(),
+    choice: 'theirs',
+    seen: { at: '2026-11-30T05:00:00.000Z' },
+  },
   'privacy.incident.record': {
     entityId: 1,
     detectedAt: '2026-11-30T05:00:00.000Z',
@@ -691,8 +698,9 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     returnId: newId(),
     kind: 'supplier',
     reason: 'Refused return',
+    seen: { reason: 'Customer sent it back', lines: [] },
   },
-  'inventory.return.receive': { entityId: 1, returnId: newId() },
+  'inventory.return.receive': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.dispose': {
     entityId: 1,
     returnId: newId(),
@@ -701,7 +709,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     qty: '1',
     note: 'Refused write-off',
   },
-  'inventory.return.send': { entityId: 1, returnId: newId() },
+  'inventory.return.send': { entityId: 1, returnId: newId(), seen: { lines: [] } },
   'inventory.return.cancel': {
     entityId: 1,
     returnId: newId(),
@@ -720,7 +728,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     lineId: newId(),
     lots: [{ lotId: newId(), qty: '1' }],
   },
-  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId() },
+  'inventory.surplus.unhold': { entityId: 1, dispatchId: newId(), seen: { qty: '0.000' } },
   'inventory.surplus.scrap': {
     entityId: 1,
     lotId: newId(),
@@ -1317,6 +1325,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'privacy.request.export',
       'privacy.request.erase',
       'privacy.request.item.choose',
+      'privacy.request.copy_chat.choose',
       'privacy.incident.record',
       'privacy.incident.notify',
       'privacy.incident.note',

@@ -115,11 +115,11 @@ export interface ApiEndpoint {
   auth: ApiAuth;
   /** A mutating call from the field app or the connector sends `Idempotency-Key`. */
   idempotencyKey: boolean;
-  params?: z.ZodType;
-  query?: z.ZodType;
-  request?: z.ZodType;
+  params?: z.core.$ZodType;
+  query?: z.core.$ZodType;
+  request?: z.core.$ZodType;
   /** `text` for a plain-text answer (the WhatsApp handshake echoes the challenge). */
-  response: z.ZodType | 'text';
+  response: z.core.$ZodType | 'text';
   /** Codes of the error envelope this route can answer with, besides `internal`. */
   errors: readonly ErrorCode[];
 }

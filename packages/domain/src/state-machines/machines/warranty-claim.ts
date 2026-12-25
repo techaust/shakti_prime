@@ -113,7 +113,7 @@ export const warrantyClaimMachine = defineMachine<
       permission: 'inventory.warranty.write',
       scope: 'entity',
       emits: 'inventory.warranty.raised',
-      note: 'From Account 360, or from the serial reported, whose customer the claim takes.',
+      note: 'From a customer who does not know which product failed, or on the serial reported, whose customer the claim takes and which is identified in the same step.',
     },
     {
       from: ['raised'],
@@ -176,7 +176,7 @@ export const warrantyClaimMachine = defineMachine<
         {
           key: 'adjust_cost',
           description:
-            "the supplier's credit on the claim's restricted costs, or its replacement serial received into stock; Phase 5 offsets the job cost entry with it",
+            "the supplier's credit on the claim's restricted costs, offset in the order's job costs; or the product they sent, received by a goods receipt after the faulty one was sent and the answer to no other claim, named on the claim (nothing is posted to stock)",
         },
       ],
     },

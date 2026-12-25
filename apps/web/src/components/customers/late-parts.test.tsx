@@ -37,7 +37,7 @@ vi.mock('../../actions/crm', () => ({
   loadAccount360: () => Promise.resolve({ ok: true, data: { sites: [] } }),
 }));
 vi.mock('../../actions/quotes', () => ({}));
-vi.mock('../inventory/warranty-dialogs', () => ({
+vi.mock('../inventory/raise-claim-dialog', () => ({
   RaiseClaimDialog: ({
     onClose,
     returnFocusTo,

@@ -1,6 +1,6 @@
 {
-  "id": "6b6c8f32-0c0c-4077-86bb-786bf5f52719",
-  "prevId": "601be85d-9596-49bc-ba0b-9b65723008e1",
+  "id": "545ed4c6-320d-4a93-94bf-77a9bc398c1d",
+  "prevId": "b8d039ea-b4b0-4f20-af64-6626f038b3ad",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -22016,28 +22016,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "opportunities_live_updated_idx": {
-          "name": "opportunities_live_updated_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"opportunities\".\"state\" in ('open', 'nurture') and \"opportunities\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -34856,28 +34834,6 @@
           ],
           "isUnique": false,
           "where": "\"sales_orders\".\"state\" in ('confirmed', 'partially_dispatched', 'dispatched', 'invoiced')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "sales_orders_open_waiting_idx": {
-          "name": "sales_orders_open_waiting_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(coalesce(\"credit_held_at\", \"state_changed_at\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_orders\".\"state\" in ('draft', 'confirmed', 'partially_dispatched')",
           "concurrently": false,
           "method": "btree",
           "with": {}

@@ -25,7 +25,8 @@ const ASKS = `
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
     pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
     catalogue.item.update catalogue.pump_curve.set
-    projects.project.assign projects.subsidy.application.update projects.template.publish
+    privacy.request.copy_chat.choose projects.project.assign projects.subsidy.application.update
+    projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
@@ -39,9 +40,11 @@ const ASKS = `
     finance.expense.claim.update finance.expense.claim.submit
     projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
 
-    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert
-    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set`;
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold
+
+    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -68,12 +71,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.stock.adjust': "An item's stock: Adjust",
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
-  },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
   },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',

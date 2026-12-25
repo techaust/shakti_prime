@@ -305,7 +305,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/returns',
     label: 'inventoryReturns',
     icon: ReturnsIcon,
-    // listReturns reads a company's returns with inventory.stock.read for the company.
+    // listReturnWork reads the companies' returns with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   {
@@ -313,7 +313,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/surplus',
     label: 'inventorySurplus',
     icon: ReturnsIcon,
-    // listSurplus reads a company's leftover stock with inventory.stock.read for the company.
+    // listLeftovers reads the companies' leftover stock with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // H1 stock ledger: Inventory › Stock, Hubs and bins, Stock valuation.
@@ -449,8 +449,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/inventory/warranty',
     label: 'inventoryWarranty',
     icon: WarrantyIcon,
-    // listWarrantyClaims reads a company's claims with inventory.stock.read for the company (or
-    // inventory.warranty.write, which every holder of the first that raises claims also holds).
+    // listClaimWork reads the companies' warranty claims with inventory.stock.read for a company.
     requires: [{ key: 'inventory.stock.read', scope: 'entity' }],
   },
   // HR1 people and leave (docs/03-roadmap-appendix/phase5.md §5): HR › People and Leave.

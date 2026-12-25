@@ -259,3 +259,34 @@ describe('Messages, with more chats than one read answers', () => {
     expect(listed()).not.toContain('Customer 58');
   });
 });
+
+describe('Messages, with a chat whose customer was erased', () => {
+  it('says that the words were erased, and still says of a chat with its number what came', async () => {
+    const told = async (number: string | null) => {
+      const last = { ...chat(1), number, customerName: null, needsReply: false };
+      const items = [{ ...last, lastWords: { text: null, hasFile: false, fileKind: null } }];
+      await act(async () => {
+        root.render(
+          <NextIntlClientProvider locale="en" messages={en} timeZone="Asia/Kolkata">
+            <MessagesScreen
+              key={number}
+              view="all"
+              initial={{ items, nextCursor: null, waiting: 0 }}
+              companies={{ 1: 'Shakti Supreme' }}
+            />
+          </NextIntlClientProvider>,
+        );
+        await settled();
+      });
+      return host.textContent;
+    };
+    const { sentFile, thread } = en.messaging;
+    const erased = await told(null);
+    expect(erased).toContain(thread.numberRemoved);
+    expect(erased).toContain(thread.wordsErased);
+    expect(erased).not.toContain(sentFile);
+    const whole = await told('+919800000191');
+    expect(whole).toContain(sentFile);
+    expect(whole).not.toContain(thread.wordsErased);
+  });
+});

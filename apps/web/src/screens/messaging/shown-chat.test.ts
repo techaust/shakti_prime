@@ -40,6 +40,25 @@ describe('an open chat read again', () => {
     expect(chat.cursor).toBe('before 7');
   });
 
+  it('drops the earlier messages when the customer’s records were erased meanwhile', () => {
+    const numbered = (number: string | null, chat: ThreadViewDto): ThreadViewDto => ({
+      ...chat,
+      thread: { ...chat.thread, number },
+    });
+    const opened = withEarlier(
+      readAgain(undefined, numbered('+919876540051', page([5, 4, 3], 'before 3'))),
+      page([2, 1], null),
+    );
+    const chat = readAgain(opened, numbered(null, page([5, 4, 3], 'before 3')));
+    expect(ids(chat)).toEqual([5, 4, 3]);
+    expect(chat.cursor).toBe('before 3');
+    // Opened again after it, they hold no words, so they stay.
+    const emptied = withEarlier(chat, page([2, 1], null));
+    expect(ids(readAgain(emptied, numbered(null, page([5, 4, 3], 'before 3'))))).toEqual([
+      5, 4, 3, 2, 1,
+    ]);
+  });
+
   it('puts a message that moved to the next page on the screen once', () => {
     const chat = readAgain(undefined, page([5, 4, 3], 'before 3'));
     expect(ids(withEarlier(chat, page([3, 2])))).toEqual([5, 4, 3, 2]);

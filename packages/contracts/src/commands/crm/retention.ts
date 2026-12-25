@@ -63,7 +63,8 @@ const Count = z.number().int().min(0);
  * leads it found kept for good (which the window passes by
  * from then on), the customers whose anonymisation failed (each changed nothing and is recorded
  * in `retention_runs`; the others went on), and where the next batch starts (null when the
- * company is done).
+ * company is done). The company's last batch also empties the WhatsApp chats matched to no customer
+ * in which nobody wrote for the period: how many, and how many failed and wait for the next night.
  */
 export const LeadAnonymiseBatchDto = z
   .object({
@@ -73,17 +74,23 @@ export const LeadAnonymiseBatchDto = z
     joinedCustomers: Count,
     kept: Count,
     failedCustomers: Count,
+    chats: Count,
+    failedChats: Count,
     next: LeadRetentionCursorSchema.nullable(),
   })
   .strict();
 export type LeadAnonymiseBatchDto = z.infer<typeof LeadAnonymiseBatchDto>;
 
-/** What one batch of the dry run found: the leads it looked at and those the job would anonymise. */
+/**
+ * What one batch of the dry run found: the leads it looked at, those the job would anonymise and,
+ * with the company's last batch, the chats matched to no customer it would empty.
+ */
 export const StaleLeadCountDto = z
   .object({
     entityId: EntityIdSchema,
     examined: Count,
     stale: Count,
+    chats: Count,
     next: LeadRetentionCursorSchema.nullable(),
   })
   .strict();

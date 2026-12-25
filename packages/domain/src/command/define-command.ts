@@ -112,6 +112,14 @@ export interface Command<I extends z.ZodType, O extends z.ZodType> {
 export type AnyCommand = Command<z.ZodType<any>, z.ZodType<any>>;
 
 /**
+ * What the registry holds each of its commands to: a whole command, its schemas by zod's core type.
+ * Held to `z.ZodType`, every method of a thousand schemas is compared, some 200 MB of the
+ * compiler's memory in each workspace that reads the registry (docs/09-testing.md §7).
+ */
+export type RegisteredCommand = Omit<AnyCommand, 'input' | 'output'> &
+  Record<'input' | 'output', z.core.$ZodType>;
+
+/**
  * A command, frozen: nothing can swap its handler, permission or audit fields after it is defined,
  * so the object the registry holds is the one `executeCommand()` runs (audit ARCH-1).
  */

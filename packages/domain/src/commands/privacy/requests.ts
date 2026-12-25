@@ -1,5 +1,6 @@
 import {
   AnswerPrivacyRequestInput,
+  ChoosePrivacyCopyChatInput,
   ChoosePrivacyItemInput,
   DomainError,
   ErasePrivacyRequestInput,
@@ -7,6 +8,8 @@ import {
   newId,
   PrivacyErasedDto,
   PrivacyErasureSchema,
+  PrivacyCopyChatAsRead,
+  PrivacyCopyChatChosenDto,
   PrivacyExportRequestedDto,
   PrivacyItemChosenDto,
   PrivacyRequestChangedDto,
@@ -22,6 +25,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -33,7 +37,11 @@ import {
   type PrivacyRequestRecord,
 } from '../../state-machines/machines/privacy-request';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
-import { privacyItemsFrom, type PrivacyItemRow } from '../../queries/privacy/items';
+import {
+  privacyCopyChatsFrom,
+  privacyItemsFrom,
+  type PrivacyItemRow,
+} from '../../queries/privacy/items';
 import { leadHasSeveralPeople } from '../../queries/privacy/privacy';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -540,6 +548,59 @@ export const choosePrivacyItem = defineCommand({
 });
 
 /**
+ * `privacy.request.copy_chat.choose`: whether a chat with no customer, on a number somebody else has
+ * too, is the asker's (`app.choose_privacy_copy_chat()`). Only one said to be theirs is in their
+ * copy, and a message in it after that asks again; one that came since the page was read (`seen`)
+ * refuses the choice. A copy made before keeps what it held.
+ */
+export const choosePrivacyCopyChat = defineCommand({
+  name: 'privacy.request.copy_chat.choose',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: ChoosePrivacyCopyChatInput,
+  output: PrivacyCopyChatChosenDto,
+  auditFields: ['itemKind', 'itemChoice'],
+  constraintReasons: {
+    privacy_item_not_asked: 'privacy_item_missing',
+    privacy_request_transition_not_allowed: 'privacy_request_transition_not_allowed',
+  },
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    if (row.kind !== 'access') {
+      throw new DomainError('conflict', 'only an access request has a copy', {
+        reason: 'privacy_export_not_access',
+      });
+    }
+    assertInProgress(row);
+    const [was] = (await ctx.tx.execute(
+      privacyCopyChatsFrom(
+        sql`app.choose_privacy_copy_chat(${input.entityId}::smallint, ${input.requestId}::uuid,
+                                         ${input.threadId}::uuid, ${input.choice})`,
+      ),
+    )) as unknown as PrivacyItemRow[];
+    // Written, then taken back when it is not the caller's to open.
+    if (was?.closed !== null) {
+      throw new DomainError('forbidden', 'the caller may not open this chat', {
+        reason: 'privacy_item_hidden',
+      });
+    }
+    // The choice stands for the chat as it was when it was saved, so a message that came since the
+    // page was read takes it back: nobody has read whose that one is.
+    const now = { at: new Date(was.at).toISOString() };
+    await assertAsRead(ctx, { seen: input.seen, now, dto: PrivacyCopyChatAsRead, by: now });
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { itemKind: 'chat', itemChoice: was.choice ?? undefined },
+      after: { itemKind: 'chat', itemChoice: input.choice },
+    });
+    return { requestId: row.id, threadId: input.threadId, choice: input.choice };
+  },
+});
+
+/**
  * `privacy.request.erase` (DP1, point 4): an erasure request in hand erases the person's records
  * through `app.erase_privacy_subject()`, the retention job's anonymisation path extended to the
  * person's other records, keeping what a law requires (the tax and financial records, the
@@ -567,6 +628,7 @@ export const erasePrivacyRequest = defineCommand({
     privacy_erasure_choices_missing: 'privacy_erasure_choices_missing',
     privacy_orders_under_way: 'privacy_orders_under_way',
     privacy_lead_several_people: 'privacy_lead_several_people',
+    privacy_message_on_its_way: 'privacy_message_on_its_way',
   },
   auditInput: (input) => ({ ...refAudit(input), confirm: input.confirm }),
   // A digest: about one in a thousand holds twelve digits that pass for an Aadhaar number, and

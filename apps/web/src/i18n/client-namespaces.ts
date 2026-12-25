@@ -101,11 +101,13 @@ export const CLIENT_SCOPES = {
     'dispatch',
     'fieldPhotos',
     'files',
+    'formPage',
     'holds',
     'inventory',
     // R2: the return and leftover stock screens, and leftover stock on the dispatch screens.
     'returns',
     'scan',
+    'unsaved',
     'warranty',
   ],
   // HR1 people and leave
