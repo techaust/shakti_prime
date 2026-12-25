@@ -120,9 +120,6 @@ import { ensureReservationJourneys } from './reservations';
 import { ensureProjectJourneys } from './projects';
 // J4 PM Surya Ghar and subsidy gates
 import { ensureSubsidyJourneys } from './subsidy';
-// Goods that came back, money to give back, a kit in parts
-progress('the goods and money journeys');
-await ensureGoodsAndMoneyJourneys(ids.executive ?? '');
 // J10 DISCOM packs
 import { ensureDiscomPackJourneys } from './discom-packs';
 import { ensureQcJourneys } from './qc-costs';
@@ -1243,6 +1240,9 @@ await ensureDispatchGateJourneys({
   projectManager: ids.projectManager ?? '',
   gm: ids.gm ?? '',
 });
+// Goods that came back, money to give back, a kit in parts
+progress('the goods and money journeys');
+await ensureGoodsAndMoneyJourneys(ids.executive ?? '');
 // J10 DISCOM packs
 progress('the DISCOM pack journeys');
 await ensureDiscomPackJourneys({

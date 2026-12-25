@@ -14,6 +14,7 @@ import { PROJECTS, STOCK_JOURNEY } from '../support/users';
 import { CONNECTOR_ID } from './reconciliation';
 
 type Sql = Parameters<Parameters<typeof asMigrator>[0]>[0];
+type Tx = Parameters<Parameters<Sql['begin']>[1]>[0];
 
 const COMPANY = g.entityId;
 const TALLY_COMPANY = 'Shakti Motor Pumps journeys';
@@ -229,7 +230,7 @@ export async function ensureGoodsAndMoneyJourneys(executiveId: string): Promise<
 
 /** Records read from Tally that wait under To match, each naming its order, for Accounts to match. */
 async function fromTally(
-  tx: Sql,
+  tx: Tx,
   place: number,
   soNo: string,
   party: string,
