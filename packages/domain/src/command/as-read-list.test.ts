@@ -136,7 +136,7 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
 const SAFE: Readonly<Record<string, string>> = {
   'it adds something of its own': `
     crm.ingest_key.create crm.lead.create crm.stage.create crm.referral_partner.create
-    crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
+    crm.contact.add crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
     voice.session.start pricing.list.create catalogue.item.create inventory.hub.create
     inventory.bin.create inventory.count.start inventory.warranty.raise inventory.return.create
     inventory.surplus.log inventory.report.export catalogue.kit.create admin.team.create
