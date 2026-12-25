@@ -68,24 +68,23 @@ Not yours: points 1 to 4, the payment gate, returns.
 | units of `components/dispatch` and `components/inventory` | `e55ac64b9` | 111 passed |
 | the whole security suite of `packages/db` | `9507bebcc` | 4,065 passed, 1 failed: `attendance-expenses.test.ts`, `join/two`'s, mended there by `187def5d7` |
 | the whole security suite of `web` | `e55ac64b9` | 1,113 passed, 3 skipped |
-| the whole security suite of `packages/domain` | `e55ac64b9` | 4,983 passed, 34 failed in 11 files, none about stock, dispatch, returns or money (below) |
+| the whole security suite of `packages/domain` | `e55ac64b9` | 4,983 passed, 34 failed in 11 files, the same 34 as at `b59f00737`, where this branch was cut (below) |
+| `kit-in-parts.spec.ts`: a kit in three parts, all six orders, on three screens | `041495935` | 6 of 6 passed at the first try |
+| `purchase-orders.spec.ts`, `inventory-home.spec.ts` | `041495935` | 15 failed by pictures only, no other assertion; run again without pictures (below) |
 
 **Red, and why: none of it this branch's**
 - Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
 - `agent-refusals.test.ts` (`knowledge.playbook.edit` lacks `seen`): mended on `join/two`.
 - `inbox-reads.test.ts` ("Called Farm" reads `not_called`): a real fault of the base, not of its test. In `queries/agents/inbox-details.ts` the inner condition is written as `"opportunity_id" = "id"`, both of `calls`. Mended on `join/two`.
 - `shared-writes.test.ts` of the domain: `agents.inbox.complete` stands in no list. **Still so on `join/two`**, for whoever owns it there.
-- The other files of the 11 fail by an inbox item that may not be handed over (`inbox_item.assign needs its permission`), by a page's facts sent in an older form, and two by `187def5d7`'s causes. `git diff b59f00737` is empty over them and over the commands and queries they test.
+- The other files of the 11 (`attendance-expenses`, `handover`, `knowledge-audio`, `playbook-check`, `playbook`, `teams-work`, `teams`, `order-views`): an inbox item that may not be handed over (`inbox_item.assign needs its permission`), a page's facts sent in an older form, and `187def5d7`'s causes. **Proven the base's:** the same 11 files run at `b59f00737` on the same database fail in all 34 of these tests, and in one more of `order-views`.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
 
-**Not run:** every journey (queued); the last three rules below.
+**Running:** the last three rules below, and seventeen journeys that touch *Mark ready*, picking, receiving and the money pages, with pictures ignored.
 
-**Next, in this order** (all through `bash tools/integration/heavy.sh`)
-1. The 11 red files of the domain at `b59f00737`, where this branch was cut, to prove that they fail there too: attendance-expenses, handover, knowledge-audio, playbook-check, playbook, teams-work and teams of `tests/commands`, inbox-reads and order-views of `tests/queries`, agent-refusals and shared-writes of `tests/security`.
-2. A build, which the journeys run on: `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`.
-3. `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test kit-in-parts purchase-orders inventory-home`.
+**Next:** `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --ignore-snapshots` with `kit-in-parts purchase-orders inventory-home dispatch dispatch-gates field-jobs returns labels reservations orders-without-prices inventory.spec collections reconciliation expense-approval job-costs margins finance.spec`, all through `heavy.sh`.
 
-**A fresh database:** the journeys want one, as the suites leave rows behind. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
+**A fresh database** is not needed for these: the seed and the kit's journey ran on the one the suites had used. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.
 
 **Each rule taken out, and its test seen to fail.** Done by a scratch script that changes one line in a copy, runs the test and puts the line back; it is not on the branch, so this is the list.
 
