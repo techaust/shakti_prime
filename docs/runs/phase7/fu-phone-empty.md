@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
 | Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
-| State | done: both sides built and read a second time, every check and the journeys passed |
-| Next step | the two reviews, then the prep |
+| State | reviewed by seat 3 (lane 906), 25-12-2026: may merge after named fixes |
+| Next step | findings 1 to 5 of the review, the second review, then the prep, which writes the three notice lists again |
 
 ## Brief
 A phone reported lost gets a second action beside **Sign out**: the office signs it out and has the app remove everything it keeps, the work not yet sent included. It comes from fu-phone-signout's point 3 and the lead's answer to it (lane 593): at every sign-out the records pulled from the office leave the phone, and unsent changes, photos, signatures and drafts stay. That is right for a person who still has the phone. On a lost one, what stays can name a customer and show their signature.
@@ -336,12 +336,73 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **Not done:** no baseline is made and no `main` after #493 is taken in.
 
 ## Review
-### 25-12-2026, seat 3 (lane 906): under way, not the verdict
-Judged on `a44aed228`. Found so far, tried on real Postgres or in the app's own test phone:
-- A phone two people used is emptied by the order on one of them; the other's line in Phones still shows their work as waiting on it, and their company is told nothing.
-- "Someone else has signed in on this phone since" names nobody, and a manager of another company cannot find them.
-- An entry in the register still shows "Empty the lost phone: Waiting" after the order was taken back.
-- The code screen shown before the app was first open never asks the office.
-- On a phone with no room, wrong PINs are not counted (`main` has this too), and a phone signed out and closed never hears the order.
-- Held: 60 rounds of orders, withdrawals, sign-ins, refreshes and questions at random moments, five words at once that the phone is empty, two and three orders at once, an order as the account is suspended, direct SQL on every column by each kind of caller.
-- Still to do: the screens, the rest of the moments, the table.
+### 25-12-2026, seat 3 (lane 906), of `a44aed228`
+
+**Verdict: may merge after named fixes.** No path was found that empties a phone without a standing order for its own installation, none that leaves something behind once the phone has said that it is empty, and none by which somebody without the right gives an order. Nothing found is critical or high. **Before it merges:** findings 1 to 5 (small, in this slice's own files) and the three notice lists below. Findings 6 to 11 may follow.
+
+**The merge itself.** The builder's warning is right and whole for the database: compared text by text with `main` at `f89d5d880` (#492, no new migration since #494), the three notice checks are the only definitions both sides write. Taken as they stand, `erasure_ready` (twice) and `privacy_request` would go out again. `app.privacy_incidents_guard()` was last written in 0367 on `main` and here keeps every line of it. #492 adds conflicts the report does not name: `nav.ts`, `client-namespaces.ts`, `palette-words.ts`, `phase4.md` and `packages/db/src/testing/phase5.ts`.
+
+#### Findings, worst first
+"Tried" was reproduced; "read" was followed in the code only.
+
+| # | Severity | Where | What is wrong, and when | How sure | Smallest fix |
+|---|---|---|---|---|---|
+| 1 | medium | `apps/web/messages/en.json` `phone_used_by_another`; `empty-device.ts:103` | **A lost phone a colleague used last cannot be emptied by who holds the button, and nobody is told why.** The General Manager is told to "open that person's phones", but not whose. When the colleague works in another company, they are not on the manager's list and the order on their row is refused as missing. An Executive reads the same sentence, with no name either. INCIDENTS §19 says the same. The phone stays full while people search | tried | name the person when the caller may see them; otherwise say that they work in another company and that an Executive can do it. At the least, the sentence and §19 say to ask an Executive, and how to tell the phone (same model, later sign-in) |
+| 2 | medium | `queries/field/devices.ts`, `phones-sheet.tsx`, INCIDENTS §19 | **The colleague whose work goes with it is told nothing, nor is their company.** Two people used one phone, of companies 1 and 2; the order on the later one empties it for both. The earlier one's line still says "Waiting on the phone: 3 changes, 2 photos" and offers "Empty this phone", refused as finding 1. No notice goes to company 2, and the register's form offers only the companies of the person ordered | tried | now: §19 says to tell everybody who used the phone, and to record it for their company by hand. Later: the line says that the phone was emptied with a colleague's (it needs a definer, since `app_user` cannot read the installation) |
+| 3 | medium | `privacy-incidents-screen.tsx:337`, `queries/privacy/privacy.ts:345` | **The register keeps a step open that nobody waits for.** Order, entry, then "Keep what is on it": the entry says "Empty the lost phone: The phone has not said that it is empty yet. Waiting" for good | tried | answer whether the order still stands, and say "The office took this back" when it does not |
+| 4 | low | `phones-sheet.tsx:206-215` | **An Executive reads that the Executives are told, when nobody is.** After their own order the sheet shows that sentence until it is read again; when that read is lost it stays, and the register's link is missing | tried in the browser | take `mayRecord` from the person's own rights instead of `false`, and show the sentence only without it |
+| 5 | low | `phones-sheet.tsx:149,186`, `EmptyQuestion` | **After a refusal the sheet goes on saying what is no longer so.** Two people order: the second is told "already been asked", and the line still says "Signed in" with both buttons. "Keep what is on it" pressed late: "The phone has not been reached yet" and "The phone has been reached" stand on one card, with the button | tried in the browser | read the list again after a refusal, as after a success |
+| 6 | medium, **`main`'s own** | `apps/field/src/auth/session.ts:896` | **A wrong PIN is counted only when the phone's store takes the count.** When the write is refused the call throws, and that try and those after it are not counted. `main` has the same lines | tried here, read on `main` | keep the count in memory as well, and sign out by the higher of the two |
+| 7 | low | `apps/field/app/_layout.tsx:125` | **The code screen never asks the office when it comes before the app was first open** (Executive, General Manager, Accounts, after the right PIN). An order is not heard until the code is typed or the app locks after five minutes away. Over an open app the sync still hears it | both tried | `useOfficeCheck()` there while `opened` is null |
+| 8 | low | `session.ts:301` | **A phone whose store refused the ended sign-in, then closed, never asks again.** Nothing is left to ask with; it hears only at the next sign-in. The office's line, "not been reached yet", stays true | tried | try the write again at each look while the app is open: signing out makes room |
+| 9 | low | `phones-sheet.tsx`, the kit's `Button` | At 400 px with twice the text, **Sign out and empty** runs out of its card and is cut by the sheet's edge. The question and the register's form hold | tried in the browser | let these buttons wrap |
+| 10 | low | the pilot's steps in lane 965's report | **As written they could pass on a phone that is not empty.** The store does not lie in `databases` but in the app's own folder above it (`JSIInstaller.java:18`), and a search that finds nothing proves nothing unless it found the words before. The stop "while the screen says it is still removing" lasts a moment with a signal | read | name the place; search for the typed words before the order too; hold the removal up for the force-stop with many photos; end with the office's line "Emptied on" and its counts against what was made |
+| 11 | low | `session.ts:401` | Ordered again before the office heard the first "it is empty", the phone's one note is of the second, and the first line stays "It has not said that it is done" | read | none needed; a line in §19 |
+
+#### The moments
+What the phone holds, what it shows, what the office reads. T: tried now; S: the slice's own case, which passed here; R: read.
+
+| Moment | On the phone | It shows | The office's page | |
+|---|---|---|---|---|
+| Lost, locked, with a signal, no order | everything | the PIN | Signed in, last used | S |
+| Ordered, lying closed | everything | nothing | To be emptied, "not been reached yet"; the Executives have one notice each when the giver keeps no register | T |
+| A week without a signal | everything | the PIN | the same; no phone empties itself | S |
+| Opened by the finder, no PIN, signal | nothing within moments | "The office signed this phone out and had Shakti Field remove everything…" | Reached on, then Emptied on, with the counts | S |
+| Five wrong PINs | unsent work, then nothing at the next answer | the sign-in screen | the same | S, but finding 6 |
+| Open in the thief's hand as the order comes | nothing after its next call, five minutes at most with a signal; without one it goes on working | the sign-in screen | the same | S |
+| On the code screen | everything (finding 7) | the code | not reached yet | T |
+| Order taken back before it was told | unsent work, for the same person | the sign-in screen | Signed out; the register's step stays open (finding 3) | T |
+| Taken back as it is told | one wins: told and refused, or taken back and never heard | | what won | T |
+| Told, not yet empty; app closed at any step | what was not removed yet, under a note; it never opens | "The app is still removing it." | "Reached on. It has not said that it is done." | S |
+| Store full, or its reset throwing | the rest is tried all the same; nobody signs in | the same | the same; the developers hear one fixed sentence | S, T |
+| Clock wrong by years, either way | empties the same | | | T |
+| Old app version | empties the same | the update screen, then sign-in | | S |
+| Owner signs in before the order | their work, sent | | the order finds a signed-in phone, and signs it out | S |
+| Owner, or a colleague of any company, signs in during it | emptied first, then signed in as a new phone; no code spent | | the old line, and a new one | S; R for another company |
+| Lost a second time | as the first | | a new line, a new order, a new notice | S; T for the notice |
+| Its person suspended meanwhile, or at the same moment | as any | | the order stands, the notice goes out, the register takes it | T |
+| Its person moved to another company before the notice went | as any | | no notice; an Executive can still see and record it, for the new company alone | T |
+| Shared by two people | goes for both | | findings 1 and 2 | T |
+
+#### Who may do and see what
+- **Order and take back:** Executive, General Manager and Project Manager, for people of a company in the request; an Executive viewing every company, for anyone. Refused: every other role, a person on their own phone, a holder of `admin.users.write` alone, agents, the workers. Told, emptied, the counts, the installation and the token cannot be written by `app_user`, nor the last two read.
+- **People › Phones:** field engineer, HR, tele-caller and store manager get "We couldn't find this screen". A Project Manager gets Phones and nothing of Team members, roles, Privacy or its incidents. The read answers names, companies of the request, counts and the last use.
+- **The notice:** once an Executive and order, also for an Executive of two companies with a person of both, with both events delivered twice at once; none for an order taken back; again for a new one.
+- **The register:** once a phone and company; the link and "emptied on" cannot be written by hand.
+
+#### What was tried and held
+- **At once, on real Postgres:** 60 rounds of orders, withdrawals, questions, refreshes, sign-outs and sign-ins by the same and by another person at random moments: no phone ended signed in with an order standing, and none that was told lost its order. Three orders at once, ten times: one stands, one audit row. "It is empty" five times at once, fifteen times: one record. An order beside a suspension, ten times.
+- **Work lost by mistake:** no answer but the order's removed anything: a refusal of any kind, `phone_to_empty` said to the question, another token, another installation, an order taken back.
+- **The new route:** a form body is refused with 415, caps and body limit hold; a known, an unknown and another phone's token are answered alike and in the same time (2 ms). It needs a refresh token in a JSON body, so a page of another site has nothing to send. The contract is sound to freeze: both counts may be null, `ended: false` promises nothing, and no answer names anybody.
+- **The sentences:** none promises a phone was reached before it asked. What the finder reads tells them that the office knows, and nothing that opens the app; removing the app, which one sentence advises, removes the data too.
+- **Tests that guard:** the look-up without its installation, writes let through while emptying (7 cases failed), and the guard without its rule on who may order (2 failed) were each seen; every file and the function were put back. For the first, 30 cases and more of the file failed, so that one is held widely rather than by a case of its own.
+- **Run here:** build; the field app's `src/auth` and `src/sync` (199), `empty-device` and `phone-register` (19), `mobile-auth` (79).
+
+#### Scores (the checklist of `visual-build.md`)
+People › Phones 9.5; the question 9.5; the register's form 9; the phones sheet 8 (findings 4, 5 and 9); the app's sentences 9. Looked at in light, dark and 400 px, and with twice the text; by keyboard the question opens on "Keep it as it is" and Tab reaches the serious button.
+
+#### Not checked
+- A real phone: Android's storage, the native reset, Firebase.
+- The full suites, the long random days, the slice's own journeys and the pictures' baselines: the builder's runs stand. The db suite does not start on a database the journeys have seeded, so its files were run here only with the guard's fault in place, before the seed.
+- The register's form on a phone, and axe: the slice's journeys do both.
+- `fix/fu-phone-keeps` for itself, and nothing merged with `main`: only a dry trial of the conflicts.
