@@ -546,9 +546,11 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
   - Point 5: marks mended in the help of Orders, Customers and Warranty claims, with five cases in `help/registry.test.ts`. The cases have not been run; the panel and the pages were held against each other in the browser as all eleven roles, and agree.
   - Points 1, 2 and 3: read, and looked at in the browser on the build before the mend (nothing of theirs changed since). Nothing to mend.
 - **Point 4 is proved:** the new journey failed on the build before the mend in all three projects, and passes on the build with it in all three. The build passes.
-- **Not done yet (running):** the lane's journeys, js-budget, the typecheck, the whole lint, format:check, copy-lint, the unit tests.
+- **Failed last:** in the lane's journeys, 209 passed and twelve failed after their second try. Six of them, from three causes, are mended and wait for their run: *Clear* out of sight at 320 px on What the assistants did (`list-filters.tsx`), and two journeys that still asked for the old words "Add a lead" and "Find a customer". The other six were the quotes a probe of mine had made for the snapshot company's lead; they stand under another lead now.
+- **js-budget fails on ten pages:** all from before this lane, and mended by `fu-web-types`, which `join/two` has.
+- **Not done yet (running):** a build with those mends and the four journeys again, the typecheck, the whole lint, format:check, copy-lint, the unit tests.
 - **Next step:** read those runs and write the table of the six points.
-- **Not on GitHub:** nothing of the worktree. The database on 54331 is seeded, and holds five or so quotes for the snapshot company's lead that a probe of mine made by mistake: a fresh database before anyone takes pictures on it.
+- **Not on GitHub:** nothing of the worktree. The database on 54331 is seeded and used: a fresh one before anyone takes pictures on it.
 
 ## Review
 
