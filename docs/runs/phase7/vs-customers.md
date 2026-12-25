@@ -392,6 +392,15 @@ Point 7's Lighthouse was not run: CI runs it. Point 8 waits for the pictures in 
 
 Seat 5's look at the data (lane 1111) goes on beside this; its findings of medium or more join this list. Every screen is scored again at the end: none under 9.
 
+### 25-12-2026, the lead: seat 5's look at the data, ruled
+
+**Into the same round, before `report: vs-customers fixes`:** point 0; `project-visits.ts:262` and every other line of the table under part 2 that still asks the one row; N4; P1 and P2 to under 300 ms; the small points of parts 4 to 6. N3 stays: the person is told rightly and nothing is lost.
+- **N5** goes to `main` with this slice, and nothing that dials goes out before it. The rule stands in one place, by the number; say in the report which way was taken (every row written, or asked across the rows) and what a row made later with the number gets.
+- What was changed on the platform's side (`app.ingest_lead_write()`, the missed call) is named for the joins: `feat/vs-leads` and `fix/fu-lead-asker` read the same functions.
+- A person who may call sees why a number is not offered on every page that shows it: the Calling queue too, before the press.
+
+Then, when all is in: take in `origin/join/two` (it moves less from now on) as the other slices do, its last migration before yours, and name the report `report: vs-customers joined`. Of `main`'s own: *an erasure waits for an order* must stand on the new customer page (`erasureWaits`), with its test.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1110)
