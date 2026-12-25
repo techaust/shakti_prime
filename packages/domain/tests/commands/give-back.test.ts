@@ -260,9 +260,9 @@ describe('the line on Accounts’ Home', () => {
         cursor = page.next;
       }
     };
-    const tab = (await asPrincipal(w.accounts, (ctx) =>
+    const tab = await asPrincipal(w.accounts, (ctx) =>
       listMoneyToGiveBack(ctx, { entityId: E, limit: 100 }),
-    )) as { items: MoneyToGiveBackRowDto[]; nextCursor: string | null };
+    );
     expect(tab.nextCursor).toBeNull();
     const line = await home();
     expect(line.rows.map((r) => r.id)).toEqual(tab.items.map((i) => i.orderId));

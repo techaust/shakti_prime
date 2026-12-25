@@ -142,6 +142,17 @@ class Books {
               ${state === 'waived' ? 'let go' : null}, ${exec.id})`;
   }
 
+  /** A part of an order on credit: the share of one invoice, or what no invoice asked for yet. */
+  async onCredit(order: string, state: string, amount: string, paid: string, link: string | null) {
+    this.n += 1;
+    const day = link === null ? null : '2026-04-01';
+    await this
+      .tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
+        paid_amount, due_rule, due_days, state, due_on, invoice_link_id, invoiced_on, created_by)
+      values (${newId()}, ${SYNCED}, ${order}, ${1 + (this.n % 10)}, ${`k${String(this.n)}`}, 'On credit',
+              ${amount}, ${paid}, 'days_after_invoice', 30, ${state}, ${day}, ${link}, ${day}, ${exec.id})`;
+  }
+
   async ledger(
     name: string,
     closing: string,
@@ -180,7 +191,7 @@ class Books {
     return id;
   }
 
-  async link(voucher: string, order: string, undone = false) {
+  async link(voucher: string, order: string, undone = false): Promise<string> {
     const id = newId();
     await this
       .tx`insert into reconciliation_links (id, entity_id, tally_voucher_id, voucher_alter_id,
@@ -192,6 +203,7 @@ class Books {
           sales_order_id, ref_type, ref_id, applied, reverses_id, undo_reason, created_by)
         values (${newId()}, ${SYNCED}, ${voucher}, 1, ${order}, 'sales_order', ${order}, 0, ${id}, 'unlinked', ${exec.id})`;
     }
+    return id;
   }
 
   /** The many and, for each dealer of the two companies, the one, asked by the same Accounts. */
@@ -339,6 +351,34 @@ describe('app.dealer_credit_positions()', () => {
       await b.owing(forgiven, 'waived', '60.00', '0.00');
       await b.link(await b.sale({ name: 'other' }, 'L/6', '2026-03-03', '60.00'), forgiven);
 
+      // An order on credit sent in halves: only what is invoiced drops out, and an invoice whose own
+      // share is paid is no longer unpaid, though the order still owes for the next.
+      const halves = await b.dealer('one half invoiced', { name: 'Many Twelve' });
+      await b.ledger('Many Twelve', '-800.00');
+      const half = await b.order(halves, '2000.00', { state: 'partially_dispatched' });
+      const h1 = await b.link(await b.sale({ name: 'other' }, 'H/1', '2026-03-01', '800.00'), half);
+      await b.onCredit(half, 'pending', '1200.00', '0.00', null);
+      await b.onCredit(half, 'due', '800.00', '0.00', h1);
+      const next = await b.dealer('the first half paid', { name: 'Many Thirteen' });
+      await b.ledger('Many Thirteen', '20.00');
+      const twice = await b.order(next, '2000.00', { state: 'dispatched' });
+      const paidLink = await b.link(
+        await b.sale({ name: 'other' }, 'N/1', '2026-03-01', '800.00'),
+        twice,
+      );
+      const openLink = await b.link(
+        await b.sale({ name: 'other' }, 'N/3', '2026-03-20', '700.00'),
+        twice,
+      );
+      await b.onCredit(twice, 'pending', '500.00', '0.00', null);
+      await b.onCredit(twice, 'paid', '800.00', '800.00', paidLink);
+      await b.onCredit(twice, 'part_paid', '700.00', '20.00', openLink);
+      // Invoiced for more than it was ordered at: nothing of it is still to invoice.
+      const more = await b.dealer('invoiced for more', { name: 'Many Fourteen' });
+      await b.ledger('Many Fourteen', '-650.00');
+      const dearer = await b.order(more, '600.00', { state: 'dispatched' });
+      await b.link(await b.sale({ name: 'other' }, 'M/1', '2026-03-01', '650.00'), dearer);
+
       // One dealer of both companies: Tally's figure in one, typed in the other.
       const shared = await b.dealer('both', { name: 'Many Eleven', companies: [BY_HAND, SYNCED] });
       await b.terms(shared, '11.00', 11, BY_HAND);
@@ -380,6 +420,9 @@ describe('app.dealer_credit_positions()', () => {
       expect(figures('4 linked')).toEqual(['10.00', 'L/2', '1200.00', true]);
       expect(figures('4 linked, no stage')).toEqual(['0.00', 'L/5', '0.00', true]);
       expect(figures('4 linked, waived')).toEqual(['0.00', null, '0.00', true]);
+      expect(figures('4 one half invoiced')).toEqual(['800.00', 'H/1', '1200.00', true]);
+      expect(figures('4 the first half paid')).toEqual(['0.00', 'N/3', '500.00', true]);
+      expect(figures('4 invoiced for more')).toEqual(['650.00', 'M/1', '0.00', true]);
       expect(figures('3 both')).toEqual(['33.00', 'B/9', '55.00', false]);
       expect(figures('4 both')).toEqual(['44.00', null, '66.00', true]);
       expect(many.has('4 household') || many.has('4 put away')).toBe(false);
