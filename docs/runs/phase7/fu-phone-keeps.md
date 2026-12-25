@@ -193,3 +193,6 @@ Read at `83bc09bcf`. The app's own engine, drafts, capture and uploader run on a
 First results, to be ranked at the end:
 - **A signature can stop everything the phone sends, for good.** The phone is full for the one write after the signature's command is kept (`jobs/job-actions.ts`, `recordSignature()`); the page says to try again; the second Accept makes a second command with the same signature id, which the office answers "not now" for ever, and nothing made after a "not now" is sent.
 - A photo's file stays in the app's folder for good when its row could not be kept, or when the app is closed between the office's yes and the file's removal.
+- **The real office does not answer a claim's first refusal as the tests' office does.** Off the job, or a receipt it cannot use: `conflict` / `record_removed`, so My claims says only "This change was not accepted." and To check says "This is no longer on your list". A receipt on another claim: `conflict` / `state_changed`, and the claim is not in My claims at all; the only way out loses its spends.
+- **A claim can be written over at the office with no question,** when the phone is full for the one write that sets the two versions side by side and has room again before the next sync.
+
