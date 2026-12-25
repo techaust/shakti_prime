@@ -1621,6 +1621,7 @@ describe('visits to a PM Surya Ghar project, which has stages in place of steps'
         stepKey: 'survey',
         stepTitle: null,
         who: 'subsidy visit engineer',
+        needsSomebody: false,
         startsAt: at('10:00'),
         endsAt: at('12:00'),
         state: 'confirmed',
