@@ -124,23 +124,25 @@ create function app.visits_without_their_person(p_entity smallint, p_person uuid
   )
   select v.id, v.project_id, v.person_id, v.starts_at, v.ends_at, v.state
     from visits v
-   where exists (select 1 from gone g
-                  where g.person_id = v.person_id and g.starts_at < v.ends_at
-                    and g.ends_at > v.starts_at
-                    and (g.why <> 'away' or v.saved_over is null
-                         or exists (select 1
-                                      from public.employees e
-                                      join public.leave_requests r on r.employee_id = e.id
-                                                                  and r.entity_id = e.entity_id
-                                     where e.user_id = v.person_id and r.state = 'approved'
-                                       and r.decided_at > v.saved_over
-                                       and r.from_date::timestamp at time zone 'Asia/Kolkata' < v.ends_at
-                                       and (r.to_date + 1)::timestamp at time zone 'Asia/Kolkata'
-                                             > v.starts_at)
-                         or exists (select 1 from public.unavailability u
-                                     where u.person_id = v.person_id and u.leave_request_id is null
-                                       and u.created_at > v.saved_over
-                                       and u.starts_at < v.ends_at and u.ends_at > v.starts_at)))
+   where (v.id, v.person_id) in (
+           select x.id, x.person_id
+             from gone g
+             join visits x on x.person_id = g.person_id and g.starts_at < x.ends_at
+                          and g.ends_at > x.starts_at
+            where g.why <> 'away' or x.saved_over is null
+               or exists (select 1
+                            from public.employees e
+                            join public.leave_requests r on r.employee_id = e.id
+                                                        and r.entity_id = e.entity_id
+                           where e.user_id = x.person_id and r.state = 'approved'
+                             and r.decided_at > x.saved_over
+                             and r.from_date::timestamp at time zone 'Asia/Kolkata' < x.ends_at
+                             and (r.to_date + 1)::timestamp at time zone 'Asia/Kolkata'
+                                   > x.starts_at)
+               or exists (select 1 from public.unavailability u
+                           where u.person_id = x.person_id and u.leave_request_id is null
+                             and u.created_at > x.saved_over
+                             and u.starts_at < x.ends_at and u.ends_at > x.starts_at))
       or (v.state = 'confirmed'
           and not exists (select 1 from public.project_assignments pa
                            where pa.project_id = v.project_id and pa.person_id = v.person_id)
