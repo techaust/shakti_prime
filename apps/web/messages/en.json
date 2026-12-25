@@ -13186,6 +13186,7 @@
       "visitBooked": "A visit is booked",
       "visitMade": "The visit was made",
       "visitWhen": "{day}, {from}, {who}",
+      "visitNeedsSomebody": "{day}, {from}. Somebody else has to go on it.",
       "visitNone": "A visit has to be booked",
       "goods": "The goods reach the site",
       "goodsOnTheWay": "They are on the way",

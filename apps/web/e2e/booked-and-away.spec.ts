@@ -155,6 +155,8 @@ test.describe('somebody booked who is away', () => {
     const next = planner.getByRole('region', { name: 'Next visit' });
     await expect(next).toContainText('Somebody else has to go on this visit.');
     await expect(next).not.toContainText(first);
+    await expect(planner.getByText('Somebody else has to go on it.')).toBeVisible();
+    await expect(planner.getByText(`${DAY.hour}, ${first}`)).toHaveCount(0);
     await expectNoAxeViolations(planner);
 
     // Given to the second one, whom approved leave does not keep.

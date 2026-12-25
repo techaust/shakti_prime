@@ -129,9 +129,14 @@ function StepNeeds({
     };
     ticks.push({
       id: 'visit',
-      state: open.state === 'proposed' ? 'needs' : 'waits',
+      state: open.state === 'proposed' || open.needsSomebody ? 'needs' : 'waits',
       title: t(open.state === 'proposed' ? 'visitKept' : 'visitBooked'),
-      detail: <span data-dynamic>{t('visitWhen', values)}</span>,
+      // Whoever cannot come is not said to come (docs/runs/phase7/fu-booked-and-away.md point 3).
+      detail: (
+        <span data-dynamic>
+          {t(open.needsSomebody ? 'visitNeedsSomebody' : 'visitWhen', values)}
+        </span>
+      ),
     });
   } else if (made !== undefined) {
     ticks.push({

@@ -64,8 +64,8 @@ describe('the views of Projects', () => {
   });
 });
 
-describe('sending an approval’s papers', () => {
-  const steps = (writes: boolean, state: 'pending' | 'rejected') =>
+describe('the step a project is at', () => {
+  const steps = (writes: boolean, state: 'pending' | 'rejected', visits?: unknown) =>
     page(
       <StepsTab
         {...({
@@ -89,7 +89,7 @@ describe('sending an approval’s papers', () => {
             step: { key: 'feasibility', title: null, number: 3, total: 10 },
             waiting: { kind: 'approval_to_send', action: null, papers: [], own: false },
           },
-          visits: undefined,
+          visits,
           subsidy: {
             flow: {
               stage: 'feasibility',
@@ -117,7 +117,26 @@ describe('sending an approval’s papers', () => {
       />,
     );
 
-  it.each(['pending', 'rejected'] as const)('is offered to whoever writes it: %s', (state) => {
+  it('names whoever goes on its visit, and never somebody who cannot come', () => {
+    const open = (needsSomebody: boolean) => ({
+      open: [
+        {
+          subsidyStage: 'feasibility',
+          startsAt: '2026-12-02T05:00:00.000Z',
+          state: 'confirmed',
+          who: 'Ravi Jat',
+          needsSomebody,
+        },
+      ],
+      lastDone: null,
+    });
+    expect(steps(true, 'pending', open(false))).toContain('02-12-2026, 10:30, Ravi Jat');
+    const without = steps(true, 'pending', open(true));
+    expect(without).toContain('02-12-2026, 10:30. Somebody else has to go on it.');
+    expect(without).not.toContain('Ravi Jat');
+  });
+
+  it.each(['pending', 'rejected'] as const)('offers the papers to whoever sends them: %s', (state) => {
     expect(steps(true, state)).toContain('/projects/1/p/send');
     expect(steps(false, state)).not.toContain('/projects/1/p/send');
     expect(steps(false, state)).toContain(
