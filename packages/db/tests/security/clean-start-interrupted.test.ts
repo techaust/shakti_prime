@@ -264,7 +264,7 @@ describe('stopped after it', () => {
     await bench.admin.unsafe(
       `comment on database ${bench.project.split('/')[1] ?? ''} is 'shakti clean start under way: '`,
     );
-    expect((await refused()).code).toBe('other-mark');
+    expect((await refused()).code).toBe('note-gone');
   });
 });
 

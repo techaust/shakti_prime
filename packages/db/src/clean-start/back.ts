@@ -26,7 +26,10 @@ import { assertSiteShut } from './site';
 import { assertPerson } from './starter';
 
 /** When a clean start emptied this database, and its note while none has ended it. */
-type Emptied = { since: Date; note?: Note };
+interface Emptied {
+  since: Date;
+  note?: Note;
+}
 
 /** Refuses unless a clean start emptied this database, or was cut off while it did. */
 async function emptiedIn(tx: postgres.ISql): Promise<Emptied> {

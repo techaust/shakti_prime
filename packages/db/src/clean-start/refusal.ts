@@ -167,7 +167,7 @@ const REFUSALS = {
   },
   'copy-of-another-run': {
     is: 'The copy that was named is not the one the clean start here was made with',
-    todo: "Take the line that was written into the record of that day, and start again with it",
+    todo: 'Take the line that was written into the record of that day, and start again with it',
   },
   'copy-other-project': {
     is: 'The copy was made of another database',

@@ -184,6 +184,7 @@ describe('the look', () => {
     const proxy = await cuttingProxy(bench.spec.url, 'max_locks_per_transaction', 'begin');
     bench.tools.env = { ...bench.tools.env, DATABASE_URL_MIGRATOR: proxy.url };
     bench.project = `${new URL(proxy.url).host}${new URL(proxy.url).pathname}`;
+    proxy.arm();
     const from = Date.now();
     expect(await look()).toEqual(['database-unreadable']);
     expect(Date.now() - from).toBeLessThan(10_000);

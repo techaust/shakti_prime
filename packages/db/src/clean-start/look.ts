@@ -155,7 +155,11 @@ export async function lookAhead(
       }
     }
     if (now !== undefined && phase !== undefined) await ask(() => named(now, phase));
-    if (gone()) unseen.push('whatever stands in the database and is not named above');
+    if (gone()) {
+      unseen.push(
+        `whatever stands in the database and is not named above${now === undefined ? ', and the site' : ''}`,
+      );
+    }
   } finally {
     await database.close();
   }

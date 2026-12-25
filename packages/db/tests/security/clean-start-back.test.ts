@@ -106,9 +106,7 @@ describe('making room for the copy', () => {
     await makeRoom(bench.tools);
 
     // After an end only the day is left to tell.
-    await bench.admin.unsafe(
-      `comment on database ${bench.project.split('/')[1] ?? ''} is null`,
-    );
+    await bench.admin.unsafe(`comment on database ${bench.project.split('/')[1] ?? ''} is null`);
     await bench.admin.unsafe(`comment on schema public is 'shakti: started fresh on 01-01-2026'`);
     bench.copyLine = other;
     await refused('copy-of-another-run');
@@ -194,6 +192,11 @@ describe('making room for the copy', () => {
     const proxy = await cuttingProxy(bench.spec.url, 'COMMIT', 'nologin');
     bench.tools.env = { ...bench.tools.env, DATABASE_URL_MIGRATOR: proxy.url };
     bench.project = `${new URL(proxy.url).host}${new URL(proxy.url).pathname}`;
+    const answer = bench.hooks.answer;
+    bench.hooks.answer = (question) => {
+      if (question.includes('make room')) proxy.arm();
+      return answer?.(question) ?? '';
+    };
     const error = await refused('database-unreadable');
     await proxy.close();
     expect((await bench.state()).signIn).toEqual([false, false]);

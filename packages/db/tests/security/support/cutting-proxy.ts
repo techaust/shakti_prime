@@ -2,16 +2,17 @@ import { connect, createServer, type AddressInfo, type Socket } from 'node:net';
 
 /**
  * A stand-in for a network that fails at the worst moment: it passes everything on to a Postgres of
- * this machine until it has seen `after`, and at the next statement that holds `at` it lets the
- * server do it and never brings the answer back.
+ * this machine; once it is armed and has seen `after`, it lets the server do the next statement that
+ * holds `at` and never brings the answer back.
  */
 export async function cuttingProxy(
   url: string,
   at: string,
   after: string,
-): Promise<{ url: string; close: () => Promise<void> }> {
+): Promise<{ url: string; arm: () => void; close: () => Promise<void> }> {
   const { port } = new URL(url);
   const sockets = new Set<Socket>();
+  let armed = false;
   let seen = false;
   let cut = false;
   const server = createServer((from) => {
@@ -27,7 +28,7 @@ export async function cuttingProxy(
     }
     from.on('data', (chunk) => {
       const said = chunk.toString('latin1').toLowerCase();
-      seen ||= said.includes(after.toLowerCase());
+      seen ||= armed && said.includes(after.toLowerCase());
       if (seen && said.includes(at.toLowerCase())) deaf = cut = true;
       to.write(chunk);
     });
@@ -43,6 +44,9 @@ export async function cuttingProxy(
   through.port = String((server.address() as AddressInfo).port);
   return {
     url: through.href,
+    arm: () => {
+      armed = true;
+    },
     close: async () => {
       for (const each of sockets) each.destroy();
       await new Promise((done) => server.close(done));

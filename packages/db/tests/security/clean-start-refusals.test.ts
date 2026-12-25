@@ -423,7 +423,11 @@ describe('what the app did not make', () => {
   });
 
   it.each([
-    ['a view', 'create view auth.by_hand as select id from public.accounts', 'the view auth.by_hand'],
+    [
+      'a view',
+      'create view auth.by_hand as select id from public.accounts',
+      'the view auth.by_hand',
+    ],
     [
       'a key',
       'create table auth.t (id uuid references public.accounts (id))',
@@ -585,8 +589,8 @@ describe('the logins', () => {
     await bench.admin.begin(async (tx) => {
       // A statement that is answered and does nothing, as a pooler in between could.
       const deaf = new Proxy(tx, {
-        apply: (target, self, args: [TemplateStringsArray, ...unknown[]]) =>
-          args[0].join('').includes('alter role')
+        apply: (target, self, args: [unknown, ...unknown[]]) =>
+          Array.isArray(args[0]) && args[0].join('').includes('alter role')
             ? Promise.resolve([])
             : (Reflect.apply(target, self, args) as unknown),
       });
@@ -620,7 +624,7 @@ describe('a database set up another way', () => {
     answering('remove', async (question) => {
       await other.unsafe('begin');
       await other.unsafe('insert into accounts default values');
-      setTimeout(() => void other.unsafe('commit'), 1500);
+      setTimeout(() => void other.unsafe('commit').execute(), 1500);
       return agree(question);
     });
     await refusedUntouched('written-since-copy');

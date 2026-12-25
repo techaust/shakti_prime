@@ -290,7 +290,8 @@ export async function assertOwnMigrations(tx: postgres.ISql, whole = false): Pro
   const here = new Set(migrationHashes());
   const there = new Set(applied.map((row) => row.hash));
   const more = [...there].filter((hash) => !here.has(hash)).length;
-  const fewer = phase.kind === 'again' && !whole ? 0 : [...here].filter((hash) => !there.has(hash)).length;
+  const fewer =
+    phase.kind === 'again' && !whole ? 0 : [...here].filter((hash) => !there.has(hash)).length;
   if (more + fewer > 0) {
     refuse('other-migrations', `${String(more)} only there, ${String(fewer)} only here`);
   }

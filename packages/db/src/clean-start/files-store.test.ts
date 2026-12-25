@@ -76,7 +76,10 @@ describe('the programs a run starts', () => {
 
   it('pg_restore gets the PATH, UTC and nothing else of this window', async () => {
     const read = await pgRestore(process.env);
-    for (const start of [() => read.list('a'), () => Array.fromAsync(read.data('a'))]) {
+    const data = async () => {
+      for await (const chunk of read.data('a')) expect(chunk).toBeDefined();
+    };
+    for (const start of [() => read.list('a'), data]) {
       rmSync(join(folder, 'pg_restore.env'), { force: true });
       await start();
       expect(given('pg_restore')).toContain('TZ="UTC0"');
