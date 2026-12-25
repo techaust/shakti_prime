@@ -578,6 +578,10 @@ Opus 5.6 at high, in the cloud. No skill was loaded for the join. `join/two` cam
 | `6eb98b190` | **a fault of the join of the frame:** `[data-action-bar]` has its look in `globals.css` now, and New lead's own bar of buttons no longer reached the right edge of a phone |
 | `15c69dbde` | `/leads/board` 193.7 to 192.6 (limit 193) |
 | `2affa0f6c` | `/leads/new` and `/leads/walk-in` 188.3 to 187.4 (limit 188) |
+| `620bfcfc3` | `/admin/privacy/[id]` 189.1 to 187.7 (limit 189) |
+| `3bd0d6d36` | `/inventory/returns` 184.1 to 183.5 (184), `/admin/agents/runs` 183.4 to 182.8 (183): the filters of a list brought the dates and the money for one count |
+| `INBOX` | `/inbox` 193.2 to 192.9 (193) |
+| `CONV` | `/converting` CONVKB (200) |
 
 **The lead's hand-made part of `70b6ff19d`** holds what this slice meant: the messages are the right side for every key, the claim's dialog and address are right, the lists of `page-actions.test.ts` are empty as they should be, the migrations are untouched. The one thing left over was the whole `warranty` group of words on a customer's page.
 

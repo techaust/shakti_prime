@@ -9,7 +9,6 @@ import { loadConvertingBoard, recheckConvertingBoard } from '../../actions/conve
 import { nothingInHand } from '../../calls/in-hand';
 import { outcomeForKey } from '../../screens/calling';
 import {
-  boardInput,
   convertingShortcut,
   groupByRule,
   groupByStage,
@@ -130,9 +129,10 @@ export function ConvertingScreen({
     },
   );
 
+  // The person and the company the page was opened on, so that a refresh shows the same leads.
   const readBoard = useCallback(
     (by: typeof loadConvertingBoard) => {
-      loadBoard(() => by(boardInput({ ownerId, entityId })), setBoard);
+      loadBoard(() => by({ ownerId, entityId }), setBoard);
     },
     [loadBoard, ownerId, entityId],
   );
