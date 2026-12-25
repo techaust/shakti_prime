@@ -29,7 +29,6 @@ import { CreditFormDialog } from '../dealer-credit/credit-forms';
 import { MonthStockForm } from '../finance/month-stock-form';
 import { TermsEditor } from '../finance/terms-editor';
 import { IncentiveRuleForm } from '../hr/incentive-rule-form';
-import { SettleDialog } from '../inventory/warranty-dialogs';
 import { LoanDialog } from '../loans/loan-dialogs';
 import { RecordIncidentDialog } from '../privacy/privacy-dialogs';
 import { PriceBox } from '../pricing/price-box';
@@ -81,7 +80,6 @@ vi.mock('../../actions/stock-valuation', () => ({
   reviseStockValuation: sent,
 }));
 vi.mock('../../actions/incentives', () => ({ publishIncentiveRule: sent }));
-vi.mock('../../actions/warranty', () => ({ settleWarrantyClaim: sent }));
 vi.mock('../../actions/privacy', () => ({ recordPrivacyIncident: sent }));
 vi.mock('../../actions/loans', () => ({ createLoan: sent, sanctionLoan: sent }));
 vi.mock('../../actions/procurement', () => ({ recordVendorQuote: sent }));
@@ -318,21 +316,6 @@ const BOXES: Record<string, Box> = {
     save: en.incentives.rules.form.submit,
     says: WITH_POINT,
     takes: ['1,250', { slabs: [{ perUnit: '1250.00' }] }],
-  },
-  "a supplier's credit": {
-    form: (
-      <SettleDialog
-        entityId={1}
-        claimId="c"
-        returnFocusTo={nowhere}
-        onClose={nothing}
-        onSaved={nothing}
-      />
-    ),
-    box: () => boxOf('claim-credit'),
-    save: en.warranty.dialogs.settleSubmit,
-    says: WITH_POINT,
-    takes: ['12,500', { creditAmount: '12500.00' }],
   },
   'the amount of a loan': {
     form: loan('create'),

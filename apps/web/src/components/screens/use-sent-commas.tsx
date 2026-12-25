@@ -39,12 +39,13 @@ export function useSentCommas() {
     keep,
     /**
      * The same for a form whose numbers the server checks, which would hear of a box left empty:
-     * true when `read` gives nothing for what stands in one, and the keyboard goes to the first.
+     * true when a comma of one cannot be taken, or `read` gives nothing for what stands in it, and
+     * the keyboard goes to the first of them.
      */
     stops<N extends string>(
       form: HTMLFormElement,
       names: readonly N[],
-      read: (name: N, typed: string) => number | undefined,
+      read?: (name: N, typed: string) => number | undefined,
     ): boolean {
       const [first] = keep(form, names, read).keys();
       if (first === undefined) return false;
