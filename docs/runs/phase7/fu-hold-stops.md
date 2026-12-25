@@ -172,4 +172,15 @@ About 200,000 tokens of writing, some 25 minutes of mine. The rest is waiting: `
 - The text of the clean start on `feat/production-only`.
 - Commits pushed to other branches after they were read; `join/two` moved by one journey commit meanwhile.
 
+### 25-12-2026, 15:50, the lead: the list is approved, and the questions are answered
+
+This is the most useful early check of the push. The design stands as written: `app.held_companies()`, one advisory lock (shared to ask, exclusive to set), the bytes deleted inside the recording transaction, the new mark that tells the clean-up's bytes from an asked erasure's, and the test that finds a sweep nobody listed. Fourteen stop, three go on.
+
+1. **Unmasked originals (8, 11, refused uploads, left-over originals): they go on being removed under a hold.** The rule "Aadhaar numbers are never stored" stands above the hold, which is no permission to begin storing them. The round of `fix/fu-files-certain` follows: here, not there.
+2. **Raw import files (12): removed at their time too,** for the same reason, since a raw file may hold what its rows had masked. **The rows stay** under a hold, with what was left out counted as today.
+3. The privacy notice and the 90 days on the phone: the sentence is the lawyer's. Write your proposal into `docs/13-client-packs/client-actions.md` as an open point; change neither text here.
+4. Access copies go on at 7 days. 5. Whoever reads the privacy register is told of a hold, nobody else; and **close the leak you found**: `GET /me` sends the phone only the flags it uses, by a list, and a test holds it.
+6. Replaced proof pages stop, for one rule. 7. A shared customer is kept whole. 8. The clean-up's waiting bytes are kept by the mark. 9. The flag, with `privacy.hold.set` around it (Executive, people only, a reason, the activity log) and the section on `/admin/privacy`; `admin.flag.set` refuses this one key, so there is one way. 10. The clean start refuses under a hold: seat 12 is told. 11. Forms never sent on a phone go on. 12. A person's own deletions go on. 13. Portions for 1 to 4.
+14. **The order:** build after `fix/fu-files-certain`, `fix/fu-erase-assistants` and `fix/fu-phone-empty` are in `join/two`; I put the lane in then. Whichever of the two copies of `app.files_held()` comes second falls away at its join.
+
 ## Review
