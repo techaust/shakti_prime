@@ -243,8 +243,8 @@ export const rollbackImportJob = defineCommand({
       if (kind === 'vendors') {
         const done = await undoVendorRows(ctx.tx, job.entityId, job.id, ids);
         removed += done.removed;
-        archived += done.archived;
-        inUse = done.written;
+        archived += done.kept.size;
+        inUse = done.kept;
       } else if (kind === 'items') {
         const items = await undoItems(ctx, ctx.tx, job.id, ids);
         archived += items.archived;

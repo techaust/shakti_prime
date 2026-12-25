@@ -245,6 +245,7 @@ export async function VendorSupplies({
                 ...(company === undefined ? [] : [company]),
               ].join(', ')}
             </span>
+            {row.listed ? null : <span className={muted}>{t('notListed')}</span>}
           </span>
         );
       },
@@ -306,6 +307,15 @@ export async function VendorSupplies({
       const first = !known.has(row.itemId);
       known.add(row.itemId);
       const items: VendorMoreItem[] = [
+        ...(rights.writes && !row.listed && first
+          ? [
+              {
+                id: 'add',
+                label: t('more.add'),
+                task: { do: 'addToList' as const, itemId: row.itemId, itemName: row.name },
+              },
+            ]
+          : []),
         ...(rights.quotes
           ? [
               {
@@ -479,7 +489,10 @@ export async function VendorPeople({
                 <span className="font-semibold">{name}</span>
                 {role === null ? null : <span className={muted}>{role}</span>}
                 {email === null ? null : (
-                  <a href={`mailto:${email}`} className={`${link} break-all`}>
+                  <a
+                    href={`mailto:${email}`}
+                    className={`${link} max-md:min-h-control-phone break-all max-md:inline-flex max-md:items-center`}
+                  >
                     {email}
                   </a>
                 )}

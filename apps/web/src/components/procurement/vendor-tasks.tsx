@@ -40,7 +40,7 @@ export type VendorTask =
   | { do: 'quote'; itemId?: string }
   | { do: 'withdraw'; quote: Pick<VendorQuoteDto, 'id' | 'itemName'> }
   | { do: 'document'; fileId: string }
-  | { do: 'takeOff'; itemId: string; itemName: string };
+  | { do: 'addToList' | 'takeOff'; itemId: string; itemName: string };
 
 interface Tasks {
   open: (task: VendorTask, returnFocusTo: ReturnFocusTo) => void;
@@ -59,8 +59,8 @@ const TasksContext = createContext<Tasks>({
  * What the buttons of a vendor's page open, one at a time, wherever they stand on it: its details,
  * its people, an item it supplies, a quote and its document, and the questions before a quote is
  * withdrawn or the vendor archived. Each command checks again, and the page is then read anew. An
- * item is taken off without a question, since it can be added again; the page and the keyboard keep
- * their place.
+ * item is taken off without a question, since it can be added again, and one that only a quote names
+ * is added so; the page and the keyboard keep their place.
  */
 export function VendorTasks({
   vendor,
@@ -84,7 +84,7 @@ export function VendorTasks({
   const router = useRouter();
   const [task, setTask] = useState<VendorTask | undefined>();
   const [returnFocusTo, setReturnFocusTo] = useState<{ to: ReturnFocusTo }>({ to: () => [] });
-  const unlink = useCommand(setItemVendor);
+  const link = useCommand(setItemVendor);
   const doc = useOpenFile();
   const { bar: place, acted } = useKeptPlace(items);
 
@@ -97,7 +97,7 @@ export function VendorTasks({
     router.refresh();
   };
   const opened = { returnFocusTo: returnFocusTo.to, onClose, onDone };
-  const failure = unlink.failure ?? doc.failure;
+  const failure = link.failure ?? doc.failure;
   return (
     <TasksContext
       value={{
@@ -106,11 +106,12 @@ export function VendorTasks({
             doc.open(next.fileId);
             return;
           }
-          if (next.do === 'takeOff') {
-            if (unlink.pending) return;
-            unlink.run({ vendorId: vendor.id, itemId: next.itemId, supplies: false }, () => {
+          if (next.do === 'addToList' || next.do === 'takeOff') {
+            if (link.pending) return;
+            const supplies = next.do === 'addToList';
+            link.run({ vendorId: vendor.id, itemId: next.itemId, supplies }, () => {
               acted();
-              toast.success(t('takenOff', { item: next.itemName }));
+              toast.success(t(supplies ? 'added' : 'takenOff', { item: next.itemName }));
               router.refresh();
             });
             return;

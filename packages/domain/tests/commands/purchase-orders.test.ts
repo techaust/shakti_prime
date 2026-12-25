@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { reverseStock } from '../../src/commands/inventory/stock';
 import {
   approvePurchaseOrder,
   cancelPurchaseOrder,
@@ -49,7 +50,7 @@ import {
 } from '../../src/queries/procurement/order-queries';
 import { notifyEvent } from '../../src/commands/notifications/notify';
 import { purchaseOrderPdfFileId } from '../../src/procurement/po-pdf';
-import { stockMove } from '../../src/stock/move';
+import { stockMove, type StockMovementLine } from '../../src/stock/move';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
 import { heldCommand, meets } from '../held-command';
 import {
@@ -934,6 +935,21 @@ describe('procurement.grn.post: what was in when the person began to count', () 
     ).rejects.toMatchObject({ details: { reason: 'goods_receipt_over_order' } });
   });
 
+  it('names who received last, not who received first', async () => {
+    const { po, line, seen } = await ordered();
+    await run(executive, postGoodsReceipt, { purchaseOrderId: po.id, seen, ...count(line, '2') });
+    await run(checker, postGoodsReceipt, {
+      purchaseOrderId: po.id,
+      seen: await receivedSeen(po.id),
+      ...count(line, '3'),
+    });
+    const change = await told(
+      run(manager, postGoodsReceipt, { purchaseOrderId: po.id, seen, ...count(line, '1') }),
+    );
+    expect(change.by).toEqual({ kind: 'person', name: 'test inventory_manager' });
+    expect(change.now).toEqual({ received: [{ poLineId: line, qty: '5.000' }] });
+  });
+
   it('tells of a receipt taken back meanwhile, and by whom', async () => {
     const { po, line, seen } = await ordered();
     const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
@@ -1143,6 +1159,152 @@ describe('procurement.grn.reverse', () => {
       });
     }
     expect(await onHand(1, f.binA, item)).toBe('5.000');
+  });
+
+  describe('a movement of its goods that was itself reversed', () => {
+    /** Three bolts in bin A, one of them moved as `line` says, and the undoing of a movement. */
+    async function movedOnce(line: Omit<StockMovementLine, 'entityId' | 'itemId'>) {
+      const received = await receivedInto(f.binA, [{ rate: '40', qty: ['3'] }]);
+      const { item } = received;
+      const move = async (of: Omit<StockMovementLine, 'entityId' | 'itemId'>) => {
+        const [id] = await asPrincipal(manager, (context) =>
+          stockMove(context.tx, [{ ...of, entityId: 1, itemId: item }]),
+        );
+        return id ?? '';
+      };
+      const first = await move(line);
+      const reverse = (movementId: string) =>
+        run(manager, reverseStock, { entityId: 1, movementId, note: 'Moved by mistake' });
+      return { ...received, move, first, reverse };
+    }
+    const out = { reason: 'transfer', qty: '1' } as const;
+
+    it.each([
+      ['a transfer', () => ({ ...out, fromBinId: f.binA, toBinId: f.binB })],
+      [
+        'a loss',
+        () => ({ reason: 'adjust_loss' as const, fromBinId: f.binA, qty: '1', note: 'Not found' }),
+      ],
+    ])('no longer stops the receipt: %s', async (_, line) => {
+      const { item, takeBack, first, reverse } = await movedOnce(line());
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on' },
+      });
+      await reverse(first);
+      expect(await takeBack(0)).toMatchObject({ state: 'reversed', purchaseOrderState: 'sent' });
+      expect(await onHand(1, f.binA, item)).toBe('0.000');
+      expect(await onHand(1, f.binB, item)).toBe('0.000');
+    });
+
+    it('leaves goods carried out and back by hand in the way, and names the movement to reverse', async () => {
+      const { item, takeBack, move, first, reverse } = await movedOnce({
+        ...out,
+        fromBinId: f.binA,
+        toBinId: f.binB,
+      });
+      const back = await move({ ...out, fromBinId: f.binB, toBinId: f.binA });
+      expect(await onHand(1, f.binA, item)).toBe('3.000');
+      const codes = await asMigrator(
+        (m) => m<{ id: string; code: string }[]>`
+          select id, code from bins where id in (${f.binA}, ${f.binB})`,
+      );
+      const code = (id: string) => codes.find((bin) => bin.id === id)?.code;
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: {
+          reason: 'goods_receipt_moved_on',
+          movedOn: {
+            item: `PO bolt ${item.slice(-12)}`,
+            unit: 'nos',
+            qty: '1.000',
+            serialNo: null,
+            reason: 'transfer',
+            from: code(f.binA),
+            to: code(f.binB),
+            byHand: true,
+          },
+        },
+      });
+      // What the sentence says to do: the newest movement first, then the one it names.
+      await reverse(back);
+      await reverse(first);
+      expect(await takeBack(0)).toMatchObject({ purchaseOrderState: 'sent' });
+      expect(await onHand(1, f.binA, item)).toBe('0.000');
+    });
+
+    it('stops it by another movement still, the newest of those that stand', async () => {
+      const { takeBack, move, first, reverse } = await movedOnce({
+        ...out,
+        fromBinId: f.binA,
+        toBinId: f.binB,
+      });
+      await move({ reason: 'adjust_loss', fromBinId: f.binA, qty: '2', note: 'Not found' });
+      await reverse(first);
+      await expect(takeBack(0)).rejects.toMatchObject({
+        details: { movedOn: { qty: '2.000', reason: 'adjust_loss', to: null, byHand: true } },
+      });
+    });
+
+    it('holds for a serial number too', async () => {
+      const po = await sentOrder([{ itemId: f.pump, qty: '1', rate: '1500' }]);
+      const lines = await lineIds(po.id);
+      const serialNo = `V-${f.tag}-moved`;
+      const receipt = await run<ReceiptRef>(manager, postGoodsReceipt, {
+        purchaseOrderId: po.id,
+        seen: await receivedSeen(po.id),
+        lines: [{ poLineId: lines[f.pump], qty: '1', binId: f.binA, serialNos: [serialNo] }],
+      });
+      const serial = async (toBinId: string, fromBinId: string) =>
+        (
+          await asPrincipal(manager, (context) =>
+            stockMove(context.tx, [
+              {
+                reason: 'transfer',
+                entityId: 1,
+                itemId: f.pump,
+                serialNo,
+                fromBinId,
+                toBinId,
+                qty: '1',
+              },
+            ]),
+          )
+        )[0] ?? '';
+      const takeBack = () =>
+        run<ReceiptRef>(manager, reverseGoodsReceipt, { receiptId: receipt.id, reason: 'Wrong' });
+      const reverse = (movementId: string) =>
+        run(manager, reverseStock, { entityId: 1, movementId, note: 'Moved by mistake' });
+      const away = await serial(f.binB, f.binA);
+      const back = await serial(f.binA, f.binB);
+      await expect(takeBack()).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on', movedOn: { serialNo, reason: 'transfer' } },
+      });
+      await reverse(back);
+      await expect(takeBack()).rejects.toMatchObject({
+        details: { reason: 'goods_receipt_moved_on', movedOn: { serialNo } },
+      });
+      await reverse(away);
+      expect(await takeBack()).toMatchObject({ purchaseOrderState: 'sent' });
+      expect(await serialOf(f.pump, serialNo)).toMatchObject({ state: 'scrapped', binId: null });
+    });
+
+    it('names no movement to somebody who may not read the stock', async () => {
+      const { item, orders } = await movedOnce({ ...out, fromBinId: f.binA, toBinId: f.binB });
+      const [receipt] = await asMigrator(
+        (m) => m<{ id: string }[]>`
+          select id from goods_receipts where po_id = ${orders[0] ?? ''}`,
+      );
+      const blind: Principal = {
+        ...manager,
+        permissions: manager.permissions.filter((g) => g.key !== 'inventory.stock.read'),
+      };
+      const refused: unknown = await run(blind, reverseGoodsReceipt, {
+        receiptId: receipt?.id,
+        reason: 'Counted wrong',
+      }).catch((e: unknown) => e);
+      expect(refused).toMatchObject({ details: { reason: 'goods_receipt_moved_on' } });
+      expect((refused as { details: object }).details).not.toHaveProperty('movedOn');
+      expect(await onHand(1, f.binA, item)).toBe('2.000');
+    });
   });
 
   it('refuses a reversal once the receipt’s stock has moved on', async () => {

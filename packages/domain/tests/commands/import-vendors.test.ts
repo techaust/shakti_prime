@@ -2,13 +2,19 @@
 // list's rows become vendors of the group, a GSTIN already in the master updates that vendor and
 // adds the row's person, a GSTIN listed twice is skipped, an archived vendor's GSTIN is refused,
 // and a rollback archives only the vendors the job added.
-import { newId, type ImportJobDto, type Principal } from '@shakti/contracts';
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type ImportJobDto,
+  type Principal,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createReadyImportFile,
   createTestPrincipal,
+  principalFor,
   testGstin,
   testPhone,
 } from '@shakti/db/testing';
@@ -22,12 +28,14 @@ import { commitImportBatch, commitImportJob } from '../../src/commands/imports/c
 import { createImportJob } from '../../src/commands/imports/create-job';
 import { mapImportJob } from '../../src/commands/imports/map-job';
 import { previewImportJob } from '../../src/commands/imports/preview-job';
+import { purgeImportRows } from '../../src/commands/imports/purge';
 import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
-import { setVendorContacts } from '../../src/commands/procurement/vendor-links';
+import { setItemVendor, setVendorContacts } from '../../src/commands/procurement/vendor-links';
 import { archiveVendor, createVendor, updateVendor } from '../../src/commands/procurement/vendors';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
+import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { stockFixture } from '../stock/stock-fixture';
 
 afterAll(async () => {
@@ -662,6 +670,109 @@ describe('the vendors import kind', () => {
       expect(
         await asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref)),
       ).toMatchObject({ undone: 1, kept: 2 });
+    });
+
+    it('names it as kept too when the purge of the file’s cells came before the undo', async () => {
+      const [free, filled] = [fresh(), fresh()];
+      const ref = await added([
+        `Free ${tag},${free},Jaipur,4,,`,
+        `Filled ${tag},${filled},Kota,4,,`,
+      ]);
+      const filledId = (await vendorId(filled)) ?? '';
+      await run(colleague, updateVendor, {
+        vendorId: filledId,
+        name: `Filled ${tag}`,
+        gstin: filled,
+        notes: 'Pays on delivery only.',
+      });
+      const days = WORKSHOP_DEFAULTS.retention.importReconciliationDays + 1;
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          // The table's trigger would write the time again.
+          await tx`set local session_replication_role = replica`;
+          await tx`update import_jobs set updated_at = now() - make_interval(days => ${days})
+                    where id = ${ref.jobId}`;
+        }),
+      );
+      const workers = principalFor('system:workers', [1], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
+      const cleared = async () =>
+        (
+          await asMigrator(
+            (m) => m<{ at: Date | null }[]>`
+              select purged_at as at from import_jobs where id = ${ref.jobId}`,
+          )
+        )[0]?.at != null;
+      while (!(await cleared())) await run(workers, purgeImportRows, { entityId: 1 });
+
+      await run(executive, rollbackImportJob, ref);
+      expect(await vendorId(free)).toBeUndefined();
+      expect(await activeOf(filled)).toBe(false);
+      expect(await keptRows(ref)).toEqual([false, true]);
+    });
+
+    it('names a vendor as kept that got an item, a quote or an order since', async () => {
+      const [free, supplies, quoted, ordered] = [fresh(), fresh(), fresh(), fresh()];
+      const ref = await added([
+        `Free ${tag},${free},Jaipur,4,,`,
+        `Supplies ${tag},${supplies},Jaipur,4,,`,
+        `Quoted ${tag},${quoted},Jaipur,4,,`,
+        `Ordered ${tag},${ordered},Jaipur,4,,`,
+      ]);
+      const [a, b, c] = await Promise.all([supplies, quoted, ordered].map(vendorId));
+      const stock = await stockFixture(executive.id);
+      await run(colleague, setItemVendor, { vendorId: a, itemId: stock.cable });
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`insert into vendor_quotes (id, vendor_id, item_id, entity_id, rate, valid_from,
+                                              valid_until, recorded_by)
+            values (${newId()}, ${b ?? ''}, ${stock.cable}, 1, 52.5, '2020-01-01', '2099-12-31',
+                    ${colleague.id})`;
+          await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id,
+                                                deliver_to_warehouse_id, state, drafted_by,
+                                                place_of_supply_state_code, created_by)
+            values (${newId()}, 1, ${`KEPT/${stock.tag}/1`}, ${c ?? ''}, ${stock.hub}, 'draft',
+                    ${colleague.id}, '08', ${colleague.id})`;
+        }),
+      );
+
+      await run(executive, rollbackImportJob, ref);
+      expect(await vendorId(free)).toBeUndefined();
+      for (const gstin of [supplies, quoted, ordered]) expect(await activeOf(gstin)).toBe(false);
+      expect(await keptRows(ref)).toEqual([false, true, true, true]);
+      expect(
+        await asPrincipal(executive, (ctx) => getImportReconciliation(ctx, ref)),
+      ).toMatchObject({ undone: 1, kept: 3 });
+    });
+
+    it('holds back a row whose GSTIN moved to another vendor since the check', async () => {
+      const gstin = fresh();
+      const [shown, holder] = [
+        await run(colleague, createVendor, { name: `Shown ${tag}`, gstin }),
+        await run(colleague, createVendor, { name: `Holder ${tag}` }),
+      ];
+      const ref = await checkedJob(
+        ['Supplier,GSTIN,City', `Moved ${tag},${gstin},Kota`].join('\n'),
+      );
+      const dedupe = async () =>
+        (
+          await asPrincipal(executive, (ctx) => listImportRows(ctx, { ...ref, limit: 50 }))
+        ).rows.map((row) => row.dedupe?.updates);
+      expect(await dedupe()).toEqual([shown.id]);
+      await run(colleague, updateVendor, { vendorId: shown.id, name: `Shown ${tag}`, gstin: null });
+      await run(colleague, updateVendor, { vendorId: holder.id, name: `Holder ${tag}`, gstin });
+
+      expect(await run(executive, commitImportJob, ref)).toMatchObject({
+        state: 'previewed',
+        committedRows: 0,
+      });
+      const names = await asMigrator(
+        (m) => m<{ name: string }[]>`
+          select name from vendors where id in (${shown.id}, ${holder.id}) order by name`,
+      );
+      expect(names.map((v) => v.name)).toEqual([`Holder ${tag}`, `Shown ${tag}`]);
+      // The row now names the vendor whose GSTIN it is, and is added once that was shown.
+      expect(await dedupe()).toEqual([holder.id]);
+      expect(await addedJob(ref)).toMatchObject({ state: 'committed', committedRows: 1 });
     });
 
     it('holds back a row whose GSTIN they entered since the check, and shows whose it is', async () => {

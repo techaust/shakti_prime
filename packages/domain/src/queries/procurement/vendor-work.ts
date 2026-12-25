@@ -102,8 +102,9 @@ export async function listVendorWork(
 }
 
 /**
- * How many orders are open and late with each vendor, by the rule of the vendor's own list of them
- * (`listPurchaseWork()` in the view `open`); null for a caller who reads no purchase order.
+ * How many orders are open with each vendor, by the rule of the vendor's own list of them
+ * (`listPurchaseWork()` in the view `open`), and how many of them are late. One the vendor was never
+ * sent is not late, as on its own page; null for a caller who reads no purchase order.
  */
 async function openOrdersOf(
   ctx: Ctx,
@@ -115,7 +116,8 @@ async function openOrdersOf(
   const day = istCalendarDate(now);
   const rows = (await ctx.tx.execute(sql`
     select p.vendor_id as "vendorId", count(*)::int as open,
-           (count(*) filter (where ${purchaseWorkOnly('late', day)}))::int as late
+           (count(*) filter (where p.state <> 'approved' and ${purchaseWorkOnly('late', day)}))::int
+             as late
       from purchase_orders p
      where p.entity_id = any(${buyingCompanies(ctx)}) and ${purchaseWorkRows('open', day)}
        and p.vendor_id = any(${uuids(vendorIds)})

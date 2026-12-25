@@ -1,6 +1,6 @@
 'use client';
 
-import type { AsReadChange, ScheduleConflictDto } from '@shakti/contracts';
+import type { AsReadChange, ReceiptMovedOnDto, ScheduleConflictDto } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { signInPath } from '../../session-gate';
@@ -19,6 +19,8 @@ export interface CommandFailure {
   conflicts?: ScheduleConflictDto[] | undefined;
   /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
   asRead?: AsReadChange | undefined;
+  /** The movement in the way of a receipt that was to be taken back. */
+  movedOn?: ReceiptMovedOnDto | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -147,6 +149,7 @@ export function useCommand<T, I = unknown>(
           count: result.count,
           conflicts: result.conflicts,
           asRead: result.asRead,
+          movedOn: result.movedOn,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

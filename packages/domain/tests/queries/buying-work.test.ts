@@ -403,7 +403,7 @@ describe('the days and the order of the lists', () => {
         await asPrincipal(who, (ctx) => listVendorWork(ctx, { search: `Alpha ${f.tag}` }, NOW))
       ).items;
       const open = await work(who, { view: 'open', vendorId: vendor });
-      expect(counted?.orders?.late).toBe(open.items.filter((r) => r.overdue).length);
+      expect(counted?.orders?.late).toBe(open.items.filter((r) => r.waitsFor === 'late').length);
     } finally {
       await put('cancelled', po.threeDays?.id, po.eightDays?.id);
     }
@@ -1014,9 +1014,23 @@ describe('the vendors with what is open (B4)', () => {
       const [row] = (await vendors(who)).items;
       expect(row?.orders, companies.join()).toEqual({
         open: listed.items.length,
-        late: listed.items.filter((r) => r.overdue).length,
+        late: listed.items.filter((r) => r.waitsFor === 'late').length,
       });
     }
+  });
+
+  it('counts as late only what the vendor was sent, never an approved order past its day', async () => {
+    const who = one(manager, [1]);
+    const late = async () => (await vendors(who)).items.find((v) => v.id === vendor)?.orders?.late;
+    const before = await late();
+    // `toSendLate` is approved, its day long past, and nobody has sent it.
+    await put('sent', po.toSendLate?.id);
+    try {
+      expect(await late()).toBe((before ?? 0) + 1);
+    } finally {
+      await put('approved', po.toSendLate?.id);
+    }
+    expect(await late()).toBe(before);
   });
 
   it('has a tab for suppliers, contractors and the archived ones, counted to 100', async () => {

@@ -34,6 +34,7 @@ import {
 } from '../../screens/order-draft';
 import { purchaseHref } from '../../screens/buying-links';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -116,6 +117,7 @@ export function OrderForm({
 }) {
   const t = useTranslations('procurement.orderForm');
   const common = useTranslations('common');
+  const commaWords = useCommaWords();
   const router = useRouter();
   const command = useCommand<PurchaseOrderRefDto>(
     draft === undefined ? createPurchaseOrder : updatePurchaseOrder,
@@ -178,6 +180,11 @@ export function OrderForm({
     'notes',
   ]);
 
+  /** Why a typed number cannot be taken: a comma that groups no thousands, said as what to write. */
+  const said = (
+    problem: NonNullable<ReturnType<typeof lineProblems>['qty' | 'rate']>,
+    typed = '',
+  ) => (problem.endsWith('Wrong') ? commaWords(typed) : undefined) ?? t(problem);
   /** What is missing or wrong, by the box it is wrong in, in the order of the page. */
   const problems: { box: string; says: ReactNode }[] = [
     ...(companies !== undefined && companyId === undefined
@@ -193,10 +200,10 @@ export function OrderForm({
       return [
         ...(wrong.qty === undefined
           ? []
-          : [{ box: lineBox('qty', line.itemId), says: t(wrong.qty) }]),
+          : [{ box: lineBox('qty', line.itemId), says: said(wrong.qty, line.qty) }]),
         ...(wrong.rate === undefined
           ? []
-          : [{ box: lineBox('rate', line.itemId), says: t(wrong.rate) }]),
+          : [{ box: lineBox('rate', line.itemId), says: said(wrong.rate, line.typedRate) }]),
       ];
     }),
     ...(vendor !== undefined && lines.length === 0
@@ -365,6 +372,8 @@ export function OrderForm({
                 lines={lines}
                 canRate={canRate}
                 quoteOf={(itemId) => quotesOfLine(itemId)[0]}
+                quotes={quotesOf(sheet)}
+                entityId={companyId}
                 wrongIn={wrongIn}
                 onAdd={(item) => {
                   setLines((now) => [...now, lineOf(item)]);

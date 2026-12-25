@@ -30,6 +30,8 @@ import type { PageProps } from '../shell/page';
 import { ImportSteps, IMPORTS_PATH } from './import-steps';
 
 const FORM = 'import-file-form';
+const ROOM_FOR_ITS_BUTTONS =
+  'max-md:[&_button]:h-auto max-md:[&_button]:min-h-control-phone max-md:[&_button]:max-w-full max-md:[&_button]:py-1.5 max-md:[&_button]:whitespace-normal';
 
 /** The kind's own file, with the right columns in its top row, to fill in and bring back. */
 export function ReadyFileButton({ kind }: { kind: ImplementedImportKind }) {
@@ -165,56 +167,58 @@ export function UploadForm({
         {entityId === undefined ? (
           <p className="text-text-muted">{t('chooseCompanyFirst')}</p>
         ) : (
-          <Uploader
-            key={String(entityId)}
-            id={`import-file-${String(entityId)}`}
-            label={t('file')}
-            hint={t('fileHelper', { megabytes: words.megabytes, rows: words.rows })}
-            accept={IMPORT_CONTENT_TYPES}
-            maxBytes={limits.maxFileBytes}
-            typeOf={importContentType}
-            text={{
-              choose: files('uploader.choose'),
-              drop: files('uploader.drop'),
-              cancel: files('uploader.cancel'),
-              retry: files('uploader.retry'),
-              started: files('uploader.started'),
-              halfway: files('uploader.halfway'),
-              cancelled: files('uploader.cancelled'),
-              failed: files('uploader.failed'),
-              wrongType: sayError('import_file_type'),
-              tooLarge: files('uploader.tooLarge', {
-                size: files(`size.${size.unit}`, { value: size.value }),
-              }),
-              empty: sayError('import_file_empty'),
-            }}
-            upload={(file: File, controls: UploadControls) =>
-              sendFile(
-                file,
-                { entityId, purpose: 'import', contentType: importContentType(file) },
-                controls,
-                {
-                  checking: files('uploader.checking'),
-                  checkingLong: t('checkingLong'),
-                  ready: t('ready'),
-                  failed: files('uploader.failed'),
-                  error: sayError,
-                },
-                (id) => {
-                  fileId.current = id;
-                  setUploaded('none');
-                },
-              )
-            }
-            onUploaded={(result) => {
-              if (result.status === 'done') {
-                setUploaded('ready');
-                begin(entityId);
-              } else {
-                setUploaded('waiting');
+          // On a phone with large text the box's button goes on in a second line.
+          <div key={String(entityId)} className={ROOM_FOR_ITS_BUTTONS}>
+            <Uploader
+              id={`import-file-${String(entityId)}`}
+              label={t('file')}
+              hint={t('fileHelper', { megabytes: words.megabytes, rows: words.rows })}
+              accept={IMPORT_CONTENT_TYPES}
+              maxBytes={limits.maxFileBytes}
+              typeOf={importContentType}
+              text={{
+                choose: files('uploader.choose'),
+                drop: files('uploader.drop'),
+                cancel: files('uploader.cancel'),
+                retry: files('uploader.retry'),
+                started: files('uploader.started'),
+                halfway: files('uploader.halfway'),
+                cancelled: files('uploader.cancelled'),
+                failed: files('uploader.failed'),
+                wrongType: sayError('import_file_type'),
+                tooLarge: files('uploader.tooLarge', {
+                  size: files(`size.${size.unit}`, { value: size.value }),
+                }),
+                empty: sayError('import_file_empty'),
+              }}
+              upload={(file: File, controls: UploadControls) =>
+                sendFile(
+                  file,
+                  { entityId, purpose: 'import', contentType: importContentType(file) },
+                  controls,
+                  {
+                    checking: files('uploader.checking'),
+                    checkingLong: t('checkingLong'),
+                    ready: t('ready'),
+                    failed: files('uploader.failed'),
+                    error: sayError,
+                  },
+                  (id) => {
+                    fileId.current = id;
+                    setUploaded('none');
+                  },
+                )
               }
-            }}
-          />
+              onUploaded={(result) => {
+                if (result.status === 'done') {
+                  setUploaded('ready');
+                  begin(entityId);
+                } else {
+                  setUploaded('waiting');
+                }
+              }}
+            />
+          </div>
         )}
         {tried && entityId !== undefined && uploaded === 'none' ? (
           <p role="alert" className="text-danger">

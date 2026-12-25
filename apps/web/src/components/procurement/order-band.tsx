@@ -108,7 +108,9 @@ export async function OrderBand({
       if (vendorGone(order)) {
         return band(
           t('vendorArchived'),
-          t('vendorArchivedNote', { vendor: order.vendorName }),
+          t(allowed.cancel ? 'vendorArchivedCancel' : 'vendorArchivedNote', {
+            vendor: order.vendorName,
+          }),
           allowed.cancel ? (
             <OrderTaskButton task="cancel">{t('cancelOrder')}</OrderTaskButton>
           ) : undefined,

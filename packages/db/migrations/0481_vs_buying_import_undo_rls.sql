@@ -1,20 +1,19 @@
 -- vs-buying: app.import_vendors_undo(company, job, vendors), the body it had, with two changes. A
 --    vendor the file added in which somebody has written since, or of which somebody has written a
 --    person, is archived with all of it, where it was deleted when nothing named it. Judged from
---    its own times, so a vendor an earlier undo archived and this file brought back is archived
---    again too. And it answers which vendors those are, which the undo marks as kept.
+--    its own times, never from the row's, which the purge of the file's cells writes too. And it
+--    answers which vendors it archived, for whichever reason, which the undo marks as kept.
 drop function app.import_vendors_undo(smallint, uuid, uuid[]);
 --> statement-breakpoint
 create function app.import_vendors_undo(p_entity smallint, p_job uuid, p_ids uuid[])
-  returns table (removed integer, archived integer, written uuid[])
+  returns table (removed integer, kept uuid[])
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_actor uuid := app.user_id();
   v_ids uuid[];
   v_free uuid[];
-  v_written uuid[];
+  v_kept uuid[];
   v_removed integer := 0;
-  v_archived integer := 0;
 begin
   if v_actor is null
      or not app.request_is_person()
@@ -34,16 +33,8 @@ begin
    where r.job_id = p_job and r.created_type = 'vendor' and r.state = 'committed'
      and r.created_id = any (coalesce(p_ids, '{}'::uuid[]));
   perform 1 from public.vendors v where v.id = any (v_ids) order by v.id for update;
-  -- Written since: the vendor or one of its people changed after the row went in. The adding writes
-  -- the vendor, its person and the row in one transaction, so their times are one.
-  select coalesce(array_agg(v.id), '{}'::uuid[]) into v_written
-    from public.vendors v
-   where v.id = any (v_ids) and v.is_active
-     and exists (select 1 from public.import_rows r
-                  where r.job_id = p_job and r.created_id = v.id and r.state = 'committed'
-                    and (v.updated_at > r.updated_at
-                         or exists (select 1 from public.vendor_contacts c
-                                     where c.vendor_id = v.id and c.updated_at > r.updated_at)));
+  -- Free: nobody has written in the vendor or its people since, and nothing names it. The adding
+  -- writes the vendor and its person in one transaction, so their times are one.
   select coalesce(array_agg(v.id), '{}'::uuid[]) into v_free
     from public.vendors v
    where v.id = any (v_ids)
@@ -60,10 +51,13 @@ begin
   delete from public.vendor_contacts c where c.vendor_id = any (v_free);
   delete from public.vendors v where v.id = any (v_free);
   get diagnostics v_removed = row_count;
-  update public.vendors v set is_active = false, archived_by_import = p_job, updated_by = v_actor
-   where v.id = any (v_ids) and not (v.id = any (v_free)) and v.is_active;
-  get diagnostics v_archived = row_count;
-  return query select v_removed, v_archived, v_written;
+  with gone as (
+    update public.vendors v set is_active = false, archived_by_import = p_job, updated_by = v_actor
+     where v.id = any (v_ids) and not (v.id = any (v_free)) and v.is_active
+    returning v.id
+  )
+  select coalesce(array_agg(g.id), '{}'::uuid[]) into v_kept from gone g;
+  return query select v_removed, v_kept;
 end
 $$;
 --> statement-breakpoint

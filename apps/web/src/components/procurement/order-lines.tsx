@@ -1,12 +1,13 @@
 'use client';
 
-import type { ItemVendorDto } from '@shakti/contracts';
+import type { ItemVendorDto, VendorQuoteDto } from '@shakti/contracts';
 import { Button, Field, Input } from '@shakti/ui';
 import { CloseIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { vendorHref } from '../../screens/buying-links';
+import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
 import { lineBox, shownRate, type DraftLine, type QuotedRate } from '../../screens/order-draft';
 import { FailureMessage } from '../screens/failure';
@@ -14,10 +15,15 @@ import type { CommandFailure } from '../screens/use-command';
 import { ItemPicker } from './item-picker';
 import { useShown } from './use-shown';
 
+const wholeDay = (day: ReactNode) => <span className="md:whitespace-nowrap">{day}</span>;
+
 interface LinesProps {
   lines: readonly DraftLine[];
   canRate: boolean;
   quoteOf: (itemId: string) => QuotedRate | undefined;
+  /** Every quote of the vendor's, and the company that buys, to say when an item's has ended. */
+  quotes: readonly VendorQuoteDto[];
+  entityId: number | undefined;
   wrongIn: (box: string) => ReactNode;
   onChange: (itemId: string, change: Partial<DraftLine>) => void;
   onRemove: (itemId: string) => void;
@@ -94,6 +100,8 @@ function OrderLines({
   lines,
   canRate,
   quoteOf,
+  quotes,
+  entityId,
   quotesRead,
   wrongIn,
   onChange,
@@ -109,6 +117,8 @@ function OrderLines({
     <ul className="divide-border border-border flex flex-col divide-y border-b">
       {lines.map((line) => {
         const quote = canRate ? quoteOf(line.itemId) : undefined;
+        const ended =
+          canRate && quote === undefined ? lastEnded(quotes, line.itemId, entityId) : undefined;
         const rate = shownRate(line);
         return (
           <li
@@ -152,19 +162,19 @@ function OrderLines({
                 label={t('rate')}
                 error={wrongIn(lineBox('rate', line.itemId))}
                 helper={
-                  quote === undefined ? (
-                    rate === '' && quotesRead ? (
-                      t('noQuote')
-                    ) : undefined
-                  ) : (
+                  quote !== undefined ? (
                     <>
                       {t.rich(line.taken?.id === quote.id ? 'quoteTaken' : 'quoteIs', {
                         rate: formatRupees(quote.rate),
                         until: formatDate(quote.validUntil),
-                        date: (day) => <span className="md:whitespace-nowrap">{day}</span>,
+                        date: wholeDay,
                       })}
                     </>
-                  )
+                  ) : ended !== undefined ? (
+                    <>{t.rich('quoteEnded', { until: formatDate(ended), date: wholeDay })}</>
+                  ) : rate === '' && quotesRead ? (
+                    t('noQuote')
+                  ) : undefined
                 }
                 actions={<span className="text-text-muted">{each(line.unit)}</span>}
               >

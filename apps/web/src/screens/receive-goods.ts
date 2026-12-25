@@ -3,6 +3,7 @@
 // order, and the first thing to put right. The command checks all of it again.
 
 import type { PurchaseOrderLineDto } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 import { compareQty, outstanding, plainQty, unitsToScan } from './order-quantities';
 
 /** One line as the person fills it; the count starts empty, so only what was counted is saved. */
@@ -46,8 +47,11 @@ export interface ReadReceipt {
   problems: (LineProblem & { id: string })[];
 }
 
-/** A typed count as it is sent: people group the thousands of a long one, "1,000". */
-const countOf = (typed: string): string => typed.trim().replaceAll(',', '');
+/**
+ * A typed count as it is sent: people group the thousands of a long one, "1,000". One with a comma
+ * anywhere else stays as it was typed, which is no quantity, so that the line asks for it again.
+ */
+const countOf = (typed: string): string => withoutCommas(typed) ?? typed;
 
 /** The serials a line still has to be given for its count: below zero when it has too many. */
 export function serialsMissing(line: PurchaseOrderLineDto, entry: LineEntry): number {

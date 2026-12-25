@@ -15,6 +15,7 @@ import { defineCommand } from '../../command/define-command';
 import { serialMatchesPattern } from '../../catalogue/serial-pattern';
 import { toScaled } from '../../money/paise';
 import { nextDocumentNo } from '../../numbering/next-document-no';
+import { withMovement } from '../../procurement/receipt-moved-on';
 import { auditReceiptMovements, emitReceiptMoved } from '../../procurement/receipt-moves';
 import { stockRefusal } from '../../stock/move';
 import {
@@ -483,11 +484,16 @@ export const reverseGoodsReceipt = defineCommand({
       await orderRecord(ctx, order),
       after.none ? 'unreceive' : 'unreceive_part',
     );
-    const movementIds = await viaLedger(async () => {
-      const rows = (await ctx.tx.execute(
-        sql`select app.goods_receipt_unpost(${receipt.id}::uuid) as ids`,
-      )) as unknown as { ids: string[] }[];
-      return rows[0]?.ids ?? [];
+    // In a savepoint, so that a refusal can still read which movement stands in the way.
+    const movementIds = await viaLedger(() =>
+      ctx.savepoint(async (tx) => {
+        const rows = (await tx.execute(
+          sql`select app.goods_receipt_unpost(${receipt.id}::uuid) as ids`,
+        )) as unknown as { ids: string[] }[];
+        return rows[0]?.ids ?? [];
+      }),
+    ).catch(async (e: unknown) => {
+      throw await withMovement(ctx, e);
     });
     for (const l of receiptLines) {
       await ctx.tx

@@ -249,6 +249,34 @@ describe('ReceiveScreen', () => {
     });
   });
 
+  it('still says the whole difference when a second change follows the first', async () => {
+    server.post.mockResolvedValue(changedSinceRead);
+    server.read
+      .mockResolvedValueOnce({ ok: true, data: goods('70.000', { receipts: [mahendras] }) })
+      .mockResolvedValueOnce({
+        ok: true,
+        data: goods('80.000', {
+          receipts: [{ ...mahendras, id: 'grn2', grnNo: 'SS/GRN/9', byName: 'Kavita' }, mahendras],
+        }),
+      });
+    show(goods('40.000'));
+    set(box('receive-qty-cable'), '20');
+    await press(words.submit);
+    await question();
+    await press(words.submit);
+    await closed();
+    // Asked whether these are other goods, and refused for what came in while they looked.
+    await press(words.submit);
+    await question();
+    await press(words.submitOthers);
+    await closed();
+    expect(server.post).toHaveBeenCalledTimes(2);
+    const notice = document.querySelector('[role="group"][aria-describedby]')?.textContent ?? '';
+    expect(notice).toContain('Mahendra saved SS/GRN/8');
+    expect(notice).toContain('Kavita saved SS/GRN/9');
+    expect(notice).toMatch(/40 metres.*80 metres/);
+  });
+
   it('says it also when the page was read again beneath the count', async () => {
     server.post.mockResolvedValueOnce(changedSinceRead);
     const now = goods('70.000', { receipts: [mahendras] });

@@ -2671,6 +2671,10 @@
       "viewDeleted": "{name} is deleted."
     },
     "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "number": {
+      "withPoint": "Write {number}, with a point.",
+      "noCommas": "Write the number without commas."
+    },
     "findTheRest": "The list ends here. Search to find the rest.",
     "notInTeam": "You are not in a team yet. Ask an Executive to add you to one."
   },
@@ -10242,6 +10246,7 @@
       "noItem": "This vendor supplies no item of that name or code. Check the spelling.",
       "quoteIs": "The vendor quotes {rate}, valid until <date>{until}</date>.",
       "noQuote": "There is no quote for this item. The order needs its rate before it is approved.",
+      "quoteEnded": "The quote ended on <date>{until}</date>. Check the rate.",
       "qtyMissing": "Enter how many to order.",
       "sumsLater": "The amounts, GST and total are shown when you save.",
       "vendorKeep": "Keep this vendor",
@@ -10328,6 +10333,15 @@
       "reason": "Reason",
       "reverseConfirm": "Reverse receipt",
       "reversedToast": "Receipt {number} reversed.",
+      "movedOn": {
+        "goods": "{qty} of {item}",
+        "serial": "{item}, serial number {serial},",
+        "between": "{goods} went from bin {from} to bin {to} on {date}, after this receipt was saved.",
+        "out": "{goods} left bin {from} on {date}, after this receipt was saved.",
+        "in": "{goods} came into bin {to} on {date}, after this receipt was saved.",
+        "byHand": "Reverse that movement under Stock first, then this receipt. If the goods moved again since, start with the newest movement.",
+        "adjust": "Correct the stock with an adjustment instead."
+      },
       "reasonMissing": "Say why, for the record.",
       "keep": "Keep the receipt"
     },
@@ -10359,6 +10373,7 @@
       "hour": "per hour"
     },
     "vendorPage": {
+      "added": "{item} was added to the list.",
       "takenOff": "{item} was taken off the list."
     },
     "itemSearch": {
@@ -15829,14 +15844,15 @@
         "receiveWho": "The Inventory Manager receives the goods",
         "restOne": "{qty} of {item} still to come",
         "rest": "{count, plural, one {# item has} other {# items have}} more to come",
-        "restNote": "What came in so far is in stock.",
-        "restNoteClose": "What came in so far is in stock. If the rest will not come, close the order under More.",
+        "restNote": "What came in so far is counted in.",
+        "restNoteClose": "What came in so far is counted in. If the rest will not come, close the order under More.",
         "receiveRest": "Receive the rest",
         "received": "All the goods came in",
         "closed": "This order is closed",
         "cancelled": "This order is cancelled",
         "vendorArchived": "This vendor is archived",
-        "vendorArchivedNote": "Nothing more can be ordered from {vendor}. Cancel this draft, and write a new order to another vendor.",
+        "vendorArchivedNote": "Nothing more can be ordered from {vendor}.",
+        "vendorArchivedCancel": "Nothing more can be ordered from {vendor}. Cancel this draft, and write a new order to another vendor.",
         "vendorArchivedWho": "Somebody who drafts orders cancels it",
         "cancelOrder": "Cancel the order",
         "lateCall": "Call the vendor and ask when they come.",
@@ -16021,6 +16037,7 @@
         "was": "How it ended",
         "theirCode": "their code {code}",
         "preferred": "bought here first",
+        "notListed": "Not on the list yet. Add it before you order it.",
         "forAll": "for all companies",
         "forOne": "for one company",
         "add": "Add an item",
@@ -16035,6 +16052,7 @@
           "label": "More about {item}",
           "quote": "Add a quote for this",
           "document": "Open the quote",
+          "add": "Add it",
           "takeOff": "Take off the list",
           "withdraw": "Withdraw this quote"
         }

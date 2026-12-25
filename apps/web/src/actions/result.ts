@@ -1,4 +1,9 @@
-import { AsReadChange, DomainError, ScheduleConflictDto } from '@shakti/contracts';
+import {
+  AsReadChange,
+  DomainError,
+  ReceiptMovedOnDto,
+  ScheduleConflictDto,
+} from '@shakti/contracts';
 import { toDomainError, errorKey } from '../auth/errors';
 import type { ErrorKey } from '../i18n/types';
 import { reportUnexpected } from '../log';
@@ -10,7 +15,8 @@ import { reportUnexpected } from '../log';
  * how many people, leads or tasks stand in the way when the refusal counted them
  * (`details.inTheWay`), and, for an unexpected failure, the reference the person reads to support
  * (docs/08-design-system.md §11). A visit or a crew refused for its clashes names them, as the save
- * found them, and a press on a page that is no longer true says what changed since (`assertAsRead()`).
+ * found them, a press on a page that is no longer true says what changed since (`assertAsRead()`), and
+ * a receipt that cannot be taken back names the movement in its way.
  */
 export type ActionResult<T> =
   | { ok: true; data: T }
@@ -22,6 +28,7 @@ export type ActionResult<T> =
       count?: number;
       conflicts?: ScheduleConflictDto[];
       asRead?: AsReadChange;
+      movedOn?: ReceiptMovedOnDto;
     };
 
 /** The dotted path of the first input problem, such as `contact.phone`, when the input failed. */
@@ -80,6 +87,13 @@ function refusedAsRead(domain: DomainError): AsReadChange | undefined {
   return change.success ? change.data : undefined;
 }
 
+/** The movement that keeps a receipt from being taken back, when that is the refusal. */
+function refusedMovedOn(domain: DomainError): ReceiptMovedOnDto | undefined {
+  if (domain.details?.reason !== 'goods_receipt_moved_on') return undefined;
+  const movement = ReceiptMovedOnDto.safeParse(domain.details.movedOn);
+  return movement.success ? movement.data : undefined;
+}
+
 /** The failure half of an `ActionResult`; an unexpected failure is logged with a reference. */
 export function actionFailure(
   action: string,
@@ -95,6 +109,8 @@ export function actionFailure(
   if (conflicts !== undefined) return { ok: false, error, conflicts };
   const asRead = refusedAsRead(domain);
   if (asRead !== undefined) return { ok: false, error, asRead };
+  const movedOn = refusedMovedOn(domain);
+  if (movedOn !== undefined) return { ok: false, error, movedOn };
   const field =
     (domain.code === 'validation_failed' ? firstIssuePath(domain.details) : undefined) ??
     namedField(domain.details);

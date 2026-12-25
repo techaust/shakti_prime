@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ItemUnitSchema, MoneySchema, RateSchema, SignedMoneySchema } from '../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { DcrCertificateNoSchema } from '../inventory/dcr';
+import { StockReasonSchema } from '../inventory/enums';
 import { SerialNoSchema, StockQtySchema } from '../inventory/stock';
 import { CalendarDateSchema, QuantitySchema } from '../tax/engine';
 import { RateInputSchema } from './quotes';
@@ -257,6 +258,27 @@ export type PostGoodsReceiptInput = z.input<typeof PostGoodsReceiptInput>;
 /** `procurement.grn.reverse`: the whole receipt, with a reason. */
 export const ReverseGoodsReceiptInput = z.object({ receiptId: IdSchema, reason: Reason }).strict();
 export type ReverseGoodsReceiptInput = z.infer<typeof ReverseGoodsReceiptInput>;
+
+/**
+ * `details.movedOn` of a receipt that cannot be taken back: the newest movement of its goods since,
+ * out of the receipt's bin or, of an item with a serial number, any. No cost.
+ */
+export const ReceiptMovedOnDto = z
+  .object({
+    item: z.string(),
+    unit: ItemUnitSchema,
+    qty: StockQtySchema,
+    serialNo: z.string().nullable(),
+    reason: StockReasonSchema,
+    /** The codes of its bins; none on the side where the goods came into stock or left it. */
+    from: z.string().nullable(),
+    to: z.string().nullable(),
+    movedAt: z.iso.datetime(),
+    /** A person may still reverse it by hand, with the right to. */
+    byHand: z.boolean(),
+  })
+  .strict();
+export type ReceiptMovedOnDto = z.infer<typeof ReceiptMovedOnDto>;
 
 /** What the receipt commands answer: no rate. */
 export const GoodsReceiptRefDto = z

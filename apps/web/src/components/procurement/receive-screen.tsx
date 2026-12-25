@@ -23,6 +23,7 @@ import {
 import type { MovedOn } from '../../screens/receive-moved';
 import { ScanField } from '../../screens/scan/scan-field';
 import { newSerialResolver } from '../../screens/scan/scan-state';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand, useQuery } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -69,6 +70,7 @@ export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
   const scanWords = useTranslations('scan');
   const common = useTranslations('common');
   const failureWords = useFailureWords();
+  const commaWords = useCommaWords();
   const router = useRouter();
   const post = useCommand(postGoodsReceipt);
   const again = useQuery<{ now: ReceiveGoodsDto; part: typeof Told }>();
@@ -225,7 +227,10 @@ export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
     if (found.key === 'serialsShort' || found.key === 'serialsOver') {
       return t(found.key, { count: found.count });
     }
-    return t(found.key);
+    const { qty = '' } = entries[lineId] ?? {};
+    const asked =
+      found.key === 'qtyWrong' ? commaWords(qty, lineOf(lineId)?.isSerialTracked) : undefined;
+    return asked ?? t(found.key);
   };
   const lineOf = (id: string) => open.find((l) => l.id === id);
   const heldBin = (id: string | null) => bins.find((b) => b.id === id)?.kind === 'quarantine';
@@ -278,7 +283,7 @@ export function ReceiveScreen({ data: page }: { data: ReceiveGoodsDto }) {
     <FormPage
       title={t('title')}
       description={t('intro', { hub: order.hubName })}
-      back={{ href: purchaseHref(order.id), label: `${order.poNo}, ${order.vendorName}` }}
+      back={{ href: purchaseHref(order.id), label: order.poNo }}
       changes={saved || !waits ? 0 : changes}
       save={
         !waits ? (

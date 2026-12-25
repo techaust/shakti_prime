@@ -1,5 +1,6 @@
 'use client';
 
+import type { ReceiptMovedOnDto } from '@shakti/contracts';
 import { Select, type ReturnFocusTo } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
@@ -11,7 +12,8 @@ import {
   reverseGoodsReceipt,
   sendPurchaseOrder,
 } from '../../actions/purchase-orders';
-import { formatRupees } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
+import { quantityWords } from '../../screens/quantity-words';
 import type { OrderQuestion } from '../../screens/order-question';
 import { useCommand } from '../screens/use-command';
 import { useFailureWords } from './failure-words';
@@ -215,7 +217,29 @@ export function EndQuestion({
   );
 }
 
-/** Reverse a whole receipt, with a reason; refused once any of its stock has moved on. */
+/** Which movement keeps a receipt from being reversed, and what to do about it. */
+function useMovedOnWords(): (movedOn: ReceiptMovedOnDto) => string {
+  const t = useTranslations('procurement.receipts.movedOn');
+  const qtyWords = quantityWords(useTranslations('procurement.qty'));
+  return ({ item, unit, qty, serialNo, from, to, movedAt, byHand }) => {
+    const way = from === null ? 'in' : to === null ? 'out' : 'between';
+    const what = t(way, {
+      goods:
+        serialNo === null
+          ? t('goods', { qty: qtyWords(qty, unit), item })
+          : t('serial', { item, serial: serialNo }),
+      from: from ?? '',
+      to: to ?? '',
+      date: formatDate(movedAt),
+    });
+    return `${what} ${t(byHand ? 'byHand' : 'adjust')}`;
+  };
+}
+
+/**
+ * Reverse a whole receipt, with a reason; refused once any of its stock has moved on, with the
+ * movement named.
+ */
 export function ReverseQuestion({
   receiptId,
   grnNo,
@@ -226,7 +250,9 @@ export function ReverseQuestion({
   const t = useTranslations('procurement.receipts');
   const common = useTranslations('common');
   const words = useFailureWords();
+  const movedOnWords = useMovedOnWords();
   const reverse = useCommand(reverseGoodsReceipt);
+  const movedOn = reverse.failure?.movedOn;
   return (
     <Question
       open
@@ -243,7 +269,7 @@ export function ReverseQuestion({
       confirmLabel={t('reverseConfirm')}
       keepLabel={t('keep')}
       pending={reverse.pending}
-      error={words(reverse.failure)}
+      error={movedOn === undefined ? words(reverse.failure) : movedOnWords(movedOn)}
       returnFocusTo={returnFocusTo}
       failed={common('openFailed')}
       onConfirm={(reason) => {

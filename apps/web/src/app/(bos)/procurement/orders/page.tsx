@@ -12,7 +12,7 @@ import {
   readPurchaseTabs,
 } from '../../../../actions/buying';
 import { listHubs } from '../../../../actions/inventory';
-import { listVendors } from '../../../../actions/procurement';
+import { getVendor, listVendors } from '../../../../actions/procurement';
 import { MoreRows } from '../../../../components/procurement/more-rows';
 import { ReadAgain } from '../../../../components/procurement/read-again';
 import { PurchaseList, type PurchaseWorth } from '../../../../components/procurement/purchase-list';
@@ -47,8 +47,29 @@ const VENDORS_OFFERED = 200;
 /** The most orders one read of totals takes. */
 const TOTALS_PER_READ = 100;
 
+interface VendorOption {
+  id: string;
+  name: string;
+}
+
 export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('procurement'), (await getTranslations('buying.work'))('title'));
+}
+
+/**
+ * The vendors the filter offers, with the one the address names when it is not among them, so that the
+ * box says whose orders the list holds.
+ */
+async function offeredVendors(
+  offered: readonly VendorOption[],
+  chosen: string | undefined,
+  rows: readonly { vendorId: string; vendorName: string }[],
+): Promise<readonly VendorOption[]> {
+  if (chosen === undefined || offered.some((vendor) => vendor.id === chosen)) return offered;
+  const shown = rows.find((row) => row.vendorId === chosen)?.vendorName;
+  if (shown !== undefined) return [{ id: chosen, name: shown }, ...offered];
+  const vendor = await getVendor({ vendorId: chosen });
+  return vendor.ok ? [{ id: chosen, name: vendor.data.vendor.name }, ...offered] : offered;
 }
 
 /** The totals of the orders shown, asked for only by a reader of supplier rates. */
@@ -187,7 +208,7 @@ export default async function PurchaseOrdersPage({
           tab,
           companies: ids.length > 1 ? companies : {},
           hubs: hubs.ok ? hubs.data.hubs.filter((hub) => hub.kind !== 'transit') : [],
-          vendors: vendors.ok ? vendors.data.items : [],
+          vendors: await offeredVendors(vendors.ok ? vendors.data.items : [], vendorId, rows),
         })}
       />
       {failure === undefined ? null : <ReadAgain title={t('failed')} failure={failure} />}
@@ -248,7 +269,7 @@ async function filterRow({
   tab: PurchaseView;
   companies: Readonly<Record<number, string>>;
   hubs: readonly { id: string; name: string }[];
-  vendors: readonly { id: string; name: string }[];
+  vendors: readonly VendorOption[];
 }): Promise<ListFilter[]> {
   const t = await getTranslations('buying.work.filters');
   const names = Object.entries(companies);

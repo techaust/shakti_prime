@@ -72,7 +72,7 @@ export default async function EditPurchaseOrderPage({
     <OrderForm
       title={t('editHeading', { number: order.poNo })}
       description={t('editIntro', { company: entity?.entityName ?? '', vendor: order.vendorName })}
-      back={{ href: purchaseHref(order.id), label: `${order.poNo}, ${order.vendorName}` }}
+      back={{ href: purchaseHref(order.id), label: order.poNo }}
       entityId={order.entityId}
       sheet={sheet}
       hubs={hubs}
