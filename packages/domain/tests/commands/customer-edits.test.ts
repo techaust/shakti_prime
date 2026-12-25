@@ -10,6 +10,7 @@ import {
   principalFor,
   stageId,
   testPhone,
+  testGstin,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../src/command/execute';
@@ -632,6 +633,7 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
   }
 
   it('puts back no GSTIN and no name that a colleague corrected', async () => {
+    const corrected = testGstin('08').gstin;
     const { k, of, page, by } = await opened();
     const { told } = await expectHeldToPage({
       reader: caller,
@@ -639,7 +641,7 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
         const { name, type, gstin, billingStateCode } = (await page(ctx)).account;
         return { name, type, gstin, billingStateCode };
       },
-      first: by(updateAccount, { gstin: '08ABCDE1234F1Z5' }),
+      first: by(updateAccount, { gstin: corrected }),
       second: by(updateAccount, { name: 'Edit Customer Farm' }),
       press: (seen) =>
         executeCommand(caller, {}, updateAccount, {
@@ -655,14 +657,14 @@ describe('a form opened before a colleague changed the customer (AGENTS.md §5)'
     expect(told).toMatchObject({
       changed: ['gstin'],
       by: { kind: 'person' },
-      now: { name: 'Edit customer', gstin: '08ABCDE1234F1Z5' },
+      now: { name: 'Edit customer', gstin: corrected },
     });
     const [account] = await asMigrator(
       (m) => m`select name, gstin, billing_state_code from accounts where id = ${k.accountId}`,
     );
     expect(account).toEqual({
       name: 'Edit Customer Farm',
-      gstin: '08ABCDE1234F1Z5',
+      gstin: corrected,
       billing_state_code: '08',
     });
     expect(await seenKept('crm.account.update')).toEqual([]);
