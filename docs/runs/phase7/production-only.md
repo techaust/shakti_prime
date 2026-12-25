@@ -798,6 +798,10 @@ The owner sends the enquiry letter for the outside security test now, for a star
 
 The clean start refuses while a legal hold is on for any company or the group (the flag `files.legal_hold`), and says which. The owner's decision of 25-12-2026 is that a hold stops every clean-up that no customer asked for; `fix/fu-hold-stops` builds the rest.
 
+### 25-12-2026, seat 12 (lane 1137): the second round of mends
+
+**Interim, while the lane runs.** Everything of the second round is built: N1 to N9, R1 to R9, the legal hold, the runbook ([DEPLOY §6](../../runbooks/deploy.md#6-the-clean-start-once-before-the-groups-first-real-record)) and the scope pack. The new tests were run on the first round's code first: 56 failed there, and pass now. The rehearsal's seven tests pass with PostgreSQL 17's own tools. Of 43 checks of this round, each taken out once, all those tried so far are noticed. **Still to come:** the whole way by hand once more, a stopped run with a release over it as a test, the last checks, the table.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
