@@ -9916,6 +9916,7 @@
     "leftOpen": "They can still sign in. Open this to see what to do.",
     "leftClosed": "Their sign-in is closed now.",
     "orderLine": "Order {orderNo}",
+    "companyLine": "In {company}",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
