@@ -30,6 +30,16 @@ vi.mock('../../actions/home-work', () =>
     'homeLeaves',
     'homeStore',
     'homeFieldDay',
+    'homeRunningLow',
+    'homeGoodsOut',
+    'homeOpenCounts',
+    'homeScheduleTomorrow',
+    'homeStages',
+    'homeTeamToday',
+    'homeWhoToAsk',
+    'homeDealersOver',
+    'homeAccountsMonth',
+    'homeHrMonth',
   ]),
 );
 vi.mock('../../actions/home-day', () =>

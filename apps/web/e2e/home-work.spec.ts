@@ -98,12 +98,18 @@ journey('homeStore', 'the store manager', async (page) => {
   await expect(customers).toContainText(`${j.store.late}, Bassi: callback is late`);
   await expect(customers).toContainText(`${j.store.next}, Phagi: call back at 13:00`);
   await expect(customers).toContainText(j.store.quote);
-  await expect(customers).toContainText(`Goods for ${j.store.collects}`);
+  // A payment is still open on them, which the store may not know: whom to ask, and not what for.
+  await expect(line(page, `Goods for ${j.store.collects}`)).toContainText(
+    'They cannot leave yet. Ask Accounts.',
+  );
   await inOrder(page, customers);
   await expect(mark(page, new RegExp(j.vendor))).toBeVisible();
 
   // What is packed says that it may leave, or what holds it; nobody at the counter sends it.
-  await expect(row(page, 'Goods going out', j.store.collects)).toContainText(/items/);
+  const collects = row(page, 'Goods going out', j.store.collects);
+  await expect(collects).toContainText(/items/);
+  await expect(collects).toContainText('Waits, ask Accounts');
+  await expect(collects).not.toContainText(/Ready to leave|payment/i);
   await expect(main(page).getByRole('link', { name: /^Send/ })).toHaveCount(0);
   await expect(part(page, 'Goods coming in')).toContainText('Was due');
   await expect(part(page, 'Goods coming in')).toContainText('Expected today');

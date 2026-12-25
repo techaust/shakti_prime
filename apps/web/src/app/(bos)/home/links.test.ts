@@ -319,7 +319,8 @@ const schedule = (entityId: number) => ({
       name: 'A customer',
       place: 'A village',
       step: { key: 'survey', title: null },
-      clashes: n < 2,
+      clashes: n < 5,
+      clashesWith: [],
     })),
     away: [],
   })),
@@ -329,14 +330,14 @@ const month = (entityId: number) => ({
   entityId,
   month: '2026-11',
   stock: { months: 2, oldest: '2026-10' },
-  incentives: false,
+  incentives: { confirmed: false },
   salarySheet: { madeAt: null },
 });
 vi.mock('../../../actions/home-work', () => ({
   homeGoodsOut: each(['store'], (entityId) => ({
     entityId,
     rows: many(dispatch(entityId)),
-    more: true,
+    count: MANY + 1,
   })),
   homeGoodsIn: each(['store', 'inventory'], (entityId) => ({
     entityId,
@@ -367,7 +368,8 @@ vi.mock('../../../actions/home-work', () => ({
       lowAt: [{ hubId: id(7), hubName: 'A hub', free: '1.000', reorderLevel: '5.000' }],
     })),
     nextCursor: 'more',
-    count: null,
+    count: MANY + 1,
+    hiddenHubs: [{ entityId, hubId: id(8), hubName: 'Another hub' }],
   })),
   homeOpenCounts: each(['store'], (entityId) => ({
     entityId,
@@ -376,20 +378,25 @@ vi.mock('../../../actions/home-work', () => ({
       entityId,
       hubName: 'A hub',
       state: 'counting',
+      startedAt: NOW,
       progress: { itemsInBins: 3, toCount: 1, recountOpen: 0 },
     })),
-    more: true,
+    count: MANY + 1,
   })),
   homeStore: each(['inventory'], (entityId) => ({
     entityId,
     toPick: many(dispatch(entityId)),
     figures: { entityId, toPick: MANY, noMovement: 3 },
+    hiddenByCount: false,
   })),
   homeScheduleToday: each(['project'], schedule),
   homeScheduleTomorrow: each(['project'], schedule),
   homeStages: each(['project'], (entityId) => ({
     entityId,
-    lanes: [{ flow: 'surya_ghar', key: 'feasibility', title: null, count: 4, late: 0 }],
+    lanes: [
+      { flow: 'surya_ghar', key: null, title: null, count: 2, late: 0 },
+      { flow: 'surya_ghar', key: 'feasibility', title: null, count: 4, late: 0 },
+    ],
   })),
   homeTeamToday: each(['project'], people),
   homeFieldDay: each(['field'], (entityId) => ({
@@ -398,8 +405,9 @@ vi.mock('../../../actions/home-work', () => ({
       entityId,
       lane: { ...lane('visits', entityId), marks: [mark(entityId, 0)] },
       next: many((n) => mark(entityId, n + 1, { startsAt: '2026-12-24T05:00:00.000Z' })),
+      moreNext: 1,
     },
-    job: null,
+    jobs: [],
   })),
   homeOwnWork: each(['field'], () => ({
     month: { totals: { daysPresent: 3, onLeave: 0, waitingReview: 0 }, days: [] },
@@ -434,7 +442,7 @@ vi.mock('../../../actions/home-work', () => ({
   homeDealersOver: each(['accounts'], (entityId) => ({
     entityId,
     count: MANY,
-    rows: many((n) => ({ ...row(n, entityId), creditLimit: '5.00' })),
+    rows: many((n) => ({ ...row(n, entityId), creditLimit: '5.00', overBy: '1.00' })),
   })),
   homeAccountsMonth: each(['accounts'], month),
   homeHrMonth: each(['hr'], month),
@@ -718,6 +726,21 @@ describe('every address on Home answers a page', () => {
     expect(answers(`/customers/${id(ONE * 1000)}`)).toBe(false);
     expect(answers(`/customers/${id(TWO * 1000)}`)).toBe(true);
     expect(answers('/nowhere')).toBe(false);
+  });
+});
+
+describe('a person of two roles', () => {
+  it('has no heading over a role whose part has nothing to say', async () => {
+    as([ONE, 'project_manager'], [TWO, 'field_engineer']);
+    const page = await html();
+    for (const role of ['project', 'field'] as const) {
+      // Alone in its block, without a part beside it, the heading goes with the block.
+      const [, block] =
+        new RegExp(`<div class="([^"]*)"><h2 class="text-h2">${en.home.roles[role]}</h2>`).exec(
+          page,
+        ) ?? [];
+      expect(block, role).toContain('has-[&gt;h2:only-child]:hidden');
+    }
   });
 });
 

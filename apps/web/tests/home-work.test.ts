@@ -248,8 +248,38 @@ describe('what each home holds', () => {
     as([E, d.people.field_engineer]);
     const [day] = await data(work.homeFieldDay());
     const ids = day?.visits.lane.marks.map((m) => m.opens) ?? [];
-    expect(day?.job).not.toBeNull();
-    expect(ids).toContain(day?.job?.projectId);
+    expect(day?.jobs).toHaveLength(1);
+    expect(ids).toContain(day?.jobs[0]?.projectId);
+  });
+
+  it('the engineer whose job runs over keeps it, with what it needs', async () => {
+    as([E, d.people.field_engineer]);
+    // Every visit of the day is over by then, and nobody has marked the last one done.
+    session.now = new Date(NOW.getTime() + 8 * 3_600_000);
+    try {
+      const [day] = await data(work.homeFieldDay());
+      const last = day?.visits.lane.marks.at(-1);
+      expect(last?.tone).toBe('late');
+      expect(day?.jobs.map((j) => j.projectId)).toEqual([last?.opens]);
+    } finally {
+      session.now = NOW;
+    }
+  });
+
+  it('a part cut short knows how many there are: the lists it opens', async () => {
+    as([E, d.people.store_manager]);
+    const [goods] = await data(work.homeGoodsOut());
+    const [day] = (await data(homeDayLanes())).lanes.filter((l) => l.lane === 'to_leave');
+    expect(goods?.count).toBe((day?.marks.length ?? 0) + (day?.more ?? 0));
+    expect(goods?.count).toBeGreaterThan(goods?.rows.length ?? Infinity);
+    const [counts] = await data(work.homeOpenCounts());
+    expect(counts?.count).toBeGreaterThanOrEqual(counts?.rows.length ?? Infinity);
+    const [low] = await data(work.homeRunningLow());
+    expect(low?.count).toBeGreaterThanOrEqual(low?.items.length ?? Infinity);
+    // The hub whose stock its counter may not see is named, not passed over.
+    expect(low?.hiddenHubs.map((h) => h.hubId)).toEqual(
+      expect.arrayContaining([d.hub, d.otherHub]),
+    );
   });
 
   it('Accounts has the sums of its own lines', async () => {

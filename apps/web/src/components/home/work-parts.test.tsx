@@ -926,7 +926,8 @@ describe('HR', () => {
     ];
     const shown = await html(<NotInYet reach={reach} companies={companies} />);
     expect(shown).toContain('Store Manager');
-    expect(shown.match(/Does not sign in/g)).toHaveLength(1);
+    // Tara alone, once in the table and once in its form on a phone.
+    expect(shown.match(/Does not sign in/g)).toHaveLength(2);
     // Yusuf signs in for another company: that is no person without a sign-in.
     expect(shown).toContain('No role in this company');
     expect(shown).toContain('09:00');
