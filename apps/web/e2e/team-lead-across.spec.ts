@@ -123,17 +123,22 @@ test('may join a pair of their team, and reads whose work it is for a shared cus
 }) => {
   await page.goto('/customers?view=may_be_same');
   const pairs = tableOrCards(page, 'Pairs that may be one');
-  const pair = (n: number) =>
-    rowOf(pairs, acrossCustomer(n)).getByRole('link', { name: /^Compare/ });
+  // The list names the same customers as the pair's page, so that page is waited for before anything
+  // is looked for on it.
+  const compare = async (n: number) => {
+    await rowOf(pairs, acrossCustomer(n))
+      .getByRole('link', { name: /^Compare/ })
+      .click();
+    await expect(
+      page.getByRole('heading', { name: 'Is this one customer?', level: 1 }),
+    ).toBeVisible();
+  };
   await expect(pairs.getByRole('link', { name: /^Compare/ })).toHaveCount(2);
   await expectNoAxeViolations(page);
 
   // A customer who is with both companies: the sentence stands where Join them would be, and the
   // pair can still be told apart.
-  await pair(shared).click();
-  await expect(
-    page.getByRole('heading', { name: 'Is this one customer?', level: 1 }),
-  ).toBeVisible();
+  await compare(shared);
   await expect(page.getByText(ASK_MANAGER)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Not the same' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Join them' })).toHaveCount(0);
@@ -141,7 +146,7 @@ test('may join a pair of their team, and reads whose work it is for a shared cus
 
   // The other pair is only with the first company: Join them is offered, and counts what moves.
   await page.goBack();
-  await pair(mine).click();
+  await compare(mine);
   await expect(page.getByText(ASK_MANAGER)).toHaveCount(0);
   await expect(page.getByRole('link', { name: acrossCustomer(second) })).toBeVisible();
   await (await hydrated(page.getByRole('button', { name: 'Join them' }))).click();
@@ -152,10 +157,7 @@ test('may join a pair of their team, and reads whose work it is for a shared cus
 
   // The customer's own page asks the same, and leads to the pair.
   await page.goBack();
-  await pair(shared).click();
-  await expect(
-    page.getByRole('heading', { name: 'Is this one customer?', level: 1 }),
-  ).toBeVisible();
+  await compare(shared);
   await page.getByRole('link', { name: acrossCustomer(theirs) }).click();
   await expect(page.getByRole('heading', { name: acrossCustomer(theirs), level: 1 })).toBeVisible();
   await expect(page.getByText(/^This may be the same as Yuvraj farm/)).toBeVisible();

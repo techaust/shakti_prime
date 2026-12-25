@@ -480,7 +480,7 @@ export function NewLeadForm({
         {/* On a phone they stay in sight over the bar of screens, as the other pages' buttons do. */}
         <div
           data-action-bar
-          className="foot-bar:bg-surface foot-bar:border-border foot-bar:sticky foot-bar:bottom-phone-bar foot-bar:z-10 foot-bar:-mx-4 foot-bar:border-t foot-bar:px-4 foot-bar:py-2.5 flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end"
+          className="form-foot flex flex-wrap gap-2 max-md:[&>*]:flex-1 md:justify-end"
         >
           <Button variant="secondary" asChild>
             <Link href={cancelHref}>{t('cancel')}</Link>

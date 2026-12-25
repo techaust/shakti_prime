@@ -9,6 +9,14 @@
 @custom-variant foot-bar (@media (max-width: 767px) and (min-height: 480px));
 @custom-variant form-head (@media (min-width: 768px) and (min-height: 480px));
 
+/* The buttons at the end of a form that has no header's bar: on a phone they stay in sight above the
+   bar of screens until the form ends, and look like the bar of any page. */
+@utility form-foot {
+  @variant foot-bar {
+    @apply bg-surface border-border bottom-phone-bar sticky z-10 -mx-4 border-t px-4 py-2.5;
+  }
+}
+
 /* The root keeps the browser's text size, so a user's own setting is respected and every rem
    (Tailwind spacing, control heights) keeps its designed size (docs/08-design-system.md §3). */
 html {

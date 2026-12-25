@@ -6,7 +6,6 @@ import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useRef } from 'react';
 import { useShellMenu, type ShellMenu } from './shell-menu';
 import { settingsLineAt, tabsAt } from './staff-menu';
 
@@ -17,27 +16,26 @@ import { settingsLineAt, tabsAt } from './staff-menu';
 /** What the page keeps free at its foot for the bar of buttons (`globals.css`). */
 const BAR_ROOM = '--page-bar-room';
 
-/**
- * Stands in the bar of buttons and says how tall it is, which on a phone is one button or two under
- * one another, so that the page ends above it and the keyboard's place stays in sight (WCAG 2.4.11).
- */
-export function BarRoom() {
-  const mark = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const bar = mark.current?.parentElement;
-    if (bar == null) return undefined;
-    const page = document.documentElement.style;
-    const watch = new ResizeObserver(() => {
-      page.setProperty(BAR_ROOM, `${String(bar.offsetHeight)}px`);
-    });
-    watch.observe(bar);
-    return () => {
-      watch.disconnect();
-      page.removeProperty(BAR_ROOM);
-    };
-  }, []);
-  return <span ref={mark} hidden />;
+/** Says how tall the bar around the mark is, for as long as it stands there. */
+function watchBar(mark: HTMLSpanElement | null) {
+  const bar = mark?.parentElement;
+  if (bar == null) return undefined;
+  const page = document.documentElement.style;
+  const watch = new ResizeObserver(() => {
+    page.setProperty(BAR_ROOM, `${String(bar.offsetHeight)}px`);
+  });
+  watch.observe(bar);
+  return () => {
+    watch.disconnect();
+    page.removeProperty(BAR_ROOM);
+  };
 }
+
+/**
+ * Stands in the bar of buttons, which on a phone is as high as one button or as two under one
+ * another, so that the page ends above it and the keyboard's place stays in sight (WCAG 2.4.11).
+ */
+export const BarRoom = () => <span ref={watchBar} hidden />;
 
 /** The page a person came from, by its name: "Orders". */
 export interface PageBack {

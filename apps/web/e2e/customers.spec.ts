@@ -31,12 +31,13 @@ async function addCustomer(
   page: Page,
   first: string,
   company = 'Shakti Supreme',
-): Promise<{ name: string; url: string }> {
+): Promise<{ name: string; url: string; mobile: string }> {
   const name = `${first} ${String(Date.now()).slice(-6)}`;
-  await saveNewLead(page, { name, company });
+  const mobile = freshMobile();
+  await saveNewLead(page, { name, mobile, company });
 
   await openCustomer(page, name);
-  return { name, url: page.url() };
+  return { name, mobile, url: page.url() };
 }
 
 const section = (page: Page, title: string) => page.getByRole('region', { name: title });
@@ -63,18 +64,24 @@ test.describe('customers as an Executive', () => {
   });
 
   test('keeps a view and its search on the way back from a customer', async ({ page }) => {
-    const { name } = await addCustomer(page, 'Hukam Chand');
+    const { name, mobile } = await addCustomer(page, 'Hukam Chand');
     await page.goto('/customers');
-    await page
+    const every = page
       .getByRole('navigation', { name: 'Views of the customers' })
-      .getByRole('link', { name: /^All/ })
-      .click();
+      .getByRole('link', { name: /^All/ });
+    await every.click();
+    // Every view has the same search box, so the one of this view is waited for.
+    await expect(every).toHaveAttribute('aria-current', 'page');
     const search = await hydrated(
       page.getByRole('searchbox', { name: 'Name, village or last digits' }),
     );
     await search.fill(name);
     await expect(page).toHaveURL(/view=all&q=/);
     const address = page.url();
+    // The number's last digits stand beside the name, to be checked before the call.
+    await expect(rowOf(dataGrid(page, 'Customers'), name)).toContainText(
+      `ends in ${mobile.slice(-4)}`,
+    );
     await dataGrid(page, 'Customers').getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await page.goBack();
@@ -98,6 +105,32 @@ test.describe('customers as an Executive', () => {
     await expect(page.getByText(`Lead saved for ${name}.`)).toBeVisible();
     await openCustomer(page, name);
     await expect(page.getByRole('heading', { name: '2 things are open', level: 2 })).toBeVisible();
+    // The tag goes on the lead the person names, and nothing is chosen for them.
+    await openView(page, 'People and places');
+    await (
+      await hydrated(section(page, 'Details').getByRole('button', { name: 'Add a tag' }))
+    ).click();
+    const dialog = page.getByRole('dialog', { name: 'Add a tag' });
+    const which = dialog.getByLabel('Which lead');
+    await expect(which).toHaveValue('');
+    await expect(which.locator('option')).toHaveText([
+      'Choose one',
+      /^Residential Rooftop, \d\d-\d\d-\d{4}$/,
+      /^Farmer Pumps, \d\d-\d\d-\d{4}$/,
+    ]);
+    await dialog.getByLabel('Or make a new tag').fill(`Camp ${name.slice(-6)}`);
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog.getByText('Choose the lead the tag goes on.')).toBeVisible();
+    await expectNoAxeViolations(page, DIALOG_ONLY);
+    await which.selectOption({ index: 1 });
+    await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      section(page, 'Details').getByRole('button', {
+        name: new RegExp(`^Take off the tag Camp ${name.slice(-6)} from Residential Rooftop$`),
+      }),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 
   test('adds a second person, and refuses a number that is no number', async ({ page }) => {
@@ -188,6 +221,11 @@ test.describe('customers as an Executive', () => {
     const row = rowOf(dataGrid(page, 'Leads'), name);
     await expect(row.getByText('Asked us not to call')).toBeVisible();
     await expect(row.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
+    // And so does their card on the board.
+    await page.goto(`/leads/board?pipeline=farmer_pumps&q=${encodeURIComponent(name)}`);
+    await expect(page.getByRole('link', { name, exact: true })).toBeVisible();
+    await expect(page.getByText('Asked us not to call')).toBeVisible();
+    await expect(page.getByRole('link', { name: `Call ${name}` })).toHaveCount(0);
   });
 
   test('adds a task and marks it done', async ({ page }) => {
@@ -369,12 +407,26 @@ test.describe('the customers of the snapshot company', () => {
     await expectNoAxeViolations(page);
     await snap(page, 'customers-list');
 
+    const size = page.viewportSize();
     const first = SNAPSHOT_LEADS[0].name;
     await grid.getByRole('link', { name: first, exact: true }).click();
     await expect(page.getByRole('heading', { name: first, level: 1 })).toBeVisible();
     await expect(section(page, 'What happened last').getByText('Lead added')).toBeVisible();
     await expectNoAxeViolations(page);
     await snap(page, 'customer-account', { mask: [page.getByText(/\b20\d\d\b/)] });
+    // With large text Call and Make a quote stand under one another, and neither is cut.
+    await page.setViewportSize({ width: 400, height: 860 });
+    const large = await page.addStyleTag({ content: 'html { font-size: 200% }' });
+    const bar = page.locator('[data-action-bar]');
+    for (const name of ['Call', 'Make a quote']) {
+      const button = bar.getByRole('link', { name, exact: true });
+      await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await button.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+    }
+    await large.evaluate((el) => {
+      (el as HTMLElement).remove();
+    });
+    if (size !== null) await page.setViewportSize(size);
     // Papers has its picture in documents.spec.ts, since this caller reads none.
     for (const [view, picture] of [
       ['Quotes and orders', 'customer-orders'],

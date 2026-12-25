@@ -1163,6 +1163,49 @@ test.describe('the frame for a keyboard, a small window and other eyes', () => {
     await expect(page.getByRole('heading', { level: 1 })).not.toBeInViewport();
   });
 
+  test('two buttons of a page that do not fit side by side stand under one another', async ({
+    page,
+  }) => {
+    test.skip(isPhone(), 'It sets the widths of a phone itself.');
+    for (const { width, text, stacked } of [
+      { width: 1280, text: '100%', stacked: false },
+      { width: 400, text: '100%', stacked: false },
+      { width: 400, text: '200%', stacked: true },
+      { width: 320, text: '200%', stacked: true },
+    ]) {
+      const at = `${String(width)} px, text at ${text}`;
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/leads');
+      await page.addStyleTag({ content: `html { font-size: ${text} }` });
+      const bar = page.locator('[data-action-bar]');
+      const [first, main] = [
+        bar.getByRole('link', { name: 'At the counter' }),
+        bar.getByRole('link', { name: 'New lead' }),
+      ];
+      // Each holds its words and stands inside the window.
+      for (const button of [first, main]) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+        const cut = await button.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect(cut, at).toBeLessThanOrEqual(0);
+      }
+      const [above, below] = [await boxOf(first), await boxOf(main)];
+      if (stacked) expect(below.y, at).toBeGreaterThanOrEqual(above.y + above.height);
+      else expect(below.y, at).toBeCloseTo(above.y, 0);
+      if (width === 1280) continue;
+      // The page ends above the bar, however high it is, and so does whatever the keyboard is on.
+      await expect
+        .poll(async () => {
+          await page.evaluate(() => {
+            window.scrollTo(0, document.documentElement.scrollHeight);
+          });
+          const last = page.getByRole('main').locator('li').last();
+          const [end, top] = [await boxOf(last), await boxOf(bar)];
+          return end.y + end.height <= top.y;
+        }, at)
+        .toBe(true);
+    }
+  });
+
   test('nothing in the top bar is cut with text at twice its size', async ({ page }) => {
     await page.goto('/leads');
     await page.addStyleTag({ content: 'html { font-size: 200% }' });
