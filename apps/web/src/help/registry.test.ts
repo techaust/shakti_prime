@@ -76,6 +76,7 @@ const EVERYBODYS: readonly string[] = [
   'my-expenses: Save a claim for later',
   'my-expenses: Start a new claim for a company and add each spend',
   'projects-documents: Reject a document',
+  'projects-schedule: Cancel a booked visit still to come and its customer is told on WhatsApp',
   'projects-schedule: Confirm',
   "projects-schedule: Propose a visit for a project's step",
   'projects-schedule: Set up crews',

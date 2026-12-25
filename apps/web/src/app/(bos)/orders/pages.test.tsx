@@ -2,7 +2,7 @@ import { newId, type PermissionGrant } from '@shakti/contracts';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { OrderScreen } from '../../../components/orders/order-screen';
-import { OrderWithoutPricesScreen } from '../../../components/orders/order-without-prices-screen';
+import { OrderWithoutPricesScreen } from '../../../components/orders/order-parts';
 import { OrdersScreen } from '../../../components/orders/orders-screen';
 
 // Which read the Orders list and page make for whom, and that a page hands on nothing but that

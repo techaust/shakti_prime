@@ -10,7 +10,8 @@ export function CountBadge({ children, testId }: { children: string; testId?: st
     // as with large text on a small phone, moves over the icon and never past the window's edge.
     <span
       aria-hidden
-      className="pointer-events-none absolute -top-0.5 -right-5 left-0 flex before:w-5.5 before:min-w-0 max-md:top-0.5 max-md:before:w-[min(1.25rem,6.25vw)] max-md:-right-2"
+      data-count-place
+      className="pointer-events-none absolute -top-0.5 -right-5 left-0 flex before:w-5.5 before:min-w-0 max-md:top-0.5 max-md:-right-2"
     >
       <span
         data-count

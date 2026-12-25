@@ -214,6 +214,10 @@ html:has([data-shell]) {
       padding-inline: min(0.25rem, 1.25vw);
       font-size: min(var(--font-caption-size), 3.75vw);
     }
+
+    [data-count-place]::before {
+      width: min(1.25rem, 6.25vw);
+    }
   }
 }
 
