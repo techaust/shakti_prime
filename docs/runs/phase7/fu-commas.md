@@ -18,7 +18,7 @@
 
 ## Report
 
-### Report, 25-12-2026, seat 5's cloud VM (the last whole-repository lint is running)
+### Report, 25-12-2026, seat 5's cloud VM
 **Where the rule stands, and why.** The rule is `withoutCommas()` and `commaProblem()`, as they were. It stands in `packages/contracts/src/commas.ts`, which the domain and the phone already depend on, and its equal copy stays in `packages/ui/src/commas.ts` for the browser.
 - `packages/ui` does not take it from the contracts because two things stop it. The fence `shakti/browser-contract-types` lets browser code, `packages/ui/src` included, take only types from `@shakti/contracts`, since every module of it is held to load Zod (AGENTS §3). And `packages/ui` does not depend on the contracts, so an import would need a new dependency and a changed lockfile, which the brief rules out.
 - A test compares the two files as text and tries both over the same spellings, so one cannot change alone. The same pattern holds the browser's copies of contract values (`contract-values.test.ts`).
@@ -47,13 +47,13 @@
 |---|---|
 | Security suites | db 128 files, 4,044 passed; domain 240 files, 4,638 passed and 2 failed, neither this slice's (below); web 89 files, 1,073 passed, 3 skipped |
 | Unit tests | contracts 398, ui 307, domain 4,861, phone 719, web 4,639 with 1 skipped: all passed |
-| Journeys of the 19 specs whose boxes changed | 402 passed, 10 skipped, on the three screens, run with `--ignore-snapshots --retries=0` |
+| Journeys of the 19 specs whose boxes changed | 402 passed on the three screens, the six comma steps among them; 10 skipped, journeys of agents and lead sources that run on one screen only. Run with `--ignore-snapshots --retries=0` |
 | Typecheck (web, domain, contracts, ui, phone), `pnpm lint`, `format:check`, copy lint | clean |
 | `pnpm build` | passes |
 | `js-budget` | one page over, not raised (below) |
 | `check-doc-links.py` | fails on `vs-buying.md` naming `vs-stock.md`, which is not on this branch |
 
-**Tests added.** Unit: the rule and the guard (34), the readers (34), the four forms that had `type="number"` (4), an amount of a claim (1), the sentences of a file's rows (3), a file's numbers and a workbook's own (18), a website's lead (1), the phone (18). On Postgres: opening stock by a file, to `stock_movements` and its cost (1); a price, a dealer's dues and an expense from the box to the row (6). Journeys: a comma step in each of `customers`, `lead-sources`, `handover`, `dealer-credit`, `expenses` and `price-master`. No list or search changed, so there is no `EXPLAIN`.
+**Tests added.** Unit: the rule and the guard (34), the readers (34), the four forms that had `type="number"` (4), an amount of a claim (1), the sentences of a file's rows (3), a file's numbers and a workbook's own (18), a website's lead (1), the phone (17). On Postgres: opening stock by a file, to `stock_movements` and its cost (1); a price, a dealer's dues and an expense from the box to the row (6). Journeys: a comma step in each of `customers`, `lead-sources`, `handover`, `dealer-credit`, `expenses` and `price-master`. No list or search changed, so there is no `EXPLAIN`.
 
 **Pictures.** I expect none to change, but could not compare them here, outside the Playwright image. No picture holds one of the new sentences. The one that shows boxes which had `type="number"` is `customer-sizing` (`customers.spec.ts`, three screens): look at it first.
 
