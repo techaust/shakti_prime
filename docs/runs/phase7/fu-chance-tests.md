@@ -85,6 +85,7 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 24 | `activities.test.ts`, `audit-logs.test.ts` (db), "has this month and the next three" and "making partitions is idempotent" | The partitions of the coming months are made by the migrations and then by pg_cron. A database made in an earlier month and switched off meanwhile lacks the newest one: **the first run on it in each month fails both, the next one on 1 January.** Never in CI, whose database is new | `partitionsOfEarlierMonths()` makes them first, as pg_cron does, only on a database made in an earlier month; on a new one the migrations must have made them, as before |
 | 25 | `retention.test.ts`, "a failed run stays recorded" | It counts one run of the nightly purge in ten seconds, while pg_cron starts the same purge in the same database at 02:45 UTC (08:15 in India): of the runs whose db suite stands across that minute, about 1 in 50 | `clearOf('02:45')`: it starts after the job, when that comes within 15 seconds |
 | 26 | New with #491: `field-day.test.ts` (three tests with a check-in of yesterday), `attendance-expenses.test.ts` (domain), "takes no spend of a day still to come" | Their days are worked out before the server reads "today": a midnight in India between the two fails them, a second or two of each day | `clearOf(INDIA_MIDNIGHT)`: they start after it, when it comes within 8 seconds |
+| 27 | `visits.spec.ts`, both chats (the lead's note of 25-12) | The page's frame answers before the chat is in it, and `count()` never waits: it read 0 | The chat is waited for first, the same lines as `126e2db7e` on `feat/vs-leads`. No other `expect.poll` opens a page and counts at once; the some 60 other reads that do not wait (`count()`, `isVisible()`, `all()`, `allTextContents()`) were read one by one, and none can fail by coming early |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
 | Row | The chance, forced | Old | New | A planted fault still fails the new one |
@@ -102,10 +103,24 @@ Opus 5.6 at high. Tests, their helpers and `docs/09-testing.md` only; no product
 | 17, 18, 20 | Node's clock on 1 January, 00:10 in India; a day on; and a day later between the file's reading and its tests | 17, 11 and 10 fail | 2, 1 and 1 fail, below | The same checks stand |
 | 19 | One request of the journey broken, the first to the fifth in turn | A link the page fetched ahead (second, third): 60 seconds and no step named, as in the run under load. A part the page needed (first, fourth): another step fails | Fails each time with the address, "GET …/customers gave no answer"; unbroken, 10 of 10 pass under load | Yes, that is the case itself |
 | 21 | The real half hour, no clock moved: 23:48 and 23:49 in India on 24-12 | Fails, 2 for 1 | Passes | The board is still counted, and must be empty after the cancel |
+| 3, again | 4 million pairs of names, by Postgres's own likeness and the search's own limit (0.4) | 1,963 alike | 0 alike | The check is unchanged: the person of that name is still found by an Executive |
+| 22 | Ties drawn by lot, both files, 6 runs | 2 of 6 fail | 6 of 6 pass | The roles' checks are unchanged, and the shared customer has a test of its own |
+| 24 | March's partitions taken away, on a database dated to November | 4 of 38 fail | 38 pass | Yes: on a database made this month the new files fail as the old do, 4 of 38 |
+| 25 | The nightly job's minute moved into the test's ten seconds | Fails, 2 runs for 1 | Passes, waiting for the job | Its one run is still counted exactly |
+| 26 | The wait itself, by its own unit test (`clear-of.test.ts`): the database's clock cannot be moved here | | 9 of 9 | The days are still tomorrow, today and yesterday |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
 Rows 4 to 7 rest on their odds: eight characters of an id are 4.3 billion values.
+
+**Rows whose order is not told, 25-12-2026** (the search the lead asked for after row 22). 112 places in the suites, the journeys and their seeds put rows in order by a time alone; rows made in one transaction have the same time. All were read, and then forced: for one whole run of each suite every query of the tests and of the product had its ties drawn by lot, and the rows of a query with no order came back to front (3,976 answers in domain).
+| Suite | Result |
+|---|---|
+| db | 3970 passed |
+| domain | 3682 passed, those of #491 among them |
+| web | WEBFORCED |
+
+So row 22 was the only one of its kind. The two runs of `main`'s file beside it show that the forcing finds it.
 
 **The rounds** on one fresh database, never emptied between, a turn of the lock for each suite; the tests are those of 41a7d4a18, later commits change this file alone:
 | Round | Suite | Commit | UTC | Result |
