@@ -764,6 +764,10 @@ Every journey of this slice passed in all three projects (what failed is `join/t
 
 With these six and the nine lines of lint above, this slice is ready: take in `origin/join/two` once more at the end (the company settings and the domain suite in two halves came since).
 
+### 25-12-2026, 14:20, the lead: the suites run on GitHub again
+
+For `c61d44df4`, every suite on an empty database of its own, with the build, the weights and the journeys. Report `ready` with what does not depend on them; the lead reads the run and merges.
+
 ## Review
 
 ### Review, seat 10 (24-12-2026)
