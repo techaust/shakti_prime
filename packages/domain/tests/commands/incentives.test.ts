@@ -45,9 +45,11 @@ import {
   incentiveMonthsDue,
   listIncentiveMonth,
   listIncentiveMonths,
+  listIncentivePayees,
   readIncentiveStatement,
 } from '../../src/queries/hr/incentives';
 import { periodBounds } from '../../src/sales/targets';
+import { shownMatch } from '../shown-match';
 
 // HR3 the incentive engine on real Postgres (docs/03-roadmap-appendix/phase5.md §8.3, §13): a
 // month's close from R1's own figures, flat and stepped, once; an accrual released only by its
@@ -259,6 +261,7 @@ async function link(voucherId: string, o: OrderMade): Promise<void> {
     voucherId,
     refType: 'sales_order',
     refId: o.id,
+    shown: await shownMatch(voucherId, o.id),
   });
 }
 
@@ -794,6 +797,22 @@ describe("the statements, under each reader's own rights", () => {
       totals: { earned: '100.00', released: '50.00', waiting: '50.00', withdrawn: '0.00' },
     });
     expect(rows.filter((r) => r.kind === 'partner').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('says a person waits for no payment of an order a credit note settled', async () => {
+    const page = await read(hr, (ctx) =>
+      listIncentivePayees(ctx, {
+        entityId: E,
+        month: '1996-04',
+        kind: 'person',
+        q: 'Incentive person',
+        limit: 50,
+      }),
+    );
+    expect(page.rows.find((r) => r.id === person.id)).toMatchObject({
+      totals: { earned: '100.00', released: '50.00', waiting: '50.00', withdrawn: '0.00' },
+      waitsFor: { month: false, orders: 0, settled: 1 },
+    });
   });
 
   it('a person reads only their own month and statement', async () => {

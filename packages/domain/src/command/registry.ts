@@ -438,6 +438,7 @@ import {
 } from '../commands/finance/expense-approval';
 import {
   exportExpenseReimbursement,
+  exportExpensesToPay,
   reimburseExpenses,
 } from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
@@ -940,6 +941,7 @@ export const commands = Object.freeze({
   [rejectExpenseClaim.name]: rejectExpenseClaim,
   [reimburseExpenses.name]: reimburseExpenses,
   [exportExpenseReimbursement.name]: exportExpenseReimbursement,
+  [exportExpensesToPay.name]: exportExpensesToPay,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,
