@@ -238,7 +238,7 @@ jobs:
       # Moderate and above; reviewed exceptions are listed with their reason in pnpm-workspace.yaml.
       - run: pnpm audit --audit-level=moderate
 
-  # The security suite in three parts at once, one for each workspace that has one, each on a
+  # The security suite in four parts at once, two of them the halves of the domain's, each on a
   # database of its own that the part migrates and seeds itself. `security` below judges them.
   security-part:
     name: Security suite, ${{ matrix.part }}
@@ -252,8 +252,13 @@ jobs:
         include:
           - part: db
             workspace: '@shakti/db'
-          - part: domain
+          # The largest, in two halves of its files: whole it came near the 25 minutes.
+          - part: domain, half 1
             workspace: '@shakti/domain'
+            half: -- --shard=1/2
+          - part: domain, half 2
+            workspace: '@shakti/domain'
+            half: -- --shard=2/2
           - part: web
             workspace: web
     services:
@@ -319,7 +324,7 @@ jobs:
         if: matrix.part == 'web'
         working-directory: ${{ runner.temp }}/ocr-model
         run: echo "45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91  eng.traineddata.gz" | sha256sum -c -
-      - run: pnpm test:security --filter=${{ matrix.workspace }}
+      - run: pnpm test:security --filter=${{ matrix.workspace }} ${{ matrix.half }}
         env:
           OCR_LANG_PATH: ${{ runner.temp }}/ocr-model
       # Every migration on disk is applied as it is (AUDIT M22); once is enough.
