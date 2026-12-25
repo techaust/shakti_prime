@@ -473,6 +473,31 @@ Seat 14 stands still at its account's limit; its journeys and suites were runnin
 5. The migrations move behind 0513; the kinds of notice in the text of your moved migration are compared with the schema, in both checks. `fix/fu-sign-in-closes` is in: a sign-in that closes by itself signs the phones out, and an order to empty one stands all the same.
 6. The field app's tests with its random days, the suites on a fresh database of your slot, the journeys of the phones, People, HR and the privacy register. `report: fu-phone-empty joined`. No limit is raised. `fix/fu-phone-keeps` (seat 2) and `fix/fu-hold-stops` wait for this one.
 
+### 25-12-2026, seat 9 (lane 1195): the last join
+
+- **Taken in:** `origin/join/two` at `ae6dfae50` by one merge commit, `dda4ab6e7`.
+
+| Clash | How it is settled |
+|---|---|
+| The register of incidents | `join/two`'s look. **Record incident** knows of the lost phone for as long as the page is open for it, and its dialog opens by itself; a band (`lost-phone-band.tsx`) says whose phone it is, its model and the companies whose registers do not hold it yet, and leads back to that person's phones. The entry's page has the phone's step among its facts, "The office took this back" with it, and a link to the phones for who may open them (`phone.personId`, null to a reader who does not see the phone) |
+| `client-namespaces.ts` | `/hr/phones/[id]` has a scope and a `layout.tsx` of its own with `users.phones`; the layout of `/hr` is `join/two`'s |
+| `draft-kinds.ts` | the comma's rule of `join/two`, an answer the person emptied as null; `numberOf()` is gone. Two cases of `answers.test.ts` follow the comma's rule: 402,5 is asked for again |
+| `en.json` | joined key by key: every change of either side is in it, by a script that compares both with the base |
+| `as-read-list.test.ts`, the copy lint's names, `mobile-auth.test.ts` | both sides |
+| Migrations | 0514 to 0520, journal times after 0513; `db:generate` finds nothing. The kinds of notice in both checks and the subjects are 0504's and 0479's with this slice's one each. `app.privacy_incidents_guard()` was last written in 0367; nothing else is defined on both sides |
+
+- **Clashes git does not show:** a script lists every line of either side the joined files lack, and every line one side took out that is still there; each is in the table above.
+- **A sign-in the night closes:** `mobile-auth.test.ts` has a case on real Postgres: ordered before the night, ordered after it, and never ordered. Not run yet.
+- **Tests added:** `lost-phone.test.tsx` (9), `incidents/page.test.tsx` (7); `field-phones.spec.ts` follows the band and both ways back.
+- **Checks on `47f3da638`:** unit tests: field 855, contracts 406, ui 309, copy-lint 20, tokens 218, db 259, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,931, web 5,745 (1 skipped), none failed. The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass. Typecheck of contracts, db, domain, field and web, the lint of the folders touched and copy-lint pass.
+
+**Where it stands**
+- **Done:** the merge, the register, the words, the migrations' comparison, the field app's runs.
+- **Not done:** `origin/join/two` once more (`082b53011` or later) with the renumbering; the rules ticked off; the suites on real Postgres; the journeys; the whole lint, `format:check`, build and `js-budget`; the pictures.
+- **Failed last:** nothing.
+- **Next step:** `git merge origin/join/two`, then `node tools/integration/renumber-migrations.mjs origin/join/two HEAD`.
+- **Not on GitHub:** nothing. The database 54331 is empty.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
 
