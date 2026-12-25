@@ -74,7 +74,9 @@ describe('chooseMatch (question 5 (a))', () => {
   it('leaves a sale or credit note for a closed or cancelled order, and a cancelled or optional voucher, to Accounts', () => {
     for (const type of ['sales', 'credit_note'] as const) {
       for (const state of ['closed', 'cancelled']) {
-        expect(chooseMatch({ ...receipt(), type }, [candidate({ state, owed: '0.00' })])).toEqual({
+        // Nothing of the order was credited, and nothing of its sales is left to credit.
+        const over = { state, owed: '0.00', noteRoom: '0.00' };
+        expect(chooseMatch({ ...receipt(), type }, [candidate(over)])).toEqual({
           matched: false,
           why: 'order_not_open',
         });
@@ -373,5 +375,24 @@ describe('orderMoves', () => {
       { event: 'uninvoice', from: 'invoiced', to: 'dispatched' },
     ]);
     expect(orderMoves('closed', { salesLinked: true, owed: 0n })).toEqual([]);
+  });
+
+  it('closes an order whose goods all came back credited and were never invoiced, without a sale', () => {
+    const gone = { salesLinked: false, goodsGone: true };
+    expect(orderMoves('dispatched', { ...gone, owed: 0n })).toEqual([
+      { event: 'close_returned', from: 'dispatched', to: 'closed' },
+    ]);
+    expect(orderMoves('dispatched', { ...gone, owed: 100n })).toEqual([]);
+    // It stays closed though no sale is linked, and opens again as goods or money change.
+    expect(orderMoves('closed', { ...gone, owed: 0n })).toEqual([]);
+    expect(orderMoves('closed', { ...gone, owed: 100n })).toEqual([
+      { event: 'reopen', from: 'closed', to: 'invoiced' },
+      { event: 'uninvoice', from: 'invoiced', to: 'dispatched' },
+    ]);
+    // A sale that comes after all is followed like any other.
+    expect(orderMoves('dispatched', { salesLinked: true, goodsGone: true, owed: 0n })).toEqual([
+      { event: 'invoice', from: 'dispatched', to: 'invoiced' },
+      { event: 'close', from: 'invoiced', to: 'closed' },
+    ]);
   });
 });

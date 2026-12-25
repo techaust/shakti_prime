@@ -2,6 +2,7 @@ import type { MilestoneStep } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 import {
+  dealerSteps,
   milestoneDueOn,
   milestoneLoanAnswer,
   planMilestones,
@@ -25,6 +26,22 @@ const paise = (amounts: readonly string[]): number =>
 
 const NONE = { confirmedOn: null, readyToDispatchOn: null, installedOn: null, invoicedOn: null };
 const TODAY = '2026-11-27';
+
+describe("a dealer's own terms", () => {
+  it('ask for the whole order once, so many days after the invoice, 0 days included', () => {
+    for (const days of [0, 30]) {
+      const [only, ...more] = dealerSteps(days);
+      expect(more).toEqual([]);
+      expect(only).toMatchObject({
+        percent: '100.00',
+        dueRule: 'days_after_invoice',
+        dueDays: days,
+        loanGate: 'none',
+      });
+      expect(splitMilestoneAmounts('154615.00', dealerSteps(days))).toEqual(['154615.00']);
+    }
+  });
+});
 
 describe('splitMilestoneAmounts', () => {
   it('halves a total to the rupee, the last step taking the remainder', () => {

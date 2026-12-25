@@ -833,7 +833,11 @@ export const PRIVACY_COVERAGE: readonly PrivacyCoverageEntry[] = [
   // R2: a return's lines and serials, and the returns themselves, about no person: the customer a
   // return comes from is reached only through its dispatch (kept with the `dispatches` entry), and
   // its reasons are the staff's words about the goods.
-  { table: 'stock_return_lines', holds: 'the items, quantities and decisions of a return' },
+  {
+    table: 'stock_return_lines',
+    holds: 'the items, quantities and decisions of a return',
+    checked: { answer: 'sent again or credited, one of two fixed words, with no personal value' },
+  },
   { table: 'stock_return_serials', holds: 'the serial numbers of a return and their decisions' },
   {
     table: 'stock_returns',

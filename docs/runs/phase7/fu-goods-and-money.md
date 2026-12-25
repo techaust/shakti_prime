@@ -362,7 +362,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 ### Where it stands (25-12-2026, seat 18, lane 1198; kept true with every push)
 
-**The next step, in one line:** the whole domain and web suites on 54331, then the plans, documents, journeys and the whole checks of the list below.
+**The next step, in one line:** read the domain suite's result (it was running on 54331 when this was written; if it is not named under *Checks*, run it: `pnpm --filter @shakti/domain exec vitest run --config vitest.security.config.ts`), then the plans at volume, the web suite, and the journey `goods-and-money.spec.ts`, which has never run.
 
 **Merged into this branch:** `join/two` at `2bdef4d1f` (by `ac56b4bd8`; it holds the returns, `b1c09515e`) and the lead's note (`f0d5cd1fb`). `join/two` has moved since (`77cb18299`, tests of load only) and is not taken in. Not in `join/two` and not here: `fix/fu-goods-parts` (`e0f5d77ba`, lane B) and `fix/fu-seller-sees` (`app.goods_with_customer()`; nothing here needs it so far).
 
@@ -379,15 +379,26 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 | 3, the screens: the question when goods come in, *What the customer gets* on the return, the tab *Credit notes*, *Goods that were credited* on the order, the Home line, the search for a credit note's order | done | the web's unit tests whole: 6,077 green; not walked in a browser yet |
 | 3, the security lists of the new table, view and functions | done | `packages/db` whole suite: 125 of 130 files green on `3fd5f02b0`'s text; the five were mended after and are green |
 
-**Half done:** nothing.
+**Written, never run:**
+- the journey of stories 2 and 3, `apps/web/e2e/goods-and-money.spec.ts`, with `goods-and-money-fixtures.ts` and `setup/goods-and-money.ts` (called by `setup/seed.ts`): the seed itself has not run with it. `e2e/returns.spec.ts` still presses *Take them in* without the new question's answer in two places (its helper `dialogDo` for *Take it in*, and the order wholly returned), so it fails until it answers *It is sent again* there.
+- the plans at volume, `packages/domain/tests/spike/goods-money-explain.ts` (`pnpm --filter @shakti/domain exec tsx tests/spike/goods-money-explain.ts [part of a name]`): 30,000 orders; it cleans up after itself.
 
-**Missing:**
-- the plans at volume of `app.orders_to_follow()`, `order_money_back`, `order_credit_notes_due`, `app.recon_order()` and `app.recon_candidates()`, the dealers' positions and `app.line_availability()`;
-- the documents (05, 06, 07, phase5 §7 and §8.2, phase3 §9.1, whose refusal of a return after the invoice is gone), `pnpm db:docs`, `pnpm --filter @shakti/domain machines:docs`, the help pages;
-- stories 2 and 3 of the walk as journeys, with their pictures; the existing journeys of returns and Tally work, which now meet the new question and tab;
-- taking in the newest `join/two` and the renumbering; the whole typecheck, lint, format, unit tests, build with the js budget, the whole security suite, the journeys in light, dark and phone.
+**Missing:** the pictures (the lead's, on Linux); the whole lint, the whole build with the js budget, the web's security suite, the journeys.
 
-**Checks, and on which commit:** on this push: typecheck of db, domain and web, prettier, eslint of `packages/db`, `packages/domain` and the web's `components` and `i18n`, copy-lint, all clean; the web's unit tests; the db suite as above. No build, no whole suite of domain or web, no journey yet.
+**Documents:** done (04, 05, 06, 07, phase3 §9.1, phase5 §6.1 and §7.1, `docs/data`, `docs/state-machines`, the help of Tally work and Returns, Accounts' guide).
+
+**Checks, and on which commit:**
+
+| Check | Result |
+|---|---|
+| Typecheck of contracts, db, ui, domain and web | clean after the merge (`8601a2209`) |
+| The web's unit tests | 6,077 green before the merge (`5d323dec5`); not run whole since |
+| `packages/db`, the whole suite, on 54331 | on `8601a2209`: 4,125 green, 3 red, all three the privacy register asking after `stock_return_lines.answer`; named in `coverage.ts` since, that file not run again |
+| `packages/domain`, the whole suite, on 54331 | running since `8601a2209`, not finished |
+| Unit tests of `packages/domain/src/finance` | one red (a closed order's credit note in `chooseMatch`), mended since; the whole unit run is on its way |
+| eslint | clean on `packages/db`, `packages/domain`, the web's `components`, `i18n` and the new e2e files; not whole |
+| copy-lint, prettier on what was touched | clean |
+| `check-doc-links.py` | two bad links, both of `join/two` (`fu-label-files.md`, `vs-customers.md`) |
 
 **Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
 
