@@ -13009,7 +13009,6 @@
     "wholeGroup": "All companies",
     "archived": "Archived",
     "inUse": "In use",
-    "cutShort": "Ended early, it was to {date}. {reason}",
     "noDaysOff": "None",
     "listSeparator": ", ",
     "weekday": {
