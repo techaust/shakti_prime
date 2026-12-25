@@ -47,8 +47,10 @@ describe('savedDraft', () => {
       { itemId: 'a', qty: '10.000', unitRate: '68.5000' },
       { itemId: 'b', qty: '4.000', unitRate: null },
     ]);
-    const plain = Object.entries(order()).filter(([field]) => field !== 'totals');
-    const unread = savedDraft(Object.fromEntries(plain) as PurchaseOrderDto);
+    const plain = Object.fromEntries(
+      Object.entries(order()).filter(([field]) => field !== 'totals'),
+    ) as unknown as PurchaseOrderDto;
+    const unread = savedDraft(plain);
     expect(unread.seen.lines[0]).toEqual({ itemId: 'a', qty: '10.000' });
     expect(unread.lines[0]?.savedRate).toBeUndefined();
   });
