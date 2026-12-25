@@ -1,6 +1,6 @@
 seat: 5
 max_agents: 2
-updated: 25-12-2026 10:49 UTC
+updated: 25-12-2026 12:26 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1141
@@ -19,10 +19,10 @@ wait_for: report: fu-chat-readers done
 done_when: review: fu-chat-readers, the matrix and the cost
 note: Tier A, one of two: every role and company, two companies with two roles, changed roles, every agent, both pools, no context; every read of the early check's table before and after; the plans at 50,000 customers and 500,000 messages.
 
-lane: 1160
+lane: 1184
 role: review
 branch: fix/fu-files-certain
 run_file: docs/runs/phase7/fu-files-certain.md
-wait_for: report: fu-files-certain done
-done_when: review: fu-files-certain, moments and data
-note: Tier A, the second of two; seat 1 has the other. Yours: every place a process may die, its table held against the code and tried on the real workers with a store that refuses, hangs or answers late; two at once in both orders; the round of files with no row (that it can never delete a file some record names, at 200,000 rows, after a restore, and under a legal hold); the locks on files beside an import of thousands; the plans. Every finding with the smallest fix.
+wait_for: report: fu-files-certain fixes
+done_when: review: fu-files-certain check
+note: Your findings 1 to 4 by the ways you found them, and that a database put back can delete nothing. Only that.
