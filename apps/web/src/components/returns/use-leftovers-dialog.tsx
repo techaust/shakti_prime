@@ -1,7 +1,7 @@
 'use client';
 
 import type { SurplusSuggestionsDto } from '@shakti/contracts';
-import { Field, Input, toast } from '@shakti/ui';
+import { Field, Input, toast, type ReturnFocusTo } from '@shakti/ui';
 import { ChoiceError } from '@shakti/ui/checkbox';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -28,12 +28,14 @@ export function UseLeftoversDialog({
   dispatchId,
   line,
   lots,
+  returnFocusTo,
   onClose,
 }: {
   entityId: number;
   dispatchId: string;
   line: LeftoverLine;
   lots: SurplusSuggestionsDto['items'][number]['lots'];
+  returnFocusTo: ReturnFocusTo;
   onClose: () => void;
 }) {
   const t = useTranslations('returns.leftovers');
@@ -49,6 +51,7 @@ export function UseLeftoversDialog({
       confirm={t('useConfirm')}
       pending={reuse.pending}
       failure={reuse.failure}
+      returnFocusTo={returnFocusTo}
       onClose={onClose}
       onSubmit={(data) => {
         const typed = lots.map((lot) => ({

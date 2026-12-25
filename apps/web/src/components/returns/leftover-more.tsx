@@ -3,8 +3,8 @@
 import { MoreMenu, type MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useRef, useState, type ComponentProps } from 'react';
-import { AskedForm } from '../inventory/asked-form';
+import { useRef, type ComponentProps } from 'react';
+import { usePartOnPress } from '../screens/use-part-on-press';
 
 // Few leftovers are ever written off, so its question is fetched when it is asked.
 const loadQuestion = () => import('./write-off-question');
@@ -36,10 +36,7 @@ export function LeftoverMore({
   const t = useTranslations('returns.leftoverList');
   const shell = useTranslations('shell');
   const button = useRef<HTMLButtonElement>(null);
-  const [asking, setAsking] = useState(false);
-  const close = () => {
-    setAsking(false);
-  };
+  const question = usePartOnPress(loadQuestion);
   const items: MoreItem[] = [
     ...(source === undefined ? [] : [{ id: 'source', label: t('seeSource'), href: source }]),
     ...(canWriteOff
@@ -49,7 +46,7 @@ export function LeftoverMore({
             label: t('writeOff'),
             serious: true,
             onSelect: () => {
-              setAsking(true);
+              if (button.current !== null) question.open(button.current);
             },
           },
         ]
@@ -64,18 +61,13 @@ export function LeftoverMore({
         buttonRef={button}
         items={items}
       />
-      {asking ? (
-        <AskedForm
-          load={loadQuestion}
-          coming={t('writeOff')}
-          failed={t('writeOffFailed')}
-          onClose={close}
-        >
-          {({ WriteOffQuestion }) => (
-            <WriteOffQuestion lot={lot} returnFocusTo={() => [button.current]} onClose={close} />
-          )}
-        </AskedForm>
-      ) : null}
+      {question.opened === undefined ? null : (
+        <question.opened.part.WriteOffQuestion
+          lot={lot}
+          returnFocusTo={() => [button.current]}
+          onClose={question.close}
+        />
+      )}
     </>
   );
 }

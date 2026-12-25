@@ -314,6 +314,7 @@ describe('the vendor’s answer', () => {
     ['12,50', undefined],
     ['0', undefined],
   ])('takes a credit note of “%s” as it was meant, or not at all', async (typed, creditAmount) => {
+    writes.settleWarrantyClaim.mockResolvedValue(ok({}));
     await mount(<AnswerDialog {...ask({ state: 'rma_raised', vendor: 'Vikas' })} />);
     await click(radio(words.ask.credit));
     await type(field('claim-credit'), typed);

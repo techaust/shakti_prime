@@ -8,9 +8,9 @@ import { useRouter } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { unholdSurplus } from '../../actions/returns';
 import { plainQty } from '../../screens/dispatch';
-import { AskedForm } from '../inventory/asked-form';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
+import { usePartOnPress } from '../screens/use-part-on-press';
 
 /** The dialog loads on first use, so the picking screen carries none of its code until then. */
 const loadDialog = () => import('./use-leftovers-dialog');
@@ -45,10 +45,8 @@ export function LeftoverStock({
   canUse: boolean;
 }) {
   const t = useTranslations('returns.leftovers');
-  const [using, setUsing] = useState<LeftoverLine | undefined>();
-  const close = () => {
-    setUsing(undefined);
-  };
+  const [using, setUsing] = useState<string>();
+  const { pending, opened, open, close } = usePartOnPress(loadDialog);
   const shown = lines.filter(
     (l) =>
       suggestions.items.some((s) => s.itemId === l.itemId) ||
@@ -57,7 +55,8 @@ export function LeftoverStock({
   if (shown.length === 0) return null;
   const here = (itemId: string) =>
     suggestions.items.find((s) => s.itemId === itemId && s.hubId === suggestions.dispatchHubId);
-  const usingHere = using === undefined ? undefined : here(using.itemId);
+  const line = lines.find((l) => l.id === using);
+  const lots = line === undefined ? undefined : here(line.itemId)?.lots;
   return (
     <section aria-labelledby="leftover-stock" className="flex flex-col gap-2">
       <h2 id="leftover-stock" className="text-h3">
@@ -92,8 +91,10 @@ export function LeftoverStock({
                     size="sm"
                     variant="secondary"
                     aria-label={t('useLabel', { item: l.itemName })}
-                    onClick={() => {
-                      setUsing(l);
+                    pending={pending && using === l.id}
+                    onClick={(event) => {
+                      setUsing(l.id);
+                      open(event.currentTarget);
                     }}
                   >
                     {t('use')}
@@ -104,23 +105,15 @@ export function LeftoverStock({
           );
         })}
       </ul>
-      {using === undefined || usingHere === undefined ? null : (
-        <AskedForm
-          load={loadDialog}
-          coming={t('useLabel', { item: using.itemName })}
-          failed={t('notOpened')}
+      {opened === undefined || line === undefined || lots === undefined ? null : (
+        <opened.part.UseLeftoversDialog
+          entityId={entityId}
+          dispatchId={dispatchId}
+          line={line}
+          lots={lots}
+          returnFocusTo={() => [opened.button]}
           onClose={close}
-        >
-          {({ UseLeftoversDialog }) => (
-            <UseLeftoversDialog
-              entityId={entityId}
-              dispatchId={dispatchId}
-              line={using}
-              lots={usingHere.lots}
-              onClose={close}
-            />
-          )}
-        </AskedForm>
+        />
       )}
     </section>
   );

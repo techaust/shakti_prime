@@ -17867,8 +17867,7 @@
       "decimals": "Write a number with up to three decimals.",
       "over": "There are only {qty} in this lot.",
       "lotNone": "Write how much to use of at least one lot.",
-      "serialNone": "Choose at least one.",
-      "notOpened": "The question did not open. Check your signal and try again."
+      "serialNone": "Choose at least one."
     },
     "order": {
       "heading": "Returns and leftover stock",

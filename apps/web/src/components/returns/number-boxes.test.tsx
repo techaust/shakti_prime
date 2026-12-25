@@ -263,6 +263,7 @@ describe('a number box of a return', () => {
         { lotId: 'x1', qty: '1240.500', serialNo: null },
         { lotId: 'x2', qty: '12.000', serialNo: null },
       ]}
+      returnFocusTo={() => []}
       onClose={vi.fn()}
     />
   );

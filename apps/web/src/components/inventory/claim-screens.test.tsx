@@ -231,7 +231,9 @@ describe('a claim’s page', () => {
       supplierRmaRef: 'VE-118',
       vendorWait: { days: 14, ask: false },
     });
-    expect(await band(sent, ALL)).toMatch(/Sent: 18-02-2030, \d\d:\d\d\. Their number: VE-118\./);
+    // The day keeps together in a span of its own, so the words are read without the tags.
+    const words = (await band(sent, ALL)).replaceAll(/<[^>]*>/g, '');
+    expect(words).toMatch(/Sent: 18-02-2030, \d\d:\d\d\. Their number: VE-118\./);
     expect(await band(sent, ALL)).toContain('has not answered yet');
     const late = { ...sent, vendorWait: { days: 15, ask: true } };
     expect(await band(late, ALL)).toContain('has not answered for 15 days');
