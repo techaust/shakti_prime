@@ -102,6 +102,17 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
+      'apps/web/src/actions/home-day.ts': [
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeOrdersMonth homeOrdersByDay',
+        'homePastDues homePastDue',
+        'homePeopleToday homePeople',
+        'homeProjectsLate',
+        'homeSteps loadConvertingBoard',
+        'homeTeamQueues listTeamQueues',
+        'homeWaiting whereAllowed',
+        'homeWeeks homeWeek',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
@@ -156,6 +167,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'ownPresence loadOwnPresence',
         'ownPresences loadOwnPresences',
       ],
+      'apps/web/src/actions/incentives.ts': ['readOwnIncentiveLines readOwnIncentiveLines'],
       'apps/web/src/actions/notifications.ts': [
         'noticeCount.count countNotices',
         'notificationSettings loadNotificationSettings',
@@ -359,12 +371,21 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'no team rule',
     reason:
+      'Which records an erasure asks about is answered by `app.privacy_erasure_items()`, for a grant over whole companies. Their words are read by their own row rule, so a role given that grant and only a team’s customers would see a teammate’s record named as one they may not open, never left out, and would miss the names of the other people on the customer.',
+    calls: { 'apps/web/src/actions/privacy.ts': ['listPrivacyItems listPrivacyItems'] },
+  },
+  {
+    word: 'no team rule',
+    reason:
       'A team here is the people a manager manages, found from who reports to whom and not from the team of the request.',
     calls: {
       'apps/web/src/actions/attendance.ts': [
         'listAttendanceSites listAttendanceSites',
+        'listAttendanceToDecide listAttendanceToDecide',
         'listCheckInsToReview listCheckInsToReview',
         'listRegularisations listRegularisations',
+        'readAttendanceDayCounts readAttendanceDayCounts',
+        'readAttendanceDecision readAttendanceDecision',
         'readMyAttendanceMonth readMyAttendanceMonth',
         'readTeamAttendanceDay readTeamAttendanceDay',
         'readTeamAttendanceMonth readTeamAttendanceMonth',
@@ -375,6 +396,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'getLeaveScreen getLeaveScreen',
         'getLeaveWithdrawal getLeaveWithdrawal',
         'listEmployees listEmployees',
+        'readDaysOff readDaysOff',
+        'readLeaveAway readLeaveAway',
+        'readLeavePreview readLeavePreview',
+        'readLeaveRequest readLeaveRequest',
       ],
     },
   },

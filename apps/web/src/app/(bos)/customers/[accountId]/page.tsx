@@ -8,6 +8,7 @@ import { listAccountDuplicates } from '../../../../actions/duplicates';
 import { accountProjects } from '../../../../actions/projects';
 import { listAccountLoans } from '../../../../actions/loans';
 import { AccountScreen } from '../../../../components/customers/account-screen';
+import { ErasureWaitsLine } from '../../../../components/privacy/erasure-waits-line';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
 import { Page } from '../../../../components/shell/page';
@@ -75,6 +76,7 @@ export default async function AccountPage({
   return view.ok ? (
     <AccountScreen
       initial={view.data}
+      notice={view.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
       companies={companyNames(access)}
       {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
       {...(can('documents.read', 'own') ? { documentLimit: documentLimit() } : {})}
