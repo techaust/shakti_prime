@@ -17,6 +17,14 @@ import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export {
+  DAY,
+  HOUR,
+  homeDayClock,
+  removeHomeDay,
+  seedHomeDay,
+  type HomeDayData,
+} from './home-day-fixture';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 // The database's own time, for a test that reads its rows back by their day.
