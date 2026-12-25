@@ -228,7 +228,7 @@ The skipped cases are those the specs keep for another screen.
 
 *After the journeys, at `484abc76c`:* the whole `pnpm lint` passed; Prettier over the slice's files and `copy-lint` clean; the web folders `my-work`, `schedule` and `projects` 148 passed; `leave-withdrawal`, `subsidy`, `booked-and-away`, `who-decides` and `schedule` of the commands' suites 213 passed (5 files). Only this run file changed after it. An earlier folder lint of today ended in a crash of node for want of memory and yet said 0, so the whole lint above is the one that counts.
 
-*Pictures:* every one the journeys took on the schedule was looked at, and *Somebody else has to go* with five visits, folded and open, on the phone and in dark. For that picture an engineer was taken off his projects in the local test database, which is therefore used.
+*Pictures:* those the journeys took on the schedule, and of leave, claims, roles, a project and the salary sheet, were looked at on the phone, and part of them in light or dark; and *Somebody else has to go* with five visits, folded and open, on the phone and in dark. For that picture an engineer was taken off his projects in the local test database, which is therefore used.
 
 *Open:* nothing of the brief. `typed-commas.test.ts` fails on this branch until `bed1f27f3` is taken in. The security suite was not run whole again after `83b271ff6`, since only one test, formatting and the types of one test changed.
 
