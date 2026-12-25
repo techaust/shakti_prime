@@ -4,9 +4,11 @@ import {
   type LeaveRequestRowDto,
   type PermissionGrant,
   type PersonFiguresDto,
+  type PersonStandingDto,
   type StaffPageDto,
   type StaffRowDto,
 } from '@shakti/contracts';
+import type { ReactNode } from 'react';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageMarkup } from '../../../../screens/render-page';
 
@@ -24,6 +26,10 @@ const actions = vi.hoisted(() => ({
   createEmployee: vi.fn(),
   updateEmployee: vi.fn(),
   deactivateEmployee: vi.fn(),
+  reinstateEmployee: vi.fn(),
+  cancelLeaving: vi.fn(),
+  readEmployeeLeaving: vi.fn(),
+  readPersonStanding: vi.fn(),
 }));
 
 vi.mock('next/navigation', () => ({
@@ -54,6 +60,16 @@ vi.mock('../../../../auth/current-principal', () => ({
     }),
 }));
 vi.mock('../../../../actions/hr', () => actions);
+// The menu is fetched when the pointer reaches it; here it stands open under its button's name.
+vi.mock('@shakti/ui/more-menu', () => ({
+  MoreMenu: ({ label, items }: { label: string; items: { id: string; label: ReactNode }[] }) => (
+    <ul aria-label={label}>
+      {items.map((item) => (
+        <li key={item.id}>{item.label}</li>
+      ))}
+    </ul>
+  ),
+}));
 vi.mock('../../../../actions/attendance', () => ({
   listAttendanceSites: actions.listAttendanceSites,
 }));
@@ -105,9 +121,20 @@ const found = (
   nextCursor: string | null = null,
 ) => ok<StaffPageDto>({ counts, rows, nextCursor });
 
+const NOTHING: PersonStandingDto = {
+  openLeads: [],
+  visits: [],
+  leaveToDecide: [],
+  correctionsToDecide: [],
+  claimsToDecide: [],
+  teams: [],
+};
+
 beforeEach(() => {
   vi.clearAllMocks();
   as(HR);
+  actions.readEmployeeLeaving.mockReturnValue(ok({ signIn: 'open', someoneTold: true }));
+  actions.readPersonStanding.mockReturnValue(ok(NOTHING));
 });
 
 describe('Staff', () => {
@@ -202,6 +229,14 @@ describe('Staff', () => {
     expect(await page({ view: 'left', q: 'zz' })).toContain('Nobody by that name here');
     actions.listStaff.mockReturnValue(refused());
     expect(await page()).toContain('The staff list did not load');
+  });
+
+  it('has somebody whose last day is still to come among who works here, with that day', async () => {
+    actions.listStaff.mockReturnValue(found([row({ leftOn: '2027-01-31', missing: ['leave'] })]));
+    expect(await page({ view: 'here' })).toContain('Leaves on 31-01-2027');
+    expect(await page({ view: 'missing' })).toContain('Leaves on 31-01-2027');
+    actions.listStaff.mockReturnValue(found([row({ leftOn: '2026-11-30' })]));
+    expect(await page({ view: 'left' })).not.toContain('Leaves on');
   });
 
   it('is not there for whoever approves no leave', async () => {
@@ -346,7 +381,7 @@ describe('one person', () => {
     expect(html).not.toContain('href="/hr/people"');
   });
 
-  it('keeps the record of who left, with nothing to change', async () => {
+  it('keeps the record of who left, with nothing to change but to put them back', async () => {
     const html = await one(sheet({ active: false, leftOn: '2026-11-30' }));
     expect(html).toContain('Left on 30-11-2026');
     expect(html).not.toContain('Change details');
@@ -365,6 +400,78 @@ describe('one person', () => {
     actions.readPersonFigures.mockReturnValue(refused());
     const html = await pageMarkup(await open());
     expect(html).toContain('The month at work and the incentives did not load');
+    expect(html).toContain('Leave asked for');
+  });
+});
+
+describe('leaving and coming back', () => {
+  const ASK = 'Ask for leave for them';
+  const BACK = 'Put back on the list';
+  const LEFT = { active: false, leftOn: '2026-11-30' };
+  const LEAVES = { leftOn: '2027-01-31' };
+
+  it('offers HR Mark as left and leave for a person on the staff, one with no sign-in included', async () => {
+    const html = await one(sheet());
+    expect(html).toContain('Mark as left');
+    expect(html).toContain(ASK);
+    expect(html).not.toContain(BACK);
+    expect(html).not.toMatch(/Leaves on|Left on/);
+  });
+
+  it('offers HR to put back on the list one who left, and nothing else', async () => {
+    const html = await one(sheet(LEFT));
+    expect(html).toContain(BACK);
+    expect(html).not.toContain('Mark as left');
+    expect(html).not.toContain(ASK);
+    expect(actions.readEmployeeLeaving).not.toHaveBeenCalled();
+  });
+
+  it('shows a last day still to come, with another day and Take it back for HR alone', async () => {
+    const html = await one(sheet(LEAVES));
+    expect(html).toContain('Leaves on 31-01-2027');
+    expect(html).toContain('Until that day is over they work as before.');
+    expect(html).toContain('Take it back');
+    expect(html).toContain('Change last day');
+    expect(html).toContain(ASK);
+    expect(html).not.toContain('Mark as left');
+    expect(html).not.toContain(BACK);
+    as(LEAD);
+    const reader = await one(sheet(LEAVES));
+    expect(reader).toContain('Leaves on 31-01-2027');
+    expect(reader).not.toContain('Take it back');
+    expect(reader).not.toContain('Change last day');
+  });
+
+  it('offers neither to anyone else, and asks nothing about it', async () => {
+    as(LEAD);
+    for (const over of [{}, LEFT]) {
+      const html = await one(sheet({ ...over, userId: newId() }));
+      expect(html).not.toContain('Mark as left');
+      expect(html).not.toContain(BACK);
+    }
+    expect(actions.readEmployeeLeaving).not.toHaveBeenCalled();
+    expect(actions.readPersonStanding).not.toHaveBeenCalled();
+  });
+
+  it('says for HR what still stands in the name of who left, and of nobody at work', async () => {
+    const user = newId();
+    actions.readPersonStanding.mockReturnValue(
+      ok({ ...NOTHING, openLeads: null, leaveToDecide: [{ entityId: 3, count: 2 }] }),
+    );
+    const html = await one(sheet({ ...LEFT, userId: user }));
+    expect(actions.readPersonStanding).toHaveBeenCalledWith({ userId: user });
+    expect(html).toContain('Still in the name of Mohan Lal');
+    expect(html).toContain('2 leave decisions to make');
+    expect(html).toContain('Agro Solar Hub');
+    expect(html).toContain('An Executive also sees what is not shown here');
+    expect(await one(sheet({ userId: user }))).not.toContain('Still in the name of');
+  });
+
+  it('says that what stands in their name did not load, and shows the person all the same', async () => {
+    actions.readPersonStanding.mockReturnValue(refused());
+    const html = await one(sheet({ ...LEFT, userId: newId() }));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(BACK);
     expect(html).toContain('Leave asked for');
   });
 });
@@ -416,6 +523,13 @@ describe("a leave on a person's page", () => {
     expect(html).not.toMatch(CANCEL);
     expect(html).not.toMatch(TAKE_BACK);
     expect(html).not.toContain('What you can do');
+  });
+
+  it('keeps each date, and the days, on one line', async () => {
+    const html = await withLeave({});
+    expect(html).toContain('whitespace-nowrap">Mon 07-12-2026<');
+    expect(html).toContain('whitespace-nowrap">Wed 09-12-2026<');
+    expect(html).toContain('whitespace-nowrap tabular-nums">3 days<');
   });
 
   it('tells leave taken back while it waited from approved leave that was cancelled', async () => {

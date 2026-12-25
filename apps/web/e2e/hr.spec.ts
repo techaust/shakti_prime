@@ -552,7 +552,7 @@ test.describe('as HR, somebody new on the staff', () => {
     const name = `Journey joiner ${String(Date.now()).slice(-8)}`;
     // RCREF's own staff: the seed gives it one person, and no leave journey asks there.
     const { company, person: manager } = SALARY_SHEET_JOURNEY.phone;
-    const today = dmy(new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10));
+    const yesterday = dmy(new Date(Date.now() - 18.5 * 3_600_000).toISOString().slice(0, 10));
 
     await page.goto('/hr/people');
     await page.getByRole('link', { name: 'Add a person' }).click();
@@ -577,7 +577,7 @@ test.describe('as HR, somebody new on the staff', () => {
     await expectNoAxeViolations(page);
     await page.getByLabel('Works under').selectOption({ label: 'Nobody' });
     await page.getByLabel('Shift', { exact: true }).selectOption({ label: 'No shift yet' });
-    await page.getByLabel('Joined on').fill(today);
+    await page.getByLabel('Joined on').fill(yesterday);
     await page.getByRole('button', { name: 'Add the person' }).click();
 
     // Their page says what is missing, and its button opens the form on that box.
@@ -620,25 +620,21 @@ test.describe('as HR, somebody new on the staff', () => {
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
     await expect(page.getByText('+91 98290 11223')).toBeVisible();
 
-    // Their last day is asked for, and they stand under Left from then on.
-    await fromMore(page, name, 'Has left');
-    const question = page.getByRole('alertdialog', { name: `Has ${name} left?` });
-    await question.getByRole('button', { name: 'Yes, has left' }).click();
+    // Their last day is asked for, and they stand under Left from the day after it. What a last day
+    // still to come does is `person-leaves.spec.ts`.
+    await fromMore(page, name, 'Mark as left');
+    const question = page.getByRole('alertdialog', { name: `Mark ${name} as left?` });
+    await question.getByRole('button', { name: 'Mark as left' }).click();
     await expect(question.getByText('Type their last day.')).toBeVisible();
-    // A last day still to come is not taken: until it has passed the person works as before.
-    const tomorrow = dmy(new Date(Date.now() + 29.5 * 3_600_000).toISOString().slice(0, 10));
-    await question.getByLabel('Last day on the staff').fill(tomorrow);
-    await question.getByRole('button', { name: 'Yes, has left' }).click();
-    await expect(question.getByText('Enter this on or after the last day.')).toBeVisible();
-    await question.getByLabel('Last day on the staff').fill(today);
+    await question.getByLabel('Last day on the staff').fill(yesterday);
     await expectNoAxeViolations(page);
-    await question.getByRole('button', { name: 'Yes, has left' }).click();
-    await expect(page.getByText(`${name} is under Left from now on.`)).toBeVisible();
+    await question.getByRole('button', { name: 'Mark as left' }).click();
+    await expect(page.getByText(`Left on ${yesterday}`)).toBeVisible();
     await page.goto('/hr/people?view=left');
     await (
       await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))
     ).fill(name);
-    await expect(rowOf(dataGrid(page, 'People who have left'), name)).toContainText(today);
+    await expect(rowOf(dataGrid(page, 'People who have left'), name)).toContainText(yesterday);
     await expectNoAxeViolations(page);
   });
 });

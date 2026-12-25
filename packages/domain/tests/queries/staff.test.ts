@@ -14,6 +14,7 @@ import {
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
 import { attendancePerson } from '../../src/hr/attendance-load';
 import { readIncentiveStatement } from '../../src/queries/hr/incentives';
@@ -47,6 +48,9 @@ let gm: Person;
 let lead: Person;
 let member: Person;
 let ruleId: string;
+
+/** A day in India so many days from now, by the clock the database reads. */
+const daysFromNow = (n: number): string => istCalendarDate(new Date(Date.now() + n * 86_400_000));
 
 const insertStaff = async (
   name: string,
@@ -255,6 +259,27 @@ describe('listStaff', () => {
     const [gone] = await all(exec.principal, { view: 'left' });
     expect(gone).toMatchObject({ id: left, leftOn: '2026-06-30' });
     expect(Object.keys(gone ?? {})).not.toContain('missing');
+  });
+
+  it('has somebody whose last day is still to come among who works here, until it is over', async () => {
+    const name = `Leaver ${newId().slice(-12)}`;
+    // The column of the record says no from the moment a last day is given; the day decides.
+    const id = await insertStaff(name, { leftOn: daysFromNow(30), shiftId: shift });
+    const under = (view: string) => all(hr.principal, { view, q: name });
+    const lastDay = (day: string) =>
+      asMigrator((m) => m`update employees set left_on = ${day} where id = ${id}`);
+    for (const day of [daysFromNow(30), daysFromNow(0)]) {
+      await lastDay(day);
+      expect(await under('here')).toMatchObject([{ id, leftOn: day }]);
+      expect(await under('missing')).toMatchObject([{ id, missing: ['manager', 'leave'] }]);
+      expect(await under('left')).toEqual([]);
+      expect((await figures(hr.principal, id)).missing).toEqual(['manager', 'leave']);
+    }
+    await lastDay(daysFromNow(-1));
+    expect(await under('here')).toEqual([]);
+    expect(await under('missing')).toEqual([]);
+    expect(await under('left')).toMatchObject([{ id, leftOn: daysFromNow(-1) }]);
+    expect(await figures(hr.principal, id)).not.toHaveProperty('missing');
   });
 
   it('asks for no manager of an Executive, in the company they are one of', async () => {

@@ -32,6 +32,7 @@ import {
 import { withdrawLeave } from '../../src/commands/hr/leave';
 import { attendancePerson } from '../../src/hr/attendance-load';
 import { isoWeekday, spanDays } from '../../src/hr/leave-days';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { attendanceMonthTotals } from '../../src/queries/hr/attendance';
 import { getLeaveWithdrawal } from '../../src/queries/hr/hr';
@@ -804,6 +805,18 @@ describe('a payee not on the staff list', () => {
     const again = () =>
       asPrincipal(accounts, (ctx) => checkSalarySheetMonth(ctx, { entityId: E, month: month(M) }));
     expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: unlinked });
+    // A last day still to come leaves them on the staff; one gone by does not.
+    const lastDay = (day: string) =>
+      asMigrator(
+        (m) => m`update employees set left_on = ${day}, active = false where id = ${unlinked}`,
+      );
+    await lastDay(istCalendarDate(new Date(Date.now() + 30 * 86_400_000)));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: unlinked });
+    await lastDay(dayOf(M, 2));
+    expect((await again()).warnings.payeesNotOnStaff[0]).toMatchObject({ employeeId: null });
+    await asMigrator(
+      (m) => m`update employees set left_on = null, active = true where id = ${unlinked}`,
+    );
     // Two of that name: nobody can say whose it is.
     const second = newId();
     await asMigrator(
