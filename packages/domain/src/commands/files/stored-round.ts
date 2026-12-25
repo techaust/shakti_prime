@@ -11,6 +11,7 @@ import {
 } from '@shakti/contracts';
 import { sql } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { assertConfigScope } from '../crm/config-scope';
 import { assertEntityInScope } from '../imports/shared';
 
 /*
@@ -132,6 +133,8 @@ export const releaseStoredRound = defineCommand({
   output: StoredRoundReleasedDto,
   auditFields: ['files', 'reason'],
   async handler(ctx, input) {
+    // The round goes through every company's files, so its word is for every company.
+    await assertConfigScope(ctx, null);
     const [row] = (await ctx.tx.execute(sql`
       select app.release_stored_round(${input.stopId}::uuid, ${input.files}::bigint) as released`)) as unknown as {
       released: boolean;

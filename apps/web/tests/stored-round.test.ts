@@ -535,12 +535,11 @@ describe('a database that was put back from a copy', () => {
   async function letGoOn(store: FileStore) {
     const standing = await stop(store);
     if (standing === undefined) throw new Error('nothing has stopped');
-    await executeCommand(
-      await createTestPrincipal('executive', [1]),
-      { entityIds: [1] },
-      releaseStoredRound,
-      { stopId: standing.id, files: standing.files, reason: 'Looked through with the developer' },
-    );
+    await executeCommand(await createTestPrincipal('executive'), {}, releaseStoredRound, {
+      stopId: standing.id,
+      files: standing.files,
+      reason: 'Looked through with the developer',
+    });
   }
 
   it('deletes none of the fifteen files of thirty-five whose rows it lost, past rounds in place', async () => {
@@ -673,13 +672,13 @@ describe('a database that was put back from a copy', () => {
     const standing = await stop(store);
     expect(standing).toMatchObject({ files: 9 });
     const release = (who: Principal, input: Record<string, unknown> = {}) =>
-      executeCommand(who, { entityIds: [1] }, releaseStoredRound, {
+      executeCommand(who, {}, releaseStoredRound, {
         stopId: standing?.id,
         files: 9,
         reason: 'Looked through with the developer',
         ...input,
       });
-    const executive = await createTestPrincipal('executive', [1]);
+    const executive = await createTestPrincipal('executive');
     await expect(release(await createTestPrincipal('general_manager', [1]))).rejects.toMatchObject({
       code: 'forbidden',
     });

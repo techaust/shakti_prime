@@ -35,6 +35,7 @@ import {
   checkStoredRound,
   deleteUnheldFile,
   recordStoredRound,
+  releaseStoredRound,
 } from '../../src/commands/files/stored-round';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { attachWhatsAppMedia, recordInboundWhatsApp } from '../../src/commands/messaging/platform';
@@ -1051,11 +1052,19 @@ describe('the round of stored files, its two writes', () => {
     expect(next).toContain(second);
     expect(next).not.toContain(both);
     expect([...(await told(1)), ...(await told(2))]).toEqual([]);
-    // Over, nobody else is told.
+    // Over, nobody else is told. The word is for every company, and an Executive's own.
     const late = await staff([{ entityId: 1, roleKey: 'executive' }]);
-    await asMigrator(
-      (m) => m`update retention_runs set finished_at = now() where id = ${stop?.id ?? ''}`,
-    );
+    const word = { stopId: stop?.id, files: 3, reason: 'Looked through with the developer' };
+    await expect(
+      run(await createTestPrincipal('general_manager'), releaseStoredRound, word),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(run(worker, releaseStoredRound, word)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(
+      executeCommand(exec, { entityIds: [E] }, releaseStoredRound, word),
+    ).rejects.toMatchObject({ code: 'forbidden', details: { reason: 'config_group_scope' } });
+    await run(exec, releaseStoredRound, word);
     expect((await told(1)).map((n) => n.userId)).not.toContain(late);
   });
 });

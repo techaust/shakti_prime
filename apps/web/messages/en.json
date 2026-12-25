@@ -4637,6 +4637,7 @@
       "verdict": "Harmful content check",
       "sanitising": "How the file was prepared",
       "regionsMasked": "Numbers covered",
+      "files": "Files with no record",
       "rejectReason": "Why it was refused",
       "scanStatus": "What the check found",
       "consentPurpose": "What the consent covers",

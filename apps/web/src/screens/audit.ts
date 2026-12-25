@@ -1320,6 +1320,7 @@ const FIELD_KINDS = [
   ['verdict', 'scanVerdict'],
   ['sanitising', 'sanitising'],
   ['regionsMasked', 'number'],
+  ['files', 'number'],
   ['rejectReason', 'errorCode'],
   ['scanStatus', 'scanStatus'],
   // Printed documents
