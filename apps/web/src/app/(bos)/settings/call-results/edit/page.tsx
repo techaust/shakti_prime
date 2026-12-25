@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { listDispositions } from '../../../../../actions/crm-settings';
 import { OutcomesForm } from '../../../../../components/pipelines/outcomes-form';
+import { FreshForm } from '../../../../../components/settings-work/fresh-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
 import { SharedNote } from '../../../../../components/settings-work/shared-note';
 import { Page } from '../../../../../components/shell/page';
@@ -51,15 +52,17 @@ export default async function CallResultsEditPage({
     line: segment === null ? '' : inSentence(lines(segment)),
   };
   return (
-    <OutcomesForm
-      key={back}
-      scope={{ entityId, segment }}
-      whose={t(
-        `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
-        values,
-      )}
-      initial={read.data.dispositions}
-      back={back}
-    />
+    <FreshForm>
+      <OutcomesForm
+        key={back}
+        scope={{ entityId, segment }}
+        whose={t(
+          `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
+          values,
+        )}
+        initial={read.data.dispositions}
+        back={back}
+      />
+    </FreshForm>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { scoreRules } from '../../../../../actions/crm-settings';
 import { ScoreForm } from '../../../../../components/pipelines/score-form';
+import { FreshForm } from '../../../../../components/settings-work/fresh-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
 import { SharedNote } from '../../../../../components/settings-work/shared-note';
 import { Page } from '../../../../../components/shell/page';
@@ -51,16 +52,18 @@ export default async function ScoreEditPage({
     line: segment === null ? '' : inSentence(lines(segment)),
   };
   return (
-    <ScoreForm
-      key={back}
-      scope={{ entityId, segment }}
-      whose={t(
-        `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
-        values,
-      )}
-      initial={read.data.rules}
-      sources={read.data.sources}
-      back={back}
-    />
+    <FreshForm>
+      <ScoreForm
+        key={back}
+        scope={{ entityId, segment }}
+        whose={t(
+          `whose.${entityId === null ? 'all' : 'company'}.${segment === null ? 'all' : 'line'}`,
+          values,
+        )}
+        initial={read.data.rules}
+        sources={read.data.sources}
+        back={back}
+      />
+    </FreshForm>
   );
 }

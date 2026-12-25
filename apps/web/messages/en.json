@@ -15984,6 +15984,7 @@
     "offline": "You are not connected to the internet, so this page stays open. Try again once you are connected.",
     "loadingList": "Loading the list",
     "loadingForm": "Loading the form",
+    "formOffline": "You are not connected to the internet. The form opens once you are.",
     "nothingToSave": "Nothing has changed, so there is nothing to save.",
     "cancel": "Cancel",
     "keepEditing": "Keep editing",

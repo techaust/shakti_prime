@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { listDocumentRequirements } from '../../../../../actions/documents';
 import { PaperForm } from '../../../../../components/documents/paper-form';
+import { FreshForm } from '../../../../../components/settings-work/fresh-form';
 import { ReadFailed } from '../../../../../components/settings-work/read-failed';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
@@ -50,15 +51,17 @@ export default async function PaperEditPage({
   );
   if (paper === undefined) notFound();
   return (
-    <PaperForm
-      key={paper.id}
-      entityId={entityId}
-      company={company}
-      flow={flow}
-      papers={papers.data}
-      paper={paper}
-      firstStep={paper.stepKey}
-      back={back}
-    />
+    <FreshForm>
+      <PaperForm
+        key={paper.id}
+        entityId={entityId}
+        company={company}
+        flow={flow}
+        papers={papers.data}
+        paper={paper}
+        firstStep={paper.stepKey}
+        back={back}
+      />
+    </FreshForm>
   );
 }
