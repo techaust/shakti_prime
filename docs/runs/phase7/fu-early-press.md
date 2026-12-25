@@ -288,6 +288,8 @@ For somebody who has not seen this lane. The code is in `packages/ui/src/early-p
 - **Build and weights at 86f6da944: all 199 pages within their limits, none raised.** The nearest are `/inbox` (192.9 of 193 kB) and `/knowledge/files/[knowledgeFileId]` (188.9 of 189). Next's build shares its own parts out in two ways, and in the other one every page weighs 0.5 kB more, so a later merge can push these two over without touching them.
 - **Journeys, desktop light, after a new seed, at 86f6da944's build: 79 passed, none failed** (`early-press`, the areas, `stock-counts`; `--ignore-snapshots --retries=0`). The first run, at 12c5bbfa2, had 74 passed and 5 failed (below).
 
+- **The mends taken out of the served page, one build, light:** without N1 to N4 five journeys fail (the word typed on, the other form's box, the date without dashes, the page that stays, Enter on *Do not send*); without the rest five more (Escape on that button, the order's lines that come later, and the three of N5, which then see two records or two posts). The file was put back each time.
+
 **The five that failed in the first run**
 
 | Journey | Cause | What was done |
@@ -300,7 +302,7 @@ For somebody who has not seen this lane. The code is in `packages/ui/src/early-p
 
 **In the second run** four others failed or did not run: three because the journey could not read the script from the page once it held a `<` (mended in ce1f3e0ad), and the profile's three because the file had changed that person's password before: run the seed first. All pass now.
 
-**Not run on the joined tree:** the whole lint, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, the mends taken out in the browser, web's suites. `check-doc-links.py` names two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them.
+**Not run on the joined tree:** the whole lint, dark and phone, the journeys of the pages whose dialogs and Save buttons changed, web's suites. `check-doc-links.py` names two lines, in `fu-label-files.md` and `vs-assistants.md`, both as `join/two` has them.
 
 **Next,** from the worktree, after `. tools/integration/lib.sh`, each through `bash tools/integration/heavy.sh`:
 1. `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` (the journeys need it).
