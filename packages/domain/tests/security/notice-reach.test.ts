@@ -153,6 +153,19 @@ const rolesIn = (rows: readonly { user_id: string }[]): StaffRoleKey[] => {
 };
 
 type Ask = (tx: Tx, r: Records, maker: string) => Promise<{ user_id: string }[]>;
+/** Who is told of a claim on the order's goods, raised by somebody who is none of these people. */
+const warrantyPeople = async (tx: Tx, r: Records): Promise<{ user_id: string }[]> => {
+  const claim = newId();
+  await bare(
+    tx,
+    () => tx`insert into warranty_claims (id, entity_id, claim_no, account_id, sales_order_id, item_id,
+               reported_fault, state, created_by)
+      select ${claim}, entity_id, so_no, account_id, id, ${newId()}, 'It does not start', 'raised', ${newId()}
+        from sales_orders where id = ${r.order}`,
+  );
+  return tx`select user_id from app.notice_warranty_people(${E}::smallint, ${claim}::uuid)`;
+};
+
 /** Every definer that picks people by their role or a grant, beside the maker of the record. */
 const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[] }> = {
   'app.notice_order_people': {
@@ -190,6 +203,20 @@ const PICKED: Record<string, { kinds: NoticeType[]; ask: Ask; by: StaffRoleKey[]
       return tx`select user_id from app.notice_reservation_people(${E}::smallint, ${r.order}::uuid, ${maker}::uuid)`;
     },
     by: ['inventory_manager'],
+  },
+  'app.notice_warranty_people': {
+    kinds: ['warranty_claim_raised'],
+    ask: warrantyPeople,
+    by: ['inventory_manager'],
+  },
+  'app.notice_warranty_people with no Inventory Manager': {
+    kinds: ['warranty_claim_raised'],
+    ask: async (tx, r) => {
+      await tx`delete from user_entity_roles where entity_id = ${E}
+                 and role_id = (select id from roles where key = 'inventory_manager')`;
+      return warrantyPeople(tx, r);
+    },
+    by: ['executive'],
   },
   'app.notice_feedback_people': {
     kinds: ['feedback_received'],
