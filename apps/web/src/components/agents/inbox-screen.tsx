@@ -45,6 +45,7 @@ import {
   type InboxDecision,
   type InboxPress,
 } from '../../screens/inbox';
+import { firstInSight, FIRST_ROW, FirstOpen } from '../assistants/first-open';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
@@ -392,8 +393,7 @@ export function InboxScreen({
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     // The first item is open only where it is in sight.
-    const part = beside.current?.querySelector('[data-first-open]');
-    const inSight = (part?.getClientRects().length ?? 0) > 0;
+    const inSight = firstInSight(beside.current);
     keys.current?.onInboxKey(event, {
       shown,
       inOrder,
@@ -499,7 +499,7 @@ export function InboxScreen({
           <ListBeside
             listLabel={t('list.label')}
             list={
-              <div className="@2xl:[&_[data-first]]:border-accent @2xl:[&_[data-first]]:bg-accent-soft flex flex-col gap-5 @2xl:[&_[data-first]]:border-l-2 @2xl:[&_[data-first]]:pl-3">
+              <div className={`flex flex-col gap-5 ${FIRST_ROW}`}>
                 {groups.map((g) => (
                   <InboxGroupRows
                     key={g.group}
@@ -607,9 +607,7 @@ export function InboxScreen({
               first === undefined || chosenId !== null ? (
                 <p className="text-text-muted">{t('list.nothingChosen')}</p>
               ) : (
-                <section aria-label={whatOf(first)} data-first-open="" className="contents">
-                  {opening(first)}
-                </section>
+                <FirstOpen label={whatOf(first)}>{opening(first)}</FirstOpen>
               )
             }
           />

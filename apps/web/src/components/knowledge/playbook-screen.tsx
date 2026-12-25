@@ -35,6 +35,7 @@ import {
   type PlaybookLook,
 } from '../../screens/playbook';
 import { useEarly } from '../assistants/early';
+import { firstInSight, FIRST_ROW, FirstOpen } from '../assistants/first-open';
 import { useRowInSight } from '../assistants/row-in-sight';
 import { FailureMessage } from '../screens/failure';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -80,7 +81,10 @@ export function PlaybookScreen({
 }: {
   look: PlaybookLook;
   page: PlaybookPageDto;
-  /** The rule the address names, as the server read it for this person. */
+  /**
+   * The rule the address names, as the server read it for this person; with none named, the first
+   * of the list, which stands beside it only where there is room.
+   */
   review?: PlaybookReviewDto | undefined;
   people?: PlaybookPeopleDto | undefined;
   /** The address names a rule this person cannot open. */
@@ -118,7 +122,8 @@ export function PlaybookScreen({
     setReview(opened);
   }
   const rule = review?.directive;
-  useRowInSight(rule?.id);
+  const named = look.rule !== undefined;
+  useRowInSight(named ? rule?.id : undefined);
   const first = new Set(page.directives.map((d) => d.id));
   const rules = [...page.directives, ...below.filter((d) => !first.has(d.id))].map((d) =>
     // The open rule is read again while its check runs, and its row follows.
@@ -206,12 +211,15 @@ export function PlaybookScreen({
     const shortcut = playbookShortcut(event);
     if (shortcut === undefined) return;
     event.preventDefault();
+    // A rule nobody chose is open only where it is in sight.
+    const inSight = named || firstInSight(document);
     if (shortcut === 'approve') {
-      if (canApprove && review !== undefined && approvable(review)) act({ kind: 'approve' });
+      if (inSight && canApprove && review !== undefined && approvable(review))
+        act({ kind: 'approve' });
       return;
     }
-    const next = stepDirective(rules, rule?.id, shortcut === 'next' ? 1 : -1);
-    if (next !== undefined && next !== rule?.id) router.push(hrefOf(next), { scroll: false });
+    const next = stepDirective(rules, inSight ? rule?.id : undefined, shortcut === 'next' ? 1 : -1);
+    if (next !== undefined && next !== look.rule) router.push(hrefOf(next), { scroll: false });
   });
   useEarly(EARLY);
   useEffect(() => {
@@ -224,10 +232,36 @@ export function PlaybookScreen({
   if (rules.length === 0 && rule === undefined && !gone && ruleFailure === undefined) return empty;
 
   const state = look.state ?? 'draft';
+  const pane =
+    review === undefined
+      ? null
+      : {
+          id: review.directive.id,
+          label: review.directive.title,
+          body: (
+            <RulePane
+              review={review}
+              people={people}
+              companyName={
+                review.directive.entityId === null
+                  ? undefined
+                  : names.get(review.directive.entityId)
+              }
+              checkWait={waited?.id === checkingId ? waited?.wait : undefined}
+              canApprove={canApprove}
+              failure={
+                asked === undefined ? (
+                  <FailureMessage failure={approve.failure ?? retire.failure ?? settle.failure} />
+                ) : null
+              }
+              onAct={act}
+            />
+          ),
+        };
   return (
     <div
       className="flex min-w-0 flex-col gap-4"
-      data-beside-open={rule === undefined ? undefined : ''}
+      data-beside-open={named && rule !== undefined ? '' : undefined}
     >
       {gone ? <NoticeBand tone="plain" title={t('review.gone')} /> : null}
       <FailureMessage failure={ruleFailure} />
@@ -237,11 +271,15 @@ export function PlaybookScreen({
           rules.length === 0 ? (
             empty
           ) : (
-            <div className="flex min-w-0 flex-col gap-3">
+            <div className={`flex min-w-0 flex-col gap-3 ${FIRST_ROW}`}>
               <BesideRows label={t(`list.${state}`)}>
                 {rules.map((d) => (
-                  <BesideRow key={d.id} id={d.id} chosen={d.id === rule?.id}>
-                    <Link href={hrefOf(d.id)} scroll={false}>
+                  <BesideRow key={d.id} id={d.id} chosen={named && d.id === rule?.id}>
+                    <Link
+                      href={hrefOf(d.id)}
+                      scroll={false}
+                      data-first={!named && d.id === rule?.id ? '' : undefined}
+                    >
                       <span className="flex min-w-0 items-baseline justify-between gap-3">
                         <span className="min-w-0 font-medium break-words">{d.title}</span>
                         <time
@@ -290,42 +328,20 @@ export function PlaybookScreen({
             </div>
           )
         }
-        chosen={
-          review === undefined
-            ? null
-            : {
-                id: review.directive.id,
-                label: review.directive.title,
-                body: (
-                  <RulePane
-                    review={review}
-                    people={people}
-                    companyName={
-                      review.directive.entityId === null
-                        ? undefined
-                        : names.get(review.directive.entityId)
-                    }
-                    checkWait={waited?.id === checkingId ? waited?.wait : undefined}
-                    canApprove={canApprove}
-                    failure={
-                      asked === undefined ? (
-                        <FailureMessage
-                          failure={approve.failure ?? retire.failure ?? settle.failure}
-                        />
-                      ) : null
-                    }
-                    onAct={act}
-                  />
-                ),
-              }
-        }
+        chosen={named ? pane : null}
         back={
           <Link href={hrefOf()} scroll={false}>
             <BackIcon aria-hidden className={ICON_SIZE.inline} />
             {t('review.back')}
           </Link>
         }
-        nothing={<p className="text-text-muted py-2">{t('review.nothingChosen')}</p>}
+        nothing={
+          pane === null ? (
+            <p className="text-text-muted py-2">{t('review.nothingChosen')}</p>
+          ) : (
+            <FirstOpen label={pane.label}>{pane.body}</FirstOpen>
+          )
+        }
       />
       {rules.length < 2 ? null : (
         <KeysFold
