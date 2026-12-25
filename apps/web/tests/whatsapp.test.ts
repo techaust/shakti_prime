@@ -298,6 +298,30 @@ describe('the meta_whatsapp handler', () => {
     ]);
   });
 
+  it('greets a new customer whose first word is START, and lifts a STOP by it without a greeting', async () => {
+    const customer = await whatsappCustomer(1);
+    const handle = whatsappHandler(deps());
+    const say = (words: string) =>
+      handle(delivery(one.phoneNumberId, { messages: [text(customer.waId, words)] }), context());
+    const sent = async () => {
+      const [thread] = await threadsOf(customer.waId);
+      return {
+        stopped: thread?.opted_out_at !== null,
+        kinds: (await messagesOf(thread?.id ?? ''))
+          .filter((m) => m.direction === 'outbound')
+          .map((m) => m.kind),
+      };
+    };
+    await say('START');
+    expect(await sent()).toEqual({ stopped: false, kinds: ['template'] });
+    await say('STOP');
+    expect(await sent()).toEqual({ stopped: true, kinds: ['template', 'system'] });
+    // WhatsApp gives a time in whole seconds, and a START of the same second is not after the STOP.
+    await new Promise((done) => setTimeout(done, 1_100));
+    await say('START');
+    expect(await sent()).toEqual({ stopped: false, kinds: ['template', 'system'] });
+  });
+
   it('opts a number out on STOP and queues the one confirmation; HUMAN hands the chat to people', async () => {
     const customer = await whatsappCustomer(1);
     const handle = whatsappHandler(deps());

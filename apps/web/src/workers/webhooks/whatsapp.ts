@@ -483,7 +483,9 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
     }
     // The welcome on a chat's first message (question 2 (a)); a customer who asked for a person
     // with their first word has people answering instead.
-    if (recorded.firstMessage && !recorded.optedOut && keyword === null && platform === null) {
+    // A first word that happens to be START, from a number that never stopped, is a greeting.
+    const greeting = keyword === null || keyword === 'start';
+    if (recorded.firstMessage && !recorded.optedOut && greeting && platform === null) {
       await run(queueWhatsAppMessage, { ...thread, purpose: 'welcome' });
     }
   }
