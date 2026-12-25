@@ -59,7 +59,7 @@ The order, the words and the rule "a line stands while its command would refuse"
 - A line that several companies share is one line with their names, never one for each; more than three names are "and 1 more".
 - On the first morning after the clean start the Executive meets this list with eleven lines: the first one or two stand open with their button, the rest is one line each. It must read in ten seconds.
 
-### Report, 25-12-2026 (cloud VM, seat 1, lane 1145)
+### Report, 26-12-2026 (cloud VM, seat 1, lane 1145)
 
 **What it does now**
 - **Home** says what comes first while a company cannot make its first quote, first purchase or first day at work: eleven lines in one fixed order, each with who takes it, what is missing and a button. The first two stand open, the rest are one line each, a line shared by companies names three and then "and 1 more". It stands in the quiet place, or under what waits. The other roles read "What your work still needs" with whom to ask, and only the lines that stop them. A caller reads that leads do not reach them, why, and turns their own switch on there.
@@ -122,7 +122,10 @@ The order, the words and the rule "a line stands while its command would refuse"
   - `settings-people.spec.ts:186` fills "Line of business" in the lead form, which now asks "What do they want?".
   - `uat.spec.ts:186` presses "Open the lead" and goes on before the lead's page is there, so it stays on the customer's.
   - desktop-dark: 267 passed, 30 skipped, the same seven failed at the same lines and 5 behind them did not run.
-- **Where it stands:** phone is still running. **Next step:** its result, then the report. Nothing is off GitHub.
+  - phone: 284 passed, 13 skipped, the same seven failed and 5 behind them did not run.
+  - What is skipped belongs to another project. Only `first-morning.spec.ts` ran again after its mend, with the whole of desktop-dark and phone; the other files of desktop-light did not, since nothing else changed.
+- **Since the whole security suite** only `first-morning.spec.ts` and this file changed, so no suite had to run again.
+- **Left to others:** the seven journeys above and `ask-start.test.ts` keep CI red until the areas they belong to mend them.
 
 **Checks before the merge**
 - **The whole security suite** (by the coordinator, on 0aff0516d and a fresh database): db 4,055 of 4,055 (130 files); domain 4,715 of 4,716; web 1,071 of 1,075, 3 skipped. Both failures are mended; the two files passed again on a fresh database, `order-views` run after `demo-data`: 14 of 14 (with `demo-data`) and 8 of 8. The whole suite was not run a second time.
@@ -134,16 +137,17 @@ The order, the words and the rule "a line stands while its command would refuse"
 - **Closing checks:** on 5c989263e the whole-repository lint, and the typecheck of db, domain and web (contracts before, unchanged since). The web unit tests, 4,668 passed and 1 skipped, ran whole just before it; the unit tests of domain (4,858), contracts (401) and db (259) ran whole earlier, and no source of theirs has changed since but a test helper's name. Copy lint and the format check are clean.
   The whole lint found five errors in this slice's own test files, which a folder's lint had passed over. They are mended without a change to a rule: among them, the journey now invites its first Executive with `invite-executive`, the script a new environment uses. After that `components/home/first-steps.test.ts` (9), the domain's `first-steps.test.ts` (13) and `first-morning.spec.ts` in the three projects (2, 1 and 1 passed; the demo data's journey runs in desktop-light alone) passed again. The other 22 journey files did not run again, since only test files changed.
 
-**Linux pictures for the lead to make at the integration, as counted before the merge: 13, in each of the three projects.** With `join/two` the six of `home-work.spec.ts` come to them (`home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts`, `home-hr`), of which `home-accounts` was counted already
+**Linux pictures for the lead to make at the integration: 18, in each of the three projects**
 - `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
-- `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`
+- `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`
+- `home-work.spec.ts`: `home-store`, `home-inventory-manager`, `home-project-manager`, `home-field-engineer`, `home-accounts`, `home-hr`. The project manager's comes after the line its journey fails on, so it can be made only once that is mended
 - `settings-people.spec.ts`: `person`, `person-fine`
 - `price-master.spec.ts`: `price-master-kits-empty`
 
-A comparison in desktop-light on this machine, which wrote none, showed 11 of them changed: `home-caller-with-target` did not come to its turn, since its group stops at the first failure, and `price-master-kits-empty` differs by its sentence. Pictures of buying, imports and tax rates differ as well, because `join/two` has drawn those pages anew since their baselines, or because the database had been used by the suites; none by this slice. The list "What is still missing" is masked in the six pictures where it counts items, since other journeys add items.
+The list "What is still missing" is masked wherever it counts items, since other journeys add items. No picture was made here, and none was compared since the merge; before it, a comparison in desktop-light found no change of this slice outside this list.
 
 **Not run, and left open**
-- The other journeys of the repository.
+- The journeys of the repository outside the 24 files.
 - `first-morning.spec.ts` is not part of `e2e:snap`, whose runner has no second server.
 - A person's step of the walk from the staff list to a first check-in on a phone is not in the journey; the staff record, the shift and the leave are.
 
