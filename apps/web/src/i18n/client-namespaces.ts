@@ -232,6 +232,7 @@ export const CLIENT_SCOPES = {
     'companies',
     // J3: Settings › Papers to collect.
     'documents',
+    'fields',
     'files',
     'finance',
     // The header of a page that is one form, and what these settings' own parts say.
