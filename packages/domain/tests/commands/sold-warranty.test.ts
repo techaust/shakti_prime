@@ -1,4 +1,10 @@
-import { newId, type Principal, type RoleKey, type SoldWarrantyDto } from '@shakti/contracts';
+import {
+  newId,
+  SYSTEM_WORKERS_PRINCIPAL_ID,
+  type Principal,
+  type RoleKey,
+  type SoldWarrantyDto,
+} from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -15,6 +21,7 @@ import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sin
 import { executeQuery } from '../../src/command/execute';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
 import {
   identifyWarrantySerial,
   raiseWarrantyClaim,
@@ -402,6 +409,46 @@ describe('the state of the claim, for its seller', () => {
     });
   });
 
+  it('goes with its order when two customers are joined, and back when that is undone', async () => {
+    const kept = await soldOrder(base());
+    const joined = await soldOrder(base());
+    const before = await raise(converter, inputOf(joined));
+    const customerOf = async (claimId: string) =>
+      (
+        await asMigrator(
+          (m) => m<{ id: string }[]>`
+            select account_id::text as id from warranty_claims where id = ${claimId}`,
+        )
+      )[0]?.id;
+    const act = (command: AnyCommand, input: unknown) =>
+      asPrincipal(executive, (context) =>
+        runCommand(command, { context, audit, outbox }, input),
+      ) as Promise<{ id: string }>;
+    const merge = await act(mergeCustomers, {
+      entityId: E,
+      keptAccountId: kept.accountId,
+      mergedAccountId: joined.accountId,
+    });
+    expect(await customerOf(before.id)).toBe(kept.accountId);
+    // One raised while they are joined names the kept customer, by its order.
+    const second = await soldOrder({ ...base(), accountId: kept.accountId });
+    const own = await raise(converter, inputOf(second));
+    await asPrincipal(stores, (context) =>
+      runCommand(
+        rejectWarrantyClaim,
+        { context, audit, outbox },
+        { entityId: E, claimId: before.id, rejectedReason: 'Not a fault' },
+      ),
+    );
+    const during = await raise(converter, inputOf(joined));
+    expect(await customerOf(during.id)).toBe(kept.accountId);
+
+    await act(unmergeCustomers, { entityId: E, mergeId: merge.id });
+    expect(await customerOf(before.id)).toBe(joined.accountId);
+    expect(await customerOf(during.id)).toBe(joined.accountId);
+    expect(await customerOf(own.id)).toBe(kept.accountId);
+  });
+
   it('shows the stores who raised it', async () => {
     const order = await soldOrder(base());
     const claim = await raise(converter, inputOf(order));
@@ -413,7 +460,7 @@ describe('the state of the claim, for its seller', () => {
 });
 
 describe('the word to the people who handle claims', () => {
-  const worker = principalFor('system:workers', [E]);
+  const worker = principalFor('system:workers', [E], { id: SYSTEM_WORKERS_PRINCIPAL_ID });
   const told = (claimId: string, eventId = newId()) =>
     asPrincipal(worker, (context) =>
       runCommand(

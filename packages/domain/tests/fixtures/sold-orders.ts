@@ -113,7 +113,7 @@ export async function soldOrder(spec: SoldSpec): Promise<SoldOrder> {
                   ${i === 0 ? 'done' : 'open'}, ${i === 0 ? new Date() : null}, ${i === 0 ? createdBy : null})`;
       }
       await tx`insert into job_cost_entries (id, entity_id, project_id, so_id, type, amount, incurred_on, ref_type, ref_id, created_by)
-        values (${newId()}, ${entityId}, ${o.projectId}, ${o.orderId}, 'labour', 34567, current_date, 'manual',
+        values (${newId()}, ${entityId}, ${o.projectId}, null, 'labour', 34567, current_date, 'manual',
                 ${newId()}, ${createdBy})`;
     }),
   );
@@ -186,6 +186,7 @@ export async function removeSoldOrders(): Promise<void> {
       await tx`delete from dispatch_lines where dispatch_id = any(${dispatches}::uuid[])`;
       await tx`delete from dispatches where id = any(${dispatches}::uuid[])`;
       await tx`delete from sales_orders where id = any(${orders}::uuid[])`;
+      await tx`delete from customer_merges where merged_account_id = any(${accounts}::uuid[])`;
       await tx`delete from opportunities where account_id = any(${accounts}::uuid[])`;
       await tx`delete from customer_sites where account_id = any(${accounts}::uuid[])`;
       await tx`delete from account_entities where account_id = any(${accounts}::uuid[])`;
