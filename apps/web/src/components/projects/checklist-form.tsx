@@ -19,6 +19,7 @@ import {
   type ItemDraft,
   type ItemProblem,
 } from '../../screens/project-steps';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { FormFailure } from '../settings-work/form-failure';
 import { MovableRows, rowPlace } from '../settings-work/movable-rows';
@@ -264,6 +265,7 @@ function Range({
   onChange: (patch: Partial<ItemDraft>) => void;
 }) {
   const t = useTranslations('checklists');
+  const commaWords = useCommaWords();
   const errorId = `${lowest(row.rowId)}-wrong`;
   const bound = (part: 'min' | 'max') => (
     <Input
@@ -290,7 +292,7 @@ function Range({
       </span>
       {wrong ? (
         <span id={errorId} role="alert" className="text-danger">
-          {t('boundsWrong')}
+          {commaWords(row.min) ?? commaWords(row.max) ?? t('boundsWrong')}
         </span>
       ) : (
         <span className="text-text-muted text-caption">{t('boundHelper')}</span>

@@ -14,6 +14,7 @@ import { ScrollTable } from '../home/scroll-table';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 /**
  * The Targets page (PRD TEL-06): a form to set the target of a caller or a team for a metric and a
@@ -75,6 +76,7 @@ function SetTargetForm({ data, nobody }: { data: TargetsScreenDto; nobody: Nobod
   ]);
   const [period, setPeriod] = useState<TargetPeriod>('day');
   const [problem, setProblem] = useState<'subject' | 'value' | undefined>();
+  const commas = useSentCommas();
   const teams = data.subjects.filter((s) => s.scope === 'team');
   const callers = data.subjects.filter((s) => s.scope === 'caller');
 
@@ -86,6 +88,7 @@ function SetTargetForm({ data, nobody }: { data: TargetsScreenDto; nobody: Nobod
     const form = new FormData(e.currentTarget);
     const subject = parseSubject(formText(form, 'subject'));
     const value = parseTargetValue(formText(form, 'value'));
+    commas.keep(e.currentTarget, ['value']);
     if (subject === undefined) {
       setProblem('subject');
       return;
@@ -199,7 +202,9 @@ function SetTargetForm({ data, nobody }: { data: TargetsScreenDto; nobody: Nobod
           id={`${FORM_ID}-value`}
           label={t('value')}
           helper={t('valueHelper')}
-          error={problem === 'value' ? t('valueInvalid') : fieldError('value')}
+          error={
+            problem === 'value' ? (commas.said('value') ?? t('valueInvalid')) : fieldError('value')
+          }
           actions={
             <Button type="submit" pending={pending}>
               {t('save')}

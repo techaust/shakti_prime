@@ -30,6 +30,7 @@ import {
 } from '../../screens/contract-values';
 import { percentTotal, stepKeys, twoDecimals } from '../../screens/finance';
 import { FailureMessage } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 
 /** One payment as the form holds it, typed values kept as text until it is sent. */
@@ -104,6 +105,7 @@ export function TermsEditor({
   const [rows, setRows] = useState<Row[]>(() => rowsOf(initial));
   const [nextId, setNextId] = useState(initial.length);
   const [invalid, setInvalid] = useState(false);
+  const commaWords = useCommaWords();
   const publish = useCommand(publishPaymentTerms);
   const total = percentTotal(rows.filter((r) => r.kind === 'percent').map((r) => r.value));
   const totalText = (total / 100).toFixed(2).replace(/\.00$/, '');
@@ -164,7 +166,11 @@ export function TermsEditor({
                       <option value="amount">{t('terms.kindAmount')}</option>
                     </Select>
                   </Field>
-                  <Field id={`step-${String(row.id)}-value`} label={t('terms.value')}>
+                  <Field
+                    id={`step-${String(row.id)}-value`}
+                    label={t('terms.value')}
+                    error={invalid ? commaWords(row.value) : undefined}
+                  >
                     <Input
                       value={row.value}
                       inputMode="decimal"
