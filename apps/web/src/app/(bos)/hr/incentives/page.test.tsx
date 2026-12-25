@@ -6,7 +6,10 @@ import {
   type IncentiveStatementLineDto,
   type PermissionGrant,
 } from '@shakti/contracts';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../../../messages/en.json';
 import { pageMarkup } from '../../../../screens/render-page';
 
 // Incentives for HR and the Executive, drawn from stand-in answers: the month that waits and one
@@ -171,6 +174,23 @@ describe('a month of incentives', () => {
     expect(html).toContain('3 orders to be paid');
     expect(html).toContain('₹8,414.00');
     expect(html).toMatch(/href="\/hr\/incentives\?payee=person%3A/);
+  });
+
+  // A last day can be still to come, so nothing here says that somebody has left.
+  it('says "Last day" of who is leaving, as their own page does, in the file and the help too', async () => {
+    const word = en.staff.lastDay;
+    expect(word).toBe('Last day');
+    actions.listIncentivePayees.mockReturnValue(listed([payee({ leftOn: '2027-01-31' })]));
+    expect(await page()).toContain(`>${word} 31-01-2027<`);
+    actions.readIncentiveStatement.mockReturnValue(statement([line({})], { leftOn: '2027-01-31' }));
+    expect(await page({ payee: `person:${PAYEE}` })).toContain(`${word} 31-01-2027.`);
+    expect(en.reports.incentiveStatements.columns.leftOn).toBe(word);
+    // The salary sheet's month says it on the page as well, and its file goes to the CA.
+    expect(en.salarySheet.leftOn).toBe(`${word} {date}`);
+    expect(en.salarySheet.file.columns.leftOn).toBe(word);
+    expect(
+      readFileSync(join(import.meta.dirname, '../../../../../help/hr-incentives.md'), 'utf8'),
+    ).toContain(`**${word}**`);
   });
 
   it('finds a partner by name, without a sum of what the search left out', async () => {

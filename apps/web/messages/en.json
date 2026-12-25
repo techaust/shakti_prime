@@ -15243,7 +15243,7 @@
       "columns": {
         "payee": "Name",
         "kind": "Paid to",
-        "leftOn": "Left on",
+        "leftOn": "Last day",
         "earned": "Earned",
         "released": "Released",
         "waiting": "Waiting",
@@ -18825,7 +18825,7 @@
         "name": "Person",
         "office": "Office",
         "joinedOn": "Joined on",
-        "leftOn": "Left on",
+        "leftOn": "Last day",
         "shift": "Shift",
         "scheduledDays": "Working days",
         "daysPresent": "Days present",
