@@ -106,9 +106,32 @@ The order, the words and the rule "a line stands while its command would refuse"
 #### Where it stands
 
 - **Done:** the code, the words, the documents and the tests above. Green: the unit tests (web 4,667 with one skipped, domain 4,858, contracts 401, db 259) before the last wording change, and home, screens and shell again after it (1,123); typecheck of contracts, db, domain and web; lint of the folders changed; copy lint; the format check; `demo-data.test.ts` 12 of 12.
-- **Not done:** the whole security suite on a fresh database (asked of the coordinator). Since the split got its own name on Home, the build, the page weights and the two journeys have not run again; before that change every page was within its limit and both journeys passed in desktop-light. The older journeys over the changed pages have not run at all, nor have the Linux screenshots.
+- **Not done:** the whole security suite on a fresh database (the coordinator runs it on 0aff0516d). Since the split got its own name on Home, the build, the page weights and the two journeys have not run again; before that change every page was within its limit and both journeys passed in desktop-light. The older journeys over the changed pages have not run at all, nor have the Linux screenshots; both are listed below.
 - **What failed last:** one expectation in `own-presences.test.ts`, mended in a9cddeb2f; the 29 suite files that use the changed domain code then passed on the old database (750 tests).
 - **Next step:** the whole security suite on a fresh database, then build, page weights and the journeys on another.
 - **Not on GitHub:** nothing of the code. The Postgres on 54332 holds my own databases, which may be dropped: `first_steps`, `first_steps_volume`, `walk_empty`, `walk_demo`, `first_morning`, `first_demo`.
+
+**Linux screenshots that show a page changed here** (found by reading, not by running; each in the three projects)
+- Surely changed, since the seed gives no split and most callers have "Taking new leads" off, so Home gains the new part:
+  - `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
+  - `targets.spec.ts`: `home-team-lead`, `home-caller-with-target`, `home-team-changed`, `home-caller-no-target`, `home-caller-progress`, `home-accounts`
+  - `settings-people.spec.ts`: `person` (Geeta Kumari, a caller) and `person-fine` (a team lead), which gain "Taking leads"
+  - `price-master.spec.ts`: `price-master-kits-empty`, a new sentence
+- To look at, and expected the same: `price-master-item` and `catalogue-item` (a cable, which has no curve), `tax-rates`, `tax-rates-one-company`, `tax-split`, `person-menu` (an Executive, who converts no leads), `my-work-overview`, `purchase-orders-list`, `procurement-vendors`, `projects-attention`, `projects-engineer`, `projects-nothing-found`, `tally-to-match`, `hr-people`, `home-general-manager`, `home-executive` and `inventory-home-gm-view` (the Figures and Stock views, which do not hold the part), and the pictures of one element on Home: `inventory-home-section`, `chief-briefing-card`, `home-left-sign-in`, `orchestrator-late-notice`, `notification-centre`.
+- **A picture that would not hold still:** for whoever makes quotes or sets taxes the GST line counts items ("3 of 12 items have no rate"), and other journeys add items. In `home-converter`, `home-lead`, `home-quiet`, `home-team-lead`, `home-team-changed` and `home-accounts` the list "What is still missing" has to be masked before the pictures are made. That edit to `home.spec.ts` and `targets.spec.ts` is not made yet.
+
+**Older journeys that read what changed**
+- No older journey asserts a sentence whose words changed; I searched the specs for each old and new one.
+- These assert something on a page that now holds more, so they are where a failure would show:
+  - `home.spec.ts`: the order of the parts by keyboard, text at twice its size, a finger's room for each link, one main button, and the walk through every link on Home of a person with two roles. "Nothing waits for you right now." stays for the quiet converter, since a callback comes next.
+  - `targets.spec.ts`, `inventory-home.spec.ts`: Home of the other roles.
+  - `handover.spec.ts`, `shell.spec.ts`: the switch "Taking new leads" in the menu; a converter nobody has set now reads "On, but you are not set to take qualified leads yet".
+  - `catalogue.spec.ts`: the dialog of a split, which offers two business lines in place of all.
+  - `settings-people.spec.ts`, `price-master.spec.ts`, `my-work.spec.ts`: pages with a new part or sentence.
+
+**The split's line, checked by reading:** both journeys take, await and end "Set the split for solar" (`home.first.todo.split`), and look for "No split of goods and services is set for" (`home.first.why.split`). The component gives exactly these once a rate is in force and no item lacks one, and the button's name is "Open: Set the split for solar". Nothing to mend.
+
+**Spec files to run in the three projects**
+`first-morning.spec.ts`, `home.spec.ts`, `targets.spec.ts`, `inventory-home.spec.ts`, `settings-people.spec.ts`, `price-master.spec.ts`, `catalogue.spec.ts`, `handover.spec.ts`, `shell.spec.ts`, `my-work.spec.ts`, `procurement.spec.ts`, `purchase-orders.spec.ts`, `projects.spec.ts`, `reconciliation.spec.ts`, `hr.spec.ts`, `settings-hr.spec.ts`, `person-leaves.spec.ts`, `quotes.spec.ts`, `converting.spec.ts`, `chief-briefing.spec.ts`, `uat.spec.ts`; and `imports.spec.ts` and `settings-safety.spec.ts`, taken from `join/two`.
 
 ## Review
