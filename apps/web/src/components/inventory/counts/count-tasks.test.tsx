@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+import type * as Kit from '@shakti/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
-import { acted, button, click, mount, settled, unmount } from '../../../testing/mount';
+import { acted, button, click, mount, press, settled, unmount } from '../../../testing/mount';
 import { CountMore } from './count-more';
 import { CountTasks } from './count-tasks';
 import { PostCountButton } from './review-buttons';
@@ -20,7 +21,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), push: 
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 const signal = vi.hoisted(() => ({ until: Promise.resolve() }));
 vi.mock('@shakti/ui', async (original) => {
-  const kit = await original<typeof import('@shakti/ui')>();
+  const kit = await original<typeof Kit>();
   return {
     ...kit,
     toast: said,
@@ -60,8 +61,14 @@ const show = () =>
 async function chooseCancel(): Promise<void> {
   await click(more());
   await settled();
-  const item = document.querySelector<HTMLElement>('[role=menuitem]');
-  if (item === null) throw new Error('the menu is not open');
+  // Once the menu is here, its own button opens it, by the keyboard as by the pointer.
+  if (document.querySelector('[role=menuitem]') === null) await press('Enter');
+  const item = await vi.waitFor(async () => {
+    await settled();
+    const found = document.querySelector<HTMLElement>('[role=menuitem]');
+    if (found === null) throw new Error('the menu is not open');
+    return found;
+  });
   await click(item);
 }
 

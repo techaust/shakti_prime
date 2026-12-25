@@ -3,7 +3,7 @@
 import { Button, Field, Input } from '@shakti/ui';
 import { CloseIcon, DoneIcon, ICON_SIZE } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import { useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
 import { ScanSaid, type useScannedCodes } from '../../screens/scan/scan-field';
 
 /** The serial numbers scanned or typed for the item in hand, and the box for the next one. */
@@ -29,6 +29,11 @@ export function SerialEntry({
 }) {
   const t = useTranslations('inventory.shelf');
   const [typed, setTyped] = useState('');
+  // The server's page may have shown the box before this did, and a code may already stand in it.
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current !== null) setTyped(box.current.value);
+  }, []);
   const { outcome } = scan;
   const add = (event: SyntheticEvent) => {
     event.preventDefault();
@@ -75,6 +80,7 @@ export function SerialEntry({
             }
           >
             <Input
+              ref={box}
               value={typed}
               onChange={(event) => {
                 setTyped(event.target.value);

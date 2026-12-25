@@ -13,7 +13,7 @@ import { useSerialFailure } from '../use-serial-failure';
 import { COUNT_FORM, useSaveCount, type SerialCountProps } from './use-save-count';
 
 /** The serial numbers found in the bin, by the camera, a handheld scanner or typed. */
-export function SerialCount({ onRemoved, ...props }: SerialCountProps) {
+export function SerialCount({ onRemoved, ...props }: Omit<SerialCountProps, 'onAgain'>) {
   const t = useTranslations('inventory.counts.sheet');
   const { row } = props;
   const { save, failure } = useSaveCount(props);

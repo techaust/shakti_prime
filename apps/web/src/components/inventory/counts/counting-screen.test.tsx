@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import type { StockCountSheetDto } from '@shakti/contracts';
+import type * as Kit from '@shakti/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import {
@@ -9,13 +10,12 @@ import {
   click,
   heldAction,
   mount,
-  mountAfter,
+  mountAfterWhole,
   settled,
   typeIn,
   unmount,
 } from '../../../testing/mount';
 import { CountingScreen } from './counting-screen';
-import { SerialCount } from './serial-count';
 import type { Row } from './use-save-count';
 
 // What a counter types is what is saved (docs/runs/phase7/vs-stock.md, the review of 24-12-2026):
@@ -29,12 +29,18 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/inventory/counts/x',
 }));
 vi.mock('./count-tasks', () => ({ CountFailure: () => null }));
+vi.mock('./load-serial-count', () => ({
+  loadSerialCount: async () => {
+    await signal.until;
+    return import('./serial-count');
+  },
+}));
 vi.mock('./count-more', () => ({ CountMore: () => null }));
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
 /** How the forms fetched on a press arrive: at once, when the test says so, or never. */
 const signal = vi.hoisted(() => ({ until: Promise.resolve() }));
 vi.mock('@shakti/ui', async (original) => {
-  const kit = await original<typeof import('@shakti/ui')>();
+  const kit = await original<typeof Kit>();
   return {
     ...kit,
     toast: said,
@@ -96,7 +102,6 @@ const screen = (count: StockCountSheetDto) => (
     allBins
     bins={count.bins}
     canReview={false}
-    serialForm={count.rows.some((r) => r.isSerialTracked) ? SerialCount : undefined}
   />
 );
 const show = (...rows: Row[]) => mount(screen(sheet(...rows)));
@@ -287,29 +292,73 @@ describe('the question before a count is sent, fetched once all is counted', () 
 });
 
 describe('the scanning', () => {
-  it('stands in the server’s own page when the first item has serial numbers', async () => {
-    noSignal();
-    let there = false;
-    await mountAfter(screen(sheet(row({ isSerialTracked: true }))), () => {
-      there = document.getElementById('count-serial') !== null;
+  const pump = row({ isSerialTracked: true });
+  const panel = row({
+    itemId: id(9),
+    itemName: 'Panel 550 W',
+    sku: 'PV-550',
+    isSerialTracked: true,
+  });
+  const line = (name: string) => {
+    const found = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent.includes(name),
+    );
+    if (found === undefined) throw new Error(`no line for ${name}`);
+    return found;
+  };
+  const here = () =>
+    vi.waitFor(async () => {
+      await settled();
+      expect(button(words.save).getAttribute('aria-busy')).toBeNull();
+      return boxOf('count-serial');
     });
-    expect(there).toBe(true);
-    expect(said.error).not.toHaveBeenCalled();
+
+  it('stands in the server’s page, and keeps a code typed before its file is here', async () => {
+    let late = { back: () => Promise.resolve() };
+    await mountAfterWhole(screen(sheet(pump)), () => {
+      late = heldSignal();
+      boxOf('count-serial').value = 'SN-1';
+      boxOf('count-serial').focus();
+    });
+    const box = boxOf('count-serial');
+    // Nothing would hear a press on Save yet, and its button says so.
+    expect(button(words.save).getAttribute('aria-busy')).toBe('true');
+    // The Enter of a handheld scanner does not send the person off the page.
+    const enter = new Event('submit', { bubbles: true, cancelable: true });
+    box.form?.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    await late.back();
+    expect(await here()).toBe(box);
+    expect(box.value).toBe('SN-1');
+    expect(document.activeElement).toBe(box);
+    await click(button(en.inventory.shelf.add));
+    await settled();
+    await save();
+    expect(record.action.mock.calls[0]?.[0]).toMatchObject({ serialNos: ['SN-1'] });
   });
 
-  it('needs no signal when the next item has them and the one in hand has none', async () => {
+  it('is here before the item that needs it, so the signal may go meanwhile', async () => {
+    await show(row({}), panel);
+    await settled();
+    await typeIn(boxOf('count-qty'), '7');
+    await click(line('Panel 550 W'));
+    await here();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('says so with no signal, and the page’s own button asks for it again', async () => {
     noSignal();
-    await show(
-      row({}),
-      row({ itemId: id(9), itemName: 'Panel 550 W', sku: 'PV-550', isSerialTracked: true }),
-    );
-    const next = [...document.querySelectorAll('button')].find((b) =>
-      b.textContent.includes('Panel 550 W'),
-    );
-    if (next === undefined) throw new Error('no line for the panel');
-    await click(next);
-    expect(boxOf('count-serial').value).toBe('');
-    expect(said.error).not.toHaveBeenCalled();
+    await show(panel, row({}));
+    await settled();
+    expect(document.querySelector('[role="alert"]')?.textContent).toBe(en.common.openFailed);
+    signal.until = Promise.resolve();
+    await click(button(words.saveNext));
+    await vi.waitFor(async () => {
+      await settled();
+      boxOf('count-serial');
+    });
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(record.action).not.toHaveBeenCalled();
   });
 
   it('comes with the dialog for an item found on a sheet that has none', async () => {

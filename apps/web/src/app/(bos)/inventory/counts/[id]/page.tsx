@@ -66,11 +66,6 @@ export default async function CountingPage({
     );
   }
   const { rows, bins, count } = sheet.data;
-  // Most sheets have no serial numbers and carry none of the scanning; one that has some brings it
-  // along, so that it is there for the first item and needs no signal between two.
-  const serial = rows.some((row) => row.isSerialTracked)
-    ? await import('../../../../../components/inventory/counts/serial-count')
-    : undefined;
   return (
     <CountTasks entityId={entityId} countId={count.id} state={count.state}>
       <CountingScreen
@@ -80,7 +75,6 @@ export default async function CountingPage({
         allBins={rows.length <= ALL_BINS_UP_TO}
         bins={bins}
         canReview={can('inventory.stock.adjust', 'entity')}
-        serialForm={serial?.SerialCount}
         ended={<CountEnded count={count} />}
       />
     </CountTasks>

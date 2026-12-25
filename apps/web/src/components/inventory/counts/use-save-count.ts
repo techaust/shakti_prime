@@ -25,7 +25,11 @@ export interface CountFormProps {
 }
 
 /** What the form of an item with serial numbers takes besides. */
-export type SerialCountProps = CountFormProps & { onRemoved: () => void };
+export type SerialCountProps = CountFormProps & {
+  onRemoved: () => void;
+  /** Asks for the form again, where its file did not come. */
+  onAgain: () => void;
+};
 
 /** Saves what was counted of one item in one bin. What was typed stays when it fails. */
 export function useSaveCount({ entityId, countId, row, onPending, onSaved }: CountFormProps) {

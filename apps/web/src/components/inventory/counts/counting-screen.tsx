@@ -17,10 +17,11 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useRef,
   useState,
-  type ComponentType,
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
@@ -38,6 +39,7 @@ import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
 import { CountMore } from './count-more';
 import { CountFailure } from './count-tasks';
+import { loadSerialCount } from './load-serial-count';
 import {
   COUNT_FORM,
   keyOf,
@@ -47,15 +49,22 @@ import {
   type SerialCountProps,
 } from './use-save-count';
 
+/**
+ * The form of an item with serial numbers. It stands in the server's page, so the first item has it
+ * from the start, and its own file follows; one that did not come says so and is asked for again.
+ */
+const newSerialForm = () =>
+  lazy(() =>
+    loadSerialCount().then(
+      (m) => ({ default: m.SerialCount }),
+      () => ({ default: SerialNotHere }),
+    ),
+  );
+
 // Nobody needs these for the first item. An item found where none was listed may have serial
-// numbers on a sheet that has none, so its form comes with the dialog.
-const loadUnlisted = async () => {
-  const [{ UnlistedItemDialog }, { SerialCount }] = await Promise.all([
-    import('./unlisted-item-dialog'),
-    import('./serial-count'),
-  ]);
-  return { UnlistedItemDialog, SerialCount };
-};
+// numbers on a sheet that has none, so the form for them comes with the dialog.
+const loadUnlisted = () =>
+  Promise.all([import('./unlisted-item-dialog'), loadSerialCount()]).then(([dialog]) => dialog);
 const loadSendQuestion = () => import('./send-count-question');
 
 /**
@@ -71,7 +80,6 @@ export function CountingScreen({
   allBins,
   bins,
   canReview,
-  serialForm,
   ended,
 }: {
   /** The count, with the rows of the bin shown (or of every bin). */
@@ -85,8 +93,6 @@ export function CountingScreen({
   /** The bins of the count's hub a counter may count in, for stock found where none was listed. */
   bins: readonly StockCountBinDto[];
   canReview: boolean;
-  /** The form of an item with serial numbers, which comes with a sheet that has one. */
-  serialForm?: ComponentType<SerialCountProps> | undefined;
   /** What became of a count that is no longer counted. */
   ended?: ReactNode;
 }) {
@@ -102,7 +108,6 @@ export function CountingScreen({
   const [added, setAdded] = useState<Awaited<ReturnType<typeof loadUnlisted>>>();
   const question = useDeferredPart(loadSendQuestion);
   const [asked, setAsked] = useState<Awaited<ReturnType<typeof loadSendQuestion>>>();
-  const [saving, setSaving] = useState(false);
   const card = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
@@ -113,6 +118,9 @@ export function CountingScreen({
   const counted = rows.filter((row) => row.state === 'counted');
   const current = live ? (chosen ?? waiting[0]) : undefined;
   const currentKey = current === undefined ? undefined : keyOf(current);
+  const [SerialCount, setSerialCount] = useState(newSerialForm);
+  // The page's button waits while the item is saved, and until the form it saves is here.
+  const [waits, setWaits] = useState(current?.isSerialTracked === true);
 
   // The next item takes the keyboard's place once it stands there, never on arriving.
   const shown = useRef(currentKey);
@@ -122,7 +130,21 @@ export function CountingScreen({
     (card.current ?? sendButton.current)?.focus();
   }, [currentKey]);
 
+  // Enter in a box whose form is not here yet would leave the page, and lose what is in it.
+  useEffect(() => {
+    const stay = (e: Event) => {
+      e.preventDefault();
+    };
+    const item = card.current;
+    item?.addEventListener('submit', stay);
+    return () => item?.removeEventListener('submit', stay);
+  }, []);
+
   // Here before they are needed, with the signal there is now.
+  const hasSerials = live && rows.some((row) => row.isSerialTracked);
+  useEffect(() => {
+    if (hasSerials) loadSerialCount().catch(() => undefined);
+  }, [hasSerials]);
   const started = live && counted.length > 0;
   useEffect(() => {
     if (started) loadUnlisted().catch(() => undefined);
@@ -134,7 +156,6 @@ export function CountingScreen({
   const notOpened = () => {
     toast.error(common('openFailed'));
   };
-  const SerialCount = serialForm ?? added?.SerialCount;
 
   const saved = () => {
     setChosen(undefined);
@@ -155,7 +176,7 @@ export function CountingScreen({
         : t('countIn', { unit: row.unit });
 
   const primary = !live ? undefined : current !== undefined ? (
-    <Button type="submit" form={COUNT_FORM} pending={saving}>
+    <Button type="submit" form={COUNT_FORM} pending={waits}>
       <DoneIcon aria-hidden />
       {waiting.some((row) => keyOf(row) !== currentKey) || left > rows.length
         ? t('saveNext')
@@ -276,26 +297,29 @@ export function CountingScreen({
           }
         >
           {current.isSerialTracked ? (
-            SerialCount === undefined ? null : (
+            <Suspense fallback={<SerialOnItsWay onPending={setWaits} />}>
               <SerialCount
                 key={currentKey}
                 entityId={count.entityId}
                 countId={count.id}
                 row={current}
-                onPending={setSaving}
+                onPending={setWaits}
                 onSaved={saved}
                 onRemoved={() => {
                   card.current?.focus();
                 }}
+                onAgain={() => {
+                  setSerialCount(newSerialForm);
+                }}
               />
-            )
+            </Suspense>
           ) : (
             <QuantityCount
               key={currentKey}
               entityId={count.entityId}
               countId={count.id}
               row={current}
-              onPending={setSaving}
+              onPending={setWaits}
               onSaved={saved}
             />
           )}
@@ -376,6 +400,38 @@ export function CountingScreen({
         />
       ) : null}
     </Page>
+  );
+}
+
+function SerialOnItsWay({ onPending }: Pick<SerialCountProps, 'onPending'>) {
+  useEffect(() => {
+    onPending(true);
+  }, [onPending]);
+  return null;
+}
+
+/** In the place of the serial numbers' form when its file did not come: the page's button asks too. */
+function SerialNotHere({ onPending, onAgain }: SerialCountProps) {
+  const t = useTranslations('common');
+  useEffect(() => {
+    onPending(false);
+  }, [onPending]);
+  return (
+    <form
+      id={COUNT_FORM}
+      className="flex flex-col items-start gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAgain();
+      }}
+    >
+      <p role="alert" className="text-danger text-sm">
+        {t('openFailed')}
+      </p>
+      <Button type="submit" variant="secondary">
+        {t('tryAgain')}
+      </Button>
+    </form>
   );
 }
 

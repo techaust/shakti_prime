@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
+import { prerenderToNodeStream } from 'react-dom/static';
 import { vi } from 'vitest';
 import en from '../../messages/en.json';
 
@@ -47,6 +48,22 @@ export async function mount(screen: ReactNode): Promise<void> {
 export async function mountAfter(screen: ReactNode, early: () => void): Promise<void> {
   const page = document.body.appendChild(document.createElement('div'));
   page.innerHTML = renderToString(words(screen));
+  early();
+  await acted(() => {
+    root = hydrateRoot(page, words(screen));
+  });
+}
+
+/**
+ * `mountAfter` for a screen with a part whose file the server has and the browser is still
+ * fetching: `early` also makes the file late.
+ */
+export async function mountAfterWhole(screen: ReactNode, early: () => void): Promise<void> {
+  const page = document.body.appendChild(document.createElement('div'));
+  const { prelude } = await prerenderToNodeStream(words(screen));
+  let html = '';
+  for await (const part of prelude) html += String(part);
+  page.innerHTML = html;
   early();
   await acted(() => {
     root = hydrateRoot(page, words(screen));
