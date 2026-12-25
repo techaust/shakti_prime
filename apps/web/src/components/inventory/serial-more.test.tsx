@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import type * as Kit from '@shakti/ui';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, press, settled, unmount } from '../../testing/mount';
+// Read before the cases, so that none waits for the test's own machine to read them.
+import './labels-dialog';
+import './serial-dcr';
 import { SerialMore } from './serial-more';
 
 // The forms of a serial's page are fetched when they are chosen under More, and give the keyboard
@@ -57,10 +60,6 @@ async function choose(label: string): Promise<void> {
   await settled();
 }
 
-// The forms' files are read once here, so that no case waits for the test's own machine.
-beforeAll(async () => {
-  await Promise.all([import('./labels-dialog'), import('./serial-dcr')]);
-});
 beforeEach(async () => {
   signal.until = Promise.resolve();
   await mount(
