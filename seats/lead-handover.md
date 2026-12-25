@@ -333,3 +333,7 @@ Recorded in STATUS's Open follow-ups by #313 (the screenshot element masks, clic
 - To brief after the joins: **`fix/fu-stop-kept`** (R2-6: a STOP kept as a keyed digest; the list is in `fu-erase-assistants.md`, "What R2-6 needs"; settled: the group's, WhatsApp alone, START or consent takes it off).
 - For the next report to the owner: a person's copy of their data does not hold call recordings and transcripts, what was told to a chat said to be somebody else's, nor a customer's chat on a shared number (advice: recordings yes, once the lawyer agrees; the other two named, not handed over).
 - To brief after sales is joined: **`fix/fu-lost-answers`**: a save whose answer got lost and then one more box typed is refused at every press, and the refresh loses what was typed (seat 11, `fu-seen-buying` finding 7; the whole app). `feat/vs-sales`' `record-watch` and `use-press` for every form.
+
+### 25-12-2026, 18:22
+- `join/two` at `5740d08b7`: also the commas and what the areas showed (both reviewed there: seats 8 and 17); round 51787489210. The suites of `d883ece27` all passed. Next: the panels (seat 16), leads (8), sales (18), returns (19), phone-empty (14), Insight (5).
+- **For the CA, with the others:** several consignments of one kit on one day, one e-way bill or each by itself (built: each); do the services in a kit's price belong in the goods' value (they do today); the words on the challan of a kit in part.
