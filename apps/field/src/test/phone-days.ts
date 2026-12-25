@@ -477,6 +477,8 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
   let closedAt = 0;
   let cameBackAt = 0;
   let wrongPins = 0;
+  /** Those of them the app said were wrong. */
+  let answered = 0;
   let away = false;
   let codes = 0;
   /** The sign-ins the person asked to end, and those whose Sign out has ended. */
@@ -582,14 +584,14 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
       case 'signIn':
         if (state.status !== 'signedOut' || away || busy.has('signIn')) return false;
         return start(() => {
-          wrongPins = 0;
+          wrongPins = answered = 0;
           press('signIn', () => session.signIn('asha@shakti.test', 'monsoon pump 2026 river'));
         });
       case 'pin':
         if (!unlocking) return false;
         return start(() => {
           provenAt = taps;
-          wrongPins = 0;
+          wrongPins = answered = 0;
           press('unlock', () =>
             state.hasPin ? session.unlockWithPin(PIN) : session.choosePin(PIN),
           );
@@ -598,8 +600,12 @@ export async function playPhone(seed: number): Promise<PhoneDay> {
         if (!unlocking || !state.hasPin) return false;
         return start(() => {
           wrongPins += 1;
-          if (wrongPins > PIN_TRIES) broken('more wrong PINs taken than the rule allows');
-          press('unlock', () => session.unlockWithPin(WRONG_PIN));
+          press('unlock', async () => {
+            // One the app was closed under, before it answered, told nobody anything.
+            if ((await session.unlockWithPin(WRONG_PIN)) === undefined) return;
+            answered += 1;
+            if (answered > PIN_TRIES) broken('more wrong PINs taken than the rule allows');
+          });
         });
       case 'fingerprint':
         if (state.status !== 'locked' || !state.hasPin || away || busy.has('fingerprint')) {
