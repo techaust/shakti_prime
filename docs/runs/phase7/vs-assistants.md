@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): new reads under the caller's rights, no new write (confirmed) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 14, Opus 5.6 at high, 23-12-2026; cut out of vs-insight on seat 12 (lane 742); the early check on seat 14 (lane 767), the screens on seat 5 (lanes 950 and 1005), finished on seat 10 (lane 1077), all Opus 5.6 at high |
-| State | built: points 10 to 21, looked at, tested and reported (lane 1077, seat 10, 25-12-2026) |
-| Next step | the review by another seat, then the prep with its pictures; one question stays with the owner (point 16) |
+| State | built and reviewed: points 10 to 21 (lane 1077, seat 10; review lane 1114, seat 3, 25-12-2026): may merge after named fixes |
+| Next step | the fixes the review names (1 to 4, 8 to 11), a re-check, then the prep with its pictures; one question stays with the owner (point 16) |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice brings the Agent Inbox, Ask, Talk to Shakti, Files and the Playbook to it. Read [visual-build.md](visual-build.md) first: its rules of the language, its 10/10 checklist and what a visual slice may change bind every point here and are not repeated. [visual-borders.md](visual-borders.md) says who owns which file, who builds what is needed twice, and the order; where it differs from this page, it holds. Then the drawing's `pages/insight.js`, `pages/insight.css` and `pages/rest.js` (its Talk, recording and Add a file pages) with the reports of the lanes `insight` and `rest`, and the audit's `home` and `public-knowledge` in `docs/14-reviews/2026-12-ux-audit/`; the codes in brackets are its findings (`home` F, `public-knowledge` PK). A choice marked "(confirmed)" was the drafter's; the lead confirmed it on 23-12-2026 in [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `insight`, which hold for both files.
@@ -327,11 +327,80 @@ No test was skipped or weakened by this slice.
 - The lead's: a slice that gives the four commands above `seen`; the four things named for the kit and the shell; the plain names from `vs-settings-systems`; and room on `/inbox`, which has 0.4 kB left.
 
 ## Review
-### 25-12-2026, seat 3 (lane 1114): under way
-Notes while the review runs; the verdict and the full list replace them.
-- **High, tried:** `/voice`: with the signal really gone, a talk that breaks off (or a start) ends in "Something went wrong on our side" in place of the page: `TypedQuestion` is loaded only then (`voice-screen.tsx`), and its load fails. What was asked, and a drafted rule with the words typed in it, are gone. `main` loads it with the page.
-- **Medium, tried:** an answer held at Sign out never goes and nothing says so; at a change of company it is refused.
-- **Medium, tried:** words typed in the inbox are lost without a question by "Open customer" of the same item, Decided, Back or a reload.
-- **Medium, tried:** an answer refused after the page was left says "It is still in the Agent Inbox" also when somebody else has decided it.
-- **Low, tried:** the chosen row is brought to the foot of the list, 154 px under the window's edge.
-- Held so far: Decided and the counts for eleven roles and people of two companies; 21 files and 72 rules by twelve people; foreign ids sent straight to the actions; the ten seconds, Undo, one press one send, forty in a row; page code as text on six screens.
+### 25-12-2026, seat 3 (lane 1114)
+**Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
+
+**High**
+1. **A talk that loses its signal takes the whole page away.** `components/voice/voice-screen.tsx:46`. `TypedQuestion` loads only when a talk has failed, so with the signal gone its load fails, and the page becomes "Something went wrong on our side". Tried three ways: Start talking with no signal; a talk broken off by a lost signal (what was asked is gone); a Teach talk broken off (the drafted rule, with the words typed into it, is gone unsaved). The sentence is untrue too: it is the person's line. The journey at `e2e/voice.spec.ts:338` passes only because its three cases before it have already loaded the box. **main:** no, it loads the box with the page. **Fix:** load it in the `Promise.all` of `start()` at line 281, and once after the page stands, with the failure caught, for a start with no signal; put the no-signal case first in the journey, and add one that cuts the signal before `lost`.
+
+**Medium**
+2. **An answer held when the person signs out, or changes company, does not go.** `components/shell/profile-menu.tsx:149`, `components/shell/use-company-switch.ts`, `components/screens/held-action.ts`. The brief says it goes at once when the page is left. Tried: Add task, then Sign out: the answer is sent after the sign-out, is refused, and the sign-in page says "Sign in again to carry on where you left off". Nothing ran, and nobody says so; a last reply of the day stays unsent. A change of company refuses it as well, but says so. **main:** the hold is there, no screen used it. **Fix:** both already pass `askBeforeLeaving()`: let a held press register there, be sent, and its answer be waited for before the step goes on.
+3. **Words typed in the inbox are lost without a question.** `components/agents/inbox-screen.tsx:179`. Tried: a changed text, then "Open customer" of the same item and Back; Decided and Back; a reload: the assistant's own text stands there again each time. A session that ends does the same, and its way back forgets the item. The page's own rule (DESIGN SYSTEM, dialogs) is that unsaved changes ask first. **main:** the words stood in a dialog, over which no link could be pressed. **Fix:** `useLeaveGuard()` while a draft differs from the suggestion and is not held; or open the record in a new tab, as the chat is.
+4. **The page says a suggestion still waits when it does not.** Two places. (a) `inbox-screen.tsx:226`: answered, then left by a link, while somebody else had decided it: "It is still in the Agent Inbox." It was not, and the typed words are gone without a word. (b) `inbox-screen.tsx:627`: Add all with one of them decided by a colleague meanwhile: "1 was refused and still waits" and "It is still in your inbox, with the words you typed", and it stays so. Both tried. **main:** no. **Fix:** (a) say only that it did not go through, with the reason; (b) read each refused one again, as a single answer does, and count it as gone.
+5. **Without signal, opening a part for the first time takes the inbox away, with every typed word.** `inbox-screen.tsx:87` (Add both or all), `inbox-item.tsx:37` (a suggested quote). Tried. Add a file and Edit of a rule do the same, on a page with less to lose. **main:** dialogs loaded on a press do this elsewhere too. **Fix here:** load both with the other parts once the page stands. The general cure (a failed load answers with a sentence in place) belongs to the shell. May follow.
+6. **An Executive can put words in force that they never saw.** `packages/domain/src/commands/knowledge/playbook.ts`, `knowledge.playbook.approve`. Tried: the page showed "a free panel cleaning visit", a General Manager changed the draft to "a free second pump", the check ran, Approve rule was pressed: the second pump is in force for customers, with no word on the page. An edit clears the check, so about a minute must pass with the page open, which is common enough. Edit over edit loses the first person's text; a retirement and a corrected recording do less harm and show in the record. **main:** yes, and the brief forbids the command. **It can wait for its own slice, but that slice must come before anybody uses the Playbook for real.**
+7. **The oldest replies hide behind a count.** `screens/inbox.ts`, `groupsOf()`. The first page is the 50 newest of all kinds. Tried with 200 waiting: "Replies to send 10" stood over one row, and the nine customers who had waited longest were behind Load more at the foot. The filter by kind shows them. **main:** the list, not the count. **Fix:** a line under such a group, "9 more, show them", that sets the filter. May follow.
+
+**Low**
+8. **The open row is brought to a place nobody sees.** `components/assistants/row-in-sight.ts:14`. The list's box ends 154 px under the window's edge at 1280 by 800 and at 1440 by 900, and the row goes to the box's foot: seven kinds tried, six out of sight. The report says this was mended; its test uses made-up boxes. **Fix, one line:** the lesser of `box.bottom` and `window.innerHeight`.
+9. **The keyboard's place is lost after a talk that did not start.** `voice-screen.tsx:166`. The button turns off under the focus, which falls to the page's top. The reason is read aloud. **Fix, one line:** `body.current?.focus()` in `notStarted()`.
+10. **"A question is kept for 90 days after you last open it" is untrue.** `apps/web/messages/en.json:9823`, `apps/web/help/ask.md:16`. Only a new question in it moves the date (`commands/knowledge/ask.ts:130`), so an answer opened every week still goes. `main` says "use". **Fix:** "after you last ask in it".
+11. **The Playbook's list and its rule disagree.** `components/knowledge/playbook-screen.tsx:263`: every open pair is "Clashes with an approved rule", also where the band says "An approved rule says the same". **Fix, one line of words:** "To settle with an approved rule".
+12. Tried: **Undo is 13 presses of Tab away** from the item that opens after an answer. U does it in one, and the clock stops once the focus is there, but a screen reader in reading mode does not hand U to the page, and the notice does not name it. **Fix:** name the key in the notice's hint, or put the notice before the item in the page's order.
+13. A file's name with a right-to-left mark turns the words after it round ("1 trap ,pdf" for "part 1") in the places found inside files; tried. **Fix:** `<bdi>` around names set inside a sentence.
+
+**Who sees what.** Decided was compared, person by person, with what the same person would be offered if each item still waited (80 pairs of every kind, two companies, three teams): equal for everyone, but for what they decided themselves. Files: 21 files of three companies and the group, three levels, archived ones too, and 72 rules, asked for by id through the page's own actions by twelve signed-in people.
+| Person | Waiting, one item by its address, Decided | Files, text, search | Rules, a file's rules |
+|---|---|---|---|
+| Executive | every kind of the companies chosen | every level | all, and approves |
+| General Manager | every kind of the company | all staff, management | reads and drafts |
+| Team lead | their own and their team's, company by company | all staff | refused |
+| Tele-caller, converter | their own | all staff | refused |
+| Project Manager | visits, papers, late steps of others' projects | all staff | refused |
+| Accounts | nothing | all staff, management | refused |
+| Store Manager; Inventory Manager (the inbox alone was tried) | nothing | all staff | refused |
+| HR, Field Engineer | the inbox is refused | all staff | refused |
+| Two companies, two roles | under All companies what both roles allow, in one company its own | the same | the same |
+| Another company's person | nothing | only their own company's and the group's | nothing |
+
+A foreign or a colleague's item sent straight to the five decisions, with the true company and with their own: refused for all, and no row changed. A colleague's conversation in Ask can be neither read nor deleted; a colleague's spoken request gives no link. Who added a file is named only to who may change the vault. No cost or margin word stood on any page looked at.
+
+**Ten seconds and Undo, with the clock measured**
+| Case | What ran | What the person was told |
+|---|---|---|
+| Wait | one send at 10,072 ms, one task, one audit row | "in 10 seconds", then "The task is added." |
+| Undo at 9,781 ms | nothing | the item is open again, in focus |
+| Double click; Enter held for two seconds | one | the next item takes no press for half a second |
+| A second answer while one is held | the first at once, the second after its own ten | both |
+| Forty in a row, one every 0.7 s | forty, each once | each |
+| The same item in a second tab, or by a colleague | the first; the second is refused | "already been decided" |
+| A link, Decided, Back, reload, closing the tab, the tab hidden | at once, once | by a link: added. After a reload or close: the browser's own question |
+| The browser killed | nothing | it still waits |
+| No signal when it goes | nothing; again with signal: one | why, and the typed words stand |
+| The answer lost on its way back | one | that it did not arrive, then that it has left the inbox |
+| The session ended; signed out; company changed | nothing | see 2 and 3 |
+| Pointer or focus on the notice; a finger on it | the clock stands still; a finger does not hold it | |
+
+**Also tried, and sound:** page code, links, Markdown, right-to-left marks, words of 200 letters and orders to an assistant, in a customer's name and message, a task, a reply, a file's name and text, a rule and a talk's captions, at 1280, 400 and 320 px: all text, nothing ran, no link but to the record itself, no page wider than the screen. A talk refused, with no microphone, with one in use, with an unknown fault or with no room: each says what to do, the room is left once, the recording question is asked again. A page left while the browser still asks leaves the room. Typed words that do not go come back to the box. Captions stand for who cannot hear, and the box to type in is always there. axe found nothing on 22 pages in light, dark, 400 and 320 px. The notice is read once, not each second.
+
+**The tests:** taking out the wait, Undo, the guard against a second press, the one send, the right in Decided and the archived file's rule each fails its tests. Taking `inboxScope()` or the companies out of Decided's statement fails none, since row security answers the same; that is as it should be. Weak ones: the journey of 1, and `row-in-sight.test.tsx`.
+
+**Beside the drawing:** the differences the report names are true and their reasons hold. Not named there: the line between Files, Ask and Playbook stands under the tabs on the Playbook, not at its head; the start of the inbox shows no item open, where the drawing opens the first; the drawing's line between list and item is not there.
+
+**My scores** (computer, phone)
+| Screen | Score | What keeps it from 10 |
+|---|---|---|
+| Agent Inbox, waiting | 7, 8 | 2 to 5, 7, 8; dates in place of ages |
+| Decided | 9, 9 | not what was sent |
+| Ask | 9, 9 | 10; a source opens at the file, not the place |
+| Talk, before and after | 7, 7 | 1, 9 |
+| Talk, live and the cards | 7, 7 | 1; the stand-in only |
+| Files | 9, 8 | the filters run past the phone's edge |
+| A file, a recording | 9, 9 | no speakers or times |
+| Playbook | 7, 8 | 6, 11 |
+
+With 1 to 4 and 8 to 11 mended I would give the inbox and Talk 9, and the Playbook 8 until 6 is built.
+
+**Where `main` meets this branch** (a trial merge written to no branch): conflicts in `en.json`, `copy-lint.config.json`, the migrations' journal and snapshot (`main` has its own 0477 and 0478, so this index moves) and the generated `docs/data`. `client-namespaces.ts`, `page-actions.test.ts`, `style-rules.test.ts`, `several-company-reads.ts` and `reader-parity.test.ts` join by themselves and need a look. None of this slice's screens was changed on `main`. The compact phone rows and `use-as-read.ts` are not used here yet.
+
+**Not checked:** the whole suites, the journeys, lint, types and the pictures (the builder's runs were not repeated); Lighthouse; a real microphone, room, voice or model, so a headset pulled out in a talk; a real screen reader; a phone's real lock (the page's own signal for it was sent instead); the figures of Ask's answers against a real model; a customer who writes again within the ten seconds; the plans at volume.
