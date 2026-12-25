@@ -28,6 +28,10 @@ import {
 // and the Field Engineer, who hold no finance.cost.read, see no Costs tab, and its address is not
 // found. No name or figure here is client data.
 
+// One after another in the file's order: they share a project, and the picture of its costs shows
+// what the check waits for at that moment.
+test.describe.configure({ mode: 'default' });
+
 const NOT_HERE = 'This project is not here';
 const NAME = `${QC_JOURNEY.customer}, Journey village`;
 
