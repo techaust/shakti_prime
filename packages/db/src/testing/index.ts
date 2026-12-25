@@ -309,15 +309,21 @@ export async function createTestVoicePrincipal(
 const testUsers: string[] = [];
 
 /**
- * Closes the pools at the end of a file. The file's people leave their companies first, never the
- * people themselves, whom the audit trail names. They used to stay, some nine hundred roles a round
- * of the suites, and a list that shows a company's first 200 people soon held none of the next
- * run's.
+ * Closes the pools at the end of a file. The file's people leave their companies first, and their
+ * phones are signed out as when a person's roles are taken away; they themselves stay, since the
+ * audit trail names them. They used to keep their roles, some nine hundred a round of the suites,
+ * and a list that shows a company's first 200 people soon held none of the next run's.
  */
 export async function closeDb(): Promise<void> {
   const ids = testUsers.splice(0);
   if (ids.length > 0) {
-    await asMigrator((m) => m`delete from user_entity_roles where user_id = any(${ids}::uuid[])`);
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`delete from user_entity_roles where user_id = any(${ids}::uuid[])`;
+        await tx`update mobile_devices set revoked_at = now(), revoked_reason = 'role_changed'
+                  where user_id = any(${ids}::uuid[]) and revoked_at is null`;
+      }),
+    );
   }
   await closePools();
 }

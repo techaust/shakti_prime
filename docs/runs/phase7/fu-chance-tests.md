@@ -99,6 +99,11 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 32 | `field-day.test.ts` (web), "are the same on both pools" (round C); `field-jobs.test.ts`, the same check | They read the first 1,000 changes of a phone's pull, and the company's items, which come first, were more. `field-jobs` did not fail: it then compared nothing with nothing | `wholePull()`: every page, from each pool |
 | 33 | `webhooks.test.ts` (web), "the sweep publishes a row left waiting" (round C); the same read in db | The sweep takes the 200 oldest rows that wait, and the suites leave some 60 a round. In db the limit is 500, so it would have come later | Their rows are older than all that wait |
 | 34 | New with #494: `shared-erasure.test.ts` (domain), four digits of a paper that must not be in a person's copy (four places), and the day an erasure is due | The copy holds ids, and the phone and GSTIN drawn for the person: about 1 in 1,000 for each place, by their digits. The day is worked out after the erasure: a midnight in India between the two fails it | Rows 1 and 2's: the ids, the phone and the GSTIN are left out, and one of the four still finds its digits where they belong. Row 26's: `clearOf(INDIA_MIDNIGHT)` |
+| 35 | `leave-withdrawal.test.ts` (domain), two tests of the second approver (round D) | The leave screen shows the 50 requests that have waited longest, and no file answers those it leaves: 139 by the sixth domain run | The file answers those of others before it begins |
+| 36 | `webhooks.test.ts` (domain), "removes what is past its retention" (round D) | Row 33's, by the command | Row 33's |
+| 37 | `jobs-check.test.ts` (web), "raises the jobs' alerts first" (round D) | `phones-sync.test.ts` leaves a phone that fails to sync, which raises an alert of its own. Another web file signs out the phones of everybody with a role, and hid it, until row 30's mend took the roles away: this one was mine | `closeDb()` signs the phones of the file's people out too, as the app does when a person's roles go |
+| 38 | `handover-cmc.test.ts`, `record-search-candidates.test.ts` two tests (db), `files.test.ts` (domain) (round "shuffled 1") | A batch of 200 service terms by their ids; 200 answers to a text that every file's numbers end with, 239 by then; the hundred or so uploads that have waited longest | The batch that holds the file's own; each company's own numbers, for every company; an upload that has waited longest of all |
+| 39 | `team-membership.test.ts` (db), "add up to what each person did" (round "shuffled 1"): 20 seconds over | It adds up every team of a company for six stretches of time in one test: 2.1 s in round B, 8.9, 11.7, then over 20 | Six tests, one for each stretch; the same sums, still over everything the database holds |
 
 **The mends, proven both ways** (each forced case ran against the old and the new version of the test):
 | Row | The chance, forced | Old | New | A planted fault still fails the new one |
@@ -124,6 +129,8 @@ Finished on 25-12-2026 by seat 6 (cloud), Opus 5.6 at high: `origin/main` taken 
 | 28, 29 | The database of round B, as it was | 2 of 2 fail, again | 62 of 62 pass in the two files | The same checks stand |
 | 30 | The database of round C, then the same with those people taken out as `closeDb()` now does | 7 of 61 fail | 61 of 61 pass | The same checks stand |
 | 31 to 33 | The database of round C, as it was | 3 fail | All pass | The same checks stand, and `field-jobs` compares the whole pull again |
+| 34 | Its own control: the digits of the person's own paper are found by the same look | | 107 of 107 pass | Yes |
+| 35 to 39 | The database of rounds D and "shuffled 1", as it was | 8 fail | All pass | The same checks stand; row 38's lookups are asked four texts each, not one |
 
 What still fails under a moved clock is the forcing, not the test: the stock card's 7 days (point 4), and `job-costs`, where node stamps three rows and the database the others. With both clocks true each row falls on one of the two days the test allows.
 
@@ -159,6 +166,10 @@ The seeds of the journeys have nine; each finds one record, made by a command of
 | D | web | d9b139648 | 05:44:40 to 05:53:49 | 1027 passed, 3 skipped, **1 failed** (exit 1) |
 | shuffled | db | 9578522e9 | 05:55:47 to 06:05:07 | 3982 passed, **4 failed** (exit 1) |
 | shuffled | domain | 0b6acb7a5 | 06:17:56 to 06:44:19 | 3882 passed, **2 failed** (exit 1) |
+
+Round A is a db suite alone, before the forced runs. Between A and the end that one database took seven runs of db, six of domain and five of web, more than the brief's three, and from the fifth domain run on each round found tests that had never met so many rows: rows 28 to 39. All are the same kind: a row looked for on the first page of a list, or in the first batch of a job, that the rows of earlier runs have filled.
+
+**How long a database lasts.** With these mends, one test still fails on that database: `reader-parity.test.ts`, "for executive in 1, 2, 3, 4", over its 20 seconds (6.9 s in round B, 12.2 in D). Of these, 24 seconds are two reads of the list of possible duplicates over some 190,000 open pairs. The suites' customers carry the same names from run to run ("Readiness test customer"), so their pairs grow by the square: 7,500 in the first domain run, 67,000 in the sixth. I did not mend it, nor raise the limit: a test database is best made new after five rounds. **For the lead:** that list takes 12 seconds for an Executive at 190,000 pairs, which the company will not have, but nothing bounds it.
 
 <!-- end of the rounds -->
 

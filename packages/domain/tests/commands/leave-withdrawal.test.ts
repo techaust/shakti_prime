@@ -293,6 +293,16 @@ beforeAll(async () => {
     managerId: leadEmployee.id,
   });
   hrEmployee = await onStaff('HR', { userId: hr.id, shiftId: shift.id });
+  // The leave screen shows the 50 requests that have waited longest, of all the reader's companies,
+  // and nothing answers those of a file that has ended: they would keep this file's off it.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update leave_requests
+                  set state = 'cancelled', decided_by = ${hr.id}, decided_at = now()
+                where state = 'requested'`;
+    }),
+  );
 });
 
 afterAll(async () => {
