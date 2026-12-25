@@ -6,6 +6,7 @@ import type {
   ImportJobDto,
   ImportKind,
   ImportMapping,
+  ImportMappingAsRead,
   ImportReconciliationDto,
   ImportRowDto,
   ImportRowErrorCode,
@@ -599,10 +600,12 @@ export function buildMapInput(args: {
   template: ImportTemplateDto | undefined;
   saveAs: string;
   kind?: ImplementedImportKind;
+  /** The matching the import had as the form showed it. */
+  seen: ImportMappingAsRead;
 }): Record<string, unknown> {
   const kind = args.kind ?? 'leads';
   const mapping = mappingOf(args.draft, kind);
-  const ref = { entityId: args.entityId, jobId: args.jobId };
+  const ref = { entityId: args.entityId, jobId: args.jobId, seen: args.seen };
   const name = args.saveAs.trim();
   if (
     args.template !== undefined &&

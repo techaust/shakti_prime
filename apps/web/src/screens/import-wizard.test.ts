@@ -199,11 +199,21 @@ describe('the matching form', () => {
     defaults: { pipelineKey: 'farmer_pumps', accountType: '' },
   };
 
+  const seen = { mapping: null };
+
   it('sends a matching the contract accepts, with no empty entries', () => {
-    const input = buildMapInput({ entityId: 1, jobId, draft, template: undefined, saveAs: ' ' });
+    const input = buildMapInput({
+      entityId: 1,
+      jobId,
+      draft,
+      template: undefined,
+      saveAs: ' ',
+      seen,
+    });
     expect(input).toEqual({
       entityId: 1,
       jobId,
+      seen,
       mapping: {
         columns: { contactName: 'Name', phone: 'Mobile' },
         defaults: { pipelineKey: 'farmer_pumps' },
@@ -219,6 +229,7 @@ describe('the matching form', () => {
       draft,
       template: undefined,
       saveAs: ' Fair leads ',
+      seen,
     });
     expect(input).toMatchObject({ saveAsTemplate: { name: 'Fair leads' } });
     expect(MapImportJobInput.safeParse(input).success).toBe(true);
@@ -236,8 +247,8 @@ describe('the matching form', () => {
       },
       updatedAt: new Date().toISOString(),
     };
-    const same = buildMapInput({ entityId: 1, jobId, draft, template, saveAs: '' });
-    expect(same).toEqual({ entityId: 1, jobId, templateId: template.id });
+    const same = buildMapInput({ entityId: 1, jobId, draft, template, saveAs: '', seen });
+    expect(same).toEqual({ entityId: 1, jobId, seen, templateId: template.id });
     expect(MapImportJobInput.safeParse(same).success).toBe(true);
     const changed = buildMapInput({
       entityId: 1,
@@ -245,6 +256,7 @@ describe('the matching form', () => {
       draft: { ...draft, columns: { ...draft.columns, village: 'Village' } },
       template,
       saveAs: '',
+      seen,
     });
     expect(changed).toHaveProperty('mapping');
     expect(changed).not.toHaveProperty('templateId');
@@ -256,7 +268,7 @@ describe('followedDraft', () => {
   const before = { columns: { contactName: 'Name', phone: 'Mobile' }, defaults: {} };
   const theirs = {
     columns: { contactName: 'Name', phone: 'Phone', village: 'Village' },
-    defaults: { pipelineKey: 'pumps', siteType: 'farm' as const },
+    defaults: { pipelineKey: 'pumps', siteType: 'borewell' as const },
   };
 
   it('is a colleague’s matching where nothing was changed here', () => {
@@ -270,7 +282,7 @@ describe('followedDraft', () => {
     };
     expect(followedDraft(mine, before, theirs, columns)).toEqual({
       columns: { contactName: 'Name', phone: 'Phone', accountName: 'Village' },
-      defaults: { pipelineKey: 'solar', siteType: 'farm' },
+      defaults: { pipelineKey: 'solar', siteType: 'borewell' },
     });
     // A column taken out here stays out.
     const less = { columns: { phone: 'Mobile' }, defaults: {} };

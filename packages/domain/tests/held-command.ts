@@ -85,6 +85,14 @@ export async function waitUntilOneWaitsOn(pid: number, over?: AbortSignal): Prom
   });
 }
 
+/** What two who met came to. */
+interface Met<T, U> {
+  held: T;
+  waited: boolean;
+  other: U | undefined;
+  refused: unknown;
+}
+
 /**
  * Runs `other` while the held command's transaction is open, commits the held one once the other
  * waits on it (or is over without waiting, as when nothing holds it back), and answers what each
@@ -92,10 +100,19 @@ export async function waitUntilOneWaitsOn(pid: number, over?: AbortSignal): Prom
  * commit instead.
  */
 export async function meets<T, U>(
+  held: Pick<HeldCommand<T>, 'pid' | 'commit'>,
+  other: () => Promise<U>,
+): Promise<Met<T, U>>;
+export async function meets<T, U>(
   held: HeldCommand<T>,
   other: () => Promise<U>,
-  { takenBack = false }: { takenBack?: boolean } = {},
-): Promise<{ held: T | undefined; waited: boolean; other: U | undefined; refused: unknown }> {
+  options: { takenBack: boolean },
+): Promise<Met<T | undefined, U>>;
+export async function meets<T, U>(
+  held: Pick<HeldCommand<T>, 'pid' | 'commit'> & Partial<HeldCommand<T>>,
+  other: () => Promise<U>,
+  { takenBack }: { takenBack: boolean } = { takenBack: false },
+): Promise<Met<T | undefined, U>> {
   const running = other().then(
     (answer) => ({ other: answer as U | undefined, refused: undefined as unknown }),
     (error: unknown) => ({
@@ -113,7 +130,7 @@ export async function meets<T, U>(
     ]);
   } finally {
     over.abort();
-    if (takenBack) await held.rollBack();
+    if (takenBack) await held.rollBack?.();
     else first = await held.commit();
   }
   return { held: first, waited, ...(await running) };

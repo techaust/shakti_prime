@@ -169,9 +169,10 @@ export function MatchStep({
       template,
       saveAs: again && !asBefore ? name : '',
       kind,
+      seen,
     });
     map.run(
-      { ...input, seen },
+      input,
       ({ mapping }) => {
         // Should checking the rows fail, the next press is of the matching saved just now.
         setRead({ mapping });

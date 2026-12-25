@@ -153,7 +153,7 @@ describe('what changed', () => {
   });
 
   it('says that an order’s rates were kept, and of no item', () => {
-    expect(auditChanges({ lineCount: 2 }, { lineCount: 2, poRatesKept: true })).toEqual([
+    expect(auditChanges({}, { poRatesKept: true })).toEqual([
       {
         field: 'poRatesKept',
         label: '',

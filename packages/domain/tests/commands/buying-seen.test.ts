@@ -9,6 +9,7 @@ import {
   closeDb,
   createReadyImportFile,
   createTestPrincipal,
+  testPhone,
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -127,11 +128,7 @@ async function checkedImport(): Promise<string> {
     fileId: await createReadyImportFile(1, importer.id, { name: 'seen.csv', size: 40 }),
     format: 'csv',
     columns: ['Name', 'Mobile', 'Village'],
-    rows: [1, 2].map((n) => ({
-      Name: `Asha ${tag} ${next()}`,
-      Mobile: `98${String(Date.now()).slice(-6)}${String(seq % 10)}${String(n)}`,
-      Village: 'Bassi',
-    })),
+    rows: [1, 2].map(() => [`Asha ${tag} ${next()}`, testPhone(), 'Bassi']),
   });
   const jobId = String(job.id);
   await press(importer, mapImportJob, {
@@ -158,11 +155,10 @@ async function everything(ids: readonly string[]) {
     links: await m`select * from item_vendors
                     where vendor_id = any(${all}::uuid[]) or item_id = any(${all}::uuid[]) order by id`,
     imports: await m`select * from import_jobs where id = any(${all}::uuid[]) order by id`,
-    rows: await m`select * from import_rows where job_id = any(${all}::uuid[]) order by id`,
-    events:
-      await m`select id from outbox_events where aggregate_id = any(${all}::uuid[]) order by id`,
+    rows: await m`select * from import_rows where job_id = any(${all}::uuid[]) order by job_id, row_no`,
+    events: await m`select id from outbox_events where aggregate_id = any(${all}) order by id`,
     trail: await m`select id from audit_logs
-                    where outcome = 'ok' and (aggregate_id = any(${all}::uuid[])
+                    where outcome = 'ok' and (aggregate_id = any(${all})
                       or input_json ->> 'purchaseOrderId' = any(${all}) or input_json ->> 'jobId' = any(${all}))
                     order by id`,
     numbers: await m`select * from document_sequences where entity_id = 1 order by 1, 2, 3`,

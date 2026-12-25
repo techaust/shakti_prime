@@ -19,6 +19,8 @@ const server = vi.hoisted(() => ({
   updatePurchaseOrder: vi.fn(),
   cancelPurchaseOrder: vi.fn(),
   getPurchaseOrder: vi.fn(),
+  getVendor: vi.fn(),
+  other: vi.fn(),
   updateVendor: vi.fn(),
   setVendorContacts: vi.fn(),
   setItemVendor: vi.fn(),
@@ -33,8 +35,16 @@ vi.mock('../../actions/purchase-orders', () => ({
   updatePurchaseOrder: server.updatePurchaseOrder,
   cancelPurchaseOrder: server.cancelPurchaseOrder,
   getPurchaseOrder: server.getPurchaseOrder,
+  approvePurchaseOrder: server.other,
+  closePurchaseOrder: server.other,
+  createPurchaseOrder: server.other,
+  reverseGoodsReceipt: server.other,
+  sendPurchaseOrder: server.other,
 }));
 vi.mock('../../actions/procurement', () => ({
+  createVendor: server.other,
+  findVendorsNamed: server.other,
+  getVendor: server.getVendor,
   updateVendor: server.updateVendor,
   setVendorContacts: server.setVendorContacts,
   setItemVendor: server.setItemVendor,
@@ -124,7 +134,7 @@ async function press(name: string): Promise<void> {
   });
 }
 const box = (id: string) =>
-  document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${CSS.escape(id)}`);
+  document.getElementById(id) as HTMLInputElement | HTMLTextAreaElement | null;
 function type(id: string, value: string): void {
   const to = box(id);
   const kind = to instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;

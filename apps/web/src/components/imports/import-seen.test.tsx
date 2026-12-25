@@ -68,6 +68,14 @@ let root: Root;
 let host: HTMLElement;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe = vi.fn();
+      unobserve = vi.fn();
+      disconnect = vi.fn();
+    },
+  );
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -80,6 +88,7 @@ afterEach(() => {
   });
   host.remove();
   for (const mock of Object.values(server)) mock.mockReset();
+  vi.unstubAllGlobals();
 });
 
 function show(step: ReactElement): void {
@@ -191,7 +200,7 @@ describe('adding the rows', () => {
     );
     await press('Add 4 vendors');
     await settled(() => {
-      expect(document.body.textContent).toContain('Add 4 vendors?');
+      expect(document.body.textContent).toContain(en.imports.addQuestion.keep);
     });
     const theirs = vendorColumns({ vendorName: 'Party' });
     server.commitImportJob.mockResolvedValueOnce(
