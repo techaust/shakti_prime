@@ -79,9 +79,10 @@ export interface PartRead<T> {
 type Asked = PersonAct | 'suspend' | 'reactivate';
 
 /**
- * Admin › People, one person: what they need first, and what still stands in the name of somebody who
- * has left; then what they can do in each company, how they sign in and where they are signed in now. What reaches every company they work in is offered
- * only while all of those are viewed; from one company the page says what to do instead.
+ * Admin › People, one person: what they need first, and what still stands in the name of somebody
+ * who has left; then what they can do in each company, how they sign in and where they are signed
+ * in now. What reaches every company they work in is offered only while all of those are viewed;
+ * from one company the page says what to do instead.
  */
 export function PersonScreen({
   person,

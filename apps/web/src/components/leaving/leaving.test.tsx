@@ -124,7 +124,7 @@ describe('whose sign-in the night closed', () => {
     expect(show([row()], true, false)).toMatch(putBack);
     const back = show([row({ backOnStaff: true })], true, false);
     expect(back).not.toMatch(open);
-    expect(back).toContain('Ask an Executive to open their sign-in.');
+    expect(back).toContain('Ask an Executive to reactivate their sign-in.');
   });
 
   it('lets an Executive open the sign-in once they are back, and not before', () => {

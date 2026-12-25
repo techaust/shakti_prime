@@ -16704,7 +16704,7 @@
       "left": "Marked as left in {company}. Their sign-in is closed.",
       "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
       "returned": "Back on the staff list. Their sign-in is still closed.",
-      "returnedAsk": "Back on the staff list. Ask an Executive to open their sign-in.",
+      "returnedAsk": "Back on the staff list. Ask an Executive to reactivate their sign-in.",
       "putBack": "Put back",
       "putBackLabel": "Put back {name} on the staff list",
       "open": "Reactivate",
