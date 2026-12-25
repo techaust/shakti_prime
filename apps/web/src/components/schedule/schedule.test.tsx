@@ -421,7 +421,17 @@ describe('the visits somebody else has to go on', () => {
     expect(html).toContain('Ravi. The person on this visit cannot come.');
     expect(html).toContain(`href="/projects/schedule/1/${slot.id}/move"`);
     expect(html).toContain('2 more are shown once these are given on.');
+    expect(html).not.toContain('Later visits');
     expect(render(<NeedsSomebody entityId={1} read={{ visits: [], total: 0 }} />)).toBe('');
+    // Many leave the board in sight: three stand open, the later ones behind their number.
+    const visits = Array.from({ length: 5 }, (_, n) => ({
+      ...one,
+      id: `${one.id.slice(0, -1)}${String(n)}`,
+    }));
+    const many = render(<NeedsSomebody entityId={1} read={{ visits, total: 5 }} />);
+    expect(many.slice(0, many.indexOf('<details')).match(/\/move"/g)).toHaveLength(3);
+    expect(many.match(/\/move"/g)).toHaveLength(5);
+    expect(many).toContain('Later visits');
   });
 });
 

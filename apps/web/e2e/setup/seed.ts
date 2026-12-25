@@ -1309,6 +1309,8 @@ const visits = await ensureVisitJourneys({
 });
 // A PM Surya Ghar project at its survey per journey project, and a crew of one person for it.
 progress('the project visit journeys');
+// The crews' one member each: in a role that opens a project, so that they can go on its visits,
+// and not a Field Engineer, whom the board would give a column.
 await ensureProjectVisitJourneys({
   executive: ids.executive ?? '',
   projectManager: ids.projectManager ?? '',
@@ -1316,19 +1318,19 @@ await ensureProjectVisitJourneys({
     'desktop-light': await ensureUser(
       emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-light']),
       'Journey crew lead one',
-      'store_manager',
+      'project_manager',
       [1],
     ),
     'desktop-dark': await ensureUser(
       emailFor(PROJECT_VISIT_JOURNEY.crewLeads['desktop-dark']),
       'Journey crew lead two',
-      'store_manager',
+      'project_manager',
       [1],
     ),
     phone: await ensureUser(
       emailFor(PROJECT_VISIT_JOURNEY.crewLeads.phone),
       'Journey crew lead three',
-      'store_manager',
+      'project_manager',
       [1],
     ),
   },

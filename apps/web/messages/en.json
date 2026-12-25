@@ -14965,6 +14965,7 @@
       "detailCrew": "{who}. Somebody of this crew cannot come.",
       "choose": "Choose who goes",
       "chooseFor": "Choose who goes to {name}",
+      "later": "Later visits",
       "more": "{count, plural, one {# more is shown once these are given on.} other {# more are shown once these are given on.}}"
     }
   },
