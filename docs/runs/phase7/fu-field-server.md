@@ -114,6 +114,91 @@ The four points hold; what was found beside them is the same fault in other clot
 
 **Then this branch is made ready, by the same lane:** `origin/main` (with #491, the field app's second part) by a merge commit, the migration after `main`'s last with its journal time, what the reviewer says of the migration beside `main`, `pnpm db:generate` finding nothing, `pnpm db:docs`, typecheck, lint, unit tests, build. The suites run on GitHub; no database is waited for but for the tests of these points. `report: fu-field-server ready`; seat 15 looks at M1 to M4 once more.
 
+### 25-12-2026, seat 20: the fix round, ready for `main` (lane 1094)
+
+M1 to M4 and L1 to L3 are mended, each with a test that fails without its mend. Seat 12 built M1 to M3 and L1 to L3; seat 20 went through them line by line, put each fault back to see its test fail, and built M4.
+
+**For the lead first**
+- **It waits for no other branch.** `feat/vs-people`, on whose form M4 is built, is on `main` (#492), and this branch is level with `main` at `f89d5d880`: beside it, it holds its own slice alone.
+- **The migration is `0479_fu_field_true_words`**, its journal time after `main`'s last. `feat/vs-stock` and `feat/vs-buying` use that number too, and `feat/vs-stock` writes `app.privacy_export_records()` anew: whichever comes second must keep this branch's `withinSite` line and `project_site_missing` in both checks of notices.
+- **The office first, then the apps.** An office without this change refuses an app that sends `seen` at *Send for approval*. An app older than `seen` still writes over what is there, as today.
+
+**The points**
+
+| | Mend | Commit | Test |
+|---|---|---|---|
+| M1 | A check-in at a job whose site was entered meanwhile is taken with the project's own site, for review; the refusal and its words are gone | `1a7e86881`, `beea2bd30` | `attendance-expenses.test.ts` (domain): "is taken with the job's own site, for review, where the office entered one meanwhile"; `field-day.test.ts`: "is kept with the site the office entered before it arrived …" |
+| M2 | `app.attendance_open_visit()`: where the last check-in at or before the time is closed, the next open one after it; each check-out ends one check-in, by the same rule for "closed" | `1a7e86881` | "is of the check-in after it by a clock put back, also with a closed visit before it"; "is not ended beforehand by a check-out recorded before the person came" |
+| M3 | *Send for approval* takes an optional `seen` and holds to it under the claim's lock; the phone and the website send it | `93b35cfd6`, `2f9a87c41` | "is not sent for approval as another claim than the person saw", "is sent as it was seen or not at all …"; `field-day.test.ts`: "sent for approval is the one the person saw …"; `day-hands.test.tsx` |
+| M4 | The website's form, on `feat/vs-people`'s, sends `seen` with *Save for later* and *Send for approval*. When the claim changed elsewhere it stays as typed and shows each spend that differs, as it was read beside what stands now, with one button to take what is there | `2f9a87c41`, `298dc35e7`, `2389ec44b` | `claim-editor.test.tsx` (5 new), `expenses.test.ts` (contracts), `expenses.spec.ts`: "a claim changed elsewhere while it was open is shown, and never saved over unread" |
+| L1 | One lock a person before the id is looked for, so the same check-out sent twice at once has one answer | `1a7e86881` | "is one answer for one check-out sent twice at the same instant" |
+| L2 | A check-out more than 24 hours after its check-in is for review, on the job or off it | `1a7e86881` | "is for review more than a day after its check-in, on the job or off it" |
+| L3 | The spends are compared as text | `1a7e86881` | "reads what was bought as it is written, never as a number" |
+| M5 | A change of a claim the office has already calls `ctx.heldToPage?.()` | `c1c79f6a3` | "sees one photo added, one amount or one spend less …" fails without the call |
+
+Of L4 to L9: **L6** came with L1 (a check-in's id used again for another type, time or job is `record_id_taken`), **L9** is worded "whoever runs the project", and **L5**'s page and test are gone with `feat/vs-people`. **L4, L7 and L8 are not done.**
+
+**Found beside them, and mended**
+- The page of `feat/vs-people` that asks for a decision on a check-in gives one reason why it waits. The check-ins of M1, M2, L2 and of a job with no site would all have been told "The phone was not sure where it was". Two reasons are new, `no_job_site` and `time_or_site`, in the contract, the query, the page and the help (`geofence.test.ts`, `people-pages.test.tsx`, "tells its decider so …").
+- A claim worded otherwise at *Send for approval* now says what is there, so the website has something to show.
+- A new claim whose first answer was lost on the way and which was changed before the second try goes on as a change of the claim the office kept, with what was first sent as its `seen`.
+
+**The merges**
+- `c1c79f6a3` (seat 12): `main` with #491 and the shared `as-read.ts`, taken as `main` has it.
+- `cbbb43ef8`: `feat/vs-people` at `344b9ccf1`. `messages/en.json`, `phase5.md` and `docs/05-database.md`: theirs, with this slice's words and its attendance row; `team-attendance-screen.tsx` and its test: gone, as theirs.
+- `e8f580911`: `feat/vs-people` at `501290126`, with `main`'s #493. No conflict.
+- `b0901851e`: `main` at `dc077ccf3` (#494). The migration moved from 0477 to 0479.
+  - By hand: `schema/notifications.ts` and both checks of notices hold `main`'s 34 kinds in their order and `project_site_missing`, 35.
+  - `app.privacy_export_records()` is #494's text with this slice's one line, checked by script. It is the only function of `main`'s that this migration writes anew. Its other two functions are its own, and no other migration of `main` touches the check and the insert policy of `attendance_events` since they were made.
+  - `docs/05-database.md`: #494's row with this slice's clause; `docs/data/` generated again; `copy-lint.config.json` by the union script.
+- `f8072dbe7`: `main` at `f89d5d880` (#492, the same `feat/vs-people`). No conflict, no migration. It brought the answer to the one unit test that failed on `b4789b780` (`unmasked-fields.test.ts`: the mark of `tally.snapshot.confirm`, a digest of #492's, no field of this slice).
+- `b4789b780`: a test of Home's people (#493) builds a check-in by hand and lacked this slice's `noJobSite`. Home itself needs nothing: somebody at a job with no site is at work there.
+- **Erasure and export, looked at for what this slice holds about a person.** No column is new.
+  - *A check-in with no site:* kept as a staff record and in the person's copy, as every check-in; `withinSite` is left blank there.
+  - *The notice `project_site_missing`:* it holds the customer's id, by which `app.erase_privacy_people()` deletes it with the customer, like `project_order_cancelled`.
+  - *`seen`:* compared and never stored; the audit row holds a claim's ids and count of lines alone.
+  - *Claims:* kept as pay records and in the copy, as before.
+
+**Checks**
+
+| Check | On | Result |
+|---|---|---|
+| Typecheck, all packages | `f8072dbe7` | passed |
+| Unit tests, all packages, none stopped early | `f8072dbe7` | web 4,052, domain 4,593, field 709, contracts 394, ui 275, db 249, tokens 218, tally-connector 151, voice-agent 72, voice 51, copy-lint 20 passed; 2 skipped as on `main` |
+| Build; `js-budget` | `f8072dbe7` | passed; all 153 pages within their budget |
+| `copy-lint`; `db:generate` | `f8072dbe7` | clean; nothing to migrate |
+| Whole lint; `format:check`; `db:docs` and `machines:docs` | `b4789b780` | passed; passed; no change |
+| Lint of `commands/tally`, `command`, `queries/home` and `apps/web/e2e`; Prettier of what the last merge touched | `f8072dbe7` | passed |
+| Security files on the new, empty 54331, db: 14 files, with `privacy-coverage`, `privacy-items`, `privacy-shared`, `enum-sync` and `grants` | `b4789b780` | 948 passed |
+| The same, domain: 16 files, with `shared-erasure`, `privacy`, `privacy-coverage`, `home-day` and `reader-parity` | `b4789b780` | 684 passed |
+| The same, web: 8 files | `b4789b780` | 174 passed |
+| What the last merge touches: the three `tally` files, `reconciliation` and `agent-refusals` (domain); the two `tally` files (web) | `f8072dbe7` | 195 and 25 passed |
+
+**`EXPLAIN (ANALYZE, BUFFERS)`** again with M2's rule (`attendance-expenses-explain.ts`, 40,000 check-ins, 20 of the person's at the one project): the open check-in 3.1 ms and 392 buffers on its first call; the whole insert of a check-out off the job 15.5 ms, 57 ms to plan. It was 1.6 and 9.5 ms by the older rule, on another day of the machine.
+
+**The faults put back,** one at a time, on `298dc35e7`: M1, M2 (the function as it was), M3, M4 in three places, L1, L2, L3 and the reason a check-in waits; on `f8072dbe7`: the phone's `seen` at *Send for approval* and M5's call. Each was caught by 1 to 5 tests, and each was taken out again. The migration's number and #494's text in the export are all that changed in the code of the points since.
+
+**In the browser:** not yet; it waits for its turn.
+
+**Pictures to make:** `notification-settings` in the three projects (one more kind of notice). No picture of the claims or the attendance pages should differ: their seeds hold no job without a site and no claim changed elsewhere.
+
+**Decided here, which the brief did not settle**
+- The two new reasons above and their words.
+- The button "Use what is there now" takes the office's spends into the form; saving again without it is refused again. There is no button that writes over.
+- A spend is matched by its id; one the other side added or removed is shown as such.
+
+**Not done, not checked**
+- Pictures were not compared, and the app was not tried on Android.
+- The whole suites run on GitHub.
+- `check-doc-links.py` names one line, in `fu-label-files.md`, which is not this slice's.
+- Nobody can enter a project's site in the app yet, so a job without one stays so.
+
+**Questions for the owner**
+1. L7: after how many days is a check-in that arrives late for review? Today one of any past day counts.
+2. Should a check-in dated before somebody was taken off the job, and sent after, be taken for review? Today it is refused, and no record says when they were taken off.
+
+No skill was loaded: the brief names none.
+
 ## Review
 
 ### Review (seat 15, lane 1011)
