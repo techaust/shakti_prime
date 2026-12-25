@@ -332,6 +332,14 @@ Seats 7 and 15 review it as it stands; point 1 and what they find is one round a
 
 ## Review
 
+### Review 1, places and people (seat 7)
+
+Under way on `5d9ca708d` (the code of `f4e606592`), on the slot's local Postgres, with made-up people. Tried so far:
+
+- **A call of the asker, on a customer others share, whose lead stays** (R1-1): the Co-pilot's suggestions from that call, their open inbox items and the trace with the call's transcript stay, with the person's name; and a summary that ends after the erasure writes its note, suggestions and trace again.
+- **A photo whose checks end after the erasure and its deletion** (R1-2, older): the checked copy is put in the store, and no sweep ever removes it. A photo whose download ends after the erasure is kept in the emptied chat.
+- **A delivery given again after a chat with no customer was erased** (R1-3): it makes a new customer and lead, with the person's name and number.
+
 ### Review 2, rights and moments (seat 15, lane 1132)
 
 Tested on `5d9ca708d` (the code of `f4e606592`), on 54332, with made-up people. Being written: the findings that stand so far.
