@@ -566,7 +566,11 @@ begin
        and f.deleted_at is null
        and not exists (select 1 from public.privacy_requests r
                         where r.export_file_id = f.id and r.export_expires_at > pg_catalog.now())
-     order by f.created_at, f.id
+     order by f.delete_refused_since is not null,
+              case when f.delete_refused_since is null then f.created_at end,
+              pg_catalog.hashtextextended(
+                f.id::text, pg_catalog.floor(extract(epoch from pg_catalog.now()) / 3600)::bigint),
+              f.id
      limit p_limit;
 end
 $$;
@@ -623,6 +627,152 @@ $$;
 revoke execute on function app.expire_privacy_exports(smallint, uuid[]) from public, readonly_reporter;
 --> statement-breakpoint
 grant execute on function app.expire_privacy_exports(smallint, uuid[]) to app_user;
+--> statement-breakpoint
+
+-- 10a. A sweep leaves a kind of a company after three refusals, so what the store keeps for good must
+--     never stand first in its list: the exports (10), the files of an erasure, the selfies, the
+--     recordings and the voice notes come oldest first, those never refused before those that were, and
+--     these in an order of each hour's own.
+create or replace function app.pending_erased_files(p_entity smallint, p_limit integer, p_files uuid[])
+  returns table (file_id uuid, bucket text, key text, original_key text, content_type text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('files.process:entity') then
+    raise exception 'files.process is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  if p_limit is null or p_limit < 1 or p_limit > 500 then
+    raise exception 'a sweep takes 1 to 500 files' using errcode = '22023';
+  end if;
+  return query
+    select f.id, f.bucket, f.key, f.scan_result ->> 'originalKey', f.content_type
+      from public.files f
+     where f.entity_id = p_entity and f.bytes_pending
+       and (p_files is null or f.id = any (p_files))
+     order by f.delete_refused_since is not null,
+              case when f.delete_refused_since is null then f.created_at end,
+              pg_catalog.hashtextextended(
+                f.id::text, pg_catalog.floor(extract(epoch from pg_catalog.now()) / 3600)::bigint),
+              f.id
+     limit p_limit;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.pending_erased_files(smallint, integer, uuid[]) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.pending_erased_files(smallint, integer, uuid[]) to app_user, app_reader;
+--> statement-breakpoint
+create or replace function app.attendance_selfies_due(p_bucket text, p_before timestamptz,
+                                                     p_limit integer)
+  returns table (file_id uuid, entity_id smallint, bucket text, key text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('files.process:entity') then
+    raise exception 'files.process is required' using errcode = '42501';
+  end if;
+  return query
+    select f.id, f.entity_id, f.bucket, f.key
+      from public.files f
+     where f.purpose = 'attendance_selfie'
+       and f.deleted_at is null
+       and f.bucket = p_bucket
+       and f.created_at < p_before
+       and f.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+     order by f.delete_refused_since is not null,
+              case when f.delete_refused_since is null then f.created_at end,
+              pg_catalog.hashtextextended(
+                f.id::text, pg_catalog.floor(extract(epoch from pg_catalog.now()) / 3600)::bigint),
+              f.id
+     limit least(greatest(coalesce(p_limit, 0), 0), 500);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.attendance_selfies_due(text, timestamptz, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.attendance_selfies_due(text, timestamptz, integer) to app_user;
+--> statement-breakpoint
+create or replace function app.call_recordings_due(p_before timestamptz, p_limit integer)
+  returns table (file_id uuid, entity_id smallint, bucket text, key text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('calls.process:entity') then
+    raise exception 'calls.process is required' using errcode = '42501';
+  end if;
+  return query
+    select f.id, f.entity_id, f.bucket, f.key
+      from public.files f
+     where f.purpose in ('call_recording', 'call_transcript')
+       and f.deleted_at is null
+       and f.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+       and (f.created_at < p_before
+            or exists (select 1 from public.provider_calls pc
+                         join public.opportunities o on o.id = pc.opportunity_id
+                        where (pc.recording_file_id = f.id or pc.transcript_file_id = f.id)
+                          and o.anonymised_at is not null))
+     order by f.delete_refused_since is not null,
+              case when f.delete_refused_since is null then f.created_at end,
+              pg_catalog.hashtextextended(
+                f.id::text, pg_catalog.floor(extract(epoch from pg_catalog.now()) / 3600)::bigint),
+              f.id
+     limit least(greatest(coalesce(p_limit, 0), 0), 500);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.call_recordings_due(timestamptz, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.call_recordings_due(timestamptz, integer) to app_user;
+--> statement-breakpoint
+create or replace function app.voice_notes_due(p_before timestamptz, p_limit integer)
+  returns table (file_id uuid, entity_id smallint, bucket text, key text)
+  language plpgsql stable security definer set search_path = '' as $$
+begin
+  if app.user_id() is null or not app.has_perm('calls.process:entity') then
+    raise exception 'calls.process is required' using errcode = '42501';
+  end if;
+  return query
+    with kept as (
+      select m.id, m.created_at, m.file_id, m.entity_id
+        from public.whatsapp_messages m
+       where m.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+         and m.kind = 'media' and m.file_id is not null and m.media_summary is null
+         and m.created_at < p_before
+      union
+      select m.id, m.created_at, m.file_id, m.entity_id
+        from public.whatsapp_threads t
+        join public.whatsapp_messages m on m.thread_id = t.id and m.entity_id = t.entity_id
+       where t.wa_id is null
+         and t.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+         and m.kind = 'media' and m.file_id is not null and m.media_summary is null
+    ),
+    due as (
+      select k.id, k.created_at, f.id as file_id, f.entity_id, f.bucket, f.key,
+             pg_catalog.row_number() over (order by f.delete_refused_since is not null,
+                             case when f.delete_refused_since is null then k.created_at end,
+                             pg_catalog.hashtextextended(
+                               f.id::text, pg_catalog.floor(extract(epoch from pg_catalog.now()) / 3600)::bigint),
+                             f.id) as turn
+        from kept k
+        join public.files f on f.id = k.file_id and f.entity_id = k.entity_id
+       where f.purpose = 'whatsapp_media' and pg_catalog.starts_with(f.content_type, 'audio/')
+         and f.status = 'ready' and f.deleted_at is null
+       order by turn
+       limit least(greatest(coalesce(p_limit, 0), 0), 500)
+    )
+    select d.file_id, d.entity_id, d.bucket, d.key
+      from due d
+     where not (d.file_id in (
+             select u.id from app.whatsapp_media_files_in_use(
+                      array(select x.file_id from due x), array(select x.id from due x),
+                      '-infinity'::timestamptz) as u(id)))
+     order by d.turn;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.voice_notes_due(timestamptz, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.voice_notes_due(timestamptz, integer) to app_user;
 --> statement-breakpoint
 
 -- 11. app.files_refused(bucket): how many files of each company and kind the store has refused to

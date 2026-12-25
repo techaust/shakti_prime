@@ -9,7 +9,7 @@ import {
   sha256Hex,
   type FileStore,
 } from '@shakti/domain';
-import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { memoryAlertSink } from '../src/observability/alerts';
 import { sweepCalls } from '../src/workers/calls/sweep-calls';
 import { expireSelfies } from '../src/workers/files/expire-selfies';
@@ -32,9 +32,18 @@ const BYTES = new TextEncoder().encode('%PDF-1.4 a name');
 type Store = ReturnType<typeof memoryFileStore>;
 let store: Store;
 let refusing: FileStore;
-beforeEach(() => {
+beforeEach(async () => {
+  // What earlier suites left due in stores of their own is not this one's to wait for.
+  await asMigrator(
+    (m) => m`update files set bytes_pending = false where bytes_pending and deleted_at is not null`,
+  );
   store = memoryFileStore(`refused-${testTag(10).toLowerCase()}`);
   refusing = { ...store, delete: () => Promise.reject(new Error('the store kept it')) };
+});
+
+afterEach(async () => {
+  // What the store kept to the end is no later suite's to meet.
+  await asMigrator((m) => m`delete from files where bucket = ${store.bucket}`);
 });
 
 interface Row {
@@ -124,6 +133,44 @@ describe('a file the store will not delete', () => {
     await hour(store);
     expect(store.objects.size).toBe(0);
     for (const [what, id] of Object.entries(files)) expect(await marked(id), what).toBe(false);
+  }, 60_000);
+
+  it('never holds the others of its kind back, however many of them the store keeps for good', async () => {
+    const kinds: readonly [string, FilePurpose, Row][] = [
+      ['an erased file', 'quote_pdf', { due: true }],
+      ['an export', 'privacy_export', {}],
+      ['a selfie', 'attendance_selfie', {}],
+      ['a call’s recording', 'call_recording', {}],
+      ['an import file', 'import', {}],
+    ];
+    // The replaced files, the package labels and the left-overs come in an order of each hour's own
+    // instead (`files-sweep.test.ts`), which a test inside one hour cannot see turn.
+    const stuck = new Set<string>();
+    const others: [string, string][] = [];
+    for (const [what, purpose, row] of kinds) {
+      // The oldest of the kind, more of them than a sweep tries in an hour.
+      for (let n = 0; n < 5; n += 1) stuck.add(await file(purpose, { ...row, daysAgo: 600 }));
+      for (let n = 0; n < 3; n += 1) {
+        others.push([what, await file(purpose, { ...row, daysAgo: 550 - n })]);
+      }
+    }
+    const partly: FileStore = {
+      ...store,
+      delete: (key) =>
+        [...stuck].some((id) => key.includes(id))
+          ? Promise.reject(new Error('the store kept it'))
+          : store.delete(key),
+    };
+    // Two hours meet and mark the five, three refusals at a time; the third comes to every other.
+    for (let run = 0; run < 3; run += 1) await hour(partly);
+    const left = [...store.objects.keys()];
+    for (const [what, id] of others) {
+      expect(
+        left.filter((key) => key.includes(id)),
+        what,
+      ).toEqual([]);
+    }
+    expect(left).toHaveLength(stuck.size);
   }, 60_000);
 
   const tell = async (sink: ReturnType<typeof memoryAlertSink>, keyValue = kept) => {

@@ -1,6 +1,19 @@
 import { IMPORT_FILE_PURGE_LIMIT, ImportFileToDeleteDto } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, exists, gt, inArray, isNull, lt, ne, notInArray, or } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+} from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { assertEntityInScope } from '../../commands/imports/shared';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
@@ -21,6 +34,8 @@ export interface FilesToDeleteOptions {
    * which are UUIDv7 and so follow their upload, exactly, with no time's rounding between pages.
    */
   after?: string | undefined;
+  /** Those the store refused before alone, or the others alone; both when left out. */
+  refusedBefore?: boolean;
 }
 
 /**
@@ -55,6 +70,11 @@ export async function importFilesToDelete(
         eq(f.purpose, 'import'),
         eq(f.bucket, options.bucket),
         isNull(f.deletedAt),
+        options.refusedBefore === undefined
+          ? undefined
+          : options.refusedBefore
+            ? isNotNull(f.deleteRefusedSince)
+            : isNull(f.deleteRefusedSince),
         after === undefined ? undefined : gt(f.id, after),
         or(
           lt(f.createdAt, before),

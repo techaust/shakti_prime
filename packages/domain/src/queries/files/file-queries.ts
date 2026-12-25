@@ -217,7 +217,7 @@ export async function quoteErasureMark(
 
 /**
  * At most `limit` files of the company in `bucket` marked with bytes that are due and that no sweep
- * of their own covers, longest waiting first: a file the checks or the sweep of abandoned uploads
+ * of their own covers, in an order that changes with the hour: a file the checks or the sweep of abandoned uploads
  * refused, one whose upload was left behind by its checked copy, and one deleted since, whose mark
  * goes with a last look at its keys. Read as the
  * worker, which `files.process` lets see its company's files.
@@ -254,7 +254,11 @@ export async function refusedLeftOvers(
         ),
       ),
     )
-    .orderBy(asc(f.deleteRefusedSince), asc(f.id))
+    // In an order of each hour's own: what the store keeps for good never stands first for long.
+    .orderBy(
+      sql`hashtextextended(${f.id}::text, floor(extract(epoch from now()) / 3600)::bigint)`,
+      asc(f.id),
+    )
     .limit(limit);
   return rows.map((row) => row.id);
 }

@@ -1,6 +1,7 @@
 import {
   DomainError,
   IMPORT_FILE_PURGE_LIMIT,
+  type ImportFileToDeleteDto,
   type ImportPurgeJob,
   type ImportRowsPurgeDto,
   type Principal,
@@ -68,7 +69,7 @@ export function failureCode(error: unknown): string {
  * 1. the import files of this store whose job ended, or that were uploaded more than the open
  *    period ago, page by page (`importFilesToDelete`), are deleted with every version the store
  *    kept, then recorded deleted (`imports.file.record_deleted`); a file the store refuses is
- *    logged by its id, recorded by its code and paged past, so it never holds the rest back, and
+ *    logged by its id, recorded by its code and marked, so the next hour comes to it after the rest, and
  *    it is never recorded deleted while its bytes remain; after three refusals in a row the
  *    company's files wait for the next hour;
  * 2. the rows of the import jobs past the reconciliation period are cleared, a call at a time,
@@ -169,11 +170,8 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
     const store = deps.store;
     if (store !== undefined) {
       try {
-        let after: string | undefined;
-        // A store that refuses several deletions in a row is left alone until the next hour.
-        let refusedInARow = 0;
-        while (!spent() && refusedInARow < STORE_REFUSALS_IN_A_ROW) {
-          const page = await executeQuery(
+        const page = (refusedBefore: boolean, after?: string) =>
+          executeQuery(
             principal,
             call(entityId),
             (ctx) =>
@@ -181,12 +179,19 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
                 bucket: store.bucket,
                 now: new Date(now()),
                 after,
+                refusedBefore,
               }),
             { name: 'imports.purge.files' },
           );
+        // A store that refuses several deletions in a row is left alone until the next hour.
+        let refusedInARow = 0;
+        const patient = () => !spent() && refusedInARow < STORE_REFUSALS_IN_A_ROW;
+        const refusedNow = new Set<string>();
+        const remove = async (files: readonly ImportFileToDeleteDto[]) => {
           const deleted: string[] = [];
           const refused: string[] = [];
-          for (const file of page) {
+          for (const file of files) {
+            if (!patient()) break;
             try {
               await store.delete(file.key);
               deleted.push(file.id);
@@ -194,8 +199,8 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
             } catch (error) {
               await failed(principal, entityId, 'import-files-purge', error, { fileId: file.id });
               refused.push(file.id);
+              refusedNow.add(file.id);
               refusedInARow += 1;
-              if (refusedInARow >= STORE_REFUSALS_IN_A_ROW) break;
             }
           }
           await noteRefusals(entityId, refused, { requestId: deps.requestId, logger: log });
@@ -208,9 +213,21 @@ export async function purgeImports(deps: ImportPurgeDeps): Promise<ImportPurgeRe
             );
             result.filesDeleted += recorded.deleted;
           }
-          const last = page.at(-1);
-          if (page.length < IMPORT_FILE_PURGE_LIMIT || last === undefined) break;
+        };
+        // Those never refused first, page by page: what the store keeps for good holds none back.
+        for (let after: string | undefined; patient();) {
+          const files = await page(false, after);
+          await remove(files);
+          const last = files.at(-1);
+          if (files.length < IMPORT_FILE_PURGE_LIMIT || last === undefined) break;
           after = last.id;
+        }
+        // Then one page of those refused in an earlier hour, starting at another one each hour.
+        if (patient()) {
+          const before = (await page(true)).filter((file) => !refusedNow.has(file.id));
+          const turn = Math.floor(now() / 3_600_000) * STORE_REFUSALS_IN_A_ROW;
+          const first = turn % Math.max(before.length, 1);
+          await remove([...before.slice(first), ...before.slice(0, first)]);
         }
       } catch (error) {
         await failed(principal, entityId, 'import-files-purge', error);
