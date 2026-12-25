@@ -388,31 +388,26 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 **The lead's six points**
 | Point | State |
 |---|---|
-| 1. `join/two`'s screens stand | Done, but for E1 to E5 below. The eight screens that are gone stay gone. `DrawnFor` stands round 60 pages whose client screen draws the header; `PageLayout` in 38 client screens; the companies go with every press made by hand that the search found (targets, typed prices, the connections, the order of papers, a waiting paper, a dial, the inbox's answers); the roles form compares again (`rolesRead`), which the new form did not send, so that every save of roles would have been refused |
-| 2. `layout.tsx` | Done: the provider round `AppShell` and `SignedInPerson`, no `pushKey`, the words from there |
-| 3. `Page` | Done: its look is `join/two`'s, in `page-layout.tsx`; `page.tsx` is `DrawnFor` round it |
+| 1. `join/two`'s screens stand | Done. The eight screens that are gone stay gone. `DrawnFor` stands round every page whose client screen, form or later part draws the header; `PageLayout` in the client screens; the companies go with every press made by hand; the new roles form compares again (`rolesRead`), without which every save of roles would have been refused |
+| 2. `layout.tsx` | Done |
+| 3. `Page` | Done: `join/two`'s look in `page-layout.tsx`, `page.tsx` is `DrawnFor` round it |
 | 4. One voice for no signal | **Open:** the guard, the hold of `ListFilters` (`no-signal-hold.ts`) and the band of Leads (`calling/signal-place.tsx`) were not looked at together |
-| 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | The code is done; **a test each is open.** `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. `useHeld()` keeps the companies with its press (`heldWith()`), and a press that waits counts as work in hand |
-| 6. The migration, no limit raised | The migration is done. **The weights are open:** no build was made since the merge |
+| 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | Done, each held by a test (`press-companies.test.tsx`), with `useHeld()` as well. `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. In `two-tabs.test.ts` a lost press is never answered "nothing was saved" after the company changed: written, **not run yet** |
+| 6. The migration, no limit raised | The migration is done. **The weights are over** on 12 pages, more than the seven named: being mended |
 
-**Open, place by place**
-- E1: `orders/new`, `quotes/new`, `hr/incentive-rules/new`, `admin/users`, and the test that did not see them.
-- E2: `make()` in `expenses/claim-editor.tsx`, and the test for a write sent with nothing.
-- E3: a list that reads on by an action takes the other company's rows.
-- E4: the waiting page without its late part. E5: `company_changed` in `RETRYABLE` (`send-file.ts`).
-- `bare-keys.test.ts`: its list is still the old one. `drawn-for.test.ts`: the provider's line now has `SignedInPerson` in it.
-- 41 unit tests in 16 files (below).
+**Seat 14's early findings:** E1 to E5 are mended. E1: `drawn-for.test.ts` follows every import now, `import()` and `.ts` too, and judges by the syntax tree; it named ten more pages than E1 did. E2: `bare-keys.test.ts` finds a write called with nothing beside its input. E3: a read says which companies were in view (`toResult()`), and a list shows an answer of others as a refusal for the company (`useReadHere()`); a dial or a recording, which also come through `useQuery()`, write and so say nothing. E4: the waiting page loads itself again after 5 seconds. E5: such an upload can be tried again. **Open:** a test each for E3, E4 and E5.
 
 **Checks since the merge**
 | Check | On | Result |
 |---|---|---|
-| Typecheck, all workspaces but `web` | 71578a324 | passed |
-| Typecheck, `web`: the app | 71578a324 | passed but for one import, mended |
-| Typecheck, `web`: the tests | 71578a324 | 5 errors, mended in 795654220, not run again |
-| Unit tests, `web` | 795654220 | 6,717 passed, 41 failed in 16 files: pages drawn without a frame or a stand-in for the sign-in, and the two scans |
-| Unit tests of the other workspaces, lint, format, copy-lint, build, `js-budget`, the three suites, every journey | | **not run** |
+| Typecheck, `web`, app and tests | 6884a2a47 | passed |
+| Typecheck, the other 11 workspaces | 71578a324 | passed |
+| Unit tests, `web` | 6884a2a47 | 6,763 passed, 4 failed; those mended and run alone since, on 9f64efde9 |
+| Build | 9f64efde9 | passed |
+| `js-budget` | 9f64efde9 | 12 pages over: `/calling` 198.6 of 196, `/converting` 200.6 of 200, `/leads/board` 194.3 of 193, `/inbox` 193.8 of 193, `/targets` 189.9 of 189, `/admin/privacy/[id]` 189.9 of 189, `/leads/new` and `/leads/walk-in` 189.3 of 188, `/knowledge/files/[knowledgeFileId]` 189.0 of 189, `/settings/notifications` 188.3 of 188, `/inventory/returns` 184.7 of 184, `/admin/agents/runs` 184.0 of 183 |
+| Unit tests of the other workspaces, lint, format, copy-lint, the three suites, every journey | | **not run** |
 
-**Next step:** E1 to E5, the scans' lists, the failing tests; then point 4, the tests of point 5, and the checks in the order typecheck, unit tests, build with the weights of the seven pages, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
+**Next step:** weigh `join/two` alone beside this and take the difference off; point 4; the tests of E3 to E5; then lint, format, copy-lint, all unit tests, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
 
 ## Review
 
