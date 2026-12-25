@@ -242,6 +242,8 @@
     "warranty_serial_not_delivered": "This serial isn't with a customer, so it can't be claimed under warranty. Check the number.",
     "warranty_serial_other_customer": "This serial was delivered to a different customer. Check the serial number or the customer.",
     "warranty_claim_open": "This serial already has an open warranty claim. Open that claim instead.",
+    "warranty_claim_waiting": "A claim for this product is with the stores already. Wait until they have looked at it before you raise another.",
+    "warranty_goods_not_delivered": "This product was not delivered on this order, or it came back. Refresh the page and choose another product.",
     "file_not_clean": "This file failed the safety check and was not kept. Ask the customer to send it again.",
     "file_customer_mismatch": "This file came from a different customer. File it against the customer who sent it.",
     "file_needs_review": "This file needs a person to check what it is before it is filed.",
@@ -2026,6 +2028,66 @@
       "startsLater": "Shift starts later",
       "noShift": "No shift set",
       "empty": "No one is on the staff list yet."
+    },
+    "soldOrders": {
+      "projects": {
+        "sectionTitle": "Project",
+        "empty": "Projects of orders you sold show here.",
+        "ofOrder": "Order {soNo}",
+        "open": "Open the project",
+        "step": "Step",
+        "stepOf": "{number} of {total}: {step}",
+        "notStarted": "The subsidy steps have not started yet",
+        "stepsDone": "Every step is done",
+        "waitsFor": "What it waits for",
+        "nextVisit": "Next visit",
+        "noVisit": "No visit is confirmed yet",
+        "manager": "Who runs it",
+        "nobody": "Nobody is named yet. Ask the General Manager.",
+        "waits": {
+          "held": "It is on hold. Ask whoever runs it for the reason.",
+          "subsidy_start": "Our team has to start the subsidy steps",
+          "our_papers": "Our team is working on the papers",
+          "customer_papers": "Papers from the customer",
+          "visit_to_arrange": "Our team has to fix a day for the visit",
+          "visit": "The visit, which is booked",
+          "check": "Our team's check of the work",
+          "goods": "The goods, which have not all arrived",
+          "electricity_company": "An answer from the electricity company",
+          "portal": "An answer from the subsidy portal",
+          "subsidy": "The subsidy, which is on its way to the customer",
+          "next_step": "Our team, to finish this step"
+        }
+      },
+      "warranty": {
+        "sectionTitle": "Warranty",
+        "empty": "Goods delivered on orders you sold can be claimed under warranty here.",
+        "claimsCaption": "Claims raised",
+        "noClaims": "No claim is raised yet.",
+        "raisedOn": "Raised on {date}",
+        "ofOrder": "Order {soNo}",
+        "standings": {
+          "with_stores": "With the stores",
+          "looked_at": "Looked at",
+          "replaced": "Replacement given",
+          "rejected": "Rejected"
+        },
+        "rejectedNote": "Ask the stores why before you call the customer.",
+        "raise": "Raise a claim",
+        "allWaiting": "A claim for every product is with the stores. Wait until they have looked at it before you raise another.",
+        "dialog": {
+          "title": "Raise a warranty claim",
+          "intro": "The stores are told and look at it. You see here what comes of it.",
+          "product": "Product",
+          "productOption": "{product}, delivered on {date}",
+          "productOfOrder": "{product}, order {soNo}, delivered on {date}",
+          "fault": "Fault reported",
+          "faultHelper": "What stopped working, and since when, as the customer says it.",
+          "faultInvalid": "Describe the fault in 3 to 1,000 characters.",
+          "submit": "Raise the claim",
+          "raised": "Claim {claim} raised. The stores are told."
+        }
+      }
     },
     "orders": {
       "title": "Orders confirmed",
@@ -8075,10 +8137,12 @@
       "inventory_dispatch_write": "Create and update dispatches",
       "inventory_eway_write": "Enter e-way bill details",
       "inventory_warranty_write": "Handle warranty claims",
+      "inventory_warranty_raise": "Raise a warranty claim for goods delivered on orders they sold",
       "procurement_po_write": "Create purchase orders",
       "procurement_grn_write": "Record goods received",
       "procurement_rate_read": "See supplier rates",
       "projects_read": "See projects",
+      "projects_sold_read": "See how the projects of orders they sold stand",
       "projects_write": "Update projects",
       "projects_gate_approve": "Approve subsidy and project steps",
       "projects_qc_signoff": "Sign off quality checks",
@@ -9761,7 +9825,8 @@
       "left_can_sign_in": "Someone who left can still sign in",
       "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "visit_time_not_told": "Call a customer about the time of a visit",
-      "visit_person_away": "Somebody on a visit will be on leave"
+      "visit_person_away": "Somebody on a visit will be on leave",
+      "warranty_claim_raised": "A warranty claim was raised by whoever sold the goods"
     },
     "settings": {
       "title": "Notification settings",
@@ -10087,6 +10152,10 @@
     "visit_person_away": {
       "title": "Somebody on a visit will be on leave",
       "body": "Leave was approved for somebody who goes on a visit of your project in those days. Open the project, and give the visit to somebody else or another time."
+    },
+    "warranty_claim_raised": {
+      "title": "A warranty claim to look at",
+      "body": "Whoever sold the goods raised a warranty claim for a customer. Tap to open the claim, find the product by its serial number and answer it."
     }
   },
   "orders": {
@@ -12297,6 +12366,7 @@
     "settle": "Record the credit",
     "sheetTitle": "Warranty claim {claim}",
     "raisedOn": "Raised on {date} for {company}",
+    "raisedOnBy": "Raised on {date} for {company} by {name}",
     "fields": {
       "customer": "Customer",
       "site": "Site",
@@ -12700,8 +12770,10 @@
       "attentionLink": "See every project",
       "goingTitle": "No projects going on",
       "going": "A project starts when an order that needs installing is confirmed.",
+      "goingOwnTitle": "You are named on no project going on",
       "goingOwn": "A project shows here once you are named on it.",
       "finishedTitle": "No finished projects yet",
+      "finishedOwnTitle": "You are named on no finished project",
       "finished": "A project moves here when it is completed or cancelled.",
       "contractsTitle": "No contract is due or ended",
       "contracts": "A contract shows here from the last month before it ends.",

@@ -270,6 +270,11 @@ export const SHARED_WRITE_TRIGGERS: Record<string, SharedWriteTrigger> = {
   job_cost_from_charge: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_movement: { writes: ['job_cost_entries'], reason: JOB_COST },
   job_cost_from_warranty: { writes: ['job_cost_entries'], reason: JOB_COST },
+  warranty_claims_follow_order: {
+    writes: ['warranty_claims'],
+    reason:
+      "A claim raised on an order since two customers were joined goes back with its order, in the order's own company.",
+  },
   record_team_change: {
     writes: ['team_membership_changes'],
     reason: "The team of the role just saved or taken away, in the role's own company.",

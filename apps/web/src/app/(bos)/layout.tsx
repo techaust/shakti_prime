@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { inboxCount } from '../../actions/agents';
 import { noticeCount } from '../../actions/notifications';
+import { namedOnProject } from '../../actions/projects';
 import { vapidConfig } from '../../notifications/push';
 import { currentSession } from '../../auth/current-principal';
 import { screenPopSettings } from '../../calls/settings';
@@ -17,7 +18,9 @@ import { ContrastSync, ThemeSync } from '../../components/theme-sync';
 import { ClientMessages } from '../../i18n/client-messages';
 import type { RoleNameKey } from '../../i18n/types';
 import {
+  menuGrants,
   menuWords,
+  readsOwnProjects,
   searchReach,
   staffMenu,
   staffSettings,
@@ -46,8 +49,6 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   // The profile's contrast, and whether this device's first-paint cookie still says otherwise.
   const high = session.access.contrast === 'high';
   const contrastStale = isHighContrast(jar.get(CONTRAST_COOKIE)?.value) !== high;
-  const menu = staffMenu(principal.permissions, principal.roleKey);
-  const nav = shellNav(principal.permissions);
   const names = await getTranslations('settingsList');
   const settings: ShellSettings = staffSettings(principal.permissions).map(({ key, lines }) => ({
     key,
@@ -57,13 +58,19 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
   // The Agent Inbox's count in the top bar, for whoever acts on an inbox; read again whenever the
   // page is refreshed, as the inbox does after each decision. A failed read shows no count.
   // The bell's unread count, for everyone signed in; a failed read shows no count.
-  const [inbox, notices] = await Promise.all([
+  // Whether *Projects* has anything for a person who reads only the projects they are named on; a
+  // failed read leaves it in the menu.
+  const [inbox, notices, named] = await Promise.all([
     hasGrant(principal.permissions, 'agents.inbox.act', 'own') ? inboxCount() : undefined,
     noticeCount(),
+    readsOwnProjects(principal.permissions) ? namedOnProject() : undefined,
   ]);
+  const shown = menuGrants(principal.permissions, named?.ok !== true || named.data);
+  const menu = staffMenu(shown, principal.roleKey);
+  const nav = shellNav(shown);
   return (
     // The shell's words; each screen adds its own in its folder's layout (WEB-1).
-    <ClientMessages scope="bos" keep={menuWords(principal.permissions, menu)}>
+    <ClientMessages scope="bos" keep={menuWords(shown, menu)}>
       <ThemeSync saved={theme} />
       {contrastStale ? <ContrastSync saved={high} /> : null}
       <AppShell
@@ -87,8 +94,8 @@ export default async function BosLayout({ children }: { children: ReactNode }) {
         talk={nav.find((screen) => screen.id === 'voice')?.href}
         nav={nav}
         iconSprite={menuIconsHref()}
-        actionIds={visibleActions(principal.permissions).map((action) => action.id)}
-        reach={searchReach(principal.permissions)}
+        actionIds={visibleActions(shown).map((action) => action.id)}
+        reach={searchReach(shown)}
         sidebarCollapsed={collapsed}
         inboxCount={inbox === undefined ? undefined : inbox.ok ? inbox.data.open : null}
         noticeCount={notices.ok ? notices.data.unread : null}

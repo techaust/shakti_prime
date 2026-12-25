@@ -48,6 +48,7 @@ import {
   scheduleQueue,
   scheduleVisit,
 } from '../../src/queries/projects/schedule-board';
+import { readSoldProjects } from '../../src/queries/projects/sold';
 import { getSubsidyFlow } from '../../src/queries/projects/subsidy';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
 import { fieldAppProfile } from '../../src/queries/field/me';
@@ -473,6 +474,7 @@ const QUERIES: Readonly<Record<string, (ctx: ReadCtx) => Promise<unknown>>> = {
   'projects.board.people': (ctx) => listProjectBoardPeople(ctx),
   'projects.papers.list': (ctx) =>
     readProjectPapers(ctx, { entityId: 1, projectId: projectA.project }),
+  'projects.sold.read': (ctx) => readSoldProjects(ctx, { entityId: 1, orderId: projectA.order }),
   'projects.qc.get': (ctx) => getProjectQc(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.cost.list': (ctx) => getProjectCosts(ctx, { entityId: 1, projectId: projectA.project }),
   'projects.subsidy.get': (ctx) =>

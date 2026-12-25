@@ -338,7 +338,7 @@ describe('app.warranty_claim_record_credit()', () => {
 });
 
 describe('the warranty_claim series', () => {
-  it('numbers a claim only for a holder of inventory.warranty.write', async () => {
+  it('numbers a claim only for a holder of inventory.warranty.write, or a person of .raise', async () => {
     const draw = (who: Principal) =>
       asPrincipal(who, ({ tx }) =>
         tx.execute(
@@ -348,6 +348,11 @@ describe('the warranty_claim series', () => {
     expect((await failure(draw(principalFor('general_manager', [1])))).code).toBe('42501');
     const rows = (await draw(principalFor('inventory_manager', [1]))) as unknown as unknown[];
     expect(rows).toHaveLength(1);
+    // Whoever sells may raise a claim for what they sold; the right in an agent's hands does nothing.
+    const seller = principalFor('tele_caller_lc', [1]);
+    expect((await draw(seller)) as unknown as unknown[]).toHaveLength(1);
+    const agent = { ...principalFor('agent:copilot', [1]), permissions: seller.permissions };
+    expect((await failure(draw(agent))).code).toBe('42501');
   });
 });
 

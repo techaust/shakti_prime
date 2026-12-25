@@ -26,6 +26,8 @@ import {
   listProjectBoardPeople,
   readProjectWait,
 } from '../../src/queries/projects/project-board';
+import { soldWord } from '../../src/projects/sold';
+import { readSoldProjects } from '../../src/queries/projects/sold';
 import { missingDocuments } from '../../src/queries/documents/documents';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { listProjectStaff } from '../../src/queries/projects/project-staff';
@@ -401,6 +403,45 @@ describe('what a project waits for, from its rows', () => {
     // An ended project waits for nothing.
     expect(await waitOf(manager, completed)).toBeNull();
     expect(await waitOf(manager, cancelled)).toBeNull();
+  });
+
+  it('the seller of each hears the same, in one word, with the same step and the same visit', async () => {
+    // The dealer's owner is the seller of an order with no lead; the customer of each is the manager's.
+    const seller = principalFor('store_manager', [E], { id: manager.id });
+    const words: Record<string, string | null | undefined> = {};
+    for (const [name, p] of Object.entries(ours)) {
+      if (p === ours.converters) continue;
+      const wait = await waitOf(manager, p);
+      const { projects } = await asPrincipal(seller, (ctx) =>
+        readSoldProjects(ctx, { entityId: E, orderId: p.order }),
+      );
+      expect(projects, name).toHaveLength(1);
+      expect(projects[0]?.step, name).toEqual(wait?.step);
+      expect(projects[0]?.waitsFor, name).toBe(wait === null ? null : soldWord(wait.waiting));
+      words[name] = projects[0]?.waitsFor;
+    }
+    expect(words).toEqual({
+      late: 'visit_to_arrange',
+      goods: 'goods',
+      toSign: 'check',
+      sentBack: 'our_papers',
+      authority: 'electricity_company',
+      notStarted: 'subsidy_start',
+      toFile: 'our_papers',
+      asked: 'customer_papers',
+      notSent: 'customer_papers',
+      booked: 'visit',
+      proposed: 'visit_to_arrange',
+      fill: 'check',
+      ready: 'next_step',
+      held: 'held',
+    });
+    for (const p of [completed, cancelled]) {
+      const { projects } = await asPrincipal(seller, (ctx) =>
+        readSoldProjects(ctx, { entityId: E, orderId: p.order }),
+      );
+      expect(projects[0]).toMatchObject({ waitsFor: null, step: null, nextVisitOn: null });
+    }
   });
 
   it('carries what the sentence names', async () => {

@@ -170,7 +170,15 @@ export function WarrantyClaimScreen({
       description={
         <span className="flex flex-wrap items-center gap-2">
           <StatusBadge tone={CLAIM_STATE_TONE[claim.state]}>{stateText(claim.state)}</StatusBadge>
-          <span>{t('raisedOn', { date: formatDate(claim.createdAt), company })}</span>
+          <span>
+            {claim.raisedBy === null
+              ? t('raisedOn', { date: formatDate(claim.createdAt), company })
+              : t('raisedOnBy', {
+                  date: formatDate(claim.createdAt),
+                  company,
+                  name: claim.raisedBy,
+                })}
+          </span>
         </span>
       }
       actions={actions}

@@ -24,6 +24,9 @@ import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel
 import { OrderScreen } from '../../../../../components/orders/order-screen';
 import { OrderWithoutPricesScreen } from '../../../../../components/orders/order-without-prices-screen';
 import { StartProject } from '../../../../../components/projects/start-project';
+import { SoldProjects } from '../../../../../components/sold/sold-projects';
+import { SoldWarranty } from '../../../../../components/sold/sold-warranty';
+import { readSoldProjects, readSoldWarranty } from '../../../../../actions/sold';
 import { orderProject } from '../../../../../actions/projects';
 import { projectHref } from '../../../../../screens/projects';
 import { FailureMessage } from '../../../../../components/screens/failure';
@@ -146,6 +149,20 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       projectPart = <StartProject entityId={entityId} orderId={orderId} soNo={order.data.soNo} />;
     }
   }
+  // Whoever sold the order answers its customer: how its project stands, for a reader of their own
+  // projects at most (the others have the project's link), and the warranty of its goods.
+  const [soldProjects, soldWarranty] =
+    order.ok && order.data.state !== 'draft'
+      ? await Promise.all([
+          hasGrant(principal.permissions, 'projects.sold.read', 'own') &&
+          !hasGrant(principal.permissions, 'projects.read', 'entity')
+            ? readSoldProjects({ entityId, orderId })
+            : undefined,
+          hasGrant(principal.permissions, 'inventory.warranty.raise', 'own')
+            ? readSoldWarranty({ entityId, orderId })
+            : undefined,
+        ])
+      : [];
   const company = companyNames(access)[entityId] ?? '';
   // A cancelled order asks for no stock, and its lines' answer names none: the column goes.
   const lineStock =
@@ -208,6 +225,12 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
         />
       ) : (
         <FailureMessage failure={firstFailure(gates)} />
+      )}
+      {soldProjects === undefined ? null : (
+        <SoldProjects entityId={entityId} answer={soldProjects} showOrder={false} />
+      )}
+      {soldWarranty === undefined ? null : (
+        <SoldWarranty entityId={entityId} answer={soldWarranty} showOrder={false} />
       )}
       {movement}
       {loans.ok ? <OrderLoanPanel initial={loans.data} /> : null}

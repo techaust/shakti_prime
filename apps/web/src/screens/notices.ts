@@ -10,6 +10,7 @@ import { privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
 import { personHref } from './user-roles';
+import { warrantyClaimHref } from './warranty';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {
@@ -88,7 +89,7 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
       return `/inventory/dispatch/${notice.subjectId}` as Route;
     // The claim whoever sold the goods raised, where the stores look at it.
     case 'warranty_claim_raised':
-      return `/inventory/warranty/${notice.subjectId}` as Route;
+      return warrantyClaimHref(notice.entityId, notice.subjectId);
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     // fu-erase-own: the case, where the rest of the erasure is done.

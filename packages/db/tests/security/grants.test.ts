@@ -857,6 +857,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // Whether the goods of many projects left the hub, and the papers their steps still need.
       'app.projects_goods(uuid[])',
       'app.projects_missing_documents(uuid[])',
+      // How the projects and the warranty of the orders a person sold stand, for the seller alone.
+      'app.sold_projects(smallint,uuid,uuid)',
+      'app.sold_warranty_claims(smallint,uuid,uuid)',
+      'app.sold_warranty_goods(smallint,uuid,uuid)',
       // DP1: the grievance contacts the client published, for the public notice and landing page,
       // asked with no principal.
       'app.published_grievance_contacts()',

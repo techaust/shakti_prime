@@ -211,6 +211,8 @@ export const CLIENT_SCOPES = {
     'paperGaps',
     'projects',
     'quotes',
+    // The warranty claim of whoever sold the order.
+    'soldOrders',
   ],
   '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects

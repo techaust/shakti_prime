@@ -245,7 +245,7 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
     ) : (
       <EmptyState
         icon={<ProjectsIcon />}
-        title={t('empties.goingTitle')}
+        title={t(shown.readsCompany ? 'empties.goingTitle' : 'empties.goingOwnTitle')}
         message={t(shown.readsCompany ? 'empties.going' : 'empties.goingOwn')}
       />
     );
@@ -253,7 +253,9 @@ async function GoingView({ view, ...shown }: Shown & { view: 'attention' | 'goin
   return (
     <div className="flex min-w-0 flex-col gap-8">
       {rows.length === 0 ? (
-        <p className="text-text-muted">{t('empties.goingTitle')}</p>
+        <p className="text-text-muted">
+          {t(shown.readsCompany ? 'empties.goingTitle' : 'empties.goingOwnTitle')}
+        </p>
       ) : (
         <BoardList key={key} view={view} first={rows} cursor={nextCursor} {...list} />
       )}
@@ -280,7 +282,11 @@ async function FinishedView(shown: Shown) {
     if (narrowed(shown)) return <NothingFound view="finished" />;
     const t = await getTranslations('projects.empties');
     return (
-      <EmptyState icon={<ProjectsIcon />} title={t('finishedTitle')} message={t('finished')} />
+      <EmptyState
+        icon={<ProjectsIcon />}
+        title={t(shown.readsCompany ? 'finishedTitle' : 'finishedOwnTitle')}
+        message={t('finished')}
+      />
     );
   }
   return (

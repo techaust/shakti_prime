@@ -28,6 +28,25 @@ import { PALETTE_ACTIONS, type PaletteAction, type SearchReach } from './palette
 // its search. Decided on the server, where the layout builds what the shell draws (`shellNav()`):
 // the grant check loads the contracts, and with them Zod, which the browser does not need for this.
 
+/**
+ * The grants the menu, the tabs and the search box are drawn from. A person who reads only the
+ * projects they are named on finds *Projects* there while they are named on one: until then its
+ * page is empty for them. The page itself stays open by its address, under their own grants.
+ */
+export function menuGrants(
+  grants: readonly PermissionGrant[],
+  namedOnProject: boolean,
+): readonly PermissionGrant[] {
+  return namedOnProject || !readsOwnProjects(grants)
+    ? grants
+    : grants.filter((g) => g.key !== 'projects.read');
+}
+
+/** Whether the person reads the projects they are named on and no other. */
+export function readsOwnProjects(grants: readonly PermissionGrant[]): boolean {
+  return hasGrant(grants, 'projects.read', 'own') && !hasGrant(grants, 'projects.read', 'entity');
+}
+
 /** The screens these grants open, in menu order. */
 export function visibleNav(grants: readonly PermissionGrant[]): NavItem[] {
   return NAV_ITEMS.filter(

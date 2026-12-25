@@ -38,13 +38,21 @@ import {
   holdProject as holdProjectCommand,
   listProjectPeople as listProjectPeopleQuery,
   listProjectTemplates as listProjectTemplatesQuery,
+  namedOnProject as namedOnProjectQuery,
   orderProject as orderProjectQuery,
   publishProjectTemplate as publishProjectTemplateCommand,
   resumeProject as resumeProjectCommand,
   type AnyCommand,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
+import {
+  commandOptions,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  type Schema,
+} from './support';
 
 // Thin wrappers (docs/06-api.md §4) for J1's project screens: parse → request context → command or
 // query → DTO, each in a request narrowed to the company the input names.
@@ -109,6 +117,17 @@ export async function orderProject(rawInput: unknown): Promise<ActionResult<Orde
       (context) => orderProjectQuery(context, input),
       { name: 'orderProject' },
     );
+  });
+}
+
+/** Whether the caller runs or is on a project, for the menu of whoever reads only their own. */
+export async function namedOnProject(): Promise<ActionResult<boolean>> {
+  return toResult('namedOnProject', async () => {
+    const principal = await signedInQuietly();
+    const { requestId } = await requestMeta();
+    return executeQuery(principal, { requestId }, (context) => namedOnProjectQuery(context), {
+      name: 'namedOnProject',
+    });
   });
 }
 
