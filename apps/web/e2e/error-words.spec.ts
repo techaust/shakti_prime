@@ -165,6 +165,25 @@ test.describe('a refused press', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
+  // What `src/closed-answer.ts` gives while the owner has shut the site: every call, the file of
+  // sentences with them, and the browser reads the word out of a failed action.
+  test('while the site is shut says so at once, and keeps what was typed', async ({ page }) => {
+    const { save, said } = await refusedLead(page);
+    await page.route(FILE, (route) => route.fulfill({ status: 503, body: '{}' }));
+    await page.route('**/leads/new', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 503, contentType: 'text/plain', body: 'site_closed' })
+        : route.fallback(),
+    );
+    await save.click();
+    await expect(said).toHaveText(sentence('site_closed_save'));
+    await expect(page.getByLabel('Customer name')).toHaveValue('Mohan Lal');
+    // Open again, the same press reaches the site.
+    await page.unrouteAll();
+    await save.click();
+    await expect(said).toHaveText(sentence('validation_failed'));
+  });
+
   test('on a page open since before a release says the short sentence, and asks once', async ({
     page,
   }) => {

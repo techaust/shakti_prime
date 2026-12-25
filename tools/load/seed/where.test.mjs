@@ -1,3 +1,4 @@
+/* eslint-disable no-restricted-syntax -- k6 and Node load these ES modules by their file name, so the imports carry .js; Turbopack never builds tools/load, and no file here reaches a fenced module. */
 // Where the load data may go (`where.ts`), with the database's own answer given by the test.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
