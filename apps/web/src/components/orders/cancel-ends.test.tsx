@@ -100,6 +100,18 @@ describe('what ends with an order, before it is cancelled', () => {
     ]);
   });
 
+  it('keeps the button in use in view when its words arrive above it', async () => {
+    const seen = vi.spyOn(Element.prototype, 'scrollIntoView');
+    const question = document.body.appendChild(document.createElement('div'));
+    question.setAttribute('role', 'alertdialog');
+    const keep = question.appendChild(document.createElement('button'));
+    keep.focus();
+    await said(NOTHING);
+    expect(seen.mock.instances).toContain(keep);
+    question.remove();
+    seen.mockRestore();
+  });
+
   it('says so when it cannot be read', async () => {
     expect(await said(null)).toEqual([en.orders.cancel.unread]);
   });

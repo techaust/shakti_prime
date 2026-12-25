@@ -2,7 +2,7 @@
 
 import type { OrderCancelEndsDto, SalesOrderDto } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { orderCancelEnds } from '../../actions/orders';
 import { momentValues } from '../date-time';
 import { CustomerToldLine } from '../projects/customer-told';
@@ -14,7 +14,15 @@ type Project = Exclude<OrderCancelEndsDto['project'], 'none' | null>;
 const Line = ({ children }: { children: ReactNode }) => <span className="block">{children}</span>;
 
 /** What becomes of the project's visits still to come, and who of them is told. */
-function VisitsEnd({ entityId, project }: { entityId: number; project: Project }) {
+function VisitsEnd({
+  entityId,
+  project,
+  onAnswer,
+}: {
+  entityId: number;
+  project: Project;
+  onAnswer: () => void;
+}) {
   const t = useTranslations('orders.cancel');
   const { count, confirmed, first } = project.visits;
   if (first === null) return null;
@@ -24,12 +32,22 @@ function VisitsEnd({ entityId, project }: { entityId: number; project: Project }
         {t.rich('visits', { ...momentValues(first), count })}{' '}
         {t('visitsTold', { count, confirmed })}
       </Line>
-      {confirmed === 0 ? null : <CustomerToldLine entityId={entityId} projectId={project.id} />}
+      {confirmed === 0 ? null : (
+        <CustomerToldLine entityId={entityId} projectId={project.id} onAnswer={onAnswer} />
+      )}
     </>
   );
 }
 
-function Ends({ order, ends }: { order: Order; ends: OrderCancelEndsDto }) {
+function Ends({
+  order,
+  ends,
+  onAnswer,
+}: {
+  order: Order;
+  ends: OrderCancelEndsDto;
+  onAnswer: () => void;
+}) {
   const t = useTranslations('orders.cancel');
   const quantity = useTranslations('quotes.lines.quantities');
   const { stock, project, commission } = ends;
@@ -58,13 +76,22 @@ function Ends({ order, ends }: { order: Order; ends: OrderCancelEndsDto }) {
       ) : project === 'none' ? null : (
         <>
           <Line>{t(`project.${project.becomes}`, { number: project.projectNo })}</Line>
-          <VisitsEnd entityId={order.entityId} project={project} />
+          <VisitsEnd entityId={order.entityId} project={project} onAnswer={onAnswer} />
         </>
       )}
       {commission === true ? <Line>{t('commission')}</Line> : null}
       {order.opportunityId === null ? null : <Line>{t('leadStays')}</Line>}
     </>
   );
+}
+
+/**
+ * Words that arrive above the button or the box in use push it down, on a phone with large text out
+ * of the question: it is brought back into view.
+ */
+function keepInView() {
+  const used = document.activeElement;
+  if (used?.closest('[role="alertdialog"]')) used.scrollIntoView({ block: 'nearest' });
 }
 
 /**
@@ -77,6 +104,11 @@ export function CancelEnds({ order }: { order: Order }) {
   const t = useTranslations('orders.cancel');
   const { id: orderId, entityId } = order;
   const [ends, setEnds] = useState<OrderCancelEndsDto | 'reading' | 'unread'>('reading');
+  const [answers, setAnswers] = useState(0);
+  const arrived = useCallback(() => {
+    setAnswers((n) => n + 1);
+  }, []);
+  useEffect(keepInView, [ends, answers]);
   useEffect(() => {
     let gone = false;
     void settle(() => orderCancelEnds({ entityId, orderId })).then((result) => {
@@ -87,11 +119,11 @@ export function CancelEnds({ order }: { order: Order }) {
     };
   }, [entityId, orderId]);
   return (
-    <span role="status" className="flex flex-col gap-2">
+    <span role="status" className="flex flex-col gap-2 empty:hidden">
       {ends === 'reading' || ends === 'unread' ? (
         <Line>{t(ends)}</Line>
       ) : (
-        <Ends order={order} ends={ends} />
+        <Ends order={order} ends={ends} onAnswer={arrived} />
       )}
     </span>
   );
