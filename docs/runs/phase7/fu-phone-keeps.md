@@ -4,9 +4,9 @@
 |---|---|
 | Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
 | Tier | A: points 6 and 7 delete files. Without them it is B |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026 |
-| State | the early check is reported; the last checks of the whole slice run |
-| Next step | the done report |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026, and finished by seat 14, Opus 5.6 at high, 25-12-2026 |
+| State | built and checked but for the full security suite, which waits for a fresh database |
+| Next step | the suite, then the done report |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -124,5 +124,63 @@ Point 4 and point 6 are right and stay as built, the catalogue read at run time 
 - **The legal hold** stays, as a flag of a company or the group, over what this slice deletes; `fix/fu-files-certain` asks it too. Whether it also stops the older deletions is the owner's to say, and is asked.
 - **The migrations** are renumbered at the merge.
 - Then on: `origin/main` in (#490 and #491 hold the field app's second part), the point about a refused claim (above), the rest of the brief. `report: fu-phone-keeps done`.
+
+### 25-12-2026, seat 14: done (lane 1098)
+Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phone-keeps` (Postgres 54332), from `871c95ed0`. `main` is in up to #493; the migrations are 0477 and 0478, after its last. Point 7 is out, with nothing of it left in the tree.
+
+**The points of the brief**
+
+| Point | Where it stands |
+|---|---|
+| 1. Check-in and signature at the press | Built. The check-in was a draft from the shutter on `main` already (vs-field-2); the signature is now recorded at Accept, and its picture has its place when that comes, or goes without after a minute |
+| 2. A refused claim opens again | Built, with the lead's added point; mended below |
+| 3. Receipts of a claim left | Built (`dropReceipt()`, `giveUpRefused()`) |
+| 4. Remarks emptied | Built, approved in the early check |
+| 5. A decimal comma | Built: `numberOf()` in the survey and the checklist. A claim's amount goes on refusing `640,50`, on purpose since vs-field-2: a comma parts thousands there |
+| 6. Files no record names | Built, approved in the early check |
+| 8. A changed clock | Built (`capture/position.ts`): the second of two fixes, by what the phone counted between them |
+
+**A refused claim.** It stays in My claims as "Not accepted" with its reason, opens from there or from To check with everything in it, and can be changed and sent again; its sending for approval goes back with it, so no second refusal follows. It leaves only by *Give up this claim* (or *this change*, where the office has the claim), after a question that says what goes and what stays. L3: the office's version, chosen of a claim sent for approval, goes only as the person saw it. L5: what was typed while the choice waited is handed over with the choice.
+
+**What I found in it and mended**, each with a test that fails with the old line put back:
+1. **A spend could be lost.** Where the office had taken a claim's first sending, its record had not come back, and the change after it was refused, opening the claim again showed the first sending's spends, and the refused ones were gone.
+2. **Giving up a change did not hold back its sending.** The question said that the claim at the office stays as it is, and the claim then went for approval. What waits behind the refused change now goes with it.
+3. **The question counted less than went.** It now counts what was typed since too, and all of that goes, with its receipts.
+4. **The page's reading could be older than the claim.** It is read again at the press, in turn with the handing over, so a spend added in between stays.
+5. **A spend the person took out before the refusal came no longer comes back.**
+6. **A claim put right before it was opened takes the refused one's place:** no refusal of it is left to press away.
+7. **A refused change of a claim already sent for approval asked nothing** before it took the spends typed. It asks now.
+
+**Tests mended:** `unnamed-files.test.ts` has a customer of its own and takes its files with it; `main`'s new column `delivery_challans.cancelled_pdf_file_id` is listed (the test that looks for new columns found it); the sweep's run out of time is measured by the budget it has without point 7. The failure of `claim-again.test.ts:472` on `9f84a6ae3` was gone at `871c95ed0`, as were the type and lint errors.
+
+**Tests added since the early check** (field app: 764 in 61 suites)
+- `capture/claim-again.test.ts` (each reason, twice, beside another claim, a full and a slow phone, a pull lost, given up), `screens/conflicts-screen.test.tsx`, `day-hands.test.tsx`, `day-journeys.test.tsx`.
+- `capture/claim-random.test.ts`: one claim in random orders, any change of it refused, given up, answers and pulls lost, the app closed. 200 orders each time; 6,000 played by hand, none bad.
+- `capture/closed-app.test.ts`: the app closed at every write of a check-in and of a signature, and 12 random days of both with the app closed again and again and answers lost; 120 played by hand, none bad. It stands here and not in `session-random.test.ts`, as the brief had it: that one plays the session alone, has no records, and its list of old seeds would move. `session-random` passes for seeds 2001 to 40000.
+
+**Checks on the final code**
+
+| Check | Result |
+|---|---|
+| Typecheck, lint, format, copy-lint of the whole repository | pass |
+| Unit tests | field 764; contracts 392; db 249; domain 4,552; ui 275; web 3,738 and 1 skipped; tokens 218; copy-lint 20; voice 51; voice-agent 72; tally-connector 151 and 1 skipped (both skips are `main`'s) |
+| Build; js-budget | pass; 139 pages within their budget |
+| `db:generate`; `db:docs`; `machines:docs` | nothing to generate; nothing changed |
+| Links of the documents | 1 bad, `main`'s own (`fu-label-files.md` names `docs/status-23-12`) |
+| `main`'s functions and checks | none redefined: the seven functions, the check and the three indexes are new names |
+| Security suite | see below |
+
+**For seat 15** (`fix/fu-files-certain`): the tests taken out with point 7 stand at `bd2703eb4`.
+- `packages/db/tests/security/unnamed-files.test.ts`: "are the printed purposes’ own, of the company, in the shape the worker writes", "are never one a row names, whatever its state, store or company", "are none under a legal hold", "come at most a thousand at a time".
+- `apps/web/tests/unnamed-sweep.test.ts`: "keep one whose file is recorded while the run looks at it" (the key asked again just before it goes), "lose their bytes a day after they were stored, and one with a row never does", "leave a company after a few refusals, and meet them again".
+- The hold they ask is `app.files_held(entity_id)`.
+
+**Only a real phone can prove:** that Android closing the app keeps what the store had written; the counted time (`performance.now()`) and the wall clock through a real sleep; two real fixes on a phone whose clock is wrong; a phone truly full; a photo's upload cut in the middle.
+
+**Pictures for the prep:** the six sheets of a refused claim, its question and the photo's question, at [`afda2fa72`](https://github.com/techaust/shakti_prime/tree/afda2fa7252b40a5a606a960c11c9860fc58716f). The app's own screens drawn in a browser. Since then, only the words for a change of a claim the office has are new: "Give up this change".
+
+**For the lead**
+- Between the photo's own write and the draft that names it there are a few milliseconds in which a closed app leaves a selfie and no check-in. The person was not told that they are in, and the photo goes as one no record names.
+- A receipt over 60 days old is dropped as soon as nothing names it, by the brief's rule (60 days after it came). Where the website takes a spend out of a claim and the person then chooses their own version, the change is refused with the sentence that asks for the photo again.
 
 ## Review
