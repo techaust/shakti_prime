@@ -127,6 +127,7 @@ export function ApprovalsList({
 
   function action(row: ApprovalsRowDto) {
     if (row.action === null) return null;
+    const { what } = wordsOf(row);
     const name = nameOf(row);
     if (row.kind === 'customer_asked') {
       return (
@@ -149,10 +150,7 @@ export function ApprovalsList({
     const label = t(`button.${row.action}`);
     return (
       <Button asChild size="sm" variant="secondary">
-        <Link
-          href={href}
-          aria-label={t('button.named', { action: label, name, what: wordsOf(row).what })}
-        >
+        <Link href={href} aria-label={t('button.named', { action: label, name, what })}>
           {label}
         </Link>
       </Button>
