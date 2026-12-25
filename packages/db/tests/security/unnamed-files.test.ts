@@ -2,6 +2,7 @@ import {
   FILE_PURPOSES,
   FILES_LEGAL_HOLD_FLAG,
   newId,
+  serializeGrants,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   TAKEN_FOR_A_RECORD_PURPOSES,
   type FilePurpose,
@@ -119,12 +120,17 @@ const due = (who: Principal, before: SQL = sql`now() + interval '1 minute'`, lim
       original_key: string | null;
     }[]),
   ]);
-const gone = (who: Principal, entityId: number | null, ids: string[]) =>
+const gone = (
+  who: Principal,
+  entityId: number | null,
+  ids: string[],
+  before: SQL = sql`now() + interval '1 minute'`,
+) =>
   asPrincipal(who, async ({ tx }) =>
     (
       (await tx.execute(
         sql`select app.unused_files_gone(${entityId}::smallint, ${`{${ids.join(',')}}`}::uuid[],
-                                         now() + interval '1 minute')::text as id`,
+                                         ${before})::text as id`,
       )) as unknown as { id: string }[]
     ).map((r) => r.id),
   );
@@ -315,6 +321,7 @@ describe('the pass over the photos and signatures no record names', () => {
     ]);
     // Only after the cut-off, and only what is refused as unused is recorded deleted, once.
     expect(await due(worker(1), sql`now() - interval '1 hour'`)).toEqual([]);
+    expect(await gone(worker(1), 1, [photo], sql`now() - interval '1 hour'`)).toEqual([]);
     const other = await file('survey_photo', { status: 'rejected' });
     expect(await gone(worker(1), 1, [photo, other])).toEqual([photo]);
     expect(await gone(worker(1), 1, [photo, other])).toEqual([]);
@@ -359,6 +366,69 @@ describe('a record that comes after its photo was dropped', () => {
     await startOver();
     await retire(worker(1));
     expect(await dropped()).toEqual([]);
+  });
+
+  it('and the pass looks again at a file once it holds it: a record written meanwhile keeps it', async () => {
+    const [photo, free] = [await file('qc_photo'), await file('qc_photo')];
+    const PAUSE = 7_340_612;
+    let release: () => void = () => undefined;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const pause = asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(${PAUSE})`;
+        held();
+        await released;
+      }),
+    );
+    await holding;
+    let refused: string[] = [];
+    const undone = new Error('nothing of this pass is kept');
+    const pass = asMigrator((m) =>
+      m.begin(async (tx) => {
+        // The pass as it is, but that it waits once its first look is over. Nobody else sees that,
+        // and it is undone at its end.
+        await tx`alter function app.files_named(uuid[]) rename to files_named_as_it_is`;
+        await tx.unsafe(`create function app.files_named(p_files uuid[]) returns setof uuid
+          language plpgsql volatile as $$
+          declare v_named uuid[] := array(select n.id from app.files_named_as_it_is(p_files) as n(id));
+          begin
+            if coalesce(current_setting('app.test_looked', true), '') = '' then
+              perform set_config('app.test_looked', 'once', true);
+              perform pg_advisory_xact_lock(${String(PAUSE)});
+            end if;
+            return query select unnest(v_named);
+          end $$`);
+        const { id, permissions } = worker(1);
+        await tx`select set_config('app.user_id', ${id}, true),
+                        set_config('app.entity_ids', '{1}', true),
+                        set_config('app.permissions', ${serializeGrants(permissions)}, true)`;
+        const [step] = await tx<{ file_ids: string[] }[]>`
+          select file_ids from app.unused_files_retire(1::smallint, now(), 1000)`;
+        refused = step?.file_ids ?? [];
+        throw undone;
+      }),
+    ).catch((error: unknown) => error);
+    // The first look is over, and found no record of either.
+    for (let tries = 0; tries < 200; tries += 1) {
+      const [waiting] = await asMigrator(
+        (m) => m<{ n: number }[]>`select count(*)::int as n from pg_locks
+          where locktype = 'advisory' and objid = ${PAUSE} and not granted`,
+      );
+      if (waiting?.n === 1) break;
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    await name('qc_photo', photo);
+    release();
+    await pause;
+    expect(await pass).toBe(undone);
+    expect(refused).toContain(free);
+    expect(refused).not.toContain(photo);
   });
 
   it('and a record that waited for the pass reads what it did', async () => {

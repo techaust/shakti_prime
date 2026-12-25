@@ -5095,7 +5095,8 @@
       "checks": "Checks read",
       "narrativeLength": "Length of the summary",
       "website": "Website",
-      "feature": "Feature"
+      "feature": "Feature",
+      "forCompany": "For company"
     },
     "values": {
       "percent": "{value}%",
@@ -5171,7 +5172,8 @@
         "question": "A question only the team can answer"
       },
       "feature": {
-        "clickToDial": "Calling from the screen"
+        "clickToDial": "Calling from the screen",
+        "legalHold": "Legal hold on files"
       },
       "whatsappTemplateCategory": {
         "utility": "Updates",

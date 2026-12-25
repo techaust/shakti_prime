@@ -301,7 +301,8 @@ function JobSurvey({
   }
 
   const set = (field: string, text: string) => {
-    draft.change((held) => ({ ...held, [field]: { text, at: engine.now() } }));
+    const emptied = text.trim() === '' ? { emptied: true as const } : {};
+    draft.change((held) => ({ ...held, [field]: { text, at: engine.now(), ...emptied } }));
   };
   const wrong = (field: string): string | undefined => {
     if (typing === field) return undefined;

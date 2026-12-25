@@ -166,6 +166,7 @@ describe('what changed', () => {
       ['enabled', { kind: 'yesNo', value: true }, { kind: 'yesNo', value: false }],
     ]);
     expect(en.activity.values.feature.clickToDial).toBe('Calling from the screen');
+    expect(en.activity.values.feature.legalHold).toBe('Legal hold on files');
   });
 
   it("reads a voice session's spend, kept in paise, as rupees", () => {

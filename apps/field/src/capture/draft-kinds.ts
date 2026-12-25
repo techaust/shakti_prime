@@ -18,6 +18,11 @@ import {
 interface TypedAnswer {
   text: string;
   at: number;
+  /**
+   * The person emptied the box, which empties the answer at the office. An earlier version of the
+   * app kept a blank box without this, and said that the office keeps the answer it has.
+   */
+  emptied?: true;
 }
 /** The answers typed and not saved, by field. */
 export type SurveyDraft = Record<string, TypedAnswer>;
@@ -65,9 +70,16 @@ export const claimKind = (claimId: string) => `claim:${claimId}`;
 /**
  * The draft as this version keeps it: the app kept one claim at a time under the kind `claim`, its
  * days in the contract's form, and that one goes on under its own id with its days as a person
- * types them. One of no claim (left as it was closed) holds nothing.
+ * types them. One of no claim (left as it was closed) holds nothing. A survey's box that it left
+ * blank is let go of: it told the person that the office keeps the answer it has.
  */
 export function carriedOver<T extends { kind: string; value: unknown }>(draft: T): T | undefined {
+  if (draft.kind === 'survey') {
+    const typed = Object.entries(draft.value as SurveyDraft);
+    const value = typed.filter(([, { text, emptied }]) => text.trim() !== '' || emptied === true);
+    if (value.length === typed.length) return draft;
+    return value.length === 0 ? undefined : { ...draft, value: Object.fromEntries(value) };
+  }
   if (draft.kind !== 'claim') return draft;
   const { claim, saved, ...work } = draft.value as ClaimWork;
   if (claim === null) return undefined;

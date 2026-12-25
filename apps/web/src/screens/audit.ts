@@ -1382,6 +1382,8 @@ const FIELD_KINDS = [
   // The feature switched on or off (admin.flag.set)
   ['feature', 'feature'],
   ['enabled', 'yesNo'],
+  // The company a legal hold on files is for.
+  ['forCompany', 'text'],
   ['voiceStopped', 'yesNo'],
   // AU1 promotion, Automatic and demotion
   ['decided', 'number'],

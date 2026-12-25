@@ -40,34 +40,41 @@ const files: PhotoFiles = {
   list: () => [],
 };
 
+type Answer = (result: { value?: undefined }) => void;
+
 /**
  * Closes the app: at its nth write from `closeAt(n)`, or with `close()` at the next one. That write
- * and every later one of the run never end, until the next run is opened with `open()`.
+ * and every later one of the run never end, until the next run is opened with `open()`. A write is
+ * one transaction of the store, as on the phone: each batch and each local value, those inside one
+ * `database.write()` too, which is only a queue. (On SQLite itself: `jobs/signature-kept.test.ts`.)
  */
 function closable(database: Database) {
   let left = Infinity;
-  const never = new Promise<never>(() => undefined);
-  const store = database.localStorage;
-  const real = { write: database.write.bind(database), set: store.set.bind(store) };
-  const gate = <T>(work: () => Promise<T>): Promise<T> => {
-    left -= 1;
-    return left <= 0 ? never : work();
+  const store = database.adapter.underlyingAdapter;
+  const real = {
+    batch: store.batch.bind(store),
+    setLocal: store.setLocal.bind(store),
+    removeLocal: store.removeLocal.bind(store),
   };
-  let inside = 0;
-  // A write inside another is part of it: it is done with it, or not at all.
-  database.write = <T>(work: Parameters<typeof real.write<T>>[0]) =>
-    gate(() =>
-      real.write<T>(async (writer) => {
-        inside += 1;
-        try {
-          return await work(writer);
-        } finally {
-          inside -= 1;
-        }
-      }),
-    );
-  store.set = (key, value) =>
-    inside > 0 ? real.set(key, value) : gate(() => real.set(key, value));
+  const gate = (write: () => void) => {
+    left -= 1;
+    if (left > 0) write();
+  };
+  store.batch = (operations, answer: Answer) => {
+    gate(() => {
+      real.batch(operations, answer);
+    });
+  };
+  store.setLocal = (key, value, answer: Answer) => {
+    gate(() => {
+      real.setLocal(key, value, answer);
+    });
+  };
+  store.removeLocal = (key, answer: Answer) => {
+    gate(() => {
+      real.removeLocal(key, answer);
+    });
+  };
   return {
     closeAt(last: number) {
       left = last;

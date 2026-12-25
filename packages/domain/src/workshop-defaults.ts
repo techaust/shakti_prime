@@ -1012,7 +1012,7 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
     chiefBriefingDays: 90,
     /** The lead's ruling, told to the owner on 23-12-2026: 30 days from the day they were printed. */
     packageLabelDays: 30,
-    /** The brief's figure (docs/runs/phase7/fu-phone-keeps.md point 6), for the lead to confirm. */
+    /** The lead's ruling of 25-12-2026: a phone can be weeks without a signal before its record comes. */
     unusedFileDays: 60,
   },
   // AG3: no floor until the client names one (point 2, check 6).

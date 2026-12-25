@@ -1,3 +1,4 @@
+import { FILES_LEGAL_HOLD_FLAG, type Principal } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
@@ -7,7 +8,8 @@ import {
   createTestUser,
   testTag,
 } from '@shakti/db/testing';
-import { afterAll, describe, expect, it } from 'vitest';
+import { sql } from 'drizzle-orm';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { setFeatureFlag } from '../../src/commands/admin/set-feature-flag';
@@ -119,6 +121,67 @@ describe('admin.flag.set', () => {
       { command: 'admin.flag.set', outcome: 'ok' },
     ]);
   });
+});
+
+describe('the legal hold on files', () => {
+  const clear = () =>
+    asMigrator((m) => m`delete from feature_flags where key = ${FILES_LEGAL_HOLD_FLAG}`);
+  beforeEach(clear);
+  afterEach(clear);
+
+  it.each([
+    ['a company', 1],
+    ['the group', null],
+  ])(
+    'on for %s is told to an Executive alone, by a flag, a row or the trail',
+    async (_of, entityId) => {
+      const exec = await createTestPrincipal('executive');
+      const flag = await asPrincipal(exec, (context) =>
+        runCommand(
+          setFeatureFlag,
+          { context, audit, outbox },
+          { key: FILES_LEGAL_HOLD_FLAG, entityId, enabled: true },
+        ),
+      );
+      const seen = async (who: Principal) =>
+        asPrincipal(who, async (ctx) => ({
+          flags: await readFeatureFlags(ctx),
+          rows: [
+            ...(await ctx.tx.execute(sql`select id from feature_flags where id = ${flag.id}`)),
+          ],
+          trail: [
+            ...(await ctx.tx.execute(
+              sql`select id from audit_logs where aggregate_id = ${flag.id}`,
+            )),
+          ].length,
+        }));
+      expect(await seen(exec)).toEqual({
+        flags: expect.objectContaining({ [FILES_LEGAL_HOLD_FLAG]: true }) as object,
+        rows: [{ id: flag.id }],
+        trail: 1,
+      });
+      for (const role of ['field_engineer', 'general_manager', 'accounts', 'hr'] as const) {
+        const { flags, rows, trail } = await seen(await createTestPrincipal(role, [1]));
+        expect([role, FILES_LEGAL_HOLD_FLAG in flags, rows, trail]).toEqual([role, false, [], 0]);
+      }
+      // The trail says which company it is for, since its row is of none.
+      const [row] = await asMigrator(
+        (m) => m<{ entity_id: number | null; after: Record<string, unknown> }[]>`
+        select entity_id, after_json as after from audit_logs where aggregate_id = ${flag.id}`,
+      );
+      const [company] = await asMigrator(
+        (m) => m<{ name: string }[]>`select brand_name as name from entities where id = 1`,
+      );
+      expect(row).toEqual({
+        entity_id: null,
+        after: {
+          feature: FILES_LEGAL_HOLD_FLAG,
+          enabled: true,
+          ...(entityId === null ? {} : { forCompany: company?.name }),
+        },
+      });
+    },
+  );
 });
 
 describe('field.device.revoke', () => {

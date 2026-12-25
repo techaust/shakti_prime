@@ -169,13 +169,13 @@ function openDrafts(database: Database, owner: string, now: () => number): Draft
       const kept = await database.localStorage.get<Record<string, Kept>>(draftsKey(owner));
       if (kept !== undefined && !forgotten) {
         const waiting = await waitingOf(database, owner);
-        for (const stored of Object.values(kept)) {
+        for (const [was, stored] of Object.entries(kept)) {
           const draft = carriedOver(stored);
           const value = draft === undefined ? undefined : leftUnsaved(draft, waiting);
           if (draft === undefined || value === undefined) continue;
           const key = keyOf(draft);
           // One kept under its own name since is the later one.
-          if (draft !== stored && kept[key] !== undefined) continue;
+          if (key !== was && kept[key] !== undefined) continue;
           drafts.set(key, { ...draft, value });
         }
         if (JSON.stringify(Object.fromEntries(drafts)) !== JSON.stringify(kept)) void keep();

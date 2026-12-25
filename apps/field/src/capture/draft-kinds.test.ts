@@ -112,6 +112,28 @@ describe('what is left of a draft beside the waiting commands', () => {
     expect(left('check-in:in-2', { ...draft, id: 'in-2' }, sent)).toMatchObject({ id: 'in-2' });
   });
 
+  it('drops an answer that waits as emptied, and keeps one emptied since', () => {
+    // L3: the save holds it as null, and the box is blank.
+    const emptied = { remarks: { text: ' ', at: 1, emptied: true } };
+    const saved = [command('projects.survey.save', { answers: { remarks: null } })];
+    expect(left('survey', emptied, saved)).toBeUndefined();
+    const written = [command('projects.survey.save', { answers: { remarks: 'Gate' } })];
+    expect(left('survey', emptied, written)).toEqual(emptied);
+  });
+
+  it('lets go of a box an earlier version emptied, which it said the office keeps', () => {
+    const at = 1;
+    const kept = (value: unknown) => carriedOver({ kind: 'survey', projectId: JOB, value })?.value;
+    const depth = { text: '30', at };
+    expect(kept({ remarks: { text: '', at }, staticLevelM: depth })).toEqual({
+      staticLevelM: depth,
+    });
+    expect(kept({ remarks: { text: ' ', at } })).toBeUndefined();
+    // Emptied in this version, which says that it is sent, it stays emptied.
+    const emptied = { remarks: { text: '', at, emptied: true } };
+    expect(kept(emptied)).toEqual(emptied);
+  });
+
   it('carries the one claim an earlier version kept over to its own id', () => {
     const claim = { id: 'c-1', entityId: 2, known: false, lines: [] };
     const one = { kind: 'claim', projectId: null, value: { ...NO_CLAIM, claim } };

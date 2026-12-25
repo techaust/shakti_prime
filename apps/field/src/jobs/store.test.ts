@@ -257,7 +257,12 @@ describe('the store’s version 5', () => {
       });
       await oldStore.localStorage.set(draftsKey(PERSON), {
         'claim:': { kind: 'claim', projectId: null, value: claimWork },
-        [`survey:${jobId}`]: { kind: 'survey', projectId: jobId, value: survey },
+        [`survey:${jobId}`]: {
+          kind: 'survey',
+          projectId: jobId,
+          // It said that the office keeps the remarks of a box left blank.
+          value: { ...survey, remarks: { text: '', at: 1 } },
+        },
       });
     });
 

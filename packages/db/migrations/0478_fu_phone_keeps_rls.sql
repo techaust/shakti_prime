@@ -23,6 +23,14 @@ $$;
 revoke execute on function app.files_held(smallint) from public, readonly_reporter, app_user, app_reader;
 --> statement-breakpoint
 
+-- A hold is told to nobody but an Executive, whose flags they are: every other flag stays the whole
+-- company's to read, as `GET /me` answers it to each phone.
+alter policy feature_flags_read on feature_flags
+  using ((select app.user_id()) is not null
+         and (entity_id is null or entity_id = any ((select app.entity_ids())::int[]))
+         and (key <> 'files.legal_hold' or (select app.has_perm('admin.flags.write:all'))));
+--> statement-breakpoint
+
 -- The check the definers below start with: the worker's grant and a company of the request.
 create or replace function app.require_files_process(p_entity smallint) returns void
   language plpgsql stable security definer set search_path = '' as $$

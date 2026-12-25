@@ -330,6 +330,30 @@ describe('a refused claim opened again', () => {
     });
   });
 
+  it('is one with what is sent from its page, open since before it was refused', async () => {
+    const p = phone();
+    const [diesel, toll] = [await p.line('640', 'Diesel'), await p.line('80', 'Toll')];
+    const work = await p.typed(diesel, toll);
+    const id = work.claim?.id ?? '';
+    await handOverClaim(p.engine, id, { left: false });
+    // Taken out on the page as the refusal of it comes, and the page still has the claim as typed.
+    changeClaim(p.engine, work, (now) => ({
+      ...now,
+      claim: now.claim === null ? null : { ...now.claim, lines: [diesel] },
+    }));
+    p.refuse('create', 'expense_project_missing');
+    await p.engine.syncOnce();
+    expect(p.engine.getStatus()).toMatchObject({ toCheck: 1 });
+    const page = await p.workOf(id);
+    if (page === undefined) throw new Error('the page has no claim');
+    expect(await sendClaim(p.engine, page)).toBe(true);
+    // No refusal is left to press away, and nothing waits behind it.
+    expect(p.engine.getStatus()).toMatchObject({ toCheck: 0, waiting: 2 });
+    await p.engine.syncOnce();
+    expect(sentClaims(p)).toMatchObject([{ id, record: { state: 'submitted', total: '640.00' } }]);
+    expect(await p.commands()).toEqual([]);
+  });
+
   it('keeps what is typed, and what is taken out, while it opens', async () => {
     const p = phone();
     const [diesel, toll] = [await p.line('124', 'Diesel'), await p.line('80', 'Toll')];
