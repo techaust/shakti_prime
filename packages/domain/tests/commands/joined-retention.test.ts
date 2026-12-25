@@ -569,6 +569,13 @@ describe('what the record says of the ones joined', () => {
     );
     const input = { entityId: 1, after: { at: from?.at ?? '', id: newId() } };
     const mine = byId(kept.lead, joined.lead, plain.lead);
+    // A chat of nobody's that another test dated long ago is due too: it goes first, so that the
+    // counts of this night are its own.
+    await asPrincipal(workers, (context) =>
+      context.tx.execute(
+        sql`select app.anonymise_stale_chats(1::smallint, ${MONTHS}::integer, 500)`,
+      ),
+    );
     const before = await everyRow(kept, joined, plain);
     const dry = await asPrincipal(workers, (context) => countStaleLeads(context, input));
     expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, chats: 0, next: null });
