@@ -17,6 +17,11 @@ One entry per pull request merged into `main` (a line, or a line with a few bull
 
 ### Phase 7 the push from 23-12-2026
 
+- **#492** (25-12-2026) Money, and everybody's own work, which stands on Money's pages of the claims:
+  - vs-money: a list with a search, a page for each record and one main button for payments due, expense claims, job costs, Tally work and the month-end stock; paying, matching, approving and marking do what stands on the page, or are refused with what changed, by whom and how it stands now;
+  - vs-people: My work, a page of each person's own duties, days, leave, claims and incentives; leave and attendance are decided on a page that says who else is away and what is then left; somebody on the staff of two companies is not absent in the one they did not work in that day.
+- **#494** (25-12-2026) Erasing one person of a customer, and only them (fu-erase-own): the case asks about each record that may be somebody else's on the same customer; what the law or an open order needs stays with its reason, and whoever handles the case is told when it can be finished; the audit trail keeps no word of an erased note. Migrations 0477 and 0478.
+- **#493** (25-12-2026) Home for the caller, the converter, the team lead, the General Manager and the Executive (vs-home): what is to be done now with the one button that starts it, the day hour by hour, late work first, targets where one is set, and a link only where its page opens for the person.
 - **#491** (25-12-2026) Two slices, and one journey that failed in the last half hour of a day:
   - fu-read-then-done, the shared part: a press does what the person read, or is refused with what changed since, by whom and when (`assertAsRead()`, `useAsRead()`, AGENTS §5); the commands follow in two halves;
   - vs-field-2: the field app's attendance and spending claims in the approved look; a claim changed on both sides asks which one to keep and exactly that one is sent, a check-in is never doubled or lost, the office's clock counts, and a spend of a day still to come is refused.
