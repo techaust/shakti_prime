@@ -125,7 +125,7 @@ export function NotificationSettingsForm({
       }
     >
       {guard.question}
-      <form id={FORM} onSubmit={submit} className="flex flex-col gap-8" noValidate>
+      <form id={FORM} onSubmit={submit} className="@container flex flex-col gap-8" noValidate>
         {/* How it looks is in `globals.css`, which costs this page no script. */}
         <table data-notice-kinds className="w-full table-fixed">
           <caption className="sr-only">{t('kindsCaption')}</caption>

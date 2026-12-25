@@ -33,41 +33,41 @@ const WORDS: Readonly<Record<string, string>> = {
   ask: 'question, business question, ask a question, chat with data',
   voice: 'speak, microphone, mic, voice, teach',
   'price-master':
-    'prices and items, price list, price master, rate list, rates, dealer price, retail price, mrp, price change, price increase, new price',
+    'prices and items, price list, price master, rate list, rate, dealer price, retail price, mrp, price change, price increase, new price',
   catalogue:
     'prices and items, product, item, kit, model, specification, pump, panel, solar, item master, catalog, barcode',
   procurement:
     'purchase order, po, purchase, buying, vendor, supplier, goods received, grn, supplier rate, reorder, low stock, running low, vendor bill, reorder level, inward, vendor quotation, compare rate',
   'inventory-home': 'stock report, store, inventory report, warehouse report, godown report',
   'inventory-dispatch':
-    'delivery, delivery challan, challan, transport, vehicle, eway bill, e-way bill, shipment, shipping, truck, packing, transporter, driver, courier, outward, loading',
+    'delivery, delivery challan, challan, transport, vehicle, eway bill, e-way bill, shipment, shipping, truck, packing, transporter, driver, courier, outward, loading, gadi',
   'inventory-returns':
     'returns and leftovers, return, goods return, sales return, faulty goods, send back, damaged goods, exchange',
   'inventory-surplus': 'returns and leftovers, surplus, leftover, scrap, extra material, offcut',
   'inventory-stock':
-    'stock report, inventory, quantity, available, serial number, stock transfer, move stock, material, low stock, barcode, serial no, availability',
+    'stock report, stok, inventory, quantity, available, serial number, stock transfer, move stock, material, low stock, barcode, serial no, availability',
   'inventory-hubs':
     'warehouse, godown, store location, rack, bin label, location, print label, qr code',
   'inventory-counts':
     'physical stock, stock check, stock taking, stocktake, audit, count sheet, barcode, scan, scanner',
   projects:
-    'installation, site, site work, job, rooftop, visit, my visit, today visit, visit today, checklist, quality, material, site location, subsidy paper, late step, schedule, my schedule, site address, photo, survey, inspection, qc, complete, handover, crew, delay, delayed project',
+    'installation, site, site work, job, rooftop, visit, my visit, today visit, visit today, checklist, quality, material, site location, subsidy paper, late step, schedule, my schedule, site address, photo, survey, inspection, qc, complete, handover, crew, delay, delayed project, naksha',
   'projects-schedule':
     'site visit, engineer visit, calendar, appointment, survey, visit, field engineer, crew, my visit, today visit',
   'projects-documents':
-    'papers and approvals, customer paper, customer document, aadhaar, upload, check papers, drawing, wiring diagram',
+    'papers and approvals, customer paper, customer document, aadhaar, upload, check papers, drawing, wiring diagram, naksha',
   'projects-subsidy':
     'papers and approvals, subsidy, pm surya ghar, portal application, electricity company, net metering, discom, feasibility, jvvnl, avvnl, jdvvnl, kusum, meter',
   'projects-cmc':
     'papers and approvals, maintenance, maintenance contract, amc, service contract, warranty contract',
   'inventory-valuation': 'stock value, inventory value, closing stock, stock report',
   'finance-ageing':
-    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment, cheque, ledger, customer ledger, late payment, ageing, aging',
+    'outstanding, overdue, unpaid invoice, invoice due, receivable, collection, pending payment, dues, udhaar, debtor, balance due, payment, cheque, ledger, customer ledger, late payment, ageing, aging, bakaya',
   'finance-job-costs': 'cost, costing, margin, profit, project cost, budget',
   reports:
     'report, stock report, sales report, download, excel, analysis, mis, figures, daily report, export, performance',
   'finance-expenses':
-    'expense, claim, reimbursement, approve expense, petty cash, travel claim, claim to approve',
+    'expense, claim, reimbursement, approve expense, petty cash, travel claim, claim to approve, kharcha',
   'inventory-warranty': 'warranty, claim, guarantee, repair, replacement, faulty pump, complaint',
   'hr-people':
     'hr, employee, staff, staff list, manager, worker, new employee, add employee, new staff, add staff, joining, new joining, resign, resignation, people who left, colleague, user, joinee, exit',
@@ -82,7 +82,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'hr-salary-sheets':
     'payroll, pay, wages, salary, ca, chartered accountant, payslip, pay slip, salary slip, tankha, vetan',
   'my-expenses':
-    'expense, claim, reimbursement, bill, receipt, petrol, travel, spend, money back, conveyance, bus ticket, taxi, food, fuel, bike, hotel, toll',
+    'expense, claim, reimbursement, bill, receipt, petrol, travel, spend, money back, conveyance, bus ticket, taxi, food, fuel, bike, hotel, toll, kharcha, diesel',
   imports: 'upload, excel, spreadsheet, csv, bulk upload, load data',
   'admin-users':
     'user, staff, employee, login, sign in, password, reset password, authenticator, remove person, people, account, suspend, block user',
@@ -105,7 +105,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'admin-tally': 'tally, accounts software, connector, sync',
   'tally-checks': 'tally work, tally, removed voucher, deleted voucher',
   reconciliation:
-    'tally work, tally, match payment, receipt, unmatched payment, invoice, voucher, bank, bank statement, reconcile, receive payment, upi',
+    'tally work, tally, match payment, receipt, unmatched payment, invoice, voucher, bank, bank statement, reconcile, receive payment, upi, cash book',
   'stock-valuation-checks': 'tally work, tally stock, closing stock, stock value, month end',
   'settings-project-steps': 'step, installation step, workflow, project stage',
   'settings-checklists': 'checklist, quality, qc, inspection',
@@ -114,7 +114,7 @@ const WORDS: Readonly<Record<string, string>> = {
   'admin-privacy': 'data, consent, erase, delete customer data, grievance, complaint',
   // The palette's own screens, which the menu does not list (`OWN_SCREENS`).
   profile:
-    'my account, change password, new password, forgot password, reset password, security, dark mode, dark theme, light theme, contrast, away, my phone, signed in, theme, my profile, my number, phone, log out, sign out, log off, sign off, my detail, mobile number',
+    'my account, change password, new password, forgot password, reset password, security, dark mode, dark theme, light theme, contrast, away, my phone, signed in, theme, my profile, my number, phone, log out, sign out, log off, sign off, my detail, mobile number, mobile no',
   help: 'guide, my guide, training, how to, manual, feedback, support, problem',
   'notification-settings': 'notification, alert, sound, reminder, bell, phone alert, mute',
   // The palette's actions (`PALETTE_ACTIONS`).

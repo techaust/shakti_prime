@@ -27,7 +27,8 @@ export function CompanyTriggerButton({
       {...props}
     >
       <ShellIcon name="company" />
-      <span className="truncate">{current?.label ?? t('allCompanies')}</span>
+      {/* Where not even its first word has room, the sign stands alone; the button's name says it. */}
+      <span className="truncate @max-[14rem]:hidden">{current?.label ?? t('allCompanies')}</span>
       {/* Left out where the bar has no room for it: a small phone, or text at twice its size. */}
       <ShellIcon name="openDown" className="hidden @min-[22rem]:block" />
     </Button>

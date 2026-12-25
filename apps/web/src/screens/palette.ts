@@ -231,14 +231,21 @@ export function pageMatch(
   if (text.includes(' ') && text.split(' ').every((word) => atWord(all, word))) return 6;
   if (text.length >= INSIDE_MIN_CHARS && own.includes(text)) return 7;
   if (all.split(' ').some((word) => oneLetterOff(text, word))) return 8;
-  // "my leads", "set target" and "customer list" ask for the screen of what is left.
-  const rest = text.replace(ASIDE, '');
+  // "my leads", "set target", "customer list" and "dealer ka rate" ask for the screen of what is left.
+  const rest = text.replace(ASIDE, '').replace(JOINING, '');
   return rest === text || rest === '' || pageMatch(rest, name, words) === undefined ? undefined : 9;
 }
 
 /** What people put round the name of a screen: a word of doing before it, or that it is a list. */
 const ASIDE =
   /^(?:(?:my|all|the|show|open|see|view|set|send|make|check|find) )+| (?:list|screen|page)$/g;
+
+/**
+ * The small words of a phrase in Hinglish, wherever one stands after another word: "of" (ka, ki, ke)
+ * and "is" (hai). Only a screen is looked for without them: a customer or a village is searched for by
+ * what was typed, so a name that holds or is one of them is found as before.
+ */
+const JOINING = / (?:ka|ki|ke|hai)(?= |$)/g;
 
 /** The `pageMatch()` of a page one of whose everyday words is the typed text. */
 const SAID = 3;
@@ -442,7 +449,7 @@ function tierOf(typed: string, name: string): number {
   return own.includes(typed) ? 1 : 0;
 }
 
-/** How many records the search found, for the sentence read out to screen readers. */
-export function foundCount(found: RecordSearchDto): number {
-  return Object.values(found).reduce((sum, hits) => sum + hits.length, 0);
+/** How many lines the box lists, for the sentence read out to screen readers. */
+export function listedCount(sections: readonly Pick<PaletteSection, 'entries'>[]): number {
+  return sections.reduce((sum, { entries }) => sum + entries.length, 0);
 }

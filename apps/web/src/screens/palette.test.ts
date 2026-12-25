@@ -8,13 +8,18 @@ import {
 import { grantsForRole } from '@shakti/db/testing';
 import { describe, expect, it } from 'vitest';
 import en from '../../messages/en.json';
-import { NOT_IN_THE_PRODUCT, NOT_THEIRS, SCREEN_WORDS } from '../../e2e/support/search-words';
+import {
+  FIRST_WORDS,
+  NOT_IN_THE_PRODUCT,
+  NOT_THEIRS,
+  SCREEN_WORDS,
+} from '../../e2e/support/search-words';
 import { NAV_ITEMS, type NavItem } from '../nav';
 import { searchReach, staffMenu, visibleActions, visibleNav } from './menu-access';
 import {
   actionEntries,
-  foundCount,
   foundEntries,
+  listedCount,
   NAMED,
   OWN_SCREENS,
   PALETTE_ACTIONS,
@@ -201,9 +206,12 @@ describe('the palette search', () => {
     });
   });
 
-  it('counts every record found, of every kind', () => {
-    expect(foundCount(FOUND)).toBe(11);
-    expect(foundCount(NOTHING)).toBe(0);
+  it('counts what is listed: every record found, and the screens (N3)', () => {
+    const caller = grantsForRole('tele_caller_cc');
+    expect(listedCount(sections('zz', EXECUTIVE, { found: FOUND }))).toBe(11);
+    expect(listedCount(sections('zz', EXECUTIVE, { found: NOTHING }))).toBe(0);
+    // "password" lists a screen and no record: one match, and not none.
+    expect(listedCount(sections('password', caller, { found: NOTHING }))).toBe(1);
   });
 });
 
@@ -299,6 +307,17 @@ describe('pageMatch', () => {
     expect(pageMatch('salry', 'Incentives', ['salary'])).toBe(8);
     // Four letters with one wrong are another word.
     expect(pageMatch('rake', 'Price lists', ['rate'])).toBeUndefined();
+  });
+
+  it('leaves the small words of Hinglish aside, but where they are all that was typed', () => {
+    const price = ['dealer price', 'rate'];
+    expect(pageMatch('dealer ka rate', 'Price list', price)).toBe(9);
+    expect(pageMatch('rate hai', 'Price list', price)).toBe(9);
+    expect(pageMatch('ka rate', 'Price list', price)).toBeUndefined();
+    expect(pageMatch('ka', 'Price list', price)).toBeUndefined();
+    // Only whole words: "kaka", "kesar" and "haik" are none of them.
+    expect(pageMatch('rate kaka', 'Price list', price)).toBeUndefined();
+    expect(pageMatch('ke', 'Kept leads', [])).toBe(1);
   });
 
   it('takes a plural for its singular, and leaves a word that ends in ss', () => {
@@ -551,6 +570,50 @@ describe('everyday words find the screen (F14)', () => {
     '%s types "%s" and finds %s among the first three (P2, P3)',
     (role, word, screen) => {
       expect(listed(word, role as StaffRoleKey).slice(0, 3)).toContain(screen);
+    },
+  );
+
+  /** Customers the search offers since they are spelt a little like what was typed. */
+  const LIKE: RecordSearchDto = { ...NOTHING, customers: FOUND.customers };
+
+  it.each(rows(FIRST_WORDS, (words) => Object.entries(words)))(
+    '%s types "%s" and %s stands first',
+    (role, word, screen) => {
+      expect(listed(word, role as StaffRoleKey)[0]).toBe(screen);
+    },
+  );
+
+  // A phrase is found by its words and stands below the records; a word of the screen's own above.
+  it.each(
+    rows(FIRST_WORDS, (words) =>
+      Object.entries(words).filter(([word]) => !/ (?:ka|ki|ke|hai)\b/.test(word)),
+    ),
+  )('%s types "%s" and %s stands before customers of like names', (role, word, screen) => {
+    const [first] = sections(word, grantsForRole(role as StaffRoleKey), { found: LIKE });
+    expect(first?.entries[0]?.id).toBe(screen);
+  });
+
+  it.each([
+    ['Ke', null],
+    ['Hai Ram', null],
+    ['Kailash Ka Bas', null],
+    ['Stock Ki Dukan', null],
+    ['Godown Ke Malik', null],
+    ['Ramesh Patil', 'Naya Ka Bas'],
+    ['Ramesh Patil', 'Ki Dhani'],
+  ])(
+    'leaves the customer %s of %s first: "ka", "ki", "ke" and "hai" stay in a name',
+    (name, village) => {
+      const customers = [{ ...FOUND.customers[0], name, village }] as RecordSearchDto['customers'];
+      for (const role of ['executive', 'store_manager', 'tele_caller_cc'] as const) {
+        const box = sections(village ?? name, grantsForRole(role), {
+          found: { ...NOTHING, customers },
+        });
+        expect([box[0]?.id, box[0]?.entries.map((e) => e.id)], role).toEqual([
+          'people',
+          [`customer-${id(1)}`],
+        ]);
+      }
     },
   );
 

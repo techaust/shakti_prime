@@ -345,5 +345,19 @@ describe('what a notice says of the record it is about', () => {
                 where account_id = ${of(1).dealer} and entity_id = 1`,
     );
     expect(await across()).toEqual([[`${TAG} Dealer 1`, `${TAG}/SO/1`]]);
+    // Their own customer, whose data was erased, has no name in the whole request either (D3): the
+    // empty one would be drawn as an empty line.
+    const own = (name: string, owner: string) =>
+      asMigrator(async (m) => {
+        await m`update accounts set name = ${name} where id = ${of(1).dealer}`;
+        await m`update account_entities set owner_id = ${owner}
+                 where account_id = ${of(1).dealer} and entity_id = 1`;
+      });
+    await own('', lead.id);
+    try {
+      expect(await across()).toEqual([[null, `${TAG}/SO/1`]]);
+    } finally {
+      await own(`${TAG} Dealer 1`, maker);
+    }
   });
 });

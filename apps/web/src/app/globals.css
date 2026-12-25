@@ -110,7 +110,9 @@ html:has([data-shell]) {
     @apply foot-bar:@container-normal foot-bar:static foot-bar:border-0 foot-bar:p-0;
   }
 
-  [data-action] {
+  /* By its row, since the button of a message (Sonner's) has the same mark and its own look; the row
+     counts for nothing, so that a button's own classes stand where they did. */
+  :where([data-action-row]) > [data-action] {
     @apply flex min-w-0 empty:hidden max-md:flex-auto;
   }
 
@@ -121,14 +123,14 @@ html:has([data-shell]) {
       @apply flex-wrap;
     }
 
-    [data-action] {
+    :where([data-action-row]) > [data-action] {
       @apply min-w-min flex-[1_1_min-content];
     }
   }
 }
 
 @layer utilities {
-  [data-action] > * {
+  :where([data-action-row]) > [data-action] > * {
     @apply max-md:h-auto max-md:min-h-control-phone max-md:min-w-0 max-md:flex-1 max-md:px-2 max-md:py-1 max-md:text-center max-md:whitespace-normal;
 
     @container (width < 12rem) {
@@ -172,6 +174,31 @@ html:has([data-shell]) {
 
   [data-notice-kinds] input {
     @apply scroll-mt-14;
+  }
+
+  /* With large text on a phone a name has a line of its own, with its ticks under the two columns'
+     names: beside them its words would break inside. */
+  @container (width < 15rem) {
+    [data-notice-kinds],
+    [data-notice-kinds] :is(thead, tbody) {
+      @apply block;
+    }
+
+    [data-notice-kinds] tr {
+      @apply grid grid-cols-[1fr_25vw_25vw];
+    }
+
+    [data-notice-kinds] thead th + th {
+      @apply w-auto;
+    }
+
+    [data-notice-kinds] tbody th {
+      @apply col-span-full;
+    }
+
+    [data-notice-kinds] td:nth-of-type(1) {
+      @apply col-start-2;
+    }
   }
 }
 

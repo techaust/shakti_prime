@@ -246,11 +246,77 @@ export const SCREEN_WORDS: Partial<Record<StaffRoleKey, Readonly<Record<string, 
   },
 };
 
+/**
+ * What stands first of all for a word, before the customers who are only spelt like it: the words that
+ * found nothing, or a customer, in the look of 25-12-2026, those people write in Hinglish among them.
+ * They are what is typed, and nothing on a screen.
+ */
+export const FIRST_WORDS: Partial<Record<StaffRoleKey, Readonly<Record<string, string>>>> = {
+  tele_caller_cc: {
+    rate: 'price-master',
+    rates: 'price-master',
+    'pump ka price': 'catalogue',
+    'dealer ka rate': 'price-master',
+    'mobile no': 'profile',
+    'mobile number': 'profile',
+    kharcha: 'my-expenses',
+    'customer ka address': 'customers',
+    'leave hai': 'hr-leave',
+  },
+  tele_caller_lc: { bakaya: 'finance-ageing' },
+  store_manager: {
+    stok: 'inventory-stock',
+    gadi: 'inventory-dispatch',
+    'godown ka stock': 'inventory-home',
+    'delivery ki gadi': 'inventory-dispatch',
+    kharcha: 'my-expenses',
+  },
+  inventory_manager: { stok: 'inventory-stock', gadi: 'inventory-dispatch' },
+  field_engineer: {
+    diesel: 'my-expenses',
+    'diesel ka kharcha': 'my-expenses',
+    naksha: 'projects',
+    'site ka naksha': 'projects',
+  },
+  project_manager: { naksha: 'projects', gadi: 'inventory-dispatch' },
+  executive: {
+    kharcha: 'finance-expenses',
+    bakaya: 'finance-ageing',
+    'cash book': 'reconciliation',
+    'travel ka kharcha': 'finance-expenses',
+  },
+  accounts: {
+    bakaya: 'finance-ageing',
+    'customer ka bakaya': 'finance-ageing',
+    'cash book': 'reconciliation',
+    'cash ki book': 'reconciliation',
+    kharcha: 'finance-expenses',
+    'mobile no': 'profile',
+  },
+  general_manager: { bakaya: 'finance-ageing' },
+  hr_admin: { diesel: 'my-expenses' },
+};
+
 /** Words of a screen that the role does not open: the box offers none, and never names it. */
 export const NOT_THEIRS: Partial<Record<StaffRoleKey, readonly string[]>> = {
-  tele_caller_cc: ['GST', 'stock', 'subsidy', 'payslip', 'my team', 'transfer lead', 'duplicate'],
-  store_manager: ['GST', 'payslip', 'tally'],
-  field_engineer: ['dispatch', 'payslip', 'warranty'],
+  tele_caller_cc: [
+    'GST',
+    'stock',
+    'subsidy',
+    'payslip',
+    'my team',
+    'transfer lead',
+    'duplicate',
+    'stok',
+    'godown ka stock',
+    'gadi',
+    'naksha',
+    'bakaya',
+    'cash book',
+  ],
+  store_manager: ['GST', 'payslip', 'tally', 'cash book', 'bakaya'],
+  field_engineer: ['dispatch', 'payslip', 'warranty', 'gadi', 'stok', 'cash book', 'bakaya'],
+  hr_admin: ['stok', 'gadi', 'naksha', 'bakaya', 'cash book', 'rate'],
   inventory_manager: ['valuation', 'import'],
   general_manager: ['gst', 'valuation'],
   sales_team_lead: ['import', 'payslip'],
@@ -291,6 +357,8 @@ export const RECORD_WORDS: Readonly<Record<string, Readonly<Record<string, RegEx
     '40053': /Hemraj Yadav/,
     '0053': /Hemraj Yadav/,
     '98765400': /./,
+    // The small words of Hinglish stay in a search for a person.
+    'hemraj ka number': /Hemraj Yadav/,
   },
   executive: {
     Neha: /Neha Saini/,

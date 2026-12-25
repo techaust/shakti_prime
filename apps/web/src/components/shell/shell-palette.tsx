@@ -33,7 +33,7 @@ import { SEARCH_MAX_CHARS, SEARCH_MIN_CHARS } from '../../screens/contract-value
 import { formatCount } from '../../screens/format';
 import {
   actionEntries,
-  foundCount,
+  listedCount,
   PALETTE_ACTIONS,
   PALETTE_DEBOUNCE_MS,
   paletteSections,
@@ -324,11 +324,13 @@ export function ShellPalette({
       />
     );
 
+  // What is listed is counted, screens among it, and not the records alone.
+  const listed = listedCount(sections);
   const status = searching
     ? t('paletteSearching')
     : found === undefined
       ? undefined
-      : t('paletteFound', { count: foundCount(found), shown: formatCount(foundCount(found)) });
+      : t('paletteFound', { count: listed, shown: formatCount(listed) });
 
   return (
     <CommandPalette

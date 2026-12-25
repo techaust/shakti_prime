@@ -253,12 +253,12 @@ export function ListFilters({
         <div
           ref={row}
           data-slides
-          className="flex min-w-0 flex-1 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&>*]:shrink-0"
+          className="flex min-w-0 flex-1 items-center gap-2 max-md:-ml-4 max-md:overflow-x-auto max-md:px-4 max-md:py-1 max-md:[scrollbar-width:none] md:flex-wrap max-md:[&_button]:max-w-none max-md:[&>*]:shrink-0"
         >
           {controls.slice(0, -1)}
           {/* The last one and the button go to the next line together, so the button never stands alone
             there. Its place is kept while there is nothing to clear, so the first choice moves none. */}
-          <span className="flex max-w-full min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2 md:max-w-full">
             {controls.at(-1)}
             <Button
               variant="ghost"
