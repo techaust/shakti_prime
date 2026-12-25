@@ -592,12 +592,9 @@ describe('an erasure that comes between two steps wins', () => {
         select anonymised_at is not null as gone from opportunities where id = ${c.lead}`,
     );
     expect(await reached()).toEqual(first);
-    // Whatever the erasure took of the enquiry decides it, and never a copy that outlives it.
-    if (lead?.gone === true) {
-      expect(outcome).toMatchObject({ code: 'conflict' });
-      expect(await pdfOf(quote)).toBeNull();
-    } else expect(outcome).toBe('stored');
     expect(lead?.gone).toBe(true);
+    expect(outcome).toMatchObject({ code: 'conflict' });
+    expect(await pdfOf(quote)).toBeNull();
   });
 
   async function callOf(c: Customer): Promise<string> {
