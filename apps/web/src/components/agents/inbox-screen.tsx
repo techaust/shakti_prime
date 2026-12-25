@@ -50,6 +50,7 @@ import {
 import { useRowInSight } from '../assistants/row-in-sight';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';
+import { answerLost } from '../screens/settle';
 import { HOLD_MS, useHeld, type HeldAction } from '../screens/use-held';
 import { useQuery, type CommandFailure } from '../screens/use-command';
 import type { BoxProblem } from './inbox-item';
@@ -236,10 +237,12 @@ export function InboxScreen({
             setList((all) =>
               changeItems(all, (items) => items.map((i) => (i.id === itemId ? now : i))),
             );
+          // Only now that the server answers: with no signal the browser would leave the page for
+          // its own "no internet" one, and the typed words with it.
+          router.refresh();
         },
         () => undefined,
       );
-      router.refresh();
     },
   });
 
@@ -626,7 +629,8 @@ export function InboxScreen({
             if (count === 0) toast.success(t('together.added', { count: added.length }));
             else toast.error(t('together.some', { added: added.length, refused: count }));
             if (chosenId !== null && added.includes(chosenId)) open(null, 'replace');
-            router.refresh();
+            // As above: with no signal the page is not asked for again.
+            if (!Object.values(turnedDown).some((r) => answerLost(r.failure))) router.refresh();
           }}
         />
       )}

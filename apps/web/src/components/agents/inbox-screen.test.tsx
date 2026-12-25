@@ -215,6 +215,22 @@ describe('an answer that is refused', () => {
     expect(page()).not.toContain('This did not go through');
   });
 
+  it('with no signal is not followed by a new page, which would take the typed words away', async () => {
+    const dropped = new TypeError('Failed to fetch');
+    actions.editSuggestion.mockRejectedValue(dropped);
+    actions.listInbox.mockRejectedValue(dropped);
+    await mount(screen([ASHA, BINA]));
+    await open('Asha');
+    await type('My words');
+    await click(button(words.kinds.reply.approve));
+    await pass(11_000);
+    await settled();
+    expect(page()).toContain('This did not go through: Reply to Asha');
+    expect(router.refresh).not.toHaveBeenCalled();
+    await click(button(words.refused.open));
+    expect(box()?.value).toBe('My words');
+  });
+
   it('since somebody else had answered it, says so and lets nothing more be pressed', async () => {
     actions.approveSuggestion.mockResolvedValue({ ...refusal, error: 'inbox_item_missing' });
     await mount(screen([ASHA, BINA]));
@@ -391,6 +407,20 @@ describe('calls for the same person', () => {
     expect(new Set(actions.approveSuggestion.mock.calls.map((c: unknown[]) => c[1])).size).toBe(3);
     expect(listed()).toEqual(['Bina']);
     expect(page()).toContain('This did not go through: Call to Bina');
+  });
+
+  it('with no signal all stay in the list, on the page they stand on', async () => {
+    actions.approveSuggestion.mockRejectedValue(new TypeError('Failed to fetch'));
+    await mount(screen(calls, { counts }));
+    await click(button('Add all 3'));
+    await vi.waitFor(async () => {
+      await pass(50);
+      expect(document.querySelector('[role="alertdialog"]')).not.toBeNull();
+    });
+    await click(button('Add 3 tasks'));
+    await settled();
+    expect(listed()).toEqual(['Asha', 'Bina', 'Divya']);
+    expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it('no message to a customer has such a button', async () => {
