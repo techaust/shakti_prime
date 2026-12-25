@@ -8,6 +8,7 @@ import { readSalesOrder, salesOrderRecordOf } from '../../queries/sales/order-dt
 import { ORDER_AUDIT_FIELDS } from '../../sales/save-order';
 import { transition } from '../../state-machines/define-machine';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
+import { giveCreditDays } from './dealer-credit';
 import { lockDealerCredit, lockSalesOrder, writeSalesOrder } from './order-shared';
 
 /**
@@ -20,6 +21,9 @@ import { lockDealerCredit, lockSalesOrder, writeSalesOrder } from './order-share
  * again under the dealer's lock, which every confirmation takes, and a larger debt, other terms or
  * another unpaid invoice refuse the press with the figures as they are now. A smaller debt asks
  * nothing more of them, so it passes.
+ *
+ * A dealer who has no credit days is given them with the release (`giveCreditDays()`), since the order
+ * is paid that many days after each invoice.
  */
 export const releaseCredit = defineCommand({
   name: 'sales.credit.release',
@@ -28,7 +32,7 @@ export const releaseCredit = defineCommand({
   peopleOnly: true,
   input: ReleaseCreditInput,
   output: SalesOrderDto,
-  auditFields: [...ORDER_AUDIT_FIELDS],
+  auditFields: [...ORDER_AUDIT_FIELDS, 'creditLimit', 'creditDays'],
   async handler(ctx, input) {
     const { row, accountType } = await lockSalesOrder(ctx, input.entityId, input.orderId);
     transition(salesOrderMachine, salesOrderRecordOf(row, accountType), 'credit.release', {
@@ -53,6 +57,7 @@ export const releaseCredit = defineCommand({
       // The figures rest on many rows, some of which name nobody.
       by: {},
     });
+    await giveCreditDays(ctx, row, input.creditDays);
     await writeSalesOrder(ctx, row, {
       creditHeldAt: null,
       creditHoldReason: null,

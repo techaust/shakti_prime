@@ -139,7 +139,9 @@ export async function readProforma(
 }
 
 /** A stored milestone as the reads carry it. */
-export function milestoneDto(row: MilestoneRow, waivedByName: string | null): PaymentMilestoneDto {
+export function milestoneDto(
+  row: MilestoneRow & { waivedByName: string | null; letGoByName: string | null },
+): PaymentMilestoneDto {
   return PaymentMilestoneDto.parse({
     id: row.id,
     entityId: row.entityId,
@@ -157,8 +159,11 @@ export function milestoneDto(row: MilestoneRow, waivedByName: string | null): Pa
     dueOn: row.dueOn,
     invoicedOn: row.invoicedOn,
     waivedAt: iso(row.waivedAt),
-    waivedByName,
+    waivedByName: row.waivedByName,
     waiveReason: row.waiveReason,
+    letGoAt: iso(row.letGoAt),
+    letGoByName: row.letGoByName,
+    letGoReason: row.letGoReason,
   });
 }
 
@@ -171,13 +176,19 @@ export async function readOrderMilestones(
   requireEntity(ctx, entityId);
   const m = schema.paymentMilestones;
   const waiver = alias(schema.principals, 'waiver');
+  const letter = alias(schema.principals, 'letter');
   const rows = await ctx.tx
-    .select({ ...getTableColumns(m), waivedByName: waiver.displayName })
+    .select({
+      ...getTableColumns(m),
+      waivedByName: waiver.displayName,
+      letGoByName: letter.displayName,
+    })
     .from(m)
     .leftJoin(waiver, eq(waiver.id, m.waivedBy))
+    .leftJoin(letter, eq(letter.id, m.letGoBy))
     .where(and(eq(m.salesOrderId, orderId), eq(m.entityId, entityId)))
     .orderBy(asc(m.seq));
-  return rows.map((row) => milestoneDto(row, row.waivedByName));
+  return rows.map(milestoneDto);
 }
 
 /** A company's published payment terms, newest version first per segment. */

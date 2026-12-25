@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCustomerLoan } from '../../src/commands/crm/loans-create';
 import { disburseCustomerLoan } from '../../src/commands/crm/loans-disburse';
 import { sanctionCustomerLoan } from '../../src/commands/crm/loans-sanction';
-import { planMilestonesByHand } from '../../src/commands/finance/index';
+import { letGoMilestone, planMilestonesByHand } from '../../src/commands/finance/index';
 import {
   createDispatch,
   departDispatch,
@@ -315,10 +315,43 @@ describe('whether the goods may leave has one answer everywhere', () => {
     await wholePriceFirst(farmer);
   });
 
-  it('a dealer inside the limit: the whole price first', async () => {
+  /** Confirmed at once, and gone at once: a dealer pays by their own days after the invoice. */
+  async function goodsFirst(order: Buyer): Promise<void> {
+    await plan(order);
+    const dispatchId = await packed(order);
+    expect(await heldOnHome(order)).toBe(false);
+    await expectOneAnswer(order, dispatchId, [], 'ready');
+    expect(await sendOff(dispatchId)).toBe('in_transit');
+  }
+
+  it('a farmer on the standard terms whose goods are let go: they leave, and the price is still owed', async () => {
+    const farmer = await buyer({ farmer: true });
+    expect((await confirm(farmer)).outcome).toBe('confirmed');
+    await plan(farmer);
+    const dispatchId = await packed(farmer);
+    await expectOneAnswer(farmer, dispatchId, ['payment_milestone_open'], 'payment');
+    const owed = () =>
+      asMigrator(
+        (m) => m<{ id: string; state: string; amount: string; paid: string }[]>`
+          select id, state, amount::text as amount, paid_amount::text as paid from payment_milestones
+           where sales_order_id = ${farmer.orderId} and due_rule = 'before_dispatch'`,
+      );
+    const [balance] = await owed();
+    await run(w.exec, letGoMilestone, {
+      entityId: E,
+      milestoneId: balance?.id,
+      reason: 'He pays when the pump runs',
+      seen: { state: balance?.state, amount: balance?.amount, paidAmount: balance?.paid },
+    });
+    await expectOneAnswer(farmer, dispatchId, [], 'ready');
+    expect(await sendOff(dispatchId)).toBe('in_transit');
+    expect(await owed()).toEqual([{ ...balance, state: 'due' }]);
+  });
+
+  it('a dealer inside the limit: the goods first, by the dealer’s own days', async () => {
     const dealer = await buyer({ limit: '5000.00' });
     expect((await confirm(dealer)).outcome).toBe('confirmed');
-    await wholePriceFirst(dealer);
+    await goodsFirst(dealer);
   });
 
   it('a dealer over the limit: no, until an Executive releases it, then as inside it', async () => {
@@ -344,7 +377,7 @@ describe('whether the goods may leave has one answer everywhere', () => {
     expect(await heldOnHome(dealer)).toBe(false);
     await expect(packed(dealer)).rejects.toMatchObject({ code: 'conflict' });
     expect((await confirm(dealer)).outcome).toBe('confirmed');
-    await wholePriceFirst(dealer);
+    await goodsFirst(dealer);
   });
 
   it('a subsidy project: the price, the loan paid out, the panels’ numbers and the e-way bill', async () => {
@@ -411,11 +444,11 @@ describe('whether the goods may leave has one answer everywhere', () => {
   });
 
   it('a Store Manager is told of the payment by name where the order is their own customer’s', async () => {
-    const dealer = await buyer({ limit: '5000.00' });
-    await confirm(dealer);
-    await plan(dealer);
-    const dispatchId = await packed(dealer);
-    const { soNo } = dealer;
+    const farmer = await buyer({ farmer: true });
+    await confirm(farmer);
+    await plan(farmer);
+    const dispatchId = await packed(farmer);
+    const { soNo } = farmer;
     const told = (hold: DispatchHold) => ({
       sheet: [hold],
       list: [hold],
@@ -423,11 +456,11 @@ describe('whether the goods may leave has one answer everywhere', () => {
       home: 'late',
       soNo,
     });
-    expect(await said(store, dealer, dispatchId)).toEqual(told('accounts_to_clear'));
+    expect(await said(store, farmer, dispatchId)).toEqual(told('accounts_to_clear'));
     await asMigrator(
       (m) => m`update account_entities set owner_id = ${store.id}
-                where account_id = (select account_id from sales_orders where id = ${dealer.orderId})`,
+                where account_id = (select account_id from sales_orders where id = ${farmer.orderId})`,
     );
-    expect(await said(store, dealer, dispatchId)).toEqual(told('payment_milestone_open'));
+    expect(await said(store, farmer, dispatchId)).toEqual(told('payment_milestone_open'));
   });
 });

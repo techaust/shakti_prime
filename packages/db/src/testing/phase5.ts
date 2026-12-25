@@ -1478,6 +1478,7 @@ export const PHASE5_EVENTS: Readonly<Record<string, { slice: Phase5Slice; money?
   'finance.milestones.planned': { slice: 'FN1' },
   'finance.milestones.plan_failed': { slice: 'FN1' },
   'finance.milestone.waived': { slice: 'FN1' },
+  'finance.milestone.let_go': { slice: 'FN1' },
   'finance.terms.published': { slice: 'FN1' },
   'tally.batch.ingested': { slice: 'TC2' },
   'tally.vouchers.tombstoned': { slice: 'TC2' },
@@ -1908,7 +1909,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
       lineTotal lines loanGate milestones orderId paidAmount pdfFileId percent placeOfSupplyState
       planFailure position proformaNo proformas qty roundOff seq servicesRatePct servicesTaxable
       sgst sku soNo state subtotal supplyKind taxRateId taxRatePct taxTotal taxableValue totals
-      unit unitPrice waiveReason waivedAt waivedByName worksContract`),
+      unit unitPrice letGoAt letGoByName letGoReason waiveReason waivedAt waivedByName worksContract`),
   },
   PaymentTermsDto: {
     slice: 'FN1',

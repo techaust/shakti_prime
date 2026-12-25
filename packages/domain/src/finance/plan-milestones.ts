@@ -8,6 +8,22 @@ import {
 import { divideHalfUp, moneyFromPaise, toPaise, toScaled } from '../money/paise';
 import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 
+/**
+ * A dealer's own terms, where their company has published none for dealers: the whole order on
+ * credit, so many days after its invoice (docs/runs/phase7/fu-goods-and-money.md, point 1).
+ */
+export const dealerSteps = (creditDays: number): readonly MilestoneStep[] => [
+  {
+    key: 'on_credit',
+    label: 'On credit',
+    percent: '100.00',
+    amount: null,
+    dueRule: 'days_after_invoice',
+    dueDays: creditDays,
+    loanGate: 'none',
+  },
+];
+
 /** Whether a loan holds a milestone back: not at all, still, or no longer. */
 export type LoanGateAnswer = 'none' | 'pending' | 'met';
 

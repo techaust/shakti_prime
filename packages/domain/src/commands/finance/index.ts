@@ -1,5 +1,10 @@
 export { cancelProforma, issueProforma } from './proformas';
-export { planConfirmedMilestones, planMilestonesByHand, waiveMilestone } from './milestones';
+export {
+  letGoMilestone,
+  planConfirmedMilestones,
+  planMilestonesByHand,
+  waiveMilestone,
+} from './milestones';
 export { publishPaymentTerms } from './terms';
 export { attachProformaPdf } from './attach-proforma-pdf';
 export { settleCancelledOrder } from './order-followups';

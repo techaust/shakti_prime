@@ -404,6 +404,7 @@ import {
   planConfirmedMilestones,
   planMilestonesByHand,
   publishPaymentTerms,
+  letGoMilestone,
   waiveMilestone,
   // TC3 reconciliation.
   linkRest,
@@ -903,6 +904,7 @@ export const commands = Object.freeze({
   [cancelProforma.name]: cancelProforma,
   [planMilestonesByHand.name]: planMilestonesByHand,
   [planConfirmedMilestones.name]: planConfirmedMilestones,
+  [letGoMilestone.name]: letGoMilestone,
   [waiveMilestone.name]: waiveMilestone,
   // TC3 reconciliation.
   [reconcileVouchers.name]: reconcileVouchers,

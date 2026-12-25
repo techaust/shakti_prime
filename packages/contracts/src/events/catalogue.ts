@@ -15,6 +15,7 @@ import { PROVIDER_CALL_ENDS } from '../commands/calls/provider-calls';
 import { StockReasonSchema } from '../inventory/enums';
 import { StockQtySchema } from '../inventory/stock';
 import { WarrantySettlementSchema } from '../inventory/warranty';
+import { PaymentPlanFailureSchema } from '../finance/milestones';
 import { CalendarDateSchema } from '../tax/engine';
 import { HelpScreenSchema } from '../help';
 import { DocumentRequirementKeySchema } from '../documents/index';
@@ -1400,14 +1401,21 @@ const eventCatalogue = {
   },
   'finance.milestones.plan_failed': {
     meaning:
-      "The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, or a loan's gate could not be read); Accounts are told, and its dispatch waits until they are planned.",
+      "The platform could not plan a confirmed order's payments (`reason`: the terms' fixed amounts pass its total, a loan's gate could not be read, or its dealer has no credit days); Accounts are told, and its dispatch waits until they are planned.",
     emittedBy: ['finance.milestone.plan_confirmed'],
     subscribed: true,
-    payload: z.object({ reason: z.enum(['milestone_amounts_exceed_total', 'forbidden']) }).strict(),
+    payload: z.object({ reason: PaymentPlanFailureSchema }).strict(),
   },
   'finance.milestone.waived': {
     meaning: 'The Executive waived a payment milestone of an order, with a reason.',
     emittedBy: ['finance.milestone.waive'],
+    subscribed: false,
+    payload: z.object({ orderId: IdSchema }).strict(),
+  },
+  'finance.milestone.let_go': {
+    meaning:
+      'The Executive let the goods of an order go before a payment their dispatch waited for, with a reason; it stays owed.',
+    emittedBy: ['finance.milestone.let_go'],
     subscribed: false,
     payload: z.object({ orderId: IdSchema }).strict(),
   },

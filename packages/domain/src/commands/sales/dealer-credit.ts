@@ -48,6 +48,57 @@ async function requireDealer(
   }
 }
 
+/** The dealer's terms that count now in the company: the newest entry, and who made it. */
+async function currentTerms(ctx: CommandContext, entityId: number, accountId: string) {
+  const dt = schema.dealerTerms;
+  const [last] = await ctx.tx
+    .select()
+    .from(dt)
+    .where(and(eq(dt.entityId, entityId), eq(dt.accountId, accountId)))
+    .orderBy(desc(dt.createdAt), desc(dt.id))
+    .limit(1);
+  return last;
+}
+
+/** Keeps a new entry of a dealer's terms, which counts from now on; the earlier ones stay. */
+async function enterTerms(
+  ctx: CommandContext,
+  terms: {
+    entityId: number;
+    accountId: string;
+    creditLimit: string | null;
+    creditDays: number | null;
+  },
+): Promise<string> {
+  const id = newId();
+  await ctx.tx.insert(schema.dealerTerms).values({ id, ...terms, createdBy: ctx.principal.id });
+  const { entityId, ...after } = terms;
+  ctx.audit({ aggregateType: 'dealer_terms', aggregateId: id, entityId, after });
+  return id;
+}
+
+/**
+ * The credit days the Executive gives a dealer who has none, as they release a held order
+ * (`sales.credit.release`): the order is paid by them, and they stand as the dealer's own from now
+ * on. Refused with `credit_days_missing` where they are not given. Asked under the dealer's lock.
+ */
+export async function giveCreditDays(
+  ctx: CommandContext,
+  { entityId, accountId }: { entityId: number; accountId: string },
+  creditDays: number | undefined,
+): Promise<void> {
+  const last = await currentTerms(ctx, entityId, accountId);
+  if (last?.creditDays != null) return;
+  if (creditDays === undefined) {
+    throw new DomainError('validation_failed', 'a dealer without credit days is not released', {
+      reason: 'credit_days_missing',
+      field: 'creditDays',
+    });
+  }
+  const creditLimit = last?.creditLimit ?? null;
+  await enterTerms(ctx, { entityId, accountId, creditLimit, creditDays });
+}
+
 /**
  * `sales.dealer_terms.set` (docs/03-roadmap-appendix/phase1.md §8.3, workshop SALE-4): Accounts enter a
  * dealer's credit limit and credit days in one company. Each entry is kept (append-only) and the
@@ -66,37 +117,18 @@ export const setDealerTerms = defineCommand({
   async handler(ctx, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
     await lockDealerCredit(ctx, input.entityId, input.accountId);
-    const dt = schema.dealerTerms;
-    const [last] = await ctx.tx
-      .select()
-      .from(dt)
-      .where(and(eq(dt.entityId, input.entityId), eq(dt.accountId, input.accountId)))
-      .orderBy(desc(dt.createdAt), desc(dt.id))
-      .limit(1);
+    const last = await currentTerms(ctx, input.entityId, input.accountId);
     await assertAsRead(ctx, {
       seen: input.seen,
       now: { creditLimit: last?.creditLimit ?? null, creditDays: last?.creditDays ?? null },
       dto: DealerTermsAsRead,
       by: { id: last?.createdBy, at: last?.createdAt },
     });
-    const id = newId();
-    await ctx.tx.insert(schema.dealerTerms).values({
-      id,
+    const id = await enterTerms(ctx, {
       entityId: input.entityId,
       accountId: input.accountId,
       creditLimit: input.creditLimit,
       creditDays: input.creditDays,
-      createdBy: ctx.principal.id,
-    });
-    ctx.audit({
-      aggregateType: 'dealer_terms',
-      aggregateId: id,
-      entityId: input.entityId,
-      after: {
-        accountId: input.accountId,
-        creditLimit: input.creditLimit,
-        creditDays: input.creditDays,
-      },
     });
     return {
       id,

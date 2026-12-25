@@ -1,5 +1,5 @@
 import type { LoanGateAnswer } from '../../finance/plan-milestones';
-import { defineMachine, reasonGiven, type Guard } from '../define-machine';
+import { allOf, defineMachine, reasonGiven, type Guard } from '../define-machine';
 
 export const PAYMENT_MILESTONE_MACHINE_STATES = [
   'pending',
@@ -19,6 +19,7 @@ export type PaymentMilestoneEvent =
   | 'unpay_part'
   | 'unpay'
   | 'unpay_pending'
+  | 'let_go'
   | 'waive'
   | 'cancel';
 
@@ -31,6 +32,8 @@ export interface PaymentMilestoneRecord {
   loanGate: LoanGateAnswer;
   /** It fell due before it was paid (`due_on` is set); read when a payment is undone (TC3). */
   fellDue?: boolean;
+  /** A dispatch waits for it, and it was not let go yet; read when the goods are let go. */
+  holdsGoods?: boolean;
 }
 
 export interface PaymentMilestoneParams {
@@ -58,6 +61,22 @@ const neverFellDue: Guard<PaymentMilestoneRecord, PaymentMilestoneParams> = {
     record.fellDue === true ? { code: 'conflict', reason: 'milestone_fell_due' } : undefined,
 };
 
+const holdsGoods: Guard<PaymentMilestoneRecord, PaymentMilestoneParams> = {
+  description: 'the dispatch waits for it: it is asked for before dispatch and was not let go yet',
+  check: (record) =>
+    record.holdsGoods === true
+      ? undefined
+      : { code: 'conflict', reason: 'payment_not_holding_goods' },
+};
+
+const LET_GO_EFFECTS = [
+  {
+    key: 'set_let_go',
+    description:
+      'keep who let the goods go, when and why (audited); a dispatch no longer waits for it, what is owed stays, and it is due from that day where it had no day',
+  },
+] as const;
+
 /**
  * A payment milestone of an order (docs/03-roadmap-appendix/phase5.md §5, §6.1, question 6 (a)):
  * planned from the company's terms when the order is confirmed, due by its rule, paid from Tally
@@ -73,7 +92,7 @@ export const paymentMilestoneMachine = defineMachine<
   name: 'payment_milestone',
   title: 'Payment milestone',
   summary:
-    "`payment_milestones.state`. One step of an order's payment terms: its share of the total, when it falls due and whether a customer loan may hold it back. An unpaid before-dispatch milestone keeps the order's dispatch from leaving (`app.order_dispatch_payment_gate()`).",
+    "`payment_milestones.state`. One step of an order's payment terms: its share of the total, when it falls due and whether a customer loan may hold it back. An unpaid before-dispatch milestone keeps the order's dispatch from leaving until the Executive lets the goods go (`app.order_dispatch_payment_gate()`).",
   sources: [
     'docs/03-roadmap-appendix/phase5.md §5, §6.1, question 6 (a)',
     'PRD FIN-01',
@@ -201,6 +220,26 @@ export const paymentMilestoneMachine = defineMachine<
       guard: neverFellDue,
       note: 'Every receipt or credit note applied to it was undone before it fell due; it waits again (TC3).',
       proposed: true,
+    },
+    {
+      from: ['pending', 'due'],
+      event: 'let_go',
+      to: 'due',
+      permission: 'finance.payment.write',
+      scope: 'all',
+      guard: allOf(reasonGiven(), holdsGoods),
+      emits: 'finance.milestone.let_go',
+      effects: LET_GO_EFFECTS,
+    },
+    {
+      from: ['part_paid'],
+      event: 'let_go',
+      to: 'part_paid',
+      permission: 'finance.payment.write',
+      scope: 'all',
+      guard: allOf(reasonGiven(), holdsGoods),
+      emits: 'finance.milestone.let_go',
+      effects: LET_GO_EFFECTS,
     },
     {
       from: ['pending', 'due', 'part_paid'],

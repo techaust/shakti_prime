@@ -1697,6 +1697,7 @@ export {
   planConfirmedMilestones,
   planMilestonesByHand,
   publishPaymentTerms,
+  letGoMilestone,
   waiveMilestone,
   // TC3 reconciliation.
   linkRest,

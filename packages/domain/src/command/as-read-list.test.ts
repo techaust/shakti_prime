@@ -28,7 +28,7 @@ const ASKS = `
     projects.project.assign projects.subsidy.application.update projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
-    finance.recon.link_rest finance.order.money.settle
+    finance.recon.link_rest finance.order.money.settle finance.milestone.let_go
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume

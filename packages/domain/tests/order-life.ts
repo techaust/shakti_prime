@@ -17,6 +17,7 @@ import {
   createTestPrincipal,
   principalFor,
   testTag,
+  tierId,
 } from '@shakti/db/testing';
 import { databaseAuditSink as audit } from '../src/audit/sink';
 import type { AnyCommand } from '../src/command/define-command';
@@ -154,6 +155,28 @@ export async function customer(w: OrderLife, name: string): Promise<string> {
   return id;
 }
 
+/** A dealer of the company with the credit terms given, owned by the life's Lead Converter. */
+export async function dealer(
+  w: OrderLife,
+  name: string,
+  terms: { limit?: string | null; days?: number | null } = {},
+): Promise<string> {
+  const id = newId();
+  const { limit = '900000.00', days = 30 } = terms;
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`insert into accounts (id, type, name, created_by)
+        values (${id}, 'dealer', ${`${name} ${w.tag}`}, ${w.lc.id})`;
+      await tx`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+        values (${newId()}, ${id}, ${E}, ${w.lc.id}, ${w.lc.id})`;
+      if (limit === null && days === null) return;
+      await tx`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
+        values (${newId()}, ${E}, ${id}, ${limit}, ${days}, ${w.accounts.id})`;
+    }),
+  );
+  return id;
+}
+
 /** A draft order of `qty` pieces for `total` with GST, as an accepted quote leaves one. */
 export async function draft(
   w: OrderLife,
@@ -166,10 +189,15 @@ export async function draft(
   const soNo = `LIFE/${w.tag}/${String(w.orders)}`;
   await asMigrator((m) =>
     m.begin(async (tx) => {
+      const [buyer] = await tx<
+        { type: string }[]
+      >`select type from accounts where id = ${accountId}`;
+      const type = buyer?.type ?? 'farm';
+      const tier = type === 'dealer' ? tierId('dealer') : w.f.tierId;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, created_by)
-        values (${id}, ${E}, ${soNo}, '2026-27', ${accountId}, 'farm', ${w.f.tierId}, '08', 'intra',
+        values (${id}, ${E}, ${soNo}, '2026-27', ${accountId}, ${type}, ${tier}, '08', 'intra',
                 ${total}, 0, 0, 0, 0, 0, ${total}, ${w.lc.id})`;
       await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,
                  description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst,

@@ -191,7 +191,7 @@ export const salesOrders = pgTable(
     check(
       'sales_orders_payment_plan_failure_check',
       sql`(${t.paymentPlanFailure} is null) = (${t.paymentPlanFailedAt} is null)
-       and (${t.paymentPlanFailure} is null or ${t.paymentPlanFailure} in ('milestone_amounts_exceed_total', 'forbidden'))`,
+       and (${t.paymentPlanFailure} is null or ${t.paymentPlanFailure} in ('milestone_amounts_exceed_total', 'forbidden', 'dealer_days_missing'))`,
     ),
     // `/orders` pages newest first, for one company or every company of the request: read
     // backwards, these serve the list's plain `order by created_at desc, id desc`.

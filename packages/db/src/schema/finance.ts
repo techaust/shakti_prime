@@ -252,6 +252,13 @@ export const paymentMilestones = pgTable(
     waivedAt: timestamp('waived_at', { withTimezone: true }),
     waivedBy: uuid('waived_by').references(() => principals.id),
     waiveReason: text('waive_reason'),
+    /**
+     * An Executive let the goods go before it was paid, and why (`finance.milestone.let_go`): the
+     * dispatch waits for it no more, and it stays owed.
+     */
+    letGoAt: timestamp('let_go_at', { withTimezone: true }),
+    letGoBy: uuid('let_go_by').references(() => principals.id),
+    letGoReason: text('let_go_reason'),
     ...timestamps,
     ...actorsRequired,
   },
@@ -302,7 +309,7 @@ export const paymentMilestones = pgTable(
     check(
       'payment_milestones_due_days_check',
       sql`(${t.dueRule} = 'days_after_invoice') = (${t.dueDays} is not null)
-       and (${t.dueDays} is null or ${t.dueDays} between 1 and 365)`,
+       and (${t.dueDays} is null or ${t.dueDays} between 0 and 365)`,
     ),
     check(
       'payment_milestones_loan_gate_check',
@@ -327,6 +334,14 @@ export const paymentMilestones = pgTable(
        and (${t.waivedAt} is null) = (${t.waivedBy} is null)
        and (${t.waivedAt} is null) = (${t.waiveReason} is null)
        and (${t.waiveReason} is null or length(btrim(${t.waiveReason})) between 1 and 300)`,
+    ),
+    // Goods are let go before a payment a dispatch waits for, once, by name, and it is due by then.
+    check(
+      'payment_milestones_let_go_check',
+      sql`(${t.letGoAt} is null) = (${t.letGoBy} is null)
+       and (${t.letGoAt} is null) = (${t.letGoReason} is null)
+       and (${t.letGoReason} is null or length(btrim(${t.letGoReason})) between 1 and 300)
+       and (${t.letGoAt} is null or (${t.dueRule} = 'before_dispatch' and ${t.dueOn} is not null))`,
     ),
   ],
 );

@@ -1,5 +1,6 @@
 import {
   DomainError,
+  LetGoMilestoneInput,
   MilestoneStepsSchema,
   newId,
   PaymentMilestoneDto,
@@ -9,6 +10,7 @@ import {
   PlanMilestonesByHandInput,
   PlanMilestonesInput,
   PlannedMilestonesDto,
+  PaymentPlanFailureSchema,
   WaiveMilestoneInput,
   type MilestoneStep,
   type PaymentPlanFailure,
@@ -20,6 +22,7 @@ import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
+  dealerSteps,
   milestoneLoanAnswer,
   planMilestones,
   type OrderLoan,
@@ -41,7 +44,11 @@ const MilestoneFacts = z.object({
   entityId: z.number().int(),
   state: z.string(),
   grandTotal: z.string(),
-  segment: z.string(),
+  /** The line of business whose terms it follows; null for an order without a lead. */
+  segment: z.string().nullable(),
+  /** A dealer's order that no published terms cover: it follows the dealer's own credit days. */
+  onCredit: z.boolean(),
+  creditDays: z.number().int().nullable(),
   confirmedOn: z.string().nullable(),
   planned: z.boolean(),
   template: z.object({ id: z.string(), version: z.number().int(), steps: z.unknown() }).nullable(),
@@ -76,6 +83,22 @@ async function milestoneFacts(ctx: CommandContext, orderId: string): Promise<Mil
     });
   }
   return MilestoneFacts.parse(row.facts);
+}
+
+/**
+ * The steps the order is planned from: the terms published for its line of business, for a dealer
+ * without such terms their own credit days, else the named default
+ * (`WORKSHOP_DEFAULTS.finance.milestoneSteps`). A dealer with no credit days cannot be planned.
+ */
+function stepsOf(facts: MilestoneFacts): readonly MilestoneStep[] {
+  if (facts.template !== null) return MilestoneStepsSchema.parse(facts.template.steps);
+  if (!facts.onCredit) return WORKSHOP_DEFAULTS.finance.milestoneSteps;
+  if (facts.creditDays === null) {
+    throw new DomainError('conflict', `the dealer of order ${facts.orderId} has no credit days`, {
+      reason: 'dealer_days_missing',
+    });
+  }
+  return dealerSteps(facts.creditDays);
 }
 
 /** The order's loan, read only when a step of the terms waits for one. */
@@ -137,8 +160,7 @@ function plannedPayload(result: PlanResult) {
 
 /**
  * Plans an order's milestones (docs/03-roadmap-appendix/phase5.md §6.1, question 6 (a)): from the
- * company's current terms for the order's segment, or the named default where it has published
- * none (`WORKSHOP_DEFAULTS.finance.milestoneSteps`); the split and where each starts are the
+ * terms it follows (`stepsOf()`); the split and where each starts are the
  * deterministic core's (`planMilestones()`), and `app.record_order_milestones()` writes them,
  * holding the rows to the terms and their sum to the order's total.
  */
@@ -147,10 +169,7 @@ async function planOrder(
   facts: MilestoneFacts,
   actor: Actor,
 ): Promise<PlanResult> {
-  const steps: readonly MilestoneStep[] =
-    facts.template === null
-      ? WORKSHOP_DEFAULTS.finance.milestoneSteps
-      : MilestoneStepsSchema.parse(facts.template.steps);
+  const steps = stepsOf(facts);
   const loan = await orderLoan(ctx, facts.orderId, steps);
   const planned = planMilestones(
     facts.grandTotal,
@@ -190,6 +209,9 @@ async function planOrder(
       waivedAt: null,
       waivedByName: null,
       waiveReason: null,
+      letGoAt: null,
+      letGoByName: null,
+      letGoReason: null,
     }),
   );
   for (const m of milestones) {
@@ -207,16 +229,13 @@ const PLAN_AUDIT_FIELDS = ['label', 'milestoneAmount', 'state', 'dueOn'];
 
 /**
  * Why a plan the platform tried was refused, when it is one it records on the order: the terms'
- * fixed amounts pass the order's total, or the order's loan gate refused the platform (SQLSTATE
+ * fixed amounts pass the order's total, its dealer has no credit days, or the order's loan gate refused the platform (SQLSTATE
  * 42501, a loan definer that does not answer it). Anything else is thrown again.
  */
 function planFailureOf(error: unknown): PaymentPlanFailure | undefined {
-  if (
-    error instanceof DomainError &&
-    error.code === 'validation_failed' &&
-    error.details?.reason === 'milestone_amounts_exceed_total'
-  ) {
-    return 'milestone_amounts_exceed_total';
+  if (error instanceof DomainError) {
+    const known = PaymentPlanFailureSchema.safeParse(error.details?.reason);
+    if (known.success) return known.data;
   }
   for (let e: unknown = error, depth = 0; e !== null && e !== undefined && depth < 5; depth += 1) {
     if (typeof e === 'object' && 'code' in e && e.code === '42501') return 'forbidden';
@@ -358,6 +377,52 @@ export const planConfirmedMilestones = defineCommand({
 });
 
 /**
+ * A payment as it stands now, for the Executive who waives it or lets the goods go before it, with
+ * its order locked first and then itself, as a match, a cancellation and the platform's follower
+ * lock them. Held to what the page showed as owed, since a part paid meanwhile makes it another sum.
+ */
+async function lockedPayment(
+  ctx: CommandContext,
+  input: { entityId: number; milestoneId: string; seen?: MilestoneAsRead | undefined },
+): Promise<typeof schema.paymentMilestones.$inferSelect> {
+  requireEntity(ctx, input.entityId);
+  const m = schema.paymentMilestones;
+  const its = and(eq(m.id, input.milestoneId), eq(m.entityId, input.entityId));
+  const [found] = await ctx.tx.select({ orderId: m.salesOrderId }).from(m).where(its).limit(1);
+  if (found !== undefined) {
+    await ctx.tx.execute(sql`select app.order_payments_lock(${found.orderId}::uuid)`);
+  }
+  const [row] =
+    found === undefined ? [] : await ctx.tx.select().from(m).where(its).for('update').limit(1);
+  if (row === undefined) {
+    throw new DomainError('not_found', `milestone ${input.milestoneId} is not visible`, {
+      reason: 'payment_milestone_missing',
+    });
+  }
+  if (input.seen !== undefined) {
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { state: row.state, amount: row.amount, paidAmount: row.paidAmount },
+      dto: MilestoneAsRead,
+      // The match of a payment writes the row too, and leaves `updated_by` as it was.
+      by: {},
+    });
+  }
+  return row;
+}
+
+/** The payment as its page reads it once the command has written it. */
+async function paymentAfter(
+  ctx: CommandContext,
+  row: typeof schema.paymentMilestones.$inferSelect,
+): Promise<PaymentMilestoneDto> {
+  const milestones = await readOrderMilestones(ctx, row.entityId, row.salesOrderId);
+  const after = milestones.find((x) => x.id === row.id);
+  if (!after) throw new DomainError('internal', `milestone ${row.id} was not read back`);
+  return after;
+}
+
+/**
  * `finance.milestone.waive` (docs/03-roadmap-appendix/phase5.md §6.1): the Executive lets a
  * milestone still waiting for money go, with a reason; a dispatch no longer waits for it. The page
  * sends what it showed as owed (`seen`), since a part paid meanwhile makes it another sum. People
@@ -372,28 +437,8 @@ export const waiveMilestone = defineCommand({
   output: PaymentMilestoneDto,
   auditFields: ['state', 'waiveReason'],
   async handler(ctx, input) {
-    requireEntity(ctx, input.entityId);
+    const row = await lockedPayment(ctx, input);
     const m = schema.paymentMilestones;
-    const [row] = await ctx.tx
-      .select()
-      .from(m)
-      .where(and(eq(m.id, input.milestoneId), eq(m.entityId, input.entityId)))
-      .for('update')
-      .limit(1);
-    if (!row) {
-      throw new DomainError('not_found', `milestone ${input.milestoneId} is not visible`, {
-        reason: 'payment_milestone_missing',
-      });
-    }
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { state: row.state, amount: row.amount, paidAmount: row.paidAmount },
-        dto: MilestoneAsRead,
-        // The match of a payment writes the row too, and leaves `updated_by` as it was.
-        by: {},
-      });
-    }
     const waived = transition(
       paymentMilestoneMachine,
       { state: row.state as PaymentMilestoneMachineState, ruleMet: false, loanGate: 'none' },
@@ -432,9 +477,61 @@ export const waiveMilestone = defineCommand({
       aggregateId: row.id,
       payload: { orderId: row.salesOrderId },
     });
-    const milestones = await readOrderMilestones(ctx, row.entityId, row.salesOrderId);
-    const after = milestones.find((x) => x.id === row.id);
-    if (!after) throw new DomainError('internal', `milestone ${row.id} was not read back`);
+    return paymentAfter(ctx, row);
+  },
+});
+
+/**
+ * `finance.milestone.let_go` (docs/runs/phase7/fu-goods-and-money.md, point 1): the Executive lets an
+ * order's goods go before a payment their dispatch waits for is in, and says why. Unlike a waiver
+ * nothing is given away: the payment stays owed as it stood, and is due from today where it had no
+ * day yet, so it is asked for, reminded of and matched as any other. The page sends what it showed as
+ * owed (`seen`). People only.
+ */
+export const letGoMilestone = defineCommand({
+  name: 'finance.milestone.let_go',
+  permission: 'finance.payment.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: LetGoMilestoneInput,
+  output: PaymentMilestoneDto,
+  auditFields: ['state', 'dueOn', 'letGoReason'],
+  async handler(ctx, input) {
+    const row = await lockedPayment(ctx, input);
+    const { to } = transition(
+      paymentMilestoneMachine,
+      {
+        state: row.state as PaymentMilestoneMachineState,
+        ruleMet: false,
+        loanGate: 'none',
+        holdsGoods: row.dueRule === 'before_dispatch' && row.letGoAt === null,
+      },
+      'let_go',
+      {
+        actor: { kind: 'principal', principal: ctx.principal },
+        now: ctx.now,
+        params: { reason: input.reason },
+      },
+    );
+    await ctx.tx.execute(sql`select app.payment_let_go(${row.id}::uuid, ${input.reason})`);
+    const after = await paymentAfter(ctx, row);
+    if (after.state !== to) {
+      throw new DomainError('internal', `milestone ${row.id} was let go into ${after.state}`);
+    }
+    ctx.audit({
+      aggregateType: 'payment_milestone',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { state: row.state, dueOn: row.dueOn },
+      after: { state: after.state, dueOn: after.dueOn, letGoReason: input.reason },
+    });
+    ctx.emit({
+      type: 'finance.milestone.let_go',
+      entityId: row.entityId,
+      aggregateType: 'payment_milestone',
+      aggregateId: row.id,
+      payload: { orderId: row.salesOrderId },
+    });
     return after;
   },
 });

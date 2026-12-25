@@ -114,8 +114,19 @@ export const CreditReleaseSeen = z
   .strict();
 export type CreditReleaseSeen = z.infer<typeof CreditReleaseSeen>;
 
-/** `sales.credit.release`: the hold, why it is released, and the figures the Executive read. */
-export const ReleaseCreditInput = SalesOrderReason.extend({ seen: CreditReleaseSeen }).strict();
+/** The longest credit days a dealer is given. */
+export const CREDIT_DAYS_MAX = 365;
+/** A dealer's credit days: whole days after each invoice, none for the day of the invoice itself. */
+export const CreditDaysSchema = z.number().int().min(0).max(CREDIT_DAYS_MAX);
+
+/**
+ * `sales.credit.release`: the hold, why it is released, and the figures the Executive read. A dealer
+ * who has no credit days is given them here (`creditDays`), since the order is paid by them.
+ */
+export const ReleaseCreditInput = SalesOrderReason.extend({
+  seen: CreditReleaseSeen,
+  creditDays: CreditDaysSchema.optional(),
+}).strict();
 export type ReleaseCreditInput = z.input<typeof ReleaseCreditInput>;
 
 /** What the question before a cancellation rests on: how far the order had come. */
@@ -127,9 +138,6 @@ export const CancelSalesOrderInput = SalesOrderReason.extend({
   seen: CancelSalesOrderSeen,
 }).strict();
 export type CancelSalesOrderInput = z.input<typeof CancelSalesOrderInput>;
-
-/** The longest credit days a dealer is given. */
-export const CREDIT_DAYS_MAX = 365;
 
 /** What the form of a dealer's terms opened with: the terms that counted then, if any. */
 export const DealerTermsAsRead = z.object({

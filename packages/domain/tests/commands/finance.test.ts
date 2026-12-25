@@ -151,28 +151,29 @@ afterAll(async () => {
 });
 
 /**
- * A dealer's order of company 4, the dealer's relationship there owned by `owner` in their team,
+ * A customer's order of company 4, the relationship there owned by `owner` in their team,
  * with two lines: 5 modules at ₹12,000 with 12% GST and 10 metres of cable at ₹85.50 with 18%,
  * within the state. Totals: ₹60,855.00 taxable, ₹3,676.95 CGST and SGST each, ₹68,208.90 rounded
- * to ₹68,209.00. A dealer's order has no lead, so its segment is dealer_wholesale.
+ * to ₹68,209.00. It has no lead: a farm follows the standard terms, a dealer the terms for Dealers.
  */
 async function order(
   state: 'draft' | 'confirmed' | 'cancelled' = 'confirmed',
   owner: Principal = lc,
+  buyer: 'farm' | 'dealer' = 'farm',
 ): Promise<string> {
   const account = newId();
   const id = newId();
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, created_by)
-        values (${account}, 'dealer', 'Finance test dealer', ${owner.id})`;
+        values (${account}, ${buyer}, ${`Finance test ${buyer}`}, ${owner.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
         values (${newId()}, ${account}, ${E}, ${owner.id}, ${owner.teamId ?? null}, ${owner.id})`;
       const confirmed = state === 'draft' ? null : new Date();
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total,
                  round_off, grand_total, confirmed_at, confirmed_by, cancel_reason, created_by)
-        values (${id}, ${E}, ${`FN/SO/2026-27/${inLetters(id.slice(-8))}`}, '2026-27', ${account}, 'dealer',
+        values (${id}, ${E}, ${`FN/SO/2026-27/${inLetters(id.slice(-8))}`}, '2026-27', ${account}, ${buyer},
                 ${tierId('dealer')}, '08', 'intra', ${state}, 60855.00, 3676.95, 3676.95, 0, 7353.90,
                 0.10, 68209.00, ${confirmed}, ${confirmed === null ? null : owner.id},
                 ${state === 'cancelled' ? 'finance test' : null}, ${owner.id})`;
@@ -554,7 +555,7 @@ describe('finance.milestone.plan and finance.milestone.plan_confirmed (FIN-01, q
       steps,
     });
     expect([v1.version, v2.version]).toEqual([1, 2]);
-    const orderId = await order();
+    const orderId = await order('confirmed', lc, 'dealer');
     const planned = await run<PlannedMilestonesDto>(accounts, planMilestonesByHand, {
       entityId: E,
       orderId,
@@ -598,7 +599,7 @@ describe('finance.milestone.plan and finance.milestone.plan_confirmed (FIN-01, q
         },
       ],
     });
-    const orderId = await order();
+    const orderId = await order('confirmed', lc, 'dealer');
     expect(await failure(accounts, planMilestonesByHand, { entityId: E, orderId })).toMatchObject({
       code: 'validation_failed',
       reason: 'milestone_amounts_exceed_total',
@@ -834,7 +835,7 @@ describe('the proforma PDF (finance.proforma.pdf.attach and its print loader)', 
     expect(printed).toMatchObject({
       proformaNo: proforma.proformaNo,
       grandTotal: '68209.00',
-      customerName: 'Finance test dealer',
+      customerName: 'Finance test farm',
       customerGstin: null,
     });
     expect(printed.lines.map((l) => [l.hsn, l.unitPrice, l.taxRatePct])).toEqual([
@@ -1045,7 +1046,7 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
                  values (${ids.lender}, ${E}, 'Finance test bank', ${exec.id})
                  on conflict (id) do nothing`,
     );
-    const orderId = await order();
+    const orderId = await order('confirmed', lc, 'dealer');
     const loan = await run<{ id: string; state: string }>(exec, createCustomerLoan, {
       entityId: E,
       orderId,
@@ -1228,7 +1229,7 @@ describe('what the page showed of payments and terms (AGENTS.md §5)', () => {
   it('payments are not planned from terms published since the page was read', async () => {
     onTestFinished(removeTerms);
     const other = await createTestPrincipal('executive');
-    const orderId = await order();
+    const orderId = await order('confirmed', lc, 'dealer');
     const seen = await readBefore(exec, termsOf('dealer_wholesale'), {
       by: other,
       command: publishPaymentTerms,

@@ -72,9 +72,7 @@ export function fitsBalance(
   if (type === 'sales') return { fits: true };
   if (!order.planned) return { fits: false, why: 'not_planned' };
   if (toPaise(amount) <= toPaise(order.owed)) return { fits: true };
-  return type === 'receipt' && named
-    ? { fits: true }
-    : { fits: false, why: 'over_balance' };
+  return type === 'receipt' && named ? { fits: true } : { fits: false, why: 'over_balance' };
 }
 
 /**

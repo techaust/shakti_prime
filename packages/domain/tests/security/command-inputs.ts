@@ -1075,6 +1075,12 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'finance.proforma.cancel': { entityId: 1, proformaId: newId(), reason: 'Wrong address' },
   'finance.milestone.plan': { entityId: 1, orderId: newId() },
   'finance.milestone.waive': { entityId: 1, milestoneId: newId(), reason: 'Settled in person' },
+  'finance.milestone.let_go': {
+    entityId: 1,
+    milestoneId: newId(),
+    reason: 'An old customer who pays',
+    seen: { state: 'due', amount: '10.00', paidAmount: '0.00' },
+  },
   // TC3 reconciliation
   'finance.recon.link': {
     entityId: 1,

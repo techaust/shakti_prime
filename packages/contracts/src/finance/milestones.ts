@@ -194,6 +194,20 @@ export const WaiveMilestoneInput = z
   .strict();
 export type WaiveMilestoneInput = z.input<typeof WaiveMilestoneInput>;
 
+/**
+ * `finance.milestone.let_go`: the Executive lets the goods go before a payment their dispatch waits
+ * for is in, and says why. It stays owed, and is due from that day.
+ */
+export const LetGoMilestoneInput = z
+  .object({
+    entityId: EntityIdSchema,
+    milestoneId: IdSchema,
+    reason: z.string().trim().min(1).max(MILESTONE_WAIVE_REASON_MAX),
+    seen: MilestoneAsRead.strict(),
+  })
+  .strict();
+export type LetGoMilestoneInput = z.input<typeof LetGoMilestoneInput>;
+
 /** One milestone of an order, as the Payments tab shows it. */
 export const PaymentMilestoneDto = z
   .object({
@@ -217,6 +231,10 @@ export const PaymentMilestoneDto = z
     waivedAt: z.iso.datetime().nullable(),
     waivedByName: z.string().nullable(),
     waiveReason: z.string().nullable(),
+    /** The goods were let go before it was paid: when, by whom and why. It stays owed. */
+    letGoAt: z.iso.datetime().nullable(),
+    letGoByName: z.string().nullable(),
+    letGoReason: z.string().nullable(),
   })
   .strict();
 export type PaymentMilestoneDto = z.infer<typeof PaymentMilestoneDto>;
@@ -225,7 +243,7 @@ export type PaymentMilestoneDto = z.infer<typeof PaymentMilestoneDto>;
 export const PlannedMilestonesDto = z
   .object({
     orderId: IdSchema,
-    /** The template version planned from; null when the company had none and the named default was used. */
+    /** The template version planned from; null for a dealer's own credit days and the named default. */
     templateVersion: z.number().int().min(1).nullable(),
     milestones: z.array(PaymentMilestoneDto),
   })
@@ -243,8 +261,8 @@ export type PlanConfirmedOutcome = z.infer<typeof PlanConfirmedOutcome>;
 
 /**
  * Whether an order may leave on dispatch as far as its payments go (`app.order_dispatch_payment_gate()`):
- * `open` while a `before_dispatch` milestone is neither paid nor waived (D2's `depart` refuses with
- * `payment_milestone_open`), `clear` otherwise.
+ * `open` while a `before_dispatch` milestone is neither paid, waived nor let go (D2's `depart`
+ * refuses with `payment_milestone_open`), `clear` otherwise.
  */
 export const DISPATCH_PAYMENT_GATES = ['clear', 'open'] as const;
 export const DispatchPaymentGateSchema = z.enum(DISPATCH_PAYMENT_GATES);
@@ -252,9 +270,14 @@ export type DispatchPaymentGate = z.infer<typeof DispatchPaymentGateSchema>;
 
 /**
  * Why the platform could not plan an order's payments (`sales_orders.payment_plan_failure`): the
- * terms' fixed amounts pass the order's total, or a customer loan's gate could not be read.
+ * terms' fixed amounts pass the order's total, a customer loan's gate could not be read, or it is a
+ * dealer's who has no credit days.
  */
-export const PAYMENT_PLAN_FAILURES = ['milestone_amounts_exceed_total', 'forbidden'] as const;
+export const PAYMENT_PLAN_FAILURES = [
+  'milestone_amounts_exceed_total',
+  'forbidden',
+  'dealer_days_missing',
+] as const;
 export const PaymentPlanFailureSchema = z.enum(PAYMENT_PLAN_FAILURES);
 export type PaymentPlanFailure = z.infer<typeof PaymentPlanFailureSchema>;
 
