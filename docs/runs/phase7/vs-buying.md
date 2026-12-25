@@ -479,6 +479,13 @@ Then lint, types, the unit tests, the suites and journeys of the area, the build
 
 It stands in `packages/ui/src/commas.ts` on `feat/vs-stock` (`withoutCommas()`, `commaProblem()`), beside `number-value.ts`; western groups are refused too. Take both files with their tests word for word; what the ruling above says of western groups does not hold.
 
+### 25-12-2026, the lead: two points that come with `fix/fu-as-read-a`
+
+From its review (seat 17). They wait until that branch is on `main` and this one takes it in; then, on this area's forms:
+
+- **The preferred vendor:** marking one takes the mark from another, and nobody is told when a colleague moved it meanwhile. The form shows who has the mark now, sends it in `seen`, and `ItemVendorAsRead` holds it (`commands/procurement/vendor-links.ts:135`, `:158`).
+- **Somebody who may write an order and not read rates** sends its lines, and every rate of the draft goes, unsaid (`commands/procurement/orders.ts:301`). The command keeps the rate of a line whose item and vendor stay and says in the trail that rates were kept; a changed line has none, as now.
+
 ## Review
 
 ### Review, people and screens (seat 4, lane 948)
