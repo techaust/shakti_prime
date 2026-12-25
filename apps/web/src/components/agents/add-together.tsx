@@ -1,12 +1,12 @@
 'use client';
 
 import type { InboxItemDto } from '@shakti/contracts';
-import { toast } from '@shakti/ui';
+import { Button, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { approveSuggestion, editSuggestion } from '../../actions/agents';
-import type { CallsOfOne, InboxPress } from '../../screens/inbox';
+import { callsToAddTogether, type CallsOfOne, type InboxPress } from '../../screens/inbox';
 import { momentValues } from '../date-time';
 import type { HeldAction } from '../screens/held-action';
 import { settle } from '../screens/settle';
@@ -120,5 +120,44 @@ export function AddTogether({
       onConfirm={() => void addAll()}
       failed={t('failed')}
     />
+  );
+}
+
+/** A button for each person several of these calls are for, which opens the question above. */
+export function TogetherButtons({
+  items,
+  onTogether,
+}: {
+  items: readonly InboxItemDto[];
+  onTogether: (calls: CallsOfOne) => void;
+}) {
+  const t = useTranslations('agentInbox.together');
+  const together = callsToAddTogether(items).map((calls) => ({
+    calls,
+    all: calls.items.length === items.length,
+  }));
+  const label = ({ calls, all }: { calls: CallsOfOne; all: boolean }) => {
+    const size = calls.items.length;
+    const { name } = calls;
+    if (all || name === null) return size === 2 ? t('both') : t('all', { count: size });
+    return size === 2 ? t('bothFor', { name }) : t('allFor', { count: size, name });
+  };
+  return (
+    <>
+      {together.map((one) => (
+        <Button
+          key={`${String(one.calls.items[0]?.entityId)}:${one.calls.personId}`}
+          size="sm"
+          variant="ghost"
+          // A long name goes on to the next line rather than push the page sideways.
+          className="-mx-2.5 h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
+          onClick={() => {
+            onTogether(one.calls);
+          }}
+        >
+          {label(one)}
+        </Button>
+      ))}
+    </>
   );
 }

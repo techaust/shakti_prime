@@ -21,7 +21,6 @@ import {
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import {
-  callsToAddTogether,
   canCarryOut,
   emptyBox,
   groupOf,
@@ -75,6 +74,7 @@ const KeysHelp = dynamic(() => import('./inbox-keys-help').then((m) => m.KeysHel
 const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
+const TogetherButtons = dynamic(() => loadTogether().then((m) => m.TogetherButtons));
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
 const loadKeys = () => import('./inbox-keyboard');
 /** What a press asks of the server and what a key does, once they are here. */
@@ -462,14 +462,10 @@ export function InboxScreen({
                         : undefined
                     }
                     together={
-                      g.group === 'crm.task.create'
-                        ? callsToAddTogether(g.items).map((calls) => ({
-                            calls,
-                            all: calls.items.length === g.items.length,
-                          }))
-                        : []
+                      g.group === 'crm.task.create' ? (
+                        <TogetherButtons items={g.items} onTogether={setAdding} />
+                      ) : null
                     }
-                    onTogether={setAdding}
                   >
                     {g.items.map((item) => (
                       <BesideRow key={item.id} id={item.id} chosen={item.id === chosen?.id}>
@@ -616,45 +612,24 @@ function InboxGroupRows({
   count,
   rest,
   together,
-  onTogether,
   children,
 }: {
   heading: string;
   count: number;
   /** Those of this kind that wait further down, and where they are listed. */
   rest: { count: number; href: ReturnType<typeof inboxHref> } | undefined;
-  together: { calls: CallsOfOne; all: boolean }[];
-  onTogether: (calls: CallsOfOne) => void;
+  /** The buttons that add one person's calls together. */
+  together: ReactNode;
   children: ReactNode;
 }) {
-  const t = useTranslations('agentInbox.together');
-  const list = useTranslations('agentInbox.list');
-  const label = ({ calls, all }: { calls: CallsOfOne; all: boolean }) => {
-    const size = calls.items.length;
-    const { name } = calls;
-    if (all || name === null) return size === 2 ? t('both') : t('all', { count: size });
-    return size === 2 ? t('bothFor', { name }) : t('allFor', { count: size, name });
-  };
+  const t = useTranslations('agentInbox.list');
   return (
     <section className="flex flex-col gap-1">
       <div className="flex flex-wrap items-center justify-between gap-2 px-3.5">
         <h2 className="text-text-muted text-body font-semibold">
           {heading} <span className="text-text-subtle font-normal tabular-nums">{count}</span>
         </h2>
-        {together.map((one) => (
-          <Button
-            key={`${String(one.calls.items[0]?.entityId)}:${one.calls.personId}`}
-            size="sm"
-            variant="ghost"
-            // A long name goes on to the next line rather than push the page sideways.
-            className="-mx-2.5 h-auto min-h-8 min-w-0 shrink py-1 text-left whitespace-normal max-md:h-auto max-md:min-h-control-phone"
-            onClick={() => {
-              onTogether(one.calls);
-            }}
-          >
-            {label(one)}
-          </Button>
-        ))}
+        {together}
       </div>
       <BesideRows label={heading}>{children}</BesideRows>
       {rest === undefined ? null : (
@@ -663,7 +638,7 @@ function InboxGroupRows({
           prefetch={false}
           className="text-accent-text max-md:min-h-control-phone inline-flex items-center self-start px-3.5 py-1 underline-offset-4 hover:underline"
         >
-          {list('rest', { count: rest.count })}
+          {t('rest', { count: rest.count })}
         </Link>
       )}
     </section>
