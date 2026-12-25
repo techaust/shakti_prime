@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026; the last mends by seat 16 (lane 1060), Opus 5.6 at high, 24-12-2026 |
-| State | part 2 done, 25-12-2026 (seat 16, lane 1060): the erasure and `main` taken in; the last checks wait for the lock |
-| Next step | the last checks, then `report: fu-joined-retention ready` |
+| State | ready for `main`, 25-12-2026 (seat 16, lane 1060) |
+| Next step | the lead's look, then the pull request; the whole suites and the journeys run on GitHub |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.
@@ -436,12 +436,11 @@ The second column ran after the first in the same transaction, so read it as "no
 #### For fix/fu-erase-assistants, from the last mends
 It holds this slice's two migrations as they were, renamed. 0477 was edited in place, so its database must be made new after it takes this branch in. The list of chats that count (`app.retention_chats()`) is wider than the chats that are emptied (`v_threads`): the words it clears belong to the second.
 
-<!-- part 2 -->
-### 25-12-2026, the builder: part 2, its last checks still open
+### 25-12-2026, the builder: ready for `main`
 Slice builder, Opus 5.6 at high, seat 16 (lane 1060), in the worktree on the cloud VM, Postgres 54331, made empty for this part. No skill loaded, no server started, nothing left running.
 
 **Not run, or not proven**
-- The whole domain and web suites, the journeys and the secret scan: GitHub's. No screen changed; one sentence of the catalogue is this slice's from before (`customer_paper_anonymised`).
+- The whole suites (domain, web, `packages/db`), the journeys and the secret scan: GitHub's. No screen changed; one sentence of the catalogue is this slice's from before (`customer_paper_anonymised`).
 - `check-doc-links.py`: one broken link, in `docs/runs/phase7/fu-label-files.md`, which is `main`'s.
 - Of the erasure, **one older gap is left** (N1 below, the last digits of a file whose bytes went before it). This slice did not make it.
 
@@ -460,12 +459,13 @@ Slice builder, Opus 5.6 at high, seat 16 (lane 1060), in the worktree on the clo
 | `7044118d4` | `main` with #493, the new Home | none |
 | `1a3af2ccd` | `fix/fu-erase-own` again: the merge workflow had taken the same `main` into it | no file changed |
 | `6969b5dc6` | `fix/fu-erase-own` once more: the lead's one change to the seed of Home's journey | none |
+| `dc077ccf3` | `main` with #494, which is the erasure: nothing stands between this branch and `main` but this slice | no file changed |
 
 This slice's migrations are now **0479 and 0480**, journal times after 0478's. The older copies of the erasure's 0474 and 0475 are gone. `pnpm db:generate` finds nothing; `pnpm db:docs` and `machines:docs` are committed; DATABASE names the new numbers. Between this branch and each of the other two, only this slice's 38 files differ from both.
 
 #### The gap of the erasure, closed
 - **What:** `app.erase_privacy_people()` (0386; the erasure's branch does not touch it) is restated with one step more: the provider's id goes off a call without a lead that names a number of the erased people's and nobody else's. It holds the numbers first, so a call being recorded at that moment is seen too. Same rights, checks and answer.
-- **Why there and not in `app.erase_privacy_subject()`:** that one has 848 lines and may still be mended before it merges; a copy here would silently undo such a mend. This helper runs in the same transaction, before the numbers are deleted.
+- **Why there and not in `app.erase_privacy_subject()`:** that one has 848 lines and was still being mended; a copy here would silently have undone such a mend. This helper runs in the same transaction, before the numbers are deleted.
 - **Nothing to ask or tell:** such a call has no recording, transcript or written result; those come by a dial of ours. So the case's list, its counts and the person's copy stay right. Whoever gives calls to the menu a recording must add it to the erasure and to the clean-up.
 - **Tests**, through the real `calls.inbound_call.record` and the real erasure, in `retention-contact.test.ts` (69 passed, 3 new), each rule taken out alone:
 
@@ -503,7 +503,9 @@ Neither the erasure's 0477 and 0478 nor `main`'s 0474 to 0476 redefine any of th
 - **The widened checks** are of `notifications` and its preferences, which this slice leaves alone.
 - `erase_privacy_projects()` is as I had it, so `retention_papers()` still says the same as the erasure; the test that compares them passes.
 
-#### The checks, on the tree of the last commit
+#### The checks
+Each ran to its end; two that the container's restart at 03:25 UTC cut off were run again whole. The suites, the whole typecheck and the unit tests ran before `6969b5dc6` came in, which changes one file of the journeys' seed; the lint, `format:check` and the build after it.
+
 | Check | Result |
 |---|---|
 | Domain, on Postgres: the clean-up (`retention-contact`, `joined-retention`, `lead-anonymise`, `-complete`), the erasure (`joined-erasure`, `shared-erasure`, `privacy`, `privacy-coverage`), chat media, shared writes | 10 files, 334 passed (334) |
@@ -512,18 +514,18 @@ Neither the erasure's 0477 and 0478 nor `main`'s 0474 to 0476 redefine any of th
 | Web: `lead-anonymise`, `inbound-calls`, `files-sweep`, `phase4-sweep`, `privacy-export`, `whatsapp-media-retention` | 6 files, 75 passed (75) |
 | Unit tests of every workspace, forced | passed: domain 4,558, web 3,801 (1 skipped), contracts 392, ui 275, db 249, tokens 218, tally-connector 151 (1 skipped), voice-agent 72, voice 51, copy-lint 20 |
 | Whole typecheck; copy-lint | clean; clean |
-| The whole lint | waits for the machine's lock |
-| `format:check` | waits for the machine's lock |
-| `pnpm build`; the page weights | waits for the machine's lock |
+| The whole lint | clean |
+| `format:check` | clean |
+| `pnpm build`; the page weights | clean; all 139 pages within their budgets |
 
-The lint's first run had one error, a cast in the new test. It is taken out (`d848bf039`), after the suites above; that file alone was run again: waits for the machine's lock.
+The lint's first run had one error, a cast in the new test. It is taken out (`d848bf039`), after the suites above; that file alone was run again: 69 passed (69).
 
 The database was migrated from empty by the first suite, with 0480's text as it is committed, so the open point of part 1 is closed. For the last case, three wrong forms of the one function were put in by hand and the right one put back.
 
 **The plans** are those of part 1. The new step reads the calls by `provider_calls_contact_phone_idx`, once for each erasure.
 
 #### What other branches need
-- **`fix/fu-erase-own`:** nothing before it merges. **N1 is not in its last state:** a chat photo or a paper whose bytes went before the erasure keeps `lastFour`. `messaging.media.expire` still leaves the digits, so this comes back after the release, when 0480 has cleared the old ones. It is the clean-up's statement of a few lines, and `erase_privacy_people()` is handed the customers and the chats it needs: a small slice of its own.
+- **The erasure (on `main` since #494): N1 is not in it.** a chat photo or a paper whose bytes went before the erasure keeps `lastFour`. `messaging.media.expire` still leaves the digits, so this comes back after the release, when 0480 has cleared the old ones. It is the clean-up's statement of a few lines, and `erase_privacy_people()` is handed the customers and the chats it needs: a small slice of its own.
 - **`fix/fu-erase-assistants`:** this slice's migrations have moved again (0479, 0480) and 0480 was edited in place, so its database must be made new after it takes this branch in. If it redefines `erase_privacy_people()`, it starts from 0480's text.
 - **Whoever redefines `erase_privacy_people()` or `record_inbound_call()`** starts from 0480.
 
@@ -533,7 +535,6 @@ The database was migrated from empty by the first suite, with 0480's text as it 
 - The older gap N1 of the erasure is reported, not mended: the word was to close what this slice makes.
 
 **Left for the lead**, as on 24-12-2026: nobody's chat after its last customer; the media job and the last digits; the `callSid` in the audit row of an inbound call.
-<!-- /part 2 -->
 
 ## Review
 ### Review by data (seat 7)
