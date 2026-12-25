@@ -383,6 +383,39 @@ Work on this branch, take in `origin/join/two` first (403475ef1 or later). Run t
 
 Held by, on this branch: `handover.test.ts`, `teams-work.test.ts` (its random changes too) and `teams.test.ts`, all passed. To take: the branch whole, best. By itself the mend is the four files under `commands/crm` and `queries/agents` of 2e172a897, which need no other commit; the rest of that commit is point 6's clash, and its tests need 15a9376e4, ff269ee87 and 0ddc9571e.
 
+### 25-12-2026, seat 10 (lane 1126): the suites mended
+
+**First: 2e172a897** mends the lead that could not be given away (point 1; its own entry is above). It and the commits below are on this branch and not yet in `join/two`; the branch holds `join/two` at 403475ef1, and nothing of its two migrations changed since they were joined.
+
+| Commit | What it does |
+|---|---|
+| 2e172a897 | point 1; settling a clash sends the words of both rules, so `seen` is required for `knowledge.playbook.retire` too, as ruled; point 4's read |
+| 9a3829cb8 | ca380416e of `join/two`, taken early for the types |
+| 15a9376e4 | the tests of the closed item's trail and of a correction just read |
+| ff269ee87 | `agents.inbox.complete` refuses by its own rule, beside the table's policy; point 3 |
+| 6d67cda51 | point 6: the journey of a lead passed on, and the inbox's help |
+| 0ddc9571e | two names left unused |
+| 3c0d38f16 | the filters of the inbox, Files and the Playbook wrap on a phone, so none runs past the edge |
+| cd8eef11d | point 5: rows compared before and after stand in one order |
+
+**The six points of 16:20.** 1, 2, 3, 4 and 6 were mended by commits made after 5d0dad485 and before the entry; 5 since.
+1. A real fault, mine: the item's own machine asked for a permission that the closing did not pass on. See the entry above.
+2. One shape: `PlaybookWordsAsRead` (approve, edit), the same with the state (retire), `PlaybookPairAsRead` for the two rules of a clash (resolve), `TranscriptAsRead`. What sent the old one was tests: suites that pressed without it, and the inputs of `command-inputs.ts`. The only other sender in the code is the journeys' seed, which sends it. No assistant runs any of these commands.
+3. The command had been given the check that also names the assistants' commands, so the scan of the source found it writing what they write. It writes its own item alone and has a check of its own now; the list stays as it was.
+4. **The read was wrong, the test right.** The statement said `opportunity_id = id` without the tables' names inside its own `exists`, so Postgres compared a call's lead with that call's own id and every lead read "not called". With the names written out the test passes unchanged.
+5. **The test was wrong, no fact is missing.** GitHub's difference shows the same two audit rows, whole, the other way round. `rowsOf()` (`erasure-support.ts`) read rows with no order, so two reads of the same rows could come in two orders. It orders them now; nothing of the erasure changed.
+6. The sentence is another for a lead (what stands of it, and that it leaves the inbox once the lead is given); Done is where it was. The journey follows, and looks in as Accounts too, who find nothing.
+
+**The domain's suites, whole,** on cd8eef11d with a database made new: 245 files, 4,898 of 4,900 passed.
+- `attendance-expenses.test.ts`, "is never another person's": it also fails alone. Its person leaves in 2031, which since `fu-person-leaves` is a last day still to come. `join/two` has the mend (187def5d7e), so it is not repeated here.
+- `reports-margins-export.test.ts`, "writes no event": it counts the events of the whole database since it began and found one of somebody else's. It passed twice alone: a chance failure, not of this slice.
+
+The slot's own database was not used for this run, since the journeys' people were in it. The new one is a logical database beside it, with a stand-in for pg_cron, so what the jobs' schedule itself does was not tried there.
+
+**W18 held to what was asked:** handed over before this change (the rule reads the item, not its age; the migration closed those whose lead had already gone on, tried by hand on three rows); given away while open (closed, and a second press is refused as decided); its person gone or without the role (their team lead and the company still find it); two roles in two companies under All companies; both pools; the count, the list, one item by its address, the groups, Decided, and the number in the top bar, which Home reads too; the decision refused in the command and by the table. The bell tells only the person it was handed to. Each seen to fail with the rule taken out, of the code, of the table, and of both. At 55,000 items the reads cost what they did: the count's groups 4 to 23 ms, the list 44 ms, Decided 10 to 24 ms (p50).
+
+**On this code before the last two commits:** types, the build and `js-budget` with no limit raised (199 pages; `/inbox` 192.7 of 193 kB), the slice's twelve specs (light 87; dark and phone 85, 2 skipped) and twelve older ones (light 141, dark 137, phone 141 passed). Lint passed for `apps/web/src` and for this slice's files changed since 5d0dad485. Still to come, in the next lane: lint of the other folders, a build with the wrapped filters, and the scores.
+
 ## Review
 ### 25-12-2026, seat 3 (lane 1114)
 **Verdict: may merge after named fixes: 1 to 4, and the four that are one line each (8 to 11).** No right is widened, nothing ran before its ten seconds, twice or after Undo, and nobody's words became page code. What stands in the way is what happens without signal in a talk, and what a person is told or loses when they leave the inbox. Reviewed at `ebad505b0`, on the slot's Postgres and a production build of it. "Tried" was done in the browser or on the database. Lines are of this branch, under `apps/web/src` unless said; "main" is whether `main` has it too.
