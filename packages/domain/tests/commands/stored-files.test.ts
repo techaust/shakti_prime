@@ -423,7 +423,10 @@ describe('an erasure that comes between two steps wins', () => {
     return c;
   }
 
-  type Subject = { kind: string; id: string };
+  interface Subject {
+    kind: string;
+    id: string;
+  }
   /** The request in hand, with everything it asks about chosen to go. */
   async function asked(subject: Subject): Promise<string> {
     const requestId = await inHand('erasure', subject);
