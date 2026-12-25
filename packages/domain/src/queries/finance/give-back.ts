@@ -98,8 +98,9 @@ export async function listMoneyToGiveBack(ctx: Ctx, raw: unknown): Promise<Money
   const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return MoneyToGiveBackPageDto.parse({
-    items: page.map(({ at: _at, ...row }) => ({
+    items: page.map((row) => ({
       ...row,
+      at: undefined,
       since: row.since === null ? null : new Date(row.since).toISOString(),
     })),
     nextCursor:

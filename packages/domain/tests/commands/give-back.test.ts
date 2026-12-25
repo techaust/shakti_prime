@@ -508,7 +508,7 @@ describe('two at once', () => {
   const orders = [seed % 2 === 0, seed % 2 !== 0];
 
   it('cancel and pay: whichever comes first, the money is on the line', async () => {
-    console.info(`LIFE_SEED=${String(seed)}`);
+    console.warn(`LIFE_SEED=${String(seed)}`);
     for (const cancelFirst of orders) {
       const o = await confirmed(w, '38653.83', { steps: HALVES });
       const [guid = ''] = await fromTally(w, [
@@ -608,7 +608,7 @@ describe('two at once', () => {
 describe('whatever is matched, moved, settled, undone and cancelled', () => {
   it('each receipt’s places add up to it, and the line is what the ledgers say', async () => {
     const seed = Number(process.env.LIFE_SEED ?? Math.floor(Math.random() * 1e6));
-    console.info(`LIFE_SEED=${String(seed)}`);
+    console.warn(`LIFE_SEED=${String(seed)}`);
     let n = seed;
     const random = () => {
       n = (n * 1_103_515_245 + 12_345) % 2_147_483_648;

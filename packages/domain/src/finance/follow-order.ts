@@ -207,8 +207,7 @@ export function followMilestones(
     bringDue(m, order, loan, today);
     const was = before.get(m.id);
     return (
-      was === undefined ||
-      was.amount !== m.amount ||
+      was?.amount !== m.amount ||
       was.state !== m.state ||
       was.dueOn !== m.dueOn ||
       was.invoiceLinkId !== m.invoiceLinkId

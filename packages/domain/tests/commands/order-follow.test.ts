@@ -316,7 +316,7 @@ describe('the morning look (`app.orders_to_follow()`)', () => {
 describe('two at once', () => {
   it('a delivery followed and a receipt matched, in either order, close the order once', async () => {
     const seed = Number(process.env.LIFE_SEED ?? Math.floor(Math.random() * 1e6));
-    console.info(`LIFE_SEED=${String(seed)}`);
+    console.warn(`LIFE_SEED=${String(seed)}`);
     for (const paidFirst of [seed % 2 === 0, seed % 2 !== 0]) {
       const o = await confirmed(w, '20000.00', { steps: HALVES });
       await tally(w, 'receipt', '10000.00', o);

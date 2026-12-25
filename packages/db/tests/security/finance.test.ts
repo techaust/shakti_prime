@@ -22,7 +22,6 @@ import {
   withoutContextOn,
   withoutGrants,
   type SweepPool,
-  INDIA_TODAY,
 } from '../../src/testing/index';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1, the FN1 row
