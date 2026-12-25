@@ -630,6 +630,10 @@ No command, query, migration or file of `packages/` changed, so the domain's tes
 
 **Pictures of 8a7834f2a that change:** `home-converter`, in all three projects (the quotes' lines). The others show the same: `home-lead` looks as before, by eye against the committed one, and no picture is of the General Manager's or the Executive's day.
 
+### 25-12-2026, the lead: the last look
+
+Read whole from `8a7834f2a` to `22ee3070f`: the rule of the links (`homeReach()`), the order of the parts, the steps, the three rows, the tests. Nothing to mend. The choices are right, the longest day's layout and the sentence for a person of several roles with them. GitHub's run 51694875300 brings the pictures; then the pull request, which needs no label.
+
 ## Review
 
 ### 24-12-2026, seat 17
