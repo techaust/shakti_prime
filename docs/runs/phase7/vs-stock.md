@@ -728,6 +728,19 @@ The other pictures of run 51704229412 are in. With `report: vs-stock room`, or r
 
 **`main` of the branch taken in:** the lead's documents and pictures only (`73cbb05e4`, `4d4cf241f`), by a merge. **Skills loaded:** none.
 
+### 25-12-2026, the lead: the join with prices and projects
+
+Read and approved: the room, the serial form by `lazy`, the row on a phone, both pictures. The area goes to `main` after `feat/vs-areas` (the erasure, a person who leaves, prices, projects; `origin/feat/vs-areas`, and `main` once its pull request is through). A trial join clashes in twelve files, and three of them you changed are gone there: `orders/dealer-credit-dialogs.tsx`, `pricing/price-master-screen.tsx`, `projects/costs-panel.tsx` were drawn anew. So this is building, not merging. Take `origin/feat/vs-areas` in (`renumber-migrations.mjs` moves your six migrations behind its last, 0487), then:
+
+- **Every box of the new pages where a number or money is typed takes the rule of the comma** with its sentence: prices and items (a price, a kit's quantities, an item's measures and curve, the dealer's limit and days), projects (a charge's quantity and rate, the load, the checklist's answers and bounds). `typed-commas.test.ts` gets a case for each reader; list in the report every box you looked at.
+- `actions/result.ts`, `use-command.ts`, `screens/format.ts`: both sides' fields stay.
+- `inventory-home.spec.ts`: your picture of the tabs. `qc-costs.spec.ts`: the new page's journey, with your sentences.
+- `serial-dcr.tsx`, `serial-screen.tsx`: the erasure made the same cut (`record-certificate-button.tsx`); its focus and its three cases stay, with your page.
+- **Home's link** "and n more" of the goods to leave goes to `/inventory/dispatch?company=…&view=ready` (`components/home/day.tsx`): it must open your list of what is marked ready.
+- The SQL shares no function, check or policy with the other areas (compared).
+
+Then lint, types, the unit tests, the suites of the three areas, the build and `js-budget` (counting keeps its room), the journeys `inventory`, `dispatch`, `stock-counts`, `qc-costs` and the prices', and `report: vs-stock joined`.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
