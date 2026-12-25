@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { realtimeWakeChannel, type ChannelHost, type SocketLike } from './realtime-channel';
+import { stubBrowser } from '../components/screens/mount-hook';
+import { showPage } from '../components/screens/this-page';
+import {
+  browserChannelHost,
+  realtimeWakeChannel,
+  type ChannelHost,
+  type SocketLike,
+} from './realtime-channel';
 
 const USER = '01a1e99a-b000-7000-8000-000000000001';
 const START = Date.parse('2026-11-17T06:30:00.000Z');
@@ -170,5 +177,48 @@ describe('the Realtime wake-up channel (a fake socket)', () => {
     expect(c.socket.closed).toBe(true);
     await c.advance(600_000);
     expect(c.sockets).toHaveLength(1);
+  });
+});
+
+describe('the browser’s own token call', () => {
+  const answer = async (status: number, body: unknown) => {
+    const { document } = stubBrowser();
+    showPage({ person: 'asha', companies: [1, 2] });
+    const called: RequestInit[] = [];
+    vi.stubGlobal('fetch', (_address: string, init: RequestInit) => {
+      called.push(init);
+      return Promise.resolve(Response.json(body, { status }));
+    });
+    try {
+      const token = await browserChannelHost().fetchToken();
+      return {
+        token,
+        says: new Headers(called[0]?.headers).get('x-shakti-opened-for'),
+        covered: document.documentElement.hasAttribute('data-covered'),
+      };
+    } finally {
+      showPage(undefined);
+      vi.unstubAllGlobals();
+    }
+  };
+
+  it('says whose page asks', async () => {
+    const grant = { token: 't', expiresAt: '2026-12-25T10:00:00.000Z', channels: ['user:asha'] };
+    await expect(answer(200, grant)).resolves.toEqual({
+      token: grant,
+      says: 'asha;1,2',
+      covered: false,
+    });
+  });
+
+  it('covers the page when it is refused for another person, and for no other reason', async () => {
+    const refused = (reason: string) =>
+      answer(403, { error: { code: 'forbidden', details: { reason } } });
+    await expect(refused('person_changed')).resolves.toMatchObject({
+      token: undefined,
+      covered: true,
+    });
+    await expect(refused('other')).resolves.toMatchObject({ token: undefined, covered: false });
+    await expect(answer(500, 'no json')).resolves.toMatchObject({ covered: false });
   });
 });
