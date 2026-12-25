@@ -274,6 +274,51 @@ describe('the customers with open work', () => {
   });
 });
 
+describe('the front of what is open', () => {
+  /** Every customer of the view without any words, a page of two at a time. */
+  const paged = async (who: Principal, front: number, filter: object = {}) => {
+    const seen: CustomerRowDto[] = [];
+    let cursor: string | undefined;
+    do {
+      const page: Awaited<ReturnType<typeof listCustomersWithWorkAcross>> =
+        await listCustomersWithWorkAcross(
+          who,
+          read(who),
+          { limit: 2, cursor, ...filter },
+          NOW,
+          front,
+        );
+      seen.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    } while (cursor !== undefined);
+    return seen;
+  };
+
+  it('finds the same customers in the same order however little of it is read at first', async () => {
+    // These see this run's own customers alone, so the view can be read without a search, which
+    // starts from the customers it finds. One thing of each kind is never enough for a page here.
+    for (const who of [caller, colleague, lead1, leadOfTwo]) {
+      const all = (await withWork(who)).items;
+      expect(all.length).toBeGreaterThan(0);
+      for (const front of [1, 3, 120]) {
+        const seen = await paged(who, front);
+        expect({ front, seen: names(seen) }).toEqual({ front, seen: names(all) });
+        expect(seen.map((row) => [row.open, row.openCount])).toEqual(
+          all.map((row) => [row.open, row.openCount]),
+        );
+      }
+    }
+  });
+
+  it('is narrowed by a filter as the search is', async () => {
+    for (const filter of [{ type: 'dealer' }, { type: 'farm' }, { ownerId: caller.id }]) {
+      expect(names(await paged(leadOfTwo, 1, filter))).toEqual(
+        names((await withWork(leadOfTwo, filter)).items),
+      );
+    }
+  });
+});
+
 describe('work with a customer the reader may not open', () => {
   it('is not counted and has no place in the list', async () => {
     // The project is this engineer's; its customer is a caller's.
@@ -331,6 +376,29 @@ describe('the views’ counts', () => {
         expect(shown.dealers).toBe(type === 'dealer' ? await listed({ type: 'dealer' }) : 0);
       }
     }
+  });
+
+  it('stop at a number and say that there are more, in one company and over two', async () => {
+    const upTo = async (who: Principal, most: number) =>
+      Object.fromEntries(
+        (await countCustomerViewsAcross(who, read(who), {}, most)).map((v) => [
+          v.view,
+          [v.count, v.more],
+        ]),
+      );
+    const whole = await upTo(caller, 1000);
+    expect(whole).toMatchObject({ with_work: [5, false], dealers: [1, false] });
+    expect(whole.all?.[1]).toBe(false);
+    expect(whole.all?.[0]).toBeGreaterThan(5);
+    // One customer holds three of the open things, and still counts once.
+    expect(await upTo(caller, 5)).toEqual({ ...whole, all: [5, true] });
+    expect(await upTo(caller, 1)).toEqual({
+      with_work: [1, true],
+      dealers: [1, false],
+      all: [1, true],
+    });
+    const two = await upTo(leadOfTwo, 5);
+    expect(two).toMatchObject({ with_work: [5, true], all: [5, true] });
   });
 
   it('come with the views each role is offered', () => {

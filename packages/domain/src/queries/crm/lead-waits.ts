@@ -133,12 +133,16 @@ async function nextCallsOf(
   return new Map(rows.map((r) => [r.id, { kind: r.kind, dueAt: new Date(r.dueAt).toISOString() }]));
 }
 
-/** Which of these leads were ever called (`calls_opportunity_started_idx`). */
+/**
+ * Which of these leads were ever called: one call of each is looked for
+ * (`calls_opportunity_started_idx`), since the policies ask about every call that is read.
+ */
 async function calledLeads(ctx: Ctx, ids: readonly string[]): Promise<Set<string>> {
-  const c = schema.calls;
-  const rows = await ctx.tx
-    .selectDistinct({ id: c.opportunityId })
-    .from(c)
-    .where(inArray(c.opportunityId, [...ids]));
+  const rows = (await ctx.tx.execute(sql`
+    select l.id
+      from unnest(${`{${ids.join(',')}}`}::uuid[]) as l (id)
+      cross join lateral (select 1 from calls c where c.opportunity_id = l.id limit 1) c`)) as unknown as {
+    id: string;
+  }[];
   return new Set(rows.map((r) => r.id));
 }

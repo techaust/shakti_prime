@@ -12,6 +12,7 @@
 // filled once: a second run measures the rows of the first. Local database only (prepareDatabase
 // refuses any other host). Not part of CI; it lives under tests/ for the helpers.
 import {
+  CUSTOMERS_COUNTED,
   newId,
   type CustomerView,
   type LeadView,
@@ -331,7 +332,7 @@ async function leads(label: string, who: Principal): Promise<void> {
     Promise.resolve(countWithWorkQuery(ctx, NO_FILTER)),
   );
   await explain(`R10 count of all and dealers, ${label}`, who, (ctx) =>
-    Promise.resolve(customerCountsQuery(ctx, undefined).getSQL()),
+    Promise.resolve(customerCountsQuery(ctx, undefined, CUSTOMERS_COUNTED)),
   );
 }
 

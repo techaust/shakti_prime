@@ -15965,6 +15965,7 @@
       "may_be_same": "May be the same"
     },
     "needYou": "{count, plural, one {# pair needs you} other {# pairs need you}}",
+    "moreThan": "{count}+",
     "filtersLabel": "Find customers",
     "searchHint": "Name, village or last digits",
     "with": "Looked after by",

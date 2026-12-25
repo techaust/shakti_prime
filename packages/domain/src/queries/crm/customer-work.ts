@@ -43,9 +43,6 @@ export function openWorkSql(
   const among = (column: SQL) =>
     accounts === undefined ? sql`` : sql`and ${column} = any(${uuids(accounts)})`;
   const entities = sql`any(${`{${ctx.entityIds.join(',')}}`}::int[])`;
-  const readable = (row: SQL) => sql`exists (
-    select 1 from account_entities ae
-     where ae.account_id = ${row}.account_id and ae.entity_id = ${row}.entity_id)`;
   const withoutPrices =
     accounts === undefined || !seesOrdersWithoutPrices(ctx.principal)
       ? sql``
@@ -77,18 +74,118 @@ export function openWorkSql(
   return sql`
     ${times ? leadsWaiting : leads(sql`null::timestamptz`, sql``, sql``)}
     union all
-    select so.account_id, so.entity_id, 'order', so.id,
-           coalesce(so.credit_held_at, so.state_changed_at)
-      from sales_orders so
-     where so.entity_id = ${entities} and so.state in ${OPEN_ORDERS} and ${readable(sql`so`)}
-           ${among(sql`so.account_id`)}
+    ${openKindSql('order', sql`= ${entities}`, among)}
     union all
-    select p.account_id, p.entity_id, 'project', p.id,
+    ${openKindSql('project', sql`= ${entities}`, among)}${withoutPrices}`;
+}
+
+/** The orders or the projects of `openWorkSql()`, each with a customer the reader may open. */
+function openKindSql(
+  kind: 'order' | 'project',
+  company: SQL,
+  among: (column: SQL) => SQL = () => sql``,
+): SQL {
+  const readable = (row: SQL) => sql`exists (
+    select 1 from account_entities ae
+     where ae.account_id = ${row}.account_id and ae.entity_id = ${row}.entity_id)`;
+  return kind === 'order'
+    ? sql`
+    select so.account_id, so.entity_id, 'order' as kind, so.id,
+           coalesce(so.credit_held_at, so.state_changed_at) as at
+      from sales_orders so
+     where so.entity_id ${company} and so.state in ${OPEN_ORDERS} and ${readable(sql`so`)}
+           ${among(sql`so.account_id`)}`
+    : sql`
+    select p.account_id, p.entity_id, 'project' as kind, p.id,
            greatest(p.state_changed_at,
-                    (select max(m.done_at) from project_milestones m where m.project_id = p.id))
+                    (select max(m.done_at) from project_milestones m where m.project_id = p.id)) as at
       from projects p
-     where p.entity_id = ${entities} and p.state in ('active', 'on_hold') and ${readable(sql`p`)}
-           ${among(sql`p.account_id`)}${withoutPrices}`;
+     where p.entity_id ${company} and p.state in ('active', 'on_hold') and ${readable(sql`p`)}
+           ${among(sql`p.account_id`)}`;
+}
+
+/** How far a look at the front of what is open goes, and whose it is. */
+export interface WorkFront {
+  /** Everything open that waits longer than this is in it; null when nothing is left out. */
+  reached: string | null;
+  accounts: string[];
+}
+
+/**
+ * The customers at the front of what is open, so that those who wait longest are found without
+ * reading all that is open: of each kind the `most` things that wait longest, from `after` on. It is
+ * read in two parts, since the first says how far the second has to look (`until`): `leads`, the
+ * enquiries before Qualified by the day they came and the other leads by their last change, each
+ * through the index of that order; then `rest`, the calls set on leads, the orders and the projects.
+ *
+ * It only names customers, and may name one too many (a lead with a call set comes by its own time
+ * too): `pressingWorkSql()` then says what presses most with each. `narrow` keeps those of a filter.
+ */
+export function workFrontSql(
+  ctx: Ctx,
+  part: 'leads' | 'rest',
+  {
+    most,
+    after,
+    until,
+    narrow,
+  }: {
+    most: number;
+    after: string | undefined;
+    until?: string | undefined;
+    narrow: SQL | undefined;
+  },
+): SQL {
+  const within = (at: SQL) => sql`
+    ${after === undefined ? sql`` : sql`and ${at} >= ${after}::text::timestamptz`}
+    ${until === undefined ? sql`` : sql`and ${at} < ${until}::text::timestamptz`}`;
+  const among = (row: SQL) =>
+    narrow === undefined
+      ? sql``
+      : sql`and exists (
+      select 1 from account_entities
+        join accounts on ${schema.accounts.id} = ${schema.accountEntities.accountId}
+       where ${schema.accountEntities.accountId} = ${row}.account_id
+         and ${schema.accountEntities.entityId} = ${row}.entity_id
+         and ${narrow})`;
+  const early = sql`(o.owner_id is null or o.stage_id = any(${beforeQualified()}))`;
+  const kinds =
+    part === 'leads'
+      ? [
+          sql`select o.account_id, o.created_at as at from opportunities o
+               where o.entity_id = e.id and o.state = 'open' and o.archived_at is null and ${early}
+                     ${within(sql`o.created_at`)} ${among(sql`o`)}
+               order by o.created_at`,
+          sql`select o.account_id, o.updated_at as at from opportunities o
+               where o.entity_id = e.id and o.state in ('open', 'nurture') and o.archived_at is null
+                     and (o.state = 'nurture' or not ${early})
+                     ${within(sql`o.updated_at`)} ${among(sql`o`)}
+               order by o.updated_at`,
+        ]
+      : [
+          sql`select t.account_id, t.due_at as at from tasks t
+               where t.entity_id = e.id and t.state = 'open' and t.kind in ('callback', 'nurture')
+                     ${within(sql`t.due_at`)} ${among(sql`t`)}
+               order by t.due_at`,
+          ...(['order', 'project'] as const).map(
+            (kind) => sql`
+              select w.account_id, w.at from (${openKindSql(kind, sql`= e.id`)}) w
+               where true ${within(sql`w.at`)} ${among(sql`w`)}
+               order by w.at`,
+          ),
+        ];
+  // Company by company, so that each index is read in its own order.
+  const front = (rows: SQL) => sql`
+    (select f.account_id, f.at, row_number() over (order by f.at) as place
+       from unnest(${`{${ctx.entityIds.join(',')}}`}::int[]) as e (id)
+       cross join lateral (${rows} limit ${most}) f
+      order by f.at
+      limit ${most})`;
+  return sql`
+    with front as materialized (${sql.join(kinds.map(front), sql` union all `)})
+    select r.at::text as reached,
+           array(select distinct f.account_id from front f where r.at is null or f.at < r.at) as accounts
+      from (select min(f.at) as at from front f where f.place = ${most}) r`;
 }
 
 /** The most pressing thing of each customer and company, and how many they have open. */

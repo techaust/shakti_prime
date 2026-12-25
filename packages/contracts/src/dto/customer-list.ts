@@ -22,6 +22,9 @@ export const CUSTOMER_SEARCH_MIN_CHARS = 3;
 /** The most customers one search finds; the list says when a search found more. */
 export const CUSTOMER_SEARCH_MAX = 200;
 
+/** A view's customers are counted to this many; past it a screen says "more than". */
+export const CUSTOMERS_COUNTED = 1000;
+
 /**
  * The views of the customers list (vs-customers point 12). `with_work` holds the customers with
  * something open that the reader may see; `may_be_same` counts the pairs that may be one record
@@ -148,6 +151,13 @@ export type CountCustomerViewsInput = z.input<typeof CountCustomerViewsInput>;
 
 /** The views offered to the reader, in order, each with its count. */
 export const CustomerViewCountsDto = z.array(
-  z.object({ view: CustomerViewSchema, count: z.number().int().min(0) }).strict(),
+  z
+    .object({
+      view: CustomerViewSchema,
+      count: z.number().int().min(0),
+      /** There are more than `count`: customers are counted to `CUSTOMERS_COUNTED`. */
+      more: z.boolean(),
+    })
+    .strict(),
 );
 export type CustomerViewCountsDto = z.infer<typeof CustomerViewCountsDto>;

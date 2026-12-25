@@ -22,7 +22,9 @@ export async function CustomersTabs({
   return (
     <PageTabs label={t('viewsLabel')}>
       {views.map((view) => {
-        const count = counts?.find((c) => c.view === view)?.count;
+        const found = counts?.find((c) => c.view === view);
+        const count = found?.count;
+        const shown = count === undefined ? undefined : formatCount(count);
         // A view without a single pair is not worth a person's look, unless they are on it.
         if (view === 'may_be_same' && view !== current && count === 0) return null;
         return (
@@ -30,7 +32,9 @@ export async function CustomersTabs({
             key={view}
             asChild
             current={view === current}
-            {...(count === undefined ? {} : { count: formatCount(count) })}
+            {...(shown === undefined
+              ? {}
+              : { count: found?.more === true ? t('moreThan', { count: shown }) : shown })}
             {...(view === 'may_be_same' && count !== undefined && count > 0
               ? { urgentText: t('needYou', { count }) }
               : {})}
