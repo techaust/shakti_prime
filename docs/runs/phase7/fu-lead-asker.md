@@ -946,7 +946,9 @@ All 30 are caught (the first five were run on `1a533b19`, before the cases of bo
 | The production build and the page weights | `1a533b19f` | clean; every page within its limit: Calling 198.9 of 199 kB as before, the privacy case 187.4 of 189, the quote 205.8 of 208 |
 | db: enum-sync, privacy, grants, shared-writes, phase4-sweep, lead-makers, the role matrix | 54331, `f7c9c41ce` | 778 passed |
 | domain: whose-words, asked-by-another, set-lead-person, lead-person, shared- and joined-erasure, privacy, import, quotes, agent refusals, errors, the reads of several companies | 54331, by `1a533b19f` | all passed; `whose-words` once more on `2d628b02b`, 34 |
-| The whole security suite and `db:verify`, on a database of its own (54340) | `a6e8fe275`, whose code is `2d628b02b`'s | running as this is written |
+| **The whole security suite and `db:verify`,** once, from the first test, on an empty database of its own (54340), so the five migrations ran on it as they stand | `2d628b02b`'s code (12:51:49 to 13:23:08 UTC) | `INTEGRATION PARTIAL (security dbverify)`, both rc=0: db 4,000 passed (126 files), domain 3,949 (225), web 1,004 and 3 skipped (84); none failed |
+
+An earlier run of the suite was cut off when the VM restarted at 12:49 UTC; nothing of it is counted. No file but this one has changed since `2d628b02b`.
 
 #### Decisions taken
 1. **A lead's maker is who it names.** So "Who asked?" on a lead that named nobody answers the entry that made it, and never a later enquiry under another name or none.
