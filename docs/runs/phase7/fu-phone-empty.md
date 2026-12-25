@@ -5,7 +5,7 @@
 | Branch | `fix/fu-phone-empty` on GitHub, from `main` `7760a9115` (last migration 0414) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it deletes a person's work for good, on a phone the office cannot see. Two reviews |
-| Usage | brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
+| Usage | the fix round by seat 14 (lane 1122), Opus 5.6 at high, 25-12-2026; brief drafted by seat 14 (lane 598), Opus 5.6 at high, 23-12-2026; the early check, the office's side and the app's part by seat 2 (lanes 866, 887 and 965), Opus 5.6 at high, 24-12-2026; the second look and the checks by seat 14 (lane 1095), Opus 5.6 at high, 25-12-2026 |
 | State | reviewed by seat 3 (lane 906), 25-12-2026: may merge after named fixes |
 | Next step | findings 1 to 5 of the review, the second review, then the prep, which writes the three notice lists again |
 
@@ -351,6 +351,27 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **10:** the pilot's steps name the place and first find the typed words, so that a pass means something.
 
 `main` is not taken in: it is about to move a great deal, and the lead does that join with the three notice lists in hand. What seat 2 finds in `fix/fu-phone-keeps` (lane 1014) is mended there by its own lane. Then `report: fu-phone-empty ready`; no further review.
+
+### 25-12-2026, seat 14 (lane 1122): seat 3's eleven findings, mended
+
+Migration `fu_phone_shared_rls` (0483 here, after this slice's four): custom SQL alone, no table changed, nothing of `main`'s defined anew. `main` is not taken in, and nothing more of `fix/fu-phone-keeps`.
+
+| # | What was done | What fails without it |
+|---|---|---|
+| 1 | The refusal names the person to a caller who reads their phones ("… signed in on this phone last. Open the phones of …"), else says that somebody of another company did and that an Executive can empty it for both. `app.phone_last_person()` answers an id or null, never a name, company or time, and nothing at all to a caller who does not read the phone itself. §19 says both, and how to tell the phone | `mobile-devices` and `empty-device` (the check opened to all: 3 cases fail); a journey |
+| 2 | The earlier person's line reads **Emptied**, that it went under a colleague's sign-in, and what the phone last said of their work; its buttons are gone. `app.phones_emptied_with_another()` answers the ids of that person's own phones alone. §19: tell both, and the other company's Executive records it by hand | the same; `phone-register`; a journey |
+| 3 | The entry says "The office took this back, so what is on the phone stays on it." A reader who does not see the phone's row is told what the entry said before | `phone-register`; a journey |
+| 4 | The order answers whether its giver may record it: an Executive has the link at once, and the sentence about the Executives shows to others only | `empty-device`; a journey, with the list's next read lost |
+| 5 | Every refusal on the sheet reads the list again | a journey: two people order at once, and one takes back what the phone has heard |
+| 6 | A wrong PIN counts in memory first, and the higher of it and the phone's count holds. When the phone refuses the count, it is taken away, so that a PIN with no count tells the next start of the app that nobody knows it: the next wrong PIN is then the last. The right PIN opens on a full phone, which it did not | `session.test.ts` (4); the random days, below |
+| 7 | The code screen asks the office while the app was not open yet | `empty-phone-app` |
+| 8 | An ended sign-in the phone refused is written again at each look | `empty-phone.test.ts` |
+| 9 | The sheet's buttons wrap | a journey, with twice the text |
+| 10 | The pilot's steps, in lane 965's report: where each thing lies, the word found before the order, the counts against the office's line, and a removal long enough to stop | |
+| 11 | A line in §19 | |
+
+- **The random days** play one phone in eleven full at times, from numbers of their own; the 14 listed seeds play event for event as before this round. A new promise, that nobody is answered more wrong PINs than the rule, is broken by either half of 6 taken out (seeds 13908 and 4074, now listed). In their first long run two seeds broke it with the code whole: the model had counted a PIN typed in the instant the app was closed, which it never answered; it counts the answered ones now.
+- **A limit, named:** a phone that can neither write nor remove a value in its secure store keeps no count at all; the app then signs out at the first wrong PIN, and if even that cannot be written, nothing in the app can hold it.
 
 ## Review
 ### 25-12-2026, seat 3 (lane 906), of `a44aed228`
