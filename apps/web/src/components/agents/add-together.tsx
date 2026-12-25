@@ -5,13 +5,16 @@ import { toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { approveSuggestion, editSuggestion } from '../../actions/agents';
 import type { CallsOfOne, InboxPress } from '../../screens/inbox';
 import { momentValues } from '../date-time';
 import type { HeldAction } from '../screens/held-action';
 import { settle } from '../screens/settle';
 import { leaveIfSignedOut, type CommandFailure } from '../screens/use-command';
+import { send } from './inbox-send';
 import { useInboxWords } from './inbox-words';
+
+/** One answer goes by the same way; the list takes it from here, fetched once it stands. */
+export { send };
 
 /** The calls that were refused, by item, each with its press, so it can be tried again. */
 export type TurnedDown = Record<string, { press: HeldAction<InboxPress>; failure: CommandFailure }>;
@@ -56,13 +59,8 @@ export function AddTogether({
     const added: string[] = [];
     const turnedDown: TurnedDown = {};
     for (const [at, press] of presses.entries()) {
-      const { entityId, itemId, changes } = press.input;
-      const ref = { entityId, itemId };
-      const result = await settle(() =>
-        changes === undefined
-          ? approveSuggestion(ref, press.key)
-          : editSuggestion({ ...ref, changes }, press.key),
-      );
+      const { itemId } = press.input;
+      const result = await settle(() => send(press));
       if (result.ok) added.push(itemId);
       else {
         leaveIfSignedOut(result.error);

@@ -78,7 +78,6 @@ const InboxQuestion = asked(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = asked(() => loadTogether().then((m) => m.AddTogether));
 const loadKeys = () => import('./inbox-keyboard');
-const loadSend = () => import('./inbox-send');
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
 
@@ -180,7 +179,7 @@ export function InboxScreen({
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
   /** What sends an answer, once it is here: a page that closes sends at once, and waits for nothing. */
-  const sender = useRef<Awaited<ReturnType<typeof loadSend>>>(undefined);
+  const sender = useRef<Awaited<ReturnType<typeof loadTogether>>>(undefined);
   /** What the keys do, once it is here. */
   const keys = useRef<Awaited<ReturnType<typeof loadKeys>>>(undefined);
   useEffect(() => {
@@ -190,11 +189,10 @@ export function InboxScreen({
       loadNotice,
       loadQuestion,
       loadNotes,
-      loadTogether,
     ]) {
       load().catch(() => undefined);
     }
-    loadSend().then(
+    loadTogether().then(
       (m) => {
         sender.current = m;
       },
@@ -249,7 +247,7 @@ export function InboxScreen({
   }
 
   const hold = useHeld<InboxPress, unknown>({
-    send: (press) => sender.current?.send(press) ?? loadSend().then((m) => m.send(press)),
+    send: (press) => sender.current?.send(press) ?? loadTogether().then((m) => m.send(press)),
     onSent: ({ input }) => {
       const item = list.known[input.itemId];
       setAnswered((now) => [...now, input.itemId]);
