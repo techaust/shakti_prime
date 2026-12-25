@@ -104,6 +104,22 @@ describe('Admin › Teams', () => {
     expect(teamsPage(data, { company: SECOND })).toContain('Other<');
   });
 
+  it('has a button at the head of them that leads to who needs somebody in that company', () => {
+    const caller = {
+      userId: id(2),
+      displayName: 'Caller without',
+      entityId: 2,
+      roleKey: 'tele_caller_cc',
+      gap: 'no_target',
+    } as const;
+    const html = teamsPage({ withoutTeam: [caller] }, { company: SECOND });
+    const button = /href="([^"]*)"[^>]*>See them in People</.exec(html);
+    expect(button?.[1]?.replace('&amp;', '&')).toBe(
+      peopleHref('needs_you', { entityId: SECOND.id }),
+    );
+    expect(teamsPage({}, { company: SECOND })).not.toContain('See them in People');
+  });
+
   it('shows no tabs to a person of one company', () => {
     expect(teamsPage({}, { companies: [FIRST] })).not.toContain('/admin/teams?company=');
   });

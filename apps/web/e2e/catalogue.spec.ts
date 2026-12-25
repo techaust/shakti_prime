@@ -102,7 +102,15 @@ test.describe('as an Executive, acting for every company', () => {
       await dialog.getByRole('button', { name: 'Save rate' }).click();
       return dialog;
     };
-    const refused = await add('12', '01-04-2027', '31-03-2027');
+    // A first day that has passed is asked about, and the answer leads back to its box.
+    const refused = await add('12', '01-04-2025', '31-03-2027');
+    const passed = page.getByRole('alertdialog', { name: 'Start on 01-04-2025?' });
+    await expect(passed).toContainText('That day is in the past.');
+    await expectNoAxeViolations(page, { include: '[role="alertdialog"]' });
+    await passed.getByRole('button', { name: 'Change the date' }).click();
+    await expect(refused.getByLabel('Applies from')).toBeFocused();
+    await refused.getByLabel('Applies from').fill('01-04-2027');
+    await refused.getByRole('button', { name: 'Save rate' }).click();
     await expect(refused.getByText("The last day can't be before the first day.")).toBeVisible();
     await refused.getByLabel('Last day').fill('31-03-2028');
     await refused.getByRole('button', { name: 'Save rate' }).click();
@@ -126,6 +134,8 @@ test.describe('as an Executive, acting for every company', () => {
       await question.getByLabel('Why you take it back').fill('Typed for a journey');
       await question.getByRole('button', { name: 'Take it back' }).click();
       await expect(row).toHaveCount(left);
+      // Its own button went with the row.
+      await expect(page.getByRole('button', { name: 'Add a rate' })).toBeFocused();
     }
   });
 });

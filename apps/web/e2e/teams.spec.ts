@@ -212,6 +212,15 @@ test.describe('a company’s first team, made through the screens alone', () => 
     const without = page.getByRole('list', { name: 'People who need a team' });
     await expect(page.getByText('No target can be set for them')).toBeVisible();
     await expectNoAxeViolations(page);
+    // The band leads to them, and each name to its own page.
+    await page.getByRole('link', { name: 'See them in People' }).click();
+    await expect(page.getByRole('heading', { name: 'People', level: 1 })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Needs you/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(page.getByLabel('Company', { exact: true })).toHaveValue(/^\d+$/);
+    await page.goBack();
     await without.getByRole('link', { name: run.later }).click();
     await expect(page.getByText(`${run.later} needs a team at ${COMPANY}`)).toBeVisible();
 
