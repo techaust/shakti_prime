@@ -5,8 +5,8 @@
 | Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
 | Tier | A: points 6 and 7 delete files. Without them it is B |
 | Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026, and finished by seat 14, Opus 5.6 at high, 25-12-2026 |
-| State | built and checked but for the full security suite, which waits for a fresh database |
-| Next step | the suite, then the done report |
+| State | done; no review yet |
+| Next step | the review |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -162,13 +162,15 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 
 | Check | Result |
 |---|---|
-| Typecheck, lint, format, copy-lint of the whole repository | pass |
+| Typecheck, lint, format, copy-lint of the whole repository | pass; the first three again at `bec42aa38` |
 | Unit tests | field 765; contracts 392; db 249; domain 4,552; ui 275; web 3,738 and 1 skipped; tokens 218; copy-lint 20; voice 51; voice-agent 72; tally-connector 151 and 1 skipped (both skips are `main`'s) |
 | Build; js-budget | pass; 139 pages within their budget |
 | `db:generate`; `db:docs`; `machines:docs` | nothing to generate; nothing changed |
 | Links of the documents | 1 bad, `main`'s own (in `fu-label-files.md`) |
 | `main`'s functions and checks | none redefined: the seven functions, the check and the three indexes are new names |
-| Security suite | see below |
+| Security suite, whole, first on a fresh database, at `50296a897` | exit 1, for one test: db 3,998 passed; domain 3,779 passed and 1 failed; web 1,033 passed and 3 skipped (`main`'s own, which need real OCR) |
+| The one that failed, at `bec42aa38` | `several-company-reads.test.ts` passes. It keeps `main`'s list of the reads of more than one company, and the sweep's `unusedFilesDue` was not on it; the read is in a request of one company, as the two beside it are, and is listed with them. Nothing but that list changed after the suite |
+| Journeys | none run: in `apps/web` the slice changes the hourly worker, one sentence and two of the audit's labels, and no page's code but that map |
 
 **For seat 15** (`fix/fu-files-certain`): the tests taken out with point 7 stand at `bd2703eb4`.
 - `packages/db/tests/security/unnamed-files.test.ts`: "are the printed purposes’ own, of the company, in the shape the worker writes", "are never one a row names, whatever its state, store or company", "are none under a legal hold", "come at most a thousand at a time".
