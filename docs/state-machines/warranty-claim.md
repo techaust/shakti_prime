@@ -34,7 +34,7 @@ Any other event, or an event from a state not listed for it, answers `conflict` 
 
 ## Notes
 
-- `raise`: From a customer who does not know which product failed, or on the serial reported, whose customer the claim takes and which is identified in the same step.
+- `raise`: From a customer who does not know which product failed, or on the serial reported, whose customer the claim takes and which is identified in the same step; or by whoever sold an order, on a product delivered on it.
 - `serial.identify`: The serial is the company's, with the claim's customer; out of warranty it is refused with its date, and the claim is then rejected by hand.
 - `replace`: The failed serial comes back into a quarantine bin as faulty in the same step, or with the RMA.
 
