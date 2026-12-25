@@ -9437,7 +9437,7 @@
       "fold": "{count, plural, =0 {Nothing to do} one {# thing to do} other {# things to do}}, next {name}",
       "views": "Which leads",
       "todo": "To do {count}",
-      "all": "All {count}"
+      "all": "All leads {count}"
     },
     "none": {
       "title": "No leads yet",

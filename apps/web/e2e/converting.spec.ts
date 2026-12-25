@@ -84,7 +84,7 @@ test.describe('converting as a Lead Converter', () => {
     await expectNoAxeViolations(page);
 
     // All holds the three leads, all at Qualified.
-    await page.getByText('All 3', { exact: true }).click();
+    await page.getByText('All leads 3', { exact: true }).click();
     await expect(group(page, 'Qualified 3')).toHaveCount(3);
     await expectNoAxeViolations(page);
     // J takes the keyboard to a lead of the list and Enter opens it.
@@ -426,7 +426,7 @@ test.describe('converting: a dialled call as a Lead Converter of company 1', () 
       }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
     await unfoldList(page);
-    await page.getByText(/^All \d+$/).click();
+    await page.getByText(/^All leads \d+$/).click();
     sends.holdOtherLeads();
     await row(first).click();
     await sends.held();

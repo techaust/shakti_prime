@@ -5,7 +5,7 @@ Your work is to turn qualified leads into orders: size the system, make the quot
 ## Your day
 
 1. Open [Home](/home) for your targets, and your team's if you lead one.
-2. Open [Converting](/converting). It opens on what to do first; **All** shows your leads by stage.
+2. Open [Converting](/converting). It opens on what to do first; **All leads** shows them by stage.
 3. Open a lead and work it on one screen: calls, sizing, quote.
 
 ## From lead to order
