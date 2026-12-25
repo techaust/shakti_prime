@@ -110,7 +110,8 @@ The order, the words and the rule "a line stands while its command would refuse"
   - `order-views.test.ts` counted 4 orders for "gopal" in place of 2. It is older than this slice: after the demo data, and after `duplicates`, `voice-commands` and `imports`, no order of such a customer is left. The customer search takes a name 0.4 alike, and a name with a random tag such as "gopx12k" is 0.5 alike, so now and then a tag of another suite is found; that this was the case in that run is the likely reading, not proved, since its database is gone. The two customers and the search now have the names `join/two` already gives them (0.36 alike to a plain "Gopal", 0.09 to such a tag), and the exact counts stay.
   - On 625162aa2: the web typecheck, the build and the page weights (189 pages, every one within its limit).
 - **Not done:** the journeys listed below, and the Linux screenshots, which the lead makes when the slice is integrated.
-- **Next step:** the listed journeys in the three projects.
+- **Journeys so far** (the 23 listed files, pictures left out, database seeded once): desktop-light 254 passed, 14 skipped, none failed.
+- **Next step:** the listed journeys in desktop-dark and phone.
 - **Not on GitHub:** nothing.
 
 **Linux screenshots that show a page changed here** (found by reading, not by running; each in the three projects)
