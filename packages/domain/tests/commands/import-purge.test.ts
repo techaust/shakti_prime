@@ -36,6 +36,7 @@ import { getImportReconciliation, listImportRows } from '../../src/queries/impor
 import { importFilesToDelete, nextImportJobToCheck } from '../../src/queries/imports/import-purge';
 import { verhoeffCheckDigit } from '../../src/privacy/verhoeff';
 import type { z } from 'zod';
+import { asShownNow } from '../shown-now';
 
 // The import's identity-number filter at the command, and the import purge (audit SEC-1) on real
 // Postgres: who may run it, for which company, and that a purged job keeps its reconciliation.
@@ -48,8 +49,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

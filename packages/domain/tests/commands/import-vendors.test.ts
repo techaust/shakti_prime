@@ -37,6 +37,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { stockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../shown-now';
 
 afterAll(async () => {
   // This file's items leave the catalogue when it ends (see procurement.test.ts).
@@ -53,8 +54,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

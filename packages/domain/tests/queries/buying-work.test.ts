@@ -48,6 +48,7 @@ import { intersectGrants, type EntityGrants } from '../../src/auth/resolve-princ
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../shown-now';
 
 const NOW = new Date();
 /** The day `days` after today in India. */
@@ -238,8 +239,8 @@ function names(page: PurchaseWorkPageDto): (string | undefined)[] {
 }
 
 function run<T>(who: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(who, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

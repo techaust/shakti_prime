@@ -45,6 +45,7 @@ import {
   listImportJobs,
   listImportRows,
 } from '../../src/queries/imports/import-queries';
+import { asShownNow } from '../shown-now';
 
 /**
  * Throwing an import away (`imports.job.discard`, docs/runs/phase7/vs-buying.md) on real Postgres:
@@ -62,11 +63,11 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   input: unknown,
   idempotencyKey?: string,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
+  return asPrincipal(principal, async (context) =>
     runCommand(
       command,
       { context, audit, outbox, ...(idempotencyKey === undefined ? {} : { idempotencyKey }) },
-      input,
+      await asShownNow(command, input),
     ),
   );
 }

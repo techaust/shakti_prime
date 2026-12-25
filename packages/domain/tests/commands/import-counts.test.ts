@@ -34,6 +34,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
 import { stockMove } from '../../src/stock/move';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShownNow } from '../shown-now';
 
 // The counts of an import against what it did, for every kind, by a real file of each on real
 // Postgres: a file that adds records says so, and one that changes a record already there says that
@@ -52,7 +53,9 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(exec, (context) => runCommand(command, { context, audit, outbox }, input));
+  return asPrincipal(exec, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
+  );
 }
 
 /** Any opening stock of company 3 a stopped run left behind is reversed. */

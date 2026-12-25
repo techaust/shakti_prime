@@ -27,7 +27,10 @@ const ASKS = `
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
-    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume`;
+    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    procurement.po.update procurement.po.cancel procurement.vendor.update
+    procurement.vendor.contact.set procurement.item_vendor.set procurement.grn.post
+    imports.job.map imports.job.commit`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -53,15 +56,7 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.account.tier.set': 'A customer: Price tier',
   },
   'feat/vs-buying': {
-    'procurement.po.update': 'A purchase order: Edit',
-    'procurement.po.cancel': 'A purchase order: Cancel',
-    'procurement.vendor.contact.set': 'A vendor: People',
-    'procurement.vendor.update': 'A vendor: Edit',
-    'procurement.item_vendor.set': "An item's vendors",
-    'procurement.grn.post': 'A purchase order: Receive goods',
     'procurement.reorder_rule.set': 'An item: Reorder level',
-    'imports.job.commit': 'An import: Add the rows',
-    'imports.job.map': 'An import: Match the columns',
   },
   'feat/vs-stock': {
     'inventory.count.post': "A stock count's review: Post",

@@ -175,18 +175,27 @@ export const SetVendorContactsInput = z
   .strict();
 export type SetVendorContactsInput = z.input<typeof SetVendorContactsInput>;
 
-/** What a vendor was to an item as the form showed it. */
-export const ItemVendorAsRead = z.object({
+/** What a vendor was to an item as its page showed it: a row of what the vendor supplies. */
+export const ItemLinkAsRead = z.object({
   supplies: z.boolean(),
   vendorItemCode: z.string().nullable(),
   isPreferred: z.boolean(),
+});
+export type ItemLinkAsRead = z.infer<typeof ItemLinkAsRead>;
+
+/**
+ * The same with the item's preferred vendor, whichever it is: what the form showed before this
+ * vendor was marked, since the mark is taken from whoever has it.
+ */
+export const ItemVendorAsRead = ItemLinkAsRead.extend({
+  preferredVendor: z.object({ id: IdSchema, name: z.string() }).nullable(),
 });
 export type ItemVendorAsRead = z.infer<typeof ItemVendorAsRead>;
 
 /**
  * `procurement.item_vendor.set`: whether the vendor supplies the item, the vendor's own code for
- * it and whether it is the item's preferred vendor (one per item: marking one unmarks the other).
- * `supplies: false` removes the link.
+ * it and whether it is the item's preferred vendor (one per item: marking one unmarks the other, so
+ * a press that marks sends who had the mark in `seen`). `supplies: false` removes the link.
  */
 export const SetItemVendorInput = z
   .object({
@@ -195,7 +204,12 @@ export const SetItemVendorInput = z
     supplies: z.boolean().default(true),
     vendorItemCode: z.string().trim().min(1).max(60).nullable().optional(),
     isPreferred: z.boolean().default(false),
-    seen: ItemVendorAsRead.strict().optional(),
+    seen: z.union([
+      ItemVendorAsRead.extend({
+        preferredVendor: z.object({ id: IdSchema, name: z.string() }).strict().nullable(),
+      }).strict(),
+      ItemLinkAsRead.strict(),
+    ]),
   })
   .strict()
   .refine((v) => v.supplies || !v.isPreferred, {

@@ -65,6 +65,7 @@ import {
 } from '../stock/stock-fixture';
 import { expectHeldToPage } from '../held-to-page';
 import { schema } from '@shakti/db';
+import { asShownNow } from '../shown-now';
 
 let f: StockFixture;
 let manager: Principal; // Inventory Manager of every company: drafts
@@ -130,8 +131,8 @@ function run<T = Record<string, unknown>>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

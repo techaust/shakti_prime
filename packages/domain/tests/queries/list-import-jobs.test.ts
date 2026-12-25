@@ -33,6 +33,7 @@ import {
   listImportTemplates,
   readImportTabs,
 } from '../../src/queries/imports/import-queries';
+import { asShownNow } from '../shown-now';
 
 afterAll(closeDb);
 vi.setConfig({ testTimeout: 60_000 });
@@ -47,8 +48,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

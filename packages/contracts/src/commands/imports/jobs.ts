@@ -313,7 +313,7 @@ export const MapImportJobInput = z
       .object({ name: z.string().trim().min(2).max(80) })
       .strict()
       .optional(),
-    seen: ImportMappingAsRead.strict().optional(),
+    seen: ImportMappingAsRead.strict(),
   })
   .strict()
   .refine((v) => (v.templateId === undefined) !== (v.mapping === undefined), {
@@ -349,7 +349,7 @@ export type ImportCheckAsRead = z.infer<typeof ImportCheckAsRead>;
 
 /** `imports.job.commit`: a previewed job with valid rows starts committing. */
 export const CommitImportJobInput = z
-  .object({ ...JobRef, seen: ImportCheckAsRead.strict().optional() })
+  .object({ ...JobRef, seen: ImportCheckAsRead.strict() })
   .strict();
 export type CommitImportJobInput = z.infer<typeof CommitImportJobInput>;
 

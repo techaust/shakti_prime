@@ -200,22 +200,20 @@ export const commitImportJob = defineCommand({
       .limit(1);
     if (!content) throw new DomainError('internal', 'an import job without its file');
     await assertContentNotImported(ctx.tx, input.entityId, content, true);
+    const { validRows, committedRows, mappingJson } = loaded.job;
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: {
+        readyRows: validRows - committedRows,
+        mapping: mappingJson === null ? null : parseStoredMapping(mappingJson),
+      },
+      dto: ImportCheckAsRead,
+      by: lastChangeOf([loaded.job]),
+    });
     // Of a job back at its check part way, the rows added are ready rows still.
-    if (loaded.job.validRows <= loaded.job.committedRows) {
+    if (validRows <= committedRows) {
       throw new DomainError('validation_failed', 'no valid rows to import', {
         reason: 'import_nothing_to_commit',
-      });
-    }
-    if (input.seen !== undefined) {
-      const { validRows, committedRows, mappingJson } = loaded.job;
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: {
-          readyRows: validRows - committedRows,
-          mapping: mappingJson === null ? null : parseStoredMapping(mappingJson),
-        },
-        dto: ImportCheckAsRead,
-        by: lastChangeOf([loaded.job]),
       });
     }
     if ((await rowsMatchedSince(ctx.tx, loaded)).length > 0) {

@@ -21,6 +21,7 @@ import { rollbackImportJob } from '../../src/commands/imports/rollback-job';
 import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { listImportRows } from '../../src/queries/imports/import-queries';
+import { asShownNow } from '../shown-now';
 
 /**
  * R3's installed base import (docs/03-roadmap-appendix/phase3.md §7.5) on real Postgres: serials
@@ -50,8 +51,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   input: unknown,
   who: Principal = exec,
 ): Promise<z.output<O>> {
-  return asPrincipal({ ...who, entityIds: [ENTITY] }, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal({ ...who, entityIds: [ENTITY] }, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

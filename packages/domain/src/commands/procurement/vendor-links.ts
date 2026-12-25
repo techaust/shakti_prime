@@ -1,5 +1,6 @@
 import {
   DomainError,
+  ItemLinkAsRead,
   ItemVendorAsRead,
   ItemVendorSetDto,
   newId,
@@ -10,9 +11,15 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, isNull, ne } from 'drizzle-orm';
-import { assertAsRead, lastChangeOf } from '../../command/as-read';
+import type { z } from 'zod';
+import { assertAsRead, lastChangeOf, type ChangedBy } from '../../command/as-read';
+import { lockSetting } from '../../command/changed-meanwhile';
 import { defineCommand } from '../../command/define-command';
-import { readContacts, readItemLinks } from '../../queries/procurement/vendor-read';
+import {
+  readContacts,
+  readItemLinks,
+  readPreferredVendor,
+} from '../../queries/procurement/vendor-read';
 import { eventEntity } from '../catalogue/shared';
 import { lockVendor } from './vendors';
 
@@ -29,6 +36,8 @@ export const setVendorContacts = defineCommand({
   input: SetVendorContactsInput,
   output: VendorContactsDto,
   auditFields: ['vendorContacts'],
+  // Without `seen`, which holds the phone numbers and email addresses the form opened with.
+  auditInput: (input) => ({ ...input, seen: undefined }),
   async handler(ctx, input) {
     // The vendor row is the set's lock: two saves of the same sheet run one after the other.
     await lockVendor(ctx, input.vendorId);
@@ -89,11 +98,32 @@ export const setVendorContacts = defineCommand({
   },
 });
 
+type ItemLinkRow = typeof schema.itemVendors.$inferSelect;
+
+/**
+ * Who changed what the page showed of a vendor and an item: the link itself and, for a press that
+ * marks, the links that had the mark and have it now. Nobody where one of those is gone, since a
+ * link taken off leaves no row to say by whom.
+ */
+function linkChangedBy(
+  links: readonly ItemLinkRow[],
+  existing: ItemLinkRow | undefined,
+  { seen, isPreferred }: Pick<z.output<typeof SetItemVendorInput>, 'seen' | 'isPreferred'>,
+): ChangedBy {
+  if (seen.supplies && existing === undefined) return {};
+  const had = 'preferredVendor' in seen ? seen.preferredVendor : null;
+  const before = links.find((link) => link.vendorId === had?.id);
+  if (isPreferred && had !== null && before === undefined) return {};
+  const marked = isPreferred ? [before, links.find((link) => link.isPreferred)] : [];
+  return lastChangeOf([existing, ...marked].filter((link) => link !== undefined));
+}
+
 /**
  * `procurement.item_vendor.set`: whether an active vendor supplies an item still in the catalogue,
  * the vendor's own code for it and whether it is the item's preferred vendor. Marking one vendor
- * preferred takes the mark from the item's other preferred vendor in the same change. The form
- * sends what it showed of the pair (`seen`): a colleague may have made another vendor preferred.
+ * preferred takes the mark from the item's other preferred vendor in the same change. The page
+ * sends what it showed of the pair (`seen`), and a press that marks also sends who had the mark
+ * (`preferredVendor`): one a colleague gave another vendor meanwhile is not taken from it unseen.
  */
 export const setItemVendor = defineCommand({
   name: 'procurement.item_vendor.set',
@@ -103,7 +133,7 @@ export const setItemVendor = defineCommand({
   input: SetItemVendorInput,
   output: ItemVendorSetDto,
   auditFields: ['itemSupplied', 'vendorItemCode', 'preferredVendor'],
-  // Two people marking different vendors preferred for one item at once: one of them is refused.
+  // The item's lock puts two people in turn; the database refuses what it would ever let past.
   constraintReasons: {
     item_vendors_one_preferred: 'item_vendor_changed',
     item_vendors_item_vendor_unique: 'item_vendor_changed',
@@ -121,31 +151,30 @@ export const setItemVendor = defineCommand({
       });
     }
     const iv = schema.itemVendors;
-    // A save for another vendor of the item takes the preferred mark away, so the item's links are
-    // locked together, always in one order.
+    // A save for another vendor of the item takes the preferred mark away, so changes of an item's
+    // vendors take turns, a first link too, which has no row to lock yet. The links are locked as
+    // well, always in one order, against an import that takes its vendors back.
+    await lockSetting(ctx, 'item-vendors', input.itemId);
     await ctx.tx
       .select({ id: iv.id })
       .from(iv)
       .where(eq(iv.itemId, input.itemId))
       .orderBy(iv.id)
       .for('update');
-    const [existing] = await ctx.tx
-      .select()
-      .from(iv)
-      .where(and(eq(iv.vendorId, input.vendorId), eq(iv.itemId, input.itemId)))
-      .limit(1);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: {
-          supplies: existing !== undefined,
-          vendorItemCode: existing?.vendorItemCode ?? null,
-          isPreferred: existing?.isPreferred ?? false,
-        },
-        dto: ItemVendorAsRead,
-        by: lastChangeOf(existing === undefined ? [] : [existing]),
-      });
-    }
+    const links = await ctx.tx.select().from(iv).where(eq(iv.itemId, input.itemId));
+    const existing = links.find((link) => link.vendorId === input.vendorId);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: {
+        supplies: existing !== undefined,
+        vendorItemCode: existing?.vendorItemCode ?? null,
+        isPreferred: existing?.isPreferred ?? false,
+        preferredVendor: await readPreferredVendor(ctx.tx, input.itemId),
+      },
+      // Only a press that takes the mark is held to who has it.
+      dto: input.isPreferred ? ItemVendorAsRead : ItemLinkAsRead,
+      by: linkChangedBy(links, existing, input),
+    });
     const audited = (row: typeof existing) =>
       row === undefined
         ? { itemSupplied: false, vendorItemCode: null, preferredVendor: false }

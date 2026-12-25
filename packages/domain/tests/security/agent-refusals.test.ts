@@ -277,7 +277,11 @@ const CUSTOMER_INPUTS: Record<string, unknown> = {
     stored: { size: 10, sha256: 'a'.repeat(64) },
   },
   // An import makes customers the way the lead form does.
-  'imports.job.commit': { entityId: 1, jobId: newId() },
+  'imports.job.commit': {
+    entityId: 1,
+    jobId: newId(),
+    seen: { readyRows: 1, mapping: null },
+  },
   'imports.job.commit_batch': { entityId: 1, jobId: newId() },
   // J2: a customer's loan is recorded and moved on by a person (crm.account.write).
   ...J2_LOAN_INPUTS,

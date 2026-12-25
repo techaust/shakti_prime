@@ -187,6 +187,22 @@ export async function readContacts(tx: RequestTx, vendorId: string): Promise<Ven
   return rows.map(toContactDto);
 }
 
+/** The vendor an item is bought from first, archived or not; null where none is marked. */
+export async function readPreferredVendor(
+  tx: RequestTx,
+  itemId: string,
+): Promise<{ id: string; name: string } | null> {
+  const iv = schema.itemVendors;
+  const v = schema.vendors;
+  const [vendor] = await tx
+    .select({ id: v.id, name: v.name })
+    .from(iv)
+    .innerJoin(v, eq(v.id, iv.vendorId))
+    .where(and(eq(iv.itemId, itemId), eq(iv.isPreferred, true)))
+    .limit(1);
+  return vendor ?? null;
+}
+
 /** The items a vendor supplies, by name; or one link when `itemId` is given. */
 export async function readItemLinks(
   tx: RequestTx,

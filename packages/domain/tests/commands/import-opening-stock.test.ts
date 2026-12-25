@@ -30,6 +30,7 @@ import {
   stockFixture,
   type StockFixture,
 } from '../stock/stock-fixture';
+import { asShownNow } from '../shown-now';
 
 /**
  * H1's opening stock import (docs/03-roadmap-appendix/phase3.md §6.2) on real Postgres: rows found
@@ -49,8 +50,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal({ ...exec, entityIds: [ENTITY] }, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal({ ...exec, entityIds: [ENTITY] }, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

@@ -29,6 +29,7 @@ import type { z } from 'zod';
 import { toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
 import { expectHeldToPage } from '../held-to-page';
+import { asShownNow } from '../shown-now';
 
 afterAll(closeDb);
 // Each commit runs a lead command per row; a loaded CI machine needs more than the default.
@@ -44,8 +45,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

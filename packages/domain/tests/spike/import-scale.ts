@@ -225,6 +225,7 @@ async function previewedJob(gm: Principal, rows: number, numberOffset: number) {
       columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
       defaults: { pipelineKey: 'farmer_pumps', accountType: 'farm', siteType: 'borewell' },
     },
+    seen: { mapping: job.mapping },
   });
   const mapSecs = seconds(t);
 
@@ -355,6 +356,7 @@ async function main(): Promise<void> {
   let current: ImportJobDto = await executeCommand(gm, scope, commitImportJob, {
     entityId: ENTITY,
     jobId,
+    seen: { readyRows: file.job.validRows, mapping: file.job.mapping },
   });
   const batchTimes: number[] = [];
   while (current.state === 'committing' && seconds(t) < BUDGET_SECONDS) {

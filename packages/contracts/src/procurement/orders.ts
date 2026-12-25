@@ -121,14 +121,12 @@ export const UpdatePurchaseOrderInput = z
     expectedAt: CalendarDateSchema.nullable().optional(),
     notes: Notes.nullable().optional(),
     lines: Lines.optional(),
-    seen: z
-      .union([
-        PurchaseOrderWithRatesAsRead.extend({
-          lines: z.array(LineWithRateAsRead.strict()),
-        }).strict(),
-        PurchaseOrderAsRead.extend({ lines: z.array(LineAsRead.strict()) }).strict(),
-      ])
-      .optional(),
+    seen: z.union([
+      PurchaseOrderWithRatesAsRead.extend({
+        lines: z.array(LineWithRateAsRead.strict()),
+      }).strict(),
+      PurchaseOrderAsRead.extend({ lines: z.array(LineAsRead.strict()) }).strict(),
+    ]),
   })
   .strict();
 export type UpdatePurchaseOrderInput = z.input<typeof UpdatePurchaseOrderInput>;
@@ -176,7 +174,7 @@ export type ClosePurchaseOrderInput = z.infer<typeof ClosePurchaseOrderInput>;
 
 /** `procurement.po.cancel`: a draft, approved or sent order called off, with a reason. */
 export const CancelPurchaseOrderInput = ClosePurchaseOrderInput.extend({
-  seen: PurchaseOrderStateAsRead.strict().optional(),
+  seen: PurchaseOrderStateAsRead.strict(),
 }).strict();
 export type CancelPurchaseOrderInput = z.infer<typeof CancelPurchaseOrderInput>;
 

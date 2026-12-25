@@ -24,6 +24,7 @@ import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getImportReconciliation, listImportRows } from '../../src/queries/imports/import-queries';
 import { toldOf } from '../as-read-press';
+import { asShownNow } from '../shown-now';
 
 // Names an import compares, on real Postgres: `matchKey()` in the code and `app.match_key()` in the
 // database keep the same of every name, in any script; a name in Hindi script is put beside its
@@ -46,8 +47,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

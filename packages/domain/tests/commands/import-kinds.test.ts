@@ -38,6 +38,7 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { lookupPin } from '../../src/queries/crm/pin-lookup';
 import { staleUploadCompanies } from '../../src/queries/files/file-queries';
 import { getImportJob, listImportRows } from '../../src/queries/imports/import-queries';
+import { asShownNow } from '../shown-now';
 
 // The import kinds of the imports upgrade (docs/03-roadmap-appendix/phase1.md §6.3) on real Postgres: customers
 // with a relationship per row's company and repeats folded into one, the PIN code master, the
@@ -54,7 +55,9 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   scope?: readonly number[],
 ): Promise<z.output<O>> {
   const acting = scope === undefined ? principal : { ...principal, entityIds: [...scope] };
-  return asPrincipal(acting, (context) => runCommand(command, { context, audit, outbox }, input));
+  return asPrincipal(acting, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
+  );
 }
 
 /** A mobile number no earlier run used. */

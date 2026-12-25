@@ -237,11 +237,13 @@ async function importOne(
         columns: { contactName: 'Name', phone: 'Mobile', village: 'Village' },
         defaults: { pipelineKey: 'farmer_pumps', accountType: 'farm', siteType: 'borewell' },
       },
+      seen: { mapping: job.mapping },
     },
     call.options,
   );
   const previewed = await executeCommand(importer, scope, previewImportJob, ref, call.options);
-  await executeCommand(importer, scope, commitImportJob, ref, call.options);
+  const seen = { readyRows: previewed.validRows, mapping: previewed.mapping };
+  await executeCommand(importer, scope, commitImportJob, { ...ref, seen }, call.options);
   // The worker's batches, run here to the end, one transaction each, with no outbox nudge.
   const done = await commitInBatches((options) =>
     executeCommand(importer, scope, commitImportBatch, ref, options),

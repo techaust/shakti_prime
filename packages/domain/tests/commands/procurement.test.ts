@@ -28,6 +28,7 @@ import {
   listVendors,
 } from '../../src/queries/procurement/vendor-queries';
 import { expectHeldToPage } from '../held-to-page';
+import { asShownNow } from '../shown-now';
 
 const tag = testTag(6).toUpperCase();
 let seq = 0;
@@ -76,8 +77,8 @@ function run<T = Record<string, unknown>>(
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   ) as Promise<T>;
 }
 

@@ -3466,6 +3466,13 @@
       "when": 1798164103172,
       "tag": "0494_vs_buying_import_undo_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1798179380822,
+      "tag": "0495_fu_seen_buying_rates_kept",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,7 @@ import { parseImportFile } from '../../src/imports/parse';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getItem } from '../../src/queries/catalogue/catalogue-queries';
 import { listImportRows } from '../../src/queries/imports/import-queries';
+import { asShownNow } from '../shown-now';
 
 // The items import kind (phase3 §6.1, C5) on real Postgres: who may import, each refusal with its
 // reason, a known code changing its item through `catalogue.item.update`, a new one made through
@@ -41,8 +42,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

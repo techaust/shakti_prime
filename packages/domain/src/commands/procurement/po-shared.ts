@@ -35,6 +35,7 @@ export const ORDER_CONSTRAINT_REASONS = {
   purchase_order_transition_not_allowed: 'purchase_order_transition_not_allowed',
   po_self_approval: 'po_self_approval',
   po_lines_incomplete: 'po_lines_incomplete',
+  purchase_order_item_unusable: 'purchase_order_item_unusable',
   purchase_orders_entity_no_unique: 'purchase_order_number_taken',
   po_lines_received_check: 'goods_receipt_over_order',
 } as const;
@@ -324,6 +325,44 @@ export function assertRatesAllowed(
   }
 }
 
+/** An order's lines as asked for, each with its item and the GST rate in force today. */
+async function resolvedLines(ctx: CommandContext, lines: readonly PurchaseOrderLineInput[]) {
+  const items = await orderItems(
+    ctx,
+    lines.map((l) => l.itemId),
+  );
+  const taxes = await lineTaxRates(ctx, [...items.values()]);
+  return lines.map((line) => {
+    const item = items.get(line.itemId);
+    if (item === undefined) throw new DomainError('internal', 'an order item went missing');
+    return { line, item, tax: taxes.get(item.id) ?? null };
+  });
+}
+
+/**
+ * Replaces a draft's lines for a caller who does not read rates, through `app.po_lines_replace()`:
+ * the database carries over the rate of each line whose item stays in the same purchase unit, for
+ * its new quantity, and answers only whether it carried any, which is for the audit row and never
+ * for the caller.
+ */
+export async function replaceLinesUnread(
+  ctx: CommandContext,
+  orderId: string,
+  lines: readonly PurchaseOrderLineInput[],
+): Promise<{ lineCount: number; ratesKept: boolean }> {
+  assertRatesAllowed(ctx, lines);
+  const rows = (await resolvedLines(ctx, lines)).map(({ line, item, tax }) => ({
+    item_id: item.id,
+    qty: line.qty,
+    tax_rate_id: tax?.id ?? null,
+    tax_rate_pct: tax?.ratePct ?? null,
+  }));
+  const [answer] = (await ctx.tx.execute(
+    sql`select app.po_lines_replace(${orderId}::uuid, ${JSON.stringify(rows)}::jsonb) as kept`,
+  )) as unknown as { kept: boolean }[];
+  return { lineCount: rows.length, ratesKept: answer?.kept === true };
+}
+
 /** A rate the caller kept from the line it replaces. */
 export interface KeptRate {
   unitRate: string;
@@ -343,9 +382,7 @@ export async function writeLines(
   kept: ReadonlyMap<string, KeptRate> = new Map(),
 ): Promise<number> {
   assertRatesAllowed(ctx, lines);
-  const itemIds = lines.map((l) => l.itemId);
-  const items = await orderItems(ctx, itemIds);
-  const taxes = await lineTaxRates(ctx, [...items.values()]);
+  const resolved = await resolvedLines(ctx, lines);
   const quoted = await quoteRates(
     ctx,
     order.entityId,
@@ -353,10 +390,7 @@ export async function writeLines(
     lines.flatMap((l) => l.quoteId ?? []),
   );
 
-  for (const [index, line] of lines.entries()) {
-    const item = items.get(line.itemId);
-    if (item === undefined) throw new DomainError('internal', 'an order item went missing');
-    const tax = taxes.get(item.id) ?? null;
+  for (const [index, { line, item, tax }] of resolved.entries()) {
     const lineId = newId();
     await ctx.tx.insert(schema.poLines).values({
       id: lineId,

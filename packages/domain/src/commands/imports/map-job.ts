@@ -57,15 +57,13 @@ export const mapImportJob = defineCommand({
     if (kind === 'vendors') assertVendorImport(ctx.principal);
     if (kind === 'items') await assertItemImport(ctx);
     if (kind === 'installed_base') assertInstalledBaseImport(ctx.principal);
-    if (input.seen !== undefined) {
-      const { mappingJson } = loaded.job;
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { mapping: mappingJson === null ? null : parseStoredMapping(mappingJson) },
-        dto: ImportMappingAsRead,
-        by: lastChangeOf([loaded.job]),
-      });
-    }
+    const { mappingJson } = loaded.job;
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { mapping: mappingJson === null ? null : parseStoredMapping(mappingJson) },
+      dto: ImportMappingAsRead,
+      by: lastChangeOf([loaded.job]),
+    });
 
     let mapping: ImportMapping;
     let templateId: string | null = null;

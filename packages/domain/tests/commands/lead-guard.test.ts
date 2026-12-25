@@ -39,6 +39,7 @@ import { memoryLogger } from '../../src/ports/logger';
 import { listImportRows } from '../../src/queries/imports/import-queries';
 import { searchLeads } from '../../src/queries/crm/search-leads';
 import { importBatchSettings } from '../../src/testing';
+import { asShownNow } from '../shown-now';
 
 // Two gaps in the rule that a customer a colleague looks after in a company goes to that
 // colleague (AUDIT M25), closed by 0055: a new lead typed with the number of that customer, and a
@@ -57,8 +58,8 @@ function run<I extends z.ZodType, O extends z.ZodType>(
   command: Command<I, O>,
   input: unknown,
 ): Promise<z.output<O>> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asPrincipal(principal, async (context) =>
+    runCommand(command, { context, audit, outbox }, await asShownNow(command, input)),
   );
 }
 

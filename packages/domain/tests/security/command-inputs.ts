@@ -851,7 +851,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'procurement.vendor.update': { vendorId: newId(), name: 'Rajasthan Cables' },
   'procurement.vendor.archive': { vendorId: newId() },
   'procurement.vendor.contact.set': { vendorId: newId(), contacts: [] },
-  'procurement.item_vendor.set': { vendorId: newId(), itemId: newId() },
+  'procurement.item_vendor.set': {
+    vendorId: newId(),
+    itemId: newId(),
+    seen: { supplies: false, vendorItemCode: null, isPreferred: false },
+  },
   // J3: a person files, unfiles and opens a customer's documents, and an Executive sets the
   // requirements; the classifier's filing (J7) is the platform's own command.
   'documents.document.file': {
@@ -908,9 +912,17 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     deliverToWarehouseId: newId(),
     lines: [{ itemId: newId(), qty: '10' }],
   },
-  'procurement.po.update': { purchaseOrderId: newId(), notes: 'Deliver before noon' },
+  'procurement.po.update': {
+    purchaseOrderId: newId(),
+    notes: 'Deliver before noon',
+    seen: { deliverToWarehouseId: newId(), expectedAt: null, notes: null, lines: [] },
+  },
   'procurement.po.send': { purchaseOrderId: newId(), via: 'by_hand' },
-  'procurement.po.cancel': { purchaseOrderId: newId(), reason: 'The vendor cannot supply' },
+  'procurement.po.cancel': {
+    purchaseOrderId: newId(),
+    reason: 'The vendor cannot supply',
+    seen: { state: 'draft' },
+  },
   'procurement.po.close': { purchaseOrderId: newId(), reason: 'The rest is not needed' },
   'procurement.grn.post': {
     purchaseOrderId: newId(),
