@@ -5,16 +5,32 @@ import type {
   AccountDuplicatesDto,
   AccountLoanRowDto,
   CustomerLeadDto,
-  CustomerTaskDto,
   OrderWithoutPricesRowDto,
   TimelinePageDto,
 } from '@shakti/contracts';
-import { Button, EmptyState, StatusBadge, toast, type StatusTone } from '@shakti/ui';
+import {
+  Button,
+  EmptyState,
+  Skeleton,
+  StatusBadge,
+  toast,
+  useDeferredPart,
+  type ButtonProps,
+  type StatusTone,
+} from '@shakti/ui';
 import { X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useState, type ReactNode } from 'react';
+import {
+  createContext,
+  lazy,
+  Suspense,
+  use,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import {
   cancelTask,
   completeTask,
@@ -39,28 +55,71 @@ import { Page } from '../shell/page';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
+import { usePartOnPress } from '../screens/use-part-on-press';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { TimelineRow } from './timeline-row';
-import type { CustomerDialogKind } from './customer-dialogs';
+import type { CustomerDialog, CustomerDialogKind } from './customer-dialogs';
 import { RaiseClaimButton } from '../inventory/raise-claim-button';
 
-// The dialogs and the sizing panel load on first use, so the page ships only what it shows.
-const CustomerDialog = dynamic(() => import('./customer-dialogs').then((m) => m.CustomerDialog));
-const SizingPanel = dynamic(() => import('../sizing/sizing-panel').then((m) => m.SizingPanel));
-// A lead's qualification details load when they are first shown.
-const QualificationCard = dynamic(() =>
-  import('../leads/qualification-card').then((m) => m.QualificationCard),
-);
-// The duplicate cards load only for a customer that has one (CRM-03).
-const AccountDuplicates = dynamic(() =>
+// What a press opens is fetched by that press, so the page ships only what it shows.
+const loadDialog = () => import('./customer-dialogs').then((m) => m.CustomerDialog);
+const loadSizing = () => import('../sizing/sizing-panel').then((m) => m.SizingPanel);
+const loadDetails = () => import('../leads/qualification-card').then((m) => m.QualificationCard);
+/**
+ * A part that stands on the page from the start. The server draws it, and its code comes a moment
+ * after the page's own: by React's `lazy`, as `next/dynamic` alone would put some 2 kB into the
+ * first load. When it cannot come, a sentence and a way to ask again stand in its place.
+ */
+function partOfPage<P extends object>(load: () => Promise<ComponentType<P>>) {
+  return function PartOfPage(props: P) {
+    const fetched = () =>
+      lazy(() =>
+        load().then(
+          (part) => ({ default: part }),
+          () => ({
+            default: () => (
+              <NotHere
+                onAgain={() => {
+                  setPart(fetched);
+                }}
+              />
+            ),
+          }),
+        ),
+      );
+    const [Part, setPart] = useState<ComponentType<P>>(fetched);
+    return (
+      <Suspense fallback={<Skeleton className="h-40" />}>
+        <Part {...props} />
+      </Suspense>
+    );
+  };
+}
+
+function NotHere({ onAgain }: { onAgain: () => void }) {
+  const t = useTranslations();
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <p role="alert" className="text-danger">
+        {t('common.openFailed')}
+      </p>
+      <Button variant="secondary" onClick={onAgain}>
+        {t('signal.retry')}
+      </Button>
+    </div>
+  );
+}
+
+/** The duplicate cards, for a customer that has one (CRM-03). */
+const AccountDuplicates = partOfPage(() =>
   import('../duplicates/account-duplicates').then((m) => m.AccountDuplicates),
 );
-// J3: the customer's documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3).
-const CustomerDocuments = dynamic(() =>
+/** J3: the customer's documents and requirements (docs/03-roadmap-appendix/phase4.md §6.3). */
+const CustomerDocuments = partOfPage(() =>
   import('../documents/customer-documents').then((m) => m.CustomerDocuments),
 );
-// The customer's WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1), read when shown.
-const WhatsAppChats = dynamic(() =>
+/** The customer's WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1), read when shown. */
+const WhatsAppChats = partOfPage(() =>
   import('../../screens/messaging/whatsapp-chats').then((m) => m.WhatsAppChats),
 );
 
@@ -99,6 +158,85 @@ function Section({
   );
 }
 
+/** What every dialog of the page is about, and what the page does once one has saved. */
+const DialogContext = createContext<
+  Pick<ComponentProps<typeof CustomerDialog>, 'view' | 'proofLimit' | 'onDone'> | undefined
+>(undefined);
+
+/**
+ * A button and the dialog it opens. Each fetches the dialogs' code by itself and waits for it, so
+ * that another one pressed meanwhile is not lost.
+ */
+function DialogButton({ dialog, ...button }: ButtonProps & { dialog: CustomerDialogKind }) {
+  const { pending, opened, open, close } = usePartOnPress(loadDialog);
+  const about = use(DialogContext);
+  const Dialog = opened?.part;
+  return (
+    <>
+      <Button
+        {...button}
+        pending={pending}
+        onClick={(event) => {
+          open(event.currentTarget);
+        }}
+      />
+      {Dialog === undefined || about === undefined ? null : (
+        <Dialog
+          {...about}
+          dialog={dialog}
+          onDone={() => {
+            close();
+            about.onDone();
+          }}
+          onCancel={close}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * A button that unfolds a part of a lead under it, and folds it away again. The part takes no focus,
+ * so it opens wherever the person is by the time it has come.
+ */
+function UnfoldButton<T>({
+  load,
+  shown,
+  onShow,
+  words,
+  controls,
+}: {
+  load: () => Promise<T>;
+  shown: boolean;
+  /** Shows the part, or nothing. */
+  onShow: (part: T | undefined) => void;
+  words: { show: string; hide: string };
+  /** The id of the place it unfolds in. */
+  controls: string;
+}) {
+  const common = useTranslations('common');
+  const { pending, request } = useDeferredPart(load);
+  return (
+    <Button
+      size="sm"
+      variant="ghost"
+      pending={pending}
+      aria-expanded={shown}
+      aria-controls={controls}
+      onClick={() => {
+        if (shown) onShow(undefined);
+        else {
+          request([document], onShow, () => {
+            toast.error(common('openFailed'));
+          });
+        }
+      }}
+    >
+      {shown ? words.hide : words.show}
+    </Button>
+  );
+}
+
 /**
  * Account 360 (CRM-07): the customer as one company deals with them. The header, contacts with
  * their numbers in full, sites and consents on one side; leads with their tags, open tasks and the
@@ -133,7 +271,6 @@ export function AccountScreen({
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
   const [view, setView] = useState(initial);
-  const [dialog, setDialog] = useState<CustomerDialogKind | undefined>();
   const refresh = useQuery<Account360Dto>();
 
   function reload() {
@@ -143,188 +280,119 @@ export function AccountScreen({
     );
   }
 
-  function done() {
-    setDialog(undefined);
-    reload();
-  }
-
   const typeName = oneOf(ACCOUNT_TYPES, view.account.type)
     ? leadsT(`accountType.${view.account.type}`)
     : view.account.type;
 
   return (
-    <Page
-      width="detail"
-      title={view.account.name}
-      description={
-        <span className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone="neutral">{typeName}</StatusBadge>
-          <span>
-            {view.ownerName === null
-              ? t('account.nobody')
-              : t('account.lookedAfterBy', { name: view.ownerName })}
-          </span>
-        </span>
-      }
-      actions={
-        <>
-          <Button asChild variant="secondary">
-            <Link href="/customers">{t('account.back')}</Link>
-          </Button>
-          {canRaiseClaim ? (
-            <RaiseClaimButton
-              entityId={view.entityId}
-              on={{ kind: 'customer', accountId: view.account.id, sites: view.sites }}
-            />
-          ) : null}
-          {view.canSetTier ? (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                setDialog({ kind: 'tier' });
-              }}
-            >
-              {t('account.setTier')}
-            </Button>
-          ) : null}
-          {view.canEdit ? (
-            <Button
-              onClick={() => {
-                setDialog({ kind: 'account' });
-              }}
-            >
-              {t('account.edit')}
-            </Button>
-          ) : null}
-        </>
-      }
-    >
-      <FailureMessage failure={refresh.failure} />
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Detail label={t('account.company')}>{companies[view.entityId] ?? ''}</Detail>
-        <Detail label={t('account.gstin')}>{view.account.gstin ?? t('notRecorded')}</Detail>
-        <Detail label={t('account.billingState')}>
-          {view.account.billingStateCode ?? t('notRecorded')}
-        </Detail>
-        {/* A caller who does not read the price tiers is not told the tier's name. */}
-        {view.account.tierId !== null && view.account.tierName === null ? null : (
-          <Detail label={t('account.tier')}>
-            {view.account.tierName ?? t('account.tierNone')}
-          </Detail>
-        )}
-        {view.otherEntityIds.length === 0 ? null : (
-          <Detail label={t('account.alsoWith')}>
-            <span className="flex flex-wrap gap-x-3">
-              {view.otherEntityIds.map((e) => (
-                <Link
-                  key={e}
-                  href={customerHref(view.account.id, e)}
-                  className="text-accent-text hover:underline"
-                >
-                  {companies[e] ?? String(e)}
-                </Link>
-              ))}
+    <DialogContext value={{ view, proofLimit, onDone: reload }}>
+      <Page
+        width="detail"
+        title={view.account.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <StatusBadge tone="neutral">{typeName}</StatusBadge>
+            <span>
+              {view.ownerName === null
+                ? t('account.nobody')
+                : t('account.lookedAfterBy', { name: view.ownerName })}
             </span>
+          </span>
+        }
+        actions={
+          <>
+            <Button asChild variant="secondary">
+              <Link href="/customers">{t('account.back')}</Link>
+            </Button>
+            {canRaiseClaim ? (
+              <RaiseClaimButton
+                entityId={view.entityId}
+                on={{ kind: 'customer', accountId: view.account.id, sites: view.sites }}
+              />
+            ) : null}
+            {view.canSetTier ? (
+              <DialogButton variant="secondary" dialog={{ kind: 'tier' }}>
+                {t('account.setTier')}
+              </DialogButton>
+            ) : null}
+            {view.canEdit ? (
+              <DialogButton dialog={{ kind: 'account' }}>{t('account.edit')}</DialogButton>
+            ) : null}
+          </>
+        }
+      >
+        <FailureMessage failure={refresh.failure} />
+        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Detail label={t('account.company')}>{companies[view.entityId] ?? ''}</Detail>
+          <Detail label={t('account.gstin')}>{view.account.gstin ?? t('notRecorded')}</Detail>
+          <Detail label={t('account.billingState')}>
+            {view.account.billingStateCode ?? t('notRecorded')}
           </Detail>
-        )}
-      </dl>
-      {view.canEdit ? null : (
-        <p className="text-text-muted text-sm">
-          {view.readsLeads ? t('account.readOnly') : t('account.readOnlyNoLeads')}
-        </p>
-      )}
-      {duplicates === undefined ||
-      (duplicates.candidates.length === 0 && duplicates.merges.length === 0) ? null : (
-        <AccountDuplicates
-          initial={duplicates}
-          accountId={view.account.id}
-          entityId={view.entityId}
-          companies={companies}
-          onChanged={reload}
-        />
-      )}
-
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
-        <div className="flex min-w-0 flex-col gap-4">
-          <Contacts
-            view={view}
-            onEdit={(contactId) => {
-              setDialog({ kind: 'contact', contactId });
-            }}
-          />
-          <Sites
-            view={view}
-            onAdd={() => {
-              setDialog({ kind: 'site' });
-            }}
-            onEdit={(siteId) => {
-              setDialog({ kind: 'site', siteId });
-            }}
-          />
-          <Consents
-            view={view}
-            onRecord={() => {
-              setDialog({ kind: 'consent' });
-            }}
-            onWithdraw={(consentId) => {
-              setDialog({ kind: 'withdraw', consentId });
-            }}
-          />
-          {documentLimit === undefined ? null : (
-            <CustomerDocuments
-              entityId={view.entityId}
-              accountId={view.account.id}
-              limit={documentLimit}
-            />
+          {/* A caller who does not read the price tiers is not told the tier's name. */}
+          {view.account.tierId !== null && view.account.tierName === null ? null : (
+            <Detail label={t('account.tier')}>
+              {view.account.tierName ?? t('account.tierNone')}
+            </Detail>
           )}
-        </div>
-        <div className="flex min-w-0 flex-col gap-4">
-          {/* Whoever reads no lead has neither its leads nor its quotes, which are not "none". */}
-          {view.readsLeads ? (
-            <Leads
-              view={view}
-              onAddTag={(opportunityId) => {
-                setDialog({ kind: 'tag', opportunityId });
-              }}
+          {view.otherEntityIds.length === 0 ? null : (
+            <Detail label={t('account.alsoWith')}>
+              <span className="flex flex-wrap gap-x-3">
+                {view.otherEntityIds.map((e) => (
+                  <Link
+                    key={e}
+                    href={customerHref(view.account.id, e)}
+                    className="text-accent-text hover:underline"
+                  >
+                    {companies[e] ?? String(e)}
+                  </Link>
+                ))}
+              </span>
+            </Detail>
+          )}
+        </dl>
+        {view.canEdit ? null : (
+          <p className="text-text-muted text-sm">
+            {view.readsLeads ? t('account.readOnly') : t('account.readOnlyNoLeads')}
+          </p>
+        )}
+        {duplicates === undefined ||
+        (duplicates.candidates.length === 0 && duplicates.merges.length === 0) ? null : (
+          <AccountDuplicates
+              initial={duplicates}
+              accountId={view.account.id}
+              entityId={view.entityId}
+              companies={companies}
               onChanged={reload}
             />
-          ) : null}
-          <WhatsAppChats entityId={view.entityId} accountId={view.account.id} />
-          {view.readsLeads ? <Quotes view={view} /> : null}
-          <Orders view={view} />
-          {projects}
-          {loans === undefined ? null : <AccountLoans loans={loans} />}
-          <Tasks
-            view={view}
-            onAdd={() => {
-              setDialog({ kind: 'task' });
-            }}
-            onReschedule={(task) => {
-              setDialog({ kind: 'reschedule', task });
-            }}
-            onChanged={reload}
-          />
-          <Timeline
-            key={view.timeline.items[0]?.id ?? 'empty'}
-            view={view}
-            onAddNote={() => {
-              setDialog({ kind: 'note' });
-            }}
-          />
+        )}
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start">
+          <div className="flex min-w-0 flex-col gap-4">
+            <Contacts view={view} />
+            <Sites view={view} />
+            <Consents view={view} />
+            {documentLimit === undefined ? null : (
+              <CustomerDocuments
+                  entityId={view.entityId}
+                  accountId={view.account.id}
+                  limit={documentLimit}
+                />
+            )}
+          </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            {/* Whoever reads no lead has neither its leads nor its quotes, which are not "none". */}
+            {view.readsLeads ? <Leads view={view} onChanged={reload} /> : null}
+            <WhatsAppChats entityId={view.entityId} accountId={view.account.id} />
+            {view.readsLeads ? <Quotes view={view} /> : null}
+            <Orders view={view} />
+            {projects}
+            {loans === undefined ? null : <AccountLoans loans={loans} />}
+            <Tasks view={view} onChanged={reload} />
+            <Timeline key={view.timeline.items[0]?.id ?? 'empty'} view={view} />
+          </div>
         </div>
-      </div>
-      {dialog === undefined ? null : (
-        <CustomerDialog
-          dialog={dialog}
-          view={view}
-          proofLimit={proofLimit}
-          onDone={done}
-          onCancel={() => {
-            setDialog(undefined);
-          }}
-        />
-      )}
-    </Page>
+      </Page>
+    </DialogContext>
   );
 }
 
@@ -337,7 +405,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Contacts({ view, onEdit }: { view: Account360Dto; onEdit: (id: string) => void }) {
+function Contacts({ view }: { view: Account360Dto }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
   return (
@@ -348,15 +416,13 @@ function Contacts({ view, onEdit }: { view: Account360Dto; onEdit: (id: string) 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium break-words">{c.name}</span>
               {view.canEdit ? (
-                <Button
+                <DialogButton
                   size="sm"
                   variant="secondary"
-                  onClick={() => {
-                    onEdit(c.id);
-                  }}
+                  dialog={{ kind: 'contact', contactId: c.id }}
                 >
                   {t('contacts.edit')}
-                </Button>
+                </DialogButton>
               ) : null}
             </div>
             <span className="text-text-muted text-sm">
@@ -399,15 +465,7 @@ function Contacts({ view, onEdit }: { view: Account360Dto; onEdit: (id: string) 
   );
 }
 
-function Sites({
-  view,
-  onAdd,
-  onEdit,
-}: {
-  view: Account360Dto;
-  onAdd: () => void;
-  onEdit: (id: string) => void;
-}) {
+function Sites({ view }: { view: Account360Dto }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
   return (
@@ -416,9 +474,9 @@ function Sites({
       title={t('sites.sectionTitle')}
       actions={
         view.canEdit ? (
-          <Button size="sm" variant="secondary" onClick={onAdd}>
+          <DialogButton size="sm" variant="secondary" dialog={{ kind: 'site' }}>
             {t('sites.add')}
-          </Button>
+          </DialogButton>
         ) : undefined
       }
     >
@@ -431,15 +489,13 @@ function Sites({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-medium">{leadsT(`siteType.${s.type}`)}</span>
                 {view.canEdit ? (
-                  <Button
+                  <DialogButton
                     size="sm"
                     variant="secondary"
-                    onClick={() => {
-                      onEdit(s.id);
-                    }}
+                    dialog={{ kind: 'site', siteId: s.id }}
                   >
                     {t('sites.edit')}
-                  </Button>
+                  </DialogButton>
                 ) : null}
               </div>
               <span className="text-text-muted text-sm break-words">
@@ -463,15 +519,7 @@ function Sites({
   );
 }
 
-function Consents({
-  view,
-  onRecord,
-  onWithdraw,
-}: {
-  view: Account360Dto;
-  onRecord: () => void;
-  onWithdraw: (id: string) => void;
-}) {
+function Consents({ view }: { view: Account360Dto }) {
   const t = useTranslations('customers');
   const names = new Map(view.contacts.map((c) => [c.id, c.name]));
   return (
@@ -480,9 +528,9 @@ function Consents({
       title={t('consent.sectionTitle')}
       actions={
         view.canEdit ? (
-          <Button size="sm" variant="secondary" onClick={onRecord}>
+          <DialogButton size="sm" variant="secondary" dialog={{ kind: 'consent' }}>
             {t('consent.record')}
-          </Button>
+          </DialogButton>
         ) : undefined
       }
     >
@@ -520,16 +568,14 @@ function Consents({
               ) : null}
               {c.withdrawnAt === null ? (
                 view.canEdit ? (
-                  <Button
+                  <DialogButton
                     size="sm"
                     variant="secondary"
                     className="self-start"
-                    onClick={() => {
-                      onWithdraw(c.id);
-                    }}
+                    dialog={{ kind: 'withdraw', consentId: c.id }}
                   >
                     {t('consent.withdraw')}
-                  </Button>
+                  </DialogButton>
                 ) : null
               ) : (
                 <span className="text-text-muted text-sm">
@@ -587,24 +633,22 @@ function ProofLink({ fileId }: { fileId: string }) {
   );
 }
 
-function Leads({
-  view,
-  onAddTag,
-  onChanged,
-}: {
-  view: Account360Dto;
-  onAddTag: (opportunityId: string) => void;
-  onChanged: () => void;
-}) {
+/** A part of a lead that stands unfolded: which lead's, and the part. */
+interface Unfolded<Load extends () => Promise<unknown>> {
+  id: string;
+  part: Awaited<ReturnType<Load>>;
+}
+
+function Leads({ view, onChanged }: { view: Account360Dto; onChanged: () => void }) {
   const t = useTranslations('customers');
   const leadsT = useTranslations('leads');
   const sizingT = useTranslations('sizing');
   const qualification = useTranslations('qualification');
   const untag = useCommand(untagLead);
-  // The lead whose sizing panel is open: one at a time, loaded when first opened.
-  const [sizing, setSizing] = useState<string | undefined>();
+  // The lead whose sizing panel is open, with the panel: one at a time.
+  const [sizing, setSizing] = useState<Unfolded<typeof loadSizing>>();
   // The lead whose qualification details are open, one at a time.
-  const [details, setDetails] = useState<string | undefined>();
+  const [details, setDetails] = useState<Unfolded<typeof loadDetails>>();
   return (
     <Section id="account-leads" title={t('leads.sectionTitle')}>
       <FailureMessage failure={untag.failure} />
@@ -666,56 +710,50 @@ function Leads({
                   </span>
                 ))}
                 {view.canWorkLeads ? (
-                  <Button
+                  <DialogButton
                     size="sm"
                     variant="ghost"
-                    onClick={() => {
-                      onAddTag(l.id);
-                    }}
+                    dialog={{ kind: 'tag', opportunityId: l.id }}
                   >
                     {t('leads.addTag')}
-                  </Button>
+                  </DialogButton>
                 ) : null}
                 {view.canQuote ? (
                   <Button asChild size="sm" variant="ghost">
                     <Link href={quoteBuilderHref(view.entityId, l.id)}>{t('leads.makeQuote')}</Link>
                   </Button>
                 ) : null}
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-expanded={sizing === l.id}
-                  aria-controls={`account-sizing-${l.id}`}
-                  onClick={() => {
-                    setSizing((open) => (open === l.id ? undefined : l.id));
+                <UnfoldButton
+                  load={loadSizing}
+                  shown={sizing?.id === l.id}
+                  onShow={(part) => {
+                    setSizing(part && { id: l.id, part });
                   }}
-                >
-                  {sizing === l.id ? t('leads.hideSizing') : t('leads.sizeLead')}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-expanded={details === l.id}
-                  aria-controls={`account-details-${l.id}`}
-                  onClick={() => {
-                    setDetails((open) => (open === l.id ? undefined : l.id));
+                  words={{ show: t('leads.sizeLead'), hide: t('leads.hideSizing') }}
+                  controls={`account-sizing-${l.id}`}
+                />
+                <UnfoldButton
+                  load={loadDetails}
+                  shown={details?.id === l.id}
+                  onShow={(part) => {
+                    setDetails(part && { id: l.id, part });
                   }}
-                >
-                  {details === l.id ? qualification('hide') : qualification('show')}
-                </Button>
+                  words={{ show: qualification('show'), hide: qualification('hide') }}
+                  controls={`account-details-${l.id}`}
+                />
               </div>
-              <div id={`account-details-${l.id}`} hidden={details !== l.id} className="pt-2">
-                {details === l.id ? (
-                  <QualificationCard
+              <div id={`account-details-${l.id}`} hidden={details?.id !== l.id} className="pt-2">
+                {details?.id === l.id ? (
+                  <details.part
                     entityId={view.entityId}
                     opportunityId={l.id}
                     canWrite={view.canWorkLeads}
                   />
                 ) : null}
               </div>
-              <div id={`account-sizing-${l.id}`} hidden={sizing !== l.id} className="pt-2">
-                {sizing === l.id ? (
-                  <SizingPanel
+              <div id={`account-sizing-${l.id}`} hidden={sizing?.id !== l.id} className="pt-2">
+                {sizing?.id === l.id ? (
+                  <sizing.part
                     entityId={view.entityId}
                     opportunityId={l.id}
                     canWrite={view.canWorkLeads}
@@ -823,17 +861,7 @@ function Orders({ view }: { view: Account360Dto }) {
   );
 }
 
-function Tasks({
-  view,
-  onAdd,
-  onReschedule,
-  onChanged,
-}: {
-  view: Account360Dto;
-  onAdd: () => void;
-  onReschedule: (task: CustomerTaskDto) => void;
-  onChanged: () => void;
-}) {
+function Tasks({ view, onChanged }: { view: Account360Dto; onChanged: () => void }) {
   const t = useTranslations('customers');
   const complete = useCommand(completeTask);
   const cancel = useCommand(cancelTask);
@@ -846,9 +874,9 @@ function Tasks({
       title={t('tasks.sectionTitle')}
       actions={
         canAdd ? (
-          <Button size="sm" variant="secondary" onClick={onAdd}>
+          <DialogButton size="sm" variant="secondary" dialog={{ kind: 'task' }}>
             {t('tasks.add')}
-          </Button>
+          </DialogButton>
         ) : undefined
       }
     >
@@ -889,15 +917,9 @@ function Tasks({
                   >
                     {t('tasks.markDone')}
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => {
-                      onReschedule(task);
-                    }}
-                  >
+                  <DialogButton size="sm" variant="secondary" dialog={{ kind: 'reschedule', task }}>
                     {t('tasks.reschedule')}
-                  </Button>
+                  </DialogButton>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -922,7 +944,7 @@ function Tasks({
   );
 }
 
-function Timeline({ view, onAddNote }: { view: Account360Dto; onAddNote: () => void }) {
+function Timeline({ view }: { view: Account360Dto }) {
   const t = useTranslations('customers');
   const common = useTranslations('common');
   const [items, setItems] = useState(view.timeline.items);
@@ -946,9 +968,9 @@ function Timeline({ view, onAddNote }: { view: Account360Dto; onAddNote: () => v
       title={t('timeline.sectionTitle')}
       actions={
         view.canWorkLeads ? (
-          <Button size="sm" variant="secondary" onClick={onAddNote}>
+          <DialogButton size="sm" variant="secondary" dialog={{ kind: 'note' }}>
             {t('timeline.addNote')}
-          </Button>
+          </DialogButton>
         ) : undefined
       }
     >

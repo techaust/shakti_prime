@@ -1,8 +1,7 @@
 'use client';
 
 import type { ConvertingBoardDto, LeadPageDto, NextActionDto } from '@shakti/contracts';
-import { EmptyState, Skeleton } from '@shakti/ui';
-import { DoneIcon } from '@shakti/ui/icons';
+import { Skeleton } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -21,6 +20,7 @@ import { useCopilot } from '../../screens/copilot/use-copilot';
 import type { LeadPageTab } from '../../screens/lead-page';
 import { isPageKey } from '../../screens/page-key';
 import { callableOf } from '../calling/callable-lead';
+import { useLoadedAhead } from '../calling/loaded-ahead';
 import { LastCallLine, LeadSearch } from '../calling/parts-beside';
 import { QueueFrame } from '../calling/queue-parts';
 import { PartFailure, SignalPlace } from '../calling/signal';
@@ -48,6 +48,11 @@ const KeysHelp = dynamic(
     loading: () => <Skeleton className="h-9 w-40" />,
   },
 );
+
+const loadNoneOpen = whenHere(() => import('./none-open').then((m) => m.NoneOpen));
+/** What stands where the lead does once none is open, as after the last one is closed. */
+const NoneOpen = dynamic(loadNoneOpen, { loading: () => <Skeleton className="h-60 w-full" /> });
+const OPENS_LATER = [loadNoneOpen];
 
 type View = 'todo' | 'all';
 
@@ -97,6 +102,7 @@ export function ConvertingScreen({
   back?: PageBack;
 }) {
   const t = useTranslations('converting');
+  useLoadedAhead(OPENS_LATER);
   const actions = useLeadWords();
   const nav = useTranslations('nav');
   const [board, setBoard] = useState(initialBoard);
@@ -383,13 +389,7 @@ export function ConvertingScreen({
                 {...(back === undefined ? {} : { back })}
                 tabs={<></>}
               >
-                {failure !== undefined ? null : (
-                  <EmptyState
-                    icon={<DoneIcon />}
-                    title={t(board.leads.length === 0 ? 'none.title' : 'none.closedTitle')}
-                    message={t(board.leads.length === 0 ? 'none.message' : 'lead.empty')}
-                  />
-                )}
+                {failure !== undefined ? null : <NoneOpen hasLeads={board.leads.length > 0} />}
               </Page>
             ) : (
               <Page
@@ -418,6 +418,7 @@ export function ConvertingScreen({
                   },
                   askSummary: copilot.askBrief,
                   ask: questions.ask,
+                  waits: questions.waits,
                   moreRef: questions.moreRef,
                   quoteRef: questions.quoteRef,
                   words: actions,

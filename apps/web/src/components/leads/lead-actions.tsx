@@ -1,66 +1,72 @@
 'use client';
 
-import type { LeadPageDto, LeadStageDto } from '@shakti/contracts';
+import type { LeadPageDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { MessagesIcon, QuotesIcon } from '@shakti/ui/icons';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import type { Route } from 'next';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
-import { useCallback, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useRef, useState, type ReactNode, type RefObject } from 'react';
 import { customerHref } from '../../screens/customers';
 import { CallButton } from '../calling/call-button';
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import type { LeadCall } from '../calling/use-lead-call';
 import { whenHere } from '../calling/when-here';
+import { usePartOnPress } from '../screens/use-part-on-press';
 import { PageMore } from '../shell/page-more';
-import type { AskedLead, LeadQuestion } from './lead-questions';
+import type { LeadAsk } from './answered-question';
 
-const loadQuestion = whenHere(() => import('./answered-question').then((m) => m.AnsweredQuestion));
-const LeadQuestionDialog = dynamic(loadQuestion, { loading: () => null });
-const OPENS_LATER = [loadQuestion];
+const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
+/** Fetched once the page stands, and until it is here, so that it opens should the signal go. */
+const OPENS_LATER = [whenHere(loadQuestion)];
 
 /**
  * The questions of a lead on a page: which one is asked, its dialog, and the sentence once it is
- * answered. The focus comes back to More, whose entry opened it; `quoteRef` is Make a quote, which
- * takes the focus back once the quote is closed.
+ * answered. The dialog's code comes as one is asked (`usePartOnPress`): More waits meanwhile
+ * (`waits`), and with no signal the page says so and the next press asks again. The focus comes back
+ * to More, whose entry opened it; `quoteRef` is Make a quote, which takes the focus back once the
+ * quote is closed.
  */
 export function useLeadQuestions(
-  lead: (AskedLead & { stages: readonly LeadStageDto[] }) | null,
-  onAnswered: (question: LeadQuestion) => void,
+  lead: LeadPageDto | null,
+  onAnswered: (question: LeadAsk) => void,
 ) {
   useLoadedAhead(OPENS_LATER);
-  const [asked, setAsked] = useState<{ question: LeadQuestion; opportunityId: string }>();
+  const { pending: waits, opened, open, close } = usePartOnPress(loadQuestion);
+  const [asked, setAsked] = useState<{ question: LeadAsk; opportunityId: string }>();
   const moreRef = useRef<HTMLSpanElement>(null);
   const quoteRef = useRef<HTMLButtonElement>(null);
   const opportunityId = lead?.opportunityId;
-  const ask = useCallback(
-    (question: LeadQuestion) => {
-      if (opportunityId !== undefined) setAsked({ question, opportunityId });
-    },
-    [opportunityId],
-  );
   // Another lead opened meanwhile takes the question away: it was about the one before.
-  const open = asked?.opportunityId === opportunityId ? asked : undefined;
+  if (asked !== undefined && asked.opportunityId !== opportunityId) setAsked(undefined);
+  const more = () => moreRef.current?.querySelector('button') ?? null;
+  /** Asks a question, for the button that was pressed or an entry of More. */
+  const ask = (question: LeadAsk, button = more()) => {
+    if (opportunityId === undefined || button === null) return;
+    setAsked({ question, opportunityId });
+    open(button);
+  };
+  const over = () => {
+    setAsked(undefined);
+    close();
+  };
+  const Dialog = opened?.part;
   const dialog: ReactNode =
-    lead === null || open === undefined ? null : (
-      <LeadQuestionDialog
-        key={`${open.question}:${open.opportunityId}`}
-        question={open.question}
+    lead === null || asked === undefined || Dialog === undefined ? null : (
+      <Dialog
+        key={`${asked.question}:${asked.opportunityId}`}
+        question={asked.question}
         lead={lead}
-        stages={lead.stages}
-        returnFocusTo={() => [moreRef.current?.querySelector('button') ?? null]}
-        onCancel={() => {
-          setAsked(undefined);
-        }}
-        onAnswered={(answer) => {
-          setAsked(undefined);
-          onAnswered(answer.question);
+        returnFocusTo={() => [more()]}
+        onCancel={over}
+        onAnswered={(question, last) => {
+          if (last) over();
+          onAnswered(question);
         }}
       />
     );
-  return { ask, dialog, moreRef, quoteRef };
+  return { ask, waits, dialog, moreRef, quoteRef };
 }
 
 /** The words of the buttons and of More. */
@@ -85,6 +91,7 @@ export function leadHeader({
   askSummary,
   messages,
   ask,
+  waits = false,
   moreRef,
   quoteRef,
   words: t,
@@ -100,7 +107,9 @@ export function leadHeader({
   /** Has the assistant write its short summary of the customer; left out while it cannot. */
   askSummary?: (() => void) | undefined;
   messages: MessagesPlace;
-  ask: (question: LeadQuestion) => void;
+  ask: (question: LeadAsk, button?: HTMLElement) => void;
+  /** The question that was asked is on its way. */
+  waits?: boolean;
   moreRef: RefObject<HTMLSpanElement | null>;
   /** Make a quote, where the page has it. */
   quoteRef?: RefObject<HTMLButtonElement | null>;
@@ -114,7 +123,7 @@ export function leadHeader({
   const quotes = quote !== undefined && can.quote && open;
   const calls = call.way !== 'none';
   const again = lead.state === 'lost' && lead.reopenUntil !== null && can.write;
-  const item = (question: LeadQuestion, offered: boolean, serious = false): MoreItem[] =>
+  const item = (question: LeadAsk, offered: boolean, serious = false): MoreItem[] =>
     offered
       ? [
           {
@@ -157,7 +166,7 @@ export function leadHeader({
   ];
   const more = (
     <span ref={moreRef} className="flex">
-      <PageMore label={t('more', { name: lead.customerName })} items={items} />
+      <PageMore label={t('more', { name: lead.customerName })} items={items} pending={waits} />
     </span>
   );
 
@@ -165,8 +174,9 @@ export function leadHeader({
     return {
       primary: (
         <Button
-          onClick={() => {
-            ask('reopen');
+          pending={waits}
+          onClick={(event) => {
+            ask('reopen', event.currentTarget);
           }}
         >
           {t('reopen')}

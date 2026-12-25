@@ -75,6 +75,7 @@ export function MoreMenu({
   failed,
   linkAs = 'a',
   buttonRef,
+  pending = false,
 }: {
   /** The button's name: "More actions for SO-1184". */
   label: string;
@@ -85,6 +86,8 @@ export function MoreMenu({
   linkAs?: ElementType<ComponentProps<'a'>>;
   /** The button, for a question's `returnFocusTo`: the item that opened it has gone by then. */
   buttonRef?: Ref<HTMLButtonElement>;
+  /** What an item opens is on its way: the button waits, and the menu stays shut. */
+  pending?: boolean;
 }) {
   if (items.length === 0) return null;
   const serious = items.filter((item) => item.serious === true);
@@ -93,6 +96,7 @@ export function MoreMenu({
     <DeferredMenu
       modal={false}
       failed={failed}
+      pending={pending}
       trigger={
         <Button ref={buttonRef} variant="secondary" size="icon" aria-label={label} title={label}>
           <MoreIcon aria-hidden />

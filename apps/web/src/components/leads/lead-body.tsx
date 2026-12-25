@@ -9,7 +9,7 @@ import dynamic from 'next/dynamic';
 import { useEffect, useRef, type MouseEvent, type RefObject } from 'react';
 import type { CopilotState } from '../../screens/copilot/use-copilot';
 import { sizingKindFor } from '../../screens/converting';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { LEAD_PAGE_TABS, leadPageHref, type LeadPageTab } from '../../screens/lead-page';
 import { useLoadedAhead } from '../calling/loaded-ahead';
 import { CallArea, LeadBand, loadLastCall, loadOutcomes, Outcomes } from '../calling/parts-beside';

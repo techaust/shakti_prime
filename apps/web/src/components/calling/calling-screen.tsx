@@ -6,8 +6,7 @@ import type {
   CallQueueView,
   LeadPageDto,
 } from '@shakti/contracts';
-import { Button, EmptyState, Skeleton, StatusBadge } from '@shakti/ui';
-import { DoneIcon } from '@shakti/ui/icons';
+import { Skeleton, StatusBadge } from '@shakti/ui';
 import type { MoreItem } from '@shakti/ui/more-menu';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
@@ -49,8 +48,6 @@ import { useOpenLead } from './use-open-lead';
 import { useReadAgain } from './use-read-again';
 import { whenHere } from './when-here';
 
-const loadStopCalls = whenHere(() => import('../leads/stop-calls').then((m) => m.StopCallsDialog));
-
 /** The rows of the queue; their code comes beside the page's own, as what stands below does. */
 const CallList = dynamic(
   whenHere(() => import('./call-list').then((m) => m.CallList)),
@@ -61,8 +58,10 @@ const CallingDetails = dynamic(
   whenHere(() => import('./calling-details').then((m) => m.CallingDetails)),
   { loading: () => <Skeleton className="h-60 w-full" /> },
 );
-const StopCallsDialog = dynamic(loadStopCalls, { loading: () => null });
-const OPENS_LATER = [loadStopCalls, loadLastCall];
+const loadCallsDone = whenHere(() => import('./calls-done').then((m) => m.CallsDone));
+/** What stands where the lead does once every call is made. */
+const CallsDone = dynamic(loadCallsDone, { loading: () => <Skeleton className="h-60 w-full" /> });
+const OPENS_LATER = [loadCallsDone, loadLastCall];
 
 /**
  * Calling (PRD TEL-01, docs/08-design-system.md §6, Caller workspace; docs/runs/phase7/vs-leads.md,
@@ -100,7 +99,6 @@ export function CallingScreen({
   const [view, setView] = useState<CallQueueView>('now');
   const { lead, leaving, open, close, reread, recheck, headingRef, pending, failure } =
     useOpenLead(initialLead);
-  const [stopping, setStopping] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const keys = useNumberKeys();
 
@@ -173,7 +171,7 @@ export function CallingScreen({
   });
   const copilot = useCopilot(lead?.can.log === true ? callable : null);
   const questions = useLeadQuestions(lead, (question) => {
-    if (question === 'reopen') reread();
+    if (question === 'reopen' || question === 'stopCalls') reread();
     else if (lead !== null) {
       setQueue((page) => without(page, lead.opportunityId));
       leave(lead.opportunityId);
@@ -279,7 +277,7 @@ export function CallingScreen({
             label: t('stopCalls'),
             serious: true,
             onSelect: () => {
-              setStopping(true);
+              questions.ask('stopCalls');
             },
           },
         ]
@@ -350,26 +348,15 @@ export function CallingScreen({
             {lead === null ? (
               <Page title={nav('calling')} {...(back === undefined ? {} : { back })} tabs={<></>}>
                 {failure !== undefined ? null : (
-                  <EmptyState
-                    icon={<DoneIcon />}
-                    title={t('done.title')}
-                    message={t(counts.later > 0 ? 'done.later' : 'done.nothing', {
-                      count: counts.later,
-                    })}
-                    {...(counts.later > 0 && view === 'now'
-                      ? {
-                          action: (
-                            <Button
-                              variant="secondary"
-                              onClick={() => {
-                                chooseView('later');
-                              }}
-                            >
-                              {t('done.openLater')}
-                            </Button>
-                          ),
-                        }
-                      : {})}
+                  <CallsDone
+                    later={counts.later}
+                    onOpenLater={
+                      view === 'now'
+                        ? () => {
+                            chooseView('later');
+                          }
+                        : undefined
+                    }
                   />
                 )}
               </Page>
@@ -391,6 +378,7 @@ export function CallingScreen({
                   askSummary: copilot.askBrief,
                   messages: { href: leadPageHref(lead.entityId, lead.opportunityId, 'messages') },
                   ask: questions.ask,
+                  waits: questions.waits,
                   moreRef: questions.moreRef,
                   words: actions,
                 })}
@@ -418,27 +406,6 @@ export function CallingScreen({
           </div>
         </div>
         {questions.dialog}
-        {lead !== null && stopping ? (
-          <StopCallsDialog
-            key={lead.opportunityId}
-            lead={lead}
-            returnFocusTo={() => [questions.moreRef.current?.querySelector('button') ?? null]}
-            onClose={() => {
-              setStopping(false);
-            }}
-            onStopped={() => {
-              setStopping(false);
-              reread();
-              readQueue(view);
-              // Nobody may call them, so the lead would only stand in the list as due.
-              if (lead.state === 'open' || lead.state === 'nurture') questions.ask('lose');
-            }}
-            onLose={() => {
-              setStopping(false);
-              questions.ask('lose');
-            }}
-          />
-        ) : null}
       </SignalPlace>
     </div>
   );

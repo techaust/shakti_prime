@@ -138,6 +138,7 @@ export function LeadPageScreen({
         },
         askSummary: copilot.askBrief,
         ask: questions.ask,
+        waits: questions.waits,
         moreRef: questions.moreRef,
         quoteRef: questions.quoteRef,
         words: actions,
