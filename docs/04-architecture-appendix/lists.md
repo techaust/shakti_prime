@@ -213,3 +213,17 @@ No read goes through a whole table but the 1,506 people whose names a page of th
 - Concurrent callers: every read ran alone, one after another, on one connection.
 - A large audit trail: the Activity log read 710 rows of the last 30 days; months of real activity will hold far more, and the page is measured again then.
 - The server action around the query (session check, principal resolution), the network to the browser and rendering; the 300 ms target is for the whole interaction.
+
+## What a seller is told, at volume
+Whoever sold an order reads how its project stands and what can be claimed for it, one order or one customer at a time (`readSoldProjects()`, `readSoldWarranty()`). Measured on 25-12-2026 on a cloud development VM with `packages/domain/tests/spike/sold-orders-explain.ts`: 33,000 orders of one company, 30,000 on leads of 60 sellers and 3,000 a dealer's own, with 66,000 delivered lines, 30,000 projects of five steps, 30,000 visits and 11,000 claims; the third run of each whole read, as the person who sold it.
+
+| Read | Projects, ms | Warranty, ms |
+|---|---|---|
+| One order, its seller | 6 | 6 |
+| One customer, the team lead | 5 | 5 |
+| A customer of 60 orders, their seller (20 projects shown) | 13 | 20 |
+| A dealer of 3,000 own orders, the dealer's owner | 279 | 567 |
+| An order that is not theirs | 4 | 6 |
+| Whether a seller is named on a project, for the menu | 1 | |
+
+The orders come by `sales_orders`' index on the customer or their key, the goods by `dispatches`' index on the order, the claims by `warranty_claims_sales_order_idx`. Whether the caller opens an order is asked order by order (about 0.09 ms), which is what a dealer's 3,000 orders cost.

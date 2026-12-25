@@ -53,7 +53,11 @@ describe('what a project waits for, in the seller’s word', () => {
     expect(word({ stepKey: 'dispatch', goods: 'arrived' })).toBe('next_step');
     expect(rooftop('portal_registration', { gateState: 'submitted' })).toBe('portal');
     expect(rooftop('feasibility', { gateState: 'submitted' })).toBe('electricity_company');
-    expect(rooftop('net_metering', { gateState: 'submitted' })).toBe('electricity_company');
+    // The net meter's own visit comes before the company's answer, as on the project's page.
+    expect(rooftop('net_metering', { gateState: 'submitted' })).toBe('visit_to_arrange');
+    expect(rooftop('net_metering', { gateState: 'submitted', visitMade: true })).toBe(
+      'electricity_company',
+    );
     expect(rooftop('dbt_tracking')).toBe('subsidy');
     expect(rooftop('agreement', { customerPapersMissing: true, customerAsked: true })).toBe(
       'customer_papers',
