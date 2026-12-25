@@ -110,7 +110,8 @@ The order, the words and the rule "a line stands while its command would refuse"
 - **Page weights:** 189 pages, every one within its limit, no limit raised (625162aa2).
 - **Journeys** on 625162aa2, the 23 files below, pictures left out, one database seeded once, none failed and none flaky: desktop-light 254 passed and 14 skipped, desktop-dark 251 and 17, phone 258 and 10. What is skipped belongs to another project.
   `first-morning`, `home`, `targets`, `inventory-home`, `settings-people`, `price-master`, `catalogue`, `handover`, `shell`, `my-work`, `procurement`, `purchase-orders`, `projects`, `reconciliation`, `hr`, `settings-hr`, `person-leaves`, `quotes`, `converting`, `chief-briefing`, `uat`, `imports`, `settings-safety` (each `.spec.ts`).
-- **Closing checks:** CLOSING
+- **Closing checks:** on 5c989263e the whole-repository lint, and the typecheck of db, domain and web (contracts before, unchanged since). The web unit tests, 4,668 passed and 1 skipped, ran whole just before it; the unit tests of domain (4,858), contracts (401) and db (259) ran whole earlier, and no source of theirs has changed since but a test helper's name. Copy lint and the format check are clean.
+  The whole lint found five errors in this slice's own test files, which a folder's lint had passed over. They are mended without a change to a rule: among them, the journey now invites its first Executive with `invite-executive`, the script a new environment uses. After that `components/home/first-steps.test.ts` (9), the domain's `first-steps.test.ts` (13) and `first-morning.spec.ts` in the three projects (2, 1 and 1 passed; the demo data's journey runs in desktop-light alone) passed again. The other 22 journey files did not run again, since only test files changed.
 
 **Linux pictures for the lead to make at the integration: 13, in each of the three projects**
 - `home.spec.ts`: `home-caller`, `home-converter`, `home-lead`, `home-quiet`
