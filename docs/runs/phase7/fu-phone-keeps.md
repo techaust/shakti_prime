@@ -4,9 +4,9 @@
 |---|---|
 | Branch | `fix/fu-phone-keeps` on GitHub, from `main` once fu-phone-signout and fu-files-guides are on it |
 | Tier | A: points 6 and 7 delete files. Without them it is B |
-| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026, and finished by seat 14, Opus 5.6 at high, 25-12-2026 |
-| State | done; no review yet |
-| Next step | the review |
+| Usage | drafted by seat 4 (lane 609), confirmed by the lead; both Opus 5.6 at high, 23-12-2026; built by seat 13, Opus 5.6 at high, 24-12-2026, and finished by seat 14, Opus 5.6 at high, 25-12-2026; fix round by seat 2, Opus 5.6 at high, 25-12-2026 |
+| State | the fix round is built and `join/two` is in; the checks on the merged tree are being run |
+| Next step | the checks ("Where it stands") |
 
 ## Brief
 **Paths:** `components/`, `screens/` and `workers/` are under `apps/web/src/`; `commands/`, `queries/`, `imports/`, `ai/` are under `packages/domain/src/`; `schema/` is `packages/db/src/schema/`.
@@ -197,6 +197,67 @@ Finished by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-p
 - **L4:** the hold is told to nobody but an Executive.
 
 `main`'s two migrations and those of `join/two` stand before yours. **Take in `origin/join/two`** at the end, then the whole checks and `report: fu-phone-keeps ready`. Seat 14 brings `fix/fu-phone-empty`, which stands on this branch, behind it.
+
+### 25-12-2026, seat 2: the fix round (lane 1150)
+Built by the slice's builder on Opus 5.6 at high, in the cloud worktree `fu-phone-keeps` (Postgres 54332), from `2cb46bc16`. All of the ruling is built: H1, H2, H3, M1, M2, L1 to L6, the receipt after 60 days, and the bench as a test. `origin/join/two` is in at `082b53011` (`main` is in it); the migrations are 0526 and 0527.
+
+| | What it is now |
+|---|---|
+| **H2** | The command and the signature's row are one batch (`enqueue(command, alongside)`), and nothing is written after it. Accept again with an id already kept is done. The job's "signed" note is written as the office takes the signature, before its row goes. Each try has a file of its own: two under one name lost the second. The office answers the same id by the same person with what is recorded; any other use is `record_id_taken`, never "not now" (a survey's photo too) |
+| **H1** | One list, `SYNC_REFUSALS` (`packages/contracts/src/api/sync-refusals.ts`): each command's reasons, their code, and which are told with their own words. The push answers by it, the app has a sentence for each, and the tests' office refuses by it: a reason not on it is an error there. Five tests that answered by themselves now ask that office (`refuseNext()`). It also refuses a receipt on another claim, a job that is not the person's and a day to come; a command it refused is tried anew, and one refused for now holds its job, as the real one does |
+| **H3** | In `createDatabase()`, so for every batch of the app: a refused batch has its rows read from the store again, those it was to take away too. Unreadable then, they are read before anything is sent, or nothing is |
+| **M1** | The refused claim opens under what is typed by then |
+| **M2, L6** | `sync/photo-folder.ts`: as the app starts, once a day, and as a claim lands. The files no photo waits to send go, and the rows of photos taken off. Not while a photo is being kept. A copy whose row was refused goes at once |
+| **60 days** | A receipt's copy stays until its claim is at the office. Refused for a receipt begun 30 days ago or more whose copy is here, the photo goes again and the claim after it, once; else it is the person's, with the sentence |
+| **L1** | A survey's box that an earlier version left blank is let go of. The new one marks a box it empties |
+| **L2, L3** | The closed app is played on the phone's own store, a transaction at a time. The four cases have a test |
+| **L4** | The hold's row, its flag in `GET /me` and its line in the trail are an Executive's alone: the policy `feature_flags_read`, and an audit row of no company that names it |
+| **L5** | Said so |
+
+**The same two patterns elsewhere.**
+- Mended: the choice between two versions and the sending behind it were two writes; a signature taken off the list was noted after its command had gone; the answers of a push waited for a read between two changes already prepared.
+- Named, and right as they are: a claim's save and its sending (the draft knows that the first is kept); a check-in's and a claim's draft after their command (in memory, tried again, and read against the commands at the next start); the clock's offset after a batch.
+- A row that keeps a refused change: H3 holds for every batch.
+
+**The bench in the repository.**
+- `apps/web/tests/field-walk.test.ts` serves the office (`tests/support/walk-office.ts`) and starts the app's side under its own jest (`apps/field/src/walk`): the app closed at every fifth step of a check-in, a signature, a claim and a refused claim put right. No package is added and no check's configuration changed: the driver that is not installed is stood in for with Node's own SQLite (`apps/field/src/test/sqlite-database.ts`).
+- The long walks: `tools/integration/field-walk.sh`, in TESTING §7.
+- **It found, and I mended:** a claim's receipt stayed on the phone when the app was closed as the claim landed.
+
+| Walk, against the real office (before the merges) | Cases | Outcome |
+|---|---|---|
+| Signature and check-in, each step, seven troubles | 374 | nothing wrong |
+| Claim, checklist, survey: closed, full, answer lost | 301 | nothing wrong |
+| A refused claim put right or given up, a change given up, two versions, mine and theirs: closed, full | 295 | nothing wrong |
+| Two people on one phone, days 1 to 232 in random order | 232 days | nothing wrong. Day 102 found two faults of the walk itself, mended |
+
+**Tests, each seen to fail first.** `signature-kept` (40; 15 failed on the old code), `refused-write` (7; all failed), `photo-folder` (13), `field-refusals` (on the real push; every refusal this round changed failed on the old code), `refusals`, `conflict-copy`, and cases in `claim-again`, `check-in`, `draft-kinds`, `store`, `unnamed-files`, `field-foundation` and `field-jobs`. With each mend taken out of the app in turn, 22 of 22 turn a test red; of the database's three rules looked at, 3 of 3.
+
+**For the lead**
+- **Point 5 is the other rule now.** `fu-commas`, in `join/two`, asks for "1,5" again ("Write 1.5, with a point."), on the phone too. I took it, as the later one: the app reads no comma as a point.
+- 0478, now 0527, was edited (L4) after it had run on this slot. That was fine only because the numbers still moved and a new database came.
+- `packages/domain/src/sync` now takes each command's rule and refusals from the contracts. `join/two`'s own way to set a claim changed elsewhere beside the phone's (`replaces`) is a field of that list.
+- A photo kept and the app closed before what names it: accepted by the ruling, a few milliseconds, and nothing was said to be kept.
+- No screen switches the legal hold.
+- `apps/web/src/errors-catalogue.test.ts` leaves out `sync-refusals.ts` beside `sync/conflicts.ts`, whose rules moved there: both write a conflict's reason, which only the app words.
+- No page of `apps/web` changed: two labels of the activity log and one field of it.
+
+**For seat 14** (`fix/fu-phone-empty`), what changed under it; no column or table did:
+- `engine.ts`: `enqueue(command, alongside?)`; `settle()`, `resolve()`, `addPhoto()`, `emptyRecords()` (it takes the rows of removed photos too); `pull()` answers `settled`; `RETRY_LATER` is the contracts' `isSyncRetryLater()`.
+- `sync/database.ts`: `createDatabase()` wraps `batch`; `readRefusedAgain()`.
+- `sync/photo-folder.ts`, new: `tidyPhotos()`, `whileKeeping()`, `takenOff()`, `receiptsToSendAgain()`, `sendAnew()`, `doneWithCopy()`.
+- `PhotoFiles` has `list()`. A signature's file is `signature-<signature>-<id>.png`.
+- `signed.ts`: `noteTaken()`, called as the office takes it; the note no longer stands from the press.
+- `claims.ts`: `openAgain()` and `readRefusal()`. `drafts.ts`: `load()`. `draft-kinds.ts`: `carriedOver()` for a survey, `emptied`; `numberOf()` is gone.
+- `uploader.ts`: a receipt's file stays after it lands, and a photo removed on its way stays removed.
+- Tests: `sqliteDatabase()`, `phoneFiles()`, `office.refuseNext()`, `clearUnused()`, `websiteReceipt()`.
+
+#### Where it stands (25-12-2026)
+- **Done:** all of the ruling, the merge of `join/two` at `082b53011` (`33d7a6b5e`), pushed.
+- **Not done:** the checks on the merged tree. After the merge only the field app's types were checked (pass) and part of its tests: 3 of 385 failed, on a comma the merge asks for again; mended with this section.
+- **Next command:** `bash tools/integration/heavy.sh pnpm --filter @shakti/field test`, then the checks below in order.
+- **Database:** the new one on 54332, on which no migration has run yet.
+- **The last checks before this merge** (on `28c709ce5`): the unit tests passed but two files of web (`errors-catalogue.test.ts`, mended with this section's commit; `menu.test.ts`, no file of this slice); lint had not finished.
 
 ## Review
 

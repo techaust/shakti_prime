@@ -78,13 +78,17 @@ describe('a checklist’s answers', () => {
       t('checklist.wrong.between', { min: 200, max: 500 }),
     ],
     ['volts', { answers: {}, typed: { volts: '200' } }, undefined],
-    // A decimal comma, as the keypad of many phones gives it.
-    ['volts', { answers: {}, typed: { volts: '402,5' } }, undefined],
-    ['volts', { answers: {}, typed: { volts: '402,5,0' } }, t('survey.notNumber')],
+    // A decimal comma, as the keypad of many phones gives it: asked for again, never guessed.
+    [
+      'volts',
+      { answers: {}, typed: { volts: '402,5' } },
+      t('number.withPoint', { number: '402.5' }),
+    ],
+    ['volts', { answers: {}, typed: { volts: '402,5,0' } }, t('number.noCommas')],
     ['volts', { answers: {}, typed: { volts: '  ' } }, t('checklist.wrong.number')],
     [
       'volts',
-      { answers: {}, typed: { volts: '500,5' } },
+      { answers: {}, typed: { volts: '500.5' } },
       t('checklist.wrong.between', { min: 200, max: 500 }),
     ],
   ])('says on %s what is wrong with it', (key, draft, words) => {

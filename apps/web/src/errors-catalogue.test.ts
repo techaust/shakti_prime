@@ -28,6 +28,8 @@ vi.setConfig({ testTimeout: 60_000 });
 const NOT_ERROR_REASONS = new Set([
   join(here, '../../../packages/contracts/src/api/fixtures.ts'),
   join(here, '../../../packages/domain/src/sync/conflicts.ts'),
+  // Those rules' other half, moved to the contracts; its refusals are keys, and scanned elsewhere.
+  join(here, '../../../packages/contracts/src/api/sync-refusals.ts'),
 ]);
 
 function sourceFiles(dir: string): string[] {
