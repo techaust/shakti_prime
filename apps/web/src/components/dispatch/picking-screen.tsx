@@ -170,6 +170,7 @@ export function PickingScreen({
     codes,
     onCodesChange: setCodes,
     expected: left,
+    othersToo: true,
     subject: line?.id ?? '',
     resolve: async (code): Promise<ScanResolution> => {
       if (line === undefined) return { verdict: 'unknown' };

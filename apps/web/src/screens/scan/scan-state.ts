@@ -44,21 +44,25 @@ export function isRepeat(codes: readonly string[], code: string): boolean {
 
 /**
  * One scan: the cleaned code checked for a repeat and against the count before `resolve` is asked,
- * then taken or refused as `resolve` says. Answers the codes after the scan and what to show.
+ * then taken or refused as `resolve` says. Answers the codes after the scan and what to show. Where
+ * a code may be another line's (`othersToo`), it is asked about when the count is reached as well.
  */
 export async function scanOnce(
   codes: readonly string[],
   raw: string,
   resolve: ScanResolve,
   expected?: number,
+  othersToo = false,
 ): Promise<{ codes: string[]; outcome: ScanOutcome }> {
   const code = cleanCode(raw);
   if (code === '') return { codes: [...codes], outcome: { kind: 'empty' } };
   if (isRepeat(codes, code)) return { codes: [...codes], outcome: { kind: 'repeat', code } };
-  if (expected !== undefined && codes.length >= expected) {
+  const full = expected !== undefined && codes.length >= expected;
+  if (full && !othersToo) return { codes: [...codes], outcome: { kind: 'full', code } };
+  const resolution = await resolve(code);
+  if (full && resolution.verdict === 'known') {
     return { codes: [...codes], outcome: { kind: 'full', code } };
   }
-  const resolution = await resolve(code);
   switch (resolution.verdict) {
     case 'accepted':
     case 'known': {

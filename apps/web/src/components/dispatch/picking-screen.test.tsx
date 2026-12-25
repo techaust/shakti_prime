@@ -299,6 +299,20 @@ describe('a code that no box takes', () => {
     expect(listed()).toContain('PNL-1');
   });
 
+  it('scanned while the last one of the line in hand is still looked up is not lost', async () => {
+    await show({ ...panel, qty: '1.000' }, pump);
+    await typeIn(boxOf('pick-serial'), 'PNL-1');
+    await click(button(en.inventory.shelf.add));
+    await typeIn(boxOf('pick-serial'), 'SN-1');
+    await click(button(en.inventory.shelf.add));
+    await scan.answer(0, known('PNL-1', panel.id));
+    await settled();
+    await scan.answer(1, known('SN-1', pump.id));
+    await settled();
+    expect(inHand()).toBe('Pump 5 HP');
+    expect(listed()).toContain('SN-1');
+  });
+
   it('of a line that needs no more is said to be, and nothing is taken', async () => {
     await show(cable, { ...pump, qtyPicked: '1.000' });
     await scanner('SN-9');

@@ -186,12 +186,15 @@ export function useScannedCodes({
   onCodesChange,
   resolve,
   expected,
+  othersToo = false,
   subject = '',
 }: {
   codes: readonly string[];
   onCodesChange: (codes: string[]) => void;
   resolve: ScanResolve;
   expected?: number | undefined;
+  /** A code may belong to another line of the screen, which `resolve` then gives it to. */
+  othersToo?: boolean;
   /** What the codes are of, where the screen goes from one to the next: a code stays with its own. */
   subject?: string;
 }) {
@@ -213,7 +216,7 @@ export function useScannedCodes({
 
   const takeNext = async (raw: string): Promise<readonly string[]> => {
     const before = latest.current.get(subject) ?? codes;
-    const result = await scanOnce(before, raw, resolve, expected);
+    const result = await scanOnce(before, raw, resolve, expected, othersToo);
     const { kind } = result.outcome;
     if (kind === 'taken') {
       latest.current.set(subject, result.codes);
