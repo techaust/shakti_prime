@@ -125,7 +125,7 @@ async function sendInParts(page: Page, sent: KitSending): Promise<string[]> {
   const worths: string[] = [];
   for (const [index, part] of sent.parts.entries()) {
     const stays = sent.parts.slice(index + 1);
-    await page.goto(`/orders/1/${sent.orderId}`);
+    await page.goto(`/orders/1/${sent.orderId}?view=dispatch`);
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
     await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);

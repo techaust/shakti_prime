@@ -62,7 +62,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 | units of web | 6,704 passed, 2 failed, neither this branch's: `ask-start.test.ts` wants `leadsByStage` among the four questions Ask offers (test and code are `join/two`'s own); `doors.test.ts` ran over its 5 s once and passes alone |
 | migrated from empty; units of db; `db:docs`, `machines:docs` (at `f1d37258a`) | passed; 259 passed; `docs/data` committed, `docs/state-machines` unchanged |
 | the whole security suite of `packages/db` (`f1d37258a`) | 4,119 passed, none failed |
-| the whole security suite of `packages/domain` (`f1d37258a`) | 5,652 passed, 1 failed, this branch's own: `dispatch-value.test.ts` took a return in without saying what its page showed, which `join/two` asks since. The test mended; the base's 34 are gone |
+| the whole security suite of `packages/domain` (`f1d37258a`) | 5,652 passed, 1 failed, this branch's own: `dispatch-value.test.ts` took a return in without saying what its page showed, which `join/two` asks since. The test mended (`ef43276f8`: that file, `dispatch` and `returns` 86 passed); the base's 34 are gone |
 | the whole security suite of `web` (`f1d37258a`) | 1,306 passed, 3 skipped, none failed |
 | lint, 27 folders and files, one at a time | clean |
 | build; js-budget | passed; 201 pages, all within |
