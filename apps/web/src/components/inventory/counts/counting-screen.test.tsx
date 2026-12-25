@@ -3,16 +3,19 @@ import type { StockCountSheetDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import {
+  acted,
   boxOf,
   button,
   click,
   heldAction,
   mount,
+  mountAfter,
   settled,
   typeIn,
   unmount,
 } from '../../../testing/mount';
 import { CountingScreen } from './counting-screen';
+import { SerialCount } from './serial-count';
 import type { Row } from './use-save-count';
 
 // What a counter types is what is saved (docs/runs/phase7/vs-stock.md, the review of 24-12-2026):
@@ -25,15 +28,25 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/inventory/counts/x',
 }));
-// The scanning is a file of its own, fetched when a sheet needs it: here it always comes late.
-vi.mock('./serial-count', async (original) => {
-  await new Promise((resolve) => setTimeout(resolve, 150));
-  return original();
-});
 vi.mock('./count-tasks', () => ({ CountFailure: () => null }));
 vi.mock('./count-more', () => ({ CountMore: () => null }));
 const said = vi.hoisted(() => ({ success: vi.fn(), info: vi.fn(), error: vi.fn() }));
-vi.mock('@shakti/ui', async (original) => ({ ...(await original<object>()), toast: said }));
+/** How the forms fetched on a press arrive: at once, when the test says so, or never. */
+const signal = vi.hoisted(() => ({ until: Promise.resolve() }));
+vi.mock('@shakti/ui', async (original) => {
+  const kit = await original<typeof import('@shakti/ui')>();
+  return {
+    ...kit,
+    toast: said,
+    useDeferredPart: <T,>(load: () => Promise<T>) =>
+      kit.useDeferredPart(async () => {
+        await signal.until;
+        return load();
+      }),
+  };
+});
+const listItems = vi.hoisted(() => vi.fn());
+vi.mock('../../../actions/catalogue', () => ({ listItems }));
 
 const words = en.inventory.counts.sheet;
 const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}`;
@@ -75,20 +88,22 @@ const sheet = (...rows: Row[]): StockCountSheetDto => ({
   bins: [{ id: id(2), code: 'A1' }],
   progress: { itemsInBins: rows.length, toCount: rows.length, recountOpen: 0 },
 });
-const show = (...rows: Row[]) =>
-  mount(
-    <CountingScreen
-      sheet={sheet(...rows)}
-      binChoices={[]}
-      shownBin={null}
-      allBins
-      bins={[]}
-      canReview={false}
-    />,
-  );
+const screen = (count: StockCountSheetDto) => (
+  <CountingScreen
+    sheet={count}
+    binChoices={[]}
+    shownBin={null}
+    allBins
+    bins={count.bins}
+    canReview={false}
+    serialForm={count.rows.some((r) => r.isSerialTracked) ? SerialCount : undefined}
+  />
+);
+const show = (...rows: Row[]) => mount(screen(sheet(...rows)));
 
 let record: ReturnType<typeof heldAction>;
 beforeEach(() => {
+  signal.until = Promise.resolve();
   record = heldAction();
   actions.recordStockCount.mockImplementation(record.action);
 });
@@ -155,10 +170,6 @@ describe('how much is here', () => {
 describe('the serial numbers in the bin', () => {
   it('names the one the records do not know', async () => {
     await show(row({ isSerialTracked: true }));
-    await vi.waitFor(async () => {
-      await settled();
-      boxOf('count-serial');
-    });
     for (const code of ['SN-1', 'SN-X', 'SN-3']) {
       await typeIn(boxOf('count-serial'), code);
       await click(button(en.inventory.shelf.add));
@@ -169,5 +180,161 @@ describe('the serial numbers in the bin', () => {
     await settled();
     const alerts = [...document.querySelectorAll('[role="alert"]')].map((a) => a.textContent);
     expect(alerts).toEqual([`SN-X: ${en.errors.stock_count_serial_unknown}`]);
+  });
+});
+
+/** Holds the signal until `back` is called, or loses it for good. */
+function heldSignal() {
+  let back: () => void = () => undefined;
+  signal.until = new Promise<void>((resolve) => {
+    back = resolve;
+  });
+  return { back: () => acted(back) };
+}
+const noSignal = () => {
+  signal.until = Promise.reject(new Error('offline'));
+  signal.until.catch(() => undefined);
+};
+const dialog = () => document.querySelector('[role=dialog], [role=alertdialog]');
+
+describe('an item found where none was listed, whose dialog is fetched on the press', () => {
+  const add = () => button(words.addUnlisted);
+
+  it('waits at its button while it is on its way, and leaves what is typed', async () => {
+    await show(row({}));
+    await typeIn(boxOf('count-qty'), '7');
+    const late = heldSignal();
+    await click(add());
+    expect(add().getAttribute('aria-busy')).toBe('true');
+    expect(boxOf('count-qty').value).toBe('7');
+    expect(dialog()).toBeNull();
+    await late.back();
+    await vi.waitFor(async () => {
+      await settled();
+      expect(dialog()?.textContent).toContain(words.foundIntro);
+    });
+    await click(button(en.common.notNow, dialog() ?? document));
+    await settled();
+    expect(boxOf('count-qty').value).toBe('7');
+  });
+
+  it('stays shut when it arrives after the counter went back to the box', async () => {
+    await show(row({}));
+    const late = heldSignal();
+    await click(add());
+    await typeIn(boxOf('count-qty'), '7');
+    await late.back();
+    await settled();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(boxOf('count-qty'));
+    await save();
+    expect(record.action.mock.calls[0]?.[0]).toMatchObject({ qty: '7' });
+  });
+
+  it('says so with no signal, keeps the page and the keyboard’s place, and opens on the next press', async () => {
+    await show(row({}));
+    await typeIn(boxOf('count-qty'), '7');
+    noSignal();
+    await click(add());
+    await settled();
+    expect(said.error).toHaveBeenCalledWith(en.common.openFailed);
+    expect(boxOf('count-qty').value).toBe('7');
+    expect(document.activeElement).toBe(add());
+    expect(add().getAttribute('aria-busy')).toBeNull();
+    signal.until = Promise.resolve();
+    await click(add());
+    await vi.waitFor(async () => {
+      await settled();
+      expect(dialog()?.textContent).toContain(words.foundIntro);
+    });
+  });
+});
+
+describe('the question before a count is sent, fetched once all is counted', () => {
+  const done = () => ({
+    ...sheet(row({ state: 'counted', countedQty: '7.000' })),
+    progress: { itemsInBins: 1, toCount: 0, recountOpen: 0 },
+  });
+  const send = () => button(words.submit);
+  const asked = () =>
+    vi.waitFor(async () => {
+      await settled();
+      expect(dialog()?.textContent).toContain(words.sendDetail);
+    });
+
+  it('opens when it arrives, the press not lost', async () => {
+    await mount(screen(done()));
+    const late = heldSignal();
+    await click(send());
+    expect(send().getAttribute('aria-busy')).toBe('true');
+    expect(document.activeElement).toBe(send());
+    await late.back();
+    await asked();
+    expect(actions.submitStockCount).not.toHaveBeenCalled();
+  });
+
+  it('says so with no signal, and opens on the next press', async () => {
+    await mount(screen(done()));
+    noSignal();
+    await click(send());
+    await settled();
+    expect(said.error).toHaveBeenCalledWith(en.common.openFailed);
+    expect(document.activeElement).toBe(send());
+    signal.until = Promise.resolve();
+    await click(send());
+    await asked();
+  });
+});
+
+describe('the scanning', () => {
+  it('stands in the server’s own page when the first item has serial numbers', async () => {
+    noSignal();
+    let there = false;
+    await mountAfter(screen(sheet(row({ isSerialTracked: true }))), () => {
+      there = document.getElementById('count-serial') !== null;
+    });
+    expect(there).toBe(true);
+    expect(said.error).not.toHaveBeenCalled();
+  });
+
+  it('needs no signal when the next item has them and the one in hand has none', async () => {
+    noSignal();
+    await show(
+      row({}),
+      row({ itemId: id(9), itemName: 'Panel 550 W', sku: 'PV-550', isSerialTracked: true }),
+    );
+    const next = [...document.querySelectorAll('button')].find((b) =>
+      b.textContent.includes('Panel 550 W'),
+    );
+    if (next === undefined) throw new Error('no line for the panel');
+    await click(next);
+    expect(boxOf('count-serial').value).toBe('');
+    expect(said.error).not.toHaveBeenCalled();
+  });
+
+  it('comes with the dialog for an item found on a sheet that has none', async () => {
+    const item = {
+      id: id(9),
+      name: 'Panel 550 W',
+      sku: 'PV-550',
+      unit: 'nos',
+      isSerialTracked: true,
+      isActive: true,
+    };
+    listItems.mockResolvedValue({ ok: true, data: { items: [item], nextCursor: null } });
+    await show(row({}));
+    await click(button(words.addUnlisted));
+    await vi.waitFor(async () => {
+      await settled();
+      boxOf('count-found-item');
+    });
+    // From here on the counter may be where there is no signal but for the search.
+    noSignal();
+    await typeIn(boxOf('count-found-item'), 'PV');
+    await click(button(en.inventory.counts.findItem.search));
+    await settled();
+    await click(button('Count Panel 550 W'));
+    await settled();
+    expect(boxOf('count-serial').value).toBe('');
   });
 });
