@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): pay, and personal details of staff |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built on seat 6, lane 900, Opus 5.6 at high |
-| State | built, reviewed and its fix round done; GitHub's suites and journeys have not run on the last commit |
-| Next step | the prep: GitHub's run, the pictures, the pull request |
+| State | built, reviewed, and mended after the check of 25-12-2026; GitHub's suites and journeys have not run on the last commit |
+| Next step | the merge of `main` with `fix/fu-person-leaves`, when the lead calls it; then GitHub's run, the pictures, the pull request |
 
 ## Brief
 Points 18, 19 and 20 of [vs-people](vs-people.md), cut off as its brief allows. That file is the brief: its points 18 to 20, *Beside the drawing*, the shared rules of [visual-build](visual-build.md) with the ten points of 10/10, the lead's answers, and the report's *What points 18 to 20 need*. The reads 14 to 17 stand with their tests; build the pages on them.
@@ -275,19 +275,24 @@ Points 1, 2 and 3 of the check are mended. 4 is not touched: it comes with `fix/
 
 The help page on Salary sheets says of what somebody asked for in another's name that somebody else in HR decides it.
 
-**Checks,** on this commit's code unless said
+**Checks,** each with the commit it ran on. After `9d883fd27` came one line of the help page (`29992e151`), one line of a test list (`beebc2b05`) and this entry; no code of a page, a query or a command.
 
-| Check | Result |
-|---|---|
-| Whole lint; typecheck of `web`, `@shakti/domain`, `@shakti/db`; `format:check`; `copy-lint` | passed |
-| Unit tests | still running when this was pushed |
-| On Postgres, `domain`: `salary-sheets`, `leave-withdrawal` | 73 passed |
-| On Postgres, `domain`: `reader-parity`, `hr`, `leave-reads`, `several-company-reads`, `people-reads-roles` | 76 passed |
-| On Postgres, `domain`: `phase5-isolation` | failed once: the two new fields of the read were not on its list of fields (`packages/db/src/testing/phase5.ts`). Added; 64 passed |
-| On Postgres, `db`: `salary-sheets` | 19 passed |
-| On Postgres, `web`: `who-sees-pay` | 15 passed |
-| `pnpm build`, `js-budget` | 155 pages within their limits, none raised |
-| `db:generate`, `db:docs`, `machines:docs` | nothing changed |
+| Check | On | Result |
+|---|---|---|
+| Typecheck of `web` and `@shakti/domain` | `9d883fd27` | passed |
+| On Postgres, `domain`: `salary-sheets`, `leave-withdrawal` | `9d883fd27` | 73 passed |
+| On Postgres, `web`: `who-sees-pay` | `9d883fd27` | 15 passed |
+| `format:check`, `copy-lint` | `29992e151` | passed |
+| On Postgres, `domain`: `reader-parity`, `hr`, `leave-reads`, `several-company-reads`, `people-reads-roles` | `29992e151` | 76 passed |
+| On Postgres, `db`: `salary-sheets` | `29992e151` | 19 passed |
+| On Postgres, `domain`: `phase5-isolation` | `29992e151`, then `beebc2b05` | failed once: the two new fields of the read were not on its list of fields (`packages/db/src/testing/phase5.ts`). Added; 64 passed |
+| Typecheck of `@shakti/db` | `beebc2b05` | passed |
+| Whole lint | `beebc2b05` | passed |
+| `pnpm build`, `js-budget` | `beebc2b05` | 155 pages within their limits, none raised |
+| Unit tests of `web` and `domain` | `beebc2b05` | 3,953 passed, 1 skipped; 4,577 passed |
+| Unit tests of `contracts` | `7aca29100` | 392 passed |
+| `db:generate`, `db:docs`, `machines:docs` | `7aca29100` | nothing changed |
+| `check-doc-links.py` | `7aca29100` | one bad path, in `fu-label-files.md`, not this slice's |
 
 **Not run:** the whole suites and the journeys, which are GitHub's.
 
