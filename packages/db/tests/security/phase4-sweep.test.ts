@@ -830,7 +830,7 @@ const DEFINERS: Readonly<Record<string, DefinerRule>> = {
     control: { by: 'system:workers' },
     args: () => ({
       1: uuid(SWEEP_RECORDS.project),
-      2: sql`null::uuid`,
+      2: uuid(SWEEP_RECORDS.person),
       3: sql`array[${uuid(SWEEP_RECORDS.visit)}]`,
     }),
   },

@@ -57,8 +57,10 @@ import {
   setWhatsAppMilestone,
 } from '../../src/commands/messaging/milestones';
 import {
+  claimWhatsAppMessage,
   recordInboundWhatsApp,
   recordWhatsAppHandOff,
+  recordWhatsAppSend,
   recordWhatsAppTemplateStatus,
 } from '../../src/commands/messaging/platform';
 import { registerWhatsAppTemplate } from '../../src/commands/messaging/templates';
@@ -849,9 +851,21 @@ describe('the visit messages', () => {
         startsAt: inIndia(start, 7),
         endsAt: inIndia(end, 7),
       });
-    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });
+    /** The message queued for the visit as it stands, taken by WhatsApp. */
+    const tell = async () => {
+      const { outcome, messageId } = await sendBooked(project.projectId, slot.id);
+      expect(outcome).toBe('queued');
+      await run(workers(), claimWhatsAppMessage, { entityId: E, messageId: messageId ?? '' });
+      await run(workers(), recordWhatsAppSend, {
+        entityId: E,
+        messageId: messageId ?? '',
+        status: 'sent',
+        providerMessageId: `wamid.${newId()}`,
+      });
+    };
+    await tell();
     await moveTo('14:00', '16:00');
-    expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });
+    await tell();
     // Back to the first time: the customer was last told 14:00, so they are told 10:30 again.
     await moveTo('10:30', '12:30');
     expect(await sendBooked(project.projectId, slot.id)).toMatchObject({ outcome: 'queued' });

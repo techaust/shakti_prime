@@ -477,8 +477,10 @@ import {
 import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/answers';
 import {
   listWhatsAppTemplateSettings,
+  readActsWaiting,
   readMilestoneSubject,
   readVisitsTold,
+  readVisitUntold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
@@ -956,6 +958,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     }),
   readVisitsTold: (ctx) =>
     readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
+  readActsWaiting: (ctx) =>
+    readActsWaiting(ctx, { entityId: 1, projectId: newId(), since: new Date(NOW) }),
+  readVisitUntold: (ctx) =>
+    readVisitUntold(ctx, { entityId: 1, projectId: newId(), slotId: newId() }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
