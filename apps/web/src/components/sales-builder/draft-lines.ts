@@ -2,6 +2,7 @@
 // §7.3). They hold what was chosen and how many; every amount comes from the server. Browser code:
 // types only from the contracts.
 import type { QuoteChoiceDto, QuoteLineInput } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 import { QUOTE_MAX_QTY } from '../../screens/contract-values';
 
 /** What a line sells; an item that left the customer's price list since has no price. */
@@ -22,14 +23,10 @@ export interface DraftLine {
 /** A quantity a line takes: at most three decimals. */
 const QUANTITY = /^\d{1,9}(\.\d{1,3})?$/;
 
-/** The same with commas where thousands and lakhs have them: 1,000 and 1,25,000. Not 2,5. */
-const WITH_COMMAS = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d{1,3})?$/;
-
-/** What was typed as the server takes it, or undefined when it is no quantity. */
+/** What was typed as the server takes it, 1,000 and 1,25,000 too, or undefined when it is no quantity. */
 function quantityOf(typed: string): string | undefined {
-  const text = typed.trim();
-  const plain = WITH_COMMAS.test(text) ? text.replaceAll(',', '') : text;
-  return QUANTITY.test(plain) ? plain : undefined;
+  const plain = withoutCommas(typed);
+  return plain !== undefined && QUANTITY.test(plain) ? plain : undefined;
 }
 
 /** The quantity as a number, for the minus and the plus; null while there is none. */

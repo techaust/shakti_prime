@@ -4,13 +4,14 @@ import type { LineAvailabilityDto, QuoteLineDto } from '@shakti/contracts';
 import { Button, Field, Input } from '@shakti/ui';
 import { CloseIcon } from '@shakti/ui/icons';
 import { NumberStepper } from '@shakti/ui/number-stepper';
+import { typedValue } from '@shakti/ui/number-value';
 import { Switch } from '@shakti/ui/switch';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { QUOTE_MAX_QTY } from '../../screens/contract-values';
 import { formatCount, formatRupees } from '../../screens/format';
 import { AvailabilityValue } from '../inventory/availability';
-import { numberOf, problemOf, type DraftLine } from './draft-lines';
+import { problemOf, type DraftLine } from './draft-lines';
 
 /** The columns of the lines where they have room; on a phone each line is a card. */
 const COLUMNS = 'md:grid-cols-[minmax(0,1fr)_10.5rem_6rem_7rem_2.25rem] md:gap-x-2 md:items-center';
@@ -127,14 +128,14 @@ export function LineEditor({
         >
           {line.counted ? (
             <NumberStepper
-              value={numberOf(line.qty)}
-              typed={{ text: line.qty, onText: type }}
+              value={typedValue(line.qty)}
               min={1}
               max={QUOTE_MAX_QTY}
               lessLabel={t('less', { name })}
               moreLabel={t('more', { name })}
-              onValueChange={(value) => {
-                type(value === null ? '' : String(value));
+              onValueChange={(value, typed) => {
+                // What was typed is the line's, judged as it stands; a button gives a number.
+                type(typed ?? String(value));
               }}
             />
           ) : (

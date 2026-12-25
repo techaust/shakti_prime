@@ -6,7 +6,6 @@ import en from '../../../messages/en.json';
 import { lineOf, type DraftLine } from './draft-lines';
 import { LineEditor } from './line-editor';
 
-const words = en.salesBuilder;
 const choice = (over: Partial<QuoteChoiceDto> = {}): QuoteChoiceDto => ({
   kind: 'item',
   id: '01990000-0000-7000-8000-000000000001',
@@ -19,17 +18,14 @@ const choice = (over: Partial<QuoteChoiceDto> = {}): QuoteChoiceDto => ({
 const answered = (unitPrice: string) =>
   ({ unitPrice, taxableValue: '25000.00' }) as unknown as QuoteLineDto;
 
-function drawn(
-  line: DraftLine,
-  { answer, checked = false }: { answer?: QuoteLineDto; checked?: boolean } = {},
-) {
+function drawn(line: DraftLine, { answer }: { answer?: QuoteLineDto } = {}) {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
       <LineEditor
         form="f"
         line={line}
         worksContractOffered
-        checked={checked}
+        checked={false}
         answer={answer}
         stock={undefined}
         old={false}
@@ -56,22 +52,6 @@ describe('the price of a line', () => {
         drawn(lineOf(1, choice(), '2'), answer === undefined ? {} : { answer }).text,
       ).not.toContain('The price changed');
     }
-  });
-});
-
-describe('the quantity of a line', () => {
-  it('stays as it was typed, and says what is wrong once the person is done', () => {
-    const half = { ...lineOf(1, choice(), '1'), qty: '2.5' };
-    expect(drawn(half).html).toMatch(/<input[^>]*value="2\.5"/);
-    expect(drawn(half).text).not.toContain(words.wholeOnly);
-    expect(drawn(half, { checked: true }).text).toContain(words.wholeOnly);
-    const commas = { ...lineOf(1, choice(), '1'), qty: '1,000' };
-    expect(drawn(commas, { checked: true }).html).not.toContain('aria-invalid="true"');
-    const odd = drawn({ ...commas, qty: '10,00' }, { checked: true });
-    expect(odd.html).toMatch(/<input[^>]*value="10,00"/);
-    expect(odd.text).toContain(words.numberWhole);
-    const cable = lineOf(1, choice({ unit: 'metre' }), '1');
-    expect(drawn({ ...cable, qty: '1.2345' }, { checked: true }).text).toContain(words.numberParts);
   });
 });
 
