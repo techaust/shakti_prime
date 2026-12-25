@@ -120,6 +120,8 @@ test.describe('Settings › Papers to collect, for the Executive', () => {
     const companies = page.getByRole('navigation', { name: 'Companies' });
     const survey = tableOrCards(page, 'Papers of Site survey');
     await hydrated(companies.getByRole('link', { name: 'Shakti Motor Pumps' }));
+    // What says it comes with the page, and is here before the signal goes.
+    await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     await companies.getByRole('link', { name: 'Shakti Motor Pumps' }).click();
     const said = page.getByText('You are not connected to the internet, so this page stays open.');
