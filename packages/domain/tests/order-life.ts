@@ -382,7 +382,7 @@ export async function planOf(order: LifeOrder): Promise<string[]> {
   return rows.map((r) => `${r.label}: ${r.state} ${r.paid}/${r.amount} ${r.due ?? '-'}`);
 }
 
-/** A day goes by for an invoice: the record of Tally's, and what was kept of it, are a day older. */
+/** A day goes by for an invoice: the record of Tally's is a day older. */
 export async function aDayPasses(voucherId: string): Promise<void> {
   await asMigrator(
     (m) => m`update tally_vouchers set voucher_date = voucher_date - 1 where id = ${voucherId}`,

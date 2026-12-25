@@ -2,7 +2,8 @@ export { cancelProforma, issueProforma } from './proformas';
 export { planConfirmedMilestones, planMilestonesByHand, waiveMilestone } from './milestones';
 export { publishPaymentTerms } from './terms';
 export { attachProformaPdf } from './attach-proforma-pdf';
-export { refreshMilestones, settleCancelledOrder } from './order-followups';
+export { settleCancelledOrder } from './order-followups';
+export { followOrder } from './order-follow';
 // TC3 reconciliation
 export { linkVoucher, reconcileVouchers, unlinkVoucher } from './reconciliation';
 // FN4 stock valuation reconciliation.

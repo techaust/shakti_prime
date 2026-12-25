@@ -266,7 +266,7 @@ const NOBODY: Readonly<Record<string, string>> = {
     notifications.event.notify notifications.due.scan notifications.push.record
     documents.request.deliver tally.batch.ingest tally.snapshot.record tally.heartbeat.record
     tally.connector.record_alert procurement.reorder.draft finance.milestone.plan_confirmed
-    finance.milestone.refresh finance.recon.match finance.proforma.pdf.attach
+    finance.order.follow finance.recon.match finance.proforma.pdf.attach
     finance.order.settle_cancelled finance.reminder.send projects.project.draft
     projects.project.cancel_for_order projects.unavailability.record_leave
     projects.subsidy.pack.attach projects.visit.remind projects.handover.kit.attach

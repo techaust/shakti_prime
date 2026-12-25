@@ -1,10 +1,7 @@
 import {
   DomainError,
   LinkVoucherInput,
-  MilestoneDueRuleSchema,
-  MilestoneLoanGateSchema,
   newId,
-  PaymentMilestoneStateSchema,
   RECONCILE_BATCH,
   ReconcileVouchersInput,
   ReconcileVouchersOutcome,
@@ -25,30 +22,21 @@ import { defineCommand } from '../../command/define-command';
 import { translateDatabaseError } from '../../command/run-command';
 import {
   chooseMatch,
-  milestonesFallingDue,
   OPEN_ORDER_STATES,
-  orderMoves,
-  owedOn,
   spreadPayment,
   takeBack,
   type MilestoneChange,
   type ReconcileCandidate,
 } from '../../finance/reconcile';
-import type { OrderLoan } from '../../finance/plan-milestones';
 import { moneyFromPaise, toPaise } from '../../money/paise';
 // HR3
 import { emitOrdersUnpaid, noteOrderUnpaid } from '../../finance/order-unpaid';
-import { istCalendarDate } from '../../numbering/financial-year';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { paymentMilestoneMachine } from '../../state-machines/machines/payment-milestone';
-import {
-  salesOrderMachine,
-  type SalesOrderMachineState,
-  type SalesOrderRecord,
-} from '../../state-machines/machines/sales-order';
 import { tallyVoucherMachine } from '../../state-machines/machines/tally-voucher';
 import { principalNames } from '../../queries/finance/expense-approval';
 import { requireEntity } from '../crm/opportunity-shared';
+import { owedBy, readFollowedOrder, settleOrder, type PaidInFull } from './order-follow';
 
 // TC3 reconciliation (docs/03-roadmap-appendix/phase5.md §5, §7.1, questions 4 (a) and 5 (a)). The
 // platform links each Tally sale, receipt and credit note to its order on a unique match, as
@@ -85,42 +73,6 @@ const VoucherFacts = z.object({
 });
 type VoucherFacts = z.infer<typeof VoucherFacts>;
 
-/** What `app.recon_order()` answers. */
-const OrderFacts = z.object({
-  orderId: z.string(),
-  entityId: z.number().int(),
-  accountId: z.string(),
-  soNo: z.string(),
-  state: z.enum([
-    'draft',
-    'confirmed',
-    'partially_dispatched',
-    'dispatched',
-    'invoiced',
-    'closed',
-    'cancelled',
-  ]),
-  grandTotal: MoneyText,
-  milestones: z.array(
-    z.object({
-      id: z.string(),
-      seq: z.number().int(),
-      amount: MoneyText,
-      paidAmount: MoneyText,
-      state: PaymentMilestoneStateSchema,
-      dueOn: z.string().nullable(),
-      dueRule: MilestoneDueRuleSchema,
-      dueDays: z.number().int().nullable(),
-      loanGate: MilestoneLoanGateSchema,
-    }),
-  ),
-  confirmedOn: z.string().nullable(),
-  invoicedOn: z.string().nullable(),
-  salesLinked: z.boolean(),
-  commission: z.object({ id: z.string(), state: z.string(), released: z.boolean() }).nullable(),
-});
-type OrderFacts = z.infer<typeof OrderFacts>;
-
 const Candidates = z.array(
   z.object({
     orderId: z.string(),
@@ -145,46 +97,6 @@ async function readVoucher(ctx: CommandContext, voucherId: string): Promise<Vouc
   return v === null ? null : VoucherFacts.parse(v);
 }
 
-async function readOrder(ctx: CommandContext, orderId: string): Promise<OrderFacts> {
-  const v = await one<unknown>(ctx, sql`select app.recon_order(${orderId}::uuid, true) as v`);
-  if (v === null) {
-    throw new DomainError('not_found', `order ${orderId} is not visible`, {
-      reason: 'order_missing',
-    });
-  }
-  return OrderFacts.parse(v);
-}
-
-/** What an order still owes: its open milestones, or its whole total while none is planned. */
-function owedBy(order: OrderFacts): bigint {
-  return order.milestones.length === 0 ? toPaise(order.grandTotal) : owedOn(order.milestones);
-}
-
-/** The sales-order machine's record for the moves its vouchers make; only these facts matter. */
-function orderRecord(order: OrderFacts, state: SalesOrderMachineState): SalesOrderRecord {
-  const owed = owedBy(order);
-  return {
-    state,
-    accountType: 'dealer',
-    fromAcceptedQuote: true,
-    credit: {
-      accountType: 'dealer',
-      creditLimit: null,
-      creditDays: null,
-      outstanding: '0.00',
-      confirmedUnpaid: '0.00',
-      orderValue: order.grandTotal,
-      oldestUnpaidInvoiceDate: null,
-      oldestUnpaidInvoiceNo: null,
-    },
-    creditHeld: false,
-    creditRelease: null,
-    hasActiveDispatch: false,
-    voucherLinked: order.salesLinked,
-    balanceDue: moneyFromPaise(owed),
-  };
-}
-
 /** Each milestone change through the machine, as `actor` fires it. */
 function checkChanges(changes: readonly MilestoneChange[], actor: Actor, now: Date): void {
   for (const c of changes) {
@@ -195,126 +107,6 @@ function checkChanges(changes: readonly MilestoneChange[], actor: Actor, now: Da
       c.event,
       { actor, now, params: {} },
     );
-  }
-}
-
-/** An order a receipt left owing nothing, for `finance.order.paid`. */
-interface PaidInFull {
-  orderId: string;
-  entityId: number;
-  voucherId: string;
-}
-
-/**
- * After a link or its undoing: the order moved by the sales-order machine as its vouchers now say
- * (invoice, close, uninvoice, reopen), and its referral partner's commission withdrawn if it owes
- * again. `link` is the link just made: whether its voucher is a receipt, and whether
- * `app.recon_link()` released the commission (only a receipt leaving the order owing nothing does;
- * a credit note never does, the owner's decision on question 8 (a)). Answers the order when a
- * receipt left it owing nothing.
- */
-async function settleOrder(
-  ctx: CommandContext,
-  orderId: string,
-  actor: Actor,
-  voucherId: string,
-  link: { receipt: boolean; released: boolean } | null,
-): Promise<PaidInFull | null> {
-  const order = await readOrder(ctx, orderId);
-  const owed = owedBy(order);
-  for (const move of orderMoves(order.state, { salesLinked: order.salesLinked, owed })) {
-    transition(salesOrderMachine, orderRecord(order, move.from), move.event, {
-      actor,
-      now: ctx.now,
-      params: {},
-    });
-    await ctx.tx.execute(
-      sql`select app.recon_order_state(${orderId}::uuid, ${move.from}::text, ${move.to}::text)`,
-    );
-    ctx.audit({
-      aggregateType: 'sales_order',
-      aggregateId: orderId,
-      entityId: order.entityId,
-      before: { state: move.from },
-      after: { state: move.to },
-    });
-  }
-  const withdrawn =
-    (await one<string>(ctx, sql`select app.recon_commission(${orderId}::uuid) as v`)) !== null;
-  const released = link?.released === true;
-  if ((released || withdrawn) && order.commission !== null) {
-    ctx.audit({
-      aggregateType: 'commission_accrual',
-      aggregateId: order.commission.id,
-      entityId: order.entityId,
-      before: { released: !released },
-      after: { released },
-    });
-  }
-  await bringDue(ctx, orderId, actor);
-  return link?.receipt === true && order.milestones.length > 0 && owed === 0n
-    ? { orderId, entityId: order.entityId, voucherId }
-    : null;
-}
-
-/** What `app.order_loan_gate()` (J2) tells a milestone: the loan's state and the waiver. */
-const LoanGate = z
-  .object({
-    loanState: z.enum(['applied', 'sanctioned', 'disbursed', 'rejected']).nullable(),
-    waived: z.boolean(),
-  })
-  .nullable();
-
-/** A loan read that refuses its caller holds every gated payment back. */
-const HELD: OrderLoan = { loanState: 'applied', waived: false };
-
-/**
- * The order's waiting payments whose moment has come as its vouchers now stand brought due
- * (`milestonesFallingDue()`, the milestone machine's `fall_due`): a payment taken back after its
- * moment passed, and a days-after-invoice one once its sale is linked and its days have passed.
- */
-async function bringDue(ctx: CommandContext, orderId: string, actor: Actor): Promise<void> {
-  const order = await readOrder(ctx, orderId);
-  const waiting = order.milestones.filter((m) => m.state === 'pending');
-  if (waiting.length === 0) return;
-  let loan: OrderLoan = { loanState: null, waived: false };
-  if (waiting.some((m) => m.loanGate !== 'none')) {
-    try {
-      const gate = await ctx.savepoint(() =>
-        one<unknown>(ctx, sql`select app.order_loan_gate(${orderId}::uuid) as v`),
-      );
-      loan = LoanGate.parse(gate) ?? loan;
-    } catch {
-      loan = HELD;
-    }
-  }
-  const due = milestonesFallingDue(order.milestones, order, loan, istCalendarDate(ctx.now));
-  if (due.length === 0) return;
-  for (const d of due) {
-    transition(
-      paymentMilestoneMachine,
-      { state: 'pending', ruleMet: true, loanGate: 'none' },
-      'fall_due',
-      { actor, now: ctx.now, params: {} },
-    );
-    ctx.audit({
-      aggregateType: 'payment_milestone',
-      aggregateId: d.milestoneId,
-      entityId: order.entityId,
-      before: { state: 'pending' },
-      after: { state: 'due', dueOn: d.dueOn },
-    });
-  }
-  const moved = await one<number>(
-    ctx,
-    sql`select app.recon_milestones_fall_due(${orderId}::uuid, ${JSON.stringify(
-      due.map((d) => ({ id: d.milestoneId, dueOn: d.dueOn })),
-    )}::jsonb) as v`,
-  );
-  if (moved !== due.length) {
-    throw new DomainError('conflict', 'a payment moved while it was brought due', {
-      reason: 'concurrent_change',
-    });
   }
 }
 
@@ -339,7 +131,7 @@ async function applyLink(
   /** What a person was told the order still owes; the platform's own match was told nothing. */
   shownOwed?: Money,
 ): Promise<{ linkId: string; applied: Money; paid: PaidInFull | null }> {
-  const order = await readOrder(ctx, target.orderId);
+  const order = await readFollowedOrder(ctx, target.orderId);
   if (order.entityId !== voucher.entityId) {
     throw new DomainError('not_found', `order ${target.orderId} is not visible`, {
       reason: 'order_missing',
@@ -420,7 +212,7 @@ async function undoLink(
 ): Promise<void> {
   const link = voucher.link;
   if (link === null) return;
-  const order = await readOrder(ctx, link.orderId);
+  const order = await readFollowedOrder(ctx, link.orderId);
   const byId = new Map(order.milestones.map((m) => [m.id, m]));
   const changes = link.payments.map((p) => {
     const milestone = byId.get(p.milestoneId);
@@ -464,7 +256,7 @@ async function undoLink(
   // whether or not the order has a commission (`finance.order.unpaid`, emitted by the command);
   // its worker withdraws only what the order's payment had released.
   if (order.milestones.length > 0 && owedBy(order) === 0n) {
-    const after = await readOrder(ctx, link.orderId);
+    const after = await readFollowedOrder(ctx, link.orderId);
     if (owedBy(after) > 0n) {
       noteOrderUnpaid(ctx, {
         orderId: after.orderId,
@@ -479,6 +271,7 @@ async function undoLink(
 const RECON_AUDIT_FIELDS = [
   'state',
   'dueOn',
+  'milestoneAmount',
   'matchedBy',
   'orderId',
   'refType',

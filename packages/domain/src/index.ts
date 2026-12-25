@@ -1632,7 +1632,7 @@ export {
 export {
   attachProformaPdf,
   cancelProforma,
-  refreshMilestones,
+  followOrder,
   settleCancelledOrder,
   issueProforma,
   planConfirmedMilestones,

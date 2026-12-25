@@ -398,7 +398,7 @@ import { setHoliday, setLeaveType, setShift } from '../commands/hr/settings';
 import {
   attachProformaPdf,
   cancelProforma,
-  refreshMilestones,
+  followOrder,
   settleCancelledOrder,
   issueProforma,
   planConfirmedMilestones,
@@ -907,7 +907,7 @@ export const commands = Object.freeze({
   [publishPaymentTerms.name]: publishPaymentTerms,
   [attachProformaPdf.name]: attachProformaPdf,
   [settleCancelledOrder.name]: settleCancelledOrder,
-  [refreshMilestones.name]: refreshMilestones,
+  [followOrder.name]: followOrder,
   // FN3 collections (docs/03-roadmap-appendix/phase5.md §7.2).
   [sendPaymentReminder.name]: sendPaymentReminder,
   [exportAgeing.name]: exportAgeing,

@@ -3578,6 +3578,20 @@
       "when": 1798188485754,
       "tag": "0510_vs_stock_blind_by_company",
       "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1798197748478,
+      "tag": "0511_fu_goods_money_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1798197807087,
+      "tag": "0512_fu_goods_money_follow_rls",
+      "breakpoints": true
     }
   ]
 }

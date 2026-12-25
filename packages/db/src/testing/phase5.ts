@@ -1731,7 +1731,7 @@ export const PHASE5_SERVICE_COMMANDS: Readonly<Record<string, readonly string[]>
   'tally.connector.record_alert': ['system:workers'],
   'finance.milestone.plan_confirmed': ['system:workers'],
   'finance.order.settle_cancelled': ['system:workers'],
-  'finance.milestone.refresh': ['system:workers'],
+  'finance.order.follow': ['system:workers'],
   'finance.recon.match': ['system:workers'],
   'finance.proforma.pdf.attach': ['system:workers'],
   'finance.reminder.send': ['system:workers'],

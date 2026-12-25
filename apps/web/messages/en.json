@@ -4482,7 +4482,7 @@
       "paymentTermsPublish": "Payment terms published",
       "proformaPdfAttach": "Proforma document attached",
       "orderFinanceSettled": "A cancelled order's proforma and payments cancelled",
-      "milestonesFellDue": "Payments fell due",
+      "orderFollowed": "Payments and state brought up to date",
       "purchaseOrderCreate": "Purchase order drafted",
       "purchaseOrderUpdate": "Purchase order changed",
       "purchaseOrderApprove": "Purchase order approved",

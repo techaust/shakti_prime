@@ -1,6 +1,6 @@
 import { asPrincipal, closeDb } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { refreshMilestones as followOrder } from '../../src/commands/finance/order-followups';
+import { followOrder } from '../../src/commands/finance/order-follow';
 import { readCustomerDues } from '../../src/queries/finance/payments-due';
 import { readDueReminders } from '../../src/queries/finance/reminders';
 import {
@@ -43,7 +43,7 @@ async function asked(accountId: string, order: LifeOrder) {
     readCustomerDues(ctx, { entityId: E, accountId }),
   );
   const reminders: string[] = [];
-  for (let afterId: string | null = null; ; ) {
+  for (let afterId: string | null = null; ;) {
     const page = await asPrincipal(workers(), (ctx) =>
       readDueReminders(ctx, { entityId: E, today: day(0), afterId }),
     );

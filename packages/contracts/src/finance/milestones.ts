@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MoneySchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { SalesOrderStateSchema } from '../dto/sales-order';
 import { CalendarDateSchema, PercentSchema } from '../tax/engine';
 
 /**
@@ -255,21 +256,25 @@ export const PAYMENT_PLAN_FAILURES = ['milestone_amounts_exceed_total', 'forbidd
 export const PaymentPlanFailureSchema = z.enum(PAYMENT_PLAN_FAILURES);
 export type PaymentPlanFailure = z.infer<typeof PaymentPlanFailureSchema>;
 
-/** The platform's follow-ups of one order: its cancellation, or its loan's move. */
+/** The platform's follow-ups of one order: its cancellation, or a step of its goods, invoice, loan or day. */
 export const OrderRefInput = z.object({ entityId: EntityIdSchema, orderId: IdSchema }).strict();
 export type OrderRefInput = z.input<typeof OrderRefInput>;
 
 /** What `finance.order.settle_cancelled` did: the proforma cancelled, if any, and the payments. */
 export const SettleCancelledOrderOutcome = z
-  .object({ proformaId: IdSchema.nullable(), milestones: z.number().int().min(0).max(10) })
+  .object({ proformaId: IdSchema.nullable(), milestones: z.number().int().min(0) })
   .strict();
 export type SettleCancelledOrderOutcome = z.infer<typeof SettleCancelledOrderOutcome>;
 
-/** What `finance.milestone.refresh` did: how many waiting payments fell due. */
-export const RefreshMilestonesOutcome = z
-  .object({ fellDue: z.number().int().min(0).max(10) })
+/** What `finance.order.follow` did: how many payments fell due, and the state the order moved to. */
+export const FollowOrderOutcome = z
+  .object({
+    fellDue: z.number().int().min(0),
+    /** Null when the order stayed as it was. */
+    state: SalesOrderStateSchema.nullable(),
+  })
   .strict();
-export type RefreshMilestonesOutcome = z.infer<typeof RefreshMilestonesOutcome>;
+export type FollowOrderOutcome = z.infer<typeof FollowOrderOutcome>;
 
 /** The order page's Payments tab: one order of a company. */
 export const OrderPaymentsInput = z

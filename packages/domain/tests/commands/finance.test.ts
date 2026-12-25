@@ -30,7 +30,7 @@ import {
   attachProformaPdf,
   cancelProforma,
   issueProforma,
-  refreshMilestones,
+  followOrder,
   settleCancelledOrder,
   planConfirmedMilestones,
   planMilestonesByHand,
@@ -991,19 +991,21 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
                (${balance}, ${E}, ${orderId}, 2, 'balance', 'Balance', 50, 34104.00, 'before_dispatch',
                 'none', 'pending', ${owner?.created_by ?? ''})`,
     );
-    expect(await failure(accounts, refreshMilestones, { entityId: E, orderId })).toMatchObject({
+    expect(await failure(accounts, followOrder, { entityId: E, orderId })).toMatchObject({
       code: 'forbidden',
     });
     // The worker acting for company 1: company 4 is outside the request.
     expect(
-      await failure({ ...workers(), entityIds: [1] }, refreshMilestones, { entityId: E, orderId }),
+      await failure({ ...workers(), entityIds: [1] }, followOrder, { entityId: E, orderId }),
     ).toMatchObject({ code: 'forbidden' });
     // J2's loan gate answers that the order has no loan, so nothing holds the advance.
-    expect(await run(workers(), refreshMilestones, { entityId: E, orderId })).toEqual({
+    expect(await run(workers(), followOrder, { entityId: E, orderId })).toEqual({
       fellDue: 1,
+      state: null,
     });
-    expect(await run(workers(), refreshMilestones, { entityId: E, orderId })).toEqual({
+    expect(await run(workers(), followOrder, { entityId: E, orderId })).toEqual({
       fellDue: 0,
+      state: null,
     });
     const milestones = await asPrincipal(accounts, (ctx) => readOrderMilestones(ctx, E, orderId));
     expect(milestones.map((m) => [m.key, m.state, m.dueOn])).toEqual([
@@ -1065,19 +1067,21 @@ describe('the platform’s follow-ups of an order (the review of 27-11-2026)', (
       ['advance', 'pending'],
       ['balance', 'pending'],
     ]);
-    expect(await run(workers(), refreshMilestones, { entityId: E, orderId })).toEqual({
+    expect(await run(workers(), followOrder, { entityId: E, orderId })).toEqual({
       fellDue: 0,
+      state: null,
     });
     await run(exec, sanctionCustomerLoan, {
       entityId: E,
       loanId: loan.id,
       sanctionedAmount: '50000.00',
     });
-    // The sanction's event names the order the platform's refresh is delivered for.
+    // The sanction's event names the order the platform's follow-up is delivered for.
     const sanctioned = (await eventsOf(loan.id)).find((e) => e.type === 'crm.loan.sanctioned');
     expect(sanctioned?.payload).toMatchObject({ salesOrderId: orderId, state: 'sanctioned' });
-    expect(await run(workers(), refreshMilestones, { entityId: E, orderId })).toEqual({
+    expect(await run(workers(), followOrder, { entityId: E, orderId })).toEqual({
       fellDue: 1,
+      state: null,
     });
     expect(await states()).toEqual([
       ['advance', 'due'],

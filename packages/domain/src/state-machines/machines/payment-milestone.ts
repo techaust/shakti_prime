@@ -13,6 +13,7 @@ export type PaymentMilestoneMachineState = (typeof PAYMENT_MILESTONE_MACHINE_STA
 export type PaymentMilestoneEvent =
   | 'plan'
   | 'fall_due'
+  | 'uninvoice'
   | 'pay_part'
   | 'pay'
   | 'unpay_part'
@@ -113,7 +114,47 @@ export const paymentMilestoneMachine = defineMachine<
       system: true,
       guard: fallsDue,
       effects: [{ key: 'set_due_on', description: 'record the day it fell due (IST)' }],
-      note: "An on-confirmation milestone falls due as it is planned, or when the order's loan reaches the state it waits for (`finance.milestone.refresh` on the loan's events); the dispatch (D2), the installation and the Tally invoice (TC3) bring the others due.",
+      note: 'An on-confirmation milestone falls due as it is planned; every other one when the platform follows its order (`finance.order.follow`): after the first challan, a delivery, a match, a move of its loan, and once a day.',
+    },
+    {
+      from: ['part_paid'],
+      event: 'fall_due',
+      to: 'part_paid',
+      permission: null,
+      system: true,
+      guard: fallsDue,
+      effects: [{ key: 'set_due_on', description: 'record the day it fell due (IST)' }],
+      note: 'Paid in part before its day: it stays part paid, and what is left is asked for from that day.',
+    },
+    {
+      from: ['due'],
+      event: 'uninvoice',
+      to: 'pending',
+      permission: null,
+      system: true,
+      effects: [{ key: 'clear_due_on', description: 'forget the day of the invoice that went' }],
+      note: 'The match of the invoice it asked for was undone, so it waits for another.',
+      proposed: true,
+    },
+    {
+      from: ['part_paid'],
+      event: 'uninvoice',
+      to: 'part_paid',
+      permission: null,
+      system: true,
+      effects: [{ key: 'clear_due_on', description: 'forget the day of the invoice that went' }],
+      note: 'As above, for one paid in part.',
+      proposed: true,
+    },
+    {
+      from: ['paid'],
+      event: 'uninvoice',
+      to: 'paid',
+      permission: null,
+      system: true,
+      effects: [{ key: 'clear_due_on', description: 'forget the day of the invoice that went' }],
+      note: 'As above, for one paid whole: should its payment be undone too, it waits for an invoice.',
+      proposed: true,
     },
     {
       from: ['pending', 'due', 'part_paid'],

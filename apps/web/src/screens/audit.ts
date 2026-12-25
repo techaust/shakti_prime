@@ -447,7 +447,7 @@ const ACTIONS = {
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
-  'finance.milestone.refresh': 'milestonesFellDue',
+  'finance.order.follow': 'orderFollowed',
   // FN4 stock valuation reconciliation.
   'finance.stock_valuation.record': 'stockValuationRecord',
   'finance.stock_valuation.revise': 'stockValuationRevise',

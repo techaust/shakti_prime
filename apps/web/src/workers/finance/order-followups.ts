@@ -1,5 +1,5 @@
 import type { DeliveredEvent } from '@shakti/contracts';
-import { executeCommand, refreshMilestones, settleCancelledOrder } from '@shakti/domain';
+import { executeCommand, followOrder, settleCancelledOrder } from '@shakti/domain';
 import type { EventHandlerContext } from '../events/registry';
 
 /**
@@ -34,7 +34,7 @@ export async function handleOrderLoanMoved(
   await executeCommand(
     ctx.principal,
     { entityIds: [event.entityId], requestId: ctx.requestId },
-    refreshMilestones,
+    followOrder,
     { entityId: event.entityId, orderId },
   );
 }

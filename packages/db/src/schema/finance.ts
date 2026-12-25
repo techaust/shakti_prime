@@ -15,11 +15,13 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 import { actorsRequired, timestamps } from './columns';
 import { entities } from './entities';
 import { files } from './files';
 import { principals } from './principals';
+import { reconciliationLinks } from './reconciliation';
 import { salesOrderLines, salesOrders } from './sales-orders';
 
 const money = (name: string) => numeric(name, { precision: 14, scale: 2 });
@@ -213,8 +215,8 @@ export const paymentMilestoneTemplates = pgTable(
  * (key, label, share, due rule, loan gate) and its amount, planned once from the company's current
  * terms for the order's segment, or the named default when it has none. The amounts of an order's
  * milestones sum to its total. Written only through `app.record_order_milestones()`; afterwards a
- * person changes only a waiver (the Executive), and the payments of Tally receipts move it on
- * (TC3).
+ * person changes only a waiver (the Executive), the payments of Tally receipts move it on (TC3),
+ * and the platform brings it due and parts it by its invoices (`app.order_payments_follow()`).
  */
 export const paymentMilestones = pgTable(
   'payment_milestones',
@@ -239,6 +241,14 @@ export const paymentMilestones = pgTable(
     state: text('state').notNull(),
     /** The day it fell due (IST); null while it waits. */
     dueOn: date('due_on'),
+    /**
+     * The payment this one was parted from when an invoice took its share of it
+     * (`followMilestones()`); null for a step of the terms.
+     */
+    splitFrom: uuid('split_from').references((): AnyPgColumn => paymentMilestones.id),
+    /** The matched Tally sale this payment asks for, and its day; null while it waits for one. */
+    invoiceLinkId: uuid('invoice_link_id').references((): AnyPgColumn => reconciliationLinks.id),
+    invoicedOn: date('invoiced_on'),
     waivedAt: timestamp('waived_at', { withTimezone: true }),
     waivedBy: uuid('waived_by').references(() => principals.id),
     waiveReason: text('waive_reason'),
@@ -267,7 +277,20 @@ export const paymentMilestones = pgTable(
     index('payment_milestones_open_due_idx')
       .on(t.entityId, t.dueOn)
       .where(sql`${t.state} in ('due', 'part_paid')`),
-    check('payment_milestones_seq_check', sql`${t.seq} between 1 and 10`),
+    // The platform's morning look for payments whose day has come (app.orders_to_follow()).
+    index('payment_milestones_no_day_idx')
+      .on(t.entityId, t.salesOrderId)
+      .where(sql`${t.dueOn} is null and ${t.state} in ('pending', 'part_paid')`),
+    index('payment_milestones_invoice_link_idx')
+      .on(t.invoiceLinkId)
+      .where(sql`${t.invoiceLinkId} is not null`),
+    check('payment_milestones_seq_check', sql`${t.seq} between 1 and 200`),
+    // Only a payment so many days after the invoice is parted by invoices, and an invoice has its day.
+    check(
+      'payment_milestones_invoice_check',
+      sql`(${t.invoiceLinkId} is null) = (${t.invoicedOn} is null)
+       and (${t.dueRule} = 'days_after_invoice' or (${t.invoiceLinkId} is null and ${t.splitFrom} is null))`,
+    ),
     check('payment_milestones_key_check', sql`${t.key} ~ '^[a-z][a-z0-9_]{0,39}$'`),
     check('payment_milestones_label_check', sql`length(btrim(${t.label})) between 2 and 60`),
     check('payment_milestones_percent_check', sql`${t.percent} is null or ${t.percent} > 0`),

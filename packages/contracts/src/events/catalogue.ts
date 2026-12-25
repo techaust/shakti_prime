@@ -1530,7 +1530,7 @@ const eventCatalogue = {
   'crm.loan.sanctioned': {
     meaning: "The lender sanctioned a customer's loan for an amount.",
     emittedBy: ['crm.loan.sanction'],
-    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    // FN1: the order's payments the loan held fall due (`finance.order.follow`).
     subscribed: true,
     payload: z
       .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('sanctioned') })
@@ -1539,7 +1539,7 @@ const eventCatalogue = {
   'crm.loan.disbursed': {
     meaning: "The lender paid out a customer's sanctioned loan.",
     emittedBy: ['crm.loan.disburse'],
-    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    // FN1: the order's payments the loan held fall due (`finance.order.follow`).
     subscribed: true,
     payload: z
       .object({ accountId: IdSchema, salesOrderId: IdSchema, state: z.literal('disbursed') })
@@ -1572,7 +1572,7 @@ const eventCatalogue = {
     meaning:
       "What a customer's loan held back is released: the order's dispatch may leave, as the loan reached the state it waited for or the order no longer waits on a turned-down loan.",
     emittedBy: ['crm.loan.sanction', 'crm.loan.disburse', 'crm.loan.gates.waive'],
-    // FN1: the order's payments the loan held fall due (`finance.milestone.refresh`).
+    // FN1: the order's payments the loan held fall due (`finance.order.follow`).
     subscribed: true,
     payload: z
       .object({
