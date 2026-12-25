@@ -5,7 +5,16 @@ import { act } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { reply, suggestion } from '../../testing/inbox-items';
-import { button, click, heldAction, mount, press, settled, unmount } from '../../testing/mount';
+import {
+  button,
+  click,
+  heldAction,
+  mount,
+  press,
+  settled,
+  showAgain,
+  unmount,
+} from '../../testing/mount';
 import { goTo, router } from '../../testing/navigation';
 import { forgetKeptWords } from '../screens/kept-words';
 import { askBeforeLeaving, heldPresses, unsavedParts } from '../screens/unsaved';
@@ -428,7 +437,8 @@ describe('the address', () => {
     await vi.waitFor(() => {
       expect(window.location.search).toBe('');
     });
-    expect(openItem()).toBeUndefined();
+    // Beside the list, where there is room, the first stands again.
+    expect(openItem()).toBe('Asha');
     expect(document.activeElement).toBe(row('Bina'));
   });
 
@@ -461,6 +471,54 @@ describe('the address', () => {
     goTo(`/inbox?item=${CHETAN.id}`);
     await mount(screen([ASHA], { opened: CHETAN }));
     expect(openItem()).toBe('Chetan');
+  });
+});
+
+describe('before one is chosen', () => {
+  it('the first stands beside the list, ready to answer, and the address names none', async () => {
+    await mount(screen([ASHA, BINA, CHETAN]));
+    await pass(100);
+    expect(openItem()).toBe('Asha');
+    expect(row('Asha').hasAttribute('data-first')).toBe(true);
+    expect(window.location.search).toBe('');
+    // A phone shows the list alone: the first is neither the current row nor the page's open item.
+    expect(row('Asha').getAttribute('aria-current')).toBeNull();
+    expect(document.querySelector('[data-beside-open]')).toBeNull();
+    await click(button(words.kinds.reply.approve));
+    expect(window.location.search).toBe(`?item=${BINA.id}`);
+    expect(document.querySelector('[data-first]')).toBeNull();
+    await pass(11_000);
+    expect(sent(actions.approveSuggestion)).toEqual([{ entityId: 1, itemId: ASHA.id }]);
+  });
+
+  it('one that arrives above it leaves it in place, with the words typed in it', async () => {
+    await mount(screen([BINA, CHETAN]));
+    await pass(100);
+    await type('My own words');
+    await showAgain(screen([ASHA, BINA, CHETAN]));
+    expect(listed()).toEqual(['Asha', 'Bina', 'Chetan']);
+    expect(openItem()).toBe('Bina');
+    expect(box()?.value).toBe('My own words');
+    // Once somebody else has answered it, the next first one takes its place.
+    await showAgain(screen([ASHA, CHETAN]));
+    expect(openItem()).toBe('Asha');
+  });
+
+  it('a key acts on it only where it is in sight', async () => {
+    const inSight = vi.spyOn(Element.prototype, 'getClientRects');
+    await mount(screen([ASHA, BINA]));
+    await pass(100);
+    button(words.kinds.reply.approve).focus();
+    inSight.mockReturnValue([] as unknown as DOMRectList);
+    await press('a');
+    await settled();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    inSight.mockReturnValue([{}] as unknown as DOMRectList);
+    await press('a');
+    await vi.waitFor(() => {
+      expect(document.querySelector('[role="dialog"]')?.textContent ?? '').toContain('Asha');
+    });
+    inSight.mockRestore();
   });
 });
 

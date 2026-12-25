@@ -42,6 +42,21 @@ describe('an answer on screen', () => {
     expect(text).not.toMatch(/\[ref:|\[unsourced\]/);
   });
 
+  it('writes a rupee amount with its commas, wherever it is read, and nothing else', () => {
+    const answer = `Orders come to ₹893114.98 [ref:${A}], in 2026 of 12345 units, ₹1,20,000 or ₹950.`;
+    const shown = 'Orders come to ₹8,93,114.98';
+    expect(answerParts(answer)[0]?.[0]).toEqual({ kind: 'text', text: `${shown} ` });
+    expect(answerParts('₹1200 and ₹12345678')[0]).toEqual([
+      { kind: 'text', text: '₹1,200 and ₹1,23,45,678' },
+    ]);
+    expect(answerFigures(answer).map((f) => f.value)).toEqual([
+      '₹8,93,114.98',
+      '₹1,20,000',
+      '₹950',
+    ]);
+    expect(spokenAnswer(answer)).toBe(`${shown}, in 2026 of 12345 units, ₹1,20,000 or ₹950.`);
+  });
+
   it('keeps each list line its own paragraph', () => {
     expect(answerParts('Open leads:\n1. Six in New\n2. Two in Qualified')).toHaveLength(3);
   });

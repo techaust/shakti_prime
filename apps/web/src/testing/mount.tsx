@@ -53,6 +53,12 @@ export async function mount(screen: ReactNode): Promise<void> {
   });
 }
 
+/** Gives the screen that stands new props, as a page read again does. */
+export const showAgain = (screen: ReactNode): Promise<void> =>
+  acted(() => {
+    root?.render(words(screen));
+  });
+
 /** Shows the server's page first, does `early` before React takes it over, then lets it. */
 export async function mountAfter(screen: ReactNode, early: () => void): Promise<void> {
   const page = document.body.appendChild(document.createElement('div'));
