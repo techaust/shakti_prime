@@ -169,6 +169,10 @@ test.describe('lead converters as a team lead', () => {
     await row.getByRole('button', { name: 'Edit settings for Kishan Verma' }).click();
     const dialog = page.getByRole('dialog', { name: 'Settings for Kishan Verma' });
     await expect(dialog.getByLabel('Takes qualified leads')).toBeChecked();
+    await dialog.getByLabel('Most open leads').fill('50,0');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Write the number without commas.')).toBeVisible();
+    await expect(dialog.getByLabel('Most open leads')).toHaveValue('50,0');
     await dialog.getByLabel('Most open leads').fill('500');
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Save' }).click();

@@ -323,12 +323,19 @@ test.describe('the qualification card as a tele-caller', () => {
     await expect(dialog.getByText('No details recorded yet.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Change details' }).click();
     await dialog.getByLabel('Pump depth (feet)').fill('320');
-    await dialog.getByLabel('Monthly electricity bill (rupees)').fill('1800');
+    await dialog.getByLabel('Monthly electricity bill (rupees)').pressSequentially('1,800');
+    const power = dialog.getByLabel('Pump power needed (HP)');
+    await power.pressSequentially('7,5');
+    await dialog.getByRole('button', { name: 'Save details' }).click();
+    await expect(dialog.getByText('Write 7.5, with a point.')).toBeVisible();
+    await expect(power).toHaveValue('7,5');
+    await power.fill('7.5');
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save details' }).click();
     await expect(page.getByText('The lead details are saved.')).toBeVisible();
     // Exact: the lead's name ends in random digits, which may hold the same figures.
     await expect(dialog.getByText('320', { exact: true })).toBeVisible();
     await expect(dialog.getByText('1,800', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('7.5', { exact: true })).toBeVisible();
   });
 });
