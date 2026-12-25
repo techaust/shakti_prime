@@ -6,15 +6,18 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { CameraDialog, useScannedCodes } from '../../../screens/scan/scan-field';
 import { newSerialResolver } from '../../../screens/scan/scan-state';
+import { useFieldFailure } from '../../screens/failure';
 import { SaveFailure } from '../../screens/save-failure';
 import { SerialEntry } from '../serial-entry';
-import { COUNT_FORM, useSaveCount, type CountFormProps } from './use-save-count';
+import { useSerialFailure } from '../use-serial-failure';
+import { COUNT_FORM, useSaveCount, type SerialCountProps } from './use-save-count';
 
 /** The serial numbers found in the bin, by the camera, a handheld scanner or typed. */
-export function SerialCount({ onRemoved, ...props }: CountFormProps & { onRemoved: () => void }) {
+export function SerialCount({ onRemoved, ...props }: SerialCountProps) {
   const t = useTranslations('inventory.counts.sheet');
   const { row } = props;
-  const { save, fieldError, formFailure } = useSaveCount(props);
+  const { save, failure } = useSaveCount(props);
+  const { fieldError, formFailure } = useFieldFailure(useSerialFailure(failure), ['serialNos']);
   const [codes, setCodes] = useState<string[]>([...(row.serialNos ?? [])]);
   const [camera, setCamera] = useState(false);
   const cameraButton = useRef<HTMLButtonElement>(null);

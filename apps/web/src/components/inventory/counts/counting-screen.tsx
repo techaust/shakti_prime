@@ -1,14 +1,29 @@
 'use client';
 
 import type { StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
-import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
+import {
+  Button,
+  EmptyState,
+  Field,
+  Input,
+  Select,
+  StatusBadge,
+  toast,
+  useDeferredPart,
+} from '@shakti/ui';
 import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
 import { roomForButtons } from '@shakti/ui/join';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import {
   countedQtyFromTyped,
   countHref,
@@ -16,23 +31,32 @@ import {
   type CountBin,
 } from '../../../screens/stock-counts';
 import { partOfPiece } from '../../../screens/whole-pieces';
+import { useFieldFailure } from '../../screens/failure';
 import { SaveFailure } from '../../screens/save-failure';
 import { useCommaWords } from '../../screens/use-comma-words';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
+import { CountMore } from './count-more';
 import { CountFailure } from './count-tasks';
-import { COUNT_FORM, keyOf, useSaveCount, type CountFormProps, type Row } from './use-save-count';
+import {
+  COUNT_FORM,
+  keyOf,
+  useSaveCount,
+  type CountFormProps,
+  type Row,
+  type SerialCountProps,
+} from './use-save-count';
 
-// Most items have no serial numbers, so a sheet of those carries none of the scanning.
-const loadSerialCount = () => import('./serial-count').then((m) => m.SerialCount);
-const SerialCount = dynamic(loadSerialCount);
-const loadSendQuestion = () => import('./send-count-question').then((m) => m.SendCountQuestion);
-const SendCountQuestion = dynamic(loadSendQuestion);
-// For whoever reviews the count too; nobody needs it to count.
-const CountMore = dynamic(() => import('./count-more').then((m) => m.CountMore));
-const UnlistedItemDialog = dynamic(() =>
-  import('./unlisted-item-dialog').then((m) => m.UnlistedItemDialog),
-);
+// Nobody needs these for the first item. An item found where none was listed may have serial
+// numbers on a sheet that has none, so its form comes with the dialog.
+const loadUnlisted = async () => {
+  const [{ UnlistedItemDialog }, { SerialCount }] = await Promise.all([
+    import('./unlisted-item-dialog'),
+    import('./serial-count'),
+  ]);
+  return { UnlistedItemDialog, SerialCount };
+};
+const loadSendQuestion = () => import('./send-count-question');
 
 /**
  * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3): one item in
@@ -47,6 +71,7 @@ export function CountingScreen({
   allBins,
   bins,
   canReview,
+  serialForm,
   ended,
 }: {
   /** The count, with the rows of the bin shown (or of every bin). */
@@ -60,16 +85,23 @@ export function CountingScreen({
   /** The bins of the count's hub a counter may count in, for stock found where none was listed. */
   bins: readonly StockCountBinDto[];
   canReview: boolean;
+  /** The form of an item with serial numbers, which comes with a sheet that has one. */
+  serialForm?: ComponentType<SerialCountProps> | undefined;
   /** What became of a count that is no longer counted. */
   ended?: ReactNode;
 }) {
   const t = useTranslations('inventory.counts.sheet');
   const list = useTranslations('inventory.counts');
+  const common = useTranslations('common');
   const router = useRouter();
   const { count, rows, progress } = sheet;
   const [chosen, setChosen] = useState<Row | undefined>();
   const [adding, setAdding] = useState(false);
   const [sending, setSending] = useState(false);
+  const unlisted = useDeferredPart(loadUnlisted);
+  const [added, setAdded] = useState<Awaited<ReturnType<typeof loadUnlisted>>>();
+  const question = useDeferredPart(loadSendQuestion);
+  const [asked, setAsked] = useState<Awaited<ReturnType<typeof loadSendQuestion>>>();
   const [saving, setSaving] = useState(false);
   const card = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -91,14 +123,18 @@ export function CountingScreen({
   }, [currentKey]);
 
   // Here before they are needed, with the signal there is now.
-  const hasSerials = live && rows.some((row) => row.isSerialTracked);
+  const started = live && counted.length > 0;
   useEffect(() => {
-    if (hasSerials) loadSerialCount().catch(() => undefined);
-  }, [hasSerials]);
+    if (started) loadUnlisted().catch(() => undefined);
+  }, [started]);
   const canSend = left === 0 && count.state === 'counting';
   useEffect(() => {
     if (canSend) loadSendQuestion().catch(() => undefined);
   }, [canSend]);
+  const notOpened = () => {
+    toast.error(common('openFailed'));
+  };
+  const SerialCount = serialForm ?? added?.SerialCount;
 
   const saved = () => {
     setChosen(undefined);
@@ -132,8 +168,16 @@ export function CountingScreen({
   ) : count.state === 'counting' ? (
     <Button
       ref={sendButton}
-      onClick={() => {
-        setSending(true);
+      pending={question.pending}
+      onClick={(e) => {
+        question.request(
+          [e.currentTarget],
+          (part) => {
+            setAsked(part);
+            setSending(true);
+          },
+          notOpened,
+        );
       }}
     >
       <SendIcon aria-hidden />
@@ -146,8 +190,16 @@ export function CountingScreen({
       <Button
         ref={addButton}
         variant={rows.length === 0 ? 'secondary' : 'ghost'}
-        onClick={() => {
-          setAdding(true);
+        pending={unlisted.pending}
+        onClick={(e) => {
+          unlisted.request(
+            [e.currentTarget],
+            (parts) => {
+              setAdded(parts);
+              setAdding(true);
+            },
+            notOpened,
+          );
         }}
       >
         <AddIcon aria-hidden />
@@ -224,17 +276,19 @@ export function CountingScreen({
           }
         >
           {current.isSerialTracked ? (
-            <SerialCount
-              key={currentKey}
-              entityId={count.entityId}
-              countId={count.id}
-              row={current}
-              onPending={setSaving}
-              onSaved={saved}
-              onRemoved={() => {
-                card.current?.focus();
-              }}
-            />
+            SerialCount === undefined ? null : (
+              <SerialCount
+                key={currentKey}
+                entityId={count.entityId}
+                countId={count.id}
+                row={current}
+                onPending={setSaving}
+                onSaved={saved}
+                onRemoved={() => {
+                  card.current?.focus();
+                }}
+              />
+            )
           ) : (
             <QuantityCount
               key={currentKey}
@@ -297,8 +351,8 @@ export function CountingScreen({
             }
           : {})}
       />
-      {adding ? (
-        <UnlistedItemDialog
+      {adding && added !== undefined ? (
+        <added.UnlistedItemDialog
           bins={bins}
           bin={shownBin ?? current?.binId ?? bins[0]?.id ?? ''}
           returnFocusTo={() => [card.current, addButton.current]}
@@ -311,8 +365,8 @@ export function CountingScreen({
           }}
         />
       ) : null}
-      {sending ? (
-        <SendCountQuestion
+      {sending && asked !== undefined ? (
+        <asked.SendCountQuestion
           entityId={count.entityId}
           countId={count.id}
           hubName={count.hubName}
@@ -330,7 +384,8 @@ function QuantityCount(props: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
   const shelf = useTranslations('inventory.shelf');
   const { row } = props;
-  const { save, fieldError, formFailure } = useSaveCount(props);
+  const { save, failure } = useSaveCount(props);
+  const { fieldError, formFailure } = useFieldFailure(failure, ['qty']);
   const commaWords = useCommaWords();
   const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
   const [wrong, setWrong] = useState<'qty' | 'whole'>();

@@ -37,7 +37,7 @@ export function CountMore({
                 label: t('cancelCount'),
                 serious: true,
                 onSelect: () => {
-                  cancel(() => [button.current]);
+                  if (button.current !== null) cancel(button.current);
                 },
               } satisfies MoreItem,
             ]

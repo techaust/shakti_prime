@@ -1,9 +1,8 @@
 'use client';
 
 import type { StockCountReviewDto, StockCountState } from '@shakti/contracts';
-import { toast, type ReturnFocusTo } from '@shakti/ui';
+import { toast, useDeferredPart } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { createContext, use, useState, type ReactNode } from 'react';
 import { getStockCountReview } from '../../../actions/stock-counts';
@@ -12,10 +11,8 @@ import { useQuery } from '../../screens/use-command';
 import type { MissingSerial } from './post-count-dialog';
 
 // Each form is fetched when it is first opened.
-const CancelCountDialog = dynamic(() =>
-  import('./cancel-count-dialog').then((m) => m.CancelCountDialog),
-);
-const PostCountDialog = dynamic(() => import('./post-count-dialog').then((m) => m.PostCountDialog));
+const loadCancel = () => import('./cancel-count-dialog');
+const loadPost = () => import('./post-count-dialog');
 
 /** The count a page is about. */
 interface CountKey {
@@ -25,14 +22,18 @@ interface CountKey {
 
 export const CountTasksContext = createContext<{
   count: CountKey;
-  post: (returnFocusTo: ReturnFocusTo) => void;
-  cancel: (returnFocusTo: ReturnFocusTo) => void;
+  /** Both are told which button asked: it gets the keyboard back. */
+  post: (button: HTMLElement) => void;
+  cancel: (button: HTMLElement) => void;
+  /** The form that posts is on its way. */
+  posting: boolean;
   /** Why the count could not be read before it was cancelled. */
   failure?: ReactNode;
 }>({
   count: { entityId: 0, countId: '' },
   post: () => undefined,
   cancel: () => undefined,
+  posting: false,
 });
 
 /**
@@ -58,23 +59,37 @@ export function CountTasks({
 }) {
   const t = useTranslations('inventory.counts');
   const router = useRouter();
-  const [open, setOpen] = useState<{ task: 'post' | 'cancel'; to: ReturnFocusTo } | undefined>();
+  const common = useTranslations('common');
+  const cancelPart = useDeferredPart(loadCancel);
+  const postPart = useDeferredPart(loadPost);
+  const [open, setOpen] = useState<
+    | ({ task: 'cancel'; button: HTMLElement } & Awaited<ReturnType<typeof loadCancel>>)
+    | ({ task: 'post'; button: HTMLElement } & Awaited<ReturnType<typeof loadPost>>)
+    | undefined
+  >();
   const { load, failure } = useQuery<StockCountReviewDto>();
   const close = () => {
     setOpen(undefined);
   };
 
+  const notOpened = () => {
+    toast.error(common('openFailed'));
+  };
+
   /** One that nobody had started is read again first: what is counted since would be lost unsaid. */
-  const cancel = (to: ReturnFocusTo) => {
+  const askToCancel = (form: Awaited<ReturnType<typeof loadCancel>>, button: HTMLElement) => {
+    const ask = () => {
+      setOpen({ task: 'cancel', button, ...form });
+    };
     if (state !== 'open') {
-      setOpen({ task: 'cancel', to });
+      ask();
       return;
     }
     load(
       () => getStockCountReview(entityId, { countId }),
       ({ count }) => {
         if (count.state === 'open') {
-          setOpen({ task: 'cancel', to });
+          ask();
           return;
         }
         toast.error(t('cancelMovedOn'));
@@ -87,19 +102,34 @@ export function CountTasks({
     <CountTasksContext
       value={{
         count: { entityId, countId },
-        post: (to) => {
-          setOpen({ task: 'post', to });
+        post: (button) => {
+          postPart.request(
+            [button],
+            (form) => {
+              setOpen({ task: 'post', button, ...form });
+            },
+            notOpened,
+          );
         },
-        cancel,
+        cancel: (button) => {
+          cancelPart.request(
+            [button],
+            (form) => {
+              askToCancel(form, button);
+            },
+            notOpened,
+          );
+        },
+        posting: postPart.pending,
         failure: failure === undefined ? undefined : <SaveFailure failure={failure} />,
       }}
     >
       {children}
       {open?.task === 'cancel' ? (
-        <CancelCountDialog
+        <open.CancelCountDialog
           entityId={entityId}
           countId={countId}
-          returnFocusTo={open.to}
+          returnFocusTo={() => [open.button]}
           onClose={close}
           onCancelled={() => {
             router.refresh();
@@ -107,13 +137,13 @@ export function CountTasks({
         />
       ) : null}
       {open?.task === 'post' ? (
-        <PostCountDialog
+        <open.PostCountDialog
           entityId={entityId}
           countId={countId}
           changes={changes}
           itemsDiffer={itemsDiffer}
           missing={missing}
-          returnFocusTo={open.to}
+          returnFocusTo={() => [open.button]}
           onClose={close}
         />
       ) : null}

@@ -4,7 +4,7 @@ import { Button, toast } from '@shakti/ui';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { use, useRef, useState, type ReactNode } from 'react';
+import { use, useState, type ReactNode } from 'react';
 import { recountStockCount } from '../../../actions/stock-counts';
 import { FailureWords } from '../../screens/save-failure';
 import { useCommand } from '../../screens/use-command';
@@ -12,13 +12,12 @@ import { CountTasksContext } from './count-tasks';
 
 /** Opens the question that posts the count. */
 export function PostCountButton({ children }: { children: ReactNode }) {
-  const { post } = use(CountTasksContext);
-  const button = useRef<HTMLButtonElement>(null);
+  const { post, posting } = use(CountTasksContext);
   return (
     <Button
-      ref={button}
-      onClick={() => {
-        post(() => [button.current]);
+      pending={posting}
+      onClick={(e) => {
+        post(e.currentTarget);
       }}
     >
       {children}
