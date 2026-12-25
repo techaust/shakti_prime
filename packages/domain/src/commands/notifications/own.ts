@@ -11,7 +11,8 @@ import {
   SetNotificationSettingsInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { loadNotificationSettings } from '../../queries/notifications/settings';
 
@@ -21,6 +22,46 @@ import { loadNotificationSettings } from '../../queries/notifications/settings';
  * every staff role holds for themselves), for people only. RLS lets a person reach only their own
  * rows, so someone else's notice answers as if it did not exist.
  */
+
+/**
+ * Marks the caller's unread notices among these read, in the request's companies, and answers how
+ * many. The rows are taken in the order of their ids, as everybody takes them (`app.end_notice_rows()`),
+ * so an act that ends some of them at this moment waits or is waited for, and neither fails.
+ */
+async function markRead(ctx: CommandContext, which: SQL | undefined): Promise<number> {
+  const n = schema.notifications;
+  const mine = await ctx.tx
+    .select({ id: n.id })
+    .from(n)
+    .where(
+      and(
+        eq(n.userId, ctx.principal.id),
+        inArray(n.entityId, [...ctx.entityIds]),
+        isNull(n.readAt),
+        which,
+      ),
+    )
+    .orderBy(asc(n.id))
+    .for('update');
+  if (mine.length === 0) return 0;
+  await ctx.tx
+    .update(n)
+    .set({ readAt: ctx.now })
+    .where(
+      inArray(
+        n.id,
+        mine.map((row) => row.id),
+      ),
+    );
+  ctx.audit({
+    aggregateType: 'notice_read',
+    aggregateId: newId(),
+    entityId: null,
+    before: null,
+    after: { read: mine.length },
+  });
+  return mine.length;
+}
 
 /** `notifications.notice.read`: the caller's notices, by id, marked read; already read ones stay. */
 export const markNoticesRead = defineCommand({
@@ -32,38 +73,16 @@ export const markNoticesRead = defineCommand({
   output: NoticesReadDto,
   auditFields: ['read'],
   async handler(ctx, input) {
-    const n = schema.notifications;
-    const rows = await ctx.tx
-      .update(n)
-      .set({ readAt: ctx.now })
-      .where(
-        and(
-          inArray(n.id, [...input.ids]),
-          eq(n.userId, ctx.principal.id),
-          inArray(n.entityId, [...ctx.entityIds]),
-          isNull(n.readAt),
-        ),
-      )
-      .returning({ id: n.id });
-    if (rows.length > 0) {
-      ctx.audit({
-        aggregateType: 'notice_read',
-        aggregateId: newId(),
-        entityId: null,
-        before: null,
-        after: { read: rows.length },
-      });
-    }
-    return { read: rows.length };
+    return { read: await markRead(ctx, inArray(schema.notifications.id, [...input.ids])) };
   },
 });
 
 /**
- * `notifications.notice.read_all`: every unread notice of the caller in the request's companies that
- * the panel showed (`seenNotices`): those it drew, by id, and those older than all of them where it
- * said that more follow. One that came since was never read, so it stays unread, and nothing is
- * refused for it. Its time alone would not tell: a notice is dated by the start of the work that
- * wrote it, which can be before the newest one on the panel.
+ * `notifications.notice.read_all`: every notice of the caller in the request's companies that is
+ * neither read nor over and that the panel showed (`seenNotices`): those it drew, by id, and those
+ * older than all of them where it said that more follow. One that came since was never read, so it
+ * stays unread, and nothing is refused for it. Its time alone would not tell: a notice is dated by
+ * the start of the work that wrote it, which can be before the newest one on the panel.
  */
 export const markAllNoticesRead = defineCommand({
   name: 'notifications.notice.read_all',
@@ -88,29 +107,7 @@ export const markAllNoticesRead = defineCommand({
                                                   limit 1)`
               : undefined,
           );
-    const rows = await ctx.tx
-      .update(n)
-      .set({ readAt: ctx.now })
-      .where(
-        and(
-          eq(n.userId, ctx.principal.id),
-          inArray(n.entityId, [...ctx.entityIds]),
-          isNull(n.readAt),
-          isNull(n.endedAt),
-          shown,
-        ),
-      )
-      .returning({ id: n.id });
-    if (rows.length > 0) {
-      ctx.audit({
-        aggregateType: 'notice_read',
-        aggregateId: newId(),
-        entityId: null,
-        before: null,
-        after: { read: rows.length },
-      });
-    }
-    return { read: rows.length };
+    return { read: await markRead(ctx, and(isNull(n.endedAt), shown)) };
   },
 });
 

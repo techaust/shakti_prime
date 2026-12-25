@@ -9173,7 +9173,7 @@
       "signOff": "Sign off",
       "signOffLabel": "Sign off {agent}: {action}",
       "signOffTitle": "Let {agent} act on its own",
-      "signOffBody": "From now on, in {company}, {agent} will do this without waiting for approval: {action}. The person it is for is told each time.",
+      "signOffBody": "From now on, in {company}, {agent} will do this without waiting for approval: {action}. Nobody is sent a notice each time: what it did stands on the record it changed.",
       "signOffAfter": "It goes back to asking for approval by itself if fewer than {share} of its actions in {days} days are kept as it made them, or as soon as someone undoes one.",
       "signOffCancel": "Not now",
       "signOffClose": "Close",

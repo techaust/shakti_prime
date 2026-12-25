@@ -48,7 +48,7 @@ type Plan = 'record_only' | 'shadow' | 'propose' | 'act';
  * records the run as stopped; Suggest and Needs approval file the action with an inbox item;
  * Automatic (AU1, set only by the Executive's sign-off) runs the command as the agent, under its
  * own permissions, policies, spend cap and kill switches, in a savepoint (`execute()`), keeps what
- * it made, and tells the person it was for (`agents.action.executed`); a command that refuses it
+ * it made, and announces it (`agents.action.executed`); a command that refuses it
  * files the action for approval with the refusal's reason instead, and nothing retries it. A stored
  * Automatic where it cannot apply resolves as Needs approval (`appliedAutonomy()`). Shadow (A1)
  * records the action shadowed, with no inbox item:
@@ -253,7 +253,7 @@ export const recordAgentRun = defineCommand({
       },
     });
     if (plan === 'act') {
-      // The person the work was for, or the lead's owner, is told it was done (AU1).
+      // Announced (AU1); nobody is sent a notice for each act.
       ctx.emit({
         type: 'agents.action.executed',
         entityId: input.entityId,

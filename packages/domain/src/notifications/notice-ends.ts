@@ -229,7 +229,10 @@ export const NOTICE_ENDS: Readonly<Partial<Record<NoticeType, NoticeEnd>>> = {
     by: 'click',
     why: 'Nothing records the call that tells the customer.',
   },
-  reorder_drafted: { by: 'retired', readIn: 'The purchase orders, among the drafts.' },
+  reorder_drafted: {
+    by: 'retired',
+    readIn: 'Buying, under Needs attention, and the figure on Stock.',
+  },
   chief_briefing: { by: 'retired', readIn: 'The briefing’s card on Home.' },
   agent_acted: { by: 'retired', readIn: 'The record the agent acted on, and the agents’ page.' },
 };

@@ -714,6 +714,19 @@ describe.each(acts)('%s', (type) => {
   });
 });
 
+describe('a call by somebody else', () => {
+  it('leaves the notice of a lead that is the person’s own to call', async () => {
+    await apart(async (tx) => {
+      await lead(tx, L);
+      const id = await written(tx, 'lead_assigned', { subjectType: 'opportunity', subjectId: L });
+      const by = call(X, L, () => other);
+      await by.change(tx);
+      await end(tx, by.touched);
+      expect(await endedAt(tx, id)).toMatchObject({ ended: false });
+    });
+  });
+});
+
 describe('a notice told by a role', () => {
   it.each([
     'order_credit_held',

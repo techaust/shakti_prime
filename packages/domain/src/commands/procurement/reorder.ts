@@ -22,8 +22,8 @@ import { ORDER_CONSTRAINT_REASONS, deliveryHub, lineTaxRates } from './po-shared
  * item and hub, set with `procurement.po.write`; the platform's job (`procurement.reorder.draft`,
  * platform-only, ADR 0020) reads the rules below their level through `app.reorder_shortfalls()` and
  * drafts one purchase order per company, preferred vendor and hub, with quantities and GST rates
- * and no rate, through `app.reorder_draft_po()`. The Inventory Manager is told by the worker on
- * `procurement.po.drafted` and fills the rates under their own `procurement.rate.read`.
+ * and no rate, through `app.reorder_draft_po()`. The Inventory Manager finds it among the drafts of
+ * the purchase orders and fills the rates under their own `procurement.rate.read`.
  */
 
 const RULE_AUDIT_FIELDS = ['reorderLevel', 'reorderQty'] as const;

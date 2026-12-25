@@ -561,7 +561,8 @@ grant execute on function app.record_notice_push(smallint, jsonb, text[], text[]
 --> statement-breakpoint
 
 -- 11. app.notice_push_due(company, notice): asked right before a push leaves, since the notice was
---     committed a moment ago and may have been ended, or read, since; and its person may have left.
+--     committed a moment ago and may have been ended since (which takes its push from pending), or
+--     read; and its person may have left.
 --     For the notify worker; a yes or a no about a notice it has just written.
 create function app.notice_push_due(p_entity smallint, p_notice uuid) returns boolean
   language plpgsql stable security definer set search_path = '' as $$
@@ -571,7 +572,7 @@ begin
     select 1 from public.notifications n
      where n.id = p_notice and n.entity_id = p_entity
        and n.channel_sent_json ->> 'push' = 'pending'
-       and n.ended_at is null and n.read_at is null
+       and n.read_at is null
        and app.notice_recipient_ok(n.user_id, p_entity));
 end
 $$;

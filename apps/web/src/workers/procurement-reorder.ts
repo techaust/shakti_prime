@@ -30,7 +30,7 @@ export interface ReorderRunOptions {
  * The reorder check (docs/03-roadmap-appendix/phase3.md §7.2): each company in turn, one
  * `procurement.reorder.draft` in its own transaction as `system:workers` scoped to that company,
  * which holds the platform-only `procurement.reorder.draft` and no person's grant. Each draft is
- * announced by `procurement.po.drafted` (source `reorder`), which tells the Inventory Manager.
+ * announced by `procurement.po.drafted` (source `reorder`) and waits among the purchase orders.
  */
 export async function runReorder(options: ReorderRunOptions = {}): Promise<ReorderWorkerResponse> {
   const now = options.now ?? Date.now;

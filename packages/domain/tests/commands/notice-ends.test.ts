@@ -18,6 +18,7 @@ import {
   tierId,
   type MigratorTx,
 } from '@shakti/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AnyCommand } from '../../src/command/define-command';
 import { executeCommand, executeQuery } from '../../src/command/execute';
@@ -203,6 +204,23 @@ describe('the act ends the notice', () => {
     expect(first?.notices).toHaveLength(1);
     expect(twice?.notices).toEqual([]);
     expect(await list(who)).toHaveLength(1);
+  });
+
+  it('a command that works through others ends what each of them settled', async () => {
+    const [who, other] = [await person('tele_caller_cc'), await person('tele_caller_lc')];
+    const leads = [await newLead(caller), await newLead(caller)];
+    for (const lead of leads) await assign(lead, who);
+    await deliver(leads, who);
+    expect(await count(who)).toBe(2);
+    await run(teamLead, reassignAllLeads, {
+      entityId: E,
+      fromUserId: who.id,
+      toUserId: other.id,
+    });
+    expect(await count(who)).toBe(0);
+    // Mark all as read says nothing of what is over: nobody read it.
+    expect(await run(who, markAllNoticesRead, {})).toEqual({ read: 0 });
+    expect((await list(who)).map((n) => n.readAt)).toEqual([null, null]);
   });
 
   it('an act that is rolled back ends nothing', async () => {
@@ -402,6 +420,28 @@ describe('many leads given on at once (H5)', () => {
     expect((await list(who)).map((n) => [n.count, n.endedAt !== null])).toEqual([[5, true]]);
   });
 
+  it('are one when two of their events meet: the second waits, and finds them told', async () => {
+    const who = await person('tele_caller_lc');
+    const [first, second] = await assignedEvents(await givenOn(who, 2), who.id);
+    const held = await heldCommand<NoticeBatchDto>(workers(), notifyEvent, first, {
+      entityIds: [E],
+    });
+    const met = await meets(held, () => run<NoticeBatchDto>(workers(), notifyEvent, second));
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect([met.held.notices.length, met.other?.notices.length]).toEqual([1, 0]);
+    expect((await list(who)).map((n) => n.count)).toEqual([2]);
+  });
+
+  it('are one when two acts are told at the same moment: the second joins the first', async () => {
+    const who = await person('tele_caller_lc');
+    const [a] = await assignedEvents(await givenOn(who, 3), who.id);
+    const [b] = await assignedEvents(await givenOn(who, 2), who.id);
+    const held = await heldCommand<NoticeBatchDto>(workers(), notifyEvent, a, { entityIds: [E] });
+    const met = await meets(held, () => run<NoticeBatchDto>(workers(), notifyEvent, b));
+    expect(met).toMatchObject({ waited: true, refused: undefined });
+    expect((await list(who)).map((n) => n.count)).toEqual([5]);
+  });
+
   it('join the one there when they come in several steps, and it counts again', async () => {
     const who = await person('tele_caller_lc');
     await deliver(await givenOn(who, 3), who);
@@ -417,6 +457,10 @@ describe('many leads given on at once (H5)', () => {
     // The event again changes nothing: read, it stays read.
     await run(who, markAllNoticesRead, {});
     await deliver(more, who);
+    // Nor does the notice count again when it is brought up to date with nothing new in it.
+    await asPrincipal(workers(), ({ tx }) =>
+      tx.execute(sql`select app.notice_leads_joined(${E}::smallint, ${first?.id ?? ''}::uuid)`),
+    );
     expect(await count(who)).toBe(0);
     expect((await list(who)).map((n) => n.count)).toEqual([4]);
 
@@ -608,10 +652,23 @@ describe('the leads past their first call (first_call_late, RPT-04 criterion 2)'
       run<NoticeBatchDto>(workers([C]), scanNotices, { entityId: C }, C).then((b) =>
         b.notices.filter((n) => n.type === 'first_call_late' && n.userId === gm),
       );
+    // No notice of an earlier run stands, whose row alone would make the second scan wait.
+    await asMigrator(
+      (m) => m`update notifications set ended_at = now()
+                where entity_id = ${C} and type = 'first_call_late' and ended_at is null`,
+    );
     try {
-      const both = await Promise.all([scanOnce(), scanOnce()]);
-      expect(both.flat()).toHaveLength(1);
-      expect(both.flat()[0]).toMatchObject({ subjectId: gm, push: 'off' });
+      const held = await heldCommand<NoticeBatchDto>(
+        workers([C]),
+        scanNotices,
+        { entityId: C },
+        { entityIds: [C] },
+      );
+      const met = await meets(held, scanOnce);
+      expect(met).toMatchObject({ waited: true, other: [] });
+      expect(met.held.notices.filter((n) => n.userId === gm)).toMatchObject([
+        { type: 'first_call_late', subjectId: gm, push: 'off' },
+      ]);
       expect(await scanOnce()).toEqual([]);
       const items = await executeQuery(
         principalFor('general_manager', [C], { id: gm }),
