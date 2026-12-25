@@ -3,7 +3,7 @@ import { OpenIcon } from '@shakti/ui/icons';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { laneHref } from '../../screens/project-list';
 import { projectHref } from '../../screens/projects';
 import { useProjectName } from './project-name';

@@ -9,7 +9,7 @@ import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { commitImportJob, previewImportJob } from '../../actions/imports';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded, rowParts, type RowView } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';

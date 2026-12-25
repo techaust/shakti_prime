@@ -3,7 +3,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { customersHref } from '../../screens/customers-list';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 interface TabsProps {
   views: readonly CustomerView[];

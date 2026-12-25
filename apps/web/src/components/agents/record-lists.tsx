@@ -17,7 +17,7 @@ import { conciergeReport } from '../../actions/concierge';
 import { copilotReport } from '../../actions/copilot';
 import type { ActionResult } from '../../actions/result';
 import { customerHref } from '../../screens/customers';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { SHADOW_PAGE_SIZE, signedPoints } from '../../screens/shadow-report';
 import { DateTime } from '../date-time';
 import { FailureMessage } from '../screens/failure';

@@ -3,7 +3,7 @@ import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { APPROVALS_SIDES, approvalsHref, type ApprovalsFilters } from '../../screens/approvals';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /** What the person does, and what others do, with their counts once they are read. */
 export function SideTabs({

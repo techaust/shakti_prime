@@ -11,7 +11,7 @@ import { listCustomers } from '../../actions/crm';
 import { listCustomersWithWork } from '../../actions/customers';
 import { customerHref } from '../../screens/customers';
 import { CUSTOMERS_PAGE, type customersAddress } from '../../screens/customers-list';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { leadPageHref } from '../../screens/lead-page';
 import { PartFailure, SignalPlace } from '../calling/signal';
 import { ListFoot } from '../screens/list-foot';

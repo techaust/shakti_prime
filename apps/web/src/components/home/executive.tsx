@@ -10,7 +10,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { cache } from 'react';
 import { homeOrdersMonth, homePastDues, homeProjectsLate } from '../../actions/home-day';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { addOrders, addPastDue, beside } from '../../screens/home-day';
 import { homeListHref, type HomeReach } from '../../screens/home-waiting';
 import { projectHref } from '../../screens/projects';

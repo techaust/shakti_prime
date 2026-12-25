@@ -2,7 +2,7 @@ import type { ScheduleCountsDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { SCHEDULE_TABS, scheduleHref, type ScheduleAddress } from '../../screens/schedule';
 
 /** The views of the schedule; time away and the crews say how many they hold. */

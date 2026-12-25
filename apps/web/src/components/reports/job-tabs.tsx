@@ -2,7 +2,7 @@ import type { JobCostsAgainstBudgetDto } from '@shakti/contracts';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { getTranslations } from 'next-intl/server';
 import type { ActionResult } from '../../actions/result';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { JOB_COST_VARIANCE_PATH } from '../../screens/margins';
 import { reportAddress, type Chosen } from '../../screens/report-choices';
 import { ViewLink } from './view-link';

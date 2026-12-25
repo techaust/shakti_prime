@@ -10,7 +10,7 @@ import { Section } from '@shakti/ui/section';
 import type { Route } from 'next';
 import { getTranslations } from 'next-intl/server';
 import type { ActionResult } from '../../actions/result';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { quotesAnswer } from '../../screens/report-answers';
 import { difference } from '../../screens/report-differences';
 import {
