@@ -414,7 +414,7 @@ No constraint of the database is redefined by both.
 #### The four mends of the erasure (N1 to N4), looked for in this slice
 - **A list read before a lock (N1):** two, both mended. `app.set_lead_person()` read the customer's people and numbers under a lock that two callers can share, so two on two leads of one customer could both add the same new person; it now holds the customer first. And a quote already sent, whose message the worker had not made yet, was in no list of messages to stop, so it still went to the person before; the queue now looks for a change of person since the send. This slice's lines in the erasure read their lists after the customers are held, which every writer of `contact_id` holds first.
 - **An audit row found by equal words (N2):** none of this slice's rows holds words. `crm.lead.person.set` keeps ids alone, `crm.enquiry.take` neither name nor number, and its older rows are found by their request and moment. The one line that looks by equal words is the erasure's own; its mend (by the moment too) came with its text, and this slice's `v_by_words` stands in the same statement.
-- **Written over while an order is waited for (the erasure's last mend):** it remembers how the places on a customer others share were left. A place somebody else asked for, kept by choice on a customer that is the person's own, was not among them; one line adds it, with a test ("is asked about on a customer of their own too, at a place somebody else asked for"), which has not run yet. `sales.quote.send` now takes a name in `seen`, so its audit input leaves that out.
+- **Written over while an order is waited for (the erasure's last mend):** it remembers how the places on a customer others share were left. A place somebody else asked for, kept by choice on a customer that is the person's own, was not among them; one line adds it, with a test ("is asked about on a customer of their own too, at a place somebody else asked for"). Its first run found one more: what had been kept before stayed kept though it was asked about again and chosen to go, so such a place never went. The later choice now wins (below). `sales.quote.send` now takes a name in `seen`, so its audit input leaves that out.
 - **A version or a mark that the masking touches (N4):** this slice has none. What its inputs hold was tried on the masking itself, 200,000 each: an id whose last twelve places are all digits and a phone with `+91` are never masked. `seen` holds a name and four digits, or a name and an id.
 
 #### Speed
@@ -444,24 +444,35 @@ The failed `explain.log` was my measuring script, which asked for a function by 
 | Typecheck, whole lint, copy-lint, `format:check`, `db:generate` (nothing to do), the production build, page sizes | `6aa6a9876`, with the erasure's last text | clean; every page within its limit |
 | Unit tests of all workspaces, not from the cache | `6aa6a9876` | contracts 392, db 249, domain 4,552, web 3,736 (1 skipped), ui 275, tokens 218, voice 51, voice-agent 72, Tally connector 151 (1 skipped), copy-lint 20 passed; none failed |
 
-#### The first runs on a database, before the erasure's last text
-| Run, on 54334 | Result, after the mends |
-|---|---|
-| Every test file of the slice in db (10), domain (25) and web (4) | db 681 passed, domain 690, web 131; none failed |
-| 71 more files of domain and 10 of web that send quotes, make leads, search, call or merge | 1,457 passed; 108 passed, 2 skipped |
-| Journeys: calling, converting, privacy, whatsapp-quotes, schedule, leads, customers, click-to-dial, call-transcript, and in light and on the phone the walk-in, in light the duplicates and the incoming call | light 88 passed, 3 failed; dark 75 and 2; phone 81 and 2 |
+#### The whole suite, once, on a fresh database (54332, `738da13a5`)
+db 3,999 passed (126 files); domain 3,911 passed, 3 failed (224 files); web 1,004 passed, 3 skipped (84 files). **The three failures were all this slice's; none is `main`'s own:**
 
-**What these runs showed, mended:**
+| Failed | Cause | Mended |
+|---|---|---|
+| `shared-erasure.test.ts`, "is asked about on a customer of their own too, at a place somebody else asked for" (new here) | Two causes. The test read `id` where `crm.site.upsert` answers `siteId`, and it put the place on the father's own lead. Behind that stood **a fault of this slice's code**: a place kept by choice, written over while an order was waited for, asked about again and chosen to be erased, was still kept, because this slice's line on kept places read the earlier choice too | in the test, and in `app.erase_privacy_subject()`: what was kept before stays kept unless it was asked about again and chosen to go |
+| `dispatch-return-lists.test.ts`, "dispatches in_transit", 131 for 120 | `lead-person-told.test.ts`, new here, left 11 dispatches on the road from a store that does not exist: the count has them, the list cannot show them | the test takes them away when it ends |
+| `inbox-rights.test.ts`, "the draft is not on the page" | it looks for an old draft among a company's 100 newest open items. 123 stood there, 43 of them from `asked-by-another.test.ts`, new here, which ran two minutes before; without them 80, so on `main` it passes in this order | the test reads on to the next page |
+
+#### The journeys, on a fresh database (54334, `738da13a5`)
+Calling, converting, privacy, whatsapp-quotes, leads, customers, click-to-dial, call-transcript, schedule, duplicates, the incoming call and the walk-in, seeded once: **light 92 passed, dark 92, phone 92; none failed.**
+
+The three that had failed on the used database all pass there, so each failure was the used database's, by a run on a fresh one:
+- `duplicates.spec.ts`, "show none": the suites had left 275 open pairs in that company.
+- `schedule.spec.ts`, "books a visit from the queue over a named clash": its project stood 33rd in the queue, behind the suites' projects.
+- `privacy.spec.ts`, "as the General Manager": 558 open cases stood before it.
+
+#### The pictures, looked at (light, dark and phone; axe clean)
+Calling in its four states, the search, "Who asked?" with its errors and "Add a number", the leads list, Converting, the customer, both cases, logging a case and a visit's details. Two faults were this slice's, both mended:
+- **On the phone a lead found by the search ran past the card's edge**, now that "We don't know who asked" stands in it. The words go on as many lines as they need.
+- **"Who asked?" sent with the name or the reason empty said only "Some details are missing or incorrect".** It now says "Enter their name." or "Say who told you.", sends nothing and goes to that field (`who-asked-dialog.test.tsx`, "says what is still to be typed").
+
+One is `main`'s, for the lead: a tele-caller who sees a customer only through a lead gets "Something went wrong on our side" in the customer's Documents. `loadCustomerDocuments` asks `app.documents_missing()`, which refuses whoever has `documents.read` for their own customers only and does not look after this one. This slice changes neither.
+
+#### What the earlier runs showed, mended
 - the asker counted 5 questions where it is 6: the place is asked about still (above);
 - `app.set_lead_person()` reads the projects' messages, so it stands in the sweep of the projects' functions; `listPrivacyLeftOut` is read on both pools as every read; the search's old query, which its new one is held to, shows who asked too;
 - a copy by a lead that names nobody is refused, as ruled, where a test of `fu-joined-customers` still expected the customer's part of it;
-- two tests of the erasure's own: `command-inputs.ts` gives `privacy.request.erase` a `seen.version` that is no digest, which its own rule now refuses (`agent-refusals.test.ts`, 19 cases); and a paper in `shared-erasure.test.ts` waits with no reason for its review, which no code writes, so the queue of papers cannot be read on a database that test has used (`phase4-sweep.test.ts` of domain). **`fix/fu-erase-own` still holds both.**
-
-**The journeys that failed were not the slice's: the database had been used by the suites.**
-- `duplicates.spec.ts`, "show none": the suites had left 275 open pairs in that company. With them gone it passed, on the same build.
-- `schedule.spec.ts`, "books a visit from the queue over a named clash": the project stood 33rd in the queue, behind the suites' projects, and it was not on the page. With 97 of them put on hold it passed, on the same build.
-- `privacy.spec.ts`, "as the General Manager": 558 open cases stood before it, as `fu-erase-own` found too.
-- The run on a fresh database has to show the three pass; until then this is what I expect, not what I saw there.
+- two tests of the erasure's own, which `fix/fu-erase-own` still lacks: the note for the lead below names them.
 
 #### The two pages that were over their size
 No limit was raised, and every page is within it now: the order page 210.4 of 212 kB (it was the erasure's, which took it off), Calling 198.9 of 199.
@@ -658,29 +669,34 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 -  -- A lead names no one: on a customer with several people it would take them all.
 +  -- A request by lead is about its customer: with several people on it, it would take them all,
 +  -- whoever the lead names.
-@@ -153,0 +157,4 @@
+@@ -153 +156,8 @@
+-    || app.privacy_ids(v_before, 'kept');
++    -- What was kept before stays kept, unless it was asked about again and chosen to go.
++    || array(select k from pg_catalog.unnest(app.privacy_ids(v_before, 'kept')) k
++              where not exists (select 1 from pg_catalog.jsonb_array_elements(v_told_all) x
++                                 where (x.value ->> 'record_id')::uuid = k and x.value ->> 'choice' = 'erase'));
 +  -- On a customer of their own, what somebody else asked and was chosen to stay does.
 +  v_full_leads := array(select l from pg_catalog.unnest(v_full_leads) l where not (l = any (v_kept_by_choice)));
 +  v_by_words := v_person_only || array(select o.account_id from public.opportunities o
 +                                        where o.id = any (v_kept_by_choice) and o.account_id = any (v_full));
-@@ -172,0 +180,2 @@
+@@ -172,0 +183,2 @@
 +    -- What somebody else asked, on a customer of theirs or on another's.
 +    union select t.kind, t.record_id from told t
-@@ -203 +212,4 @@
+@@ -203 +215,4 @@
 -  perform 1 from public.opportunities o where o.id = any (v_shared.leads) order by o.id for update;
 +  perform 1 from public.opportunities o
 +   where o.id = any (v_shared.leads)
 +      or (o.account_id = any (v_full || v_person_only) and o.contact_id = any (v_contacts))
 +   order by o.id for update;
-@@ -305,0 +318 @@
+@@ -305,0 +321 @@
 +                      and not (s.id = any (v_kept_by_choice))
-@@ -463 +476 @@
+@@ -463 +479 @@
 -  if pg_catalog.cardinality(v_person_only) > 0 then
 +  if pg_catalog.cardinality(v_by_words) > 0 then
-@@ -465 +478 @@
+@@ -465 +481 @@
 -      select x.id from app.privacy_customer_audit(v_person_only, null) x
 +      select x.id from app.privacy_customer_audit(v_by_words, null) x
-@@ -476,0 +490,8 @@
+@@ -476,0 +493,8 @@
 +  -- A row crm.enquiry.take wrote before it stopped keeping the name and number names no lead: it
 +  -- is told by the row of crm.lead.create, written with it in one step of one request.
 +  v_audit_rows := v_audit_rows || array(
@@ -689,34 +705,34 @@ No limit was raised, and every page is within it now: the order page 210.4 of 21
 +       and x.command = 'crm.enquiry.take'
 +     where y.aggregate_type = 'opportunity' and y.command = 'crm.lead.create'
 +       and y.aggregate_id = any (array(select l::text from pg_catalog.unnest(v_leads) l)));
-@@ -498 +519,2 @@
+@@ -498 +522,2 @@
 -   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes));
 +   where x.type = 'note' and (x.account_id = any (v_full) or x.id = any (v_shared.notes))
 +     and not (x.id = any (v_kept_by_choice));
-@@ -517,0 +540 @@
+@@ -517,0 +543 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -525,0 +549 @@
+@@ -525,0 +552 @@
 +     and not (x.id = any (v_kept_by_choice))
-@@ -625,0 +650,2 @@
+@@ -625,0 +653,2 @@
 +  -- An erased enquiry of theirs keeps the link to them, so a later request reads it as somebody
 +  -- else's; one of a person who stays, chosen to be erased, names nobody.
-@@ -628 +654,2 @@
+@@ -628 +657,2 @@
 -         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor
 +         archived_at = coalesce(x.archived_at, v_now), updated_by = v_actor,
 +         contact_id = case when x.contact_id = any (v_contacts) then x.contact_id end
-@@ -631,0 +659,5 @@
+@@ -631,0 +662,5 @@
 +  -- And one of theirs that stays, chosen to be kept, no longer says it was theirs.
 +  update public.opportunities x
 +     set contact_id = null, updated_by = v_actor
 +   where x.account_id = any (v_full || v_person_only) and x.contact_id = any (v_contacts)
 +     and not (x.id = any (v_leads)) and x.anonymised_at is null;
-@@ -641 +673 @@
+@@ -641 +676 @@
 -        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_person_only))
 +        or (((ir.created_type in ('account', 'account_link') and ir.created_id = any (v_by_words))
-@@ -644 +676 @@
+@@ -644 +679 @@
 -                                         where o.account_id = any (v_person_only))))
 +                                         where o.account_id = any (v_by_words))))
-@@ -831 +863,2 @@
+@@ -831 +866,2 @@
 -                           where s.account_id = any (v_person_only)
 +                           where (s.account_id = any (v_person_only)
 +                                  or (s.account_id = any (v_full) and s.id = any (v_kept_by_choice)))
