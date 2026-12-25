@@ -802,3 +802,10 @@ By the checklist, points 8 and 10 are not met yet; the rest hold but for L4 and 
 - Migrations 0474 to 0476 clash with `main`'s; `feat/vs-projects` already holds them as 0477 to 0479. Take that branch first. Against it the conflicts are pictures, `en.json`, `project-visits.spec.ts`, `schedule-screen.tsx` and `visit-form.tsx`.
 - `feat/vs-projects` changed who files an identity paper: `approvals-queue.ts` must follow the same rule, which no conflict will show. `/projects` stands at 192.0 of 192 kB.
 - `js-budget.json` changes, so the pull request waits for `checks-ok`.
+
+### Check of the fixes, seat 10 (25-12-2026)
+**Not finished.** The fixes at `8b38c3f5a`, on my own rows and two connections. So far:
+- **Mended, ran:** H1, H2 (booking and move, both orders), H3 (both orders), M3, M4, M5, M6 (an archive beside a booking too), M7, L3. A move against a move, a cancellation and a confirmation end in one truth, in both orders, and the loser is told who changed what. The same press twice books once. A crew saved beside a booking, a move or a cancellation: 40 times, nobody untold, no lock held against another.
+- **The five definers** refuse another company, a tele-caller, an engineer, nobody at all, and a person who is a Project Manager here and an engineer next door, on both pools.
+- **Low, new:** a crew booked and joined before the queue ran tells whoever joined twice of one visit. A visit whose customer cannot be told, moved and moved back by the same person, asks nobody the second time.
+- Still to come: the screens, the tests with each mend taken out, the joins, the scores.
