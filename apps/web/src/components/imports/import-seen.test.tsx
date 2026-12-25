@@ -173,6 +173,19 @@ describe('matching the columns', () => {
     await press(en.imports.map.submit);
     expect(sent('mapImportJob').seen).toEqual({ mapping: mine });
   });
+
+  it('of an import nobody had matched yet, tells what is not as the page had guessed', async () => {
+    show(step({ mapping: null }));
+    expect(goesInto('Vendor')?.value).toBe('vendorName');
+    const theirs = vendorColumns({ vendorName: 'Vendor', gstin: 'GST No', city: 'Party' });
+    server.mapImportJob.mockResolvedValueOnce(refusal(['mapping'], { mapping: theirs }));
+    await press(en.imports.map.submit);
+    expect(sent('mapImportJob').seen).toEqual({ mapping: null });
+    await settled(() => {
+      expect(notice()?.textContent).toContain('From “Party”');
+    });
+    expect(notice()?.textContent).not.toContain('Vendor name');
+  });
 });
 
 describe('adding the rows', () => {

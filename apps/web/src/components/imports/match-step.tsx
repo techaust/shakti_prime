@@ -103,7 +103,10 @@ export function MatchStep({
   const { seen, changed, otherFailure } = useAsRead(read, map.failure, {
     mapping: { label: t('caption'), show: () => null },
   });
-  const [moved, setMoved] = useState<{ was: ImportMapping | null; now: ImportMapping | null }>();
+  const [moved, setMoved] = useState<{
+    was: ImportMapping | MappingDraft;
+    now: ImportMapping | null;
+  }>();
   const mappingFacts = useMappingFacts({ pipelines, sources });
   const choicesOf = useRowChoices({ pipelines, sources });
   const [draft, setDraft] = useState<MappingDraft>(start.draft);
@@ -189,7 +192,8 @@ export function MatchStep({
         onFailed: ({ asRead }) => {
           if (asRead === undefined) return;
           const { mapping } = asRead.now as ImportMappingAsRead;
-          setMoved({ was: seen.mapping, now: mapping });
+          // Of an import nobody had matched yet, the page showed its own guess from the headings.
+          setMoved({ was: seen.mapping ?? start.draft, now: mapping });
           if (mapping === null) return;
           setDraft((mine) => followedDraft(mine, start.draft, mapping, job.columns));
           setStart((now) => ({ ...now, draft: draftForFile(mapping, job.columns) }));

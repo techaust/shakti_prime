@@ -3,7 +3,7 @@
 import type { ImportField, ImportMapping, LeadSourceDto } from '@shakti/contracts';
 import type { ChangedFact } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
-import type { DefaultableField } from '../../screens/import-wizard';
+import type { DefaultableField, MappingDraft } from '../../screens/import-wizard';
 import { ACCOUNT_TYPES, CUSTOMER_LANGUAGES, SITE_TYPES } from '../../screens/lead-form';
 
 export interface PipelineChoice {
@@ -39,17 +39,18 @@ export function useRowChoices({
   };
 }
 
+/** How the columns are matched, as an import has it or as its page showed it; null while neither is. */
+type Matching = ImportMapping | MappingDraft | null;
+
 /**
  * What a colleague changed in how an import's columns are matched: each detail that another column
  * fills now, or another choice for every row, as this person had it and as it is.
  */
-export function useMappingFacts(
-  names: RowNames,
-): (was: ImportMapping | null, now: ImportMapping | null) => ChangedFact[] {
+export function useMappingFacts(names: RowNames): (was: Matching, now: Matching) => ChangedFact[] {
   const t = useTranslations('imports.changed');
   const fields = useTranslations('imports.fields');
   const choicesOf = useRowChoices(names);
-  const says = (mapping: ImportMapping | null, field: ImportField): string => {
+  const says = (mapping: Matching, field: ImportField): string => {
     const { columns = {}, defaults = {} } = (mapping ?? {}) as {
       columns?: Partial<Record<ImportField, string>>;
       defaults?: Partial<Record<ImportField, string>>;
