@@ -198,6 +198,7 @@ import { adjustStock, reverseStock, transferStock } from '../commands/inventory/
 // DP1 privacy rights requests, incidents and the grievance contact
 import {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -966,6 +967,7 @@ export const commands = Object.freeze({
   [refusePrivacyRequest.name]: refusePrivacyRequest,
   [exportPrivacyRequest.name]: exportPrivacyRequest,
   [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [choosePrivacyItem.name]: choosePrivacyItem,
   [recordPrivacyExport.name]: recordPrivacyExport,
   [expirePrivacyExports.name]: expirePrivacyExports,
   [purgeErasedFiles.name]: purgeErasedFiles,

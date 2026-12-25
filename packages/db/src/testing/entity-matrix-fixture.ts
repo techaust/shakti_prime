@@ -234,6 +234,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   privacy_requests: 'x.id::text',
   privacy_incidents: 'x.id::text',
   privacy_contacts: 'x.entity_id::text',
+  privacy_request_items: 'x.id::text',
   // J4 PM Surya Ghar and subsidy gates.
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
@@ -407,6 +408,7 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
       await tx`delete from help_feedback where id::text like ${like}`;
       // DP1: a request names a lead of the company; the grievance contact is the company's own.
+      await tx`delete from privacy_request_items where id::text like ${like}`;
       await tx`delete from privacy_requests where id::text like ${like}`;
       await tx`delete from privacy_incidents where id::text like ${like}`;
       await tx`delete from privacy_contacts where email like 'matrix-grievance-%@shakti.test'`;
@@ -908,6 +910,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     privacy_requests: [],
     privacy_incidents: [],
     privacy_contacts: [],
+    privacy_request_items: [],
     // J4 PM Surya Ghar and subsidy gates.
     subsidy_applications: [],
     subsidy_gates: [],
@@ -2106,6 +2109,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${e}, 'matrix grievance officer', ${`matrix-grievance-${e.toString()}@shakti.test`},
                   '+919700000000', ${ownerId})
           on conflict (entity_id) do nothing`;
+        // fu-erase-own: a choice made on a request, as the erasure's definer writes it.
+        const privacyItem = per(e, 0xe2);
+        await tx`insert into privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
+          values (${privacyItem}, ${e}, ${privacyRequest}, 'lead', ${per(e, 0x08)}, 'keep', ${ownerId})`;
+        rows.privacy_request_items.push({ key: privacyItem, entities: [e] });
         rows.privacy_requests.push({ key: privacyRequest, entities: [e] });
         rows.privacy_incidents.push({ key: privacyIncident, entities: [e] });
         rows.privacy_contacts.push({ key: String(e), entities: [e] });

@@ -72,10 +72,10 @@ const SUBMITTER = everything();
 
 const FIXTURES: Fixture[] = [
   { machine: agentActionMachine, record: {}, params: {} },
-  // DP1: an access request with its export built (and erased, for an erasure); a step says why.
+  // DP1: an access request with its export built; a step says why.
   {
     machine: privacyRequestMachine,
-    record: { kind: 'access', exportRecorded: true, erased: true },
+    record: { kind: 'access', exportRecorded: true, erased: false },
     params: {
       answer: 'Here is the copy of your records',
       reason: 'We could not confirm who asked',
@@ -1183,6 +1183,14 @@ const GUARDS: GuardCase[] = [
     reason: 'loan_amount_missing',
   },
   // Privacy request
+  {
+    fixture: 'privacy_request',
+    from: 'in_progress',
+    event: 'refuse',
+    record: { kind: 'erasure', erased: true },
+    code: 'conflict',
+    reason: 'privacy_erased_not_refused',
+  },
   {
     fixture: 'privacy_request',
     from: 'in_progress',
