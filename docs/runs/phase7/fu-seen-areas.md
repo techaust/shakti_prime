@@ -125,6 +125,34 @@ Every table counted and hashed after a refused press: thank you. 1 and 2 hold `m
 - **3, 4:** the cases. **5:** "Sent again". **6:** `submittedAt` for the return of papers too; its line moves from SAFE to ASKS.
 `report: fu-seen-areas mends`. No limit is raised.
 
+### 25-12-2026, seat 17 (lane 1204): the mends after the review
+
+**The merge.** One merge commit, 1271ac48a, of `origin/join/two` at 2c61ee8cf. `join/two` held this branch already but for its run file, so no file conflicted and the merged tree is `join/two`'s, with this document. The line for `LOAD_PATHS` is in it (`price-sheet` in `ci.yml`). `fix/fu-seen-buying` is not in it: `tests/as-shown.ts` stays here, and whoever comes second keeps one.
+
+**What was built**
+
+1. **Set a price** (`set-price.tsx`) keeps the lists as the form was opened. A page read again behind it changes nothing it says or sends: a colleague's price is refused and told by name, and the press after a lost answer goes with its first key and first reading, so it is one save. `record-watch` was looked at and not used: it closes the question and looks for the press, and then says in one sentence what the one record of the page is now. This form has several lists, stays open with the price and the reason typed, and has to say one price as read and as it is, which the shared notice does.
+2. **The typed list** (`price-box.tsx`, `use-typed-prices.ts`): an Enter held down counts for nothing, nor does one in the first second after the box said that a colleague changed the price. Typing on within that second takes the words away unread, so the next press is told again. *Try again* answers a pointer at once, but not the second click of a double click. The other boxes looked at, none with the same fault, so the rule stands in one place, beside the typed prices:
+   - a target (`targets-grid.tsx`): Enter in a box saves nothing; Save is a button, and the keyboard goes to the first refused box;
+   - a count (`counting-screen.tsx`): Enter saves, one at a time; the command refuses nothing for another's count and says that it took its place (`inventory.count.record` still stands in WAITS);
+   - a pick (`picking-screen.tsx`): Enter saves nothing, a scanner's Enter only takes a code;
+   - a step's name (`name-box.tsx`): the settings keep what they were opened on after a refusal, so a second Enter is refused again;
+   - every form with `ChangedFacts`: the notice takes the keyboard.
+3. **A case for "nobody where two people changed it"** (`subsidy.test.ts`).
+4. **The four rules of the pages**, a case each.
+5. **"Sent again"** under "Now" where both sendings read alike (`alike` of a fact in `use-as-read.ts`).
+6. **`projects.subsidy.gate.reject`** asks for `seen { submittedAt }`, required, compared under the lock by the same function as the approval; its line moved from SAFE to ASKS. Its only caller is the form of the answer. Whoever was told of new papers with one answer may give the other without being told twice.
+
+AGENTS §5, SECURITY and the design system say so in one clause each.
+
+**Where it stands.** All six are built, on 00795e74c. Checked so far, on that code or on the same code with test edits alone after it:
+- typecheck of the domain and of web: green (contracts and the rest passed in the whole run before the last test edits; the whole one has not run again);
+- `subsidy`, `discom-packs` and `project-handover` on a database of their own: 59 passed; the domain's `src/command`: 336 passed;
+- web, the folders of prices, projects, pipelines, catalogue and screens with `after-lost.test.tsx`: 375 cases, one of the new ones failed by its own mistake and is mended; the folder of prices passed again, 39;
+- 15 rules taken out one at a time: each fails a test.
+
+Missing: the build with `js-budget` and the look in the browser (running), the journeys `price-master` and `subsidy` in three projects, the whole typecheck, lint, `format:check`, `copy-lint`, the unit tests, `db:docs`, and the whole `pnpm test:security`. **Next step:** those, in that order. The database `postgres` on 54331 is still empty: run the whole suite there before anything seeds it. `look1`, `mend1` and `trialtpl` beside it are this lane's and can go.
+
 ## Review
 
 Seat 17 (lane 1108), 25-12-2026, of what this slice adds on 9dd39ff2c. **Verdict: not yet. Findings 1 and 2 change first; both are small and in the pages of the prices alone. The twelve commands, their locks, who is told what and the other forms are sound.** The line of `ci.yml` below must also be in before CI can pass.
