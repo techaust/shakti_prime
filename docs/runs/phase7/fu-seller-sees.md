@@ -95,4 +95,53 @@ The table, the two definers, the two rights and what is never said stand as writ
 
 `fix/fu-goods-and-money` (seat 15, the plan alone for now) lets a credited return end a part of an order: "goods delivered and not all come back" is its question too. One function, by whichever is built first.
 
+### 25-12-2026, seat 16 (lane 1172): all but the pages
+
+Built in the cloud VM, Opus 5.6 at high. Skills loaded: `add-command`, `add-table`. **Not finished:** the customer's page waits for `feat/vs-customers`, and both pages for `feat/vs-shell-panels`, on `join/two`; at 13:44 UTC neither was there.
+
+**What failed or was not run.**
+- Not run: the build, `js-budget`, every journey (`e2e/sold-orders.spec.ts` and its seed are written and have never run), and the whole security suite, which waits for the pages so that it runs once.
+- Lint, whole repository: 2 errors, and web typecheck: 3 errors, all at `e2e/person-leaves.spec.ts` line 172, which this branch does not touch; `join/two` has it mended.
+- Unit tests, whole: 1 failed, mine (`text-sm` for a type role in `sold-warranty.tsx`), mended since; that file and those of the menu, the notices and the words then ran green (101). The whole run was not made again.
+- Domain, `tests/commands` with the slice's own files: 11 failed and 3,536 passed. The 11 are in `handover`, `knowledge-audio`, `playbook-check`, `playbook`, `teams-work` and `teams`, on the inbox, the Playbook and a transcript. This branch changes none of them or what they run; `join/two` has later commits on the same commands. I did not run them on the base alone, so that they came with it is read from the diff, not proven.
+- `agent-refusals`: what still fails is `knowledge.playbook.edit`'s input, mended on `join/two`. `shared-writes`: `agents.inbox.complete` is not on the list; it came with `89a6e8ebb`, and **`join/two`'s list does not hold it either**.
+
+**Built.**
+- Two rights, `projects.sold.read` and `inventory.warranty.raise`: Lead Converter and Store Manager `own`, Sales Team Lead `team`, Executive `all`; no agent and no system role, by the list of what no agent may hold.
+- Three reads in the database, `app.sold_projects()`, `app.sold_warranty_goods()` and `app.sold_warranty_claims()`, on both pools, with `readSoldProjects()` and `readSoldWarranty()` over them. No read policy changed.
+- The claim through `inventory.warranty.raise` in a third shape, an order and a product: `warranty_claims.sales_order_id`, a policy of its own for that insert, one claim waiting per order and product by a unique index.
+- `inventory.warranty.raised` tells whoever handles claims in the company, else the group's, never the one who raised it. The stores' sheet names who raised it.
+- The menu, the tabs and the search box leave *Projects* out for whoever reads only their own projects and is named on none. `/projects` says "You are named on no project going on" to them.
+- The order's page holds *Project* and *Warranty*. To be finished with the two branches.
+- Migrations `0504` and `0505` (to be renumbered: `join/two` stands at 0511).
+
+**The table as it stands in the code** is the early check's, with these lines changed or made plainer:
+
+| Case | Project facts | Claim raised | Claim's facts |
+|---|---|---|---|
+| A dealer's own order, its owner in the company or their team lead | the four facts | yes | yes |
+| A dealer's order opened through a lead of that dealer, by somebody who is not the dealer's owner | nothing | refused | nothing |
+| Two sellers of one customer | each their own order | each their own | each their own |
+| A lead with no owner | the team lead alone | the same | the same |
+| A connection with no request on it | refused | no | refused |
+
+**What an error tells.** An order the person cannot open answers `order_missing`, as one that does not exist. An order they open and did not sell answers "not delivered on an order you sold, or it came back", as does a product that was never on it. This is one word more than the early check said ("the same reason"); it is about an order they already have open.
+
+**Tests.** New: `sold-orders.test.ts` 26 (8 of them on each pool), `sold-warranty.test.ts` 15, `sold.test.ts` 3, `menu-grants.test.ts` 2, one each in `enum-sync`, `project-board` and `notices`. Added to: `grants`, `phase4-sweep` (both), `phase3-isolation`, `warranty`, `agent-refusals`' inputs, `several-company-reads`, `catalogue`, `qstash`. Green: the four database suites, `needs-team`, both sweeps, `phase3-isolation`, the web's nine security files (143), typecheck of contracts, db and domain, `format:check`, `copy-lint`, `db:docs`, `machines:docs`; `db:generate` finds nothing.
+
+**Plans** at 33,000 orders: [lists.md](../../04-architecture-appendix/lists.md#what-a-seller-is-told-at-volume). 4 to 20 ms, but for a dealer with 3,000 orders of its own: 279 ms for the projects and 567 ms for the warranty. Script: `packages/domain/tests/spike/sold-orders-explain.ts`.
+
+**Pictures,** none made. New: `sold-claim-dialog`, `sold-order-project`. Likely changed: `order-page`, `home-converter` and any other page pictured as a Lead Converter or a Store Manager (the menu); those of lists that show company 2's orders or projects, by the seed's nine orders. To be read from the run.
+
+**What I decided.**
+- The dealer's order follows `app.order_person_reads()`, taken line for line from `feat/vs-sales`, and beside it the new right's own scope on the dealer: narrower than "opens it".
+- The net meter's stage says "our team has to fix a day" until its visit is made, then "the electricity company": the one rule of the project's page.
+- A claim goes back with its order when a join of two customers is undone; the undo's audit row does not count those.
+- The reads refuse whoever is not a person by name (`people_only`), before the database does.
+
+**For the lead.**
+- `app.order_person_reads()` stands in `feat/vs-sales` as a plain `create function`: whichever goes in second must be `create or replace`.
+- `app.goods_with_customer()` is the one answer to "delivered and not all come back", for `fix/fu-goods-and-money`.
+- `join/two` clashes with this branch in `en.json`, the three generated documents, the migrations' numbers and journal, and `schema/notifications.ts`. The last one matters: `0504` writes the check of the notices' types again, so once it goes after `join/two`'s last it must hold `project_site_missing` and whatever else came, or it takes them away. `app.next_document_no()` in `0505` is to be held against the newest version the same way.
+
 ## Review

@@ -61,7 +61,7 @@ export async function SoldWarranty({
                   </div>
                   <span>{c.product}</span>
                   <span className="text-text-muted break-words">{c.fault}</span>
-                  <span className="text-text-muted text-body-sm">
+                  <span className="text-text-muted text-body-dense">
                     {t('raisedOn', { date: formatDate(c.raisedOn) })}
                     {showOrder ? (
                       <>
