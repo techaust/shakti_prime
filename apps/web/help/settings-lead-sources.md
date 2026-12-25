@@ -15,4 +15,4 @@ The Facebook and Instagram lead forms, Google lead forms and websites that send 
 - A website's leads go to its line of business, unless the enquiry names another one.
 - If someone else changed the source while you were working, you are told who changed what, and what you typed stays.
 - A new key is shown once. Copy it into the website straight away: the page asks before you leave a key you have not copied.
-- A key marked **never copied** was made while the connection was lost, so nobody has it. Turn it off and make another.
+- A key marked **never copied** was made while the connection was lost, so nobody has it. Turn it off and make another. The mark stays until you leave or reload the page. After that, look for a key that says **not used yet** and that nobody has put into a website.

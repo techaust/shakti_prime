@@ -11684,7 +11684,7 @@
   },
   "projectSteps": {
     "title": "Project steps",
-    "intro": "What every new project goes through. A running project keeps the steps it started with.",
+    "intro": "What every new project goes through, except a PM Surya Ghar project, which has steps of its own. A running project keeps the steps it started with.",
     "version": "Version {version}, since {date}",
     "none": "Nothing is set yet, so new projects use these standard steps.",
     "edit": "Change these steps",
@@ -11709,7 +11709,7 @@
     "noPapers": "No papers",
     "asksNotShown": "What each step asks for did not load. Refresh the page to see it.",
     "askTitle": "Use these steps for new projects?",
-    "askBody": "Every new project of this business line follows them from now on. Projects already running keep the steps they have.",
+    "askBody": "Every new project of this business line follows them from now on, except a PM Surya Ghar project, which has steps of its own. Projects already running keep the steps they have.",
     "noHandover": "Handover is not among them, so the customer cannot sign for the handover in these projects."
   },
   "hr": {
@@ -14348,11 +14348,11 @@
   },
   "checklists": {
     "title": "Checklists",
-    "intro": "What a person must tick, measure or photograph before a step is done.",
+    "intro": "What a person must tick, measure or photograph before a step is done. A change counts at once, for running projects too.",
     "none": "No checklist",
     "edit": "Change a checklist",
     "editTitle": "{step}, {segment}",
-    "editIntro": "{company}. A check that is already sent in keeps the list it was filled on.",
+    "editIntro": "{company}. A change counts at once, for running projects too. A check that is already sent in keeps the list it was filled on.",
     "itemLabel": "Item {number}",
     "kinds": {
       "yes_no": "Yes or no",
@@ -14387,7 +14387,7 @@
     "takenOff": "The checklist is off this step.",
     "noItems": "Add what a person must tick, measure or photograph at this step.",
     "askTitle": "Take the checklist off {step}?",
-    "askBody": "Nobody is asked to check anything at this step any more. Checks already sent in stay as they are.",
+    "askBody": "Nobody is asked to check anything at this step any more, in running projects too. Checks already sent in stay as they are.",
     "takeOff": "Take it off"
   },
   "reconciliation": {

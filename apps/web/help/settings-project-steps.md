@@ -1,6 +1,6 @@
 # Project steps
 
-What every new project goes through, for each company and business line.
+What every new project goes through, for each company and business line. A PM Surya Ghar project has steps of its own.
 
 ## What you can do
 
