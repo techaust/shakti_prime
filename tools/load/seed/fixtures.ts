@@ -344,7 +344,12 @@ export async function prepareConverters(
         deps.operator,
         scope,
         setAccountTier,
-        { entityId: account.entityId, accountId: dealer.account.id, tierId: tierId('dealer') },
+        {
+          entityId: account.entityId,
+          accountId: dealer.account.id,
+          tierId: tierId('dealer'),
+          seen: { tierId: null },
+        },
         options,
       );
       dealerAccountId = dealer.account.id;
