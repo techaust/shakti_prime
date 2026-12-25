@@ -18,14 +18,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
-import {
-  approveSuggestion,
-  completeRoutedWork,
-  dismissSuggestion,
-  editSuggestion,
-  listInbox,
-  rejectSuggestion,
-} from '../../actions/agents';
+import { listInbox } from '../../actions/agents';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import {
@@ -85,6 +78,7 @@ const InboxQuestion = asked(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = asked(() => loadTogether().then((m) => m.AddTogether));
 const loadKeys = () => import('./inbox-keyboard');
+const loadSend = () => import('./inbox-send');
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
 
@@ -101,19 +95,6 @@ function useSamePress() {
     at.current = Date.now();
   }, []);
   return { isSame, taken };
-}
-
-/** Sends one press by the action that exists for it. */
-function send({ input, key }: HeldAction<InboxPress>) {
-  const { entityId, itemId, decision, changes } = input;
-  const ref = { entityId, itemId };
-  if (decision === 'approve') {
-    return changes === undefined
-      ? approveSuggestion(ref, key)
-      : editSuggestion({ ...ref, changes }, key);
-  }
-  if (decision === 'reject') return rejectSuggestion(ref, key);
-  return decision === 'dismiss' ? dismissSuggestion(ref, key) : completeRoutedWork(ref, key);
 }
 
 /** An answer that did not go through, with the press it was. */
@@ -198,6 +179,8 @@ export function InboxScreen({
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
+  /** What sends an answer, once it is here: a page that closes sends at once, and waits for nothing. */
+  const sender = useRef<Awaited<ReturnType<typeof loadSend>>>(undefined);
   /** What the keys do, once it is here. */
   const keys = useRef<Awaited<ReturnType<typeof loadKeys>>>(undefined);
   useEffect(() => {
@@ -211,6 +194,12 @@ export function InboxScreen({
     ]) {
       load().catch(() => undefined);
     }
+    loadSend().then(
+      (m) => {
+        sender.current = m;
+      },
+      () => undefined,
+    );
     loadKeys().then(
       (m) => {
         keys.current = m;
@@ -260,7 +249,7 @@ export function InboxScreen({
   }
 
   const hold = useHeld<InboxPress, unknown>({
-    send,
+    send: (press) => sender.current?.send(press) ?? loadSend().then((m) => m.send(press)),
     onSent: ({ input }) => {
       const item = list.known[input.itemId];
       setAnswered((now) => [...now, input.itemId]);

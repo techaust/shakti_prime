@@ -26,7 +26,7 @@ import { useEarly } from '../assistants/early';
 import { RelatedPages, type RelatedPage } from '../assistants/related-pages';
 import { DateTime, momentValues } from '../date-time';
 import { asked } from '../screens/asked';
-import { ErrorFact, FailureMessage } from '../screens/failure';
+import { FailureMessage } from '../screens/failure';
 import { signInAfter, useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { AskBox } from './ask-box';
@@ -38,9 +38,9 @@ const AskTurn = dynamic(() => loadTurn().then((m) => m.AskTurn));
 const Question = dynamic(() => loadTurn().then((m) => m.Question));
 // Only with a conversation open: its menu, and the question before it is deleted.
 const loadMore = () => import('../shell/page-more');
-const loadQuestion = () => import('@shakti/ui/question');
+const loadQuestion = () => import('./delete-question');
 const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
-const Ask = asked(() => loadQuestion().then((m) => m.Question));
+const DeleteQuestion = asked(() => loadQuestion().then((m) => m.DeleteQuestion));
 const Arrived = dynamic(() => loadTurn().then((m) => m.Arrived));
 /** Fetched once the page stands, also for a first question and an answer that finds no signal. */
 const EARLY = [loadTurn, loadMore, loadQuestion];
@@ -498,7 +498,7 @@ export function AskScreen({
         />
       </div>
       {open === undefined ? null : (
-        <Asked
+        <DeleteQuestion
           open={confirming === open.conversation.id}
           pending={remove.pending}
           failure={remove.failure}
@@ -519,40 +519,6 @@ const Pulse = () => (
   />
 );
 const Done = () => <DoneIcon aria-hidden className={`${ICON_SIZE.inline} text-success shrink-0`} />;
-
-/** The question before an earlier one is deleted for good. */
-function Asked({
-  open,
-  pending,
-  failure,
-  onClose,
-  onDelete,
-}: {
-  open: boolean;
-  pending: boolean;
-  failure: CommandFailure | undefined;
-  onClose: () => void;
-  onDelete: () => void;
-}) {
-  const t = useTranslations('ask.delete');
-  return (
-    <Ask
-      open={open}
-      onOpenChange={(next) => {
-        if (!next && !pending) onClose();
-      }}
-      title={t('title')}
-      detail={t('detail')}
-      confirmLabel={t('deleteForGood')}
-      keepLabel={t('keepIt')}
-      serious
-      pending={pending}
-      error={failure === undefined ? undefined : <ErrorFact reason={failure.error} />}
-      onConfirm={onDelete}
-      failed={t('failed')}
-    />
-  );
-}
 
 /** The person's own questions, the last used first: beside the answer, or on a phone a page of its own. */
 function EarlierQuestions({

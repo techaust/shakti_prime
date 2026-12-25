@@ -13,10 +13,8 @@ import type { MoreItem } from '@shakti/ui/more-menu';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import {
-  archiveKnowledgeFile,
   openKnowledgeFile,
   recheckKnowledgeFile,
   recheckKnowledgeFileText,
@@ -24,7 +22,6 @@ import {
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
 import { filesHref } from '../../screens/knowledge';
-import { apart } from '../assistants/apart';
 import { useEarly } from '../assistants/early';
 import { useOpenFile } from '../files/use-open-file';
 import { asked } from '../screens/asked';
@@ -44,9 +41,9 @@ const FileStanding = dynamic(() => loadStanding().then((m) => m.FileStanding));
 const FileBadge = dynamic(() => loadStanding().then((m) => m.FileBadge));
 // Only for who may change the vault: the menu, and the question before a file is archived.
 const loadMore = () => import('../shell/page-more');
-const loadQuestion = () => import('@shakti/ui/question');
+const loadQuestion = () => import('./archive-file');
 const PageMore = dynamic(() => loadMore().then((m) => m.PageMore));
-const Question = asked(() => loadQuestion().then((m) => m.Question));
+const ArchiveFile = asked(() => loadQuestion().then((m) => m.ArchiveFile));
 /** What a press opens, fetched once the page stands; a reader's page opens nothing. */
 const KEEPERS = [loadCorrect, loadMore, loadQuestion];
 const NOTHING: typeof KEEPERS = [];
@@ -109,7 +106,6 @@ export function KnowledgeFileScreen({
   audio?: { url?: string; archived?: boolean };
 }) {
   const t = useTranslations('knowledge');
-  const router = useRouter();
   useEarly(keeper === undefined ? NOTHING : KEEPERS);
   const [file, setFile] = useState(initial);
   const [text, setText] = useState(initialText);
@@ -121,7 +117,6 @@ export function KnowledgeFileScreen({
   const said = useRef<HTMLDivElement>(null);
   const opener = useOpenFile(openKnowledgeFile);
   const again = useCommand(reindexKnowledgeFile);
-  const archive = useCommand(archiveKnowledgeFile);
   const { load: reload } = useQuery<KnowledgeFileFactsDto>();
   const { load: reloadText } = useQuery<KnowledgeFileTextDto>();
 
@@ -326,25 +321,11 @@ export function KnowledgeFileScreen({
         </div>
       </div>
       {keeper !== undefined ? (
-        <Question
+        <ArchiveFile
           open={archiving}
           onOpenChange={setArchiving}
-          title={t('file.archive.title')}
-          detail={t.rich('file.archive.detail', { title: file.title, ...apart })}
-          confirmLabel={t('file.archive.archiveButton')}
-          keepLabel={t('file.archive.keepIt')}
-          serious
-          pending={archive.pending}
-          error={
-            archive.failure === undefined ? undefined : <FailureMessage failure={archive.failure} />
-          }
-          failed={t('file.archive.failed')}
-          onConfirm={() => {
-            archive.run({ entityId: keeper.entityId, knowledgeFileId: file.id }, () => {
-              toast(t('file.archive.done'));
-              router.push(filesHref());
-            });
-          }}
+          file={file}
+          entityId={keeper.entityId}
         />
       ) : null}
     </Page>

@@ -69,6 +69,9 @@ declare global {
  * sent. While the press waits, one says so after a second. The sentence stands under the form, in
  * room the page makes for it, and goes at the next typing.
  *
+ * A part of a form may be fetched on its own, after the form: what was typed in it is told once that
+ * part is here, and the press waits for it.
+ *
  * Typing is heard on the way down (`true`): while the page takes over a part, React stops the event
  * before it comes up again. What a form has is read past its own names (`Element.prototype`), since
  * a box named `closest` stands in the place of the form's own `closest`.
@@ -88,6 +91,8 @@ function earlyPress(words: EarlyPressWords): void {
   const element = Element.prototype;
   /** The forms, and the pages that are one form, whose code is here. */
   const ready = new WeakSet<Element>();
+  /** Those of them that wait for a part of their own, whose code comes later. */
+  const late = new Set<Element>();
   const holds = new Set<Hold>();
   /** Why a press came to nothing, and the form it was made in. */
   let word: { text: string; form: Element } | undefined;
@@ -97,6 +102,8 @@ function earlyPress(words: EarlyPressWords): void {
   let timer: number | undefined;
   /** When something was last typed or chosen since the last press, in any box of the page. */
   let typed = 0;
+  /** What had the focus at the last press. */
+  let pressedAt: Element | null = null;
   let telling = false;
 
   const pageOf = (part: Element) => element.closest.call(part, '[data-form-page]');
@@ -106,6 +113,14 @@ function earlyPress(words: EarlyPressWords): void {
     [...document.querySelectorAll<Kept>('input:not([type=hidden]),select,textarea')].filter(
       (box) => box.form === place || pageOf(box) === place,
     );
+  /** Whether React has taken over an element of the server's page. */
+  const isTaken = (part: Element) =>
+    Object.keys(part).some((key) => key.startsWith('__reactProps$'));
+  /** A box in a part of a form whose own code comes later than the form's: the lines of an order. */
+  const isLater = (box: Kept) => {
+    const form = box.form ?? pageOf(box);
+    return !!form && isTaken(form) && !isTaken(box);
+  };
   /** What a box held when the server sent it. */
   const asSent = (box: Box): Held | undefined =>
     isTick(box)
@@ -178,8 +193,9 @@ function earlyPress(words: EarlyPressWords): void {
     note.style.left = `${String(left + scrollX)}px`;
     note.style.top = `${String(at.bottom + scrollY + 8)}px`;
     root.style.setProperty('--early-room', `${String(note.offsetHeight + 16)}px`);
-    // Never away from a box somebody types in.
-    if (isNew && !document.activeElement?.matches('input,select,textarea'))
+    // Never away from a box somebody went to, or types in; Enter in a box asks for the sentence.
+    const on = document.activeElement;
+    if (isNew && (!on?.matches('input,select,textarea') || (on === pressedAt && !typed)))
       note.scrollIntoView({ block: 'nearest' });
   };
   /** A press is over; `text` says why nothing came of it. */
@@ -247,13 +263,14 @@ function earlyPress(words: EarlyPressWords): void {
     true,
   );
 
-  addEventListener('submit', (event) => {
+  const onSubmit = (event: SubmitEvent) => {
     const form = event.target as HTMLFormElement;
     // Whatever becomes of this press, the ones before it in this form are over.
     for (const hold of holds) if (hold.form === form) drop(hold);
     if (word?.form === form) word = undefined;
     // Who presses has typed what they wanted to.
     typed = 0;
+    pressedAt = document.activeElement;
     if (
       !event.defaultPrevented &&
       element.getAttribute.call(form, 'method')?.toLowerCase() !== 'get' &&
@@ -284,7 +301,19 @@ function earlyPress(words: EarlyPressWords): void {
       });
     }
     show();
-  });
+  };
+  addEventListener('submit', onSubmit);
+  addEventListener(
+    'submit',
+    (event) => {
+      const form = event.target as HTMLFormElement;
+      if (!late.has(form) && !late.has(pageOf(form) ?? form)) return;
+      // The page would take it now, and has not heard yet what was typed.
+      event.stopImmediatePropagation();
+      onSubmit(event);
+    },
+    true,
+  );
 
   addEventListener(
     'input',
@@ -305,9 +334,11 @@ function earlyPress(words: EarlyPressWords): void {
         word = undefined;
         show();
       }
-      if ((box.form && ready.has(box.form)) || (page && ready.has(page))) return;
+      const place = [box.form, page].find((one) => one && ready.has(one));
+      if (place && !late.has(place) && !isLater(box)) return;
       for (const other of changed) delete other.typedEarly;
       box.typedEarly = held(box);
+      if (place && !late.has(place)) hear(place, Date.now());
     },
     true,
   );
@@ -348,6 +379,35 @@ function earlyPress(words: EarlyPressWords): void {
     else HTMLFormElement.prototype.requestSubmit.call(hold.form);
   };
 
+  /**
+   * Has the page hear every box of a form, and then makes the press that waits. Not before each part
+   * of the form is here: React draws a part anew that is not, with what the page knows by then.
+   */
+  const hear = (place: Element, since: number) => {
+    const boxes = boxesOf(place);
+    const early = boxes.filter((box) => 'typedEarly' in box);
+    const waiting = [...holds].filter((hold) => hold.form === place || hold.place === place);
+    if (
+      (early.length || waiting.length) &&
+      boxes.some(isLater) &&
+      Date.now() - since < longest &&
+      document.contains(place)
+    ) {
+      late.add(place);
+      setTimeout(() => {
+        hear(place, since);
+      }, 100);
+      return;
+    }
+    late.delete(place);
+    for (const box of early) tell(box);
+    setTimeout(() => {
+      // Gone when the person pressed again before this.
+      for (const hold of waiting) hold.here = true;
+      look();
+    });
+  };
+
   window.formReady = (part) => {
     const button = part?.closest('button');
     const place = button ? button.form : part && pageOf(part);
@@ -355,12 +415,7 @@ function earlyPress(words: EarlyPressWords): void {
     ready.add(place);
     // Once every part of the page has made itself ready.
     queueMicrotask(() => {
-      for (const box of boxesOf(place)) if ('typedEarly' in box) tell(box);
-    });
-    setTimeout(() => {
-      // Gone when the person pressed again before this.
-      for (const hold of holds) if (hold.form === place || hold.place === place) hold.here = true;
-      look();
+      hear(place, Date.now());
     });
   };
 }

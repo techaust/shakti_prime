@@ -276,8 +276,10 @@ test.describe('a question with no signal', () => {
     page,
     context,
   }) => {
-    await page.goto('/knowledge');
-    const add = await hydrated(page.getByRole('button', { name: 'Add a file' }));
+    // A question that is fetched at the press and not before, as most are.
+    const lists = page.getByRole('heading', { level: 1 });
+    await page.goto('/price-master/lists');
+    const add = await hydrated(page.getByRole('button', { name: 'Start a new price list' }));
     // The message's own code comes once the page is idle.
     await page.waitForLoadState('networkidle');
     const said = page.getByText(
@@ -287,19 +289,17 @@ test.describe('a question with no signal', () => {
     await context.setOffline(true);
     await add.click();
     await expect(said).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await expect(lists).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(add).toBeFocused();
     // Asked again without a signal, it is given up again, and only then does the signal come back.
     await add.click();
     await expect(page.getByText('The question is opening')).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible();
+    await expect(lists).toBeVisible();
 
     await context.setOffline(false);
     await add.click();
-    await expect(
-      page.getByRole('dialog').getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
-    ).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Start a new price list' })).toBeVisible();
   });
 });
 
@@ -940,7 +940,7 @@ test.describe('a question that closes', () => {
   for (const { address, button } of [
     { address: '/knowledge', button: 'Add a file' },
     { address: '/knowledge/playbook', button: 'New rule' },
-    { address: '/settings/lenders', button: 'Add lender' },
+    { address: '/settings/lenders', button: 'Add a lender' },
   ])
     test(`gives the focus back to its button: ${address}`, async ({ page }) => {
       await page.goto(address);
@@ -958,32 +958,36 @@ test.describe('a question that closes', () => {
       }
     });
 
-  test.describe('of a company whose vault holds a file', () => {
-    test.use(signedInAs('snapshotExecutive'));
-
-    test('comes alone: another one asked with the keyboard meanwhile is left out', async ({
-      page,
-    }) => {
-      // Two questions of one page that know nothing of each other.
-      await page.goto('/knowledge');
-      const first = await hydrated(page.getByRole('button', { name: 'Add a file' }));
-      const second = await hydrated(page.getByRole('button', { name: 'Archive' }).first());
-      await page.waitForLoadState('networkidle');
-      const letThrough = await holdScripts(page);
-      await first.focus();
-      await page.keyboard.press('Enter');
-      await expect(page.getByText('The question is opening')).toHaveCount(1);
-      await second.focus();
-      await page.keyboard.press('Enter');
-      await expect(page.getByText('The question is opening')).toHaveCount(1);
-      letThrough();
-      const dialog = page.getByRole('dialog', { includeHidden: true });
-      await expect(dialog).toHaveCount(1);
-      await page.waitForTimeout(500);
-      await expect(dialog).toHaveCount(1);
-      await expect(
-        page.getByRole('heading', { name: 'Add a file to the Knowledge Vault' }),
-      ).toBeVisible();
+  test('comes alone: another one asked with the keyboard meanwhile is left out', async ({
+    page,
+  }) => {
+    // Two questions of one page that know nothing of each other. Their code is fetched once the
+    // page stands, so what the server's page does not name itself is held back.
+    const code = '**/_next/static/chunks/**';
+    const html = await (await page.request.get('/knowledge/playbook')).text();
+    const known = new Set(html.match(/\/_next\/static\/chunks\/[^"'\\?]+/g));
+    let letThrough: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      letThrough = resolve;
     });
+    await page.route(code, async (route) => {
+      if (!known.has(new URL(route.request().url()).pathname)) await held;
+      await route.continue();
+    });
+    await page.goto('/knowledge/playbook', { waitUntil: 'commit' });
+    const first = await hydrated(page.getByRole('button', { name: 'New rule' }));
+    const second = await hydrated(page.getByRole('button', { name: 'Draft from a file' }));
+    await first.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('The question is opening')).toHaveCount(1);
+    await second.focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('The question is opening')).toHaveCount(1);
+    letThrough();
+    const dialog = page.getByRole('dialog', { includeHidden: true });
+    await expect(dialog).toHaveCount(1);
+    await page.waitForTimeout(500);
+    await expect(dialog).toHaveCount(1);
+    await expect(page.getByRole('dialog', { name: 'New rule' })).toBeVisible();
   });
 });

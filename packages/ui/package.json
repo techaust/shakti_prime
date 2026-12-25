@@ -41,6 +41,7 @@
     "./phone-sort": "./src/phone-sort.tsx",
     "./plain-table": "./src/plain-table.tsx",
     "./question": "./src/question.tsx",
+    "./question-dialog": "./src/question-dialog.tsx",
     "./radio-field": "./src/radio-field.tsx",
     "./section": "./src/section.tsx",
     "./skeletons": "./src/skeletons.tsx",

@@ -62,7 +62,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask', 'knowledgePages'],
+  '/ask': ['ask', 'common', 'knowledgePages'],
   // The question before drafted rules nobody kept are left.
   '/voice': ['ask', 'common', 'playbook', 'unsaved', 'voice'],
   '/calling': [

@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 import { runInNewContext } from 'node:vm';
-import { act, createRef, useEffect, useRef, useState, type ReactNode } from 'react';
+import {
+  act,
+  createRef,
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentType,
+  type ReactNode,
+} from 'react';
 import { hydrateRoot, createRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -390,6 +400,76 @@ describe('a form pressed before the page is ready', () => {
     expect(save().hasAttribute(PRESSED)).toBe(false);
     // The page did load: nothing is said of a signal.
     expect(said()).toBe(WORDS.stopped);
+  });
+
+  it('waits for a part of the form that comes later, and loses nothing typed in it', async () => {
+    const saved = vi.fn();
+    interface Lines {
+      count: string;
+      onCount: (count: string) => void;
+    }
+    const Quantity = ({ count, onCount }: Lines) => (
+      <Input
+        name="count"
+        value={count}
+        onChange={(e) => {
+          onCount(e.currentTarget.value);
+        }}
+      />
+    );
+    function Order({ Part }: { Part: ComponentType<Lines> }) {
+      const [count, setCount] = useState('10');
+      const [note, setNote] = useState('');
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            saved({ count, note });
+          }}
+        >
+          <Suspense>
+            <Part count={count} onCount={setCount} />
+          </Suspense>
+          <Input
+            name="note"
+            value={note}
+            onChange={(e) => {
+              setNote(e.currentTarget.value);
+            }}
+          />
+          <Button type="submit">Save</Button>
+        </form>
+      );
+    }
+    let arrive: () => void = () => undefined;
+    const Late = lazy(
+      () =>
+        new Promise<{ default: ComponentType<Lines> }>((resolve) => {
+          arrive = () => {
+            resolve({ default: Quantity });
+          };
+        }),
+    );
+    draw(<Order Part={Quantity} />);
+    type('count', '12');
+    type('note', 'By Friday');
+    save().click();
+    await ready(<Order Part={Late} />);
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 600)));
+    // The form is here, and its lines are not: it is not sent with the old ones.
+    expect(saved).not.toHaveBeenCalled();
+    expect(save().hasAttribute(PRESSED)).toBe(true);
+    // Nor by a press of the person now, which React would take.
+    save().click();
+    expect(saved).not.toHaveBeenCalled();
+    expect(save().hasAttribute(PRESSED)).toBe(true);
+    arrive();
+    // React goes on with its work at the end of each.
+    for (let time = 0; time < 8; time += 1)
+      await act(() => new Promise<void>((resolve) => setTimeout(resolve, 100)));
+    expect(saved.mock.calls).toEqual([[{ count: '12', note: 'By Friday' }]]);
+    expect(box('count').value).toBe('12');
+    expect(said()).toBe('');
   });
 
   it('is made once for a form that is ready and does not take it', async () => {
@@ -801,11 +881,14 @@ describe('a form pressed before the page is ready', () => {
     const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
     await withClock(() => {
       draw(<Lead onSave={vi.fn()} />);
-      for (const [at, times] of [
-        [() => box('name'), 0],
-        [() => save(), 1],
+      for (const [press, at, times] of [
+        [() => save(), () => box('name'), 0],
+        [() => save(), () => save(), 1],
+        // Enter in a box: who pressed it there waits for the word.
+        [() => box('name'), () => box('name'), 1],
       ] as const) {
         scrolled.mockClear();
+        press().focus();
         save().click();
         at().focus();
         vi.advanceTimersByTime(1_000);
@@ -874,7 +957,7 @@ describe('a form pressed before the page is ready', () => {
 
   it('keeps its sentence while it waits, when another held press has gone', async () => {
     const saved = vi.fn();
-    await withClock(() => {
+    await withClock(async () => {
       draw(<Lead onSave={saved} />);
       const other = beside('<form><input name="q"><button>Find</button></form>');
       save().click();
@@ -885,6 +968,7 @@ describe('a form pressed before the page is ready', () => {
         event.preventDefault();
       });
       window.formReady?.(other.querySelector('button'));
+      await Promise.resolve();
       vi.advanceTimersByTime(250);
       expect(other.querySelector('button')?.hasAttribute(PRESSED)).toBe(false);
       expect(save().hasAttribute(PRESSED)).toBe(true);

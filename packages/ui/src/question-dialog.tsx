@@ -150,7 +150,11 @@ function Asked({
   );
 }
 
-export function QuestionDialog(props: QuestionProps) {
+/**
+ * The question itself, for a part that is fetched as a whole when it is asked (`asked()`): its page
+ * then carries neither. Everybody else draws `Question`, which fetches this.
+ */
+export function QuestionDialog(props: Omit<QuestionProps, 'failed'>) {
   const { open, onOpenChange, pending = false, serious = false, field } = props;
   const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);

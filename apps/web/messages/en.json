@@ -9664,8 +9664,7 @@
         "title": "Archive this file?",
         "detail": "“<name>{title}</name>” leaves the list and the search, and the assistants stop using it. This cannot be undone.",
         "keepIt": "Keep it",
-        "done": "The file is archived.",
-        "failed": "This did not open. Check your connection and try again."
+        "done": "The file is archived."
       },
       "about": "About this file",
       "kind": "Kind",
@@ -11067,8 +11066,7 @@
       "deleteForGood": "Delete it",
       "keepIt": "Keep it",
       "done": "The question is deleted.",
-      "doneNamed": "The question “{title}” is deleted.",
-      "failed": "This did not open. Check your connection and try again."
+      "doneNamed": "The question “{title}” is deleted."
     }
   },
   "whatsappTemplates": {
