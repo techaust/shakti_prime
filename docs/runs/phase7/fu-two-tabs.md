@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): which company a person works in |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 12, then by seat 19 (lane 858), Opus 5.6 at high, 24-12-2026 |
 | State | built, early check approved, the frame's part done; the three suites and the journeys with their pictures passed but for two pictures that are newer on `main` |
-| Next step | the review; then the join with `main`, as "For the lead" at the end of the report says |
+| Next step | seat 14 checks the fix round (the entry of 25-12-2026, seat 11) |
 
 ## Brief
 From the reviews of the menu (`origin/review/vs-shell-1`, M6, M8, L11) and of the public pages (`origin/feat/vs-public`, N2, N4). All of it was on `main` before those slices.
@@ -270,6 +270,22 @@ Loaded: none this time either; the slice adds no table and no command (one comma
 - **9** is a slice of its own (`fu-other-person`): a form says whose it is, as it now says for which company. Not here.
 
 Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
+
+### 25-12-2026, seat 11 (lane 1092): the fix round
+
+`main` is taken in twice by a merge commit: at dc077ccf3 (#494), then at **f89d5d880 (#492)**, the last. The migration is `0479_contrast_until_chosen`, after `main`'s 0478; `db:generate` finds nothing. `feat/vs-shell-panels` is not in.
+
+#### What was mended
+| Finding | Mend |
+|---|---|
+| 1 | Every page says which companies it was drawn for (`DrawnFor`, which `Page` brings) and the frame compares (`InViewOnly`). When they differ the page is not drawn, a waiting page stands there, and the tab opens the address again at once; with something in hand it asks. A question to the server that got no answer is asked again when the signal is back. |
+| 2 | `Uploader` marks itself while a file is on its way or uploaded (`data-holds-file`), and `workInHand()` reads the mark, so it holds wherever an uploader stands. |
+| 3 | See "Weight". |
+| 4 | A refusal for the company has the tab look after a question on Ask or in place of a talk, a talk, an upload, a paper or file opened, a dial, a recording and "Taking new leads" (`lookIfChanged()`). |
+| 5 | Those writes send `openedFor` too (`useSentWith()`, `useSendFile()`), as do the stock report, the salary sheet's file and a voice proposal. Five writes read something before their command, and that read answered "You don't have access": they now say that the company changed (`asItsCommandSays()`). |
+| 6 | The search box says that there is no signal and stays. |
+| 7 | A case for each of the four. |
+| 8 | The scan reads a company taken apart from the request. No command does so. |
 
 ## Review
 
