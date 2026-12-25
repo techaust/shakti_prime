@@ -188,7 +188,8 @@ test.describe('an empty company', () => {
     ]);
     await expect(first).toContainText('Shakti Motor Pumps, Agro Solar Hub and 1 more');
     await expectNoAxeViolations(page);
-    test.skip(projectName() !== 'desktop-light', 'one project walks on from here');
+    // One project walks on from here.
+    if (projectName() !== 'desktop-light') return;
 
     await test.step('the company’s details', async () => {
       await take(page, 'Fill in the companies’ details');
@@ -469,6 +470,10 @@ test.describe('an empty company', () => {
 });
 
 test.describe('with the demo data', () => {
+  test.skip(
+    ({ colorScheme, isMobile }) => colorScheme === 'dark' || isMobile === true,
+    'one project walks through it',
+  );
   let app: OwnApp;
   test.beforeAll(async ({ baseURL }) => {
     app = await ownApp('first_demo', 'kavita@example.com', baseURL ?? '');
@@ -476,7 +481,6 @@ test.describe('with the demo data', () => {
   test.afterAll(() => app.stop());
 
   test('the first quote goes out and the first goods come in', async ({ browser }) => {
-    test.skip(projectName() !== 'desktop-light', 'one project walks through it');
     const page = await visitor(browser, app);
     await firstSignIn(page, app.link, 'kavita@example.com', { secondCheck: true });
     // The loader acts as the first Executive, once they have finished signing in.
@@ -507,7 +511,9 @@ test.describe('with the demo data', () => {
       // The set has made them a converter; the other switch is their own.
       await expect(list(converter)).toContainText('New leads do not come to you');
       await converter.getByRole('button', { name: /^Turn it on: / }).click();
-      await expect(list(converter)).toHaveCount(0);
+      await expect(converter.getByText('New leads do not come to you')).toHaveCount(0);
+      // Only what needs the split still waits, and that is Accounts' and the CA's to give.
+      await expect(list(converter)).toContainText('No split of goods and services is set');
       await firstQuote(converter, 'Bhanwar Lal Jat', /Submersible pump 5 HP/);
     });
 

@@ -89,7 +89,10 @@ export async function ownApp(
       (await run(TSX, [file, ...args], { cwd: APP, env, maxBuffer: 64 * 1024 * 1024 })).stdout,
     stop: async () => {
       server.kill('SIGTERM');
+      // It waits for a page still open in a browser, which nobody closes after a failed step.
+      const late = setTimeout(() => server.kill('SIGKILL'), 5_000);
       await ended;
+      clearTimeout(late);
     },
   };
 }
