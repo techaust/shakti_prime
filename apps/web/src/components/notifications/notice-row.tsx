@@ -74,6 +74,7 @@ const ICONS: Readonly<Record<NoticeView['type'], ComponentType<{ className?: str
   material_dispatched: DispatchIcon,
   erasure_ready: CustomersIcon,
   left_can_sign_in: PeopleIcon,
+  stored_files_stopped: PapersIcon,
 };
 
 /**

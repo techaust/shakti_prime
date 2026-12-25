@@ -1,4 +1,4 @@
-import type { IntegrationHealthResponse } from '@shakti/contracts';
+import type { IntegrationHealthResponse, StoredRoundStoppedDto } from '@shakti/contracts';
 import { createFormatter, createTranslator, NextIntlClientProvider } from 'next-intl';
 import { PassThrough } from 'node:stream';
 import { text } from 'node:stream/consumers';
@@ -40,7 +40,12 @@ vi.mock('../../../../components/shell/page', () => ({
   ),
 }));
 vi.mock('../../../../actions/admin', () => ({ replayDeadLetter: vi.fn() }));
-vi.mock('../../../../actions/files', () => ({ recheckFiles: vi.fn() }));
+const stored = vi.hoisted(() => ({ stop: vi.fn() }));
+vi.mock('../../../../actions/files', () => ({
+  recheckFiles: vi.fn(),
+  releaseStoredFiles: vi.fn(),
+  storedFilesStop: stored.stop,
+}));
 const health = vi.hoisted(() => ({ read: vi.fn() }));
 vi.mock('../../../../actions/integrations', () => ({
   integrationHealth: health.read,
@@ -50,8 +55,12 @@ vi.mock('../../../../actions/integrations', () => ({
 }));
 
 /** The page over one answer of the health check, as the words a person reads. */
-async function pageOver(read: ActionResult<IntegrationHealthResponse>): Promise<string> {
+async function pageOver(
+  read: ActionResult<IntegrationHealthResponse>,
+  stop: StoredRoundStoppedDto | null = null,
+): Promise<string> {
   health.read.mockResolvedValue(read);
+  stored.stop.mockResolvedValue({ ok: true, data: { stop } });
   const page = await IntegrationsPage();
   const out = new PassThrough();
   const html = text(out);
@@ -96,6 +105,23 @@ describe('Is everything working?', () => {
     expect(page).toContain('Checked at ');
     expect(page).toContain('Last or since');
     expect(page).not.toContain('What to do');
+  });
+
+  it('says above the connections why stored files are not deleted, only while that stands', async () => {
+    const heading = en.integrations.storedFiles.heading;
+    expect(await over()).not.toContain(heading);
+    const page = await pageOver(
+      { ok: true, data: HEALTHY },
+      {
+        id: '0199b0b0-0000-7000-8000-000000000001',
+        cause: 'too_many',
+        stoppedAt: '2026-12-25T06:30:00.000Z',
+        files: 15,
+        recorded: 200,
+      },
+    );
+    expect(page.indexOf(heading)).toBeGreaterThan(-1);
+    expect(page.indexOf(heading)).toBeLessThan(page.indexOf('Last or since'));
   });
 
   it('says Yes and names a connection that is rightly quiet, with since when', async () => {

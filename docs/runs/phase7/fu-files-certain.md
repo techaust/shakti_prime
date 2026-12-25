@@ -172,6 +172,28 @@ Two reviewers, apart from each other, found the same high fault: that settles it
 4. **8:** no wait; the page where a hold is set says that a deletion under way at that moment may still finish (`fix/fu-hold-stops` has the page). **9:** the runbook's line. **6** is seat 5's 4.
 5. **11:** `file_unused` is left alone in both places, with a test, whichever of the branches comes first.
 
+### 25-12-2026, seat 15: Where it stands (the fix round, lane 1183)
+Not done yet; kept true as it goes. Whoever goes on needs this branch alone.
+
+**Done, each with a test that failed before the mend, or falls when the rule is taken out:**
+- *Seat 5's 1 and 2, seat 1's 2:* `files/row-first.ts` (a try has another's bytes dropped under the row and stores its own), `record-rendered.ts` (the first reservation's mark stays in the `pending` row; a record with another is refused), `stored-bytes.ts` (the mark goes with the bytes). The nine places: papers, export and recording have a fixed file id and store their own; the WhatsApp file, the paper copy and the transcript have a new id each try; the salary sheet is made of frozen lines and records what lies there; the checked copy is replaced under the upload's row (`checkedCopy`), and `files.file.mark_ready` asks the store; the masked pages already replaced theirs.
+- *Point 4 with seat 1's 1:* the number of each whole round in the store (`stored-files-round/`), what a restore changes beside each round, the limit of 20 or 1 in 100 with the young weighed, the stop (`retention_runs`, job `stored-files-stop`), `files.round.check`, `files.round.release`, the notice `stored_files_stopped`, the alert, the panel on Admin › Integrations. Seat 1's trials are in `apps/web/tests/stored-round.test.ts`; with the page's limit taken out four cases fell.
+- *Seat 5's 3, 4, 5, 6, 7, 9; seat 1's 3, 4, 5, 6, 7, 10, 11:* `stored-bytes.ts`, the attach commands, `workers/files/sweep-hour.ts` and the sweep's route, `s3-store.ts`.
+- *Seat 5's 8:* the six rules and the ninth each have a case; each was taken out once and its case fell.
+- *`origin/join/two`* at `cf86c7920` is merged (`d8641550c`). The migrations are 0526 to 0528; none of the redefined functions was changed there. A copy of a paper that 0489 refuses ends as `moved` (`documents/take-in.ts`).
+
+**Checks so far:** on the files of the slice, before the merge (`dc2762df1`): `stored-round` and `files-sweep` 59 passed, `stored-files` domain 35 and db 23. After the merge (`cd2ca48a6`): `document-collection` and `stored-files` 77 passed; `db:generate` finds nothing. The typecheck of contracts, db, domain and web is clean with the commit that carries this section.
+
+**Open:**
+1. The unit tests of the whole repository after the merge (running now), and what they find.
+2. The lists of the suites after the merge (`packages/domain/tests/security`, `packages/db/tests/security`: `notice-reach`, `grants`, `shared-write-commands`, `several-company-reads`), and the changed web suites once more.
+3. The documents: DATABASE §4.1 (the new functions), §7 and §10, API, SECURITY, ARCHITECTURE §9, `incidents.md` §6 and §11, the cutover runbook: the step after a restore; the pace (20 hours for the listing, about 60 deletions a run, so 3,000 files some 50 hours more); a script writes files in parts (seat 1's 9).
+4. A short journey for the panel, then lint, format, copy-lint, build and js-budget.
+5. `pnpm test:security` whole, on an empty database: the one on 54332 was migrated before the merge and mended by hand, so it must be emptied.
+6. The report of the round, `report: fu-files-certain fixes`.
+
+**Not here:** the sentence on the page where a hold is set (seat 1's 8) is `fix/fu-hold-stops`'s.
+
 ## Review
 
 ### 25-12-2026, seat 5 (lane 1160): the moments and the data

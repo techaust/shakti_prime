@@ -239,6 +239,7 @@ export const NOTICE_REACH: Readonly<Record<NoticeType, readonly NoticeReach[]>> 
   material_dispatched: [PROJECT_WORK],
   erasure_ready: [holds('privacy.write')],
   left_can_sign_in: [{ role: 'executive' }],
+  stored_files_stopped: [holds('admin.integrations.write', 'all')],
 };
 
 /** A person's role and grants in one company. */
