@@ -1239,8 +1239,9 @@ So three mends have no test, all low: a case each for a sizing and an order made
 
 ### The data mends checked (seat 7, lane 1197), under way
 
-25-12-2026, Opus 5.6 at high, on `6073b3ead`. Written as it is found; ranked at the end.
-- An answer to "Who asked?" on a lead nobody was known for, put right afterwards, leaves the words in the copy of the one named by mistake (run).
-- With the lead kept at its person's erasure, that person's consumer number is in the copy of the customer's other person (run).
-- A site that is asked about on a customer erased before cannot be erased: the whole erasure is refused (run).
-- A person of the kept customer named on a lead that came by a join: the join can no longer be undone (run).
+25-12-2026, Opus 5.6 at high, on `6073b3ead`. All of it run by the product's commands on 54332, invented people. Ranked at the end; the new tests with the mends taken out are still to run.
+- **An answer put right leaves the words with the wrong person.** A family's one phone, a first WhatsApp message with words, so the lead names nobody. "Who asked?" says Sita, then is put right to Mohan. Sita's copy still holds the message, as her own; Mohan's does not have it. `app.set_lead_person()` answers the entry that made a lead only while the lead names nobody, so the second press does not take the first one's answer back.
+- **The erased person's consumer number is in the copy of the customer's other person.** Mohan typed in with his lead and his number; Sita asks on it; Mohan erased, the lead kept. Sita's copy holds his number and says that nothing is left out. The entry of a lead made with a new customer names nobody, and `app.privacy_shared_records()` passes over an entry that names somebody else where the lead itself tells nobody.
+- **An erasure that is refused.** Bhanu's lead with its village, made while joined, then undone; Asha erased with everything kept; then Bhanu with the village chosen to go: `customer_anonymised`, and nothing of him is erased. With the village kept it goes through and the village stays.
+- **A join that cannot be undone.** On a lead that came by the join, "Who asked?" names somebody of the kept customer, or somebody new: the undoing is refused with `opportunities_contact_account_check` until the lead names one of its own again.
+- After Vikas is named on his father's customer, the case of the same Vikas (his name, the same number) on a customer of his own asks about nothing and his copy says nothing is left out; before the press both did.
