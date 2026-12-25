@@ -218,10 +218,12 @@ Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de
 | Prettier over the slice's files | `445fb307d` | 5 files to format, since formatted |
 | Journey `booked-and-away` in light, dark, phone, on a used database | before the last join of `join/two` | passed |
 | Fourteen journeys in light, on a used database | `5c61c420d` | 91 passed, 4 failed: `project-visits` 2 (the seeds; passes since), `salary-sheet` 1 (put down to rows the suites leave), `schedule` 1 (its drag, under eighteen leftover visits; the list now folds after three) |
+| `db:migrate`, `db:seed`, `e2e:seed` on an empty database | `c428c4cb8` | done |
+| Fifteen journeys in light on that database, with the build of `445fb307d` (only formatting changed since) | `c428c4cb8` | 110 passed, 4 skipped, none failed; `schedule` with its drag and `salary-sheet` are among them |
 
-*Open:* the seed and the journeys on an empty database in light, dark and phone, `schedule` and `salary-sheet` above all, which have not passed yet.
+*Open:* the journeys in dark and phone; the whole lint once more.
 
-*Next step, for somebody new to the slice:* with an empty database on the slot's port and the build of this commit (`pnpm build`), run `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --project=light` over `admin`, `booked-and-away`, `error-words`, `expenses`, `hr`, `job-costs`, `my-work`, `orders-without-prices`, `person-leaves`, `project-visits`, `projects`, `salary-sheet`, `schedule`, `settings-people` and `who-sees-pay`, then `booked-and-away`, `schedule` and `project-visits` in the dark and phone projects. Mend what fails, then the review.
+*Next step, for somebody new to the slice:* with an empty database on the slot's port and the build of this commit (`pnpm build`), run `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --project=desktop-light` over `admin`, `booked-and-away`, `error-words`, `expenses`, `hr`, `job-costs`, `my-work`, `orders-without-prices`, `person-leaves`, `project-visits`, `projects`, `salary-sheet`, `schedule`, `settings-people` and `who-sees-pay`, then `booked-and-away`, `schedule` and `project-visits` in `desktop-dark` and `phone`. Mend what fails, then the review.
 
 *For the lead, the join to come:* `join/two` is at `bed1f27f3`, with `feat/vs-leads` in it, and is not taken in. It takes migration number 0511, so the slice's one migration moves to the next number after it. It conflicts in `en.json`, `as-read-list.test.ts`, the migrations' journal and snapshot, and the two generated documents in `docs/data`.
 
