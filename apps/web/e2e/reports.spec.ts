@@ -263,7 +263,7 @@ test.describe('as the Executive, the reports', () => {
     for (const [address, figure] of [
       ['stock-on-hand', 'Free'],
       ['ageing', 'Days since'],
-      ['movements?reason=opening&period=last_3_months', 'Quantity'],
+      ['movements?reason=adjust_gain&period=last_3_months', 'Quantity'],
       ['backorders', 'Waiting'],
       ['purchase-orders?period=last_3_months', 'Value received'],
     ] as const) {
