@@ -225,7 +225,7 @@ async function holdList(ctx: CommandContext, priceListId: string) {
     .where(eq(pl.id, priceListId))
     .limit(1)
     .for('share');
-  if (list === undefined || list.archivedAt !== null) {
+  if (list?.archivedAt !== null) {
     throw new DomainError('conflict', 'price list is closed', { reason: 'price_list_closed' });
   }
   return list;
