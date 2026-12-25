@@ -2564,6 +2564,26 @@ describe('a note chosen to be erased that holds a telephone number', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it('leaves the row of a kept note whole, though both say the same', async () => {
+    const first = await customer({ gstin: false });
+    await addPerson(first.account);
+    const words = `No answer ${testTag(10)}`;
+    await addTo(first.account, words);
+    await addTo(first.account, words);
+    let chosen = 0;
+    const answer = await erase(contact(first.person), (i) =>
+      i.kind === 'note' && i.text === words && (chosen += 1) === 1 ? 'erase' : 'keep',
+    );
+    expect(answer.id).not.toBe('');
+    expect(chosen).toBe(2);
+    expect(
+      await asMigrator(
+        (m) => m`select 1 from audit_logs
+                  where command = 'crm.note.add' and input_json ->> 'body' = ${words}`,
+      ),
+    ).toHaveLength(1);
+  });
 });
 
 describe('an order that comes while the question is open', () => {
