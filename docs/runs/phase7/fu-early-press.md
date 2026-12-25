@@ -298,4 +298,11 @@ GitHub's queue is full until about eleven, so this one is made in the seat: the 
 
 ### 25-12-2026, the check of the fixes, seat 3 (lane 1152)
 
-At work since 09:08 UTC on b14597568, the production build, Chromium, a database of its own. The verdict and the table stand here when it is done. Seen so far: H1 (a), (b), (c) and the eight ways of H2 hold, records counted. To be judged: a press sent in the middle of a word that is being put right; a date typed without its dashes, which stops the press.
+At work since 09:08 UTC on b14597568, the production build, Chromium, a database of its own; stopped by the usage limit at 10:10 and gone on at 10:54. The verdict and the table stand here when it is done. Found so far, each run in the browser with the scripts held back in parts and the records counted:
+
+- **Hold:** H1 (a), (b), (c); H2 by Cancel, a menu link, another address, Back, Escape, *Do not send* and closing the tab, no record each, and one record when nobody goes; M1; M2; M3, all 21 forms put in files (one of them under another name is not named).
+- **To mend, a press made in the middle of a word:** Save pressed early on Walk-in, the name emptied and typed again; the page comes meanwhile, and the customer is saved as "Trial" in place of "Trial half 287896".
+- **To mend, a press wrongly stopped:** a date typed as 11012027 becomes 11-01-2027 when the page comes, and the press is dropped with "The form changed". Seen on seven pages.
+- **Smaller:** the sentence scrolls a phone from the box being typed in down to itself (849 px); Enter on *Do not send* loses the focus.
+- **On `main` too:** Walk-in takes the focus to its first box when it gets ready, so the rest of a word goes into another box, and with several companies the letters choose a company.
+- **Tests:** the hour of L2, the second look of H1 and the one question of L5 taken out, each fails its test; the ear of H1 turned round in the built page fails its journey. All put back.
