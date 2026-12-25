@@ -449,3 +449,27 @@ The three suites whole; the phone and the dark theme beyond the question and the
 | E3 | **medium, in this round** | "Load more", a sort and a filter that read by an action (`useQuery()`), seen on Leads | **A list goes on with the other company's records under this one's name.** In a tab that did not hear, "Load more" put leads of Shakti Motor Pumps under those of Shakti Supreme in one list, and a sort showed the second company's alone. In a tab that hears, the same for as long as it waits for the person to pause (100 rows, half of them the other company's; gone when it followed). Opening one of them follows rightly. The report's limits name the search, the notices and the bell, not the lists. | In one place for every read: `toResult()` says which companies the request had in view, and `useQuery()` shows an answer of others as `company_changed` and looks. No list needs its own. |
 
 What holds so far, at `6b917488a`: ten links pressed while the person reads, a tab that hears nothing, a look without an answer, Back, Forward, reload, three tabs, a new tab: no page stood under the other's name, each waited 0.1 to 0.3 seconds. An ordinary press never waits and loads once, for a person of one company, of two and of four. With words in the help panel as the other page comes, the tab asks, and both answers end well.
+
+**How long E3 stands, and what a press on such a row does.** In an ordinary tab the list was still mixed 0.7 seconds after "Load more", and right when looked at again 4 seconds later. By the code it stands until 1.5 seconds after the last press, key or scroll, plus the reload, so a caller who goes on sorting and scrolling keeps it for as long as they do. The exact time was not measured. A press on a row of the other company opened that company's own customer, and the tab went over to that company (seen in a tab that did not hear). So the wrong name stands over the list, not over the record that is opened.
+
+**Two more, both low, both seen:**
+
+| # | Where | What | Mend |
+|---|---|---|---|
+| E4 | `screens/opened-for.tsx` (`InViewOnly`), `screens/after-page.tsx` | **The page that waits can stay.** Its way on is in the late part of the frame. When that code does not come although there is a signal, the grey block stays: 14 seconds and more in the trial, with nothing said, until the person leaves the tab and comes back. | After a few seconds without an answer `InViewOnly` loads the page itself |
+| E5 | `files/send-file.ts` (`RETRYABLE`) | **A file whose upload ends while the tab asks is lost after "Go on here".** Its last step is refused for the company, the page says "Choose that company at the top", where it already stands, and there is no "Try again". | `company_changed` into `RETRYABLE` |
+
+**The findings 1 to 8 at `6b917488a`:**
+- **1** holds for pages, as above, and not for lists (E3).
+- **2** holds: an uploaded photo of a quality check has the tab ask. The import page's file on its way asks too, and is kept but for E5. A file refused for its kind, or whose upload failed, does not hold the tab. Two uploaders at once were not tried.
+- **3**: weighed here, all 153 pages inside their limits; `/calling` 198.8, an order's page 211.4, `/settings/notifications` 183.8, `/admin/teams` 207.2, `/converting` 201.2, `/converters` 203.8, as reported.
+- **4 and 5**: read, and seen for an upload alone. **6 and 8**: read. **7**: not tried again yet.
+- `asItsCommandSays()`, by reading, tells nothing of a company: its sentence names none, and it depends only on what the screen sent and what the person has in view.
+
+#### Where it stands
+- **Done:** the round in the browser, the weights, E1 to E5.
+- **Not done:** the mends taken out. Two were tried, both in the uploader (its mark, and an uploaded file counting as one), and a test noticed each; the four of finding 7 and all others are open, on Postgres as well. Then, as right writes that must not be refused: the dial, the openings, the downloads, the recording, "Taking new leads", the stock report, the salary sheet's file, a voice proposal; and the no-signal event that comes before the late part.
+- **What failed last:** nothing; the run of the mends was stopped by hand, and the file it held is put back.
+- **Next step:** that run again, first the four of finding 7.
+- **Not on GitHub:** this commit, until it is joined. The worktree holds nothing else. The database 54331 holds the journeys' seed and a few rows of the trials, nothing to keep.
+- **My word so far:** not yet to `main` with the join; first E1 and E3, and the rest of this list.
