@@ -23,7 +23,7 @@ describe('the spends a person saw', () => {
   });
 
   it('are said whole or not at all', () => {
-    const { amount: _amount, ...rest } = spend;
+    const rest = { ...spend, amount: undefined };
     expect(SubmitExpenseClaimInput.safeParse(claim).success).toBe(true);
     expect(SubmitExpenseClaimInput.safeParse({ ...claim, seen: { lines: [rest] } }).success).toBe(
       false,

@@ -657,7 +657,11 @@ export function ClaimEditor({
       {changed === undefined ? null : (
         <ChangedFacts
           {...changed}
-          detail={`${String(changed.detail)} ${t('changed.detail')}`}
+          detail={
+            <>
+              {changed.detail} {t('changed.detail')}
+            </>
+          }
           openAgain={{ label: t('changed.apply'), onPress: takeOffice }}
         />
       )}

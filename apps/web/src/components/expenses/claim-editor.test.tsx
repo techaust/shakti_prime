@@ -516,6 +516,8 @@ describe('a claim changed on the phone while the page was open', () => {
     await click(button(en.expenses.send));
     expect(sent(update, 1)).toMatchObject({ lines: now, seen: { lines: now } });
     await update.answer(1, { ok: true, data: saved });
+    // Answered, since React holds every later test's press as pending while one is on its way.
+    await submit.answer(0, { ok: true, data: saved });
   });
 
   it('is not sent for approval over it either, and tells a second change as it told the first', async () => {
@@ -551,7 +553,7 @@ describe('a claim changed on the phone while the page was open', () => {
     await typed();
     await save();
     // Another claim than the first, so another key: neither is answered for the other.
-    const keys = create.action.mock.calls.map((call) => call[1] as unknown);
+    const keys = create.action.mock.calls.map((call) => call[1]);
     expect(new Set(keys).size).toBe(2);
     await create.answer(1, { ok: false, error: 'expense_claim_lines_differ' });
     expect(sent(update, 0)).toMatchObject({ lines: mine, seen: { lines: copy.lines } });
