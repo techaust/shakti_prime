@@ -47,7 +47,7 @@ export function PrivacyCaseScreen({
   before: PrivacyItemsDto | undefined;
   /** What waits for an order and what was written since, drawn on the server. */
   waits: ReactNode;
-  /** What the case tells of its erasure, drawn on the server. */
+  /** What the case tells of its erasure, or of what its copy leaves out, drawn on the server. */
   told: ReactNode;
   /** The viewer's companies by name. */
   companies: Readonly<Record<number, string>>;
@@ -252,6 +252,7 @@ export function PrivacyCaseScreen({
               </Button>
             ) : null}
           </div>
+          {told}
         </section>
       ) : null}
       {request.kind === 'erasure' ? (

@@ -2401,8 +2401,121 @@ end
 $$;
 --> statement-breakpoint
 
--- 12. The person's copy names the template of each message we sent and what was filled in, which
---     without them was an empty line. Nothing else of the copy changes.
+-- 12. The person's copy holds the chats with no customer that an erasure of them would take, by the same
+--     app.privacy_unmatched_chats(): one on a number that is theirs alone is in it. One that somebody
+--     else may have written in is named to whoever handles the case, and is in it only once they say
+--     that it is this person's; what comes in after that asks again.
+create or replace function app.privacy_copy_chats_on(p_entity smallint, p_request uuid, p_people uuid[])
+  returns table (id uuid, at timestamptz, whose text, choice text, said text)
+  language sql stable set search_path = '' as $$
+  select u.id, u.at, u.whose, i.choice, w.said
+    from app.privacy_unmatched_chats(p_people) u
+    cross join lateral (
+      select case when u.whose = 'unclear' then app.privacy_item_said(p_request, 'chat', u.id) end as said) w
+    left join public.privacy_request_items i
+      on i.request_id = p_request and i.kind = 'chat' and i.record_id = u.id and i.said = w.said
+   where u.entity_id = p_entity
+$$;
+revoke execute on function app.privacy_copy_chats_on(smallint, uuid, uuid[])
+  from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+
+-- Those chats of an access case that are asked about, for whoever handles it: their ids and what was
+-- said of each. The caller reads the words under their own policies. The people are those
+-- app.privacy_export_records() goes by.
+create or replace function app.privacy_copy_chats(p_entity smallint, p_request uuid)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
+                 choice text, said text)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r public.privacy_requests%rowtype;
+  v_people uuid[];
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into r from public.privacy_requests pr where pr.id = p_request and pr.entity_id = p_entity;
+  if not found or r.kind <> 'access' or r.state not in ('in_progress', 'answered')
+     or r.subject_kind = 'employee' then
+    return;
+  end if;
+  if r.subject_kind = 'lead' then
+    v_people := array(select ac.contact_id from public.account_contacts ac
+                        join public.opportunities o on o.account_id = ac.account_id
+                       where o.id = r.opportunity_id and o.entity_id = p_entity order by 1);
+    if not (v_people <@ app.same_person(v_people[1], p_entity)) then
+      return;
+    end if;
+  else
+    v_people := app.same_person(r.contact_id, p_entity);
+  end if;
+  return query
+    select 'chat'::text, c.id, p_entity, c.at, false, c.choice, c.said
+      from app.privacy_copy_chats_on(p_entity, p_request, v_people) c
+     where c.whose = 'unclear'
+     order by c.at, c.id;
+end
+$$;
+revoke execute on function app.privacy_copy_chats(smallint, uuid) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.privacy_copy_chats(smallint, uuid) to app_user, app_reader;
+--> statement-breakpoint
+
+-- Whether one of them is this person's, said by whoever handles the case while it is in hand.
+create or replace function app.choose_privacy_copy_chat(p_entity smallint, p_request uuid, p_thread uuid,
+                                                        p_choice text)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
+                 choice text)
+  language plpgsql volatile security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r public.privacy_requests%rowtype;
+  c record;
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into r from public.privacy_requests pr
+   where pr.id = p_request and pr.entity_id = p_entity
+     for update;
+  if not found then
+    raise exception 'privacy request % not found', p_request using errcode = 'no_data_found';
+  end if;
+  if r.kind <> 'access' or r.state <> 'in_progress' then
+    raise exception 'privacy request % asks about nothing now', p_request
+      using errcode = 'check_violation', constraint = 'privacy_request_transition_not_allowed';
+  end if;
+  if p_choice is null or p_choice not in ('theirs', 'not_theirs') then
+    raise exception 'a chat of a copy is theirs or not' using errcode = 'check_violation';
+  end if;
+  select * into c from app.privacy_copy_chats(p_entity, p_request) x where x.record_id = p_thread;
+  if not found then
+    raise exception 'privacy request % does not ask about it', p_request
+      using errcode = 'check_violation', constraint = 'privacy_item_not_asked';
+  end if;
+  insert into public.privacy_request_items (id, entity_id, request_id, kind, record_id, choice, said, created_by)
+  values (pg_catalog.gen_random_uuid(), p_entity, p_request, 'chat', p_thread, p_choice, c.said, app.user_id())
+  on conflict on constraint privacy_request_items_record_unique
+  do update set choice = excluded.choice, said = excluded.said, updated_by = app.user_id();
+  -- As it stood, so that the caller can record what was said of it before.
+  return query select c.kind, c.record_id, c.entity_id, c.at, c.names_asker, c.choice;
+end
+$$;
+revoke execute on function app.choose_privacy_copy_chat(smallint, uuid, uuid, text)
+  from public, readonly_reporter, app_reader;
+--> statement-breakpoint
+grant execute on function app.choose_privacy_copy_chat(smallint, uuid, uuid, text) to app_user;
+--> statement-breakpoint
+
+-- The copy itself, as it stood, with those chats; and with the template of each message we sent and
+-- what was filled in, which without them was an empty line.
 create or replace function app.privacy_export_records(p_entity smallint, p_request uuid, p_file uuid)
   returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
@@ -2417,6 +2530,8 @@ declare
   v_leads uuid[];
   v_orders uuid[];
   v_threads uuid[];
+  -- The chats with no customer on the person's numbers that are not shown, or said, to be theirs.
+  v_unsaid boolean;
   v_sites uuid[];
   v_calls uuid[];
   v_customer_wide boolean;
@@ -2598,6 +2713,13 @@ begin
                               and (not v_customer_wide or h.account_id = any (v_accounts || v_people)
                                    or app.privacy_number_of(h.contact_phone_id, h.wa_id, v_contacts)))
                              or h.id = any (v_own)));
+  -- And those with no customer. One said to be somebody else's is told of no more than what the data
+  -- shows to be.
+  select v_threads || coalesce(pg_catalog.array_agg(c.id)
+                                 filter (where c.whose = 'asker' or c.choice = 'theirs'), '{}'::uuid[]),
+         coalesce(pg_catalog.bool_or(c.whose = 'unclear' and c.choice is null), false)
+    into v_threads, v_unsaid
+    from app.privacy_copy_chats_on(p_entity, p_request, v_contacts) c;
   -- A customer joined into another is listed only when it dealt with this company itself.
   v_records := array(
     select distinct a from pg_catalog.unnest(v_records) a
@@ -2632,7 +2754,7 @@ begin
                            or app.privacy_number_of(pc.contact_phone_id, null, v_contacts)));
   -- For a lead, one whose customer has several people names no one. What is on somebody else's
   -- enquiry is not in the copy either.
-  v_left_out := pg_catalog.cardinality(v_unshown) > 0 or pg_catalog.cardinality(v_contacts) = 0
+  v_left_out := v_unsaid or pg_catalog.cardinality(v_unshown) > 0 or pg_catalog.cardinality(v_contacts) = 0
     or (v_customer_wide
         and (exists (select 1 from public.activities t
                       where t.entity_id = p_entity and t.type = 'note' and t.opportunity_id = any (v_others)

@@ -26093,7 +26093,7 @@
         },
         "privacy_request_items_choice_check": {
           "name": "privacy_request_items_choice_check",
-          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
+          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep', 'theirs', 'not_theirs')"
         },
         "privacy_request_items_why_check": {
           "name": "privacy_request_items_why_check",

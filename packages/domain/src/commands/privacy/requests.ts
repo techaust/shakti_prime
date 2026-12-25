@@ -1,5 +1,6 @@
 import {
   AnswerPrivacyRequestInput,
+  ChoosePrivacyCopyChatInput,
   ChoosePrivacyItemInput,
   DomainError,
   ErasePrivacyRequestInput,
@@ -7,6 +8,7 @@ import {
   newId,
   PrivacyErasedDto,
   PrivacyErasureSchema,
+  PrivacyCopyChatChosenDto,
   PrivacyExportRequestedDto,
   PrivacyItemChosenDto,
   PrivacyRequestChangedDto,
@@ -33,7 +35,11 @@ import {
   type PrivacyRequestRecord,
 } from '../../state-machines/machines/privacy-request';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
-import { privacyItemsFrom, type PrivacyItemRow } from '../../queries/privacy/items';
+import {
+  privacyCopyChatsFrom,
+  privacyItemsFrom,
+  type PrivacyItemRow,
+} from '../../queries/privacy/items';
 import { leadHasSeveralPeople } from '../../queries/privacy/privacy';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -536,6 +542,54 @@ export const choosePrivacyItem = defineCommand({
       choice: input.choice,
       left: chosen?.left ?? 0,
     };
+  },
+});
+
+/**
+ * `privacy.request.copy_chat.choose`: whether a chat with no customer, on a number somebody else has
+ * too, is the asker's (`app.choose_privacy_copy_chat()`). Only one said to be theirs is in their
+ * copy, and a message in it after that asks again. A copy made before keeps what it held.
+ */
+export const choosePrivacyCopyChat = defineCommand({
+  name: 'privacy.request.copy_chat.choose',
+  permission: 'privacy.write',
+  minScope: 'entity',
+  peopleOnly: true,
+  input: ChoosePrivacyCopyChatInput,
+  output: PrivacyCopyChatChosenDto,
+  auditFields: ['itemKind', 'itemChoice'],
+  constraintReasons: {
+    privacy_item_not_asked: 'privacy_item_missing',
+    privacy_request_transition_not_allowed: 'privacy_request_transition_not_allowed',
+  },
+  async handler(ctx, input) {
+    const row = await lockPrivacyRequest(ctx, input.entityId, input.requestId);
+    if (row.kind !== 'access') {
+      throw new DomainError('conflict', 'only an access request has a copy', {
+        reason: 'privacy_export_not_access',
+      });
+    }
+    assertInProgress(row);
+    const [was] = (await ctx.tx.execute(
+      privacyCopyChatsFrom(
+        sql`app.choose_privacy_copy_chat(${input.entityId}::smallint, ${input.requestId}::uuid,
+                                         ${input.threadId}::uuid, ${input.choice})`,
+      ),
+    )) as unknown as PrivacyItemRow[];
+    // Written, then taken back when it is not the caller's to open.
+    if (was === undefined || was.closed !== null) {
+      throw new DomainError('forbidden', 'the caller may not open this chat', {
+        reason: 'privacy_item_hidden',
+      });
+    }
+    ctx.audit({
+      aggregateType: 'privacy_request',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before: { itemKind: 'chat', itemChoice: was.choice ?? undefined },
+      after: { itemKind: 'chat', itemChoice: input.choice },
+    });
+    return { requestId: row.id, threadId: input.threadId, choice: input.choice };
   },
 });
 

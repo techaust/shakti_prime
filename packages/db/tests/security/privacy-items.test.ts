@@ -164,17 +164,22 @@ describe('the definers', () => {
                              'privacy_words_apart', 'privacy_name_pattern', 'privacy_whose_then',
                              'privacy_ids', 'privacy_item_said', 'privacy_case_reach',
                              'privacy_changed_since', 'privacy_can_finish', 'notice_erasures_ready',
-                             'customer_erasure_waits', 'privacy_several_people', 'privacy_number_of', 'privacy_lead_has_several')
+                             'customer_erasure_waits', 'privacy_several_people',
+                             'privacy_unmatched_chats', 'privacy_copy_chats_on', 'privacy_copy_chats',
+                             'choose_privacy_copy_chat', 'privacy_number_of', 'privacy_lead_has_several')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'outbox_publisher')
            and has_function_privilege(r.rolname, p.oid, 'execute')
          order by 1, 2`,
     );
     expect(rows.map((r) => `${r.name} ${r.role}`)).toEqual([
+      'choose_privacy_copy_chat app_user',
       'choose_privacy_items app_user',
       'customer_erasure_waits app_reader',
       'customer_erasure_waits app_user',
       'erase_privacy_subject app_user',
       'notice_erasures_ready app_user',
+      'privacy_copy_chats app_reader',
+      'privacy_copy_chats app_user',
       'privacy_erasure_items app_reader',
       'privacy_erasure_items app_user',
       'privacy_lead_has_several app_reader',

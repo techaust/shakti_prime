@@ -207,5 +207,6 @@ export * from './privacy/coverage';
 export * from './privacy/items';
 export * from './privacy/shared';
 export * from './privacy/assistant-words';
+export * from './privacy/copy-and-erasure';
 // RP1a the report library and its home figures (docs/03-roadmap-appendix/phase6.md §5).
 export * from './reports/index';

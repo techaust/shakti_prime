@@ -250,8 +250,10 @@ export const privacyContacts = pgTable(
  * The records of an erasure request that needed a decision or have to wait
  * (docs/runs/phase7/fu-erase-own.md): on a customer several people share, what nothing shows to be
  * the asker's or another's, with the choice to erase or keep it (`PRIVACY_ITEM_KINDS`); and what
- * an order under way still stands on, erased or kept when that order closes. Ids only. Written by
- * `app.choose_privacy_items()` and `app.erase_privacy_subject()` alone.
+ * an order under way still stands on, erased or kept when that order closes. And of an access
+ * request, the chats with no customer that somebody else may have written in, with whether each is
+ * the asker's. Ids only. Written by `app.choose_privacy_items()`, `app.choose_privacy_copy_chat()`
+ * and `app.erase_privacy_subject()` alone.
  */
 export const privacyRequestItems = pgTable(
   'privacy_request_items',
@@ -290,7 +292,10 @@ export const privacyRequestItems = pgTable(
       'privacy_request_items_kind_check',
       sql`${t.kind} in ('customer', 'lead', 'site', 'note', 'task', 'document', 'upload', 'chat', 'call', 'enquiry_note', 'quote')`,
     ),
-    check('privacy_request_items_choice_check', sql`${t.choice} in ('erase', 'keep')`),
+    check(
+      'privacy_request_items_choice_check',
+      sql`${t.choice} in ('erase', 'keep', 'theirs', 'not_theirs')`,
+    ),
     // A row is there for a choice, for an order, or for both.
     check(
       'privacy_request_items_why_check',

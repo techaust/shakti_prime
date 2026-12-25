@@ -3,8 +3,13 @@ import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
-import { getPrivacyRequest, listPrivacyItems } from '../../../../../actions/privacy';
+import {
+  getPrivacyRequest,
+  listPrivacyItems,
+  listPrivacyLeftOut,
+} from '../../../../../actions/privacy';
 import { CaseFacts } from '../../../../../components/privacy/case-facts';
+import { CopyChats } from '../../../../../components/privacy/copy-chats';
 import {
   ErasureAfter,
   ErasureBefore,
@@ -68,6 +73,13 @@ export default async function PrivacyCasePage({
     : undefined;
   // Undefined when it could not be read: the page then says so and erases nothing.
   const before = read?.ok === true ? read.data : undefined;
+  const leftOut =
+    canWrite &&
+    data.kind === 'access' &&
+    data.subject.kind !== 'employee' &&
+    (data.state === 'in_progress' || data.state === 'answered')
+      ? await listPrivacyLeftOut({ entityId, requestId: id })
+      : undefined;
   const companies = companyNames(access);
   return (
     <PrivacyCaseScreen
@@ -76,7 +88,13 @@ export default async function PrivacyCasePage({
       before={before}
       waits={<ErasureWaits request={data} before={before} companies={companies} />}
       told={
-        data.erasure !== null ? (
+        leftOut !== undefined ? (
+          leftOut.ok ? (
+            <CopyChats request={data} chats={leftOut.data.chats} companies={companies} />
+          ) : (
+            <FailureMessage failure={firstFailure(leftOut)} />
+          )
+        ) : data.erasure !== null ? (
           <ErasureAfter request={data} askDays={WORKSHOP_DEFAULTS.retention.askDays} />
         ) : before !== undefined ? (
           <ErasureBefore request={data} before={before} companies={companies} />
