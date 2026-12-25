@@ -311,6 +311,77 @@ test.describe('as the Inventory Manager of company 1', () => {
   });
 });
 
+test.describe('two people on one order', () => {
+  test.use(signedInAs('inventoryManager'));
+
+  test('what one changed is told to the other, who keeps what they wrote and goes on', async ({
+    page,
+    browser,
+  }) => {
+    await page.goto('/procurement/orders/new');
+    await chooseVendor(page, SNAPSHOT_VENDORS.cables);
+    await page.getByLabel('Deliver to').selectOption({ label: STOCK_JOURNEY.hub.name });
+    await addItem(page, 'Solar cable 4 sq mm');
+    await page.getByLabel('Quantity').fill('100');
+    await page.getByLabel('Rate before GST').fill('72.50');
+    await button(page, 'Save the draft').click();
+    await expect(orderPage(page)).toBeVisible();
+    const order = new URL(page.url()).pathname;
+    const change = page.getByRole('link', { name: 'Change the draft' }).filter({ visible: true });
+    await (await hydrated(change)).click();
+    const quantity = await hydrated(page.getByLabel('Quantity'));
+    const note = page.getByLabel('Note to the vendor');
+    await note.fill('Call the hub before unloading.');
+
+    // The Executive has the same draft open, and saves first.
+    const elsewhere = await browser.newContext(signedInAs('executive'));
+    const colleague = await elsewhere.newPage();
+    await colleague.goto(`${order}/edit`);
+    await (await hydrated(colleague.getByLabel('Quantity'))).fill('200');
+    await button(colleague, 'Save changes').click();
+    await expect(orderPage(colleague)).toBeVisible();
+
+    await button(page, 'Save changes').click();
+    const told = page.getByRole('group', { name: 'This changed while it was open on your screen' });
+    await expect(told).toBeFocused();
+    await expect(told).toContainText('Arvind Mehta');
+    await expect(told).toContainText('100 metres at ₹72.50');
+    await expect(told).toContainText('200 metres at ₹72.50');
+    await expect(quantity).toHaveValue('200');
+    await expect(note).toHaveValue('Call the hub before unloading.');
+    await expectNoAxeViolations(page);
+    await button(page, 'Save changes').click();
+    await expect(orderPage(page)).toBeVisible();
+    await expect(page.getByText('₹14,500.00').filter({ visible: true }).first()).toBeVisible();
+
+    // It is approved while the other one is asked whether to cancel it.
+    await (await hydrated(page.getByRole('button', { name: /^More actions for / }))).click();
+    await page.getByRole('menuitem', { name: 'Cancel the order' }).click();
+    const asked = page.getByRole('alertdialog', { name: /^Cancel purchase order / });
+    await asked.getByLabel('Reason').fill('Ordered twice.');
+    await colleague.goto(order);
+    await (await hydrated(colleague.getByRole('button', { name: /^Approve ₹/ }))).click();
+    await colleague
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Approve the order' })
+      .click();
+    await expect(colleague.getByText('To send', { exact: true }).first()).toBeVisible();
+    await elsewhere.close();
+
+    await asked.getByRole('button', { name: 'Cancel the order' }).click();
+    const moved = asked.getByRole('group', {
+      name: 'This changed while it was open on your screen',
+    });
+    await expect(moved).toBeFocused();
+    await expect(moved).toContainText('Draft');
+    await expect(moved).toContainText('Approved');
+    await expect(asked.getByLabel('Reason')).toHaveValue('Ordered twice.');
+    await expectNoAxeViolations(page);
+    await asked.getByRole('button', { name: 'Cancel the order' }).click();
+    await expect(page.getByText('This order is cancelled')).toBeVisible();
+  });
+});
+
 test.describe('as the Executive of every company', () => {
   test.use(signedInAs('executive'));
 

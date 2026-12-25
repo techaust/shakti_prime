@@ -228,6 +228,74 @@ test.describe('as a GM', () => {
   });
 });
 
+test.describe('two people on one import', () => {
+  test.use(signedInAs('gm'));
+
+  test('a file one matched another way is told to the other, before its rows go in', async ({
+    page,
+    browser,
+  }) => {
+    // The upload and its checks, then two people matching and checking the same file by turns.
+    test.slow();
+    const heading = `Hamlet ${freshMobile().slice(-6)}`;
+    await page.goto('/imports/new?kind=accounts');
+    await uploadImport(page, 'customers.csv', [
+      `Name,Mobile,Town,${heading}`,
+      `Kamla Devi,${freshMobile()},Kishangarh,Bandar Sindri`,
+      `Ramesh Gurjar,${freshMobile()},Nasirabad,Derathu`,
+    ]);
+    await expect(place(page, 'Town')).toHaveValue('village');
+    await place(page, 'Town').selectOption({ label: 'Farm or business name' });
+
+    const elsewhere = await browser.newContext(signedInAs('executive'));
+    const colleague = await elsewhere.newPage();
+    const { pathname } = new URL(page.url());
+    /** The Executive matches the run's own column to `field`, and checks the rows. */
+    const matchElsewhere = async (field: string) => {
+      await colleague.goto(`${pathname}?step=columns`);
+      await (await hydrated(place(colleague, heading))).selectOption({ label: field });
+      await colleague.getByRole('button', { name: 'Check the rows' }).click();
+      await expect(colleague.getByRole('button', { name: 'Add 2 customers' })).toBeVisible({
+        timeout: 60_000,
+      });
+    };
+    await matchElsewhere('Village, now from “Town”');
+
+    const check = page.getByRole('button', { name: 'Check the rows' });
+    await check.click();
+    const told = page.getByRole('group', { name: 'This changed while it was open on your screen' });
+    await expect(told).toBeFocused({ timeout: 45_000 });
+    await expect(told).toContainText('Arvind Mehta');
+    await expect(told).toContainText(`From “${heading}”`);
+    // The other's column came along, and the choice made here stands.
+    await expect(place(page, heading)).toHaveValue('village');
+    await expect(place(page, 'Town')).toHaveValue('accountName');
+    await expectNoAxeViolations(page);
+    await check.click();
+    const add = page.getByRole('button', { name: 'Add 2 customers' });
+    await expect(add).toBeVisible({ timeout: 60_000 });
+
+    // It is matched and checked once more while the question stands.
+    await add.click();
+    const question = page.getByRole('alertdialog', { name: 'Add 2 customers?' });
+    await expect(question.getByText('Every row of the file is added.')).toBeVisible();
+    await matchElsewhere('Choose a place');
+    await elsewhere.close();
+    await question.getByRole('button', { name: 'Add 2 customers' }).click();
+    const again = question.getByRole('group', {
+      name: 'This changed while it was open on your screen',
+    });
+    await expect(again).toBeFocused();
+    await expect(again).toContainText('Village');
+    await expect(again).toContainText('Not in the file');
+    await expectNoAxeViolations(page);
+    await question.getByRole('button', { name: 'Add 2 customers' }).click();
+    await expect(page.getByRole('heading', { name: /^2 customers are added/ })).toBeVisible({
+      timeout: 45_000,
+    });
+  });
+});
+
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
