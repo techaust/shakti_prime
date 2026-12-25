@@ -73,7 +73,7 @@ import {
   type ReturnsWorld,
 } from '../stock/returns-fixture';
 import { stockFixture } from '../stock/stock-fixture';
-import { executeCommand } from '../../src/command/execute';
+import { executeCommand, executeQuery } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
 
 afterAll(closeDb);
@@ -1608,6 +1608,14 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
       now: { lines: [{ qty: '2.000' }] },
     });
     expect((await returnLines(returnId)).map((l) => l.qty)).toEqual(['5.000']);
+    // The reason that the form opened with is a person's own words.
+    const kept = await asMigrator(
+      (m) => m<{ withSeen: boolean }[]>`
+        select input_json ? 'seen' as "withSeen" from audit_logs
+         where command = 'inventory.return.update' and outcome = 'ok'
+           and actor_principal_id = ${w.manager.id} and input_json ->> 'returnId' = ${returnId}`,
+    );
+    expect(kept).toEqual([{ withSeen: false }]);
   });
 
   it('a customer’s goods are taken in as the page listed them', async () => {
@@ -1665,6 +1673,56 @@ describe('what the page of a return showed (AGENTS.md §5)', () => {
     expect(told).toMatchObject({ now: { lines: [{ serialNos: [serials[1]] }] } });
     expect(await serialOf(pump, serials[0] ?? '')).not.toMatchObject({ state: 'with_supplier' });
     expect(await serialOf(pump, serials[2] ?? '')).toMatchObject({ state: 'with_supplier' });
+  });
+
+  it('a serial that reads as an identity number holds back no press that names it', async () => {
+    const pump = await freshItem(w, true);
+    const [long, other] = [serialNo(), serialNo()];
+    const { receiptId, receiptLines } = await receivedOrder(w, [
+      { itemId: pump, qty: '2', rate: '1000', serialNos: [long, other] },
+    ]);
+    const lines = (...serialNos: string[]) => [{ sourceLineId: receiptLines[pump], serialNos }];
+    const { returnId } = await run<ReturnChangedDto>(w.manager, createReturn, {
+      entityId: E,
+      kind: 'supplier',
+      goodsReceiptId: receiptId,
+      reason: 'Wrong rating supplied',
+      lines: lines(long, other),
+    });
+    // Twelve digits with the right check digit. Typed, they would be masked: put in by hand.
+    const whole = '234567890124';
+    const renumber = (from: string, to: string) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update serials set serial_no = ${to}
+                    where item_id = ${pump} and serial_no = ${from}`;
+        }),
+      );
+    const page = () => executeQuery(w.manager, {}, sheet(returnId));
+
+    await renumber(long, whole);
+    const seen = await page();
+    expect(seen.lines[0]?.serialNos).toContain(whole);
+    await executeCommand(w.manager, {}, updateReturn, {
+      entityId: E,
+      returnId,
+      kind: 'supplier',
+      reason: 'Only one of them',
+      lines: lines(other),
+      seen,
+    });
+
+    await renumber(whole, long);
+    await renumber(other, whole);
+    const left = linesOnly(await page());
+    expect(left.lines[0]?.serialNos).toEqual([whole]);
+    const sent = await executeCommand(w.manager, {}, sendReturn, {
+      entityId: E,
+      returnId,
+      seen: left,
+    });
+    expect(sent.state).toBe('sent');
   });
 
   it('leftovers a colleague added to the line are not put back unread', async () => {

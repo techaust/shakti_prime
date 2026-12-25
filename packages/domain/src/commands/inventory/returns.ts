@@ -156,6 +156,10 @@ export const updateReturn = defineCommand({
   input: UpdateReturnInput,
   output: ReturnChangedDto,
   auditFields: ['returnReason', 'quantity'],
+  unmaskedFields: [
+    // The serials a page showed, matched whole against the ones in stock; one may be twelve digits.
+    'seen.lines.serialNos',
+  ],
   // The reason is people's own words: the one the form opened with stays out of the trail.
   auditInput: (input) => ({ ...input, seen: undefined }),
   async handler(ctx, input) {
@@ -261,6 +265,10 @@ export const receiveReturn = defineCommand({
   input: ReceiveReturnInput,
   output: ReturnChangedDto,
   auditFields: ['returnState', 'orderState', 'stockReason', 'quantity', 'serialNo'],
+  unmaskedFields: [
+    // The serials a page showed, matched whole against the ones in stock; one may be twelve digits.
+    'seen.lines.serialNos',
+  ],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);
@@ -455,8 +463,12 @@ export const sendReturn = defineCommand({
     'quantity',
     'serialNo',
   ],
-  // An e-way bill number is twelve digits by law.
-  unmaskedFields: ['ewbNo'],
+  unmaskedFields: [
+    // An e-way bill number is twelve digits by law.
+    'ewbNo',
+    // The serials a page showed, matched whole against the ones in stock; one may be twelve digits.
+    'seen.lines.serialNos',
+  ],
   async handler(ctx, input) {
     const r = await readReturn(ctx, input.entityId, input.returnId);
     await assertReturnAsRead(ctx, r, ReturnLinesAsRead, input.seen);

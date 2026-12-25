@@ -9,7 +9,7 @@ import {
   SetEntityChannelInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { numberSeries } from '../../telecom/dial-policy';
@@ -93,18 +93,20 @@ export const setEntityChannel = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const c = schema.entityChannels;
-    const inUse = () =>
-      ctx.tx
-        .select()
-        .from(c)
-        .where(
-          and(eq(c.entityId, input.entityId), eq(c.channel, input.channel), eq(c.isActive, true)),
-        )
-        .limit(1)
-        .for('update');
-    // A number replaced while this waited for it is out of use and drops out of the first read: the
-    // second one finds the number that took its place.
-    const [current] = [...(await inUse()), ...(await inUse())];
+    // A number that is replaced while this waits for its row drops out of the read, and the one that
+    // took its place is not seen: the numbers of a channel take turns by name, before the read.
+    await ctx.tx.execute(
+      sql`select pg_advisory_xact_lock(pg_catalog.hashtextextended(
+            'entity-channel:' || ${input.entityId}::text || ':' || ${input.channel}::text, 0))`,
+    );
+    const [current] = await ctx.tx
+      .select()
+      .from(c)
+      .where(
+        and(eq(c.entityId, input.entityId), eq(c.channel, input.channel), eq(c.isActive, true)),
+      )
+      .limit(1)
+      .for('update');
     if (input.seen !== undefined) {
       await assertAsRead(ctx, {
         seen: input.seen,

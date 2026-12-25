@@ -178,7 +178,10 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   // a long number.
   'inventory.dispatch.eway_record': { ewbNo: AADHAAR, linkedRef: AADHAAR },
   // R2: a supplier return's e-way bill number, twelve digits by law.
-  'inventory.return.send': { ewbNo: AADHAAR },
+  // The serials a page showed are matched whole against the ones in stock.
+  'inventory.return.send': { ewbNo: AADHAAR, 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.receive': { 'seen.lines.serialNos': [AADHAAR] },
+  'inventory.return.update': { 'seen.lines.serialNos': [AADHAAR] },
   // J8: a manufacturer's DCR certificate number is a reference, typed at receipt or corrected.
   'inventory.serial.dcr_certificate.set': { certificateNo: AADHAAR },
   'procurement.grn.post': { 'lines.dcrCertificateNo': AADHAAR },

@@ -147,6 +147,8 @@ export const updateVendor = defineCommand({
   input: UpdateVendorInput,
   output: VendorDto,
   auditFields: VENDOR_AUDIT_FIELDS,
+  // The note and the address are people's own words: those the form opened with stay out of the trail.
+  auditInput: (input) => ({ ...input, seen: undefined }),
   constraintReasons: { vendors_gstin_unique: 'vendor_gstin_taken' },
   async handler(ctx, input) {
     const before = await lockVendor(ctx, input.vendorId);

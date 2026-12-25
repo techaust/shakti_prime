@@ -827,6 +827,14 @@ describe('what the forms of a vendor showed (AGENTS.md §5)', () => {
       address: { line1: 'Plot 2' },
       notes: 'Delivers on Mondays',
     });
+    // The note and the address that the form opened with are people's own words.
+    const kept = await asMigrator(
+      (m) => m<{ withSeen: boolean }[]>`
+        select input_json ? 'seen' as "withSeen" from audit_logs
+         where command = 'procurement.vendor.update' and outcome = 'ok'
+           and actor_principal_id = ${manager.id} and input_json ->> 'vendorId' = ${v.id}`,
+    );
+    expect(kept).toEqual([{ withSeen: false }]);
   });
 
   it('a person a colleague added is not taken off by the save of the list', async () => {
