@@ -112,5 +112,10 @@ Each has its test on two connections in both orders, for a new visit; a move has
 #### 5. Weights
 `/projects/schedule`, `/hr/people/[id]`, `/hr/leave` and `/admin/users/[id]` are measured before and after. *Somebody else has to go* is drawn on the server; the visits of a question are read when it is opened.
 
+### 25-12-2026, 15:20, the lead: the early check is approved
+
+The states, the places and the one read stand, and so does what is never said. "Asked to be away" warns and names itself; a second press saves: right. An answer to one thing you leave open: whoever left one company and still works in another goes on the other's visits only, as you have it.
+
+`fix/fu-next-person` (seat 20) takes `app.who_cannot_come()` and `app.visits_without_their_person()` by these names and shapes: change them only with a word to the lead. `main` holds #496 since 15:15, and `join/two` holds `main`: take it in once more at the end.
 
 ## Review
