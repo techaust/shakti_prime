@@ -3,84 +3,23 @@ import {
   DomainError,
   newId,
   ProjectDto,
-  type ChangedThing,
+  ProjectPeopleAsRead,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, exists, inArray } from 'drizzle-orm';
-import { changedMeanwhile } from '../../command/changed-meanwhile';
-import type { CommandContext } from '../../command/context';
+import { and, eq, inArray } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { readProject } from '../../queries/projects/project-dto';
+import { projectPeople } from '../../queries/projects/project-people';
 import { lockProject, projectChangedBy, writeProject } from './project-shared';
-
-interface People {
-  ownerId: string | null;
-  assigneeIds: readonly string[];
-}
-
-/**
- * Refuses the change of people whose page no longer shows who is on the project
- * (`project_people_changed`), with who changed them and whom: what another person saved meanwhile
- * is never put back. A person is named by the rule of `changedMeanwhile()`: one with a role in a
- * company of the request.
- */
-async function requireAsShown(
-  ctx: CommandContext,
-  projectId: string,
-  shown: People,
-  now: People,
-): Promise<void> {
-  const joined = now.assigneeIds.filter((id) => !shown.assigneeIds.includes(id));
-  const left = shown.assigneeIds.filter((id) => !now.assigneeIds.includes(id));
-  const other = shown.ownerId !== now.ownerId;
-  if (joined.length === 0 && left.length === 0 && !other) return;
-  const p = schema.principals;
-  const uer = schema.userEntityRoles;
-  const names = new Map(
-    joined.length + left.length === 0
-      ? []
-      : (
-          await ctx.tx
-            .select({ id: p.id, name: p.displayName })
-            .from(p)
-            .where(
-              and(
-                inArray(p.id, [...joined, ...left]),
-                exists(
-                  ctx.tx
-                    .select({ id: uer.id })
-                    .from(uer)
-                    .where(and(eq(uer.userId, p.id), inArray(uer.entityId, [...ctx.entityIds]))),
-                ),
-              ),
-            )
-        ).map((row) => [row.id, row.name] as const),
-  );
-  const person = (how: ChangedThing['how']) => (id: string) => {
-    const name = names.get(id);
-    return { how, ...(name === undefined ? {} : { name }) };
-  };
-  throw await changedMeanwhile(
-    ctx,
-    'project_people_changed',
-    await projectChangedBy(ctx, projectId, 'people', [
-      ...(other ? ['ownerId'] : []),
-      ...(joined.length + left.length > 0 ? ['assigneeIds'] : []),
-    ]),
-    [
-      ...(other ? [{ how: 'changed' as const, field: 'ownerId' }] : []),
-      ...joined.map(person('added')),
-      ...left.map(person('removed')),
-    ],
-  );
-}
 
 /**
  * `projects.project.assign` (docs/03-roadmap-appendix/phase4.md §5): who runs the project (its
  * owner, the Project Manager) and the people on it, each a person with a role in the project's
  * company. The list replaces the one before. What a Field Engineer's or a Lead Converter's `own`
  * scope reads follows from it (`app.project_is_mine()`). For the company's Project Manager or
- * General Manager (`projects.write` for the company); people only.
+ * General Manager (`projects.write` for the company); people only. The page sends who it showed
+ * (`seen`), so that whom another manager put on or took off meanwhile is not undone unread.
  */
 export const assignProject = defineCommand({
   name: 'projects.project.assign',
@@ -90,8 +29,27 @@ export const assignProject = defineCommand({
   input: AssignProjectInput,
   output: ProjectDto,
   auditFields: ['ownerId', 'assigneeIds'],
+  // The trail keeps who the page showed, not what they are called.
+  auditInput: ({ seen, ...input }) => ({
+    ...input,
+    seen: { owner: seen.owner?.id ?? null, people: seen.people.map((person) => person.id) },
+  }),
   async handler(ctx, input) {
     const row = await lockProject(ctx, input.entityId, input.projectId);
+    const now = await projectPeople(ctx, row);
+    const before = now.people.map((person) => person.id);
+    const seenOn = input.seen.people.map((person) => person.id);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now,
+      dto: ProjectPeopleAsRead,
+      by: await projectChangedBy(ctx, row.id, 'people', [
+        ...((input.seen.owner?.id ?? null) === row.ownerId ? [] : ['ownerId']),
+        ...(seenOn.length === before.length && seenOn.every((id) => before.includes(id))
+          ? []
+          : ['assigneeIds']),
+      ]),
+    });
     const people = [
       ...new Set([...(input.ownerId === null ? [] : [input.ownerId]), ...input.assigneeIds]),
     ];
@@ -108,10 +66,6 @@ export const assignProject = defineCommand({
       }
     }
     const a = schema.projectAssignments;
-    const before = (
-      await ctx.tx.select({ personId: a.personId }).from(a).where(eq(a.projectId, row.id))
-    ).map((x) => x.personId);
-    await requireAsShown(ctx, row.id, input.shown, { ownerId: row.ownerId, assigneeIds: before });
     const leaving = before.filter((id) => !input.assigneeIds.includes(id));
     const joining = input.assigneeIds.filter((id) => !before.includes(id));
     if (leaving.length > 0) {

@@ -193,7 +193,10 @@ export const ItemAsRead = z.object({
 });
 export type ItemAsRead = z.infer<typeof ItemAsRead>;
 
-/** `catalogue.item.update`: every editable field of an item, sent as the item sheet shows it. */
+/**
+ * `catalogue.item.update`: every editable field of an item, sent as the item sheet shows it. An
+ * import of items leaves `seen` out: its file is what was read.
+ */
 export const UpdateItemInput = z
   .object({ itemId: IdSchema, ...itemFields, seen: ItemAsRead.strict().optional() })
   .strict()
@@ -256,7 +259,7 @@ export const UpdateKitInput = z
     sku: SkuSchema,
     name: ItemName,
     components: KitComponents,
-    seen: KitAsRead.strict().optional(),
+    seen: KitAsRead.strict(),
   })
   .strict();
 export type UpdateKitInput = z.input<typeof UpdateKitInput>;
@@ -288,7 +291,7 @@ export const SetPumpCurveInput = z
   .object({
     itemId: IdSchema,
     points: z.array(PumpCurvePointSchema).min(2).max(30),
-    seen: PumpCurveAsRead.strict().optional(),
+    seen: PumpCurveAsRead.strict(),
   })
   .strict()
   .superRefine((value, ctx) => {

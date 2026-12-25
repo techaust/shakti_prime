@@ -11,6 +11,7 @@ import { checkPermission } from '../../command/run-command';
 import { istDay } from '../../projects/schedule';
 import { containsPattern } from '../search-text';
 import { parseQueryInput } from '../parse-input';
+import { projectPeople } from './project-people';
 
 /*
  * People on the project (docs/runs/phase7/vs-projects.md, point 15): the company's people a
@@ -90,7 +91,7 @@ export async function listProjectStaff(
   }
   const p = schema.projects;
   const [project] = await ctx.tx
-    .select({ id: p.id })
+    .select({ id: p.id, ownerId: p.ownerId })
     .from(p)
     .where(and(eq(p.id, input.projectId), eq(p.entityId, input.entityId)))
     .limit(1);
@@ -125,5 +126,6 @@ export async function listProjectStaff(
     people: people.slice(0, PROJECT_STAFF_LIMIT),
     more: people.length > PROJECT_STAFF_LIMIT,
     visitDay,
+    now: await projectPeople(ctx, project),
   });
 }

@@ -22,7 +22,9 @@ const ASKS = `
     projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
     projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
+    pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
+    catalogue.item.update catalogue.pump_curve.set
     projects.project.assign projects.subsidy.application.update projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
@@ -32,22 +34,14 @@ const ASKS = `
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
-    finance.expense.claim.update finance.expense.claim.submit`;
+    finance.expense.claim.update finance.expense.claim.submit
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
  * branch named builds that screen; it sends `seen`, makes it required and moves the line to ASKS.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-prices': {
-    'pricing.list.approve': 'A price list: Approve',
-    'pricing.list.archive': 'A price list: Set aside',
-    'pricing.price.set': 'A price list: a price typed',
-    'sales.dealer_terms.set': 'Dealer credit: Credit terms',
-    'catalogue.kit.update': 'A kit: Edit',
-    'catalogue.item.update': 'An item: Edit',
-    'catalogue.pump_curve.set': 'A pump: its curve',
-  },
   'feat/vs-sales': {
     'sales.credit.release': 'A sales order: Release the hold',
     'sales.order.cancel': 'A sales order: Cancel',
@@ -106,9 +100,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'fix/fu-seen-areas': {
-    'crm.commission_rule.set': 'Settings, work: Commission',
-  },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
@@ -124,10 +115,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.opportunity.stage.move': 'A lead: Move to a stage',
     'messaging.message.send': 'A chat: Send',
     'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-projects': {
-    'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
-    'documents.request.create': "A customer's papers: Ask for",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',

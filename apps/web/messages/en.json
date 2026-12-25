@@ -765,8 +765,6 @@
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
     "slot_ended_with_project": "This visit was cancelled when its project ended, so nothing was saved. Open the project to see why it ended.",
     "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
-    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
-    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
     "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
@@ -3476,6 +3474,7 @@
       "priceHelper": "The selling price for one {unit}. It has no price on this list yet.",
       "priceNow": "The selling price for one {unit}. It is {price} on this list now.",
       "priceWrong": "Enter the price in rupees, such as 24750 or 24750.50.",
+      "listNow": "The price list",
       "reason": "Reason for the change",
       "reasonHelper": "Optional. It is kept with the price changes.",
       "submit": "Save the price",
@@ -3515,7 +3514,13 @@
       "wrong": "Enter the price in rupees, such as 24750 or 24750.50.",
       "emptied": "A price cannot be taken away. Type the new one.",
       "tryAgain": "Try again",
-      "tryAgainFor": "Try the price of {name} again",
+      "tryAgainFor": "Try again, the price of {name}",
+      "meanwhile": {
+        "by": "{was, select, none {{who} set it to {now} while you had it open.} other {{who} changed it from {was} to {now} while you had it open.}}",
+        "self": "{was, select, none {You set it to {now} on another page.} other {You changed it from {was} to {now} on another page.}}",
+        "someone": "{was, select, none {It was set to {now} while you had it open.} other {It was changed from {was} to {now} while you had it open.}}",
+        "yours": "Yours is not saved."
+      },
       "lost": "The price of {name} was not saved. {why}",
       "unsure": "It is not known whether the price of {name} was saved. Open the price list and look.",
       "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",
@@ -8272,6 +8277,8 @@
     "dateInvalid": "Enter a real date as DD-MM-YYYY.",
     "addCommissionRule": "Add a rule",
     "commissionSaved": "The commission rule is saved.",
+    "ruleGoing": "The rule that is still going",
+    "ruleGoingWords": "{basis}, {amount}. From {from}.",
     "sharedBy": "Every company shares this pipeline.",
     "ownBy": "Only {company} uses this pipeline.",
     "ownLabel": "{line}, {company}",
@@ -12949,17 +12956,6 @@
       "noSignal": "There is no signal, so nothing was saved. What you typed is still here. Press the button again once the signal is back.",
       "noAnswer": "No answer came back, so this may not be saved. Check your connection, then press the button again. It is never done twice."
     },
-    "meanwhile": {
-      "by": "{names} changed this while you had it open.",
-      "byYourself": "You changed this on another page while you had it open here.",
-      "bySomeone": "Someone else changed this while you had it open.",
-      "changed": "Changed: {names}.",
-      "added": "Added: {names}.",
-      "removed": "Taken off: {names}.",
-      "aPerson": "a person",
-      "notSaved": "Nothing of yours is saved yet. See how it is now, then make your change again.",
-      "showNow": "Show how it is now"
-    },
     "waiting": {
       "badge": {
         "on_hold": "On hold",
@@ -13092,7 +13088,9 @@
       "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
       "done": "The message is on its way.",
-      "customer": "the customer"
+      "customer": "the customer",
+      "missing": "Papers not filed yet",
+      "noneOfTheirs": "No paper this step still needs comes from the customer now, so there is nothing to ask for."
     },
     "resume": {
       "title": "Resume the project of {name}?",
@@ -13336,6 +13334,7 @@
       "saveReturned": "Record the return",
       "approvedDone": "The approval is recorded. The project moved on.",
       "returnedDone": "It is recorded that the papers came back.",
+      "papersSent": "Papers sent",
       "wrong": {
         "day": "Enter the day as DD-MM-YYYY.",
         "future": "The day cannot be later than today.",

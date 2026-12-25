@@ -192,6 +192,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     basis: 'fixed',
     amount: '500.00',
     effectiveFrom: '2031-04-01',
+    seen: { openRule: null },
   },
   'crm.disposition.set': {
     entityId: 1,
@@ -248,9 +249,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     sku: 'REFUSED-KIT',
     name: 'Refused kit',
     components: [{ itemId: newId(), qty: '1' }],
+    seen: { sku: 'REFUSED-KIT', name: 'Refused kit', components: [] },
   },
   'catalogue.pump_curve.set': {
     itemId: newId(),
+    seen: { curve: [] },
     points: [
       { flowLph: '0', headM: '50' },
       { flowLph: '1000', headM: '20' },
@@ -315,14 +318,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   },
   'crm.ingest_key.revoke': { entityId: 1, keyId: newId() },
   'print.proof.request': { entityId: 1 },
-  'pricing.list.approve': { priceListId: newId() },
-  'pricing.list.archive': { priceListId: newId() },
+  'pricing.list.approve': { priceListId: newId(), seen: { notPriced: 0, setByOthers: [] } },
+  'pricing.list.archive': { priceListId: newId(), seen: { state: 'draft' } },
   'pricing.list.create': { tierCode: 'retail', effectiveFrom: '2031-04-01' },
   'pricing.price.set': {
     priceListId: newId(),
     itemId: newId(),
     price: '1500.00',
     reason: 'Refused price edit',
+    seen: { state: 'draft', price: null },
   },
   'tax.composite.set': {
     segment: 'residential_rooftop',
@@ -343,6 +347,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     accountId: newId(),
     creditLimit: '100000.00',
     creditDays: 30,
+    seen: { creditLimit: null, creditDays: null },
   },
   'sales.dealer_outstanding.record': {
     entityId: 1,
@@ -1083,7 +1088,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     projectId: newId(),
     ownerId: null,
     assigneeIds: [],
-    shown: { ownerId: null, assigneeIds: [] },
+    seen: { owner: null, people: [] },
   },
   'projects.template.publish': {
     entityId: 1,
@@ -1296,7 +1301,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     feasibilityApprovedOn: null,
     netMeterInstalledOn: null,
     inspectedOn: null,
-    shown: {
+    seen: {
       portalApplicationNo: null,
       consumerNo: null,
       discom: null,
@@ -1322,7 +1327,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.cancel': { entityId: 1, projectId: newId(), reason: 'customer withdrew' },
   'projects.subsidy.gate.submit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
-  'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.approve': {
+    entityId: 1,
+    gateId: newId(),
+    seen: { submittedAt: null },
+  },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
   // J10: a gate's pack for the electricity company is prepared by a person.
   'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },
