@@ -1,7 +1,15 @@
 seat: 20
 max_agents: 2
-updated: 25-12-2026 01:39 UTC
+updated: 25-12-2026 02:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1099
+role: build
+branch: feat/vs-home-work
+run_file: docs/runs/phase7/vs-home-work.md
+wait_for: none
+done_when: report: vs-home-work done
+note: Start now. Moved here from seat 1, whose account waits for its limit; go on from what is pushed. Home is on main since 07:47: the lead's word of 25-12-2026 stands at the end of the report. The early check is approved; the screens of the six homes are open. The lead's answers stand at the end of the report.
 
 lane: 1094
 role: fix
@@ -26,14 +34,6 @@ run_file: docs/runs/phase7/fu-files-certain.md
 wait_for: report: fu-files-certain done
 done_when: review: fu-files-certain done
 note: Can a paper still lie in the store with no row, or a row stand ready with no paper? Two runs beside each other in every order, a store that fails, answers late or lies, a sweep that reads half its rows. Above all: can the listing ever delete a paper somebody still needs?
-
-lane: 1016
-role: fix
-branch: feat/vs-insight
-run_file: docs/runs/phase7/vs-insight.md
-wait_for: none
-done_when: report: vs-insight fixes
-note: Start now, beside your review. The figures are right to the last one; twelve points of the screens are left, F1 first. The review and the lead's word stand at the end of the run file.
 
 lane: 1038
 role: review

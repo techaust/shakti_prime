@@ -1,6 +1,6 @@
 seat: 17
 max_agents: 2
-updated: 25-12-2026 01:44 UTC
+updated: 25-12-2026 02:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1085
@@ -18,3 +18,11 @@ run_file: docs/runs/phase7/vs-sales.md
 wait_for: none
 done_when: report: vs-sales fixes
 note: Start now with the data's findings 2 to 7 (seat 20's); the screens' review is being written by seat 1 and joins the same round. The lead's word stands at the end of the reports.
+
+lane: 1100
+role: review
+branch: feat/vs-insight
+run_file: docs/runs/phase7/vs-insight.md
+wait_for: none
+done_when: review: vs-insight check
+note: As soon as a place is free. Your twelve points by the ways you found them, and your scores.

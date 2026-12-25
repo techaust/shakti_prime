@@ -1,6 +1,6 @@
 seat: 16
 max_agents: 2
-updated: 25-12-2026 01:18 UTC
+updated: 25-12-2026 02:24 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
 lane: 1086
@@ -26,14 +26,6 @@ run_file: docs/runs/phase7/vs-shell-panels.md
 wait_for: report: vs-shell-panels fixes
 done_when: review: vs-shell-panels people check
 note: Your points by the ways you found them, thirty new words typed by five roles, and the scores.
-
-lane: 1082
-role: fix
-branch: feat/vs-settings
-run_file: docs/runs/phase7/vs-settings.md
-wait_for: none
-done_when: report: vs-settings ready
-note: The check of seat 7 is in. The lead's list of 25-12-2026 at the end of the report is all that is left.
 
 lane: 1060
 role: fix
