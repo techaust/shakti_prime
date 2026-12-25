@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), reviewed with the care of an A: every person meets these parts on every page |
 | Usage | the brief is part two of [vs-shell](vs-shell.md), written and confirmed on 23-12-2026, Opus 5.6 at high; built by seat 14, lanes 868 and 873, Opus 5.6 at high |
-| State | done: points 10 to 14 and the lead's notes, with `feat/vs-kit-rows` in |
-| Next step | the whole security suite on an empty database, then seats 16 and 11 look at their own points again |
+| State | ready: every point is in, `join/two` (`b74a84a49`) is taken in, the security suite is clean |
+| Next step | the lead merges it into `join/two`, which has moved on since; then the pictures |
 
 ## Brief
 **Part two of [vs-shell](vs-shell.md#part-two-what-opens-over-the-page) is this slice's brief, whole,** with its reads, its new functions, its tests, the 10/10 checklist and the review checklist of that page. Part one is built and reviewed twice; read its reports of lanes 692, 798, 809 and 834 first: what they found holds for these parts too.
@@ -384,11 +384,83 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 - **W17:** a notice of a lead that has gone to a colleague opens "This customer is now with a colleague", not "may be old or typed wrongly".
 - **W19:** at 400 px with twice the text the company’s name can be read (with N6).
 
-### 25-12-2026, seat 16, lane 1144: the last mends and the merge (in work)
+### 25-12-2026, seat 16, lane 1144: ready (cloud worktree)
 
-The mends N1 to N6, C1, C2, W5, W17, W19 and W51 are in, and `join/two` (`b74a84a49`) is in by one merge commit (`924c411b5`). What still runs: the second round of journeys, then the whole lint and `pnpm test:security`.
+**What failed or was not run, first:**
+1. **Two journeys of `design.spec.ts` fail in each of the three projects** (*the choices answer to the keys the browser gives them*, *a number goes with its form only once it is allowed*), and the fault is not of this branch: `join/two` holds a number box (`number-stepper.tsx`, from purchasing) that keeps a typed number outside its range, so that the form can refuse it in words, while the two journeys still expect 50 to come back to 20. Both files stood so on `join/two` at the head I took in, which has mended the journeys since (`187def5d7`). Not touched.
+2. **`imports.spec.ts` cannot be loaded at all, as on `join/two` at that head:** it takes `gstinCheckCharacter` from `@shakti/contracts`, whose index reads `customer-names.json`, and Playwright then stops with "needs an import attribute of type: json" before it runs anything. `join/two` has mended this since as well. The journeys of imports were therefore not run.
+3. **Not run:** 54 of the 119 journey files: agent-traces, attendance, autonomy, call-transcript, chief-briefing, click-to-dial, collections, concierge, content-policy, copilot, dispatch-gates, dispatch, duplicates, field-jobs, field-phones, files, handover, imports, incentives, inventory, knowledge, labels, loans, mail, margins, messages, ocr-trace, phase6-reports, playbook, print-pdf, print, privacy, public, reconciliation, reports, reservations, returns, salary-sheet, schedule, screen-pop, sizing-agent, stock-counts, tally-read-again, tally-releases, tally, targets, team-lead-across, triage, uat, voice-command, voice, walk-in, warranty, webhooks; Lighthouse; the pictures; a real phone or a screen reader.
+4. **The journeys ran on the database seeded before the merge,** migrated and seeded again after it, not on one made new.
+5. **The whole security suite was red in its first run and clean in its second:** one test of `customer-edits.test.ts` wrote a GSTIN whose last character is wrong, which the settings on `join/two` refuse by now. `join/two` has mended that test; I took that one file as it stands there (`187def5d7`) and ran the suite again.
 
-**The first round of journeys** (27 files, three projects, pictures not compared, 31 minutes): 885 passed, 121 skipped, 9 failed. Three were one line of `projects.spec.ts`, which asked for "Back to Projects" where the page says "Go to Projects": mended, and passes. **Six are two journeys of `design.spec.ts` in each project, and fail by what `join/two` holds:** the number with a minus and a plus now keeps a typed number outside its range, by the purchasing slice's choice, and the two journeys still expect it to come back to 20. Not touched here.
+**The points, each with its test and what it did before:**
+
+| Point | What was done | Proof, and that it failed before |
+|---|---|---|
+| N1 the title of a long question | The words take the row and the button goes below when they have no room: 84 px at 390 px and 49 at 320 became 167 and 97. *Try again* went from 155 and 120 px high to 71 | `shell-panels.spec.ts` N1, failed on the old build |
+| N2 the row of filters | On a phone a filter is as wide as its words: up to 162 px past the box became 0. **On the real Projects page** at 320 px with twice the text and a filter on, *Clear* left the row about 100 px. It now stands under the row when there is no room for both | N2 on the page of parts, failed on the old build; a new one on Projects at 390 and 320 px, as it is and doubled. That one I measured before the change (the row about 100 px of 320), but ran only on the new build |
+| N3, N4 the search | the words past the review and the order of the finds | `palette.test.ts`: 56 cases fail with the old words |
+| N5 Help with large text | *Close* stood at -115 and -133 px, now at 12 | N5, failed on the old build |
+| N6 the notices' settings | 78 and 29 broken words became none | N6, failed on the old build |
+| C1, C2 | the words of Help and the notices come with them, and a notice's record is read by its own filter | the i18n tests fail 3 and 2 without it; `notice-records.test.ts` fails with the filter out |
+| W5 | the panels say that they failed without another read | the same i18n tests |
+| N7, P6 | accepted; not asked | |
+| **W17** a lead that went to a colleague | The customer's page, and a quote's, says "This customer is now with a colleague", to whoever has a notice of their own about its lead and no longer reads it (`wentToColleague()`). Whoever was told nothing reads the same words as of a record that is not there, so nobody can try numbers with it | `record-place.test.ts` in `domain` (4 new) and `web` (1 new), on real Postgres. The answer did not exist before |
+| **W51** Buying offered to the Field Engineer | The menu's entry asks for the company's stock, as its page does, so it is gone from their Home and search. **The vendors still open for them from the search:** that is an older decision of the menu, and their page now asks for it by name (`VENDORS_REQUIRE`) | `doors.test.ts` (46): every line of the menu, setting, screen, action and kind of record the search finds is opened as each of the eleven roles, in one company and in two, by running the page itself. With the old line it fails for the Field Engineer alone |
+| **W19** the company's name | stands on a line of its own under a full bar | `shell-panels.spec.ts`, 2 journeys, failed on the old build |
+
+**The merge of `join/two`,** its head `b74a84a49`, in one merge commit, `924c411b5`. No migration of this branch: `db:generate` finds nothing, `db:docs` and `machines:docs` change nothing, `packages/db`, `infra`, `tools` and `.github` are as on `join/two`.
+
+| Where both had changed | What stands |
+|---|---|
+| The profile, its forms and its journey; `handover.spec.ts` | theirs, by the lead's answer 10 of 23-12-2026. `sign-ins-section.tsx` says its failure through `FailureMessage` |
+| 28 more forms on `FormPage` | each says its refusal at Save (`failure={…}`), and the sentence at its foot is gone. *Receive* and the role editor say theirs in their question, so they pass `null` |
+| `ReadFailed` | one part (`components/screens/read-failed.tsx`) with *Try again* for the page or for a panel's own read. The projects' one is now that part, loaded when a read fails. `companies/` and `settings-work/` keep theirs: to fold in later |
+| "Mark all as read" | sends what the panel showed, which `fu-read-then-done` asked for at the join. The bell goes down by what was read, and a notice that came since stays new. `seenNotices` is no longer optional |
+| The notice of a person who left | their name, an icon, a place in the settings, and who is told of it held against the database's own function |
+| The bar of a form on a phone | their room above the bar, this branch's row and sentence |
+| Help | their words with this branch's marks of who reads a line; *Leave* and *Incentives* are two screens each now, in the search too |
+| `en.json` | compared key by key: 149 of this branch, 5,325 of theirs, none lost. The missing project's words are the shell's ("We couldn't find this project", "Go to Projects"), and six more kinds of record have a sentence |
+| `return-focus.ts` | theirs, kept: a closing dialog leaves the focus with whoever already types |
+
+**The typecheck of `web` never ended after the merge** (stopped at 9 minutes, with 4.6 and with 8 GB). One line was the cause: in `shadow-review-sheet.tsx` a translator of one part of the catalogue was compared with one of the whole. Without that annotation it takes 1 minute 40 seconds.
+
+**Weight,** 189 pages, all inside, no limit raised. `/projects` was 0.9 kB over after the merge (192.9 of 192) and gave 1.6 back.
+
+| Page | Now | Limit |
+|---|---|---|
+| `/calling` | 195.3 | 196 (came down from 199) |
+| `/converting` | 198.5 | 200 (from 202) |
+| A quote | 204.8 | 207 (from 208) |
+| An order | 205.8 | 208 (from 212) |
+| `/projects` | 191.3 | 192 |
+| `/settings/notifications` | 187.4 | 188 |
+| `/procurement/orders/new` | 187.3 | 188 |
+| `/settings/lead-sources` | 189.0 | 190 |
+| Home | 183.6 | 185 |
+
+| Check | Result |
+|---|---|
+| `pnpm typecheck` | 12 of 12 |
+| `pnpm lint` whole, `format:check`, `copy-lint` | pass |
+| Unit tests | web 5,081 passed, 1 skipped; domain 4,865; contracts 402; ui 311; db 259; tokens 218 |
+| `check-doc-links.py` | 3 lines, none of this branch: `fu-label-files.md`, and `vs-buying.md` twice, which names `vs-stock.md` |
+| Build, js-budget | pass |
+| `pnpm test:security`, with `dbverify` | INTEGRATION PARTIAL, rc=0, on a fresh database, on `00a3f56e4`, 37 minutes: db 4,055 passed; domain 4,737; web 1,078 passed, 3 skipped. Nothing but this report changed after it |
+| Journeys, first round (28 files, three projects, 31 minutes) | 885 passed, 121 skipped, 9 failed: the six of point 1 above, and one line of `projects.spec.ts` in each project, which asked for "Back to Projects" where the page says "Go to Projects". Mended; that file's journeys of it, all of N2 and the filters again on the last build: 35 passed |
+| Journeys, second round, on the last build (37 files whose forms or pages changed, 31 minutes) | 688 passed, 33 skipped, none failed |
+| `EXPLAIN (ANALYZE)` of `wentToColleague()` | 4.7 ms over 20,000 notices of one person, 986 pages of memory; it runs only on a page that was not found |
+
+**Pictures, none made.** Changed: `design-parts`, `design-more`, `design-rows`, `design-form`, `notification-centre`, `notification-settings`, `help-panel`, `profile`, `phone-bar`, `search-empty`, `targets`, the `home-*`, and `not-found-tele-caller`. Worth a look: `company-form-error`, for the sentence at Save, `projects-*` on a phone, and every form with a bar at its foot. Nothing new was asked to be drawn.
+
+**What I decided myself:**
+- The vendors stay open to the Field Engineer from the search (W51). The other way is to close them: one word in `nav.ts` and one in `search-procurement.ts`.
+- W17 says "with a colleague" only by the person's own notice. A cold caller whose notice is of another kind, or gone, reads "We couldn't find this customer".
+- With large text *Clear* moves under the filters, so the list goes down by a line at the first choice. With the text as it is nothing moves.
+- The tests of the join that I changed follow a screen that changed on purpose: the sentence of three forms stands at Save, where the tests looked for the scroll into sight; the search finds *My leave* and *My incentives* for one's own; `menu.test.ts` no longer excuses the Field Engineer's Buying; the word table no longer sends them there.
+- At 320 px with twice the text the title "Projects" still breaks inside the word beside its *More* button. Left.
+
+**For the merge:** `js-budget.json` changes, so the pull request needs the owner's `checks-ok`. `join/two` has gone on since I took it in (`vs-stock`, `vs-assistants`, `fu-field-server`, `main` with #496): a trial merge of its head of now, `187def5d7`, has conflicts in 21 files, most of them help files, `en.json`, `list-filters.tsx`, `palette-words.ts`, `style-rules.test.ts` and the two lists of `as-read`. Its new forms on `FormPage` need `failure` as well. Not taken in: the brief asks for one merge commit.
 
 ## Review
 
