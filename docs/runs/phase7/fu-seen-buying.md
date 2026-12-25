@@ -114,7 +114,7 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 
 **What was compared at the join**
 - `en.json` by its keys: 13 of ours added, none lost. `order-form.tsx` is ours. `queries/home/goods.ts`, `form-error.tsx`, `failure.tsx` and `form.tsx` stand in one copy, `join/two`'s. `vendor-queries.ts` holds both sides' reads; documents 05 and 07 both sides' lines; the data dictionary is made again. The list of commands holds both sides, and `procurement.reorder_rule.set` left `WAITS`.
-- `shown-now.ts` falls through to `join/two`'s `schedule-shown.ts`. **`fix/fu-seen-areas` is not in `join/two`, so its `as-shown.ts` comes second and keeps one.**
+- `shown-now.ts` falls through to `join/two`'s `schedule-shown.ts`. `fix/fu-seen-areas` was not in `join/two` at that commit, and is by now: the next take keeps one of `shown-now.ts` and its `as-shown.ts`.
 - The migration `0495` is `0511` now, and `0512` is new. None of `0495` to `0510` there writes `app.po_lines_replace()` or `app.reorder_draft_po()`, or changes a check of `po_lines`, `po_line_rates`, `purchase_orders` or `vendor_quotes`. The lockfile is unchanged.
 - One clash that no conflict showed: a GSTIN left out of a vendor's save stays (`procurement/vendors.ts` there), while this form compared with the page as it opened. A GSTIN typed back over a colleague's was dropped. Mended: it compares with what was last told.
 - Two misses of `join/two` itself: `command-inputs.ts` had no `seen` for `knowledge.playbook.edit` and `knowledge.transcript.correct`, which failed 19 cases of `agent-refusals.test.ts`. Mended here.
@@ -150,7 +150,7 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 |---|---|
 | 1, high | **Mended in the definer:** a kept rate whose amount has no room is left out, so no quantity is refused where a rate stands. Four drafts, with no rate, `0.0001`, `1000.01` and `9999999999.9999`, give one same answer and one same trail |
 | 2 | Mended: `poRatesUnseen` stands on every change of lines by somebody who may not read rates, whether a rate stood or not; `poRatesKept` is gone |
-| 3 | Mended: `poPacksChanged` in the trail, and beside the line for who reads rates |
+| 3 | Mended: `poPacksChanged` in the trail names the items, and the draft says beside the line, only to who reads rates, that its rate is to be entered again. The trail does not say that a rate went with the pack, since that would tell its reader that there was one |
 | 4 | Mended: a reader's kept rate goes with its pack |
 | 5 | Mended: who entered a kept rate stays |
 | 6 | No change needed, as the review says |
@@ -159,7 +159,24 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 | 9 | Mended: the draft's form shows rate boxes only where the order was read with its rates, so all three go by the same rights |
 | 10, 11 | **For the lead and the owner,** as the review says; not of this slice |
 
-**The new tests were seen to fail before.** `buying-seen.test.ts` has 76 cases: without the check 28 fail, without the lock 4, with the definers as they were 2 (one more case failed each time and is not counted, as it was itself wrong then and is mended since; and the reorder draft's own in the database's suite). Then 29 mends were taken out one at a time, 9 in the commands and 20 in the web app: each failed a test. One was missed at first because the planted fault changed nothing; planted properly, it is noticed.
+**The new tests were seen to fail before.** `buying-seen.test.ts` has 76 cases: without the check 28 fail, without the lock 4, with the definers as they were 2 (one more case failed each time and is not counted, as it was itself wrong then and is mended since; and the reorder draft's own in the database's suite). Then 31 mends were taken out one at a time, 9 in the commands and 22 in the web app: each failed a test. One was missed at first because the planted fault changed nothing; planted properly, it is noticed.
+
+**Checks**
+
+| Check | Answer |
+|---|---|
+| `pnpm test:security` whole, on the untouched `postgres`, final migrations, before any seed (`17d8730e1`; only web's files changed after it) | **It failed, by cases that are `187def5d7`'s own.** db 4,068 passed. domain 5,055 passed, 14 failed and one unhandled error, in nine files this slice does not touch (`handover`, `knowledge-audio`, `playbook`, `playbook-check`, `teams`, `teams-work`, `inbox-reads`, `order-views`, `shared-writes`). Those nine files on the code of `187def5d7` alone, on a database of its own: the same 14 and the same error. web did not start in that run, which stops at a failure; by itself, on the same database after it: 1,110 passed, 3 skipped |
+| Typecheck, all twelve | exit 0; `web` again on the last code |
+| `pnpm lint`, whole and unbroken; `format:check`; `copy-lint` | exit 0. After it only `inventory.spec.ts` changed: `apps/web/e2e` and `format:check` again, exit 0 |
+| Unit tests, all workspaces | exit 0: domain 4,875, web 5,209 (1 skipped), contracts 403, ui 309, db 259, tokens 218, tally connector 151 (1 skipped), voice agent 72, voice 51, copy-lint 20 |
+| Build, `js-budget` | pass, every page inside, no limit raised: a draft 187.0 of 188 kB, a new order 186.8 of 188 |
+| Journeys, three projects, each line on a database of its own, pictures not compared | `procurement` 55 passed, twice; `purchase-orders`, which holds receiving, 55; `inventory` 61, twice; `home` 79; `imports` 52; `inventory-home`, `returns`, `error-words`, `leave-guard` 122 and 2 skipped; `catalogue`, `labels`, `warranty` 85 and 6 skipped. The last four lines ran on `17d8730e1` |
+| `db:generate`, `db:docs` | no change; made again |
+| `check-doc-links.py` | 2 bad links, in two other run files |
+
+**What the journeys found, both mended:** a rate typed just after an item was searched for was taken away when the item's pack arrived (`quote-form.tsx`, mine, now with a test); and two journeys set a level of one item at the same time (`inventory.spec.ts`, they take turns now).
+
+**What did not run:** the Linux pictures, the other areas' journeys, the live checks of the agents and the field app. No committed picture should change.
 
 **`EXPLAIN (ANALYZE)`** as `app_reader`, 5,000 items, 400 vendors, 80,000 quotes: the comparison's first page 4.4 ms, 2,364 buffers, each item by `vendor_quotes_item_idx`; one item's rates 0.1 ms, 19 buffers, by the same index (all 16 quotes of that item had ended, so it answered none). No index is new.
 
@@ -174,14 +191,9 @@ Seat 11 is still writing; what stands so far is ruled, so that seat 17 does not 
 **Skills:** none loaded this round; `add-command` in the round before.
 
 **Where it stands**
-- **Built:** all of it, on this branch. Code, tests, migrations `0511` and `0512` and the documents. Both reviews stand on the branch in their final form, and every finding has its answer above, 8, 10 and 11 of seat 2 as left to others.
-- **Not ready to go into `join/two` as it is now.** It went on by 1,516 commits after `187def5d7` (`b80598ef2` when this was looked at) and has its own `0511` to `0525`. A trial merge, not kept, clashes in 14 files: `en.json`; `check-step.tsx`, `match-step.tsx`, `sent-back.tsx`, `order-form.tsx`, `quote-form.tsx`; document 07 and the data dictionary; the journal and the two snapshots; `as-read-list.test.ts` and the domain's `phase3-isolation.test.ts`. The two migrations move behind `0525` (none there writes the two definers), and `as-shown.ts` stands there now, so `shown-now.ts` folds into it. Only one take of `join/two` was asked of this round, so no second one was made.
-- **Checked on `33078e8ca`:** the typecheck of all twelve, one unbroken `pnpm lint`, `format:check`, `copy-lint`: exit 0. Unit tests, all workspaces: exit 0 (domain 4,875, web 5,207 and 1 skipped, contracts 403, ui 309, db 259, tokens 218, tally connector 151 and 1 skipped, voice agent 72, voice 51, copy-lint 20). `db:generate`: no change.
-- **The whole `pnpm test:security` on the untouched `postgres`, on `17d8730e1`: it failed, by cases that are `187def5d7`'s own.** db 4,068 passed. domain 5,055 passed, 14 failed and one unhandled error, in nine files this slice does not touch (`handover`, `knowledge-audio`, `playbook`, `playbook-check`, `teams`, `teams-work`, `inbox-reads`, `order-views`, `shared-writes`). Those nine files on the code of `187def5d7` alone, with its own database: the same 14 and the same error. web did not start in that run; by itself, on the same database after it: 1,110 passed, 3 skipped.
-- **Journeys on the build of `17d8730e1`,** three projects, each line on a database of its own, pictures not compared: `purchase-orders` (receiving) 55 passed; `home` 79; `imports` 52; `inventory` 60 and 1 flaky; `inventory-home`, `returns`, `error-words`, `leave-guard` 122 and 2 skipped; `catalogue`, `labels`, `warranty` 85 and 6 skipped; **`procurement` 54 passed, 1 failed, by a fault of this slice:** a rate typed just after an item was searched for was taken away when the item's pack arrived.
-- **Being checked now:** the mend of that fault (`quote-form.tsx`) and of seat 2's 9 (the draft's page): web's typecheck, tests, lint and build, and `procurement` again on two fresh databases.
-- **Missing after that:** the lint, `format:check` and web's unit tests once more on the last code; taking the slot's own databases away (`sbtpl`, `jb1`).
-- **Next step for whoever takes it up:** the missing runs, then the last commit, `report: fu-seen-buying joined`; then the next take of `join/two`, as above.
+- **Built and checked:** all of it, on this branch, last code `231e25d15`. Both reviews stand on the branch in their final form, and every finding has its answer above; seat 2's 8, 10 and 11 are left to others.
+- **Not ready to go into `join/two` as it is now.** It went on by more than 1,500 commits after `187def5d7` and has its own `0511` to `0525`. A trial merge with `b80598ef2`, not kept, clashes in 14 files: `en.json`; `check-step.tsx`, `match-step.tsx`, `sent-back.tsx`, `order-form.tsx`, `quote-form.tsx`; document 07 and the data dictionary; the journal and the two snapshots; `as-read-list.test.ts` and the domain's `phase3-isolation.test.ts`. The two migrations move behind the last one there (none there writes the two definers), and `fix/fu-seen-areas` is in it by now, so `shown-now.ts` folds into `as-shown.ts`. Only one take of `join/two` was asked of this round, so no second one was made.
+- **Next step:** that next take of `join/two`; and a slice for seat 2's finding 8.
 
 ## Review
 
