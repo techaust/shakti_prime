@@ -894,27 +894,27 @@ The runbook promises the way back "until the group's first real record". Step 11
 
 Reviewer: Opus 5.6 at high. The code judged is that of `98777b708`. **Seats 18 and 1 work beside me.** Left to seat 18 (lane 1116): its own findings again, the emptying's one transaction, the way back by the runbook's words. Left to seat 1 (lane 1117): the one hosted name, the shut site, the workflows, the made-up data's loaders, DEPLOY on Windows, the removed tests. All trials ran on databases of my own on 127.0.0.1:54331, with PostgreSQL 17.6's own tools; nothing left the VM.
 
-**Verdict: no, part one is not done yet.** What empties is sound: no cut, colleague, release or worker made it lose a record that no copy holds, but for seat 18's N2 and R7 below, nor stop half done. What fails is at its edges: **on production it cannot run at all (N1, and R2 if I am right about Windows), and one slip on the day leaves a state that neither `empty` nor `back` can end (R4).** To be mended before part one is called done: N1, N2, R2, R4, R5, R6 (each a few lines).
+**Verdict: no, part one is not done yet.** What empties is sound: no cut, colleague, release or worker made it lose a record that no copy holds, but for seat 18's N2 and R7 below, nor stop half done. What fails is at its edges: **on production it cannot run at all (N1, and R2 on the owner's Windows), and one slip on the day leaves a state that neither `empty` nor `back` can end (R4).** To be mended before part one is called done: N1, N2, R2, R4, R5, R6 (each a few lines).
 
 **Before the owner ever runs it,** besides: a real copy of production opened by this tool on the owner's own computer (Windows, its PostgreSQL 17); `look` on production without `stranger`; the six readings of the early check; the hour timed with the load test's rows, since every row is read twice.
 
 | | Severity | What | State of the evidence |
 |---|---|---|---|
 | R1 | high | seat 18's N1: the schema `bos_realtime` | tried |
-| R2 | high | On Windows no real copy opens | the tool's part tried; what Windows prints is from memory |
+| R2 | high | On Windows no real copy opens | the tool's part tried; what Windows prints, from PostgreSQL's source |
 | R4 | high | The first Executive invited before the run has ended: nothing can end it any more | tried |
 | R5 | medium | `back` says "Nothing was changed" with every login barred | tried |
 | R6 | medium | What is made after the emptying is not seen: "as on its first day" is then untrue | tried |
-| R3, R7, R8 | low | the look; repeatable read; three sentences | tried; R8's first read |
+| R3, R7, R8, R9 | low | the look; repeatable read; three sentences; six guards that no test holds | tried; R8's first read |
 
 **R1, high, is seat 18's N1,** found apart from it: that schema, made by migration `0411` on a hosted project alone, stands on no list of `known.ts`, and every run and every look refuses with `stranger`.
 
 **R2, high. On Windows no real copy opens** (`copy.ts`, `startedAt`; `contents.ts`, `eachLine`).
-The owner starts the tool on Windows. Two things differ there, both in PostgreSQL's `src/bin/pg_dump`:
-- `dumputils.h` defines `PGDUMP_STRFTIME_FMT` as `"%Y-%m-%d %H:%M:%S %Z"` under `#ifndef WIN32` and without `%Z` otherwise; `PrintTOCSummary()` in `pg_backup_archiver.c` writes "Archive created at" with it. `startedAt` asks for ` UTC` at the end of that line.
-- `SetOutput()` in `pg_backup_archiver.c` writes text to the program's own standard output, which is set to binary on Windows for archives and compressed output alone, so each line may end in a carriage return and a line feed. `contentsOfCopy` asks for `FROM stdin;` and a bare `\.` at a line's end.
+The owner starts the tool on Windows. PostgreSQL's own source (`src/bin/pg_dump` of 16.16, looked up after the review; 17's was not at hand) settles one half and leaves the other open:
+- **The time, certain.** `dumputils.h`, lines 21 to 36: "We don't print the timezone on Windows"; the format there is `"%Y-%m-%d %H:%M:%S"`, without `%Z`. `pg_backup_archiver.c`, line 1210, writes "Archive created at" with it. `startedAt` asks for ` UTC` at the end of that line, so it refuses every copy there. This alone is the finding.
+- **The line ends, not shown.** `SetOutput()` opens the output for binary writing (`PG_BINARY_W`), standard output too, so a carriage return at each line's end is rather unlikely. The one place that sets standard output itself to binary on Windows (line 2332) is for writing an archive, not for reading one, so it is not ruled out either. To take one off is a precaution.
 
-I quote these from memory: the source is not in this VM and no request may leave it (only the Linux form was seen, in the 17.6 program itself). Of the first I am sure, of the second less. *Tried,* with the real tools behind a filter that makes these differences: each alone and both together refuse with `copy-does-not-open`, "Do not go on without a copy that opens". Nothing is changed, but it happens on the day, inside the hour, and `look` says before that nothing would stop the run.
+*Tried,* with the real tools behind a filter that makes these differences: each alone and both together refuse with `copy-does-not-open`, "Do not go on without a copy that opens". Nothing is changed, but it happens on the day, inside the hour, and `look` says before that nothing would stop the run.
 *Fix, tried in a throwaway copy:* ` UTC` may be missing (the tool sets `TZ` itself), and one carriage return is taken off a line's end (one inside a value is written as `\r`, so none is lost). With it the whole way goes there **and back** with such tools, a list made with Windows line ends among them: 0 of 8,497 lines differ from the database before, to the microsecond.
 *And:* `look` should open a copy when one is named (any of the 6-hourly ones), so that this is known a week before. The two tests that need the tools do not show it on Windows as they stand: the last step of the second takes the bench's stand-in for `pg_restore`, a bash script (*read*).
 
@@ -974,8 +974,31 @@ No session, lock or half step was left after any of them, no run hung, and the l
 
 **`main`'s seven new migrations** (`0472` to `0478`, one new table), in a trial merge without a conflict: nothing is unknown to the tool, a first day holds no work, and a full database emptied is a first day, line for line. What a migration of tomorrow can break: a row it writes into a table that is not in `FIRST_DAY_TABLES` ends every run in `not-first-day`, after the emptying; the rehearsal shows that in CI. What a migration does on a hosted project alone shows nowhere, which is N1.
 
+#### Guards taken out one at a time (addendum)
+35 of my own choice, one line each, in a throwaway copy of `98777b708`: the folder's unit tests (without `commit.test.ts`, which needs this repository's own git), then the refusals, the interrupted runs, the way back, the look and the rehearsal, until one failed. With nothing taken out all of them pass there.
+
+| Noticed by | The guards: 29 |
+|---|---|
+| The unit tests | the owner's exact address; more files than one page |
+| The refusals | the copy compared, and its hour asked, with the tables held; the marks read last; the first day looked at in the last transaction; the day left behind; the files read before the question; a release beside the run; the same session; the sum over the rows; the columns; the SHA-256; whose copy it is; every table in it; `pg_restore` ended well; version 17; a tunnel; the owner of every object; a login nobody knows; go-live words on any schema; a changed folder |
+| The interrupted runs | the tables held; no record before a second emptying, and none left after one; the site asked before the end; the sessions ended |
+| The way back | no record, asked again with the tables held |
+| The rehearsal | the ledgers' guard let go, without which nothing can be emptied |
+
+**R9, low. Six are noticed by no test:**
+
+| Guard | Where | Without it |
+|---|---|---|
+| A scheduled job that nobody knows | `known.ts`, `strangersIn` | it is no stranger, and goes on running in the group's database |
+| The app's jobs taken off in the emptying's transaction | `work.ts`, `emptyTables` | they run on tables that are going |
+| The nine jobs asked for on the first day | `work.ts`, `problems` | a clean start ends as done with none of them; seat 18's N3 is the like on the way back |
+| The logins read back once they are barred | `database.ts`, `setLogins` | a login that stayed open is not seen |
+| A clean start asked for again with the tables held, on the way back | `back.ts` | a mark that changes behind the question is not seen; the look for records still stands beside it |
+| The site asked again behind the question, on the way back | `back.ts` | a site that was opened meanwhile |
+
+*Fix:* a case each. The bench has no `cron.job`, which is why the first two pass; the rehearsal has one, and needs a job by hand, and one job less after the migrations. `clean-start-repository.test.ts` and `clean-start-made-up-data.test.ts` were not run in this series.
+
 #### Not checked
-- **The refusals taken out one at a time:** 35 are prepared; the machine's lock is held by another lane's suite. They follow as an addendum.
 - Windows itself, PowerShell, the AWS command line, Supabase's pooler and its rights: stand-ins or reading alone.
 - The files' store on S3; a database of production's size, and with it the hour.
 - The full security suite, the typecheck and the lint: the builder's counts were not repeated. The rehearsal's five tests passed here with the real tools, none skipped.
