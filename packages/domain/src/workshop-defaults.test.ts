@@ -146,6 +146,7 @@ describe('workshop defaults', () => {
             'mat bhejo',
             'message mat bhejo',
           ],
+          start: ['start'],
           human: [
             'human',
             'agent',

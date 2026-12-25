@@ -170,7 +170,7 @@ describe('a press on Save', () => {
       await save();
       await wait();
       expect(said).toHaveBeenCalledTimes(1);
-      expect(String(said.mock.calls[0]?.[0]).includes(words)).toBe(whatsappStopped === true);
+      expect((said.mock.calls[0]?.[0] as string).includes(words)).toBe(whatsappStopped === true);
     }
     said.mockRestore();
   });

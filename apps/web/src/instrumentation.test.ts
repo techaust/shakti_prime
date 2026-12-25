@@ -85,6 +85,7 @@ describe('register', () => {
     QSTASH_TOKEN: 'qstash-private-value',
     QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-private-value',
     QSTASH_NEXT_SIGNING_KEY: 'qstash-next-private-value',
+    WHATSAPP_STOP_KEYS: 'now:a private phrase for the stopped numbers',
   };
 
   /** A hosted staging instance whose plain variables are set and whose secrets are not. */
@@ -115,7 +116,7 @@ describe('register', () => {
     await expect(register()).resolves.toBeUndefined();
     expect(readSecretsManager).toHaveBeenCalledWith(ARN, expect.any(AbortSignal));
     expect(process.env.QSTASH_TOKEN).toBe(SECRET.QSTASH_TOKEN);
-    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 8 }]]);
+    expect(log.mock.calls).toEqual([['info', 'config.secrets_loaded', { count: 9 }]]);
     const written = JSON.stringify(log.mock.calls);
     for (const value of Object.values(SECRET)) expect(written).not.toContain(value);
   });

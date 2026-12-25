@@ -139,7 +139,7 @@ Tried with `git merge-tree`; nothing was merged.
 | `fix/fu-told-whatsapp` | behind `join/two` by a lot: 28 files, few of them mine | its `whatsapp_claim_send()`, `whatsapp_send_facts()`, `whatsapp_customer_chat()` all ask `app.whatsapp_number_opted_out()`, so they hold as they are. **That function must stay mine,** with the third line of `greatest()` |
 | `fix/fu-hold-stops` | nothing built yet | it will write `anonymise_stale_leads()` and `anonymise_stale_chats()` again: start from 0527, keep `p_signs`, the call of `app.keep_whatsapp_stops()` after the last `continue` and before anything is changed, and `unsigned` in the answer. A hold comes before it, so that no sign is made for somebody who stays |
 
-Whoever writes `erase_privacy_subject()` again: keep `p_signs` and the call after the chats are held, before the phones go. My migrations move behind the last of `join/two`; both tables, the trigger and the three `drop function` lines go with them.
+Whoever writes `erase_privacy_subject()` again: keep `p_signs` and the call after the chats are held, before the phones go. My migrations move behind the last of `join/two`, and DATABASE §6 names their numbers for the two tables (`data-docs.test.ts` holds it to them); both tables, the trigger and the three `drop function` lines go with them.
 
 `turbo.json` is a file of the checks, so **the pull request needs the owner's `checks-ok`.**
 `infra/aws/app.yaml` is unchanged: it names no single secret. No limit was raised.
