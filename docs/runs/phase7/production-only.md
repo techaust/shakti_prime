@@ -892,26 +892,94 @@ The runbook promises the way back "until the group's first real record". Step 11
 
 ### 25-12-2026, seat 14 (lane 1059): part one
 
-Reviewer: Opus 5.6 at high. The code read is `98777b708`. **Seats 18 and 1 work beside me:** seat 18 (lane 1116) checks its own findings again and cuts `work.ts`, `back.ts` and `look.ts`; seat 1 (lane 1117) has the one hosted name, the shut site by every route, the workflows, the made-up data's loaders, DEPLOY on Windows and the removed tests. Mine: the real `pg_dump` and `pg_restore` 17.6, the cut at every statement, colleagues and releases at each lock, the look against the run, `main`'s new migrations, fifteen refusals taken out. **In work: the findings so far.**
+Reviewer: Opus 5.6 at high. The code judged is that of `98777b708`. **Seats 18 and 1 work beside me.** Left to seat 18 (lane 1116): its own findings again, the emptying's one transaction, the way back by the runbook's words. Left to seat 1 (lane 1117): the one hosted name, the shut site, the workflows, the made-up data's loaders, DEPLOY on Windows, the removed tests. All trials ran on databases of my own on 127.0.0.1:54331, with PostgreSQL 17.6's own tools; nothing left the VM.
 
-**R1, high, is seat 18's N1,** found apart from it: the schema `bos_realtime` of migration `0411` stands on a hosted project alone, is on no list of `known.ts`, and makes every clean start and every look refuse with `stranger`.
+**Verdict: no, part one is not done yet.** What empties is sound: no cut, colleague, release or worker made it lose a record that no copy holds, but for seat 18's N2 and R7 below, nor stop half done. What fails is at its edges: **on production it cannot run at all (N1, and R2 if I am right about Windows), and one slip on the day leaves a state that neither `empty` nor `back` can end (R4).** To be mended before part one is called done: N1, N2, R2, R4, R5, R6 (each a few lines).
 
-**R2, high, plausible. On Windows no real copy opens** (`copy.ts`, `startedAt`; `contents.ts`, `eachLine`).
-The owner starts the tool on Windows. PostgreSQL's own Windows build prints the time of a copy without its time zone (`PGDUMP_STRFTIME_FMT` in its `dumputils.h`), and writes text to standard output with Windows line ends. `startedAt` asks for ` UTC` at the end, `contentsOfCopy` for a bare `\.` and `FROM stdin;`. *Tried with the real 17.6 tools and a filter that makes each of the two differences:* `copy-does-not-open` both times, "Do not go on without a copy that opens". It fails closed, on the day, and `look` cannot see it before.
-*Fix:* take the time with or without ` UTC` (the tool sets `TZ`), and take a carriage return off each line's end (a real one in a value is written as `\r`). Then one real copy read on the owner's own computer before the day.
+**Before the owner ever runs it,** besides: a real copy of production opened by this tool on the owner's own computer (Windows, its PostgreSQL 17); `look` on production without `stranger`; the six readings of the early check; the hour timed with the load test's rows, since every row is read twice.
 
-**R3, low. The look says "Nothing here would stop the clean start now" where the run refuses** (`look.ts`). 51 states of the bench, each through the look and then the run: they agree on 44, and for 2 more the look says itself that it cannot know (a colleague's open transaction). The other 5:
+| | Severity | What | State of the evidence |
+|---|---|---|---|
+| R1 | high | seat 18's N1: the schema `bos_realtime` | tried |
+| R2 | high | On Windows no real copy opens | the tool's part tried; what Windows prints is from memory |
+| R4 | high | The first Executive invited before the run has ended: nothing can end it any more | tried |
+| R5 | medium | `back` says "Nothing was changed" with every login barred | tried |
+| R6 | medium | What is made after the emptying is not seen: "as on its first day" is then untrue | tried |
+| R3, R7, R8 | low | the look; repeatable read; three sentences | tried; R8's first read |
+
+**R1, high, is seat 18's N1,** found apart from it: that schema, made by migration `0411` on a hosted project alone, stands on no list of `known.ts`, and every run and every look refuses with `stranger`.
+
+**R2, high. On Windows no real copy opens** (`copy.ts`, `startedAt`; `contents.ts`, `eachLine`).
+The owner starts the tool on Windows. Two things differ there, both in PostgreSQL's `src/bin/pg_dump`:
+- `dumputils.h` defines `PGDUMP_STRFTIME_FMT` as `"%Y-%m-%d %H:%M:%S %Z"` under `#ifndef WIN32` and without `%Z` otherwise; `PrintTOCSummary()` in `pg_backup_archiver.c` writes "Archive created at" with it. `startedAt` asks for ` UTC` at the end of that line.
+- `SetOutput()` in `pg_backup_archiver.c` writes text to the program's own standard output, which is set to binary on Windows for archives and compressed output alone, so each line may end in a carriage return and a line feed. `contentsOfCopy` asks for `FROM stdin;` and a bare `\.` at a line's end.
+
+I quote these from memory: the source is not in this VM and no request may leave it (only the Linux form was seen, in the 17.6 program itself). Of the first I am sure, of the second less. *Tried,* with the real tools behind a filter that makes these differences: each alone and both together refuse with `copy-does-not-open`, "Do not go on without a copy that opens". Nothing is changed, but it happens on the day, inside the hour, and `look` says before that nothing would stop the run.
+*Fix, tried in a throwaway copy:* ` UTC` may be missing (the tool sets `TZ` itself), and one carriage return is taken off a line's end (one inside a value is written as `\r`, so none is lost). With it the whole way goes there **and back** with such tools, a list made with Windows line ends among them: 0 of 8,497 lines differ from the database before, to the microsecond.
+*And:* `look` should open a copy when one is named (any of the 6-hourly ones), so that this is known a week before. The two tests that need the tools do not show it on Windows as they stand: the last step of the second takes the bench's stand-in for `pg_restore`, a bash script (*read*).
+
+**R4, high. One row written before the run has ended, and nothing can end it** (`run.ts`, `firstDay`, `secondTime`; `back.ts`, `noWork`).
+While the run waits for the files to be emptied, which can take long, the owner goes on to step 11 in another window. The script that invites the first Executive signs in as the database's owner, whom the bar does not stop. *Tried:*
+1. The run refuses with `not-first-day` and says "Start again, which empties it once more".
+2. Started again, twice: `records-came-back`, "a copy was put back … Do not go on". No copy was put back.
+3. `back` refuses in the same words.
+4. By hand it does not go either: `delete` is refused by `team_membership_changes is append-only`, and with it the row in `users`.
+
+Left behind: the note, every login barred, the site shut, until a developer turns off a ledger's guard by hand. Any other row written then does the same.
+*Fix:* behind the note nobody of the app can sign in, so what stands there was written by the owner's own login since: name it with its number, ask for that number, and empty again. The refusal stays for a copy that was put back, which can be told by the companies' times. In DEPLOY, step 11 says "only after *The clean start is done*".
+
+**R5, medium. The way back says "Nothing was changed" when every login is barred** (`back.ts`, `standing`).
+*Tried:* the connection lost at the commit that bars the logins, after an ended clean start. The words are `database-unreadable … Nothing was changed.`; five of five logins may not sign in. A person who then thinks better of it and opens the site opens one in which nothing works, and `empty` answers only that the database was started fresh.
+*Fix:* as in `run.ts`, another standing before that commit, with words of its own.
+
+**R6, medium, the like of N2 in what is no table. Nothing looks for strangers once the database is emptied** (`run.ts`, `firstDay`).
+*Tried,* made by hand while the run asks for the files: a function, a view, a schema, a login, a job every minute, a rule that lets `anon` read every customer, and the forced row security of `accounts` taken off. The run ends with "The database is as on its first day" and all seven stand in the group's database. *Tried too:* a release with one migration more, started as the tables are made again: the run ends as done, with a table of another commit. Made while the copy is compared, the function and the view go in silence, the schema and the login stay.
+*Fix:* `assertNoStrangers` and the migrations in both directions in `firstDay`, which runs twice. It does not see a rule or a right of a known table; the rehearsal's comparison does.
+
+**R3, low. The look says "Nothing here would stop the clean start now" where the run refuses** (`look.ts`). 51 states of the bench, each through the look and then the run: they agree on 44, and for 2 more the look says that it cannot know (a colleague's open transaction). The other five:
 
 | State | The look | The run |
 |---|---|---|
-| Something in one of Supabase's schemas points at a table of the app (a foreign key from `storage`) | ready | `work-failed` (0A000), nothing changed, every time |
-| A view in one of Supabase's schemas reads a table of the app | ready | goes through; the view goes with the table and nobody is told |
+| A table in one of Supabase's schemas points at one of the app's | ready | `work-failed` (0A000) every time, nothing changed |
+| A view in one of Supabase's schemas reads a table of the app | ready | on the bench it stops after the emptying (2BP01); `work.ts` drops with `cascade`, so there the view goes unmentioned (*read*) |
 | No company in the database | ready | `not-the-app` |
-| A record made at `infinity`, or the database set to write dates another way | the look ends with a bare error, which the command words as "Keep the site shut and ask the lead developer" | `work-failed`, nothing changed |
+| A record made at `infinity`; the database set to write dates another way | ends in a bare error, which the command words as "Keep the site shut and ask the lead developer" | `work-failed`, nothing changed |
 
-*Fix:* look for what stands on the app's tables from outside its schemas (`pg_depend`, `pg_constraint`), with the strangers.
+*Fix:* look, with the strangers, for what stands on the app's tables from outside its schemas; catch the last two.
 
-**Cut so far, on a whole database of the app** (every migration, rows in 189 tables), the whole tool through a proxy that counts what it sends: a whole run sends 9,225 statements. Another session, asked before each of them, saw 36 states and no other: full and marked; emptied, noted and barred; the 32 steps of the dropping; the migrator's empty table; made again. Each of the 605 statements up to the emptying's commit was cut twice (never sent; sent, its answer lost), 1,210 cuts: 1,209 left everything as before, line for line, and the lost answer of the commit left the note and the barred logins.
+**R7, low. With `default_transaction_isolation` set to repeatable read the held tables prove nothing** (`database.ts`, `transaction`). *Tried:* a colleague's row, kept while the run waits for the table: under PostgreSQL's own setting `written-since-copy`; under that one the run goes through and the row, which the colleague was told is kept, is in no copy. The first statement fixes what is seen before the lock is there. Nobody sets this today. *Fix:* `begin isolation level read committed`, one line.
+
+**R8, low, words.** (a) A second run says "Its copy is backups/production/…", which is gone after a day; the one kept for 30 days is `clean-start/production/…` (`keptKey`; *read*). (b) A full disk while the copy comes down is "Check that you are signed in to AWS, or make a new copy" (*tried*; the half file is removed). (c) A release that ran behind the question is "find out who still writes" (*tried*).
+
+#### What held
+**The copy, H1, with the real tools.** A dump made as the backup makes it, by `app_backup` with the build's own arguments, of a database with rows in 189 tables and about 2,960 odd values (texts of a megabyte, tabs, `\.`, a whole false `COPY` line, `infinity`, years before Christ, `NaN`, the largest whole numbers, arrays with nothing in them, addresses, vectors of 1,024 numbers, json): found the same. Then one change at a time, each named by the right table and no other: a row taken out of each of the 189; one microsecond in 172; a row added in 50 (the rest do not take a second row, or have no key of that form); one change for each of 17 types. `xid8` stands only in tables without rows. Of 30 copies cut short, 30 were noticed without their SHA-256. A changed byte in the copy's structure is seen by the SHA-256 alone.
+
+**The way back,** cut inside it four times, begun twice, begun by two at once, its `pg_restore` killed in the middle, and walked to its end by the runbook's commands: every row, object, right, rule, job and login as before. PostgreSQL's own comment on `public` alone is not put back.
+
+**The cuts,** on a whole database of the app, the whole tool behind a proxy that counts what it sends. A run sends 9,225 statements. Another session, asked before **each** of them, saw 36 states and no other: full and marked; emptied, noted and barred; the steps of the dropping; the migrator's empty table; made again. Cut for real:
+
+| Part | Cuts | After it |
+|---|---|---|
+| The 605 statements up to the emptying's commit | 1,210: each before it was sent and each right after its answer | 1,209 as before, compared line for line each hundredth; one emptied, noted and barred |
+| The start of a second run (117), and each statement of the 33 transactions of the dropping | about 1,300 | the note, the logins barred; the next run went on from there, as each cut run was itself the next one |
+| The migrator: its first 90 statements, then one in 40, its last 7 both ways | 194 | no table, or all of them |
+| The seed, the first day, the files, the last transaction: each statement but 23 alike | 79 | open and barred; the last commit's lost answer: ended, "whether this was kept is not known", and the next start says that it was |
+| `back.ts` | 704 | as before, or the next step; R5 |
+
+No session, lock or half step was left after any of them, no run hung, and the last run of each series left a first day, line for line. So the migrator's one transaction was watched at each statement and cut at a sample; its commit was cut both ways.
+
+**Colleagues, the whole tool on a whole database.** A row kept behind the question, or while the run waits for the table: `written-since-copy`. A transaction left open: `database-busy` after 10 s, before the emptying and after it. A release at the question: refused, a new copy needed; as the tables are gone: `release-running`, and the next run ends it. The nine jobs run while the files are asked for: no harm. Five workers that sign in without end: refused 28000 every time from the emptying to the end, in again after it.
+
+**Clocks, commits.** This computer's clock 3 hours before, 3 behind and 400 days off changes nothing. The site's may be 50 s from the database's and not 90; a copy of 59 minutes goes and one of 61 does not. A branch ahead of the site, a site without a commit, a new or changed file in the folder: `other-commit`.
+
+**`main`'s seven new migrations** (`0472` to `0478`, one new table), in a trial merge without a conflict: nothing is unknown to the tool, a first day holds no work, and a full database emptied is a first day, line for line. What a migration of tomorrow can break: a row it writes into a table that is not in `FIRST_DAY_TABLES` ends every run in `not-first-day`, after the emptying; the rehearsal shows that in CI. What a migration does on a hosted project alone shows nowhere, which is N1.
+
+#### Not checked
+- **The refusals taken out one at a time:** 35 are prepared; the machine's lock is held by another lane's suite. They follow as an addendum.
+- Windows itself, PowerShell, the AWS command line, Supabase's pooler and its rights: stand-ins or reading alone.
+- The files' store on S3; a database of production's size, and with it the hour.
+- The full security suite, the typecheck and the lint: the builder's counts were not repeated. The rehearsal's five tests passed here with the real tools, none skipped.
+- **Asked by the lead:** DEPLOY §6 does not name the two PostgreSQL 17 tests as a step.
 
 ### Part one, one hosted name, seat 1, lane 1117, 25-12-2026
 
