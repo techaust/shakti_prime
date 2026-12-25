@@ -333,19 +333,6 @@ describe('a purchase order', () => {
     expect(hub?.selectedOptions[0]?.textContent).toBe('Review godown');
   });
 
-  it('asks for a hub where the one chosen here is on offer no more', async () => {
-    await form(true, { deliverToWarehouseId: 'gone', hubName: 'Old godown' });
-    const hub = () => document.querySelector<HTMLSelectElement>('#order-hub');
-    expect(hub()?.value).toBe('');
-    await refusedAs({ deliverToWarehouseId: 'gone', hubName: 'Old godown', notes: 'Hurry' }, [
-      'notes',
-    ]);
-    expect(hub()?.value).toBe('');
-    await press(words.saveSubmit);
-    expect(server.updatePurchaseOrder).toHaveBeenCalledOnce();
-    expect(says()).toContain(words.hubMissing);
-  });
-
   it('says of an order that is no draft any more that it can’t be changed here', async () => {
     await form();
     await refusedAs({ notes: 'Theirs', state: 'approved' }, ['notes']);

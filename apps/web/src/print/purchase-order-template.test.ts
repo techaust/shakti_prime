@@ -66,6 +66,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
         purchaseUnit: 'metre',
         stockUnit: 'metre',
         unitFactor: '1.000',
+        boughtIn: { unit: 'metre', factor: '1.000' },
         qtyReceived: '0.000',
         hsn: '8544',
         taxRatePct: '18.00',

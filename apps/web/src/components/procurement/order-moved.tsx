@@ -48,7 +48,6 @@ const packsOf = ({ asRead }: CommandFailure) =>
  */
 export async function readMoved(
   was: SavedDraft | undefined,
-  hubs: readonly { id: string }[],
   /** The lines the form had. */
   lines: readonly DraftLine[],
   failure: CommandFailure,
@@ -82,13 +81,7 @@ export async function readMoved(
         attempt={attempt}
       />
     ),
-    follow: (boxes) => {
-      const next = followed(boxes, was, now, packs);
-      // A hub no longer in use is no choice, so the person is asked for one. One the draft was moved
-      // to while the form was open is, also when it is newer than the form.
-      const movedHere = now.hubId !== was.hubId && next.hubId === now.hubId;
-      return movedHere || hubs.some((hub) => hub.id === next.hubId) ? next : { ...next, hubId: '' };
-    },
+    follow: (boxes) => followed(boxes, was, now, packs),
   };
 }
 

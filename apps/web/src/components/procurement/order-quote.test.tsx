@@ -80,6 +80,8 @@ beforeEach(async () => {
       disconnect = vi.fn();
     },
   );
+  // jsdom scrolls nothing.
+  Element.prototype.scrollIntoView = () => undefined;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);

@@ -32,7 +32,7 @@ export type AskedOrder = OrderQuestion & { kind: 'approve' | 'sent'; changed: bo
 interface Asking {
   returnFocusTo: ReturnFocusTo;
   /** Closed without its answer; `refused` where a press was, so the page may be out of date. */
-  onClose: (refused: boolean) => void;
+  onClose: (refused?: boolean) => void;
   /** It is done; `message` says what. */
   onDone: (message: string) => void;
 }

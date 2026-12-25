@@ -99,7 +99,11 @@ export function followed(
   const dayWritten =
     (expected.iso ?? null) !== was.expectedAt || (expected.text !== '' && !expected.iso);
   return {
-    hubId: boxes.hubId === was.hubId ? now.hubId : boxes.hubId,
+    // An empty box is of a draft whose own hub was no longer in use: it follows only to another.
+    hubId:
+      boxes.hubId === was.hubId || (boxes.hubId === '' && now.hubId !== was.hubId)
+        ? now.hubId
+        : boxes.hubId,
     expected: dayWritten
       ? expected
       : {

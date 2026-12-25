@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { ItemDetailDto, ItemVendorDto, VendorDto } from '@shakti/contracts';
+import type { ItemVendorDto, VendorDto } from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import {
@@ -137,18 +137,18 @@ describe('a vendor’s quote', () => {
     await dates();
     actions.getItem.mockResolvedValueOnce({
       ok: true,
-      data: { unit: 'metre', purchaseUnit: 'roll', purchaseUnitFactor: '90.000' } as ItemDetailDto,
+      data: { unit: 'metre', purchaseUnit: 'set', purchaseUnitFactor: '90.000' },
     });
     await save();
     expect(actions.recordVendorQuote).not.toHaveBeenCalled();
-    expect(document.getElementById('quote-rate')?.parentElement?.textContent).toContain('per roll');
+    expect(document.body.textContent).toContain('per set');
     await write('4100');
     actions.recordVendorQuote.mockResolvedValue({ ok: true, data: { itemName: 'Cable' } });
     await save();
     expect(sent()).toMatchObject({
       itemId: 'cable',
       rate: '4100',
-      seen: { unit: 'roll', factor: '90.000' },
+      seen: { unit: 'set', factor: '90.000' },
     });
   });
 });

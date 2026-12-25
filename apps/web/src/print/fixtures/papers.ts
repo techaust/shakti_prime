@@ -502,6 +502,7 @@ function purchaseOrder(
       purchaseUnit: line.unit,
       stockUnit: line.unit,
       unitFactor: '1.000',
+      boughtIn: { unit: line.unit, factor: '1.000' },
       qtyReceived: '0.000',
       hsn: line.hsn,
       taxRatePct: line.taxRatePct,

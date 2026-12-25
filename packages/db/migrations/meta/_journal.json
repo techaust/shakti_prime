@@ -3585,6 +3585,13 @@
       "when": 1798188486754,
       "tag": "0511_fu_seen_buying_rates_kept",
       "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1798206071537,
+      "tag": "0512_fu_seen_buying_quote_packs",
+      "breakpoints": true
     }
   ]
 }

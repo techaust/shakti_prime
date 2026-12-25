@@ -163,7 +163,7 @@ export function OrderTasks({
     orderId: order.id,
     poNo: order.poNo,
     returnFocusTo: returnFocusTo.to,
-    onClose: (refused: boolean) => {
+    onClose: (refused = false) => {
       close();
       // What refused the press may be on the page behind, which is as it was read before.
       if (refused) router.refresh();

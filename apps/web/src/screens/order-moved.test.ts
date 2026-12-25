@@ -118,6 +118,15 @@ describe('followed', () => {
     expect(off.expected).toEqual({ iso: undefined, text: '', from: undefined, turn: 1 });
   });
 
+  it('leaves the hub empty where the draft’s own is gone, until a colleague gives another', () => {
+    const boxes = { ...boxesOf(was), hubId: '' };
+    const noted = savedDraft(order({ notes: 'Theirs' }));
+    expect(followed(boxes, was, noted).hubId).toBe('');
+    const moved = savedDraft(order({ deliverToWarehouseId: 'south' }));
+    expect(followed(boxes, was, moved).hubId).toBe('south');
+    expect(followed({ ...boxes, hubId: 'east' }, was, moved).hubId).toBe('east');
+  });
+
   it('keeps each box a person wrote in, and the rest of its line follows', () => {
     const mine = boxesOf(was);
     mine.notes = 'Mine';

@@ -246,13 +246,13 @@ export function OrderForm({
           const { asRead } = failure;
           if (asRead !== undefined) {
             setTold(null);
-            void part.readMoved(draft, offered, lines, failure).then(
+            void part.readMoved(draft, lines, failure).then(
               (moved) => {
                 setTold(moved.told);
                 setDraft(moved.now);
                 setBoxes(moved.follow);
                 // A quote is for one pack, so what a line may take is another as well.
-                if (asRead.changed.includes('packs')) readVendor(vendor);
+                if (vendor !== undefined && asRead.changed.includes('packs')) readVendor(vendor);
               },
               () => {
                 setTold(undefined);

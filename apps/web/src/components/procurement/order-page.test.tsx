@@ -69,6 +69,7 @@ const plain = (over: Partial<PurchaseOrderDto> = {}): PurchaseOrderDto => ({
       purchaseUnit: 'nos',
       stockUnit: 'nos',
       unitFactor: '1.000',
+      boughtIn: { unit: 'nos', factor: '1.000' },
       qtyReceived: '0.000',
       hsn: '8413',
       taxRatePct: '12.00',

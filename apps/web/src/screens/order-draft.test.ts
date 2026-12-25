@@ -57,12 +57,12 @@ describe('quotesFor', () => {
 
   it('offers no quote for another pack than the line’s', () => {
     const quotes = [
-      quote({ rate: '400.0000', unit: 'roll' }),
+      quote({ rate: '400.0000', unit: 'set' }),
       quote({ rate: '30.0000', unitFactor: '0.500' }),
       quote({ rate: '70.0000' }),
     ];
     expect(quotesFor(quotes, line(), 1).map((q) => q.rate)).toEqual(['70']);
-    const rolls = line({ unit: 'roll' });
+    const rolls = line({ unit: 'set' });
     expect(quotesFor(quotes, rolls, 1).map((q) => q.rate)).toEqual(['400']);
     // One that was taken before the pack moved has gone, as the line then says.
     const taken = { id: 'quote of 70.0000', rate: '70', validUntil: '2027-01-31' };
