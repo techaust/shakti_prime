@@ -20,6 +20,7 @@ import { createLead } from '../../src/commands/crm/create-lead';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { countInbox, listInbox } from '../../src/queries/agents/inbox';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
+import { configNow } from '../agent-page';
 
 // The Agent Inbox and the agents screen's reads (docs/03-roadmap-appendix/phase1.md §7.1), on company 2. Each
 // test writes its own settings, replacing any row a run left with the same key, and removes them.
@@ -370,6 +371,7 @@ describe('loadAgentSettings', () => {
         actionType: null,
         entityId: 1,
         dailySpendCapPaise: 8_000_000,
+        seen: { autonomy: null, dailySpendCapPaise: 9_000_000 },
       });
       expect((await at(1))?.stop).toEqual(stop);
       await press(stopper, null, 1, true);
@@ -420,13 +422,9 @@ describe('loadAgentSettings', () => {
 
     it('works again once the limit it was refused for is raised, and not by another change', async () => {
       const group = await createTestPrincipal('executive');
-      const set = (change: object) =>
-        run(group, setAgentConfig, {
-          agent: 'agent:sizing',
-          actionType: null,
-          entityId: 1,
-          ...change,
-        });
+      const key = { agent: 'agent:sizing', actionType: null, entityId: 1 };
+      const set = async (change: object) =>
+        run(group, setAgentConfig, { ...key, ...change, seen: await configNow(key) });
       const cap = (await today(1)) + 5000;
       await set({ dailySpendCapPaise: cap });
       await ran(1, 'cap_reached');

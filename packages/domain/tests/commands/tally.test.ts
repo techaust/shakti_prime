@@ -114,6 +114,17 @@ function batch(
   };
 }
 
+/** The connector's two keys as its page shows them now. */
+async function keysNow(id: string): Promise<{ keyHint: string; nextKeyHint: string | null }> {
+  const [row] = await asMigrator(
+    (m) => m<{ keyHint: string; nextKeyHint: string | null }[]>`
+      select key_hint as "keyHint", next_key_hint as "nextKeyHint" from tally_connectors
+       where id = ${id}`,
+  );
+  if (row === undefined) throw new Error('no such connector');
+  return row;
+}
+
 async function failure(
   promise: Promise<unknown>,
 ): Promise<{ code: string | undefined; reason: unknown }> {
@@ -257,7 +268,11 @@ describe('Admin › Integrations › Tally', () => {
           exec,
           { entityIds },
           rotateTallyConnectorKey,
-          { connectorId: connector.id, key: key.key },
+          {
+            connectorId: connector.id,
+            key: key.key,
+            seen: { keyHint: connector.keyHint, nextKeyHint: null },
+          },
           sealing,
         ),
         // No new key waits and the pair is wrong, yet the company is what it is refused for.
@@ -295,7 +310,7 @@ describe('Admin › Integrations › Tally', () => {
       exec,
       { entityIds: [1, 2, 3, 4] },
       rotateTallyConnectorKey,
-      { connectorId: connector.id, key: next.key },
+      { connectorId: connector.id, key: next.key, seen: await keysNow(connector.id) },
       sealing,
     );
     expect(rotated.nextKeyHint).toBe(next.keyHint);
@@ -344,7 +359,11 @@ describe('Admin › Integrations › Tally', () => {
         exec,
         ALL,
         rotateTallyConnectorKey,
-        { connectorId: connector.id, key: newConnectorKey().key },
+        {
+          connectorId: connector.id,
+          key: newConnectorKey().key,
+          seen: await keysNow(connector.id),
+        },
         sealing,
       );
       return {
@@ -390,7 +409,11 @@ describe('Admin › Integrations › Tally', () => {
             own,
             one,
             rotateTallyConnectorKey,
-            { connectorId: connector.id, key: newKey },
+            {
+              connectorId: connector.id,
+              key: newKey,
+              seen: { keyHint: shown.keyHint, nextKeyHint: shown.nextKeyHint },
+            },
             sealing,
           ),
         // The very pair on the screen, and a pair that no longer is: the same refusal.
@@ -524,7 +547,7 @@ describe('a new key while a colleague types theirs in (AGENTS.md §5)', () => {
       );
     const seen = await executeQuery(exec, {}, page);
     // The second person's key is made while the first one's press waits for it.
-    const theirs = made();
+    const theirs = { ...made(), seen };
     const making = await heldCommand(other, rotateTallyConnectorKey, theirs, {}, sealing);
     expect(await meets(making, () => press(seen))).toMatchObject({
       waited: true,
@@ -552,11 +575,11 @@ describe('a new key while a colleague types theirs in (AGENTS.md §5)', () => {
       name: `TC2 turns ${RUN}`,
       key: newConnectorKey().key,
     });
-    const rotate = (seen?: { keyHint: string; nextKeyHint: string | null }) =>
+    const rotate = async (seen?: { keyHint: string; nextKeyHint: string | null }) =>
       make(rotateTallyConnectorKey, {
         connectorId,
         key: newConnectorKey().key,
-        ...(seen === undefined ? {} : { seen }),
+        seen: seen ?? (await keysNow(connectorId)),
       });
     /** A new key of whoever read the two keys before, pressed while the change stands open. */
     const met = async (command: AnyCommand, namesKeys: boolean) => {

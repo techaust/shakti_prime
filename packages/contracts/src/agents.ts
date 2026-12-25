@@ -208,11 +208,18 @@ export const InboxDecisionDto = z
   .strict();
 export type InboxDecisionDto = z.infer<typeof InboxDecisionDto>;
 
+/** One of an agent's settings as it was read: both null where none is set at that level. */
+export const AgentConfigAsRead = z.object({
+  autonomy: AgentAutonomySchema.nullable(),
+  dailySpendCapPaise: PaiseSchema.nullable(),
+});
+export type AgentConfigAsRead = z.infer<typeof AgentConfigAsRead>;
+
 /**
  * `agents.config.set`: one agent's autonomy, for every action type (`actionType` null) or one,
  * and its daily spend cap, for every company (`entityId` null, in a request for every company) or
  * one. Patch-style: a field left out keeps its value, null clears it, and at least one is given. A
- * cap is set on the agent's row for every action type only.
+ * cap is set on the agent's row for every action type only. `seen` is the setting as it was read.
  */
 export const SetAgentConfigInput = z
   .object({
@@ -221,6 +228,7 @@ export const SetAgentConfigInput = z
     entityId: EntityIdSchema.nullable(),
     autonomy: AgentAutonomySchema.nullable().optional(),
     dailySpendCapPaise: PaiseSchema.nullable().optional(),
+    seen: AgentConfigAsRead.strict(),
   })
   .strict()
   .refine((i) => i.autonomy !== undefined || i.dailySpendCapPaise !== undefined, {
@@ -233,44 +241,55 @@ export const SetAgentConfigInput = z
   });
 export type SetAgentConfigInput = z.infer<typeof SetAgentConfigInput>;
 
-/** A setting of the assistant's page as the person saw it, and as they want it. */
-const Changed = <T extends z.ZodType>(value: T) => ({ seen: value, value });
+/** One kind of work, or (null) all of an agent's work with no choice of its own, and what it may do. */
+const AgentWorkAutonomy = z
+  .object({
+    actionType: AgentActionTypeSchema.nullable(),
+    autonomy: AgentAutonomySchema.nullable(),
+  })
+  .strict();
+type AgentWorkAutonomy = z.infer<typeof AgentWorkAutonomy>;
+const byActionType = (a: AgentWorkAutonomy, b: AgentWorkAutonomy) =>
+  (a.actionType ?? '').localeCompare(b.actionType ?? '', 'en');
+
+/**
+ * An agent's settings at one level as its page showed them: the daily spend cap, and the autonomy of
+ * all its work and of each kind it may be given one for, null for none set at this level.
+ */
+export const AgentSettingsAsRead = z.object({
+  dailySpendCapPaise: PaiseSchema.nullable(),
+  autonomies: z
+    .array(AgentWorkAutonomy)
+    .max(20)
+    .transform((all) => [...all].sort(byActionType)),
+});
+export type AgentSettingsAsRead = z.infer<typeof AgentSettingsAsRead>;
 
 /**
  * `agents.settings.save`: one agent at one level (a company, or the group with `entityId` null, in
  * a request for every company), its daily spend cap and the autonomy of its action types saved
- * together. Each setting carries the value the person saw (`seen`, null for none set at this
- * level) beside the one wanted: a value that is no longer what they saw refuses the whole save
- * with `conflict`, one left as it was is checked and not written. `actionType` null is the agent's
- * own autonomy, for each action type with none of its own.
+ * together. `seen` is the whole page as the person read it, and the save names only what they
+ * changed; anything on the page that is no longer so refuses all of it. `actionType` null is the
+ * agent's own autonomy, for each action type with none of its own.
  */
 export const SaveAgentSettingsInput = z
   .object({
     agent: AgentRoleKeySchema,
     entityId: EntityIdSchema.nullable(),
-    dailySpendCapPaise: z.object(Changed(PaiseSchema.nullable())).strict().optional(),
+    seen: AgentSettingsAsRead.strict(),
+    dailySpendCapPaise: PaiseSchema.nullable().optional(),
     autonomies: z
-      .array(
-        z
-          .object({
-            actionType: AgentActionTypeSchema.nullable(),
-            ...Changed(AgentAutonomySchema.nullable()),
-          })
-          .strict(),
-      )
+      .array(AgentWorkAutonomy)
       .max(20)
       .refine((all) => new Set(all.map((a) => a.actionType)).size === all.length, {
         error: 'named_twice',
       }),
   })
   .strict()
-  .refine(
-    (i) =>
-      (i.dailySpendCapPaise !== undefined &&
-        i.dailySpendCapPaise.value !== i.dailySpendCapPaise.seen) ||
-      i.autonomies.some((a) => a.value !== a.seen),
-    { path: ['autonomies'], error: 'nothing_to_change' },
-  );
+  .refine((i) => i.dailySpendCapPaise !== undefined || i.autonomies.length > 0, {
+    path: ['autonomies'],
+    error: 'nothing_to_change',
+  });
 export type SaveAgentSettingsInput = z.infer<typeof SaveAgentSettingsInput>;
 
 /**

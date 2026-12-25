@@ -224,10 +224,8 @@ export const rotateTallyConnectorKey = defineCommand({
     const sealed = await sealConnectorKey(cipherOf(ctx), input.connectorId, input.key);
     await holdConnectorKeys(ctx, input.connectorId);
     const before = await readTallyConnector(ctx, input.connectorId);
-    if (input.seen !== undefined) {
-      // The connector's own heartbeats write its row, so nothing there says who made the key.
-      await assertAsRead(ctx, { seen: input.seen, now: before, dto: TallyKeysAsRead, by: {} });
-    }
+    // The connector's own heartbeats write its row, so nothing there says who made the key.
+    await assertAsRead(ctx, { seen: input.seen, now: before, dto: TallyKeysAsRead, by: {} });
     const keyHint = input.key.slice(-4);
     await ctx.tx.execute(sql`
       select app.tally_connector_rotate(${input.connectorId}::uuid,

@@ -1,15 +1,28 @@
 'use client';
 
-import type { AgentAutonomy, AgentSettingDto, AgentSettingsDto } from '@shakti/contracts';
+import type {
+  AgentAutonomy,
+  AgentSettingDto,
+  AgentSettingsAsRead,
+  AgentSettingsDto,
+} from '@shakti/contracts';
 import { Button, Field, Input, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { Section } from '@shakti/ui/section';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type ReactNode } from 'react';
 import { saveAgentSettings } from '../../actions/agents';
-import { actionTypeName, paiseFromRupees, rupeesFromPaise } from '../../screens/agents';
+import {
+  actionTypeName,
+  moneyFromPaise,
+  paiseFromRupees,
+  rupeesFromPaise,
+} from '../../screens/agents';
 import { agentNameKey } from '../../screens/contract-values';
+import { formatRupees } from '../../screens/format';
 import { FailureMessage } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -21,24 +34,31 @@ type Typed = Readonly<Record<string, string>>;
 const LIMIT = 'limit';
 const ALL = 'all';
 
+/** The settings the page shows, which a save is held to: the limit, and every box of its work. */
+const shownOn = (setting: AgentSettingDto): AgentSettingsAsRead => ({
+  dailySpendCapPaise: setting.dailySpendCapPaise,
+  autonomies: [
+    { actionType: null, autonomy: setting.autonomy },
+    ...setting.actionTypes
+      .filter((k) => !k.shadowOnly)
+      .map(({ actionType, autonomy }) => ({ actionType, autonomy })),
+  ],
+});
+
 /** What a box shows of a setting: empty for none of its own. */
-function stored(setting: AgentSettingDto): Typed {
-  return {
-    [LIMIT]: rupeesFromPaise(setting.dailySpendCapPaise),
-    [ALL]: setting.autonomy ?? '',
-    ...Object.fromEntries(
-      setting.actionTypes.filter((k) => !k.shadowOnly).map((k) => [k.actionType, k.autonomy ?? '']),
-    ),
-  };
-}
+const boxesOf = ({ dailySpendCapPaise, autonomies }: AgentSettingsAsRead): Typed => ({
+  [LIMIT]: rupeesFromPaise(dailySpendCapPaise),
+  ...Object.fromEntries(autonomies.map((a) => [a.actionType ?? ALL, a.autonomy ?? ''])),
+});
 
 const level = (typed: string | undefined) =>
   typed === undefined || typed === '' ? null : (typed as AgentAutonomy);
 
 /**
  * What one assistant may do and its daily limit, at one level: a company, or the whole group. The
- * boxes are saved together with one press (`agents.settings.save`), each with the value this page
- * showed, so a change by someone else meanwhile refuses the save and keeps what was chosen here.
+ * boxes are saved together with one press (`agents.settings.save`), with everything this page
+ * showed, so a change by someone else meanwhile refuses the save, says who changed what, and keeps
+ * what was chosen here.
  * On its own is never chosen: a kind of work that earned it is let do it by its question.
  */
 export function AssistantForm({
@@ -62,11 +82,37 @@ export function AssistantForm({
   const router = useRouter();
   const save = useCommand(saveAgentSettings);
   const { entityId } = settings;
-  const kept = stored(setting);
   const [typed, setTyped] = useState<Typed>({});
   /** What was typed when a save went through, until the page has read the settings again. */
   const [saved, setSaved] = useState<Typed>();
   const [invalid, setInvalid] = useState(false);
+  const {
+    seen,
+    changed: moved,
+    otherFailure,
+  } = useAsRead(shownOn(setting), save.failure, {
+    dailySpendCapPaise: {
+      label: t('limit'),
+      show: (paise) => formatRupees(moneyFromPaise(paise ?? 0)),
+    },
+    autonomies: {
+      label: t('work'),
+      show: (all) => (
+        <ul>
+          {all.map(({ actionType, autonomy }) => (
+            <li key={actionType ?? ALL}>
+              {t('workNow', {
+                work: workName(actionType),
+                level: autonomy === null ? t('noChoice') : agents(`autonomy.${autonomy}`),
+              })}
+            </li>
+          ))}
+        </ul>
+      ),
+    },
+  });
+  // A box nobody touched shows what was read last, a colleague's change once it was told of.
+  const kept = boxesOf(seen);
   const value = (box: string) => typed[box] ?? kept[box] ?? '';
   const changed =
     typed === saved ? [] : Object.keys(typed).filter((box) => typed[box] !== kept[box]);
@@ -78,6 +124,10 @@ export function AssistantForm({
     return type === undefined
       ? t('allWorkLabel', { agent })
       : t('kindLabel', { agent, action: key === undefined ? type : agents(`actionTypes.${key}`) });
+  };
+  const workName = (type: string | null) => {
+    const key = type === null ? undefined : actionTypeName(type);
+    return type === null ? t('allWork') : key === undefined ? type : agents(`actionTypes.${key}`);
   };
   const set = (box: string) => (next: string) => {
     setTyped((before) => ({ ...before, [box]: next }));
@@ -91,23 +141,16 @@ export function AssistantForm({
       document.getElementById(limitId)?.focus();
       return;
     }
-    const boxes = [
-      { actionType: null, box: ALL },
-      ...setting.actionTypes
-        .filter((k) => !k.shadowOnly)
-        .map((k) => ({ actionType: k.actionType, box: k.actionType })),
-    ];
     save.run(
       {
         agent: setting.agent,
         entityId,
-        dailySpendCapPaise: { seen: setting.dailySpendCapPaise, value: limit },
-        // Every box goes with it, changed or not, so that the page is saved as the person saw it.
-        autonomies: boxes.map(({ actionType, box }) => ({
-          actionType,
-          seen: level(kept[box]),
-          value: level(value(box)),
-        })),
+        seen,
+        ...(limit === seen.dailySpendCapPaise ? {} : { dailySpendCapPaise: limit }),
+        autonomies: seen.autonomies.flatMap(({ actionType, autonomy }) => {
+          const chosen = level(value(actionType ?? ALL));
+          return chosen === autonomy ? [] : [{ actionType, autonomy: chosen }];
+        }),
       },
       () => {
         setSaved(typed);
@@ -145,7 +188,8 @@ export function AssistantForm({
       }
     >
       {before}
-      <FailureMessage failure={save.failure} />
+      {moved === undefined ? null : <ChangedFacts {...moved} />}
+      <FailureMessage failure={otherFailure} />
       <WorkList
         setting={setting}
         settings={settings}
@@ -159,7 +203,7 @@ export function AssistantForm({
             value={value(kind?.actionType ?? ALL)}
             onChange={set(kind?.actionType ?? ALL)}
             inherited={(kind ?? setting).inherited}
-            kept={(kind ?? setting).autonomy}
+            kept={level(kept[kind?.actionType ?? ALL])}
             earns={
               kind !== undefined && kind.automaticAvailable && entityId !== null
                 ? { needs: settings.promotionRule.minDecided, has: kind.decided }

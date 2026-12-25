@@ -390,7 +390,6 @@
     "agent_proposal_invalid": "The assistant’s suggestion was incomplete or did not match the lead it was for, so it was not filed.",
     "agent_field_not_editable": "That part of the suggestion cannot be changed. Reject it if it is wrong.",
     "agent_switched_off": "This assistant is stopped, so its suggestions cannot be approved now. Reject it, or ask an Executive or General Manager to let the assistant run again.",
-    "agent_settings_changed": "This assistant's settings changed while you had them open, so nothing was saved. Refresh the page to see them, then make your changes again.",
     "agent_suggestion_only": "This suggestion is for you to act on yourself. Open the customer to act on it, or dismiss it.",
     "agent_needs_decision": "This suggestion needs a decision. Approve it, change it or reject it.",
     "nothing_to_change": "Choose a setting to change.",
@@ -14389,7 +14388,10 @@
       "oldKey": "Turn the old key off",
       "oldKeyDetail": "Do this once the new key is typed in at the office computer.",
       "leave": "Leave this page",
-      "finish": "Back to Tally"
+      "finish": "Back to Tally",
+      "keyNow": "The key in use",
+      "keyWaiting": "A new key not in use yet",
+      "endsWith": "Ends with {hint}"
     }
   },
   "tallyChecks": {
@@ -17274,7 +17276,9 @@
       "limitSpentDetail": "It makes no more calls to the AI service until tomorrow. A higher limit lets it go on today.",
       "serviceDown": "The AI service does not answer it",
       "serviceDownDetail": "Its last 5 pieces of work here ended without the service. It tries again with its next one.",
-      "serviceDownWho": "The developer acts"
+      "serviceDownWho": "The developer acts",
+      "workNow": "{work}: {level}",
+      "noChoice": "No choice made"
     },
     "record": {
       "briefingTitle": "No record to judge",

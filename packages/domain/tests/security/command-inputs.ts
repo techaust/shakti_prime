@@ -27,7 +27,11 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.register': { name: 'Refused connector', key: 'k'.repeat(43) },
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
-  'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
+  'tally.connector.rotate': {
+    connectorId: newId(),
+    key: 'k'.repeat(43),
+    seen: { keyHint: 'aaaa', nextKeyHint: null },
+  },
   'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
@@ -149,11 +153,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     actionType: 'crm.task.create',
     entityId: 1,
     autonomy: 'needs_approval',
+    seen: { autonomy: null, dailySpendCapPaise: null },
   },
   'agents.settings.save': {
     agent: 'agent:copilot',
     entityId: 1,
-    autonomies: [{ actionType: 'crm.task.create', seen: null, value: 'needs_approval' }],
+    seen: { dailySpendCapPaise: null, autonomies: [] },
+    autonomies: [{ actionType: 'crm.task.create', autonomy: 'needs_approval' }],
   },
   'agents.inbox.approve': { entityId: 1, itemId: newId() },
   'agents.inbox.edit': { entityId: 1, itemId: newId(), changes: { title: 'Refused edit' } },
@@ -465,6 +471,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     name: 'Refused officer',
     email: 'refused@shakti.test',
     phone: '9800000000',
+    seen: { name: null, email: null, phone: null },
   },
   // J6: a project's cost lines (finance.cost.read).
   ...J6_COST_INPUTS,

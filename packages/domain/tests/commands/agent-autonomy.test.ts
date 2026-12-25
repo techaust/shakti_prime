@@ -407,7 +407,12 @@ describe('agents.promotion.signoff', () => {
       { actionType: FACTS, entityId: null },
     ]) {
       await expect(
-        run(executive, setAgentConfig, { agent: 'agent:copilot', ...at, autonomy: 'automatic' }),
+        run(executive, setAgentConfig, {
+          agent: 'agent:copilot',
+          ...at,
+          autonomy: 'automatic',
+          seen: { autonomy: null, dailySpendCapPaise: null },
+        }),
       ).rejects.toMatchObject(reason('autonomy_automatic_by_signoff'));
     }
   });

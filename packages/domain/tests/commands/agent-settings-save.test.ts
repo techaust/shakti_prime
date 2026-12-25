@@ -15,7 +15,11 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { saveAgentSettings, setAgentConfig } from '../../src/commands/agents/config';
 import { checkDemotions } from '../../src/commands/agents/demotion';
+import { executeCommand } from '../../src/command/execute';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { loadAgentSettings } from '../../src/queries/agents/settings';
+import { configNow, pageNow, shownOn } from '../agent-page';
+import { expectHeldToPage } from '../held-to-page';
 
 // agents.settings.save (docs/runs/phase7/vs-settings-systems.md point 5): one assistant's page
 // saved with one press, its daily limit and its kinds of work together, under the checks of
@@ -46,13 +50,41 @@ function run(principal: Principal, command: AnyCommand, input: unknown, options:
   );
 }
 
-const save = (who: Principal, input: object, options?: Options) =>
-  run(
-    who,
-    saveAgentSettings,
-    { agent: COPILOT, entityId: ENTITY, autonomies: [], ...input },
-    options,
-  ) as Promise<SavedAgentSettingsDto>;
+/** What a press changes, each thing with what the page showed of it; the rest is as it stands. */
+interface Press {
+  agent?: AgentRoleKey;
+  entityId?: number | null;
+  dailySpendCapPaise?: { seen: number | null; value: number | null };
+  autonomies?: { actionType: string | null; seen: string | null; value: string | null }[];
+}
+
+/** The page's own input: all it showed (`seen`), and of its boxes only those that were changed. */
+async function inputOf({
+  agent = COPILOT,
+  entityId = ENTITY,
+  dailySpendCapPaise: cap,
+  autonomies = [],
+}: Press) {
+  const now = await pageNow(agent, entityId);
+  return {
+    agent,
+    entityId,
+    seen: {
+      dailySpendCapPaise: cap === undefined ? now.dailySpendCapPaise : cap.seen,
+      autonomies: now.autonomies.map(({ actionType, autonomy }) => {
+        const named = autonomies.find((a) => a.actionType === actionType);
+        return { actionType, autonomy: named === undefined ? autonomy : named.seen };
+      }),
+    },
+    ...(cap === undefined || cap.value === cap.seen ? {} : { dailySpendCapPaise: cap.value }),
+    autonomies: autonomies
+      .filter((a) => a.value !== a.seen)
+      .map(({ actionType, value }) => ({ actionType, autonomy: value })),
+  };
+}
+
+const save = async (who: Principal, press: Press, options?: Options) =>
+  run(who, saveAgentSettings, await inputOf(press), options) as Promise<SavedAgentSettingsDto>;
 
 let executive: Principal;
 let ofOneCompany: Principal;
@@ -250,12 +282,12 @@ describe('agents.settings.save', () => {
         dailySpendCapPaise: { seen: null, value: 1_000 },
         autonomies: [{ actionType: FACTS, seen: 'automatic', value: 'automatic' }],
       }),
-    ).rejects.toMatchObject(reason('agent_settings_changed'));
+    ).rejects.toMatchObject(reason('changed_since_read'));
     expect(await settingsNow()).toEqual({ [FACTS]: ['needs_approval', null] });
   });
 
   it('refuses a kind of work the agent does not take, one that does not exist and one that only practises', async () => {
-    const one = (agent: string, actionType: string, value: string | null) =>
+    const one = (agent: AgentRoleKey, actionType: string, value: string | null) =>
       save(executive, { agent, autonomies: [{ actionType, seen: null, value }] });
     await expect(one(COPILOT, QUOTE, 'suggest')).rejects.toMatchObject(
       reason('agent_action_unknown'),
@@ -266,34 +298,25 @@ describe('agents.settings.save', () => {
     await expect(one('agent:triage', 'triage.score.adjust', 'suggest')).rejects.toMatchObject(
       reason('agent_action_shadow_only'),
     );
-    // Named beside a real change and left as it was, it is refused as well.
-    await expect(
-      save(executive, {
-        dailySpendCapPaise: { seen: null, value: 1_000 },
-        autonomies: [{ actionType: QUOTE, seen: null, value: null }],
-      }),
-    ).rejects.toMatchObject(reason('agent_action_unknown'));
     expect(await settingsNow()).toEqual({});
   });
 
   it('refuses the whole save when someone changed a setting meanwhile, one left alone too', async () => {
     await stored(TASK, { autonomy: 'suggest' });
-    const opened = {
+    const opened = await inputOf({
       dailySpendCapPaise: { seen: null, value: 50_000 },
-      autonomies: [
-        { actionType: FACTS, seen: null, value: 'needs_approval' },
-        { actionType: TASK, seen: 'suggest', value: 'suggest' },
-      ],
-    };
+      autonomies: [{ actionType: FACTS, seen: null, value: 'needs_approval' }],
+    });
     await run(executive, setAgentConfig, {
       agent: COPILOT,
       actionType: TASK,
       entityId: ENTITY,
       autonomy: 'needs_approval',
+      seen: { autonomy: 'suggest', dailySpendCapPaise: null },
     });
-    await expect(save(executive, opened)).rejects.toMatchObject({
+    await expect(run(executive, saveAgentSettings, opened)).rejects.toMatchObject({
       code: 'conflict',
-      ...reason('agent_settings_changed'),
+      ...reason('changed_since_read'),
     });
     expect(await settingsNow()).toEqual({ [TASK]: ['needs_approval', null] });
 
@@ -303,32 +326,111 @@ describe('agents.settings.save', () => {
       actionType: null,
       entityId: ENTITY,
       dailySpendCapPaise: 20_000,
+      seen: { autonomy: null, dailySpendCapPaise: null },
     });
     await expect(
       save(executive, { dailySpendCapPaise: { seen: null, value: 50_000 } }),
-    ).rejects.toMatchObject(reason('agent_settings_changed'));
+    ).rejects.toMatchObject(reason('changed_since_read'));
     expect(await settingsNow()).toMatchObject({ agent: [null, '20000'] });
   });
 
   it('takes one of two saves made at once from the same page', async () => {
     const press = (value: number) =>
-      save(executive, {
+      inputOf({
         dailySpendCapPaise: { seen: null, value },
         autonomies: [{ actionType: TASK, seen: null, value: 'suggest' }],
       });
-    const ended = await Promise.allSettled([press(1_000), press(2_000)]);
+    const both = [await press(1_000), await press(2_000)];
+    const ended = await Promise.allSettled(
+      both.map((input) => run(executive, saveAgentSettings, input)),
+    );
     expect(ended.map((e) => e.status).sort()).toEqual(['fulfilled', 'rejected']);
     expect(ended.find((e) => e.status === 'rejected')).toMatchObject({
-      reason: reason('agent_settings_changed'),
+      reason: reason('changed_since_read'),
     });
+  });
+
+  it('is held to its page while another person saves it, in either order, and says who did', async () => {
+    const other = await createTestPrincipal('executive');
+    const [name] = await asMigrator(
+      (m) => m<{ name: string }[]>`
+        select display_name as name from principals where id = ${other.id}`,
+    );
+    const theirs = async (press: Press) => ({
+      by: other,
+      command: saveAgentSettings,
+      input: await inputOf(press),
+    });
+    // Three settings stand; the other person raises the limit, then gives one kind another level.
+    await stored(null, { cap: 10_000 });
+    await stored(TASK, { autonomy: 'suggest' });
+    const { seen, told, answer } = await expectHeldToPage({
+      reader: executive,
+      page: async (ctx) => {
+        const settings = await loadAgentSettings({ ...ctx, entityIds: [ENTITY] });
+        const setting = settings.agents.find((a) => a.agent === COPILOT);
+        if (setting === undefined) throw new Error('the assistant is not listed');
+        return shownOn(setting);
+      },
+      first: await theirs({ dailySpendCapPaise: { seen: 10_000, value: 20_000 } }),
+      second: () =>
+        theirs({ autonomies: [{ actionType: TASK, seen: 'suggest', value: 'needs_approval' }] }),
+      press: (page) =>
+        executeCommand(executive, {}, saveAgentSettings, {
+          agent: COPILOT,
+          entityId: ENTITY,
+          seen: page,
+          autonomies: [{ actionType: FACTS, autonomy: 'suggest' }],
+        }),
+      record: () => settingsNow(),
+    });
+    expect(seen.dailySpendCapPaise).toBe(10_000);
+    expect(told).toMatchObject({
+      changed: ['dailySpendCapPaise'],
+      by: { kind: 'person', name: name?.name },
+      now: { dailySpendCapPaise: 20_000 },
+    });
+    // What the other person did stands beside the one box that was changed here.
+    expect(answer.settings.map((s) => s.actionType)).toEqual([FACTS]);
+    expect(await settingsNow()).toEqual({
+      agent: [null, '20000'],
+      [TASK]: ['needs_approval', null],
+      [FACTS]: ['suggest', null],
+    });
+  });
+
+  it('holds agents.config.set to the setting as it was read, whoever is first', async () => {
+    const other = await createTestPrincipal('executive');
+    const key = { agent: COPILOT, actionType: null, entityId: ENTITY };
+    await stored(null, { cap: 10_000 });
+    const theirs = async (cap: number) => ({
+      by: other,
+      command: setAgentConfig,
+      input: { ...key, dailySpendCapPaise: cap, seen: await configNow(key) },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: executive,
+      page: () => configNow(key),
+      first: await theirs(20_000),
+      second: () => theirs(30_000),
+      press: (seen) =>
+        executeCommand(executive, {}, setAgentConfig, { ...key, autonomy: 'suggest', seen }),
+      record: () => settingsNow(),
+    });
+    expect(told).toMatchObject({ changed: ['dailySpendCapPaise'], by: { kind: 'person' } });
+    expect(answer).toMatchObject({ autonomy: 'suggest', dailySpendCapPaise: 30_000 });
   });
 
   it('acts once on a double press', async () => {
     const idempotencyKey = newId();
     const requestId = `save-${newId()}`;
-    const input = { autonomies: [{ actionType: TASK, seen: null, value: 'suggest' }] };
-    const first = await save(executive, input, { idempotencyKey, requestId });
-    expect(await save(executive, input, { idempotencyKey, requestId })).toEqual(first);
+    const input = await inputOf({
+      autonomies: [{ actionType: TASK, seen: null, value: 'suggest' }],
+    });
+    const press = () =>
+      run(executive, saveAgentSettings, input, { idempotencyKey, requestId }) as Promise<unknown>;
+    const first = await press();
+    expect(await press()).toEqual(first);
     expect(await auditOf(requestId)).toHaveLength(1);
   });
 
@@ -402,7 +504,7 @@ describe('agents.settings.save beside the nightly check', () => {
     ]) {
       await expect(save(executive, { agent: SIZING, ...input })).rejects.toMatchObject({
         code: 'conflict',
-        ...reason('agent_settings_changed'),
+        ...reason('changed_since_read'),
       });
     }
     expect(await settingsNow(SIZING)).toEqual({ [QUOTE]: ['needs_approval', null] });

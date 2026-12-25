@@ -50,5 +50,6 @@ export default async function ComputerSetupPage({
   );
   // Stopped meanwhile, or an address from elsewhere: the page of the computers says how it stands.
   if (found === undefined) redirect('/admin/integrations/tally');
-  return <ComputerSetup computer={{ id: found.connector.id, name: found.connector.name }} />;
+  const { id, name, keyHint, nextKeyHint } = found.connector;
+  return <ComputerSetup computer={{ id, name, keyHint, nextKeyHint }} />;
 }

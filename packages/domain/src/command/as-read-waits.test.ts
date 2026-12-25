@@ -33,10 +33,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'feat/vs-settings-work': {
     'crm.commission_rule.set': 'Settings, work: Commission',
   },
-  'feat/vs-settings-systems': {
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
   'feat/vs-people-hr': {
     'hr.incentive.confirm_month': 'Incentives: Confirm the month',
     'hr.salary_sheet.issue': 'Salary sheet: Make',

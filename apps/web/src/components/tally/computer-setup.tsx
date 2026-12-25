@@ -2,6 +2,7 @@
 
 import type { TallyConnectorDto } from '@shakti/contracts';
 import { Button, Field, Input } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
@@ -14,6 +15,7 @@ import { tallyComputers } from '../../actions/tally-computers';
 import { momentValues } from '../date-time';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -35,7 +37,7 @@ export function ComputerSetup({
   computer,
 }: {
   /** The computer that gets a new key; nothing for a new computer. */
-  computer?: Pick<TallyConnectorDto, 'id' | 'name'>;
+  computer?: Pick<TallyConnectorDto, 'id' | 'name' | 'keyHint' | 'nextKeyHint'>;
 }) {
   const t = useTranslations('tallyConnectors.setup');
   const common = useTranslations('common');
@@ -46,6 +48,17 @@ export function ComputerSetup({
   const [typedIn, setTypedIn] = useState(false);
   const register = useCommand(registerTallyConnector, 'tally:register');
   const rotate = useCommand(rotateTallyConnectorKey, `tally:rotate:${computer?.id ?? ''}`);
+  // A key a colleague made meanwhile may be being typed in at the office: a press that did not know
+  // of it is told, and takes its place only when pressed again.
+  const endsWith = (hint: string | null) => t('endsWith', { hint: hint ?? '' });
+  const { seen, changed, otherFailure } = useAsRead(
+    { keyHint: computer?.keyHint ?? '', nextKeyHint: computer?.nextKeyHint ?? null },
+    rotate.failure,
+    {
+      keyHint: { label: t('keyNow'), show: endsWith },
+      nextKeyHint: { label: t('keyWaiting'), show: endsWith },
+    },
+  );
   const guard = useLeaveGuard(made === undefined ? name.trim() !== '' : !typedIn);
   const back = { href: TALLY, label: t('back') };
   const leave = () => {
@@ -60,7 +73,7 @@ export function ComputerSetup({
       e.preventDefault();
       if (pending) return;
       if (computer === undefined) register.run({ name: name.trim() }, setMade);
-      else rotate.run({ connectorId: computer.id }, setMade);
+      else rotate.run({ connectorId: computer.id, seen }, setMade);
     };
     return (
       <FormPage
@@ -93,7 +106,8 @@ export function ComputerSetup({
               />
             </Field>
           ) : null}
-          <FailureMessage failure={register.failure ?? rotate.failure} />
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <FailureMessage failure={register.failure ?? otherFailure} />
         </form>
         {guard.question}
       </FormPage>
