@@ -2,6 +2,7 @@ import { STAFF_ROLE_KEYS, StaffRoleKeySchema } from '@shakti/contracts';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { countUsers, listUsers, readUser } from '../../../../actions/admin';
 import { listTeamOptions } from '../../../../actions/teams';
 import { ReadFailed } from '../../../../components/companies/read-failed';
@@ -59,13 +60,15 @@ export default async function PeoplePage({
   if (search.invite === '1') {
     const teams = await listTeamOptions();
     return teams.ok ? (
-      <InviteForm
-        // Another company chosen at the top starts it afresh: what one form sent is not the next's.
-        key={principal.entityIds.join()}
-        companies={companies}
-        roleKeys={[...STAFF_ROLE_KEYS]}
-        teamOptions={teams.data}
-      />
+      <DrawnFor>
+        <InviteForm
+          // Another company chosen at the top starts it afresh: what one form sent is not the next's.
+          key={principal.entityIds.join()}
+          companies={companies}
+          roleKeys={[...STAFF_ROLE_KEYS]}
+          teamOptions={teams.data}
+        />
+      </DrawnFor>
     ) : (
       <PeopleFrame canOpenRoles={canOpenRoles}>
         <ReadFailed failure={firstFailure(teams)} />

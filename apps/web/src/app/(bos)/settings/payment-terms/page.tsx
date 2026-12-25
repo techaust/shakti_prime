@@ -59,11 +59,13 @@ export default async function PaymentTermsPage({
   if (edit === 'terms') {
     const current = terms.data.templates.find((version) => version.segment === line);
     return (
-      <TermsEditor
-        company={company}
-        segment={line}
-        initial={current?.steps ?? terms.data.defaultSteps}
-      />
+      <DrawnFor>
+        <TermsEditor
+          company={company}
+          segment={line}
+          initial={current?.steps ?? terms.data.defaultSteps}
+        />
+      </DrawnFor>
     );
   }
   return (

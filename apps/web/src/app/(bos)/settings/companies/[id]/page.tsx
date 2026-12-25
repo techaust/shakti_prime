@@ -68,7 +68,12 @@ export default async function CompanyPage({
   }
   const company = companies.data.find((c) => c.id === entityId);
   if (company === undefined) notFound();
-  if (edit !== undefined) return <CompanyDetailsForm company={company} start={edit} />;
+  if (edit !== undefined)
+    return (
+      <DrawnFor>
+        <CompanyDetailsForm company={company} start={edit} />
+      </DrawnFor>
+    );
   return <WholeCompany company={company} />;
 }
 

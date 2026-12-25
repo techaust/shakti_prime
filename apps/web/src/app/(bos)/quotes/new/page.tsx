@@ -3,6 +3,7 @@ import { seesOthersSales } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { quoteSuggestion } from '../../../../actions/agents';
 import { listSalespeople } from '../../../../actions/orders';
 import { listQuoteLeads, loadQuoteForm } from '../../../../actions/quotes';
@@ -142,18 +143,20 @@ export default async function NewQuotePage({
   const { customerName, pipelineName, tierName } = form.data;
   const company = companies[entityId] ?? '';
   return (
-    <QuoteForm
-      builder={form.data}
-      setsLists={can('pricing.write', 'all')}
-      page={{
-        title: t('builder.for', { name: customerName }),
-        description:
-          tierName === null
-            ? t('builder.aboutNoList', { work: pipelineName, company })
-            : t('builder.about', { work: pipelineName, company, list: tierName }),
-        back,
-      }}
-      {...(suggestion === undefined ? {} : { suggestion: suggestion.data })}
-    />
+    <DrawnFor>
+      <QuoteForm
+        builder={form.data}
+        setsLists={can('pricing.write', 'all')}
+        page={{
+          title: t('builder.for', { name: customerName }),
+          description:
+            tierName === null
+              ? t('builder.aboutNoList', { work: pipelineName, company })
+              : t('builder.about', { work: pipelineName, company, list: tierName }),
+          back,
+        }}
+        {...(suggestion === undefined ? {} : { suggestion: suggestion.data })}
+      />
+    </DrawnFor>
   );
 }

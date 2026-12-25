@@ -1,6 +1,7 @@
 import { incentiveMonthAt } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { listIncentiveRules } from '../../../../../actions/incentives';
 import { IncentiveRuleForm } from '../../../../../components/hr/incentive-rule-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
@@ -57,13 +58,15 @@ export default async function NewIncentiveRulePage({
   const { rules } = list.data;
   const months = monthsToChoose(incentiveMonthAt(new Date()));
   return (
-    <IncentiveRuleForm
-      company={company}
-      from={rules.find((rule) => rule.id === query.from && !rule.archived)}
-      roleNames={Object.fromEntries(INCENTIVE_ROLE_KEYS.map((key) => [key, roleName(key)]))}
-      effects={ruleEffects(rules, months)}
-      newest={newestVersions(rules)}
-      months={months}
-    />
+    <DrawnFor>
+      <IncentiveRuleForm
+        company={company}
+        from={rules.find((rule) => rule.id === query.from && !rule.archived)}
+        roleNames={Object.fromEntries(INCENTIVE_ROLE_KEYS.map((key) => [key, roleName(key)]))}
+        effects={ruleEffects(rules, months)}
+        newest={newestVersions(rules)}
+        months={months}
+      />
+    </DrawnFor>
   );
 }

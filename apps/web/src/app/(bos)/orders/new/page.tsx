@@ -3,6 +3,7 @@ import { seesOthersSales } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { dealerOrderCredit, listOrderDealers, loadOrderForm } from '../../../../actions/orders';
 import { OrderForm } from '../../../../components/orders/order-form';
 import { OrderDealers } from '../../../../components/orders/order-dealers';
@@ -99,18 +100,20 @@ export default async function NewOrderPage({
   const { customerName, tierName } = form.data;
   const company = companies[entityId] ?? '';
   return (
-    <OrderForm
-      builder={form.data}
-      credit={credit.ok ? credit.data : null}
-      setsLists={can('pricing.write', 'all')}
-      page={{
-        title: t('builder.for', { name: customerName }),
-        description:
-          tierName === null
-            ? t('builder.aboutNoList', { company })
-            : t('builder.about', { company, list: tierName }),
-        back,
-      }}
-    />
+    <DrawnFor>
+      <OrderForm
+        builder={form.data}
+        credit={credit.ok ? credit.data : null}
+        setsLists={can('pricing.write', 'all')}
+        page={{
+          title: t('builder.for', { name: customerName }),
+          description:
+            tierName === null
+              ? t('builder.aboutNoList', { company })
+              : t('builder.about', { company, list: tierName }),
+          back,
+        }}
+      />
+    </DrawnFor>
   );
 }

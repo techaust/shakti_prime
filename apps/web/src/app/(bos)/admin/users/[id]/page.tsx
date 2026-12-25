@@ -72,14 +72,16 @@ export default async function PersonPage({
   const { user, leftSignIn } = person.data;
   if (change === 'roles' && userActions(user, principal.id).changeRoles) {
     return (
-      <RolesForm
-        // Another company chosen at the top starts it afresh: what one form saved is not the next's.
-        key={principal.entityIds.join()}
-        user={user}
-        companies={companies}
-        roleKeys={[...STAFF_ROLE_KEYS]}
-        teamOptions={teams.data}
-      />
+      <DrawnFor>
+        <RolesForm
+          // Another company chosen at the top starts it afresh: what one form saved is not the next's.
+          key={principal.entityIds.join()}
+          user={user}
+          companies={companies}
+          roleKeys={[...STAFF_ROLE_KEYS]}
+          teamOptions={teams.data}
+        />
+      </DrawnFor>
     );
   }
   const [sessions, phones, standing] = await Promise.all([

@@ -3,6 +3,7 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { getStockCountSheet } from '../../../../../actions/stock-counts';
 import { CountTasks } from '../../../../../components/inventory/counts/count-tasks';
 import { CountingScreen } from '../../../../../components/inventory/counts/counting-screen';
@@ -68,15 +69,17 @@ export default async function CountingPage({
   const { rows, bins, count } = sheet.data;
   return (
     <CountTasks entityId={entityId} countId={count.id} state={count.state}>
-      <CountingScreen
-        sheet={{ ...sheet.data, rows: shownRows(rows, askedBin) }}
-        binChoices={countBins(rows)}
-        shownBin={shownBin(rows, askedBin)}
-        allBins={rows.length <= ALL_BINS_UP_TO}
-        bins={bins}
-        canReview={can('inventory.stock.adjust', 'entity')}
-        ended={<CountEnded count={count} />}
-      />
+      <DrawnFor>
+        <CountingScreen
+          sheet={{ ...sheet.data, rows: shownRows(rows, askedBin) }}
+          binChoices={countBins(rows)}
+          shownBin={shownBin(rows, askedBin)}
+          allBins={rows.length <= ALL_BINS_UP_TO}
+          bins={bins}
+          canReview={can('inventory.stock.adjust', 'entity')}
+          ended={<CountEnded count={count} />}
+        />
+      </DrawnFor>
     </CountTasks>
   );
 }

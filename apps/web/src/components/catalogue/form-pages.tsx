@@ -1,5 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { DrawnFor } from '../shell/drawn-for';
 import { getItem, getKit, type CatalogueWrite } from '../../actions/catalogue';
 import { catalogueAccess, pricesAccess } from '../../screens/items-access';
 import {
@@ -62,7 +63,15 @@ async function NotNow({
 export async function NewRecordPage({ base, kind }: { base: ItemsBase; kind: CatalogueKind }) {
   const write = await writeOn(base, `/${kind}/new`);
   if (write !== 'now') return <NotNow base={base} kind={kind} write={write} />;
-  return kind === 'items' ? <ItemForm base={base} /> : <KitForm base={base} />;
+  return kind === 'items' ? (
+    <DrawnFor>
+      <ItemForm base={base} />
+    </DrawnFor>
+  ) : (
+    <DrawnFor>
+      <KitForm base={base} />
+    </DrawnFor>
+  );
 }
 
 /** Edit an item's details, or a kit. What is no longer sold is not changed. */
@@ -99,8 +108,12 @@ export async function EditRecordPage({
   if (!record.isActive) notFound();
   if (write !== 'now') return <NotNow base={base} kind={kind} write={write} record={record} />;
   return 'components' in record ? (
-    <KitForm base={base} kit={record} />
+    <DrawnFor>
+      <KitForm base={base} kit={record} />
+    </DrawnFor>
   ) : (
-    <ItemForm base={base} item={record} />
+    <DrawnFor>
+      <ItemForm base={base} item={record} />
+    </DrawnFor>
   );
 }
