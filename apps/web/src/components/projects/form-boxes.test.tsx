@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import type { ProjectStaffDto, SubsidyFlowDto } from '@shakti/contracts';
 import type { Route } from 'next';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, mount, settled, unmount } from '../../testing/mount';
@@ -37,8 +37,9 @@ vi.mock('../shell/form-page', () => ({
     </>
   ),
 }));
+const refresh = vi.hoisted(() => vi.fn());
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => ({ push: vi.fn(), refresh }),
   usePathname: () => '/projects',
 }));
 
@@ -46,6 +47,7 @@ const id = (n: number) => `01990000-0000-7000-8000-${n.toString(16).padStart(12,
 const project = { entityId: 1, id: id(1) };
 const back = { href: '/projects' as Route, label: 'Suresh Jat, Chomu' };
 const TODAY = '2026-12-24';
+const SENT_AT = '2026-12-20T05:00:00.000Z';
 const FLOW = {
   portalApplicationNo: 'NP-1',
   consumerNo: 'C/22',
@@ -118,7 +120,7 @@ describe('what a form of a project saves is what its boxes show', () => {
     mount(
       <AnswerForm
         project={project}
-        gate={{ id: id(2), gate: 'portal_registration' }}
+        gate={{ id: id(2), gate: 'portal_registration', submittedAt: SENT_AT }}
         own={own}
         load={null}
         papers={{ missing: '', href: '/projects' }}
@@ -369,9 +371,92 @@ describe('a form saved as a whole, once a colleague changed what it was opened o
   });
 });
 
+describe('an answer to papers that were sent again meanwhile', () => {
+  const { answer } = en.projects;
+  const again = '2026-12-23T09:30:00.000Z';
+  /** The page as it is read: again once the papers were sent again, with another load or none. */
+  function Page() {
+    const [load, setLoad] = useState<string | null>('5.00');
+    refresh.mockImplementation(() => {
+      setLoad(next);
+    });
+    return (
+      <AnswerForm
+        project={project}
+        gate={{
+          id: id(2),
+          gate: 'feasibility',
+          submittedAt: load === '5.00' ? SENT_AT : again,
+        }}
+        own={false}
+        load={load}
+        papers={{ missing: '', href: '/projects' }}
+        sent=""
+        today={TODAY}
+        back={back}
+      />
+    );
+  }
+  let next: string | null;
+  beforeEach(() => {
+    actions.approveSubsidyGate.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['submittedAt'],
+        by: { kind: 'person', name: 'Ravi' },
+        at: again,
+        now: { submittedAt: again },
+      },
+    });
+  });
+  afterEach(() => {
+    refresh.mockReset();
+  });
+
+  it('says so, keeps what was typed, shows the new load, and passes with it', async () => {
+    next = '7.50';
+    await mount(<Page />);
+    await type(answer.day, '21-12-2026');
+    await type(answer.load, '5');
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(sent(actions.approveSubsidyGate)).toMatchObject({ seen: { submittedAt: SENT_AT } });
+    expect(document.activeElement?.textContent).toContain(en.common.changed.heading);
+    expect(document.activeElement?.textContent).toContain(answer.papersSent);
+    expect([shows(answer.day), shows(answer.load)]).toEqual(['21-12-2026', '5']);
+    expect(document.body.textContent).toContain(answer.loadSentWith.replace('{load}', '7.5'));
+    await type(answer.load, '7.5');
+    actions.approveSubsidyGate.mockResolvedValue({ ok: true, data: {} });
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(sent(actions.approveSubsidyGate)).toMatchObject({
+      answeredOn: '2026-12-21',
+      sanctionedLoadKw: '7.5',
+      seen: { submittedAt: again },
+    });
+  });
+
+  it('sent again without a load, they can only be recorded as sent back', async () => {
+    next = null;
+    await mount(<Page />);
+    await type(answer.load, '5');
+    await click(button(answer.saveApproved));
+    await settled();
+    expect(document.body.textContent).toContain(answer.loadless);
+    expect(button(answer.saveReturned)).toBeDefined();
+  });
+});
+
 describe('the load the feasibility’s papers are sent with', () => {
   const { send, answer } = en.projects;
-  const gate = { id: id(2), gate: 'feasibility', state: 'pending', rejectionReason: null } as const;
+  const gate = {
+    id: id(2),
+    gate: 'feasibility',
+    state: 'pending',
+    rejectionReason: null,
+    submittedAt: null,
+  } as const;
 
   it('is asked for before they are sent', async () => {
     await mount(

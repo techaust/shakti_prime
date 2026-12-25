@@ -98,6 +98,22 @@ const page: Readonly<Record<string, (input: Input, person: Principal) => Promise
     );
     return details;
   },
+  'projects.subsidy.gate.approve': async ({ gateId }) => {
+    const [gate] = await asMigrator(
+      (m) => m<{ submittedAt: Date | null }[]>`
+        select submitted_at as "submittedAt" from subsidy_gates where id = ${String(gateId)}`,
+    );
+    return { submittedAt: gate?.submittedAt?.toISOString() ?? null };
+  },
+  'crm.commission_rule.set': async ({ partnerId }) => {
+    const [openRule] = await asMigrator(
+      (m) => m`
+        select basis, amount::text, effective_from::text as "effectiveFrom" from commission_rules
+         where partner_id is not distinct from ${partnerId === null ? null : String(partnerId)}::uuid
+           and archived_at is null and effective_to is null`,
+    );
+    return { openRule: openRule ?? null };
+  },
   'catalogue.pump_curve.set': async ({ itemId }) => ({
     curve: [
       ...(await asMigrator(

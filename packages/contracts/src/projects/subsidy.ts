@@ -167,7 +167,7 @@ export const ApproveSubsidyGateInput = z
     gateId: IdSchema,
     answeredOn: z.iso.date().optional(),
     sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
-    seen: SubsidyGateAsRead.strict().optional(),
+    seen: SubsidyGateAsRead.strict(),
   })
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;

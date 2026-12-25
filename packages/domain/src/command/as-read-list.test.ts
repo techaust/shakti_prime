@@ -29,7 +29,8 @@ const ASKS = `
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
-    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume`;
+    hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -100,9 +101,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'fix/fu-seen-areas': {
-    'crm.commission_rule.set': 'Settings, work: Commission',
-  },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
     'tally.connector.rotate': "Settings, systems: Tally's key",
@@ -118,10 +116,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.opportunity.stage.move': 'A lead: Move to a stage',
     'messaging.message.send': 'A chat: Send',
     'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-projects': {
-    'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
-    'documents.request.create': "A customer's papers: Ask for",
   },
   'feat/vs-visits': {
     'projects.slot.confirm': 'The schedule: Confirm a visit',

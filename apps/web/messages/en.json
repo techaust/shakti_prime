@@ -8060,6 +8060,8 @@
     "dateInvalid": "Enter a real date as DD-MM-YYYY.",
     "addCommissionRule": "Add a rule",
     "commissionSaved": "The commission rule is saved.",
+    "ruleGoing": "The rule that is still going",
+    "ruleGoingWords": "{basis}, {amount}. From {from}.",
     "sharedBy": "Every company shares this pipeline.",
     "ownBy": "Only {company} uses this pipeline.",
     "ownLabel": "{line}, {company}",
@@ -12403,7 +12405,9 @@
       "notAsked": "The message leaves these out, since they do not come from the customer: {papers}.",
       "confirm": "Ask on WhatsApp",
       "done": "The message is on its way.",
-      "customer": "the customer"
+      "customer": "the customer",
+      "missing": "Papers not filed yet",
+      "noneOfTheirs": "No paper this step still needs comes from the customer now, so there is nothing to ask for."
     },
     "resume": {
       "title": "Resume the project of {name}?",
@@ -12647,6 +12651,7 @@
       "saveReturned": "Record the return",
       "approvedDone": "The approval is recorded. The project moved on.",
       "returnedDone": "It is recorded that the papers came back.",
+      "papersSent": "Papers sent",
       "wrong": {
         "day": "Enter the day as DD-MM-YYYY.",
         "future": "The day cannot be later than today.",

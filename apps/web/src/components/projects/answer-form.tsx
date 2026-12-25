@@ -1,7 +1,8 @@
 'use client';
 
-import type { SubsidyGateDto } from '@shakti/contracts';
+import type { SubsidyGateAsRead, SubsidyGateDto } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Textarea, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { RadioField } from '@shakti/ui/radio-field';
 import { Section } from '@shakti/ui/section';
@@ -9,9 +10,12 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { approveSubsidyGate, rejectSubsidyGate } from '../../actions/subsidy';
+import { formatDateTime } from '../../screens/format';
 import { useFieldFailure } from '../screens/failure';
+import { useAsRead } from '../screens/use-as-read';
 import { useCommand } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
@@ -30,7 +34,8 @@ type Problem = 'day' | 'future' | 'load' | 'loadDiffers' | 'reason';
 /**
  * Record the answer (docs/runs/phase7/vs-projects.md, point 13): approved, with its day and for
  * the feasibility the load it allows, or sent back, with what they said, in one save. Whoever sent
- * the papers records only that they came back. The command decides again.
+ * the papers records only that they came back. The command decides again. When the papers were sent
+ * again meanwhile, an approval is refused once, and the page behind the notice shows the new ones.
  */
 export function AnswerForm({
   project,
@@ -43,7 +48,7 @@ export function AnswerForm({
   back,
 }: {
   project: { entityId: number; id: string };
-  gate: Pick<SubsidyGateDto, 'id' | 'gate'>;
+  gate: Pick<SubsidyGateDto, 'id' | 'gate' | 'submittedAt'>;
   /** The viewer sent these papers, so somebody else records an approval. */
   own: boolean;
   /** The load the papers were sent with; null when they went without one. */
@@ -62,6 +67,9 @@ export function AnswerForm({
   const asksLoad = gate.gate === 'feasibility';
   // An approval fixes the load the papers were sent with: with none, they first come back.
   const loadless = asksLoad && load === null;
+  const router = useRouter();
+  // As the form was opened: the page may be read again under it.
+  const [submittedAt] = useState(gate.submittedAt);
   const form = useProjectForm<{
     answer: Answer;
     day: string | undefined;
@@ -77,10 +85,17 @@ export function AnswerForm({
     back.href,
   );
   const { values, set } = form;
-  const approved = values.answer === 'approved';
+  // Papers sent again may have gone without a load, or be the viewer's own.
+  const answer = own || loadless ? 'returned' : values.answer;
+  const approved = answer === 'approved';
   const approve = useCommand(approveSubsidyGate);
   const reject = useCommand(rejectSubsidyGate);
-  const failure = approved ? approve.failure : reject.failure;
+  const { seen, changed, otherFailure } = useAsRead<SubsidyGateAsRead>(
+    { submittedAt },
+    approve.failure,
+    { submittedAt: { label: t('papersSent'), show: (at) => at && formatDateTime(at) } },
+  );
+  const failure = approved ? otherFailure : reject.failure;
   const { fieldError, formFailure } = useFieldFailure(failure, [
     'answeredOn',
     'sanctionedLoadKw',
@@ -117,8 +132,15 @@ export function AnswerForm({
           ...ref,
           answeredOn: values.day,
           ...(asksLoad ? { sanctionedLoadKw: values.load.trim() } : {}),
+          seen,
         },
         done,
+        {
+          onFailed: (refused) => {
+            // The load, the papers and who sent them stand on the page: they are read anew.
+            if (refused.asRead !== undefined) router.refresh();
+          },
+        },
       );
     } else {
       reject.run({ ...ref, reason: values.reason.trim() }, done);
@@ -158,10 +180,10 @@ export function AnswerForm({
         <RadioField<Answer>
           legend={t(portal ? 'questionPortal' : 'question')}
           name="answer"
-          value={values.answer}
-          onValueChange={(answer) => {
+          value={answer}
+          onValueChange={(next) => {
             setProblem(undefined);
-            set({ answer });
+            set({ answer: next });
           }}
           options={[
             {
@@ -253,10 +275,16 @@ export function AnswerForm({
             />
           </Field>
         )}
+        {changed === undefined || !approved ? null : <ChangedFacts {...changed} />}
         <ActFailure failure={formFailure} underForm />
       </form>
       <Section title={sentWords('packs')}>
-        <GatePack project={project} gateId={gate.id} canPrepare={false} version="" />
+        <GatePack
+          project={project}
+          gateId={gate.id}
+          canPrepare={false}
+          version={gate.submittedAt ?? ''}
+        />
       </Section>
       {form.question}
     </FormPage>

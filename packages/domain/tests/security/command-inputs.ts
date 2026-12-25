@@ -192,6 +192,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     basis: 'fixed',
     amount: '500.00',
     effectiveFrom: '2031-04-01',
+    seen: { openRule: null },
   },
   'crm.disposition.set': {
     entityId: 1,
@@ -1261,7 +1262,11 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
   'projects.subsidy.cancel': { entityId: 1, projectId: newId(), reason: 'customer withdrew' },
   'projects.subsidy.gate.submit': { entityId: 1, gateId: newId() },
   'projects.subsidy.gate.resubmit': { entityId: 1, gateId: newId() },
-  'projects.subsidy.gate.approve': { entityId: 1, gateId: newId() },
+  'projects.subsidy.gate.approve': {
+    entityId: 1,
+    gateId: newId(),
+    seen: { submittedAt: null },
+  },
   'projects.subsidy.gate.reject': { entityId: 1, gateId: newId(), reason: 'blurred bill' },
   // J10: a gate's pack for the electricity company is prepared by a person.
   'projects.subsidy.pack.prepare': { entityId: 1, gateId: newId() },

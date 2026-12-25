@@ -53,6 +53,7 @@ import { memoryLogger } from '../../src/ports/logger';
 import { listDocumentQueue, waitingDocumentCounts } from '../../src/queries/documents/queue';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
 import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 const E = 3;
 const OTHER = 4;
@@ -438,6 +439,33 @@ describe('documents.request.create', () => {
     expect(
       (await press({ requirementKeys: ['identity_proof', 'electricity_bill'] })).requirementKeys,
     ).toEqual(['electricity_bill', 'identity_proof']);
+  });
+
+  it('meets a paper being taken off: asks for those the page showed, as if it came first', async () => {
+    const customer = await customerProject();
+    await filePaper(customer, 'electricity_bill');
+    const [bill] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from documents
+                where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
+    );
+    const held = await heldCommand(executive, unfileDocument, {
+      entityId: E,
+      documentId: bill?.id,
+      reason: 'Another customer’s bill',
+    });
+    const met = await meets(held, () =>
+      executeCommand(manager, { entityIds: [E] }, requestDocuments, {
+        entityId: E,
+        projectId: customer.projectId,
+        stepKey: 'survey',
+        seen: { requirementKeys: ['identity_proof', 'site_photos'] },
+      }),
+    );
+    expect(met).toMatchObject({
+      waited: false,
+      refused: undefined,
+      other: { requirementKeys: ['identity_proof'], leftOut: ['site_photos'] },
+    });
   });
 
   it('refuses a customer it cannot reach on WhatsApp, before recording anything', async () => {

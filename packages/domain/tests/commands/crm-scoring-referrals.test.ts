@@ -37,6 +37,7 @@ import {
   listReferralPartners,
 } from '../../src/queries/crm/pipeline-settings';
 import { withOpened } from '../fixtures/opened';
+import { asShown } from '../as-shown';
 import { expectHeldToPage } from '../held-to-page';
 
 // Score rules are matched to a district of this run only, so rescoring never changes another
@@ -82,8 +83,8 @@ afterAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   );
 }
 

@@ -1168,7 +1168,7 @@ describe('papers sent again since they were read (AGENTS.md §5)', () => {
       entityId: E,
       projectId,
       ...APPLICATION,
-      shown: await openedOn(projectId),
+      seen: await openedOn(projectId),
     });
     await run(engineer, completeSubsidySurvey, { entityId: E, projectId });
     const gateId = gateOf(await flowOf(manager, projectId), 'portal_registration');
