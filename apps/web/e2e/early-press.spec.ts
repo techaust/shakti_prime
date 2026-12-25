@@ -1,5 +1,6 @@
 import type { Locator, Page, Request } from '@playwright/test';
 import {
+  accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
@@ -802,24 +803,24 @@ test.describe('the profile on a slow line', () => {
     await save.click();
     await expect(said(page)).toContainText(WAITS);
     parts.shell();
-    // The menu's own code comes with the page's part, and the press is over before that.
-    const account = page.getByRole('button', { name: /^Your account: / });
-    const menu = page
-      .getByRole('navigation', { name: 'Main screens' })
-      .getByRole('button', { name: 'Menu' });
-    await (await hydrated(projectName() === 'phone' ? menu : account)).click();
+    await hydrated(page.locator('[data-shell] header'));
+    // The menu itself opens only once the page's part is here; the press for it is heard at once.
+    await page
+      .getByRole('button', { name: projectName() === 'phone' ? 'Menu' : /^Your account: / })
+      .filter({ visible: true })
+      .click();
     await expect(said(page)).toHaveText(STOPPED);
     expect(await isReady(save)).toBe(false);
     parts.form();
-    if (projectName() === 'phone') await (await hydrated(account)).click();
+    await expect.poll(() => isReady(save)).toBe(true);
+    await (await accountButton(page)).click();
     await page.getByRole('menuitemradio', { name: 'Dark' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await expect.poll(() => isReady(save)).toBe(true);
-    await expect(save).not.toHaveAttribute('data-pressed-early');
+    // Behind the open menu the page is hidden from a screen reader, so it is asked by its marks.
+    await expect(page.locator('[data-pressed-early]')).toHaveCount(0);
     await expect(said(page)).toHaveText(STOPPED);
-    await page.waitForTimeout(500);
+    await expect(page.locator('input[name="name"]')).toHaveValue(who.name);
     expect(sent).toHaveLength(0);
-    await expect(page.getByLabel('Customer name')).toHaveValue(who.name);
     expect(await customersNamed(page, who.name)).toBe(0);
   });
 
