@@ -445,14 +445,18 @@ describe('org.channel.set: what the form of a number showed (AGENTS.md §5)', ()
       }),
     );
     const ahead = await lockerPid;
-    await vi.waitFor(async () => expect(await waitingFor(first.pid)).toBe(1), 10_000);
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid)).toBe(1);
+    }, 10_000);
     const press = toldOf(
       executeCommand(mine, {}, setEntityChannel, {
         ...put(three),
         seen: { numberE164: zero ?? '', providerRef: null, dltHeader: null, verified: false },
       }),
     );
-    await vi.waitFor(async () => expect(await waitingFor(first.pid, ahead)).toBe(2), 10_000);
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid, ahead)).toBe(2);
+    }, 10_000);
 
     await first.commit();
     const second = await heldCommand<EntityChannelDto>(
