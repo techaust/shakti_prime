@@ -1,9 +1,10 @@
 import { newId } from '@shakti/contracts';
-import { asMigrator, createTestUser, principalFor } from '@shakti/db/testing';
+import { asMigrator, createTestUser, onFormerNumber, principalFor } from '@shakti/db/testing';
 import {
   cancelSlot,
   mergeCustomers,
   moveSlot,
+  notifyEvent,
   unmergeCustomers,
   visitTimeWords,
 } from '@shakti/domain';
@@ -32,6 +33,7 @@ import {
   owner,
   prepareVisitMessages,
   projectOf,
+  question,
   relativeOf,
   run,
   sender,
@@ -41,6 +43,7 @@ import {
   toldTo,
   toldVisit,
   visitOf,
+  workers,
   writes,
   type Project,
   type Visit,
@@ -101,6 +104,20 @@ describe('a cancellation that did not go while another visit stood at its time',
     await deliver(await bookings(other), 3);
     expect(await notTold(project)).toEqual([manager.id]);
     expect(await cancellations(project)).toHaveLength(1);
+  });
+
+  it('and the question about the other visit says that not everybody can be told', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const first = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(first);
+    await deliver(await eventsOf([first]));
+    const sent = await sender().send((await cancellations(project))[0]?.id);
+    await relativeOf(c);
+    const other = await toldVisit(project, first.startsAt);
+    expect(await question(project, other)).toBe('queued');
+    await notDelivered(c, sent);
+    expect(await question(project, other)).toBe('queued_in_part');
   });
 
   it('when nobody knows whether the word for another visit of that time arrived: a call, and not the same words again', async () => {
@@ -305,6 +322,55 @@ describe('a notice goes once for one visit and one reason', () => {
     await asMigrator((m) => m`update users set status = 'suspended' where id = ${gone.id}`);
     await deliver(events);
     expect(await notTold(project)).toEqual([gone.id]);
+  });
+
+  it('and the two that ask for different people wait for one another', async () => {
+    const project = await projectOf(await customer());
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await cancelByHand(visit);
+    const ask = (cancelledBy: string) =>
+      run(workers(), notifyEvent, {
+        event: 'projects.visit.cancel_not_told',
+        entityId: E,
+        eventId: newId(),
+        projectId: project.projectId,
+        visitIds: [visit.id],
+        cancelledBy,
+        peopleTold: 1,
+      });
+    let both: Promise<unknown> = Promise.resolve();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        const [me] = await tx<{ pid: number }[]>`
+          select pg_backend_pid() as pid, pg_advisory_xact_lock(
+            hashtext('app.notice_visit_call_people'), hashtext(${project.projectId}))::text`;
+        let done = 0;
+        both = Promise.all([owner, manager].map((who) => ask(who.id).then(() => (done += 1))));
+        for (let waits = 0; waits === 0 && done < 2;) {
+          const [row] = await tx<{ waits: number }[]>`select count(*)::int as waits from pg_locks
+            where not granted and ${me?.pid ?? 0} = any (pg_blocking_pids(pid))`;
+          waits = row?.waits ?? 0;
+          await new Promise((resolve) => setTimeout(resolve, 20));
+        }
+        expect(done).toBe(0);
+      }),
+    );
+    await both;
+    expect(await notTold(project)).toHaveLength(1);
+  });
+
+  it('and no message goes once the office was asked, though they can be written to again', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await onFormerNumber(c.threadId ?? '');
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]));
+    expect(await notTold(project)).toEqual([manager.id]);
+    // They write on the number in use now.
+    await writes(c.waId, 'When do you come?');
+    await deliver(await eventsOf([visit]));
+    expect(await cancellations(project)).toEqual([]);
   });
 
   it('but again for a visit of the act that had nothing to call about then', async () => {

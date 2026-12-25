@@ -253,6 +253,18 @@ describe('nobody hears in the place of the person who was told', () => {
     expect(await notTold(project)).toEqual([manager.id]);
   });
 
+  it('nor of a move: the office calls', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await onFormerNumber(c.threadId ?? '');
+    await relativeOf(c);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await deliver((await bookings(visit)).slice(-1), 2);
+    expect(await messagesOf(project)).toHaveLength(1);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+  });
+
   /** The chat made another customer's, as when two joined by mistake are parted. */
   async function givenAway(threadId: string | null) {
     const stranger = await customer({ chat: false });
