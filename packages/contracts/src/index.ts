@@ -90,6 +90,7 @@ export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
+export * from './dto/home-day';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';

@@ -419,6 +419,15 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAnswers from '../../src/queries/home/answers';
+import * as homeCalls from '../../src/queries/home/calls';
+import * as homeConverter from '../../src/queries/home/converter';
+import * as homeGoods from '../../src/queries/home/goods';
+import * as homeOrders from '../../src/queries/home/orders';
+import { homePastDue } from '../../src/queries/home/past-due';
+import { homePeople } from '../../src/queries/home/people';
+import * as homeProjects from '../../src/queries/home/projects';
+import { homeWeek } from '../../src/queries/home/week';
 // RP1a the report library.
 import {
   readAdRoi,
@@ -1061,6 +1070,12 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
 };
 
+/** The request narrowed to its first company, as Home asks company by company. */
+const firstCompany = (ctx: RequestContext): RequestContext => ({
+  ...ctx,
+  entityIds: ctx.entityIds.slice(0, 1),
+});
+
 /**
  * Reads the app runs whose names the export check below does not match; each still runs on both
  * pools for every caller.
@@ -1156,6 +1171,40 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeMargins: (ctx) => homeMargins(ctx, new Date(NOW)),
   homeMarginsGroup: (ctx) => homeMarginsGroup(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
+  // Home's day: each read answers one company, so the request's first is asked.
+  homeCallbacks: (ctx) => homeCalls.homeCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeLateCallbacks: (ctx) => homeCalls.homeLateCallbacks(firstCompany(ctx), {}, new Date(NOW)),
+  homeNewLeads: (ctx) => homeCalls.homeNewLeads(firstCompany(ctx), {}, new Date(NOW)),
+  homePurchaseOrdersLate: (ctx) =>
+    homeGoods.homePurchaseOrdersLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveToDecide: (ctx) => homeAnswers.homeLeaveToDecide(firstCompany(ctx)),
+  homeClaimsToCheck: (ctx) => homeAnswers.homeClaimsToCheck(firstCompany(ctx)),
+  homeTeamCallbacks: (ctx) => homeCalls.homeTeamCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeTeamCallsLate: (ctx) => homeCalls.homeTeamCallsLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeChatsWaiting: (ctx) => homeCalls.homeChatsWaiting(firstCompany(ctx)),
+  homeLateFirstCalls: (ctx) => homeCalls.homeLateFirstCalls(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeadsWithoutOwner: (ctx) => homeCalls.homeLeadsWithoutOwner(firstCompany(ctx)),
+  homeLeadsHandedOver: (ctx) =>
+    homeConverter.homeLeadsHandedOver(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesToday: (ctx) => homeConverter.homeQuotesToday(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesUnanswered: (ctx) =>
+    homeConverter.homeQuotesUnanswered(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersPaymentLate: (ctx) =>
+    homeConverter.homeOrdersPaymentLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeHeldOrders: (ctx) => homeOrders.homeHeldOrders(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersByDay: (ctx) => homeOrders.homeOrdersByDay(firstCompany(ctx), new Date(NOW)),
+  homeUnpricedLists: (ctx) => homeOrders.homeUnpricedLists(firstCompany(ctx), {}, new Date(NOW)),
+  homePastDue: (ctx) => homePastDue(firstCompany(ctx), {}, new Date(NOW)),
+  homeLateProjects: (ctx) => homeProjects.homeLateProjects(firstCompany(ctx), {}, new Date(NOW)),
+  homeVisits: (ctx) => homeProjects.homeVisits(firstCompany(ctx), new Date(NOW)),
+  homeOwnVisits: (ctx) => homeProjects.homeOwnVisits(firstCompany(ctx), new Date(NOW)),
+  homeDispatches: (ctx) => homeGoods.homeDispatches(firstCompany(ctx), new Date(NOW)),
+  homeDispatchesWithoutEway: (ctx) => homeGoods.homeDispatchesWithoutEway(firstCompany(ctx)),
+  homeDispatchesToCollect: (ctx) => homeGoods.homeDispatchesToCollect(firstCompany(ctx)),
+  homePurchaseOrdersToApprove: (ctx) =>
+    homeGoods.homePurchaseOrdersToApprove(firstCompany(ctx), {}, new Date(NOW)),
+  homeWeek: (ctx) => homeWeek(firstCompany(ctx), new Date(NOW)),
+  homePeople: (ctx) => homePeople(firstCompany(ctx), {}, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.
