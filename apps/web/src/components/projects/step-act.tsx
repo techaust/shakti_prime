@@ -142,7 +142,10 @@ function StageDone({
   );
 }
 
-/** An end of the project: its question says what becomes of the visits still to come. */
+/**
+ * An end of the project: its question says what becomes of the visits still to come and, with a
+ * confirmed one among them, whether its customer is told.
+ */
 export function useEnd(project: ActedProject) {
   const [refused, setRefused] = useState<CommandFailure | undefined>();
   const visits = useVisitsToCome(refOf(project), refused);

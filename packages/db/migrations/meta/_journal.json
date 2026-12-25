@@ -3494,6 +3494,20 @@
       "when": 1798164107172,
       "tag": "0498_vs_settings_company_rules_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1798164108172,
+      "tag": "0499_vs_visits_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1798164109172,
+      "tag": "0500_vs_visits_rls",
+      "breakpoints": true
     }
   ]
 }

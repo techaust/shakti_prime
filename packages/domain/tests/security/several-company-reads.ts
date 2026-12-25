@@ -447,9 +447,11 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'loadFinishedProjects listFinishedProjects',
         'loadProjectBoard readProjectBoard',
       ],
-      'apps/web/src/actions/document-collection.ts': [
-        'loadWaitingDocumentCounts waitingDocumentCounts',
+      'apps/web/src/actions/approvals.ts': [
+        'loadApprovalsQueue readApprovalsQueue',
+        'loadPaperToCheck readPaperToCheck',
       ],
+      'apps/web/src/actions/schedule.ts': ['scheduleCounts scheduleCounts'],
       'apps/web/src/actions/field-jobs.ts': [
         'getArrivalRecord readArrivalRecord',
         'getHandoverSignature readHandoverSignature',
