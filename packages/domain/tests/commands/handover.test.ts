@@ -22,6 +22,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
 import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
+import { completeInboxItem } from '../../src/commands/agents/inbox';
 import { assignOpportunity } from '../../src/commands/crm/assign-opportunity';
 import { setCallerProfile, setPresence } from '../../src/commands/crm/caller-profiles';
 import { createLead } from '../../src/commands/crm/create-lead';
@@ -31,8 +32,11 @@ import { nurtureOpportunity } from '../../src/commands/crm/nurture-opportunity';
 import { reassignAllLeads } from '../../src/commands/crm/reassign-all';
 import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { listInbox } from '../../src/queries/agents/inbox';
 import { listCallerProfiles, loadOwnPresence } from '../../src/queries/crm/caller-profiles';
+import { loadCustomerHolder } from '../../src/queries/crm/customer-holder';
 import { executeQuery } from '../../src/command/execute';
+import { callBackIn } from '../fixtures/call-back-time';
 import { executeCommand } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
 
@@ -339,7 +343,7 @@ describe('the handover', () => {
     await run(converterX, setPresence, { entityId: CO, presence: 'present' });
     await run(converterY, setPresence, { entityId: CO, presence: 'away' });
     const lead = await newLead();
-    const due = new Date(Date.now() + 3 * 3_600_000).toISOString();
+    const due = callBackIn(3);
     await run(caller, createTask, {
       entityId: CO,
       opportunityId: lead.id,
@@ -404,6 +408,33 @@ describe('the handover', () => {
     expect(audited.length).toBeGreaterThan(0);
   });
 
+  it('tells whoever qualified the lead who has the customer now, by name alone', async () => {
+    const lead = await newLead();
+    const holder = (who: Principal, entityId = CO) =>
+      executeQuery(
+        who,
+        { entityIds: [entityId], requestId: newId() },
+        (context) => loadCustomerHolder(context, { entityId, accountId: lead.account.id }),
+        { name: 'customerHolder', pool: 'app_user' },
+      );
+    // Still the caller's own customer.
+    expect(await holder(caller)).toEqual({ name: null });
+    await run(teamLead, assignOpportunity, {
+      entityId: CO,
+      opportunityId: lead.id,
+      ownerId: converterY.id,
+    });
+    expect(await relationshipOwner(lead)).toBe(converterY.id);
+    expect(await holder(caller)).toEqual({ name: 'Yash Converter' });
+    // Their own customer now, and one the team lead may change: neither is a colleague's to name.
+    expect(await holder(converterY)).toEqual({ name: null });
+    expect(await holder(teamLead)).toEqual({ name: null });
+    // Another company knows of no such customer, and a role that adds no enquiries asks nothing.
+    expect(await holder(gmOther, 2)).toEqual({ name: null });
+    expect(code(await refusal(holder(caller, 2)))).toBe('forbidden');
+    expect(code(await refusal(holder(principalFor('hr_admin', [CO]))))).toBe('forbidden');
+  });
+
   it('holds the lock against another caller and still lets the team lead reassign', async () => {
     const lead = await newLead();
     await handOver(lead);
@@ -435,7 +466,7 @@ describe('the handover', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 5 * 3_600_000).toISOString(),
+      dueAt: callBackIn(5),
     });
     const eventId = newId();
     const first = await handOver(lead, eventId);
@@ -592,7 +623,7 @@ describe('the call tasks and the machine on a handover', () => {
     expect(hasGrant(workers.permissions, 'crm.lead.write', 'own')).toBe(false);
     await onlyPresent(converterY);
     const lead = await newLead();
-    const later = new Date(Date.now() + 6 * 3_600_000).toISOString();
+    const later = callBackIn(6);
     await run(caller, createTask, {
       entityId: CO,
       opportunityId: lead.id,
@@ -627,7 +658,7 @@ describe('the call tasks and the machine on a handover', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 3_600_000).toISOString(),
+      dueAt: callBackIn(1),
     });
     const stage = (await leadState(lead)).stage_id;
     const assign = (principal: Principal) =>
@@ -674,7 +705,7 @@ describe('crm.opportunity.assign from open and from nurture', () => {
       entityId: CO,
       opportunityId: lead.id,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 2 * 3_600_000).toISOString(),
+      dueAt: callBackIn(2),
     });
     await run(gm, assignOpportunity, {
       entityId: CO,
@@ -721,6 +752,87 @@ describe('crm.opportunity.assign from open and from nurture', () => {
     );
     expect(code(refused)).toBe('conflict');
     expect(reason(refused)).toBe('opportunity_transition_not_allowed');
+  });
+});
+
+describe('what the Team Lead was handed leaves their inbox with the lead', () => {
+  const items = (leadId: string) =>
+    asMigrator(
+      (m) => m<{ id: string; state: string; done_by: string | null; assignee_id: string }[]>`
+        select id, state, done_by, assignee_id from inbox_items
+         where subject_id = ${leadId} and kind = 'routed_work' order by created_at, id`,
+    );
+  const inbox = async (who: Principal) =>
+    (await asPrincipal(who, (ctx) => listInbox(ctx, { limit: 100 }))).items.map((i) => i.id);
+  /** A qualified lead with no converter free, handed to the Team Lead. */
+  async function handed() {
+    await asMigrator(
+      (m) => m`update caller_profiles set presence = 'away' where entity_id = ${CO}`,
+    );
+    const lead = await newLead();
+    expect(await handOver(lead)).toMatchObject({ outcome: 'team_lead', ownerId: teamLead.id });
+    const [item] = await items(lead.id);
+    if (item === undefined) throw new Error('nothing was handed over');
+    expect(await inbox(teamLead)).toContain(item.id);
+    return { lead, item: item.id };
+  }
+
+  it('when anybody who may gives the lead: closed by them, with its audit row', async () => {
+    const { lead, item } = await handed();
+    const other = await handed();
+    await run(gm, assignOpportunity, {
+      entityId: CO,
+      opportunityId: lead.id,
+      ownerId: converterX.id,
+    });
+    expect(await items(lead.id)).toMatchObject([{ state: 'done', done_by: gm.id }]);
+    expect(await inbox(teamLead)).not.toContain(item);
+    expect(await inbox(gm)).not.toContain(item);
+    // Another lead's stays where it is.
+    expect(await inbox(teamLead)).toContain(other.item);
+    const [trail] = await asMigrator(
+      (m) => m<{ command: string; actor: string; before: unknown; after: unknown }[]>`
+        select command, actor_principal_id as actor, before_json as before, after_json as after
+          from audit_logs where aggregate_type = 'inbox_item' and aggregate_id = ${item}
+         order by created_at desc, id desc limit 1`,
+    );
+    expect(trail).toMatchObject({
+      command: 'crm.opportunity.assign',
+      actor: gm.id,
+      before: { state: 'open' },
+      after: { state: 'done' },
+    });
+    // Whoever still has it open is told that it is dealt with.
+    expect(
+      code(await refusal(run(teamLead, completeInboxItem, { entityId: CO, itemId: item }))),
+    ).toBe('conflict');
+  });
+
+  it('when the platform hands the lead over later, and the next one is another item', async () => {
+    const { lead } = await handed();
+    await asMigrator(
+      (m) =>
+        m`update opportunities set locked_until = now() - interval '1 hour' where id = ${lead.id}`,
+    );
+    const again = await handOver(lead);
+    expect(again.outcome).toBe('team_lead');
+    const [first, second, ...more] = await items(lead.id);
+    expect(more).toEqual([]);
+    expect(first).toMatchObject({ state: 'done', done_by: workers.id });
+    expect(second).toMatchObject({ state: 'open', assignee_id: teamLead.id });
+  });
+
+  it('and is closed by no request that did not give the lead away', async () => {
+    const { lead, item } = await handed();
+    for (const who of [gm, teamLead, caller, gmOther]) {
+      const refused = await refusal(
+        asPrincipal(who, (ctx) =>
+          ctx.tx.execute(sql`select app.close_routed_work(${CO}::smallint, ${lead.id}::uuid)`),
+        ),
+      );
+      expect((refused as { cause?: { code?: string } } | undefined)?.cause?.code).toBe('42501');
+    }
+    expect(await inbox(teamLead)).toContain(item);
   });
 });
 
@@ -876,7 +988,7 @@ describe('crm.lead.reassign_all', () => {
           entityId: CO,
           opportunityId: lead.id,
           kind: 'callback',
-          dueAt: new Date(Date.now() + 4 * 3_600_000).toISOString(),
+          dueAt: callBackIn(4),
         });
       }
       mine.push(lead);

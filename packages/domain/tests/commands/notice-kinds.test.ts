@@ -38,6 +38,7 @@ class Undo extends Error {}
 const TABLES = [
   'calls',
   'cmc_register',
+  'crew_members',
   'customer_loans',
   'dispatches',
   'duplicate_candidates',
@@ -57,6 +58,7 @@ const TABLES = [
   'sales_orders',
   'schedule_slots',
   'tasks',
+  'unavailability',
   'whatsapp_threads',
 ];
 
@@ -433,15 +435,18 @@ const CASES: Partial<Record<NoticeType, Case>> = {
     settles: { 'the goods arrived': state('dispatches', 'dispatch', D, 'delivered') },
   },
   visit_assigned: {
-    open: (tx) =>
-      put(tx, 'schedule_slots', {
+    // Theirs through their crew.
+    open: async (tx) => {
+      await put(tx, 'schedule_slots', {
         id: visit.id,
         project_id: P,
-        engineer_id: person,
+        crew_id: M,
         state: 'confirmed',
         starts_at: visit.startsAt,
         ends_at: at(22),
-      }),
+      });
+      await put(tx, 'crew_members', { id: D, crew_id: M, person_id: person });
+    },
     notice: {
       subjectType: 'project',
       subjectId: P,
@@ -456,7 +461,11 @@ const CASES: Partial<Record<NoticeType, Case>> = {
       },
       'somebody else’s': {
         touched: ['schedule_slot', X],
-        change: (tx) => set(tx, 'schedule_slots', X, { engineer_id: other }),
+        change: (tx) => set(tx, 'schedule_slots', X, { crew_id: null, engineer_id: other }),
+      },
+      'off the crew': {
+        touched: ['crew', M],
+        change: (tx) => tx`delete from crew_members where id = ${D}`,
       },
     },
   },
@@ -490,6 +499,56 @@ const CASES: Partial<Record<NoticeType, Case>> = {
         change: (tx) => tx`delete from project_assignments where project_id = ${P}`,
       },
       'the project is over': state('projects', 'project', P, 'cancelled'),
+    },
+  },
+  visit_person_away: {
+    open: async (tx) => {
+      await project(tx);
+      await put(tx, 'schedule_slots', {
+        id: X,
+        project_id: P,
+        engineer_id: other,
+        state: 'confirmed',
+        starts_at: at(20),
+        ends_at: at(22),
+      });
+      await put(tx, 'unavailability', {
+        id: M,
+        person_id: other,
+        starts_at: at(10),
+        ends_at: at(30),
+      });
+    },
+    notice: { subjectType: 'project', subjectId: P, key: `visit_person_away:${X}:${M}` },
+    settles: {
+      'somebody else goes': {
+        touched: ['schedule_slot', X],
+        change: (tx) => set(tx, 'schedule_slots', X, { engineer_id: person }),
+      },
+      'another day': {
+        touched: ['schedule_slot', X],
+        change: (tx) => set(tx, 'schedule_slots', X, { starts_at: at(40), ends_at: at(42) }),
+      },
+      cancelled: state('schedule_slots', 'schedule_slot', X, 'cancelled'),
+      'not away after all': {
+        touched: ['project', P],
+        change: (tx) => tx`delete from unavailability where id = ${M}`,
+      },
+    },
+  },
+  project_site_missing: {
+    open: (tx) => project(tx),
+    notice: { subjectType: 'project', subjectId: P },
+    settles: {
+      'the site is entered': {
+        touched: ['project', P],
+        change: (tx) => set(tx, 'projects', P, { site_id: newId() }),
+      },
+      closed: state('projects', 'project', P, 'cancelled'),
+      'somebody else’s': {
+        touched: ['project', P],
+        change: (tx) => set(tx, 'projects', P, { owner_id: other }),
+      },
     },
   },
   project_order_cancelled: {

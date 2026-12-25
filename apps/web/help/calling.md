@@ -1,19 +1,22 @@
 # Calling
 
-Your leads to call, the most urgent first: callbacks that are due, then new leads.
+Your leads to call, one at a time: calls that are due first, then new leads. A team lead sees the team first, with the person most behind at the top.
 
-## How to work the queue
+## How to work the list
 
-1. Press **N** for the next lead.
-2. Press **D** to see the number, or call from the screen if your phone is set up for it.
-3. After the call, press **1** to **9** for how the call went, add a note and save.
-4. Set a callback when the customer asks you to call again.
+1. The first lead is open. Press **Call**, or **D**. Your own phone rings first where your company has a line; else you see the number and dial it.
+2. After the call, press what happened, or its number from **1** to **9**.
+3. The next lead opens by itself. For ten seconds you can press **Undo**, and nothing is recorded.
+4. Under **More** you can skip a lead, give it to someone else or follow it up later.
 
 ## Good to know
 
-- Press **/** to search for a lead in your queue.
-- Calls are made only in the allowed calling hours, and numbers that asked for no calls are kept out.
+- Press **/** to find a lead, and **N** to go to the next one.
+- The tick beside the outcomes turns the keys off, on this computer only.
+- Calls are made only in the allowed calling hours. When a customer may not be called, the page says why.
+- If you called from another phone, the page asks whether to save the result. Press **Save it**.
+- When you go on before you choose how a call went, a message names the customer until you do.
 - If a call is not saved after you have gone on, a message names the customer. Open the lead from it to save the call.
-- When your company's calling from the screen is turned off, see the number and dial it on your own phone.
+- When a customer asks for no more calls, choose it under **More**.
 - A lead you qualify goes to a Lead Converter who is present and has room.
-- Your progress against your targets shows on [Home](/home).
+- With no signal the page says so, and reads what is missing again when the signal is back.

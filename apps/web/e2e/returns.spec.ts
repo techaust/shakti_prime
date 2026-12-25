@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import {
+  chooseMore,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -8,6 +9,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { pickMore } from './support/sales';
 import { RETURNS_IDS, RETURNS_JOURNEY, SNAPSHOT_VENDORS } from './support/users';
 
 // R2 returns and the surplus pool (docs/03-roadmap-appendix/phase3.md §9.1). The Inventory Manager
@@ -47,7 +49,7 @@ test.describe('returns and leftover stock', () => {
       const pump = RETURNS_JOURNEY.pump[project].name;
       const [kept, broken] = RETURNS_JOURNEY.serials[project];
       await page.goto(`/inventory/dispatch/${id(11)}`);
-      await (await hydrated(page.getByRole('link', { name: 'Record a return' }))).click();
+      await chooseMore(page, /^More about dispatch \d+$/, 'Record a return');
       await expect(
         page.getByRole('heading', { level: 1, name: /^Return from dispatch \d+$/ }),
       ).toBeVisible();
@@ -99,7 +101,7 @@ test.describe('returns and leftover stock', () => {
     test('logs leftovers from the dispatch into leftover stock', async ({ page }) => {
       const project = projectName();
       await page.goto(`/inventory/dispatch/${id(11)}`);
-      await (await hydrated(page.getByRole('link', { name: 'Log leftovers' }))).click();
+      await chooseMore(page, /^More about dispatch \d+$/, 'Log leftovers');
       await expect(
         page.getByRole('heading', { level: 1, name: /^Leftovers from dispatch \d+$/ }),
       ).toBeVisible();
@@ -115,7 +117,7 @@ test.describe('returns and leftover stock', () => {
     test('a later dispatch suggests the leftovers, takes them and leaves', async ({ page }) => {
       const project = projectName();
       const panel = RETURNS_JOURNEY.panel[project].name;
-      await page.goto(`/orders/1/${id(12)}`);
+      await page.goto(`/orders/1/${id(12)}?view=dispatch`);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
       await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
@@ -133,11 +135,10 @@ test.describe('returns and leftover stock', () => {
       await dialog.getByRole('button', { name: 'Use leftover stock' }).click();
       await expect(dialog).toBeHidden();
       await expect(leftovers.getByText('1 taken for this dispatch')).toBeVisible();
-      // The rest is picked from the godown as usual: the line is the one open, chosen already.
-      await page.getByRole('button', { name: 'Pick', exact: true }).click();
-      await expect(page.getByText('Everything is picked.', { exact: false })).toBeVisible();
-      await page.getByRole('link', { name: 'Back to the dispatch' }).click();
-      await dialogDo(page, 'Mark ready', 'Mark ready');
+      // The rest is picked from the godown as usual: the line is the one in hand.
+      await (await hydrated(page.getByRole('button', { name: 'Save', exact: true }))).click();
+      await expect(page.getByRole('heading', { name: 'Everything is picked' })).toBeVisible();
+      await dialogDo(page, 'Mark it ready', 'Mark ready');
       await dialogDo(page, 'Send off', 'Send off');
       await expect(page.getByText('On the road', { exact: true }).first()).toBeVisible();
     });
@@ -187,8 +188,8 @@ test.describe('returns and leftover stock', () => {
 
     test('cancels the order wholly returned', async ({ page }) => {
       await page.goto(`/orders/1/${id(13)}`);
-      await (await hydrated(page.getByRole('button', { name: 'Cancel the order' }))).click();
-      const dialog = page.getByRole('dialog');
+      await pickMore(page, 'Cancel this order');
+      const dialog = page.getByRole('alertdialog');
       await dialog.getByLabel('Why it is cancelled').fill('The customer returned every item');
       await dialog.getByRole('button', { name: 'Cancel the order' }).click();
       await expect(page.getByText('Order cancelled.')).toBeVisible();

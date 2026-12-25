@@ -12,6 +12,7 @@ import en from '../../messages/en.json';
 import {
   ACTION_FILTERS,
   actionKey,
+  activityAsked,
   auditChanges,
   auditWindow,
   CONFIRM_METHODS,
@@ -23,6 +24,37 @@ import {
 } from './audit';
 import { istToday } from './ist';
 import { wordsOf } from './words';
+
+describe('what the Activity log’s address asks for', () => {
+  const now = new Date('2026-12-24T06:00:00.000Z');
+  const week = { from: '2026-12-18', to: '2026-12-24' };
+
+  it('opens on the last seven days, and keeps dates that make a window', () => {
+    expect(activityAsked({}, now).dates).toEqual(week);
+    const own = activityAsked({ from: '2026-11-01', to: '2026-11-30' }, now);
+    expect(own.dates).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+    expect(own.asked.to).toBe('2026-12-01T00:00:00+05:30');
+  });
+
+  it('falls back to the last seven days for dates that make none', () => {
+    for (const [from, to] of [
+      ['2026-12-10', '2026-12-01'],
+      ['2026-01-01', '2026-12-01'],
+      ['yesterday', '2026-12-01'],
+    ]) {
+      expect(activityAsked({ from, to }, now).dates).toEqual(week);
+    }
+    expect(activityAsked({ from: '2026-12-01' }, now).dates).toEqual(week);
+  });
+
+  it('narrows by a result and an action there are, and by nothing else', () => {
+    const asked = activityAsked({ result: 'denied', action: 'crm.lead.create' }, now).asked;
+    expect(asked).toMatchObject({ outcome: 'denied', command: 'crm.lead.create' });
+    const odd = activityAsked({ result: 'any', action: 'toString' }, now).asked;
+    expect(odd).not.toHaveProperty('outcome');
+    expect(odd).not.toHaveProperty('command');
+  });
+});
 
 describe('the Activity log window', () => {
   it('opens on the last seven days in India, today included', () => {

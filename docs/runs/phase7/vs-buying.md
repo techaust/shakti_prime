@@ -8,6 +8,9 @@
 | Usage | the brief drafted by seat 5 (lane 544) as part B of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746); begun by seat 3 (lane 768), the early check by seat 17 (lane 792), Opus 5.6 at high |
 | State | built, reviewed twice, and the fix round done: its report is the last entry of the Report |
 | Next step | the whole security suite once on a fresh database (54331 has to be made anew); each reviewer looks again at their own; `fix/fu-as-read-a`'s rows for this area in the last round; then the owner's `checks-ok` for the two checks files, and the pictures in the Playwright image |
+| Usage | the brief drafted by seat 5 (lane 544) as part B of [vs-stock](vs-stock.md), Opus 5.6; moved here by seat 17 (lane 746) |
+| State | brief drafted; waits for the fix slices vs-stock names for part B |
+| Next step | the early check |
 
 ## Brief
 This is part B of the brief of [vs-stock](vs-stock.md), moved here word for word; the points and the reads keep their numbers. What all parts share stays in that file and binds this slice too: what to read first, the split and its addresses, what it waits for, the rules for every screen, what a read must keep to, the early check, the journeys and their weight, the files two slices use, what not to touch, the review checklist, what is built beside it and how the slice runs. Its reports are `report: vs-buying <stage>`, in this file. The marks **(lead to confirm)** are answered by [visual-borders §2](visual-borders.md#2-the-marked-choices), the rows `stock`, which hold where this brief says otherwise.
@@ -794,3 +797,4 @@ The form's rate boxes and the new order's, given to everybody, change nothing a 
 **Not checked:** the whole security suite, whole typecheck and lint by me; the journeys and the Linux pictures; Lighthouse; a letter really sent; a PDF really printed (here it stays at *being prepared*); a real phone, camera or handheld scanner; a screen reader; `.xlsx` files; D7's time measured again; the archive carried out while a colleague writes an order.
 
 **Slips of mine:** I read `docker ps` and the log of my own database once each, though the brief keeps docker from me. A command that would have stopped servers by their name was refused before it ran, and I ended mine by its number. For a minute a link of my scratch folder stood in `packages/domain/node_modules`. Nothing was changed by any of them. My invented vendors, orders and imports stand in this slot's database, which needs to be made fresh before the pictures.
+## Review

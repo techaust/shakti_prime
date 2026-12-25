@@ -44,6 +44,13 @@ export const agentConfigs = pgTable(
     // Executive changes the autonomy afterwards, so the agents screen shows the last demotion.
     demotedAt: timestamp('demoted_at', { withTimezone: true }),
     demotionCause: text('demotion_cause'),
+    // Who switched it off, and when, while it is off: written by the table's own trigger, so a
+    // later change of the same row (a daily limit) never passes for the stop.
+    stoppedAt: timestamp('stopped_at', { withTimezone: true }),
+    stoppedBy: uuid('stopped_by').references(() => principals.id),
+    // When its daily limit was last raised, or first given: a run refused for the limit before that
+    // says nothing of the limit there is now. Written by the same trigger.
+    limitRaisedAt: timestamp('limit_raised_at', { withTimezone: true }),
     ...timestamps,
     ...actorsRequired,
   },
@@ -360,6 +367,10 @@ export const inboxItems = pgTable(
     index('inbox_items_entity_open_idx').on(t.entityId, t.state, t.createdAt, t.id),
     // The items about one lead or customer: the retention job reads and clears their notes.
     index('inbox_items_subject_idx').on(t.subjectId),
+    // What was decided lately, over one company or several, read backwards for the latest first.
+    index('inbox_items_done_idx')
+      .on(t.doneAt, t.id)
+      .where(sql`${t.state} = 'done'`),
   ],
 );
 

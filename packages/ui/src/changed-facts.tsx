@@ -49,8 +49,11 @@ function Notice({
 }: Omit<ChangedFactsProps, 'attempt'>) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     box.current?.focus();
+    // The browser shows a notice taller than a phone's screen from its middle: it begins at the top.
+    heading.current?.scrollIntoView({ block: 'nearest' });
   }, []);
   return (
     <div
@@ -67,7 +70,7 @@ function Notice({
       />
       {/* With large text on a small phone the words go under the icon and keep their width. */}
       <div className="flex min-w-0 grow basis-0 flex-col gap-3 break-words max-md:basis-40">
-        <p id={`${id}-title`} className="text-text font-semibold">
+        <p ref={heading} id={`${id}-title`} className="text-text font-semibold">
           {title}
         </p>
         <div id={`${id}-words`} className="flex flex-col gap-3">

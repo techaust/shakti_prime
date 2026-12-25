@@ -22,6 +22,8 @@ function valuePages(dir = bos): string[] {
 
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
+  // An assistant is the group's: its page has a box for the company its settings are of.
+  '/admin/agents/[agent]',
   '/admin/roles/[roleKey]',
   // A person may work in several companies, and is found in each of theirs being viewed.
   '/admin/users/[id]',
@@ -116,6 +118,7 @@ describe('recordAddress', () => {
   it('names the company of the record, once', () => {
     expect(recordAddress(`/orders/2/${ID}`, '', 2)).toBe(`/orders/2/${ID}`);
     expect(recordAddress(`/orders/2/${ID}`, 'tab=stock', 2)).toBe(`/orders/2/${ID}?tab=stock`);
+    expect(recordAddress(`/projects/schedule/2/${ID}`, '', 2)).toBe(`/projects/schedule/2/${ID}`);
     expect(recordAddress(`/inventory/serials/${ID}`, 'company=1', 3)).toBe(
       `/inventory/serials/${ID}?company=3`,
     );

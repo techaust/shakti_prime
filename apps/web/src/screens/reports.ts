@@ -1,12 +1,10 @@
-// RP1a the report library (docs/03-roadmap-appendix/phase6.md §5, PRD RPT-01 and RPT-02): which
-// reports the library lists and what each needs, the filters a report's address carries, and each
-// report as one table of headings and cells, so its page and its downloaded file read the same.
-// Pure, so the pages, the screens and their tests share it. Amounts and counts go to the file as
-// plain numbers, which a spreadsheet adds up.
+// The reports over a period as their downloaded files write them (docs/03-roadmap-appendix/phase6.md
+// §5, PRD RPT-02): one table of headings and cells for each, under the figures its page shows. Pure,
+// so the download and the tests share it. Amounts and counts go to the file as plain numbers, which
+// a spreadsheet adds up. The library is the domain's (`reportLibrary()`).
 
 import type {
   FunnelGroup,
-  PermissionGrant,
   QuoteOrderGroup,
   ReportDto,
   ReportKey,
@@ -16,9 +14,8 @@ import type {
   SubsidyStage,
 } from '@shakti/contracts';
 import { csvText } from './csv';
-import { FUNNEL_GROUPS, QUOTE_ORDER_GROUPS, REPORT_PERIOD_DAYS_MAX } from './contract-values';
 
-/** The reports read over a period, each on its own page at `/reports/<key>`. */
+/** The reports read over a period, by the key of their download. */
 export const PERIOD_REPORTS = [
   'funnel',
   'ad_roi',
@@ -29,97 +26,6 @@ export const PERIOD_REPORTS = [
   'subsidy_status',
 ] as const satisfies readonly ReportKey[];
 export type PeriodReportKey = (typeof PERIOD_REPORTS)[number];
-
-/** A report of the library's: its period reports, and the two views that have their own pages. */
-export type LibraryKey =
-  | PeriodReportKey
-  | 'stock_valuation'
-  | 'ageing'
-  // RP1b: the job-cost variance's own page, and HR3's incentives.
-  | 'job_cost_variance'
-  | 'incentive_statements';
-
-export interface LibraryEntry {
-  key: LibraryKey;
-  href: string;
-  /** Every grant the report needs besides `reports.read`, as its query checks them. */
-  requires: readonly PermissionGrant[];
-  /** One of these at least, besides `requires` (RP1b's incentive statements). */
-  anyOf?: readonly PermissionGrant[];
-}
-
-/**
- * The library in its order (BLUEPRINT §8.10). The stock valuation and the payments due by age
- * are their own screens, listed with the grants their menu entries need.
- */
-export const REPORT_LIBRARY: readonly LibraryEntry[] = [
-  { key: 'funnel', href: '/reports/funnel', requires: [{ key: 'crm.lead.read', scope: 'own' }] },
-  { key: 'ad_roi', href: '/reports/ad_roi', requires: [{ key: 'crm.lead.read', scope: 'own' }] },
-  {
-    key: 'quote_to_order',
-    href: '/reports/quote_to_order',
-    requires: [{ key: 'crm.lead.read', scope: 'own' }],
-  },
-  {
-    key: 'fulfilment',
-    href: '/reports/fulfilment',
-    // The orders, opened as loan status opens them, and their dispatches as the Dispatch tab
-    // lists them.
-    requires: [
-      { key: 'crm.account.read', scope: 'own' },
-      { key: 'crm.lead.read', scope: 'own' },
-      { key: 'inventory.stock.read', scope: 'own' },
-    ],
-  },
-  {
-    key: 'project_cycle',
-    href: '/reports/project_cycle',
-    requires: [{ key: 'projects.read', scope: 'own' }],
-  },
-  {
-    key: 'loan_status',
-    href: '/reports/loan_status',
-    // The loans, and the customer orders they belong to, opened with their leads.
-    requires: [
-      { key: 'crm.account.read', scope: 'own' },
-      { key: 'crm.lead.read', scope: 'own' },
-    ],
-  },
-  {
-    key: 'subsidy_status',
-    href: '/reports/subsidy_status',
-    // The applications, read with their projects as the Subsidy tab reads them.
-    requires: [{ key: 'projects.read', scope: 'own' }],
-  },
-  {
-    key: 'stock_valuation',
-    href: '/inventory/valuation',
-    requires: [
-      { key: 'inventory.stock.read', scope: 'entity' },
-      { key: 'finance.cost.read', scope: 'entity' },
-    ],
-  },
-  { key: 'ageing', href: '/finance/ageing', requires: [{ key: 'finance.read', scope: 'own' }] },
-  // RP1b: the job-cost variance (FN6's queries need both grants for the company), and the
-  // incentive statements, HR3's screen, for a reader of every payee's (the Executive and HR).
-  {
-    key: 'job_cost_variance',
-    href: '/reports/job-cost-variance',
-    requires: [
-      { key: 'finance.cost.read', scope: 'entity' },
-      { key: 'finance.read', scope: 'entity' },
-    ],
-  },
-  {
-    key: 'incentive_statements',
-    href: '/hr/incentives',
-    requires: [],
-    anyOf: [
-      { key: 'hr.incentive.read', scope: 'all' },
-      { key: 'hr.incentive.manage', scope: 'all' },
-    ],
-  },
-];
 
 export function isPeriodReport(key: string): key is PeriodReportKey {
   return (PERIOD_REPORTS as readonly string[]).includes(key);
@@ -134,56 +40,6 @@ const SEGMENTS = [
 
 /** The business lines a report may be narrowed to. */
 export const REPORT_SEGMENTS = SEGMENTS;
-
-/** The groupings a report offers; none for a report that is not grouped. */
-export function reportGroups(key: PeriodReportKey): readonly (FunnelGroup | QuoteOrderGroup)[] {
-  if (key === 'funnel') return FUNNEL_GROUPS;
-  if (key === 'quote_to_order') return QUOTE_ORDER_GROUPS;
-  return [];
-}
-
-/** Whether a report may be narrowed to one business line. */
-export function hasSegment(key: PeriodReportKey): boolean {
-  return key === 'funnel' || key === 'quote_to_order';
-}
-
-const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const one = (value: string | string[] | undefined) => (typeof value === 'string' ? value : '');
-
-/**
- * The filters a report's address carries (`?from=&to=&group=&segment=`), as the report's query
- * takes them: a date in `YYYY-MM-DD` form, a grouping the report offers and a business line.
- * Anything else is left out, so the query's own defaults apply (this month, its first grouping).
- */
-export function reportFilters(
-  key: PeriodReportKey,
-  query: Record<string, string | string[] | undefined>,
-): Record<string, string> {
-  const filters: Record<string, string> = {};
-  const from = one(query.from);
-  const to = one(query.to);
-  if (DATE.test(from)) filters.from = from;
-  if (DATE.test(to)) filters.to = to;
-  const group = one(query.group);
-  if ((reportGroups(key) as readonly string[]).includes(group)) filters.groupBy = group;
-  const segment = one(query.segment);
-  if (hasSegment(key) && (SEGMENTS as readonly string[]).includes(segment)) {
-    filters.segment = segment;
-  }
-  return filters;
-}
-
-const DAY_MS = 86_400_000;
-
-/**
- * What is wrong with a period a person typed, before it is asked for: an end before the start, or
- * longer than a report reads. The query refuses both too.
- */
-export function periodProblem(from: string, to: string): 'backwards' | 'tooLong' | undefined {
-  if (to < from) return 'backwards';
-  const days = (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS + 1;
-  return days > REPORT_PERIOD_DAYS_MAX ? 'tooLong' : undefined;
-}
 
 /** One cell of a report: its words, a count, an amount in rupees, or a number with decimals. */
 export type ReportCell =
@@ -250,7 +106,11 @@ export function reportTable(report: PeriodReport, words: ReportWords): ReportTab
     case 'funnel': {
       const group = report.groupBy;
       const name = (key: string | null, label: string | null) =>
-        key === null ? words.noneOf(group) : (label ?? key);
+        group === 'segment'
+          ? words.segment(key ?? '')
+          : key === null
+            ? words.noneOf(group)
+            : (label ?? key);
       const figures = (r: typeof report.totals) => [
         count(r.leads),
         count(r.qualified),
@@ -342,7 +202,10 @@ export function reportTable(report: PeriodReport, words: ReportWords): ReportTab
     }
     case 'project_cycle':
       return {
-        columns: columns(['step', 'done', 'skipped', 'open', 'medianDays'], 1),
+        columns: columns(
+          ['step', 'done', 'skipped', 'open', 'medianDays', 'slowDays', 'waitingNow'],
+          1,
+        ),
         rows: report.rows.map((r) => ({
           key: r.key,
           cells: [
@@ -351,6 +214,8 @@ export function reportTable(report: PeriodReport, words: ReportWords): ReportTab
             count(r.skipped),
             count(r.open),
             decimal(r.medianDays),
+            decimal(r.p90Days),
+            count(r.waitingNow),
           ],
         })),
         totals: null,

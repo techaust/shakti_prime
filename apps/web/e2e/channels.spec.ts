@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, expectNoAxeViolations, hydrated, signedInAs, test } from './support/fixtures';
+import { leadHeading, searchFor } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { chooseFromMore, openCompany } from './support/settings';
 
@@ -35,15 +36,10 @@ async function addLead(page: Page, first: string, company?: string): Promise<str
 
 /** Opens a lead in the Cold Caller workspace through its search. */
 async function openInWorkspace(page: Page, name: string): Promise<void> {
-  await page.goto('/calling');
-  await expect(page.getByRole('heading', { name: 'Calling', level: 1 })).toBeVisible();
-  const search = await hydrated(page.getByRole('searchbox', { name: /Find a lead/ }));
-  await search.fill(name);
-  await search.press('Enter');
-  const hit = page.getByRole('list', { name: 'Leads found' }).getByRole('button').first();
-  await expect(hit).toContainText(name);
-  await hit.click();
-  await expect(page.getByRole('heading', { name, level: 2 })).toBeVisible();
+  // An Executive's Calling opens on the team; their own calls are one press away.
+  await page.goto('/calling?view=mine');
+  await (await searchFor(page, name)).click();
+  await expect(leadHeading(page, name)).toBeVisible();
 }
 
 test.describe('company numbers as an Executive', () => {
@@ -187,7 +183,9 @@ test.describe('company numbers as an Executive', () => {
 
     const lead = await addLead(page, 'Ghanshyam Sharma', 'RCREF');
     await openInWorkspace(page, lead);
-    await expect(page.getByRole('region', { name: 'Call from the screen' })).toBeVisible();
+    await expect(
+      page.getByText('To call from the screen, add the phone you take calls on.'),
+    ).toBeVisible();
 
     const off = await turn('off');
     await expect(off.getByText(/They dial each number by hand/)).toBeVisible();
@@ -195,11 +193,10 @@ test.describe('company numbers as an Executive', () => {
     await openInWorkspace(page, lead);
     await expect(
       page.getByText(
-        'Calling from the screen is turned off for this company. Press Show number, dial it on your own phone, then choose the call result to save the call.',
+        'Calling from the screen is turned off for this company. Press Call to see the number, dial it on your own phone, then choose the call result to save the call.',
       ),
     ).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Call from the screen' })).toHaveCount(0);
-    await page.getByRole('button', { name: /^Show number/ }).click();
+    await page.getByRole('button', { name: /^Call( D)?$/ }).click();
     await expect(page.getByText('Number to dial')).toBeVisible();
     await expectNoAxeViolations(page);
 
@@ -210,23 +207,24 @@ test.describe('company numbers as an Executive', () => {
 test.describe('the call plan as a tele-caller', () => {
   test.use(signedInAs('teleCaller'));
 
-  test('says a call goes out as a sales call on the 140-series number, and why', async ({
+  test('says in one line that a sales call may be made, and why it is one', async ({
     page,
     context,
   }) => {
     await setClocks(context, callingHours('inside'));
     const lead = await addLead(page, 'Kamla Devi Jat');
     await openInWorkspace(page, lead);
-    const plan = page.getByRole('region', { name: 'How this call would go out' });
+    const area = page.getByRole('region', { name: 'The call', exact: true });
+    // The line stands only once every rule is met: the hours, the do-not-disturb list and the
+    // company's 140-series number, which a missing or wrong one would name here instead.
     await expect(
-      plan.getByText('A sales call: the customer has not agreed to service calls.'),
+      area.getByText(
+        'You may call until 9 PM. A sales call: the customer has not agreed to service calls.',
+      ),
     ).toBeVisible();
-    await expect(
-      plan.getByText("It goes out on the company's 140-series number +91 14000 00101."),
-    ).toBeVisible();
-    await expect(plan.getByText('Every calling rule is met.')).toBeVisible();
-    // The number was looked up on the do-not-disturb list as the plan was made.
-    await expect(plan.getByText(/^Do-not-disturb list checked on /)).toBeVisible();
+    await expect(area.getByText(/The company has no number|is not in the 140 series/)).toHaveCount(
+      0,
+    );
     await expectNoAxeViolations(page);
   });
 
@@ -234,10 +232,10 @@ test.describe('the call plan as a tele-caller', () => {
     await setClocks(context, callingHours('outside'));
     const lead = await addLead(page, 'Bhanwar Lal Gurjar');
     await openInWorkspace(page, lead);
-    const plan = page.getByRole('region', { name: 'How this call would go out' });
-    await expect(plan.getByText('This call breaks these rules:')).toBeVisible();
+    const area = page.getByRole('region', { name: 'The call', exact: true });
+    await expect(area.getByText('This customer cannot be called now')).toBeVisible();
     await expect(
-      plan.getByText('It is outside calling hours. Calls can be made from 9 AM to 9 PM.'),
+      area.getByText('It is outside calling hours. Calls can be made from 9 AM to 9 PM.'),
     ).toBeVisible();
     await expectNoAxeViolations(page);
   });

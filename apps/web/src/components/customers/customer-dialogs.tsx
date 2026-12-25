@@ -15,6 +15,7 @@ import {
   Textarea,
   toast,
   Uploader,
+  type ReturnFocusTo,
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
@@ -50,6 +51,7 @@ import {
   SITE_TYPES,
   TASK_KINDS,
 } from '../../screens/contract-values';
+import { defaultCallbackLocal, inCallingHours } from '../../screens/call-details';
 import { archivableTags, dueFromLocal, localFromIso } from '../../screens/customers';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
@@ -96,9 +98,15 @@ export function CustomerDialog({
   dialog,
   view,
   proofLimit,
+  returnFocusTo,
   onDone,
   onCancel,
-}: FormProps & { dialog: CustomerDialogKind; proofLimit: ProofLimit }) {
+}: FormProps & {
+  dialog: CustomerDialogKind;
+  proofLimit: ProofLimit;
+  /** The button that opened it, which gets the keyboard back. */
+  returnFocusTo: ReturnFocusTo;
+}) {
   const common = useTranslations('common');
   const props = { view, onDone, onCancel };
   return (
@@ -108,7 +116,7 @@ export function CustomerDialog({
         if (!isOpen) onCancel();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent closeLabel={common('close')} returnFocusTo={returnFocusTo}>
         {dialog.kind === 'account' ? (
           <AccountForm {...props} />
         ) : dialog.kind === 'contact' ? (
@@ -862,7 +870,11 @@ function TaskForm({ view, onDone, onCancel }: FormProps) {
   const { run, pending, failure } = useCommand(createTask);
   const fields = ['opportunityId', 'kind', 'dueAt', 'title'];
   const { fieldError, formFailure } = useFieldFailure(failure, fields);
-  const [soon] = useState(() => localFromIso(new Date(Date.now() + 3_600_000).toISOString()));
+  // In an hour, or tomorrow morning where a call back in an hour would be outside the calling hours.
+  const [soon] = useState(() => {
+    const inAnHour = localFromIso(new Date(Date.now() + 3_600_000).toISOString());
+    return inCallingHours(inAnHour) ? inAnHour : defaultCallbackLocal(new Date());
+  });
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();

@@ -2,12 +2,13 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { expectDocumentWithinBudget } from './support/document-weight';
-import { SNAPSHOT_LEADS } from './support/users';
+import { FULL_LEADS, SNAPSHOT_LEADS } from './support/users';
 
 /** A mobile number no earlier run used, typed the way a caller types it. */
 function freshMobile(): string {
@@ -60,14 +61,22 @@ for (const { role, title } of ROLES) {
   });
 }
 
-test.describe('the lead screens as a tele-caller', () => {
-  test.use(signedInAs('teleCaller'));
+// The caller of this check holds one lead more than a page (users.ts), so the list is weighed as
+// full as it gets, on the first run as on the tenth.
+test.describe('a full page of leads', () => {
+  test.use(signedInAs('fullListCaller'));
 
-  test('the leads list sends only the words its screen uses, within its weight (WEB-1)', async ({
-    page,
-  }) => {
+  test('sends only what its screen shows, within its weight (WEB-1)', async ({ page }) => {
+    await page.goto('/leads');
+    const grid = dataGrid(page, 'Leads');
+    await expect(grid.getByRole('link', { name: /^Weighed / })).toHaveCount(FULL_LEADS.perPage);
+    await expect(page.getByRole('button', { name: 'Load more' })).toBeVisible();
     await expectDocumentWithinBudget(page, '/leads');
   });
+});
+
+test.describe('the lead screens as a tele-caller', () => {
+  test.use(signedInAs('teleCaller'));
 
   test('a mobile number the server refuses is read out and focused (WEB-2)', async ({ page }) => {
     await page.goto('/leads/new');
@@ -90,6 +99,46 @@ test.describe('the lead screens as a tele-caller', () => {
     await save.focus();
     await save.click();
     await expect(mobile).toBeFocused();
+  });
+
+  test('a list nobody chose from says what to choose, on both forms', async ({ page }) => {
+    const name = `Nand Lal ${String(Date.now()).slice(-5)}`;
+    const fill = async () => {
+      await page.getByLabel('Customer name').fill(name);
+      await page.getByLabel('Mobile number').fill('98765 40177');
+      const company = page.getByLabel('Company', { exact: true });
+      if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
+    };
+    const general = page.getByText('Some details are missing or incorrect', { exact: false });
+
+    await page.goto('/leads/new');
+    await hydrated(page.getByLabel('Customer name'));
+    await fill();
+    await page.getByLabel('Village or town').fill('Bagru');
+    const save = page.getByRole('button', { name: 'Save lead' });
+    // One after another, in the order the answer names them.
+    for (const { list, says, choose } of [
+      { list: 'Line of business', says: 'Choose the line of business.', choose: 'Farmer Pumps' },
+      { list: 'Type of customer', says: 'Choose the type of customer.', choose: 'Farm' },
+      { list: 'Kind of site', says: 'Choose the kind of site.', choose: undefined },
+    ]) {
+      await save.click();
+      await expect(page.getByRole('alert').filter({ hasText: says })).toBeVisible();
+      await expect(page.getByLabel(list)).toBeFocused();
+      await expect(general).toHaveCount(0);
+      if (choose !== undefined) await page.getByLabel(list).selectOption({ label: choose });
+    }
+    await expectNoAxeViolations(page);
+
+    await page.goto('/leads/walk-in');
+    await hydrated(page.getByLabel('Customer name'));
+    await fill();
+    await page.getByRole('button', { name: 'Save walk-in' }).click();
+    await expect(
+      page.getByRole('alert').filter({ hasText: 'Choose what the customer is interested in.' }),
+    ).toBeVisible();
+    await expect(page.getByLabel('Interested in')).toBeFocused();
+    await expect(general).toHaveCount(0);
   });
 });
 

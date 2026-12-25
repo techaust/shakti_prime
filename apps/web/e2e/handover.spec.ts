@@ -1,13 +1,17 @@
 import type { Page } from '@playwright/test';
+import { callingHours, setClocks } from './support/clock';
 import {
   accountButton,
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
+import { leadHeading, outcomeButton, saveAnyway, sendHeld } from './support/lead-work';
 import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
 
@@ -55,7 +59,7 @@ async function qualify(page: Page, name: string, company = 1): Promise<void> {
   await page.goto(`/leads/board?company=${String(company)}&pipeline=farmer_pumps`);
   await page.getByRole('button', { name: `Actions for ${name}` }).click();
   await page.getByRole('menuitem', { name: 'Move to…' }).click();
-  const dialog = page.getByRole('dialog', { name: `Move ${name}` });
+  const dialog = page.getByRole('alertdialog', { name: `Move ${name}` });
   await dialog.getByLabel('Stage').selectOption({ label: 'Qualified' });
   await dialog.getByRole('button', { name: 'Move lead' }).click();
   await expect(page.getByText(`${name} moved to Qualified.`)).toBeVisible({ timeout: 30_000 });
@@ -112,6 +116,31 @@ test.describe('a lead a tele-caller qualifies', () => {
     await context.close();
   });
 
+  test('is a colleague’s on its own page too, with the way to her next call', async ({
+    page,
+    context,
+  }) => {
+    test.slow();
+    await setClocks(context, callingHours('inside'));
+    const name = await addLead(page, 'Banwari Lal Gurjar');
+    await page.goto('/leads');
+    // The number opens the lead at its calls.
+    const row = dataGrid(page, 'Leads').locator('tr, li').filter({ hasText: name }).first();
+    await (await hydrated(row.getByRole('button', { name: /^\+91/ }))).click();
+    await expect(leadHeading(page, name)).toBeVisible();
+    await (await hydrated(outcomeButton(page, 'Qualified'))).click();
+    await saveAnyway(page);
+    await sendHeld(page);
+    await expect(page.getByText('This lead is with a colleague now')).toBeVisible({
+      timeout: 40_000,
+    });
+    await expect(page.getByText(/looks after this customer now\.$/)).toBeVisible();
+    await expect(page.getByText(/We couldn.t find this lead/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await page.getByRole('link', { name: 'Open your calls' }).click();
+    await expect(page).toHaveURL(/\/calling/);
+  });
+
   test('switches her own presence in her menu, its one place', async ({ page }) => {
     await page.goto('/settings/profile');
     await expect(
@@ -147,20 +176,33 @@ test.describe('a qualified lead with no Lead Converter in its company', () => {
 
     const context = await browser.newContext({ storageState: storageStatePath('teamLead') });
     const lead = await context.newPage();
-    await lead.goto('/inbox');
+    await openInbox(lead);
     await expect(async () => {
       await lead.reload();
-      await expect(lead.getByRole('heading', { name: `${name} is ready for a quote` })).toBeVisible(
-        {
-          timeout: 2_000,
-        },
-      );
+      await expect(inboxRow(lead, name)).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    const card = lead.getByRole('listitem').filter({ hasText: name });
-    await expect(card.getByText('Qualified lead with no Lead Converter free')).toBeVisible();
+    const item = await openSuggestion(lead, name, `Enquiry of ${name}`);
+    await expect(
+      item.getByText('Ready for a quote, and no Lead Converter was free.'),
+    ).toBeVisible();
+    await expect(
+      item.getByText('It leaves the inbox once the lead is given', { exact: false }),
+    ).toBeVisible();
     await expectNoAxeViolations(lead);
-    await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card).toHaveCount(0);
+
+    // It is hers: a colleague of the accounts, who has an inbox too, finds nothing of it.
+    const other = await browser.newContext({ storageState: storageStatePath('accounts') });
+    const colleague = await other.newPage();
+    await openInbox(colleague);
+    await expect(
+      colleague.getByRole('list', { name: 'Enquiries passed on' }).filter({ hasText: name }),
+    ).toHaveCount(0);
+    await expect(colleague.getByText(name)).toHaveCount(0);
+    await other.close();
+    await item.getByRole('button', { name: 'Done' }).click();
+    await tenSeconds(lead);
+    await expect(lead.getByText('Marked as done.')).toBeVisible();
+    await expect(inboxRow(lead, name)).toHaveCount(0);
     await context.close();
   });
 });
@@ -181,6 +223,10 @@ test.describe('lead converters as a team lead', () => {
     await row.getByRole('button', { name: 'Edit settings for Kishan Verma' }).click();
     const dialog = page.getByRole('dialog', { name: 'Settings for Kishan Verma' });
     await expect(dialog.getByLabel('Takes qualified leads')).toBeChecked();
+    await dialog.getByLabel('Most open leads').fill('50,0');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Write the number without commas.')).toBeVisible();
+    await expect(dialog.getByLabel('Most open leads')).toHaveValue('50,0');
     await dialog.getByLabel('Most open leads').fill('500');
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Save' }).click();

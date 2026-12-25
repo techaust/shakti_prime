@@ -7,9 +7,10 @@ import {
 import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import { moneyFromPaise, toPaise } from '../../money/paise';
-import { creditStanding, type CreditPosition } from '../../sales/credit-check';
+import { creditCheck, creditStanding } from '../../sales/credit-check';
 import { periodBounds, periodStartOn } from '../../sales/targets';
 import { NOT_PRICED_ON_LIST } from '../pricing/price-overview';
+import { decidesRelease } from '../sales/order-credit';
 import { orderWords } from './converter';
 import { HELD_FOR_CREDIT } from './home';
 import {
@@ -26,9 +27,9 @@ import {
 // The Executive's part of Home's day about orders and prices: orders held for credit, orders by day
 // this month and last, and price lists not yet live with items without a price.
 
-/** The orders held for credit, with why and the order's total. */
+/** The orders held for credit, with the order's total. */
 const heldSql = (entityId: number): SQL => sql`
-  select so.id, so.credit_held_at as at, so.account_id, so.credit_hold_reason as reason,
+  select so.id, so.credit_held_at as at, so.account_id,
          so.grand_total::numeric(14, 2)::text as amount
     from sales_orders so
    where so.entity_id = ${entityId} and ${HELD_FOR_CREDIT}`;
@@ -37,58 +38,75 @@ interface HeldRow {
   id: string;
   account_id: string;
   amount: string;
-  reason: string;
 }
 
 interface Position {
   id: string;
-  credit_limit: string | null;
-  credit_days: number | null;
+  creditLimit: string | null;
+  creditDays: number | null;
   outstanding: string;
-  confirmed_unpaid: string;
-  oldest_unpaid_invoice_date: string | null;
+  confirmedUnpaid: string;
+  oldestUnpaidInvoiceDate: string | null;
+  oldestUnpaidInvoiceNo: string | null;
+}
+
+/** How a held order stands today: why it would be held, or null when it can be confirmed. */
+interface HeldNow {
+  reason: string | null;
+  overBy: string | null;
 }
 
 /**
- * How far each held order takes its dealer over the limit, by `creditStanding()` over the position
- * the confirmation itself reads (`app.dealer_credit_position()`, which asks `sales.credit.write`);
- * nothing for a dealer with no limit, or held for an old invoice alone.
+ * Each held order by the check its confirmation runs, over the position the confirmation itself
+ * reads (`app.dealer_credit_position()`), for whoever that position answers of every order of the
+ * company: who enters the dealers' credit, confirms its orders or decides a release. To anybody
+ * else an order is held and no more is known.
  */
-async function overLimits(ctx: HomeCtx, entityId: number, held: readonly HeldRow[], now: Date) {
-  const out = new Map<string, string>();
-  if (held.length === 0 || !hasGrant(ctx.principal.permissions, 'sales.credit.write', 'entity')) {
-    return out;
-  }
+async function heldNow(
+  ctx: HomeCtx,
+  entityId: number,
+  held: readonly HeldRow[],
+  now: Date,
+): Promise<ReadonlyMap<string, HeldNow>> {
+  const out = new Map<string, HeldNow>();
+  const { permissions } = ctx.principal;
+  const answered =
+    hasGrant(permissions, 'sales.credit.write', 'entity') ||
+    hasGrant(permissions, 'sales.order.confirm', 'entity') ||
+    decidesRelease(ctx.principal);
+  if (held.length === 0 || !answered) return out;
   const positions = (await ctx.tx.execute(sql`
-    select so.id, p.credit_limit::numeric(14, 2)::text as credit_limit, p.credit_days,
-           p.outstanding::numeric(14, 2)::text as outstanding,
-           p.confirmed_unpaid::numeric(14, 2)::text as confirmed_unpaid,
-           p.oldest_unpaid_invoice_date::text as oldest_unpaid_invoice_date
+    select so.id, p.credit_limit::numeric(14, 2)::text as "creditLimit",
+           p.credit_days as "creditDays", p.outstanding::numeric(14, 2)::text as "outstanding",
+           p.confirmed_unpaid::numeric(14, 2)::text as "confirmedUnpaid",
+           p.oldest_unpaid_invoice_date::text as "oldestUnpaidInvoiceDate",
+           p.oldest_unpaid_invoice_no as "oldestUnpaidInvoiceNo"
       from sales_orders so
       cross join lateral app.dealer_credit_position(${entityId}::smallint, so.account_id, so.id) p
      where so.id = any(${`{${held.map((h) => h.id).join(',')}}`}::uuid[])`)) as unknown as Position[];
-  for (const p of positions) {
-    const order = held.find((h) => h.id === p.id);
-    if (order === undefined || p.credit_limit === null) continue;
-    const position: CreditPosition = {
-      creditLimit: p.credit_limit,
-      creditDays: p.credit_days,
-      outstanding: p.outstanding,
-      confirmedUnpaid: p.confirmed_unpaid,
-      oldestUnpaidInvoiceDate: p.oldest_unpaid_invoice_date,
-    };
-    const standing = creditStanding(position, order.amount, now);
-    if (standing.overLimit) {
-      out.set(p.id, moneyFromPaise(toPaise(standing.exposure) - toPaise(p.credit_limit)));
-    }
+  const amounts = new Map(held.map((h) => [h.id, h.amount]));
+  for (const { id, ...position } of positions) {
+    const orderValue = amounts.get(id);
+    if (orderValue === undefined) continue;
+    const checked = creditCheck({ ...position, accountType: 'dealer', orderValue }, null, now);
+    const { exposure, overLimit } = creditStanding(position, orderValue, now);
+    out.set(id, {
+      reason: checked.blocked ? checked.failure.reason : null,
+      overBy:
+        overLimit && position.creditLimit !== null
+          ? moneyFromPaise(toPaise(exposure) - toPaise(position.creditLimit))
+          : null,
+    });
   }
   return out;
 }
 
 /**
- * The orders held for credit (`HELD_FOR_CREDIT`), the longest held first, with why and the order's
- * total, for who reads the company's leads and customers. How far each goes over the dealer's
- * limit is answered only to a holder of `sales.credit.write`.
+ * The orders held for credit (`HELD_FOR_CREDIT`), the longest held first, with the order's total,
+ * for who reads the company's leads and customers. Each stands as it does today: one whose dealer's
+ * credit is in order by now can be confirmed (`ready`). Why another is held, and how far it goes
+ * over the limit, is told only to whoever may read the dealer's credit or decides a release
+ * (`holdToday()`, docs/07-security.md §4); to everybody else it waits.
  */
 export async function homeHeldOrders(
   ctx: HomeCtx,
@@ -99,18 +117,25 @@ export async function homeHeldOrders(
   const entityId = oneCompany(ctx);
   checkPermission(ctx.principal, 'crm.lead.read', 'entity');
   checkPermission(ctx.principal, 'crm.account.read', 'entity');
+  const { permissions } = ctx.principal;
+  const toldWhy =
+    decidesRelease(ctx.principal) || hasGrant(permissions, 'sales.order.create', 'entity');
   const set = await readSet<HeldRow & { at: Date | string }>(ctx, heldSql(entityId), page);
   const words = await orderWords(
     ctx,
     set.rows.map((r) => r.id),
   );
-  const over = await overLimits(ctx, entityId, set.rows, now);
-  return waiting('orders_held', entityId, set, (r) => ({
-    ...words(r),
-    amount: r.amount,
-    reason: r.reason,
-    overBy: over.get(r.id) ?? null,
-  }));
+  const today = await heldNow(ctx, entityId, set.rows, now);
+  return waiting('orders_held', entityId, set, (r) => {
+    const stands = today.get(r.id);
+    const ready = stands?.reason === null;
+    return {
+      ...words(r),
+      amount: r.amount,
+      ready,
+      ...(toldWhy && stands !== undefined ? stands : {}),
+    };
+  });
 }
 
 /** Orders confirmed and not cancelled between two times, by their day in India. */

@@ -1,5 +1,5 @@
 import {
-  CreateQuoteInput,
+  QuoteDraftInput,
   DomainError,
   isStaleSizing,
   PRICED_SEARCH_LIMIT,
@@ -13,8 +13,9 @@ import {
   type Segment,
   type SizingKind,
 } from '@shakti/contracts';
-import type { RequestContext } from '@shakti/db';
-import { checkPermission, checkPerson } from '../../command/run-command';
+import { schema, type RequestContext } from '@shakti/db';
+import { and, desc, eq, gte } from 'drizzle-orm';
+import { checkPermission, checkPerson, isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { latestSizing } from '../crm/latest-sizing';
@@ -83,10 +84,9 @@ export async function searchQuoteItems(
   const { lead, priceListId } = await leadPricing(ctx, input, now);
   const kitsOffered = kitsOfferedFor(lead.segment);
   return PricedSearchDto.parse({
-    choices:
-      priceListId === null
-        ? []
-        : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, kitsOffered),
+    ...(priceListId === null
+      ? { choices: [], more: false }
+      : await matchingChoices(ctx, priceListId, input.q, PRICED_SEARCH_LIMIT, kitsOffered)),
     kitsOffered,
   });
 }
@@ -110,6 +110,22 @@ async function leadPricing(
   return { lead, tier, priceListId, today };
 }
 
+/** The newest quote of a lead that is made, still in date and not sent, for the person asking. */
+async function unsentQuoteOf(
+  ctx: BuilderContext,
+  opportunityId: string,
+  now: Date,
+): Promise<QuoteBuilderDto['unsentQuote']> {
+  const q = schema.quotes;
+  const [quote] = await ctx.tx
+    .select({ id: q.id, quoteNo: q.quoteNo })
+    .from(q)
+    .where(and(eq(q.opportunityId, opportunityId), eq(q.state, 'draft'), gte(q.validUntil, now)))
+    .orderBy(desc(q.createdAt), desc(q.id))
+    .limit(1);
+  return quote ?? null;
+}
+
 /** The form's facts, with the choices `choicesOn` takes from the customer's list. */
 async function formOf(
   ctx: BuilderContext,
@@ -126,6 +142,7 @@ async function formOf(
   });
 
   const choices = priceListId === null ? [] : await choicesOn(priceListId);
+  const unsentQuote = isAgent(ctx.principal) ? null : await unsentQuoteOf(ctx, lead.id, now);
 
   let summary: QuoteBuilderDto['sizing'] = null;
   if (sizing !== null) {
@@ -162,6 +179,7 @@ async function formOf(
     sizing: summary,
     worksContractOffered: kitsOfferedFor(lead.segment),
     choices,
+    unsentQuote,
     today,
   });
 }
@@ -175,7 +193,7 @@ export async function previewQuote(
   rawInput: unknown,
   now: Date = new Date(),
 ): Promise<QuotePreviewDto> {
-  const input = parseQueryInput(CreateQuoteInput, rawInput, 'sales.quote.preview');
+  const input = parseQueryInput(QuoteDraftInput, rawInput, 'sales.quote.preview');
   checkPermission(ctx.principal, 'sales.quote.create', 'own');
   const built = await buildQuote({ ...ctx, now }, input);
   if (built.priced.lines.length === 0) throw new DomainError('internal', 'a quote with no lines');

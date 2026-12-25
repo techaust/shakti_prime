@@ -120,10 +120,11 @@ afterAll(async () => {
 
 /** A consented service call placed on a new lead of the caller's, through `dialler`. */
 async function placed(dialler: ClickToDial = fakeClickToDial()) {
+  const phone = testPhone();
   const lead = (await executeCommand(caller, { entityIds: [ENTITY] }, createLead, {
     entityId: ENTITY,
     pipelineKey: 'farmer_pumps',
-    contact: { name: 'Click-to-dial web customer', phone: testPhone() },
+    contact: { name: 'Click-to-dial web customer', phone },
     account: { type: 'farm' },
     site: { type: 'borewell', village: 'Phulera', pin: '303338' },
     sourceCode: 'website',
@@ -132,7 +133,7 @@ async function placed(dialler: ClickToDial = fakeClickToDial()) {
   const at = nextMinute();
   const call = await placeDial(
     caller,
-    { entityId: ENTITY, opportunityId: lead.id },
+    { entityId: ENTITY, opportunityId: lead.id, seen: { phoneLast4: phone.slice(-4) } },
     {
       registry: fixtureDndRegistry({ now: () => at }),
       dialler,

@@ -9,6 +9,7 @@ import {
   ProposeSlotInput,
   ScheduleSlotDto,
   SlotAsRead,
+  StepVisitsAsRead,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { sql } from 'drizzle-orm';
@@ -26,8 +27,10 @@ import { scheduleSlotMachine } from '../../state-machines/machines/schedule-slot
 import { recordReversal } from '../agents/demotion';
 import { requireEntity } from '../crm/opportunity-shared';
 import {
+  auditClashes,
   checkVisit,
   holdVisitProject,
+  lockCrews,
   lockSlot,
   lockSlotOfHeldProject,
   overrideFor,
@@ -38,6 +41,8 @@ import {
   slotDto,
   slotState,
   stepHasVisit,
+  stepVisits,
+  visitHolders,
   writeSlot,
   type SlotRow,
 } from './schedule-shared';
@@ -58,7 +63,7 @@ import { lockVisitPicks } from './visit-shared';
  * and its dispatch through the one `own` predicate. Nobody is taken off. The project's audit row
  * records its whole set of people before and after, as J1's assign does.
  */
-async function assignVisitPeople(
+export async function assignVisitPeople(
   ctx: CommandContext,
   slot: { id: string; entityId: number; projectId: string; state: string },
 ): Promise<void> {
@@ -86,9 +91,11 @@ async function assignVisitPeople(
  *
  * An agent proposes no visit for a step that has one, also when a person approves its suggestion
  * later (the approval names the agent's action, `agentActionId`), since a visit may have been
- * booked or picked by the customer in between. A person may: some work takes two days. The
- * project's picks are held first (`lockVisitPicks()`), so a proposal and a customer's pick at the
- * same moment are read one after the other.
+ * booked or picked by the customer in between. A person may: some work takes two days. The form
+ * sends the visits it showed for the step (`seen`), and one booked, moved or cancelled meanwhile is
+ * told instead of a second one being booked unknowingly. The project's picks are held first
+ * (`lockVisitPicks()`), so two bookings, or a booking and a customer's pick, at the same moment are
+ * read one after the other.
  */
 export const proposeSlot = defineCommand({
   name: 'projects.slot.propose',
@@ -112,6 +119,16 @@ export const proposeSlot = defineCommand({
     const fromAgent = isAgent(ctx.principal) || input.agentActionId !== null;
     if (fromAgent && (await stepHasVisit(ctx.tx, input.entityId, input.projectId, input))) {
       throw new DomainError('conflict', 'the step has a visit', { reason: 'slot_step_has_visit' });
+    }
+    if (input.seen !== undefined) {
+      // Read under the hold on the project's picks, so two bookings of one step are told in turn.
+      const visits = await stepVisits(ctx.tx, input.entityId, input.projectId, input);
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { visits: visits.map((v) => ({ ...v, startsAt: v.startsAt.toISOString() })) },
+        dto: StepVisitsAsRead,
+        by: lastChangeOf(visits),
+      });
     }
     const id = newId();
     const { conflicts, travelMin } = await checkVisit(ctx, {
@@ -216,7 +233,7 @@ export const confirmSlot = defineCommand({
       before: { slotState: row.state },
       after: {
         slotState: written.state,
-        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts }),
+        ...(conflicts.length === 0 ? {} : { overrideReason, conflicts: auditClashes(conflicts) }),
       },
     });
     return slotDto(written, conflicts);
@@ -226,10 +243,9 @@ export const confirmSlot = defineCommand({
 /** Holds a move or a cancellation to the visit its board showed: whether booked, when and by whom. */
 async function assertPlanAsRead(
   ctx: CommandContext,
-  seen: PlannedSlotAsRead | undefined,
+  seen: PlannedSlotAsRead,
   row: SlotRow,
 ): Promise<void> {
-  if (seen === undefined) return;
   await assertAsRead(ctx, {
     seen,
     now: { ...row, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() },
@@ -263,6 +279,8 @@ export const moveSlot = defineCommand({
       { actor: slotActor(ctx), now: ctx.now, params: { startsAt } },
     );
     await requireOpenStep(ctx.tx, row.entityId, row.projectId, row);
+    // The crew it is taken from is held too, since its people are told.
+    await lockCrews(ctx.tx, [row.crewId, input.crewId]);
     const { conflicts, travelMin } = await checkVisit(ctx, {
       slotId: row.id,
       entityId: row.entityId,
@@ -279,6 +297,10 @@ export const moveSlot = defineCommand({
       input.engineerId !== row.engineerId ||
       input.crewId !== row.crewId;
     const peopleBefore = changed ? await peopleOfVisitsAlone(ctx, row.entityId, [row.id]) : null;
+    const [peopleHad, peopleNow] = await Promise.all([
+      visitHolders(ctx.tx, row),
+      visitHolders(ctx.tx, input),
+    ]);
     const written = await writeSlot(ctx, row, {
       state: moved.to,
       engineerId: input.engineerId,
@@ -302,6 +324,23 @@ export const moveSlot = defineCommand({
         aggregateType: 'schedule_slot',
         aggregateId: written.id,
         payload: { projectId: written.projectId, startsAt: written.startsAt.toISOString() },
+      });
+    }
+    // Whoever a booked visit was taken from is told it is theirs no more, in place of a visit they
+    // still expect; whoever it was given to is told of the booking.
+    const left = peopleHad.filter((id) => !peopleNow.includes(id));
+    if (written.state === 'confirmed' && left.length > 0) {
+      ctx.emit({
+        type: 'projects.visit.people_changed',
+        entityId: written.entityId,
+        aggregateType: 'schedule_slot',
+        aggregateId: written.id,
+        payload: {
+          projectId: written.projectId,
+          startsAt: row.startsAt.toISOString(),
+          left,
+          joined: [],
+        },
       });
     }
     ctx.audit({

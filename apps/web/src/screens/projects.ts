@@ -1,11 +1,12 @@
 // J1's project screens (docs/03-roadmap-appendix/phase4.md §6.1): links, badges, the project page's
-// tabs and the steps editor's keys. Pure functions, so the screens and their tests share them.
+// tabs. Pure functions, so the screens and their tests share them.
 // Browser code: types only from the contracts.
 
 import type { ProjectFlow, ProjectState } from '@shakti/contracts';
 import type { StatusTone } from '@shakti/ui';
 import type { Route } from 'next';
 import type { ProjectView } from './project-list';
+import { addressOf } from './address';
 
 /** Where on a project's page an address opens, and the view of the list its way back returns to. */
 export interface ProjectPlace {
@@ -13,17 +14,9 @@ export interface ProjectPlace {
   from?: ProjectView | undefined;
 }
 
-function withPlace(path: string, { tab, from }: ProjectPlace): Route {
-  const params = new URLSearchParams();
-  if (tab !== undefined) params.set('tab', tab);
-  if (from !== undefined) params.set('from', from);
-  const query = params.toString();
-  return query === '' ? path : `${path}?${query}`;
-}
-
 /** The project page of one project. */
 export function projectHref(entityId: number, projectId: string, place: ProjectPlace = {}): Route {
-  return withPlace(`/projects/${String(entityId)}/${projectId}`, place);
+  return addressOf(`/projects/${String(entityId)}/${projectId}`, { ...place });
 }
 
 /** A project's own pages: each is one form, which loads with its page. */
@@ -35,12 +28,15 @@ export function projectFormHref(
   form: ProjectForm,
   from?: ProjectView,
 ): Route {
-  return withPlace(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
+  return addressOf(`/projects/${String(entityId)}/${projectId}/${form}`, { from });
 }
 
-/** Documents to check of one company: the choice stays in the address. */
+/**
+ * The papers of one company that wait to be checked, on Papers and approvals. Written out, as
+ * `approvalsHref()` gives it, so that a page which names a project does not carry the queue's rules.
+ */
 export function documentQueueHref(entityId: number): Route {
-  return `/projects/documents?company=${String(entityId)}` as Route;
+  return `/projects/approvals?kind=paper&company=${String(entityId)}`;
 }
 
 /** How each state of a project reads as a badge. */

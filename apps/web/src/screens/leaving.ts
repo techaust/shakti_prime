@@ -104,13 +104,15 @@ export function handsOver(
 }
 
 /** What an Executive does about somebody who left and can still sign in. */
-export type LeftStep = 'suspend' | 'roles' | 'every_company';
+export type LeftStep = 'suspend' | 'roles' | 'every_company' | 'another_executive';
 
 /**
  * Whoever still works in another company keeps their sign-in and loses the role where they left;
  * anybody else is suspended. Both reach every company they work in, so all of them must be viewed.
+ * Nobody does either to themselves: the reader who left asks another Executive.
  */
-export function leftStep(person: LeftSignInDto): LeftStep {
+export function leftStep(person: LeftSignInDto, selfId: string): LeftStep {
+  if (person.userId === selfId) return 'another_executive';
   if (!person.canChangeAccess) return 'every_company';
   return person.onStaffElsewhere ? 'roles' : 'suspend';
 }

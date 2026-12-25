@@ -40,7 +40,7 @@ export const RETRY_LATER_CODES: readonly ErrorCode[] = [
   'rate_limited',
 ];
 
-function reasonOf(error: unknown): string | undefined {
+export function reasonOf(error: unknown): string | undefined {
   if (!isDomainError(error)) return undefined;
   const reason = error.details?.reason;
   return typeof reason === 'string' ? reason : undefined;
@@ -166,6 +166,16 @@ export const FIELDS_NEWER_ON_SERVER: FailureAnswer = {
   reason: 'field_newer_on_server',
 };
 
+/**
+ * The reasons a command that replaces a field of its record whole (a claim's spends) is refused with
+ * when the office's record is not the one it began from.
+ */
+const OTHER_THAN_SEEN = ['changed_since_read', 'expense_claim_lines_differ'];
+
+/** Whether the command was refused because the field it replaces is another at the office since. */
+export const isOtherThanSeen = (error: unknown): boolean =>
+  OTHER_THAN_SEEN.includes(reasonOf(error) ?? '');
+
 /** How a push answers a command that failed. */
 export type FailureAnswer =
   | { status: 'conflict'; reason: SyncConflictReason }
@@ -174,7 +184,8 @@ export type FailureAnswer =
 /**
  * The answer to a command that failed, by its collection's rule: a removed record first (any
  * collection), then the rule's own conflict, else a rejection with the error's code and reason.
- * A reason the command names in `refusals` (F3) is always a rejection with that reason.
+ * A reason the command names in `refusals` (F3) is always a rejection with that reason, and comes
+ * before all of these.
  */
 export function answerFailure(
   error: unknown,
@@ -182,10 +193,10 @@ export function answerFailure(
   recordStillReadable: boolean,
   refusals: readonly string[] = [],
 ): FailureAnswer {
-  if (isRecordRemoved(error, recordStillReadable)) {
+  const ownRefusal = refusals.includes(reasonOf(error) ?? '');
+  if (!ownRefusal && isRecordRemoved(error, recordStillReadable)) {
     return { status: 'conflict', reason: 'record_removed' };
   }
-  const ownRefusal = refusals.includes(reasonOf(error) ?? '');
   // F3: a record whose edits merge by field may also have moved on in its state (a survey
   // submitted since), which no edit may change.
   if ((rule === 'state' || rule === 'fields') && !ownRefusal && isStateChanged(error))

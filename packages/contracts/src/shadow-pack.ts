@@ -3,6 +3,7 @@ import { AgentFilterReasonSchema } from './agents';
 import { MoneySchema } from './catalogue/enums';
 import { LeadQualificationFactsSchema } from './commands/crm/ingest';
 import { EntityIdSchema, IdSchema } from './ids';
+import { AgentRoleKeySchema } from './roles';
 import { SHADOW_REPORT_MAX_DAYS } from './triage';
 import { WhatsAppHandoffReasonSchema } from './whatsapp';
 
@@ -97,6 +98,51 @@ export const ShadowSampleInput = z
     { path: ['from'], error: 'period_too_long' },
   );
 export type ShadowSampleInput = z.infer<typeof ShadowSampleInput>;
+
+/** The agents with a record: every one but the Chief of Staff, whose briefing proposes nothing. */
+export const RecordAgentSchema = AgentRoleKeySchema.exclude(['agent:chief']);
+export type RecordAgent = z.infer<typeof RecordAgentSchema>;
+
+/** `agents.record.weeks`: one agent's record in one company, week by week, over IST days. */
+export const AgentWeeksInput = ShadowSampleInput.safeExtend({ agent: RecordAgentSchema });
+export type AgentWeeksInput = z.infer<typeof AgentWeeksInput>;
+
+const Share = z.number().min(0).max(1).nullable();
+
+/**
+ * One week (Monday to Sunday in India) of an agent's record. Its two measures are never added up
+ * or shown as one:
+ * - `practice`: of what the agent proposed in the week without people being asked to approve it,
+ *   how much people's own work can be set beside (`compared`), and how much of that did the same;
+ * - `approvals`: of the suggestions people approved or rejected in the week, those approved as
+ *   they were. This alone earns Automatic (the promotion rule's own count).
+ * A share is null in a week with nothing to divide: a gap, never none agreed.
+ */
+export const AgentWeekDto = z
+  .object({
+    /** The Monday the week starts on; the first week may start before the period. */
+    week: Day,
+    practice: z.object({ compared: Count, same: Count, share: Share }).strict(),
+    approvals: z.object({ decided: Count, unedited: Count, share: Share }).strict(),
+  })
+  .strict();
+export type AgentWeekDto = z.infer<typeof AgentWeekDto>;
+
+/** An agent's record by week: every week of the period, oldest first. */
+export const AgentWeeksDto = z
+  .object({
+    agent: RecordAgentSchema,
+    entityId: EntityIdSchema,
+    from: Day,
+    to: Day,
+    /** The unedited share the promotion rule asks for. */
+    minUneditedShare: z.number().min(0).max(1),
+    /** Whether the viewer's figures compare proposals with what people did (`audit.read`). */
+    compared: z.boolean(),
+    weeks: z.array(AgentWeekDto).max(14),
+  })
+  .strict();
+export type AgentWeeksDto = z.infer<typeof AgentWeeksDto>;
 
 /** What became of a proposal: recorded in Shadow, waiting, or a person's decision. */
 export const SHADOW_SAMPLE_STATES = [

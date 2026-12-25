@@ -1,6 +1,6 @@
 import {
   CompositeRuleRowSchema,
-  type CreateQuoteInput,
+  type QuoteDraftInput,
   DomainError,
   ItemUnitSchema,
   SegmentSchema,
@@ -29,8 +29,8 @@ import { placeOfSupply } from '../../tax';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { latestSizing } from '../crm/latest-sizing';
 
-/** A quote's input as `CreateQuoteInput` parses it: defaults applied. */
-export type QuoteInput = z.output<typeof CreateQuoteInput>;
+/** A quote's input as `QuoteDraftInput` parses it: defaults applied. */
+export type QuoteInput = z.output<typeof QuoteDraftInput>;
 
 /** What the quote reads run with: a transaction under the caller's request, and the time. */
 export interface QuoteReadContext {
@@ -503,6 +503,7 @@ export async function buildQuote(
         priceListId,
         sizingComplete: true,
         pumpCurveInBounds: true,
+        pumpChosen: true,
         dcrRuleMet: true,
         pdfFileId: null,
         validUntil: null,

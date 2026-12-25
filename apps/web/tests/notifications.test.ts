@@ -688,7 +688,7 @@ describe('the forms’ save, the bell and the settings (server actions)', () => 
     const page = ok(await listNotices({ limit: 10 }));
     expect(page.items.length).toBeGreaterThan(0);
     expect(page.items.find((n) => n.id === demoted)?.agentLine).toBe(
-      'Caller Co-pilot: Record details the customer gave, in Shakti Supreme',
+      'Call notes: Record details the customer gave, in Shakti Supreme',
     );
     expect(ok(await noticeCount()).unread).toBeGreaterThanOrEqual(0);
     ok(await markAllNoticesRead(newId()));

@@ -66,21 +66,19 @@ export const setDealerTerms = defineCommand({
   async handler(ctx, input) {
     await requireDealer(ctx, input.entityId, input.accountId);
     await lockDealerCredit(ctx, input.entityId, input.accountId);
-    if (input.seen !== undefined) {
-      const dt = schema.dealerTerms;
-      const [last] = await ctx.tx
-        .select()
-        .from(dt)
-        .where(and(eq(dt.entityId, input.entityId), eq(dt.accountId, input.accountId)))
-        .orderBy(desc(dt.createdAt), desc(dt.id))
-        .limit(1);
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: { creditLimit: last?.creditLimit ?? null, creditDays: last?.creditDays ?? null },
-        dto: DealerTermsAsRead,
-        by: { id: last?.createdBy, at: last?.createdAt },
-      });
-    }
+    const dt = schema.dealerTerms;
+    const [last] = await ctx.tx
+      .select()
+      .from(dt)
+      .where(and(eq(dt.entityId, input.entityId), eq(dt.accountId, input.accountId)))
+      .orderBy(desc(dt.createdAt), desc(dt.id))
+      .limit(1);
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: { creditLimit: last?.creditLimit ?? null, creditDays: last?.creditDays ?? null },
+      dto: DealerTermsAsRead,
+      by: { id: last?.createdBy, at: last?.createdAt },
+    });
     const id = newId();
     await ctx.tx.insert(schema.dealerTerms).values({
       id,

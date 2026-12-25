@@ -127,6 +127,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   'inventory.reservation.expiring': { path: NOTIFY_PATH, body: (event) => event },
   // J1: a project kept for its cancelled order.
   'projects.project.order_cancelled': { path: NOTIFY_PATH, body: (event) => event },
+  // A check-in at a project whose site is not entered.
+  'projects.project.site_missing': { path: NOTIFY_PATH, body: (event) => event },
   // J2 customer loans.
   'crm.loan.rejected': { path: NOTIFY_PATH, body: (event) => event },
   // HP1 help feedback.
@@ -143,6 +145,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
   // stay on their own event routes.
   'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.people_changed': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.person_away': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

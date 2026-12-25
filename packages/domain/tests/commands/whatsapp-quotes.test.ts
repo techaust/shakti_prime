@@ -69,6 +69,7 @@ import {
 import { listNotices } from '../../src/queries/notifications/notices';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
+import { asShown } from '../sales-shown';
 import { executeCommand } from '../../src/command/execute';
 import { expectHeldToPage } from '../held-to-page';
 import { expectUntold } from '../as-read-press';
@@ -115,9 +116,10 @@ const workers = (entityIds: number[] = [E]): Principal => ({
   kind: 'system',
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

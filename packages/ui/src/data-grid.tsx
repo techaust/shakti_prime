@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronDown, ChevronUp, Columns3 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp, Columns3 } from 'lucide-react';
 import { Fragment, type ReactNode } from 'react';
 import { Button } from './button';
 import { cn } from './cn';
-import { useScrolls } from './scroll-region';
+import { useScrolls, type HiddenSides } from './scroll-region';
 import {
   columnLabel,
   isSortable,
@@ -165,6 +165,38 @@ function SortButton<T>({
   );
 }
 
+/**
+ * A side of the table where columns stand out of sight: a shade along it, and an arrow that slides
+ * the table there. The arrow is for a pointer and a finger. The keyboard slides the table itself,
+ * and a screen reader reads every column wherever it stands, so for them there is none.
+ */
+function MoreAtSide({ side }: { side: keyof HiddenSides }) {
+  const Arrow = side === 'left' ? ChevronLeft : ChevronRight;
+  return (
+    <div aria-hidden className="datagrid-more" data-side={side}>
+      <button
+        type="button"
+        tabIndex={-1}
+        // It goes once the last column is in sight, and would take the keyboard's place with it.
+        onMouseDown={(event) => {
+          event.preventDefault();
+        }}
+        onClick={(event) => {
+          const box = event.currentTarget.parentElement?.parentElement?.firstElementChild;
+          const step = (box?.clientWidth ?? 0) * 0.75;
+          const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          box?.scrollBy({
+            left: side === 'left' ? -step : step,
+            behavior: still ? 'auto' : 'smooth',
+          });
+        }}
+      >
+        <Arrow />
+      </button>
+    </div>
+  );
+}
+
 function ChooserMenu<T>({
   columns,
   chooser,
@@ -228,7 +260,7 @@ export function DataGrid<T>({
   toolbar,
   className,
 }: DataGridProps<T>) {
-  const [tableBox, tableScrolls] = useScrolls();
+  const [tableBox, tableScrolls, hidden] = useScrolls();
   const drawn = useDrawnParts();
   const showSkeleton = loading && rows.length === 0;
   if (!showSkeleton && rows.length === 0) return <>{empty}</>;
@@ -313,88 +345,95 @@ export function DataGrid<T>({
       ) : null}
 
       {drawn.table ? (
-        <div
-          ref={tableBox}
-          // A table that scrolls takes focus, so the keyboard can scroll it (WCAG 2.1.1).
-          role="region"
-          aria-label={caption}
-          tabIndex={tableScrolls ? 0 : undefined}
-          className={cn('datagrid-box', drawn.rows && 'hidden md:block')}
-        >
-          <table className="w-full border-collapse" aria-busy={loading || undefined}>
-            <caption className="sr-only">{caption}</caption>
-            <thead>
-              <tr>
-                {selectable === undefined ? null : (
-                  <th scope="col" className="datagrid-head w-10 text-left">
-                    {selectAll}
-                  </th>
-                )}
-                {columns.map((c) => {
-                  const sortable = onSortChange !== undefined && isSortable(c);
-                  return (
-                    <th
-                      key={c.id}
-                      scope="col"
-                      aria-sort={ariaSort(sortable, sort, c.id)}
-                      className={cn('datagrid-head', alignClass(c.align), c.className)}
-                    >
-                      {sortable ? (
-                        <SortButton column={c} sort={sort} onSortChange={onSortChange} />
-                      ) : (
-                        c.header
-                      )}
+        <div className={cn('relative', drawn.rows && 'hidden md:block')}>
+          <div
+            ref={tableBox}
+            // A table that scrolls takes focus, so the keyboard can scroll it (WCAG 2.1.1).
+            role="region"
+            aria-label={caption}
+            tabIndex={tableScrolls ? 0 : undefined}
+            className="datagrid-box"
+          >
+            <table className="w-full border-collapse" aria-busy={loading || undefined}>
+              <caption className="sr-only">{caption}</caption>
+              <thead>
+                <tr>
+                  {selectable === undefined ? null : (
+                    <th scope="col" className="datagrid-head w-10 text-left">
+                      {selectAll}
                     </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {showSkeleton
-                ? placeholders.map((i) => (
-                    <tr key={i} className={cn('border-border border-b last:border-b-0', rowHeight)}>
-                      {selectable === undefined ? null : <td className="px-3" />}
-                      {columns.map((c) => (
-                        <td key={c.id} className="px-3">
-                          <Skeleton className="h-4 w-3/4" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                : rows.map((row) => {
-                    const key = rowKey(row);
-                    const isTicked = selectable?.selected.has(key) === true;
+                  )}
+                  {columns.map((c) => {
+                    const sortable = onSortChange !== undefined && isSortable(c);
                     return (
-                      <tr
-                        key={key}
-                        data-selected={isTicked || undefined}
-                        className={cn(
-                          'border-border hover:bg-surface-2 border-b last:border-b-0',
-                          isTicked && 'bg-accent-soft',
-                          rowHeight,
-                        )}
+                      <th
+                        key={c.id}
+                        scope="col"
+                        aria-sort={ariaSort(sortable, sort, c.id)}
+                        className={cn('datagrid-head', alignClass(c.align), c.className)}
                       >
-                        {selectable === undefined ? null : (
-                          <td className="w-10 px-3 align-middle">{selectRow(row, key)}</td>
+                        {sortable ? (
+                          <SortButton column={c} sort={sort} onSortChange={onSortChange} />
+                        ) : (
+                          c.header
                         )}
+                      </th>
+                    );
+                  })}
+                </tr>
+              </thead>
+              <tbody>
+                {showSkeleton
+                  ? placeholders.map((i) => (
+                      <tr
+                        key={i}
+                        className={cn('border-border border-b last:border-b-0', rowHeight)}
+                      >
+                        {selectable === undefined ? null : <td className="px-3" />}
                         {columns.map((c) => (
-                          <td
-                            key={c.id}
-                            className={cn(
-                              'px-3 align-middle',
-                              alignClass(c.align),
-                              c.numeric && 'font-medium tabular-nums',
-                              c.className,
-                            )}
-                          >
-                            {keepDates(c.cell(row))}
+                          <td key={c.id} className="px-3">
+                            <Skeleton className="h-4 w-3/4" />
                           </td>
                         ))}
                       </tr>
-                    );
-                  })}
-            </tbody>
-          </table>
+                    ))
+                  : rows.map((row) => {
+                      const key = rowKey(row);
+                      const isTicked = selectable?.selected.has(key) === true;
+                      return (
+                        <tr
+                          key={key}
+                          data-selected={isTicked || undefined}
+                          className={cn(
+                            'border-border hover:bg-surface-2 border-b last:border-b-0',
+                            isTicked && 'bg-accent-soft',
+                            rowHeight,
+                          )}
+                        >
+                          {selectable === undefined ? null : (
+                            <td className="w-10 px-3 align-middle">{selectRow(row, key)}</td>
+                          )}
+                          {columns.map((c) => (
+                            <td
+                              key={c.id}
+                              className={cn(
+                                'px-3 align-middle',
+                                alignClass(c.align),
+                                c.numeric && 'font-medium tabular-nums',
+                                c.className,
+                              )}
+                            >
+                              {keepDates(c.cell(row))}
+                            </td>
+                          ))}
+                        </tr>
+                      );
+                    })}
+              </tbody>
+            </table>
+          </div>
+          {hidden.left ? <MoreAtSide side="left" /> : null}
+          {hidden.right ? <MoreAtSide side="right" /> : null}
         </div>
       ) : null}
 

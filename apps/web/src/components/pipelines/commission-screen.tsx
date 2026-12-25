@@ -115,6 +115,7 @@ export function CommissionScreen({
       {adding ? (
         <CommissionDialog
           coded={coded}
+          rules={rules}
           returnFocusTo={() => [buttons.get(ADD)]}
           onClose={() => {
             setAdding(false);

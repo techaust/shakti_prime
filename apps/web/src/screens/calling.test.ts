@@ -1,15 +1,18 @@
 import type { CallQueueItemDto, CallQueuePageDto, DispositionDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { defaultCallbackLocal, suggestedLostReason } from './call-details';
 import {
-  defaultCallbackLocal,
+  inShownOrder,
   memberOf,
   memberTeamInput,
   nextLead,
   outcomeForKey,
   outcomeNeeds,
+  queueGroupOf,
+  queueGroups,
   queueInput,
   shortcutFor,
-  suggestedLostReason,
+  withFirstPage,
   withNextPage,
 } from './calling';
 
@@ -101,6 +104,37 @@ describe('defaultCallbackLocal', () => {
   });
 });
 
+describe('the groups of the queue', () => {
+  const item = (opportunityId: string, reason: CallQueueItemDto['reason'], attempts = 0) =>
+    ({ opportunityId, reason, attempts }) as CallQueueItemDto;
+
+  it('tells a call the customer asked for from one that nobody answered', () => {
+    expect(queueGroupOf(item('1', 'call_due'))).toBe('asked');
+    expect(queueGroupOf(item('1', 'call_due', 2))).toBe('again');
+    expect(queueGroupOf(item('1', 'nurture_due', 2))).toBe('followUp');
+    expect(queueGroupOf(item('1', 'first_call_late'))).toBe('new');
+    expect(queueGroupOf(item('1', 'not_called'))).toBe('new');
+    expect(queueGroupOf(item('1', 'to_call'))).toBe('ready');
+  });
+
+  it('puts calls that are due before new leads, and keeps the order of the queue in a group', () => {
+    const items = [
+      item('a', 'to_call'),
+      item('b', 'first_call_late'),
+      item('c', 'call_due'),
+      item('d', 'not_called'),
+      item('e', 'call_due', 1),
+    ];
+    expect(queueGroups(items).map((g) => [g.key, g.items.map((i) => i.opportunityId)])).toEqual([
+      ['asked', ['c']],
+      ['again', ['e']],
+      ['new', ['b', 'd']],
+      ['ready', ['a']],
+    ]);
+    expect(inShownOrder(items).map((i) => i.opportunityId)).toEqual(['c', 'e', 'b', 'd', 'a']);
+  });
+});
+
 describe('queueInput', () => {
   const callerId = '01990000-0000-7000-8000-00000000e001';
 
@@ -151,6 +185,27 @@ describe('memberOf and memberTeamInput', () => {
   it('asks for the member’s name in the company of the address alone', () => {
     expect(memberTeamInput({ callerId: other, entityId: 2 })).toEqual({ entityId: 2 });
     expect(memberTeamInput({ callerId: other })).toEqual({});
+  });
+});
+
+describe('withFirstPage', () => {
+  const page = (nextCursor: string | null, ...ids: string[]) =>
+    ({
+      items: ids.map((opportunityId) => ({ opportunityId })),
+      nextCursor,
+    }) as CallQueuePageDto;
+
+  it('keeps what was loaded below the first page, each lead once', () => {
+    expect(withFirstPage(page('third', 'a', 'b', 'c', 'd'), page('second', 'c', 'e'))).toEqual(
+      page('third', 'c', 'e', 'a', 'b', 'd'),
+    );
+  });
+
+  it('takes the first page as it is when nothing more was loaded, or nothing more is left', () => {
+    expect(withFirstPage(page('second', 'a', 'b'), page('second', 'b', 'c'))).toEqual(
+      page('second', 'b', 'c'),
+    );
+    expect(withFirstPage(page(null, 'a', 'b', 'c'), page(null, 'c'))).toEqual(page(null, 'c'));
   });
 });
 

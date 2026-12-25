@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from '@playwright/test';
+import { setClocks } from './support/clock';
 import {
   dataGrid,
   expect,
@@ -7,34 +8,39 @@ import {
   projectName,
   rowOf,
   savedMessagesGone,
+  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { runLetters } from './support/run-letters';
 import { chooseFromMore } from './support/settings';
-import { storageStatePath, type SignedInRole } from './support/users';
+import { PERSON_LEAVES_JOURNEY, storageStatePath, type SignedInRole } from './support/users';
 
 // A person leaves (docs/03-roadmap-appendix/phase5.md §6.4). The person, their role and their staff
 // record are made through the screens alone, in RCREF, where no journey counts people and no
 // picture of Home is taken. HR gives a last day still to come, which leaves them at work, gives it
-// another day and takes it back with one press; then one that has passed. The Executive reads on
-// Home who can still sign in and closes it there, and HR puts the person back on the staff list. On
-// the way each question is asked with no signal once, and Home is read before HR changes its mind.
+// another day and takes it back with one press; then one that has passed. The night closes a
+// person's sign-in by itself but an Executive's, which this person is: the day after, the other
+// Executive reads on Home who can still sign in and closes it there, and HR puts the person back on
+// the staff list. On the way each question is asked with no signal once, and Home is read before HR
+// changes its mind. Whom the night did close is the seed's (`e2e/setup/person-leaves.ts`).
 
 test.describe.configure({ mode: 'serial' });
 
-const COMPANY = 'RCREF';
+const COMPANY = PERSON_LEAVES_JOURNEY.company.name;
+const DAY_MS = 86_400_000;
 
 /** `DD-MM-YYYY` of the day `n` days from today in India. */
 function day(n: number): string {
-  const at = new Date(Date.now() + 330 * 60_000 + n * 86_400_000);
+  const at = new Date(Date.now() + 330 * 60_000 + n * DAY_MS);
   const [y = '', m = '', d = ''] = at.toISOString().slice(0, 10).split('-');
   return `${d}-${m}-${y}`;
 }
 
-async function asRole(browser: Browser, role: SignedInRole): Promise<Page> {
+async function asRole(browser: Browser, role: SignedInRole, aheadMs = 0): Promise<Page> {
   const context = await browser.newContext({ storageState: storageStatePath(role) });
+  if (aheadMs > 0) await setClocks(context, aheadMs);
   return context.newPage();
 }
 
@@ -71,19 +77,38 @@ async function pressedWithoutSignal(page: Page, button: Locator, opens: Locator)
   await expect(opens).toBeVisible();
 }
 
-/** Opens a person's page from the staff list, those who left included when asked. */
-async function openPerson(page: Page, left = false): Promise<void> {
-  await page.goto('/hr/people');
-  if (left) await (await hydrated(page.getByLabel('Show people who have left'))).check();
-  await (await hydrated(page.getByLabel('Search by name'))).fill(name);
-  await rowOf(dataGrid(page, 'Staff'), name).getByRole('link', { name }).click();
+/** The person's row on the staff list, under Working here or Left. */
+async function listed(page: Page, view: 'here' | 'left'): Promise<Locator> {
+  await page.goto(`/hr/people?view=${view}`);
+  await (await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))).fill(name);
+  // The list is drawn again as the search takes the address: a press before that is lost.
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === name);
+  const list = view === 'left' ? 'People who have left' : 'Everyone who works here';
+  return rowOf(dataGrid(page, list), name);
+}
+
+/** Opens a person's page from the staff list. */
+async function openPerson(page: Page, view: 'here' | 'left' = 'here'): Promise<void> {
+  await (await listed(page, view)).getByRole('link', { name }).click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+}
+
+/** An act of HR's under More on the person's page, once its menu is open. */
+async function inMore(page: Page, item: string): Promise<Locator> {
+  await (await hydrated(page.getByRole('button', { name: `More about ${name}` }))).click();
+  return page.getByRole('menuitem', { name: item });
+}
+
+/** The person is on the staff, with no last day given. */
+async function onTheStaff(page: Page): Promise<void> {
+  await expect(page.getByRole('button', { name: `More about ${name}` })).toBeVisible();
+  await expect(page.getByText(/^(Leaves|Left) on /)).toHaveCount(0);
 }
 
 test.describe('HR and an Executive', () => {
   test.use(signedInAs('hrAdmin'));
 
-  test('a last day still to come leaves the person at work, and one that passed leaves their sign-in to an Executive', async ({
+  test('a last day still to come leaves the person at work, and an Executive’s sign-in waits for another once it is over', async ({
     page,
     browser,
   }) => {
@@ -93,38 +118,48 @@ test.describe('HR and an Executive', () => {
     const email = `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
 
     // The Executive invites them.
-    const exec = await asRole(browser, 'executive');
-    await exec.goto('/admin/users?invite=1');
-    await (await hydrated(exec.getByLabel('Full name'))).fill(name);
-    await exec.getByLabel('Work email').fill(email);
-    await exec.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Store Manager' });
-    await exec.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(exec.getByText(`Invitation sent to ${email}.`)).toBeVisible();
+    const inviting = await asRole(browser, 'executive');
+    await inviting.goto('/admin/users?invite=1');
+    await (await hydrated(inviting.getByLabel('Full name'))).fill(name);
+    await inviting.getByLabel('Work email').fill(email);
+    await inviting.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Executive' });
+    await inviting.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(inviting.getByText(`Invitation sent to ${email}.`)).toBeVisible();
+    await inviting.context().close();
 
     // HR puts them on the staff list with that sign-in.
-    await page.goto('/hr/people');
-    await (await hydrated(page.getByRole('button', { name: 'Add a person' }))).click();
-    const add = page.getByRole('dialog', { name: 'Add a person to the staff' });
-    await add.getByLabel('Company', { exact: true }).selectOption({ label: COMPANY });
-    await add.getByLabel('Name', { exact: true }).fill(name);
-    await add.getByLabel('Their sign-in').selectOption({ label: name });
-    await add.getByLabel('Joined on').fill('01-04-2024');
-    await add.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Details saved.')).toBeVisible();
+    await page.goto('/hr/people/new');
+    await (
+      await hydrated(page.getByLabel('Company', { exact: true }))
+    ).selectOption({ label: COMPANY });
+    await page.getByLabel('Name', { exact: true }).fill(name);
+    await page.getByLabel('Works under').selectOption({ label: 'Nobody' });
+    await page.getByLabel('Shift', { exact: true }).selectOption({ label: 'No shift yet' });
+    await page.getByLabel('Their sign-in').selectOption({ label: name });
+    await page.getByLabel('Joined on').fill('01-04-2024');
+    await page.getByRole('button', { name: 'Add the person' }).click();
+    await expect(page.getByText(`${name} is on the staff list.`)).toBeVisible();
     await openPerson(page);
-    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await onTheStaff(page);
 
-    // Their details, and the question, asked with no signal first.
-    const details = page.getByRole('dialog', { name: `Change ${name}'s details` });
-    await pressedWithoutSignal(page, page.getByRole('button', { name: 'Change details' }), details);
-    await details.getByRole('button', { name: 'Cancel' }).click();
-    await expect(details).toHaveCount(0);
-
-    // A last day a month from now: they are at work until it is over.
+    // A last day a month from now: they are at work until it is over. The question is asked with no
+    // signal first: the page stays and says that it did not open.
     const leave = question(page, `Mark ${name} as left?`);
-    await pressedWithoutSignal(page, page.getByRole('button', { name: 'Mark as left' }), leave);
+    const mark = await inMore(page, 'Mark as left');
+    await expect(mark).toBeVisible();
+    await page.context().setOffline(true);
+    await mark.click();
+    await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
+    await expect(leave).toHaveCount(0);
+    await page.context().setOffline(false);
+    await savedMessagesGone(page);
+    await (await inMore(page, 'Mark as left')).click();
+    await expect(leave).toBeVisible();
     await expect(leave).toContainText('Until their last day is over they work as before.');
-    await expect(leave).toContainText('This does not close their sign-in.');
+    await expect(leave).toContainText(
+      'Their sign-in closes by itself in the night after their last day',
+    );
+    await expect(leave).toContainText('For an Executive, another Executive closes it.');
     await expectNoAxeViolations(page, QUESTION_ONLY);
     await snap(page, 'mark-as-left', { element: leave, mask: [leave.getByRole('heading')] });
     await leave.getByRole('button', { name: 'Mark as left' }).click();
@@ -133,42 +168,49 @@ test.describe('HR and an Executive', () => {
     await leave.getByRole('button', { name: 'Mark as left' }).click();
     await expect(leave).toHaveCount(0);
     await expect(page.getByText(`Leaves on ${day(30)}`)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ask for leave' })).toBeVisible();
+    await expect(page.getByText('Until that day is over they work as before.')).toBeVisible();
+    await touchable(page.getByRole('button', { name: 'Take it back' }));
     await savedMessagesGone(page);
     await expectNoAxeViolations(page);
 
     // Another day, and then none at all.
-    await page.getByRole('button', { name: 'Change last day' }).click();
+    await (await inMore(page, 'Change last day')).click();
     const change = question(page, `Change the last day of ${name}?`);
     await expect(change.getByLabel('Last day on the staff')).toHaveValue(day(30));
     await change.getByLabel('Last day on the staff').fill(day(20));
     await change.getByRole('button', { name: 'Change last day' }).click();
     await expect(change).toHaveCount(0);
     await expect(page.getByText(`Leaves on ${day(20)}`)).toBeVisible();
-    await page.goto('/hr/people');
-    await (await hydrated(page.getByLabel('Search by name'))).fill(name);
-    await expect(rowOf(dataGrid(page, 'Staff'), name)).toContainText(`Leaves on ${day(20)}`);
+    await expect(await listed(page, 'here')).toContainText(`Leaves on ${day(20)}`);
     await openPerson(page);
     await (await hydrated(page.getByRole('button', { name: 'Take it back' }))).click();
     await expect(page.getByText(`${name} stays on the staff list.`)).toBeVisible();
-    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await onTheStaff(page);
     // The band went with its button: the focus is at the top of the page, on the name.
     await expect(page.locator('h1 :focus')).toHaveText(name);
 
     // Yesterday was the last one: off the list, and their sign-in is still open.
     const leftYesterday = async () => {
-      await page.getByRole('button', { name: 'Mark as left' }).click();
+      await (await inMore(page, 'Mark as left')).click();
       await leave.getByLabel('Last day on the staff').fill(day(-1));
       await leave.getByRole('button', { name: 'Mark as left' }).click();
       await expect(page.getByText(`Left on ${day(-1)}`)).toBeVisible();
     };
     const putBack = page.getByRole('button', { name: 'Put back on the list' });
     await leftYesterday();
-    await expect(page.getByRole('button', { name: 'Ask for leave' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: `More about ${name}` })).toHaveCount(0);
     // The pressed button is gone: the focus is on what undoes it.
     await expect(putBack).toBeFocused();
 
-    // Home names them to the Executive, who closes it from there.
+    // Until the night has had its turn, nobody is asked to close it by hand.
+    const today = await asRole(browser, 'executive');
+    await today.goto('/home');
+    await expect(today.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(today.getByRole('listitem').filter({ hasText: `${name} left on` })).toHaveCount(0);
+    await today.context().close();
+
+    // The day after, Home names them to the other Executive, who closes it from there.
+    const exec = await asRole(browser, 'executive', DAY_MS);
     await exec.goto('/home');
     const waiting = exec.getByRole('list', { name: 'Left, and can still sign in' });
     const line = waiting.getByRole('listitem').filter({ hasText: name });
@@ -194,7 +236,7 @@ test.describe('HR and an Executive', () => {
     await back.getByLabel('Back on the staff list from').fill(day(0));
     await back.getByLabel('Reason').fill('Marked as left by mistake');
     await back.getByRole('button', { name: 'Put back' }).click();
-    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await onTheStaff(page);
     await close.getByRole('button', { name: 'Suspend', exact: true }).click();
     await expect(close).toContainText('This changed while it was open on your screen');
     await expect(close).toContainText('They are on it again');
@@ -232,14 +274,14 @@ test.describe('HR and an Executive', () => {
     await expect(exec.getByRole('link', { name: /^Needs you/ })).not.toContainText('1');
     // Under Left they are listed, and their page says how they stand.
     await exec.goto(`/admin/users?view=left&${only}`);
-    const listed = rowOf(dataGrid(exec, 'People'), name);
-    await expect(listed).toContainText('Left');
-    await listed.getByRole('link', { name, exact: true }).click();
+    const leftRow = rowOf(dataGrid(exec, 'People'), name);
+    await expect(leftRow).toContainText('Left');
+    await leftRow.getByRole('link', { name, exact: true }).click();
     await expect(exec.getByRole('heading', { name, level: 1 })).toBeVisible();
     const stands = (word: string) => exec.getByRole('main').getByText(word, { exact: true });
     await expect(stands('Left')).toBeVisible();
     await expect(exec.getByRole('link', { name: 'Change roles' })).toBeVisible();
-    const gone = 'If they are back at work, ask HR to put them back on the staff list too.';
+    const gone = 'Until then their sign-in closes again each night, unless they are an Executive.';
     const reactivate = async (says: boolean) => {
       await chooseFromMore(exec, 'Reactivate');
       const asked = question(exec, `Reactivate ${name}?`);
@@ -255,13 +297,13 @@ test.describe('HR and an Executive', () => {
     await back.getByLabel('Back on the staff list from').fill(day(0));
     await back.getByLabel('Reason').fill('Marked as left by mistake');
     await back.getByRole('button', { name: 'Put back' }).click();
-    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
+    await onTheStaff(page);
     await exec.goto(theirs);
     await expect(stands('Suspended')).toBeVisible();
     await expect(stands('Left')).toHaveCount(0);
     await reactivate(false);
     await exec.goto(`/admin/users?view=suspended&${only}`);
-    await expect(listed).toContainText('Suspended');
+    await expect(leftRow).toContainText('Suspended');
     await exec.context().close();
     // For the journey after this one.
     await savedMessagesGone(page);
@@ -269,7 +311,7 @@ test.describe('HR and an Executive', () => {
   });
 
   test('HR puts the person back on the staff list, with the day and why', async ({ page }) => {
-    await openPerson(page, true);
+    await openPerson(page, 'left');
     await (await hydrated(page.getByRole('button', { name: 'Put back on the list' }))).click();
     const back = question(page, `Put ${name} back on the staff list?`);
     await expect(back).toContainText('an Executive reactivates it in People');
@@ -285,7 +327,42 @@ test.describe('HR and an Executive', () => {
     await back.getByLabel('Reason').fill('Marked as left by mistake');
     await back.getByRole('button', { name: 'Put back' }).click();
     await expect(page.getByText(`${name} is back on the staff list.`)).toBeVisible();
-    await expect(page.getByText('On the staff', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Mark as left' })).toBeVisible();
+    await onTheStaff(page);
+    await expect(await inMore(page, 'Mark as left')).toBeVisible();
+  });
+});
+
+test.describe('whose sign-in the night closed', () => {
+  test.use(signedInAs('executive'));
+
+  test('from one of their two companies the way is All companies, on Home and in People, and from all it opens', async ({
+    page,
+  }) => {
+    const closed = PERSON_LEAVES_JOURNEY.closed[projectName()];
+    const line = page
+      .getByRole('list', { name: 'Sign-ins closed because they left' })
+      .getByRole('listitem')
+      .filter({ hasText: closed });
+    const reactivate = line.getByRole('button', { name: `Reactivate ${closed}` });
+    const inPeople = `/admin/users?view=needs_you&q=${encodeURIComponent(closed)}`;
+    await page.goto('/home');
+    await showCompany(page, COMPANY);
+    for (const address of ['/home', inPeople]) {
+      await page.goto(address);
+      await expect(line).toContainText('Back on the staff list. Their sign-in is still closed.');
+      await expect(line).toContainText('Choose All companies at the top of the screen first.');
+      await expect(line.getByRole('button')).toHaveCount(0);
+      // That they also work elsewhere is said; where is not.
+      await expect(line).not.toContainText(PERSON_LEAVES_JOURNEY.other.name);
+      await expectNoAxeViolations(page);
+    }
+
+    await showCompany(page, 'All companies');
+    await expect(line).not.toContainText('Choose All companies');
+    await (await hydrated(reactivate)).click();
+    const asked = question(page, `Reactivate ${closed}?`);
+    await asked.getByRole('button', { name: 'Reactivate', exact: true }).click();
+    await expect(page.getByText(`${closed} is invited again.`)).toBeVisible();
+    await expect(line).toHaveCount(0);
   });
 });

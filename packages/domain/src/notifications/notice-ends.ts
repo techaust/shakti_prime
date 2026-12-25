@@ -173,12 +173,28 @@ export const NOTICE_ENDS: Readonly<Partial<Record<NoticeType, NoticeEnd>>> = {
   visit_assigned: {
     by: 'act',
     over: 'The visit is over, moved, cancelled or somebody else’s.',
-    acts: ['projects.slot.done', 'projects.slot.move', 'projects.slot.cancel', ...PROJECT_ENDS],
+    acts: [
+      'projects.slot.done',
+      'projects.slot.move',
+      'projects.slot.cancel',
+      'projects.crew.save',
+      ...PROJECT_ENDS,
+    ],
   },
   qc_rejected: {
     by: 'act',
     over: 'The check is filled in again, the project is over, or the person is no longer on it.',
     acts: ['projects.qc.submit', 'projects.project.assign', ...PROJECT_ENDS],
+  },
+  visit_person_away: {
+    by: 'act',
+    over: 'Somebody else goes, it is another day, it is cancelled or over, or the person is not away then any more.',
+    acts: ['projects.slot.move', 'projects.slot.cancel', 'projects.crew.save', ...PROJECT_ENDS],
+  },
+  project_site_missing: {
+    by: 'act',
+    over: 'The project has its site, or it is over or somebody else’s to run.',
+    acts: ['projects.project.assign', ...PROJECT_ENDS],
   },
   project_order_cancelled: {
     by: 'act',
@@ -229,6 +245,10 @@ export const NOTICE_ENDS: Readonly<Partial<Record<NoticeType, NoticeEnd>>> = {
     by: 'click',
     why: 'Nothing records the call that tells the customer.',
   },
+  visit_time_not_told: {
+    by: 'click',
+    why: 'Nothing records the call that tells the customer.',
+  },
   reorder_drafted: {
     by: 'retired',
     readIn: 'Buying, under Needs attention, and the figure on Stock.',
@@ -250,6 +270,7 @@ export function noticeEnd(type: string): NoticeEnd {
 export const NOTICE_TOUCHES: ReadonlySet<string> = new Set([
   'call',
   'cmc',
+  'crew',
   'customer_loan',
   'dispatch',
   'duplicate_candidate',

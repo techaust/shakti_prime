@@ -29,8 +29,9 @@ const Count = z.number().int().min(0);
  * - `quote_expiring`: a quote on your lead lapses within a day;
  * - `first_call_late`: new leads of your company were not called within their first-contact limit,
  *   one notice that says how many (to the company's General Manager, criterion 2);
- * - `enquiry_routed`: an enquiry for a customer you look after was passed to you, or a new one
- *   nobody could take, for you to call or to give to somebody;
+ * - `enquiry_routed`: an enquiry was passed to you: one of a customer you look after, or a new one
+ *   with no caller present, for you to call or to give to somebody, so its sentence claims no
+ *   customer of yours;
  * - `order_credit_held`: a dealer's order was held by the credit check, for the Executive who may
  *   release it and the person who made the order (SAL-07);
  * - `whatsapp_reply_waiting`: a WhatsApp chat handed to people has waited 10 minutes in calling
@@ -46,6 +47,9 @@ const Count = z.number().int().min(0);
  *   WhatsApp (no chat, no consent, a STOP, the company's template not approved, the message not
  *   taken or not delivered by WhatsApp, or too late), so whoever cancelled it calls them; the
  *   project's people when the platform did, or whoever did may get no notice.
+ * - `visit_time_not_told`: a visit was booked or moved and its customer was not told on WhatsApp, so
+ *   whoever booked or moved it calls them; the project's people when that person may get no notice.
+ * - `visit_person_away`: leave was approved for somebody who is on a visit of your project then.
  * - `missed_call`: a customer gave your lead a missed call, and a callback is due for you
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
@@ -59,6 +63,9 @@ const Count = z.number().int().min(0);
  *   docs/03-roadmap-appendix/phase3.md §7.1).
  * - `project_order_cancelled`: the order of a project you run was cancelled after work on it was
  *   recorded, so the project was left for you to close (J1; its Project Managers when nobody runs
+ *   it).
+ * - `project_site_missing`: someone checked in at a project you run whose site is not entered, so
+ *   the office cannot tell how far they were; once a project (its Project Managers when nobody runs
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
@@ -86,9 +93,9 @@ const Count = z.number().int().min(0);
  * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
  *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
  *   there is something to finish (fu-erase-own).
- * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
- *   for every Executive of a company where they still hold a role but the person themselves, once a
- *   last day.
+ * - `left_can_sign_in`: a person HR marked as left can still sign in after the night that closes such
+ *   sign-ins, an Executive or somebody another company still has at work, for every Executive of a
+ *   company where they still hold a role but the person themselves, once a last day.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -113,6 +120,8 @@ export const NOTICE_TYPES = [
   'reservation_expiring',
   // J1: a project kept for a cancelled order.
   'project_order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'project_site_missing',
   // FN1: the platform could not plan a confirmed order's payments.
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
@@ -143,6 +152,10 @@ export const NOTICE_TYPES = [
   'erasure_ready',
   // A person who left and can still sign in.
   'left_can_sign_in',
+  // A visit booked or moved whose customer WhatsApp could not tell.
+  'visit_time_not_told',
+  // Leave approved for a person who is on a visit in those days.
+  'visit_person_away',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -175,6 +188,7 @@ export const ALERTED_AT_FIRST: readonly NoticeType[] = [
   'visit_assigned',
   'visit_cancelled',
   'visit_cancel_not_told',
+  'visit_time_not_told',
   'eway_bill_lapsing',
   'eway_bill_lapsed',
   'qc_rejected',
@@ -517,6 +531,8 @@ export const NOTICE_EVENT_TYPES = [
   'inventory.reservation.expiring',
   // J1: a project kept for a cancelled order.
   'projects.project.order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'projects.project.site_missing',
   // FN1: an order's payments the platform could not plan.
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
@@ -534,6 +550,8 @@ export const NOTICE_EVENT_TYPES = [
   // F5: a visit confirmed, moved or cancelled; a quality check turned down; material dispatched.
   'projects.visit.booked',
   'projects.visit.cancelled',
+  'projects.visit.people_changed',
+  'projects.visit.person_away',
   'projects.qc.rejected',
   'inventory.dispatch.departed',
   // HR marked a person as left: the Executives are told while the person can still sign in.
@@ -696,6 +714,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       projectId: IdSchema,
     })
     .strict(),
+  // A check-in at a project with no site: whoever runs the project is told, once a project.
+  z
+    .object({
+      event: z.literal('projects.project.site_missing'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
   // J2: a loan turned down: the owner of the order's lead, or of the customer where the order has
   // no lead, is told so another route can be offered, unless they recorded it themselves.
   z
@@ -781,6 +808,44 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       projectId: IdSchema,
       slotId: IdSchema,
       cancelledBy: IdSchema.nullable(),
+    })
+    .strict(),
+  // A visit booked or moved whose customer was not told on WhatsApp: whoever changed it last is
+  // told, or the project's people when that person may get no notice, once for each time of the
+  // visit; nobody once the customer was erased. The milestone worker asks for it itself.
+  z
+    .object({
+      event: z.literal('projects.visit.time_not_told'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+      slotId: IdSchema,
+      startsAt: z.iso.datetime(),
+      changedBy: IdSchema.nullable(),
+    })
+    .strict(),
+  // A confirmed visit taken from people, or joined by them with their crew: each of them, once.
+  z
+    .object({
+      event: z.literal('projects.visit.people_changed'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      startsAt: z.iso.datetime(),
+      left: z.array(IdSchema).max(100),
+      joined: z.array(IdSchema).max(100),
+    })
+    .strict(),
+  // Leave approved over a visit to come: the project's owner, or its managers.
+  z
+    .object({
+      event: z.literal('projects.visit.person_away'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      slotId: IdSchema,
+      projectId: IdSchema,
+      awayId: IdSchema,
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.

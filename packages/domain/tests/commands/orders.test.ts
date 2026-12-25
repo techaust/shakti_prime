@@ -54,6 +54,9 @@ import {
   searchOrderItems,
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
+import { asShown } from '../as-shown';
+import { callBackIn } from '../fixtures/call-back-time';
+import { asShown as salesShown } from '../sales-shown';
 import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
@@ -207,9 +210,11 @@ afterAll(async () => {
   await closeDb();
 });
 
-function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+async function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
+  const shown = await asShown(principal, command, input);
+  const pressed = await salesShown(principal, {}, command, shown);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 
@@ -555,7 +560,7 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
       entityId: E,
       opportunityId: lead,
       kind: 'callback',
-      dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+      dueAt: callBackIn(24),
     });
     const result = await run<ConfirmSalesOrderDto>(lc, confirmSalesOrder, {
       entityId: E,
@@ -769,7 +774,11 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
 
     // The new terms are first: the order waits for them and passes by them.
-    const raising = await heldCommand(accounts, setDealerTerms, terms('30000.00'));
+    const raising = await heldCommand(
+      accounts,
+      setDealerTerms,
+      await asShown(accounts, setDealerTerms, terms('30000.00')),
+    );
     expect(await meets(raising, () => confirm(second.id))).toMatchObject({
       waited: true,
       other: { outcome: 'confirmed' },
@@ -953,6 +962,32 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
 });
 
 describe('the order form and its search', () => {
+  it('names the dealer’s orders that are not confirmed yet, by anybody the reader may see', async () => {
+    const dealer = await newDealer();
+    const at = { entityId: E, accountId: dealer };
+    const form = (who: Principal) => asPrincipal(who, (ctx) => loadSalesOrderForm(ctx, at));
+    expect((await form(lc)).unconfirmed).toEqual({ orders: [], more: false });
+    const mine = await dealerOrder(dealer, 1);
+    const theirs = await run<SalesOrderDto>(gm, createSalesOrder, {
+      ...at,
+      lines: [{ itemId: ids.module, qty: '2' }],
+    });
+    // Another dealer's order is not this dealer's.
+    await dealerOrder(await newDealer(), 1);
+    const named = (order: SalesOrderDto) => ({
+      id: order.id,
+      soNo: order.soNo,
+      createdAt: order.createdAt,
+      grandTotal: order.totals.grandTotal,
+    });
+    expect((await form(lc)).unconfirmed).toEqual({
+      orders: [named(theirs), named(mine)],
+      more: false,
+    });
+    await run(gm, cancelSalesOrder, { entityId: E, orderId: theirs.id, reason: 'Not wanted' });
+    expect((await form(gm)).unconfirmed.orders).toEqual([named(mine)]);
+  });
+
   it('opens as the builder does without its choices, and finds priced items, never a kit', async () => {
     const dealer = await newDealer();
     const at = { entityId: E, accountId: dealer };
@@ -969,6 +1004,7 @@ describe('the order form and its search', () => {
     expect(await search(lc, 'test mod')).toEqual({
       choices: builder.choices.filter((c) => c.sku === 'OT-MODULE'),
       kitsOffered: false,
+      more: false,
     });
     // A kit is on the same list, and its order line would be refused.
     const kit = newId();

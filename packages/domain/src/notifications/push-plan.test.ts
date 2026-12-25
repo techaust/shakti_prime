@@ -82,6 +82,7 @@ describe('a person’s choice and the push plan', () => {
       'visit_cancelled',
       'qc_rejected',
       'visit_cancel_not_told',
+      'visit_time_not_told',
     ]);
     expect(alertedAtFirst('a_kind_of_a_later_branch' as NoticeType)).toBe(false);
   });

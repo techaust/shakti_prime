@@ -24,6 +24,7 @@ import { countMergeMoves } from '../../src/queries/crm/duplicates';
 import { listAccountLoans } from '../../src/queries/crm/loans';
 import { listCustomerDocuments } from '../../src/queries/documents/documents';
 import { accountProjects } from '../../src/queries/projects/list-projects';
+import { asShown } from '../as-shown';
 
 /**
  * A joined customer keeps every paper and project (docs/runs/phase7/fu-joined-customers.md).
@@ -178,8 +179,8 @@ function run<T = unknown>(
   entityIds?: readonly number[],
 ): Promise<T> {
   const who = entityIds === undefined ? principal : { ...principal, entityIds: [...entityIds] };
-  return asPrincipal(who, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(who, command, input).then((shown) =>
+    asPrincipal(who, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 

@@ -64,6 +64,14 @@ export const SIGNED_IN_ROLES = [
     entityIds: [3],
     twoFactor: false,
   },
+  // The tele-caller whose leads fill the first page of the list, which is weighed (FULL_LEADS).
+  {
+    key: 'fullListCaller',
+    name: 'Sunita Kanwar',
+    roleKey: 'tele_caller_cc',
+    entityIds: [4],
+    twoFactor: false,
+  },
   // The snapshot company's own team, for the screenshots of the home pages, Targets and the
   // notification centre (SNAPSHOT_TEAM): synthetic people in a company only the seed writes to, so
   // the figures they show are the seed's alone.
@@ -184,6 +192,49 @@ export const SIGNED_IN_ROLES = [
     roleKey: 'executive',
     entityIds: [4],
     twoFactor: true,
+  },
+  // The homes of the work (home-work.spec.ts, HOME_WORK_JOURNEY), on the same day.
+  {
+    key: 'homeStore',
+    name: 'Dinesh Prajapat',
+    roleKey: 'store_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeStores',
+    name: 'Savita Choudhary',
+    roleKey: 'inventory_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeProjects',
+    name: 'Harsh Vardhan',
+    roleKey: 'project_manager',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeEngineer',
+    name: 'Suresh Gurjar',
+    roleKey: 'field_engineer',
+    entityIds: [4],
+    twoFactor: false,
+  },
+  {
+    key: 'homeAccounts',
+    name: 'Anil Bansal',
+    roleKey: 'accounts',
+    entityIds: [4],
+    twoFactor: true,
+  },
+  {
+    key: 'homeHr',
+    name: 'Ritu Khandelwal',
+    roleKey: 'hr_admin',
+    entityIds: [4],
+    twoFactor: false,
   },
   {
     key: 'homeQuiet',
@@ -448,6 +499,13 @@ export const SNAPSHOT_LEADS = [
 ] as const;
 
 /**
+ * The leads of the tele-caller whose list fills its first page (`e2e/setup/full-leads.ts`), so the
+ * weight of `/leads` is checked with as many leads as a page ever holds, and one more, so the page
+ * offers the rest. In RCREF, where no journey reads a list of leads.
+ */
+export const FULL_LEADS = { entityId: 4, perPage: 50, count: 51 } as const;
+
+/**
  * The update held back in the snapshot company (Integration health), made once with a fixed id
  * and never sent again by a journey, so the page's screenshot shows the same row every run.
  */
@@ -518,22 +576,25 @@ export const SNAPSHOT_PLAYBOOK = {
  */
 export const INBOX_SUGGESTIONS: Record<
   ProjectName,
-  { approve: string; edit: string; dismiss: string }
+  { approve: string; edit: string; dismiss: string; leave: string }
 > = {
   'desktop-light': {
     approve: 'Call back about the borewell depth',
     edit: 'Ask for the latest electricity bill',
     dismiss: 'Check the pump warranty card',
+    leave: 'Ask which bank the loan is from',
   },
   'desktop-dark': {
     approve: 'Call back about the pump size',
     edit: 'Ask for a photo of the borewell',
     dismiss: 'Check the panel mounting plan',
+    leave: 'Ask who opens the gate',
   },
   phone: {
     approve: 'Call back about the solar panel count',
     edit: 'Ask about the field size',
     dismiss: 'Check the meter reading',
+    leave: 'Ask when the well was cleaned',
   },
 };
 
@@ -569,7 +630,7 @@ export const KILL_SWITCH = {
  */
 export const AUTONOMY = {
   company: { entityId: 4, name: 'RCREF' },
-  agent: 'Caller Co-pilot',
+  agent: 'Call notes',
   action: 'Record details the customer gave',
   demoted: 'Add a follow-up task',
   project: 'desktop-light',
@@ -645,6 +706,39 @@ export const QUOTE_JOURNEY_LEADS: Record<ProjectName, { name: string; phone: str
 };
 
 /**
+ * Per project, in the journeys' company and in a village of their own, so a search for it lists them
+ * alone: a sized lead on the journeys' tier, whose quote is made by keyboard; a pump lead on the tier
+ * with no size yet; and one whose quote has run out. A second sized lead, whose quote is made while
+ * the answer is lost, lives elsewhere. New ones each seed.
+ */
+export const QUOTE_START_LEADS: Record<
+  ProjectName,
+  { village: string; ready: string; unsized: string; ranOut: string; answerLost: string }
+> = {
+  'desktop-light': {
+    village: 'Bandikui',
+    ready: 'Prabhu Dayal Sharma',
+    unsized: 'Gopal Lal Mali',
+    ranOut: 'Hanuman Sahay Raigar',
+    answerLost: 'Kajod Mal Meena',
+  },
+  'desktop-dark': {
+    village: 'Kotputli',
+    ready: 'Ramkaran Swami',
+    unsized: 'Suresh Chand Koli',
+    ranOut: 'Nathu Lal Dhobi',
+    answerLost: 'Badri Prasad Bunkar',
+  },
+  phone: {
+    village: 'Nadbai',
+    ready: 'Bhanwar Lal Regar',
+    unsized: 'Chhotu Ram Balai',
+    ranOut: 'Moti Lal Khatik',
+    answerLost: 'Shyopat Ram Dhanka',
+  },
+};
+
+/**
  * AG1: the Sizing & Quote agent's journeys (`e2e/sizing-agent.spec.ts`). In company 1 the Lead
  * Converter owns, per project, four sized rooftop leads whose customers are on the seed's own tier;
  * the seed files the agent's suggested quote for each (`e2e/setup/sizing-agent.ts`), one under
@@ -660,22 +754,25 @@ export const SIZING_AGENT = {
       approve: { name: 'Kamla Devi Yadav', phone: '98765 46002' },
       change: { name: 'Ramdev Choudhary', phone: '98765 46003' },
       reject: { name: 'Santosh Kanwar', phone: '98765 46004' },
+      lost: { name: 'Gopal Lal Prajapat', phone: '98765 46013' },
     },
     'desktop-dark': {
       suggest: { name: 'Hanuman Sahai Meena', phone: '98765 46005' },
       approve: { name: 'Lalita Sharma', phone: '98765 46006' },
       change: { name: 'Prakash Saini', phone: '98765 46007' },
       reject: { name: 'Manju Rathore', phone: '98765 46008' },
+      lost: { name: 'Sunita Khandelwal', phone: '98765 46014' },
     },
     phone: {
       suggest: { name: 'Jagdish Prasad Bairwa', phone: '98765 46009' },
       approve: { name: 'Sarita Kumawat', phone: '98765 46010' },
       change: { name: 'Madan Lal Jangid', phone: '98765 46011' },
       reject: { name: 'Pushpa Meghwal', phone: '98765 46012' },
+      lost: { name: 'Banwari Lal Swami', phone: '98765 46015' },
     },
   } satisfies Record<
     ProjectName,
-    Record<'suggest' | 'approve' | 'change' | 'reject', { name: string; phone: string }>
+    Record<'suggest' | 'approve' | 'change' | 'reject' | 'lost', { name: string; phone: string }>
   >,
 } as const;
 
@@ -685,6 +782,11 @@ export interface QuoteJourneySeed {
   snapshotQuoteId: string;
   snapshotQuoteNo: string;
   journeyLeads: Record<ProjectName, { accountId: string; name: string }>;
+  /** Per project: the pump lead with no size, and the quote that has run out. */
+  start: Record<
+    ProjectName,
+    { unsizedLeadId: string; ranOutQuoteId: string; answerLostLeadId: string }
+  >;
 }
 
 /**
@@ -769,8 +871,19 @@ export interface LoanJourneySeed {
 /** The dealer the seed keeps in the snapshot company, with one draft order, for the screenshots. */
 export const SNAPSHOT_DEALER = 'Shekhawati Solar Distributors';
 
+/**
+ * Per project: a dealer of company 1 the Store Manager looks after, with one confirmed order, which
+ * they open with its total and no payment figure.
+ */
+export const STORE_DEALERS: Record<ProjectName, { name: string; orderNo: string }> = {
+  'desktop-light': { name: 'Bagru Solar Bhandar', orderNo: 'SS/SO/2026-27/9141' },
+  'desktop-dark': { name: 'Lalsot Pump House', orderNo: 'SS/SO/2026-27/9142' },
+  phone: { name: 'Malpura Krishi Bhandar', orderNo: 'SS/SO/2026-27/9143' },
+};
+
 /** What the order journeys need of the seed's order fixtures. */
 export interface OrderJourneySeed {
+  storeOrders: Record<ProjectName, string>;
   acceptLeads: Record<ProjectName, { leadId: string; accountId: string; name: string }>;
   heldDealers: Record<ProjectName, { accountId: string; name: string }>;
   creditDealers: Record<ProjectName, { accountId: string; name: string }>;
@@ -859,6 +972,21 @@ export function emailFor(key: string): string {
 /** What the seed hands the specs. */
 // HR1 people and leave
 /**
+ * Whose sign-in the night closed, per project (person-leaves.spec.ts), written by the seed
+ * (`e2e/setup/person-leaves.ts`): RCREF has each back on its staff list since, and each has a role in
+ * the other company too, which RCREF's screens never name. Names for the journeys alone.
+ */
+export const PERSON_LEAVES_JOURNEY = {
+  company: { entityId: 4, name: 'RCREF' },
+  other: { entityId: 2, name: 'Shakti Motor Pumps' },
+  closed: {
+    'desktop-light': 'Hukum Chand Sharma',
+    'desktop-dark': 'Omprakash Sain',
+    phone: 'Rameshwar Dayal',
+  },
+} as const satisfies { closed: Record<ProjectName, string> } & Record<string, unknown>;
+
+/**
  * HR1's journeys (hr.spec.ts), written by the seed (`e2e/setup/hr.ts`): the tele-caller on company
  * 1's staff, reporting to the team lead, who asks for leave that the team lead approves; per
  * project a leave type of company 1 with the tele-caller's balance topped up to `startingDays`, so
@@ -873,6 +1001,13 @@ export const HR_JOURNEY = {
   lead: { name: 'Rakesh Choudhary', office: 'Journey office', joinedOn: '2024-04-01' },
   /** On the staff under the team lead with no sign-in, so HR asks for their leave. */
   noSignIn: { name: 'Mohan Lal Meena', office: 'Journey office', joinedOn: '2025-04-01' },
+  /** What only some may read of that person: the phone, and the words of leave that was refused. */
+  noSignInOwn: {
+    phone: '+919829000417',
+    leaveDay: '2025-05-05',
+    note: 'A treatment at the hospital in Jaipur',
+    refusal: 'Asked for after the day itself',
+  },
   leaveTypes: {
     'desktop-light': 'Journey leave, light',
     'desktop-dark': 'Journey leave, dark',
@@ -955,6 +1090,8 @@ export interface SeededUsers {
     leaveDays: Record<ProjectName, string>;
     /** The same for the person with no sign-in, for whom HR asks. */
     noSignInLeaveDays: Record<ProjectName, string>;
+    /** The staff record of the person with no sign-in. */
+    noSignInId: string;
   };
   /** HR2: per project, the asker's late, absent and waiting days (`e2e/setup/attendance.ts`). */
   attendance: AttendanceJourneySeed;
@@ -1302,8 +1439,8 @@ export const DISPATCH_IDS = {
 /**
  * J5's scheduling journey (schedule.spec.ts), written by the seed (`e2e/setup/schedule.ts`) afresh
  * each run: per journey project, in company 1, a project whose five standard steps are all open
- * and none has a visit (so it waits in the queue), and a second project with a visit booked for
- * the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
+ * and none has a visit (so it waits for one, longer than any other journey's), and a second project
+ * with a visit booked for the Field Engineer on the journey's own day from 10:00 to 11:00, which the journey's new visit
  * clashes with; the Field Engineer's time away is cleared. Each journey project has a day of its
  * own, far ahead. Every name here is a test value for these journeys alone.
  */
@@ -1325,6 +1462,12 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '01990000-0000-7000-8000-0000e2e50211',
     phone: '01990000-0000-7000-8000-0000e2e50221',
   },
+  /** The waiting projects, by which their Book is found: all of them are the same customer's. */
+  waitingIds: {
+    'desktop-light': '01990000-0000-7000-8000-0000e2e50200',
+    'desktop-dark': '01990000-0000-7000-8000-0000e2e50210',
+    phone: '01990000-0000-7000-8000-0000e2e50220',
+  },
   /** The journey's day in IST, `YYYY-MM-DD`, and as typed, DD-MM-YYYY. */
   day: {
     'desktop-light': '2098-06-02',
@@ -1336,11 +1479,11 @@ export const SCHEDULE_JOURNEY = {
     'desktop-dark': '03-06-2098',
     phone: '04-06-2098',
   },
-  /** The journey's day as the day view says it. */
+  /** The journey's day as the schedule says it. */
   dayInWords: {
-    'desktop-light': 'Monday, 2 June 2098',
-    'desktop-dark': 'Tuesday, 3 June 2098',
-    phone: 'Wednesday, 4 June 2098',
+    'desktop-light': 'Monday 02-06-2098',
+    'desktop-dark': 'Tuesday 03-06-2098',
+    phone: 'Wednesday 04-06-2098',
   },
   /** The day the journey records the engineer away, the week after its own. */
   awayDay: {
@@ -1354,6 +1497,7 @@ export const SCHEDULE_JOURNEY = {
   waiting: Record<ProjectName, string>;
   booked: Record<ProjectName, string>;
   bookedIds: Record<ProjectName, string>;
+  waitingIds: Record<ProjectName, string>;
   day: Record<ProjectName, string>;
   typedDay: Record<ProjectName, string>;
   awayDay: Record<ProjectName, string>;
@@ -1421,30 +1565,35 @@ export const privacySharedNotes = (person: string) =>
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
  * document-collection.ts`): per journey project, in company 1, a customer with a WhatsApp chat and
- * a consent, and a project run by the Project Manager, asked for the survey's papers, with two
- * papers the customer sent back waiting for a person: one the journey files, one it rejects. The
+ * a consent, and a project run by the Project Manager, asked for the survey's papers, with three
+ * papers the customer sent back waiting for a person: two the journey files, one it rejects. The
  * company has an approved template for asking. Every name and number is a test value.
  */
 export const DOCUMENT_COLLECTION_JOURNEY = {
   entityId: 1,
   projects: {
     'desktop-light': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0104',
       projectNo: 'JWD/PRJ/2026-27/0001',
       customer: 'Journey WhatsApp papers, light',
       phone: '+919876540061',
     },
     'desktop-dark': {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0114',
       projectNo: 'JWD/PRJ/2026-27/0002',
       customer: 'Journey WhatsApp papers, dark',
       phone: '+919876540062',
     },
     phone: {
+      projectId: '0199e2e0-0000-7000-8000-0000000e0124',
       projectNo: 'JWD/PRJ/2026-27/0003',
       customer: 'Journey WhatsApp papers, phone',
       phone: '+919876540063',
     },
   },
   template: { name: 'documents_requested_journey', label: 'Asking for documents' },
+  /** The Field Engineer on each of the three projects, as `emailFor` names them. */
+  engineer: { key: 'papersEngineer', name: 'Journey papers engineer' },
 } as const;
 
 /**
@@ -1929,4 +2078,30 @@ export const HOME_JOURNEY = {
   },
   briefing:
     'One dealer order is held for credit and two leads came in without an owner. The cable for two orders is late.',
+} as const;
+
+/**
+ * The homes of the work (`e2e/home-work.spec.ts`), seeded by `e2e/setup/home-work.ts` into the day
+ * and the company of `HOME_JOURNEY`: the records the specs look for by name.
+ */
+export const HOME_WORK_JOURNEY = {
+  vendor: 'Rajdhani Fittings',
+  store: {
+    late: 'Vimla Kanwar',
+    next: 'Gopal Lal Bairwa',
+    quote: 'Rameshwar Saini',
+    collects: 'Dinesh Pareek',
+  },
+  stores: { oldest: 'Balveer Traders' },
+  projects: {
+    engineers: { second: 'Mukesh Bairwa', third: 'Vikram Solanki' },
+    clash: 'Bhagwan Das',
+    tomorrow: 'Mangi Lal',
+    noVisit: 'Sharda Kumari',
+    subsidy: 'Om Prakash Verma',
+  },
+  engineer: { name: 'Suresh Gurjar', job: 'Hanuman Prasad' },
+  /** The dealer over the limit, and of the day itself whoever has owed longest. */
+  accounts: { dealer: 'Kothari Pumps', oldest: 'Jain Agencies' },
+  hr: { asks: 'Aman Rathi', alsoAsks: 'Farzana Khan', notIn: 'Vikram Solanki' },
 } as const;

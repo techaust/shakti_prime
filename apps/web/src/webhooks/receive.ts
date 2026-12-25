@@ -195,7 +195,7 @@ export function receiveWebhook<S>(
     if (!check.ok) {
       logger.log('warn', 'webhooks.refused', { requestId, provider, problem: check.problem });
       try {
-        await countRefusal(deps.keyValue(), provider, now);
+        await countRefusal(deps.keyValue(), provider, check.problem, now);
       } catch (error) {
         logger.log('warn', 'webhooks.refusal_not_counted', { requestId, provider, error });
       }

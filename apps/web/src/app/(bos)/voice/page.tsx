@@ -27,7 +27,7 @@ function voiceSetUp(): boolean {
 /**
  * Talk to Shakti (docs/03-roadmap-appendix/phase2.md §7.5, PRD AI-03): the recording question,
  * then a spoken talk in Ask, Teach or Command, with its captions, cited records, drafts and, for
- * Command (VC1), the cards of the person's open proposals to confirm or discard. While a talk
+ * Command (VC1), the person's open proposals to confirm or leave. While a talk
  * cannot be held, not set up or stopped by an Executive included, a typed question goes to Ask.
  */
 export default async function VoicePage() {
@@ -37,21 +37,24 @@ export default async function VoicePage() {
   const setUp = voiceSetUp();
   const names = companyNames(access);
   const companies = principal.entityIds.map((id) => ({ id, name: names[id] ?? String(id) }));
-  return (
-    <Page title={t('title')} description={t('intro')}>
-      {today.ok ? (
-        <VoiceScreen
-          setUp={setUp}
-          stopped={today.data.stopped}
-          canAsk={navRequires('ask').every((g) => can(g.key, g.scope))}
-          minutesLeft={today.data.minutesLeft}
-          sessionMaxMinutes={today.data.sessionMaxMinutes}
-          companies={companies}
-          openCommands={open.ok ? open.data : []}
-        />
-      ) : (
+  if (!today.ok) {
+    return (
+      <Page title={t('title')} width="detail">
         <FailureMessage failure={firstFailure(today)} />
-      )}
-    </Page>
+      </Page>
+    );
+  }
+  return (
+    <VoiceScreen
+      setUp={setUp}
+      stopped={today.data.stopped}
+      canAsk={navRequires('ask').every((g) => can(g.key, g.scope))}
+      minutesLeft={today.data.minutesLeft}
+      sessionMaxMinutes={today.data.sessionMaxMinutes}
+      companies={companies}
+      reader={{ playbook: can('knowledge.playbook.draft', 'all') }}
+      openCommands={open.ok ? open.data : []}
+      openFailure={firstFailure(open)}
+    />
   );
 }

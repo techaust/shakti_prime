@@ -1,6 +1,6 @@
 import { DomainError } from '@shakti/contracts';
 import { clearSignInLock } from '../commands/admin/clear-sign-in-lock';
-import { setAgentConfig, setKillSwitch } from '../commands/agents/config';
+import { saveAgentSettings, setAgentConfig, setKillSwitch } from '../commands/agents/config';
 import {
   approveInboxItem,
   completeInboxItem,
@@ -797,6 +797,7 @@ export const commands = Object.freeze({
   [editInboxItem.name]: editInboxItem,
   [rejectInboxItem.name]: rejectInboxItem,
   [dismissInboxItem.name]: dismissInboxItem,
+  [saveAgentSettings.name]: saveAgentSettings,
   [setAgentConfig.name]: setAgentConfig,
   [setKillSwitch.name]: setKillSwitch,
   [addKnowledgeFile.name]: addKnowledgeFile,

@@ -42,9 +42,11 @@ import { withdrawQuote } from '../../src/commands/sales/withdraw-quote';
 import { proposeVoiceCommand } from '../../src/commands/voice/commands';
 import { startVoiceSession } from '../../src/commands/voice/sessions';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
+import { previewQuote } from '../../src/queries/sales/quote-builder';
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 import { farMoments } from '../fixtures/free-period';
+import { asShownNow } from '../schedule-shown';
 
 // G6 (docs/runs/phase6/g6-phase6-exit.md point 9, ROADMAP §8's exit gate): the promotion path end
 // to end, for each Phase 6 action type that may run on its own (`sales.quote.create`,
@@ -103,9 +105,15 @@ function run<T = unknown>(
   input: unknown,
   now?: Date,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, ...(now === undefined ? {} : { now }) },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 /**
@@ -222,6 +230,8 @@ interface PromotionPath {
   file: () => Promise<Filed>;
   /** A person's change of an editable field in the inbox; null when nothing is editable. */
   edit: ((filed: Filed) => Record<string, string>) | null;
+  /** What the page the person changes it on shows them, for a command held to that. */
+  shown?: (filed: Filed, changes: Record<string, string>) => Promise<unknown>;
   /** Who decides it in the inbox: the person it is for, or a General Manager for an alert. */
   decider: (filed: Filed) => Principal;
   /** What the run under Automatic made, read back: state and maker. */
@@ -263,6 +273,12 @@ const PATHS: PromotionPath[] = [
       return { answer, person: lc, subject: { type: 'opportunity', id: leadId } };
     },
     edit: () => ({ lines: JSON.stringify([PUMP_LINES[0], { ...PUMP_LINES[1], qty: '35' }]) }),
+    shown: (filed, { lines = '[]' }) =>
+      asPrincipal(filed.person, async (ctx) => {
+        const input = { entityId: E, opportunityId: filed.subject.id, scheme: 'none' };
+        const quote = await previewQuote(ctx, { ...input, lines: JSON.parse(lines) as unknown });
+        return { grandTotal: quote.totals.grandTotal };
+      }),
     decider: (filed) => filed.person,
     made: async (id) => {
       const [row] = await asMigrator(
@@ -564,10 +580,13 @@ describe.each(PATHS.map((p) => [p.actionType, p] as const))(
       let edited = 0;
       if (path.edit !== null) {
         const changed = await path.file();
+        const changes = path.edit(changed);
+        const seen = await path.shown?.(changed, changes);
         expect(
           await run(path.decider(changed), editInboxItem, {
             ...item(changed),
-            changes: path.edit(changed),
+            changes,
+            ...(seen === undefined ? {} : { seen }),
           }),
         ).toMatchObject({ state: 'approved', edited: true });
         edited = 1;
