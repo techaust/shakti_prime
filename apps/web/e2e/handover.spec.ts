@@ -183,9 +183,22 @@ test.describe('a qualified lead with no Lead Converter in its company', () => {
     }).toPass({ timeout: 30_000 });
     const item = await openSuggestion(lead, name, `Enquiry of ${name}`);
     await expect(
-      item.getByText('Open the customer to deal with it, then mark it as done here.'),
+      item.getByText('Ready for a quote, and no Lead Converter was free.'),
+    ).toBeVisible();
+    await expect(
+      item.getByText('It leaves the inbox once the lead is given', { exact: false }),
     ).toBeVisible();
     await expectNoAxeViolations(lead);
+
+    // It is hers: a colleague of the accounts, who has an inbox too, finds nothing of it.
+    const other = await browser.newContext({ storageState: storageStatePath('accounts') });
+    const colleague = await other.newPage();
+    await openInbox(colleague);
+    await expect(
+      colleague.getByRole('list', { name: 'Enquiries passed on' }).filter({ hasText: name }),
+    ).toHaveCount(0);
+    await expect(colleague.getByText(name)).toHaveCount(0);
+    await other.close();
     await item.getByRole('button', { name: 'Done' }).click();
     await tenSeconds(lead);
     await expect(lead.getByText('Marked as done.')).toBeVisible();

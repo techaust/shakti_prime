@@ -7,6 +7,7 @@ import {
   PlaybookDirectiveAsRead,
   PlaybookDirectiveDto,
   PlaybookDirectiveRefInput,
+  PlaybookPairAsRead,
   PlaybookWordsAsRead,
   ResolvePlaybookConflictInput,
   RetirePlaybookDirectiveInput,
@@ -300,14 +301,12 @@ export const retirePlaybookDirective = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: row,
-        dto: PlaybookDirectiveAsRead,
-        by: lastPerson(row),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: row,
+      dto: PlaybookDirectiveAsRead,
+      by: lastPerson(row),
+    });
     const to = firePlaybookDirective(
       ctx,
       {
@@ -365,7 +364,9 @@ export const retirePlaybookDirective = defineCommand({
 /**
  * `knowledge.playbook.resolve_conflict`: an open conflict or overlap on a draft is not a conflict
  * (the note says why), or is settled by retiring the other directive (the note is its reason).
- * The draft's `conflicts_with` drops the other directive either way.
+ * The draft's `conflicts_with` drops the other directive either way. Whoever settles it judged two
+ * directives side by side, so the press is held to the words of both (`seen`), and what they read
+ * of the other goes on to its retirement.
  */
 export const resolvePlaybookConflict = defineCommand({
   name: 'knowledge.playbook.resolve_conflict',
@@ -375,6 +376,7 @@ export const resolvePlaybookConflict = defineCommand({
   input: ResolvePlaybookConflictInput,
   output: PlaybookConflictCheckDto,
   auditFields: ['resolution', 'resolutionNote'],
+  auditInput: withoutSeen,
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const c = schema.playbookConflictChecks;
@@ -411,6 +413,32 @@ export const resolvePlaybookConflict = defineCommand({
         reason: 'playbook_directive_transition_not_allowed',
       });
     }
+    // Read without a lock of its own: an approved directive is never worded anew, and its
+    // retirement settles the pair, whose row is held here.
+    const d = schema.playbookDirectives;
+    const [other] = await ctx.tx.select().from(d).where(eq(d.id, check.otherId)).limit(1);
+    if (other === undefined) {
+      throw new DomainError('not_found', 'the other directive is not visible', {
+        reason: 'playbook_conflict_missing',
+      });
+    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: {
+        type: directive.type,
+        audience: directive.audience,
+        title: directive.title,
+        text: directive.text,
+        otherType: other.type,
+        otherAudience: other.audience,
+        otherTitle: other.title,
+        otherText: other.text,
+        otherState: other.state,
+      },
+      dto: PlaybookPairAsRead,
+      // Two directives, each with a last writer of its own: nobody is named rather than the wrong one.
+      by: {},
+    });
     await ctx.tx
       .update(c)
       .set({
@@ -420,7 +448,6 @@ export const resolvePlaybookConflict = defineCommand({
         resolvedAt: ctx.now,
       })
       .where(eq(c.id, check.id));
-    const d = schema.playbookDirectives;
     await ctx.tx
       .update(d)
       .set({
@@ -435,6 +462,13 @@ export const resolvePlaybookConflict = defineCommand({
         entityId: input.entityId,
         directiveId: check.otherId,
         reason: input.note,
+        seen: {
+          type: input.seen.otherType,
+          audience: input.seen.otherAudience,
+          title: input.seen.otherTitle,
+          text: input.seen.otherText,
+          state: input.seen.otherState,
+        },
       });
     }
     const [resolved] = await ctx.tx.select().from(c).where(eq(c.id, check.id)).limit(1);

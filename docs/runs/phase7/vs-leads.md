@@ -6,7 +6,7 @@
 | Runs on | seat 6 of the push from 23-12-2026 (seats protocol v2.2), lane 705, the early check |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
 | Usage | the outline by the lead on the PC, the brief drafted on seat 1, the early check built on seat 6, the screens on seat 8, the reviews on seats 4 and 15, the fixes on seat 11 (lane 924), the last mends on seats 11 (lane 1040) and 9 (lane 1061), the room on Calling on seat 19 (lane 1089), the join on seat 8 (lane 1156), all Opus 5.6 at high, 23 to 25-12-2026 |
-| State | being joined to `join/two` (Report, "Joined, 25-12-2026, seat 8"): `join/two` is taken in at `6333f82e7`, and the migration is 0511. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
+| State | being joined to `join/two` (Report, "Joined, 25-12-2026, seat 8"): `join/two` is taken in at `d49054674`, and the migration is 0511. Each choice marked (lead to confirm) is answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
 | Next step | the security suite and the journeys of the join, each on a clean database; build, `js-budget`, typecheck, lint and unit tests are done at `4d4841cbf` |
 
 ## Brief
