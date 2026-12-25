@@ -3,6 +3,7 @@
 import type { MobileDeviceDto } from '@shakti/contracts';
 import { Button, StatusBadge, toast, useFocusTargets, type ReturnFocusTo } from '@shakti/ui';
 import { Fold } from '@shakti/ui/fold';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Question } from '@shakti/ui/question';
 import { Section } from '@shakti/ui/section';
@@ -105,13 +106,11 @@ export function PersonPhones({
           ) : null}
         </span>
         <span className="text-text-muted text-body-dense block font-normal">
-          <span className="block">{t('started', { time: formatDateTime(phone.signedInAt) })}</span>
+          <Line>{t('started', { time: formatDateTime(phone.signedInAt) })}</Line>
           <SyncLines phone={phone} />
-          <span className="block">{t('version', { version: phone.appVersion })}</span>
+          <Line>{t('version', { version: phone.appVersion })}</Line>
           <EmptyLines empty={phone.empty} />
-          {phone.emptiedWithColleague ? (
-            <span className="block">{t('emptiedWithColleague')}</span>
-          ) : null}
+          {phone.emptiedWithColleague ? <Line>{t('emptiedWithColleague')}</Line> : null}
         </span>
         {phone.empty === null ? null : phone.empty.mayRecord ? (
           <span className="text-body-dense block font-normal">
@@ -284,6 +283,11 @@ export function PersonPhones({
   );
 }
 
+/** One sentence of a phone, on a line of its own, with its dates held together. */
+function Line({ danger = false, children }: { danger?: boolean; children: string }) {
+  return <span className={danger ? 'text-danger block' : 'block'}>{keepDates(children)}</span>;
+}
+
 /**
  * Where the order to empty the phone stands, in the phone's own words: nothing here says that it
  * was reached, or is empty, before it said so.
@@ -295,23 +299,23 @@ export function EmptyLines({ empty }: Pick<MobileDeviceDto, 'empty'>) {
     const { changes, photos } = empty.emptied;
     const time = formatDateTime(empty.emptied.at);
     return (
-      <span className="block">
+      <Line>
         {changes === null || photos === null
           ? t('emptiedUncounted', { time })
           : changes + photos === 0
             ? t('emptiedClean', { time })
             : t('emptiedAt', { time, changes, photos })}
-      </span>
+      </Line>
     );
   }
   return (
     <>
-      <span className="block">{t('emptyAsked', { time: formatDateTime(empty.askedAt) })}</span>
-      <span className="block">
+      <Line>{t('emptyAsked', { time: formatDateTime(empty.askedAt) })}</Line>
+      <Line>
         {empty.toldAt === null
           ? t('emptyNotReached')
           : t('emptyTold', { time: formatDateTime(empty.toldAt) })}
-      </span>
+      </Line>
     </>
   );
 }
@@ -326,22 +330,22 @@ function SyncLines({ phone }: { phone: MobileDeviceDto }) {
   const { waiting } = phone;
   return (
     <>
-      <span className="block">
+      <Line>
         {phone.lastSyncedAt === null
           ? t('neverSynced')
           : t('lastSynced', { time: formatDateTime(phone.lastSyncedAt) })}
-      </span>
+      </Line>
       {phone.syncFailures === 0 || phone.syncFailingSince === null ? null : (
-        <span className="text-danger block">
+        <Line danger>
           {t('syncFailing', {
             count: phone.syncFailures,
             time: formatDateTime(phone.syncFailingSince),
           })}
-        </span>
+        </Line>
       )}
       {/* An emptied phone's own count stands in its place. */}
       {waiting === null || phone.empty?.emptied != null ? null : (
-        <span className="block">
+        <Line>
           {phone.emptiedWithColleague
             ? t('waitedLast', {
                 time: formatDateTime(waiting.reportedAt),
@@ -360,7 +364,7 @@ function SyncLines({ phone }: { phone: MobileDeviceDto }) {
                   photos: waiting.photos,
                   oldest: formatDateTime(waiting.oldestPhotoAt),
                 })}
-        </span>
+        </Line>
       )}
     </>
   );

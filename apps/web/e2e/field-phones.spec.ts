@@ -246,15 +246,19 @@ test.describe('as an Executive', () => {
     const item = itemOf(page, phone);
     await expect(item).toBeVisible();
 
-    // With twice the text, each button's words go on a second line, inside its row.
+    // With twice the text each button stays inside its row.
     const large = await page.addStyleTag({ content: 'html { font-size: 200%; }' });
-    const card = await item.boundingBox();
-    for (const button of await item.getByRole('button').all()) {
-      const box = await button.boundingBox();
-      expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(
-        (card?.x ?? 0) + (card?.width ?? 0),
-      );
-    }
+    // The table becomes a list by its width in letters, a moment after the letters have grown.
+    await expect(async () => {
+      const card = await item.boundingBox();
+      if (card === null) throw new Error('the row is being drawn again');
+      const buttons = await item.getByRole('button').all();
+      expect(buttons).toHaveLength(2);
+      for (const button of buttons) {
+        const box = await button.boundingBox();
+        expect((box?.x ?? 0) + (box?.width ?? 9999)).toBeLessThanOrEqual(card.x + card.width);
+      }
+    }).toPass();
     await large.evaluate((style) => {
       (style as HTMLStyleElement).remove();
     });
@@ -317,7 +321,7 @@ test.describe('as an Executive', () => {
     ).click();
     // The order goes through; the page read again after it is long on the way.
     let read = 0;
-    let arrive = () => {};
+    let arrive: () => void = () => undefined;
     const arrived = new Promise<void>((resolve) => {
       arrive = resolve;
     });

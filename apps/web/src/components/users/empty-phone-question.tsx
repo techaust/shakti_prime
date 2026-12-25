@@ -2,9 +2,9 @@
 
 import type { EmptyMobileDeviceDto, MobileDeviceDto } from '@shakti/contracts';
 import { toast, type ReturnFocusTo } from '@shakti/ui';
+import { keepDates } from '@shakti/ui/keep-dates';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
 import { emptyMobileDevice } from '../../actions/field';
 import { formatDateTime } from '../../screens/format';
 import { useFailureSentence } from '../companies/failure-sentence';
@@ -46,7 +46,7 @@ export function EmptyPhoneQuestion({
   const refusal = useFailureSentence(otherFailure);
   const live = phone.revokedAt === null;
   const { waiting } = phone;
-  const lines: ReactNode[] = [
+  const lines: string[] = [
     t(live ? 'askUse' : 'askUseSignedOut', { name }),
     t('askRemoves'),
     waiting === null
@@ -70,7 +70,7 @@ export function EmptyPhoneQuestion({
       title={t('askTitle', { phone: phoneName })}
       detail={lines.map((line, i) => (
         <span key={i} className={i === 0 ? 'block' : 'mt-3 block'}>
-          {line}
+          {keepDates(line)}
         </span>
       ))}
       confirmLabel={t(live ? 'signOutAndEmpty' : 'emptyPhone')}
