@@ -58,6 +58,7 @@ export default async function AskLeavePage() {
         kinds: leaveTypes.filter((k) => k.entityId === null || k.entityId === o.entityId),
         balances: balances.filter((b) => b.employeeId === o.id),
         daysOff: off.ok ? off.data.days : [],
+        goesTo: o.goesTo,
       };
     }),
   );

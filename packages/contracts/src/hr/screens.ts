@@ -97,6 +97,13 @@ export const EmployeeSheetDto = z
   .strict();
 export type EmployeeSheetDto = z.infer<typeof EmployeeSheetDto>;
 
+/** One of the company's staff who may be somebody's manager, with what their role may decide there. */
+export const ManagerChoiceDto = NamedChoiceDto.extend({
+  leave: z.boolean(),
+  claims: z.boolean(),
+}).strict();
+export type ManagerChoiceDto = z.infer<typeof ManagerChoiceDto>;
+
 /** What HR's employee form offers for one company. */
 export const HrChoicesInput = z.object({ entityId: EntityIdSchema }).strict();
 export type HrChoicesInput = z.input<typeof HrChoicesInput>;
@@ -106,9 +113,13 @@ export const HrChoicesDto = z
     /** Shifts in use, of the company and of the group. */
     shifts: z.array(NamedChoiceDto),
     /** People on the company's staff, who may be someone's manager. */
-    managers: z.array(NamedChoiceDto),
+    managers: z.array(ManagerChoiceDto),
     /** People with a role in the company and no staff record there yet, by their sign-in. */
     people: z.array(NamedChoiceDto),
+    /** Who decides, by name, where a manager's role may not or no manager is named. */
+    decidesInPlace: z.array(z.string()),
+    /** The sign-ins of the company's HR, whose own leave and claims an Executive decides. */
+    hrSignIns: z.array(IdSchema),
   })
   .strict();
 export type HrChoicesDto = z.infer<typeof HrChoicesDto>;
@@ -121,7 +132,13 @@ export type LeaveTypeChoiceDto = z.infer<typeof LeaveTypeChoiceDto>;
 
 /** The caller's own staff record in a company, for asking for leave. */
 export const OwnEmployeeDto = z
-  .object({ id: IdSchema, entityId: EntityIdSchema, name: z.string() })
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    name: z.string(),
+    /** Who decides their leave there now, by name; none where nobody may. */
+    goesTo: z.array(z.string()),
+  })
   .strict();
 export type OwnEmployeeDto = z.infer<typeof OwnEmployeeDto>;
 
@@ -144,6 +161,10 @@ export const LeaveToDecideDto = LeaveRequestRowDto.extend({
     .strict(),
   /** False when the caller asked for it on the person's behalf: somebody else approves it. */
   canApprove: z.boolean(),
+  /** Who decides it now, by name: its manager or who stands in. Others may still, by their role. */
+  goesTo: z.array(z.string()),
+  /** The caller is one of them. */
+  yours: z.boolean(),
 }).strict();
 export type LeaveToDecideDto = z.infer<typeof LeaveToDecideDto>;
 

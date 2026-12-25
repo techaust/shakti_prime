@@ -14,6 +14,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { readLeavePreview, requestLeave } from '../../actions/hr';
 import { dayWithName, monthName, monthOfDay } from '../../screens/calendar-days';
+import { anyOf } from '../../screens/goes-to';
 import { MY_LEAVE_HREF } from '../../screens/my-work';
 import { MonthCalendar, MonthSteps } from '../hr/month-calendar';
 import { useFieldFailure } from '../screens/failure';
@@ -33,6 +34,8 @@ export interface LeaveRecord {
   kinds: readonly NamedChoiceDto[];
   balances: readonly LeaveBalanceDto[];
   daysOff: DaysOffDto['days'];
+  /** Who decides their leave there now, by name. */
+  goesTo: readonly string[];
 }
 
 /**
@@ -149,6 +152,11 @@ export function AskLeaveForm({
       title={t('title')}
       back={{ href: MY_LEAVE_HREF, label: words('yourLeave') }}
       changes={changes}
+      note={
+        record.goesTo.length === 0
+          ? t('goesToNobody')
+          : t('goesTo', { names: anyOf(record.goesTo) })
+      }
       cancel={
         <Button asChild variant="secondary">
           <Link href={MY_LEAVE_HREF}>{common('cancel')}</Link>

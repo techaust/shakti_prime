@@ -2,6 +2,7 @@ import { MY_EXPENSES_LIMIT, MyExpensesDto, type ExpenseCategory } from '@shakti/
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { onStaffSql } from '../../hr/on-staff';
+import { whoDecides } from '../../hr/who-decides';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -89,6 +90,11 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
           .from(job)
           .where(inArray(job.id, claimed))
           .orderBy(asc(job.projectNo));
+  const deciders = await whoDecides(
+    ctx.tx,
+    'finance.expense.approve',
+    own.map((o) => o.id),
+  );
   return MyExpensesDto.parse({
     claims: claims.map((claim) => ({
       id: claim.id,
@@ -127,5 +133,9 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
         reimbursedAt: claim.reimbursedAt?.toISOString() ?? null,
       })),
     toPay: toPay ?? { claims: 0, total: '0.00' },
+    goesTo: own.map((o) => ({
+      entityId: o.entityId,
+      names: (deciders.get(o.id) ?? []).map((d) => d.name),
+    })),
   });
 }

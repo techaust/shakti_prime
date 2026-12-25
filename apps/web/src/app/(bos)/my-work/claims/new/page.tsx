@@ -58,7 +58,7 @@ export default async function NewClaimPage({
       </Page>
     );
   }
-  const { claims, companies, progress, projects, claimedProjects } = read.data;
+  const { claims, companies, progress, projects, claimedProjects, goesTo } = read.data;
   const [first] = companies;
   if (first === undefined) {
     return (
@@ -91,6 +91,7 @@ export default async function NewClaimPage({
       screen={{ projects, claimedProjects }}
       companies={companies.map((id) => ({ id, name: names[id] ?? '' }))}
       receiptLimit={receiptLimit()}
+      goesTo={goesTo}
     />
   );
 }

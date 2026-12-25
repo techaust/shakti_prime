@@ -7,6 +7,7 @@ import { istDate } from '../../screens/attendance';
 import { daysLater } from '../../screens/calendar-days';
 import { EXPENSE_STATE_TONE } from '../../screens/expense-approval';
 import { formatDate, formatRupees } from '../../screens/format';
+import { anyOf } from '../../screens/goes-to';
 import { myClaimHref } from '../../screens/my-work';
 
 /** A person's claims, newest first: what each was for, where it is now, and its total. */
@@ -22,6 +23,7 @@ export async function MyClaims({
 }) {
   const t = await getTranslations('myWork.claims');
   const states = await getTranslations('finance.expenses.states');
+  const goesTo = new Map(screen.goesTo.map((g) => [g.entityId, g.names]));
   const progress = new Map(screen.progress.map((p) => [p.claimId, p]));
   const dayOf = (claim: ExpenseClaimDto) => {
     const day = istDate(claim.createdAt);
@@ -69,7 +71,7 @@ export async function MyClaims({
         <>
           <StatusBadge tone={EXPENSE_STATE_TONE[c.state]}>{states(c.state)}</StatusBadge>
           <span className="text-text-muted text-body-dense block break-words">
-            {whereItIs(c, progress.get(c.id), t)}
+            {whereItIs(c, progress.get(c.id), goesTo.get(c.entityId) ?? [], t)}
           </span>
         </>
       ),
@@ -96,17 +98,21 @@ export async function MyClaims({
 function whereItIs(
   claim: ExpenseClaimDto,
   steps: ExpenseClaimProgressDto | undefined,
+  goesTo: readonly string[],
   t: Awaited<ReturnType<typeof getTranslations<'myWork.claims'>>>,
 ): string | null {
-  const on = (
-    at: string | null | undefined,
-    key: 'submitted' | 'managerApproved' | 'reimbursed',
-  ) => (at == null ? null : t(`at.${key}`, { day: formatDate(istDate(at)) }));
+  const on = (at: string | null | undefined, key: 'managerApproved' | 'reimbursed') =>
+    at == null ? null : t(`at.${key}`, { day: formatDate(istDate(at)) });
   switch (claim.state) {
     case 'draft':
       return t('at.draft');
     case 'submitted':
-      return on(claim.submittedAt, 'submitted');
+      return goesTo.length === 0
+        ? t('at.submittedToNobody')
+        : t('at.submitted', {
+            names: anyOf(goesTo),
+            day: formatDate(istDate(claim.submittedAt ?? claim.createdAt)),
+          });
     case 'manager_approved':
       return on(steps?.managerApprovedAt, 'managerApproved');
     case 'approved':

@@ -22,6 +22,7 @@ import { companyNames, screenAccess, screenTitle } from '../../../../../screens/
 import { istDate } from '../../../../../screens/attendance';
 import { EXPENSE_STATE_TONE } from '../../../../../screens/expense-approval';
 import { formatDate, formatRupees } from '../../../../../screens/format';
+import { anyOf } from '../../../../../screens/goes-to';
 import { recordId } from '../../../../../screens/money-company';
 import { copyClaimHref, MY_CLAIMS_HREF, myClaimHref } from '../../../../../screens/my-work';
 import { receiptLimit } from '../../../../../screens/receipt-limit';
@@ -73,6 +74,7 @@ export default async function MyClaimPage({ params }: { params: Promise<{ id: st
         screen={{ projects, claimedProjects }}
         companies={companies.map((c) => ({ id: c, name: names[c] ?? '' }))}
         receiptLimit={receiptLimit()}
+        goesTo={goesTo}
       />
     );
   }
@@ -130,7 +132,17 @@ async function ClaimStands({
   const words = await getTranslations('myWork.claims.one');
   switch (claim.state) {
     case 'submitted':
-      return <WaitBand tone="others" title={t('waitsManager')} detail={t('waitsManagerNote')} />;
+      return (
+        <WaitBand
+          tone="others"
+          title={
+            claim.goesTo.length === 0
+              ? t('waitsNobody')
+              : t('waitsFor', { names: anyOf(claim.goesTo) })
+          }
+          detail={t('waitsManagerNote')}
+        />
+      );
     case 'manager_approved':
       return <WaitBand tone="others" title={t('waitsAccounts')} detail={t('waitsAccountsNote')} />;
     case 'approved':

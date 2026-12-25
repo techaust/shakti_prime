@@ -304,6 +304,8 @@ export const ExpenseApprovalClaimDto = z
     rejection: ExpenseStepDto.extend({ reason: z.string() }).strict().nullable(),
     reimbursedAt: z.iso.datetime().nullable(),
     mine: z.boolean(),
+    /** Who decides it now, by name, while it waits for the manager's step. */
+    goesTo: z.array(z.string()),
     /** The steps the caller may take now. */
     can: z
       .object({ managerApprove: z.boolean(), accountsApprove: z.boolean(), reject: z.boolean() })

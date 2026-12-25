@@ -24,6 +24,7 @@ import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../.
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { formatDate, formatRupees, formatTime, moneyFromTyped } from '../../screens/format';
+import { anyOf } from '../../screens/goes-to';
 import { istDate } from '../../screens/attendance';
 import { istToday } from '../../screens/ist';
 import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
@@ -79,6 +80,7 @@ export function ClaimEditor({
   screen,
   companies,
   receiptLimit,
+  goesTo,
 }: {
   editing: Editing;
   /** When the draft was last saved; none for one not saved yet. */
@@ -88,6 +90,8 @@ export function ClaimEditor({
   screen: Pick<MyExpensesDto, 'projects' | 'claimedProjects'>;
   companies: readonly ExpenseCompany[];
   receiptLimit: UploadLimitView;
+  /** By company, who decides the claim once it is sent, by name. */
+  goesTo: MyExpensesDto['goesTo'];
 }) {
   const t = useTranslations('expenses');
   const files = useTranslations('files');
@@ -153,6 +157,7 @@ export function ClaimEditor({
     failure,
     draft.lines.flatMap((l) => [partName(l, 'receiptFileId'), partName(l, 'projectId')]),
   );
+  const deciders = goesTo.find((g) => g.entityId === draft.entityId)?.names ?? [];
   const projects = screen.projects.filter((p) => p.entityId === draft.entityId);
   const changes = claimChanges(lastSaved, draft) + (uploading > 0 ? 1 : 0);
   const guard = useLeaveGuard(changes > 0);
@@ -337,6 +342,7 @@ export function ClaimEditor({
             : t('copyIntro', { day: formatDate(copyOf) })
       }
       changes={changes}
+      note={deciders.length === 0 ? t('goesToNobody') : t('goesTo', { names: anyOf(deciders) })}
       cancel={
         <Button
           variant="secondary"

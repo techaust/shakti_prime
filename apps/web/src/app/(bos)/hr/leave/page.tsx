@@ -40,7 +40,10 @@ export default async function LeaveToDecidePage({
   const { entityId, choice } = moneyCompany(screen, query.company);
   const [t, read] = await Promise.all([getTranslations('leaveToDecide'), getLeaveScreen()]);
   const failure = firstFailure(read);
-  const rows = read.ok ? read.data.toDecide : [];
+  // What goes to the reader first; then what others answer, which the reader's role may too.
+  const rows = read.ok
+    ? read.data.toDecide.toSorted((a, b) => Number(b.yours) - Number(a.yours))
+    : [];
   const today = istToday(new Date());
   return (
     <Page

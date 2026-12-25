@@ -149,6 +149,8 @@ export const MyExpensesDto = z
     progress: z.array(ExpenseClaimProgressDto),
     /** The person's claims approved and not paid yet: money on its way to them. */
     toPay: z.object({ claims: z.number().int().min(0), total: MoneySchema }).strict(),
+    /** By company, who decides a claim of theirs there now, by name. */
+    goesTo: z.array(z.object({ entityId: EntityIdSchema, names: z.array(z.string()) }).strict()),
   })
   .strict();
 export type MyExpensesDto = z.infer<typeof MyExpensesDto>;

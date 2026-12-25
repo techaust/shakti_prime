@@ -11,6 +11,7 @@ import { useEffect, useState, type ChangeEvent, type SyntheticEvent } from 'reac
 import { createEmployee, updateEmployee } from '../../actions/hr';
 import { personHref, STAFF_HREF, type PersonFormPlace } from '../../screens/staff';
 import { formatDate, formatPhone } from '../../screens/format';
+import { anyOf } from '../../screens/goes-to';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useAsRead } from '../screens/use-as-read';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
@@ -157,7 +158,8 @@ export function PersonForm({
     list: readonly T[],
     id: string | null | undefined,
     name: string | null | undefined,
-  ) => (id == null || name == null ? list : [...list, { id, name }]);
+  ): readonly { id: string; name: string }[] =>
+    id == null || name == null ? list : [...list, { id, name }];
   const { seen, changed, otherFailure } = useAsRead(opened, update.failure, {
     name: { label: t('name'), show: (name) => name },
     phone: { label: t('phoneFact'), show: (phone) => phone !== null && formatPhone(phone) },
@@ -264,6 +266,20 @@ export function PersonForm({
       ? { href: STAFF_HREF, label: t('staff') }
       : { href: personHref(employee.id), label: employee.name };
   const managers = (choices?.managers ?? []).filter((m) => m.id !== employee?.id);
+  /** Beside the choice: who answers their leave and claims, when that is not the one chosen. */
+  function managerWords() {
+    if (choices === undefined || fields.managerId === ASK) return t('managerHelper');
+    if (choices.hrSignIns.includes(fields.userId)) return t('decidesHr');
+    const names = anyOf(choices.decidesInPlace);
+    const chosen = managers.find((m) => m.id === fields.managerId);
+    if (chosen === undefined && fields.managerId !== NONE) return t('managerHelper');
+    if (chosen?.leave === true && chosen.claims) return t('managerHelper');
+    if (names === '') return t('noOneDecides');
+    if (chosen === undefined) return t('decidesNobody', { names });
+    return t(chosen.leave ? 'decidesLeave' : chosen.claims ? 'decidesClaims' : 'decidesNone', {
+      names,
+    });
+  }
   const shifts = choices?.shifts ?? [];
   const offices = choices?.offices ?? [];
   // What the record held as the form opened, or holds since, and the lists do not.
@@ -339,7 +355,7 @@ export function PersonForm({
         <Field
           id="person-manager"
           label={t('manager')}
-          helper={t('managerHelper')}
+          helper={managerWords()}
           error={wrong('managerId')}
         >
           <Select name="managerId" {...box('managerId')}>

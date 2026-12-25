@@ -3,6 +3,7 @@ import { PlainTable } from '@shakti/ui/plain-table';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { dayWithName } from '../../screens/calendar-days';
+import { anyOf } from '../../screens/goes-to';
 import { leaveRequestHref } from '../../screens/leave';
 import { LeaveDays } from './leave-days';
 import { ApproveLeave } from './leave-questions';
@@ -73,6 +74,11 @@ export async function LeaveToDecide({
               {companies === undefined ? null : (
                 <span className="text-text-muted text-body-dense block font-normal">
                   {companies[r.entityId] ?? ''}
+                </span>
+              )}
+              {r.yours || r.goesTo.length === 0 ? null : (
+                <span className="text-text-muted text-body-dense block font-normal wrap-anywhere">
+                  {t('goesTo', { names: anyOf(r.goesTo) })}
                 </span>
               )}
             </>

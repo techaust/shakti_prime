@@ -29,6 +29,7 @@ import {
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
+import { whoDecides } from '../../hr/who-decides';
 import { checkPermission } from '../../command/run-command';
 import {
   claimsFingerprint,
@@ -697,6 +698,10 @@ export async function readExpenseClaim(
   const inScope =
     hasGrant(ctx.principal.permissions, 'finance.expense.approve', 'entity') ||
     (grants.manager && claimant.managerId !== null && own.includes(claimant.managerId));
+  const deciders =
+    claim.state === 'submitted'
+      ? await whoDecides(ctx.tx, 'finance.expense.approve', [claim.employeeId])
+      : undefined;
   const step = (by: string | null, at: Date | null) =>
     by === null || at === null ? null : { by: names.get(by) ?? '', at: at.toISOString() };
   const rejection = step(claim.rejectedBy, claim.rejectedAt);
@@ -712,6 +717,7 @@ export async function readExpenseClaim(
     rejection: rejection === null ? null : { ...rejection, reason: claim.rejectionReason ?? '' },
     reimbursedAt: claim.reimbursedAt?.toISOString() ?? null,
     mine,
+    goesTo: (deciders?.get(claim.employeeId) ?? []).map((d) => d.name),
     can: {
       managerApprove: !mine && claim.state === 'submitted' && grants.manager && inScope,
       accountsApprove:

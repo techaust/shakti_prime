@@ -18,6 +18,7 @@ import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
 import { istDate } from '../../../../../screens/attendance';
 import { formatDate } from '../../../../../screens/format';
+import { anyOf } from '../../../../../screens/goes-to';
 import { istToday } from '../../../../../screens/ist';
 import { LEAVE_TO_DECIDE_HREF } from '../../../../../screens/leave';
 import { recordId } from '../../../../../screens/money-company';
@@ -184,7 +185,9 @@ async function LeaveStands({ request: r, dates }: { request: LeaveDecisionDto; d
         ? { who: t('mineNote') }
         : r.canDecide && !r.canApprove
           ? { who: words('someoneElse') }
-          : {})}
+          : r.yours || r.goesTo.length === 0
+            ? {}
+            : { who: words('goesTo', { names: anyOf(r.goesTo) }) })}
     />
   );
 }

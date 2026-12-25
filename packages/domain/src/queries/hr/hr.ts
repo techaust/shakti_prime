@@ -36,6 +36,7 @@ import { mayCancelApprovedLeave, mayTakeBackLeave } from '../../hr/leave-rights'
 import { needSecondApprover } from '../../hr/leave-second-approver';
 import { planLeaveWithdrawal } from '../../hr/leave-withdrawal';
 import { onStaffSql } from '../../hr/on-staff';
+import { whoDecides } from '../../hr/who-decides';
 import {
   toEmployeeDto,
   toHolidayDto,
@@ -343,6 +344,17 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
     .from(e)
     .where(and(eq(e.entityId, input.entityId), onStaffSql(e.leftOn)))
     .orderBy(sql`lower(${e.name})`, asc(e.id));
+  const mayDecide = (await ctx.tx.execute(sql`
+    select employee_id::text as id, leave, claims
+      from app.managers_who_decide(${input.entityId}::smallint)`)) as unknown as {
+    id: string;
+    leave: boolean;
+    claims: boolean;
+  }[];
+  const decides = new Map(mayDecide.map((m) => [m.id, m]));
+  const inPlace = (await ctx.tx.execute(
+    sql`select name from app.decides_in_place(${input.entityId}::smallint)`,
+  )) as unknown as { name: string }[];
   // Other people's users rows are an admin's to read, so names come from `principals`. Everyone
   // holding a role in the company is offered, as the command accepts them; a person whose roles
   // were taken away holds none.
@@ -360,7 +372,22 @@ export async function getHrChoices(ctx: QueryContext, rawInput: unknown): Promis
       ),
     )
     .orderBy(asc(p.displayName), asc(p.id));
-  return HrChoicesDto.parse({ shifts, managers, people });
+  const hr = await ctx.tx
+    .selectDistinct({ id: uer.userId })
+    .from(uer)
+    .innerJoin(schema.roles, eq(schema.roles.id, uer.roleId))
+    .where(and(eq(uer.entityId, input.entityId), eq(schema.roles.key, 'hr_admin')));
+  return HrChoicesDto.parse({
+    shifts,
+    managers: managers.map((m) => ({
+      ...m,
+      leave: decides.get(m.id)?.leave ?? false,
+      claims: decides.get(m.id)?.claims ?? false,
+    })),
+    people,
+    decidesInPlace: inPlace.map((p) => p.name),
+    hrSignIns: hr.map((h) => h.id),
+  });
 }
 
 /** The approved leave the caller reads over the days of these requests, in their companies. */
@@ -418,8 +445,19 @@ export async function getLeaveScreen(ctx: QueryContext): Promise<LeaveScreenDto>
         LEAVE_SCREEN_ROWS,
       )
     : [];
+  const mine = own.filter((o) => o.active);
+  const deciders = await whoDecides(
+    ctx.tx,
+    'hr.leave.approve',
+    mine.map((o) => o.id),
+  );
   return LeaveScreenDto.parse({
-    own: own.filter((o) => o.active).map((o) => ({ id: o.id, entityId: o.entityId, name: o.name })),
+    own: mine.map((o) => ({
+      id: o.id,
+      entityId: o.entityId,
+      name: o.name,
+      goesTo: (deciders.get(o.id) ?? []).map((d) => d.name),
+    })),
     left: own.length > 0 && entities.length === 0,
     leaveTypes,
     balances: balances.map(({ employeeId, leaveTypeId, leaveTypeName, days }) => ({
@@ -464,14 +502,22 @@ async function decisionFacts(
   const balances = await balancesOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   const asked = await waitingDaysOf(ctx.tx, [...new Set(waiting.map((w) => w.employeeId))]);
   const away = await awayBeside(ctx, waiting);
+  const deciders = await whoDecides(
+    ctx.tx,
+    'hr.leave.approve',
+    waiting.filter((w) => w.state === 'requested').map((w) => w.employeeId),
+  );
   return waiting.map((w) => {
     const balance =
       balances.find((b) => b.employeeId === w.employeeId && b.leaveTypeId === w.leaveTypeId)
         ?.days ?? 0;
     const others = othersAway(w, away);
     const allWaiting = asked.get(`${w.employeeId}/${w.leaveTypeId}`) ?? 0;
+    const goesTo = w.state === 'requested' ? (deciders.get(w.employeeId) ?? []) : [];
     return {
       ...w,
+      goesTo: goesTo.map((d) => d.name),
+      yours: goesTo.some((d) => d.userId === ctx.principal.id),
       canApprove: !needSecond.has(w.id),
       balance,
       leftAfter: balance - w.days,

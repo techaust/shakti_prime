@@ -7,6 +7,7 @@ import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { istDate } from '../../screens/attendance';
 import { formatDate } from '../../screens/format';
+import { anyOf } from '../../screens/goes-to';
 import { LeaveDays } from '../hr/leave-days';
 import { TakeBackLeave } from './take-back';
 
@@ -67,14 +68,20 @@ export async function MyLeave({
         {requests.length === 0 ? (
           <EmptyState title={t('asked.emptyTitle')} message={t('asked.emptyNote')} />
         ) : (
-          <AskedFor rows={requests} />
+          <AskedFor rows={requests} goesTo={record.goesTo} />
         )}
       </Section>
     </>
   );
 }
 
-async function AskedFor({ rows }: { rows: readonly LeaveRequestRowDto[] }) {
+async function AskedFor({
+  rows,
+  goesTo,
+}: {
+  rows: readonly LeaveRequestRowDto[];
+  goesTo: readonly string[];
+}) {
   const t = await getTranslations('myWork.leave');
   const words = await getTranslations('myWork');
   const columns: PlainTableColumn<LeaveRequestRowDto>[] = [
@@ -100,7 +107,11 @@ async function AskedFor({ rows }: { rows: readonly LeaveRequestRowDto[] }) {
       numeric: true,
       cell: (r) => words('days', { count: r.days }),
     },
-    { id: 'answer', header: t('asked.answer'), cell: (r) => <Answer request={r} /> },
+    {
+      id: 'answer',
+      header: t('asked.answer'),
+      cell: (r) => <Answer request={r} goesTo={goesTo} />,
+    },
   ];
   return (
     <PlainTable
@@ -121,14 +132,26 @@ async function AskedFor({ rows }: { rows: readonly LeaveRequestRowDto[] }) {
   );
 }
 
-/** What was answered and when, or why the leave ended early or was cancelled. */
-async function Answer({ request: r }: { request: LeaveRequestRowDto }) {
+/** Who answers it now, what was answered and when, or why it ended early or was cancelled. */
+async function Answer({
+  request: r,
+  goesTo,
+}: {
+  request: LeaveRequestRowDto;
+  goesTo: readonly string[];
+}) {
   const t = await getTranslations('myWork.leave');
   const cancelled = r.state === 'cancelled' && r.withdrawnAt !== null;
   const early =
     r.state === 'approved' && r.approvedToDate !== null
       ? t('endedEarly', { day: formatDate(r.toDate), was: formatDate(r.approvedToDate) })
       : undefined;
+  const waitsFor =
+    r.state !== 'requested'
+      ? undefined
+      : goesTo.length === 0
+        ? t('goesToNobody')
+        : t('goesTo', { names: anyOf(goesTo) });
   const reason = r.withdrawReason ?? r.decisionNote;
   const at = r.withdrawnAt ?? r.decidedAt;
   return (
@@ -136,9 +159,14 @@ async function Answer({ request: r }: { request: LeaveRequestRowDto }) {
       <StatusBadge tone={STATE_TONE[r.state]}>
         {t(`state.${cancelled ? 'withdrawn' : r.state}`)}
       </StatusBadge>
-      {early === undefined && reason === null && at === null ? null : (
+      {waitsFor === undefined && early === undefined && reason === null && at === null ? null : (
         <span className="text-text-muted text-body-dense block">
-          {[early, at === null ? null : t('asked.on', { day: formatDate(istDate(at)) }), reason]
+          {[
+            waitsFor,
+            early,
+            at === null ? null : t('asked.on', { day: formatDate(istDate(at)) }),
+            reason,
+          ]
             .filter(Boolean)
             .join(' ')}
         </span>

@@ -53,6 +53,7 @@ beforeEach(async () => {
           kinds: [{ id: 'k', name: 'Casual leave' }],
           balances: [{ leaveTypeId: 'k', leaveTypeName: 'Casual leave', days: 4 }],
           daysOff: [],
+  goesTo: ['Asha Rao'],
         },
       ]}
     />,

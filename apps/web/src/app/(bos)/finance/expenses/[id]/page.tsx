@@ -22,6 +22,7 @@ import {
   expenseClaimsHref,
 } from '../../../../../screens/expense-approval';
 import { formatRupees } from '../../../../../screens/format';
+import { anyOf } from '../../../../../screens/goes-to';
 import { moneyCompany, recordId } from '../../../../../screens/money-company';
 import { firstFailure } from '../../../../../screens/result';
 
@@ -165,7 +166,13 @@ async function ClaimBand({ claim }: { claim: ExpenseApprovalClaimDto }) {
       return (
         <WaitBand
           tone="others"
-          title={t(claim.state === 'submitted' ? 'waitsManager' : 'waitsAccounts')}
+          title={
+            claim.state === 'manager_approved'
+              ? t('waitsAccounts')
+              : claim.goesTo.length === 0
+                ? t('waitsNobody')
+                : t('waitsFor', { names: anyOf(claim.goesTo) })
+          }
           detail={
             claim.mine
               ? t('mine')
