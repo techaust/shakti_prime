@@ -685,6 +685,13 @@ All of it stands; the whole product's comma is worth more than the area. **1** i
 
 On a phone each row of *All items* reads "Where it is", then "300 on hand, 0 held, 300 free", and only then "Snapshot godown 300": the label stands over the wrong words. The figures come first with no label, then "Where it is Snapshot godown 300" on a line of its own; with several hubs each is there. With the room on the counting page, in the same push. The pictures of the area are drawn by GitHub's run 51704229412 meanwhile, and only `stock-list` is made again after this.
 
+### 25-12-2026, the lead: two pictures that would not hold
+
+- **`dispatch-sheet`** (`dispatch.spec.ts`): the steps say "Today, 07:42" on a computer. Every day and hour of the steps is covered, as the days elsewhere are (a `time` element is covered by itself).
+- **`inventory-home`** (`inventory-home.spec.ts`): figures at zero fold away, so the page changes with what other journeys do meanwhile: at 06:40 it had *Dispatch, Marked ready* and "11 figures are at zero", at 07:40 no *Dispatch* and 12. Picture it for a company no other journey writes to (`SNAPSHOT_COMPANY` or one the seed fills for this), so that the same figures stand in every run, or give the journey its own rows. The figures' own tests stay.
+
+The other pictures of run 51704229412 are in. With `report: vs-stock room`, or right after it.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
