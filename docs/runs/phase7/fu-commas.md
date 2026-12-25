@@ -181,13 +181,12 @@ What the ways **T**, **B**, **P** and **R** do today was run, not guessed: the f
 
 **What finding 1 cannot see.** A cut row that still fits under the headings, because its last cells were left out (`H,A1,SKU,7,5,100` under six headings, the last one Notes), looks like any other row. So does one under a heading row that was itself cut (`Price, per unit` without quotes is two headings). Nothing in the file tells them apart; the check's list of rows, read before they are added, is what is left.
 
-**Where it stands** (25-12-2026, 16:20 UTC, at `25102683d`)
-- Every finding the ruling names has its mend committed and pushed; 2 and 9 came with the joins.
-- Run and green before the second merge: finding 1's domain units (156), web units (132) and Postgres suites (233); `ingest-map` (7); the web units near the mends (482 of 484, the two since mended); the phone's two files (41).
-- Run after it: typecheck of contracts, ui, domain and field clean; web had three errors, mended in `25102683d`; web units 456 passed.
-- Running: web's typecheck again, the web units near the mends, and the sentences of finding 10 taken out one by one to see their tests fail.
-- Not run: whole lint, `format:check`, `copy-lint`, the whole unit suites, build and `js-budget`, the web's Postgres suite `typed-commas`, the domain's Postgres suites after the merge, the journeys (`imports`, `converting`, `lead-sources`, `handover`, `finance`, `customers`).
-- Next: those, in that order.
+**Where it stands** (25-12-2026, 16:50 UTC)
+- Every finding the ruling names has its mend committed and pushed; 2 and 9 came with the joins. The sentences of finding 10 were taken out together: 12 web tests and the phone's one failed, one for each box.
+- Green: typecheck of all five workspaces; the web units near the mends; format; copy lint; the build.
+- `js-budget`: 11 pages over, all by what `join/two` weighed; against the customers' lane's newer build this branch adds 0.13 kB to `/targets` (188.9 of 189 there) and nothing to `/inbox`.
+- Journeys, first turn (imports, handover, finance, lead-sources; three screens): 114 passed, 9 failed. The imports step's expectation is mended; the rest are not this branch's (a tele-caller's list has no number to press; the proforma and one lead source ran out of time) and are run again.
+- Not run: the second turn (converting, pipelines, privacy, subsidy), whole lint, the whole unit suites, the Postgres suites after the second merge.
 
 ## Review
 **Reviewed 25-12-2026, seat 8's cloud VM, by a seat that built none of it.** Read and run at two commits of `join/two`: `d883ece27` (this branch's own join) and `ccf86e5b8` (after `feat/vs-leads`). My probes of the readers, seven web forms, the files and the phone gave the same answers, line for line, at both, so each finding stands at both unless it says otherwise. Lines are those of `d883ece27`; where `ccf86e5b8` differs it follows after a stroke. Postgres (54333) was used at `ccf86e5b8` only.

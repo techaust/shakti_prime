@@ -409,7 +409,7 @@ test.describe('as an Executive', () => {
     await page.getByRole('button', { name: 'Get the rows to correct' }).click();
     expect((await saved(await download)).split('\r\n')).toEqual([
       '\uFEFFVendor,Town,No heading 1,No heading 2,What to correct',
-      `Journey cut ${run},12,Station Road,Ajmer,"${sentence}"`,
+      `Journey cut ${run},12,Station Road,Ajmer,"Whole row: ${sentence}"`,
       '',
     ]);
 
