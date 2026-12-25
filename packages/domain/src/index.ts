@@ -219,6 +219,7 @@ export {
   homePurchaseOrdersToApprove,
 } from './queries/home/goods';
 export { homeClaimsToCheck, homeLeaveToDecide } from './queries/home/answers';
+export { homeFirstSteps } from './queries/home/first-steps';
 export { HOME_WAITING_READS } from './queries/home/kinds';
 export { homeHeldOrders, homeOrdersByDay, homeUnpricedLists } from './queries/home/orders';
 export { homePastDue } from './queries/home/past-due';

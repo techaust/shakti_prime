@@ -7,19 +7,7 @@ import {
   type SizingKind,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import {
-  and,
-  eq,
-  exists,
-  gt,
-  inArray,
-  isNotNull,
-  isNull,
-  lte,
-  or,
-  sql,
-  type SQL,
-} from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { checkPermission, isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import {
@@ -29,7 +17,9 @@ import {
 } from '../../sales/ready-to-quote';
 import { SIZED_KIND } from '../../sizing/quote-facts';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { itemHasRate, itemOnSale } from '../catalogue/on-sale';
 import { parseQueryInput } from '../parse-input';
+import { pricesOn } from '../pricing/live-list';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -237,10 +227,7 @@ export function liveListsQuery(ctx: Ctx, tierIds: readonly string[], day: string
       and(
         inArray(pl.tierId, [...tierIds]),
         or(isNull(pl.entityId), inArray(pl.entityId, [...ctx.entityIds])),
-        isNull(pl.archivedAt),
-        isNotNull(pl.approvedAt),
-        lte(pl.effectiveFrom, day),
-        or(isNull(pl.effectiveTo), gt(pl.effectiveTo, day)),
+        pricesOn(day),
       ),
     );
 }
@@ -258,22 +245,9 @@ export function sellablePumpsQuery(
 ) {
   const i = schema.items;
   const pli = schema.priceListItems;
-  const tr = schema.taxRates;
-  const taxed = ctx.tx
-    .select({ one: sql`1` })
-    .from(tr)
-    .where(
-      and(
-        or(eq(tr.itemId, i.id), and(isNull(tr.itemId), eq(tr.hsn, i.hsn))),
-        lte(tr.effectiveFrom, day),
-        or(isNull(tr.effectiveTo), gt(tr.effectiveTo, day)),
-      ),
-    );
   return ctx.tx
     .select({ itemId: i.id, priceListId: pli.priceListId })
     .from(i)
     .leftJoin(pli, and(eq(pli.itemId, i.id), inArray(pli.priceListId, [...listIds])))
-    .where(
-      and(inArray(i.id, [...itemIds]), eq(i.isActive, true), isNull(i.archivedAt), exists(taxed)),
-    );
+    .where(and(inArray(i.id, [...itemIds]), itemOnSale(), itemHasRate(ctx.tx, day)));
 }

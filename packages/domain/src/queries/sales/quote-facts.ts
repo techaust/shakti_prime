@@ -16,7 +16,7 @@ import {
   type TaxRateRow,
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
-import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, or, sql, type SQL } from 'drizzle-orm';
 import type { z } from 'zod';
 import { isAgent } from '../../command/run-command';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -27,7 +27,9 @@ import { transition } from '../../state-machines/define-machine';
 import { quoteMachine, quoteValidUntil } from '../../state-machines/machines/quote';
 import { placeOfSupply } from '../../tax';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
+import { itemOnSale } from '../catalogue/on-sale';
 import { latestSizing } from '../crm/latest-sizing';
+import { pricesOn } from '../pricing/live-list';
 
 /** A quote's input as `CreateQuoteInput` parses it: defaults applied. */
 export type QuoteInput = z.output<typeof CreateQuoteInput>;
@@ -182,16 +184,7 @@ export async function livePriceList(
     ctx.tx
       .select({ id: pl.id })
       .from(pl)
-      .where(
-        and(
-          eq(pl.tierId, tierId),
-          company,
-          isNull(pl.archivedAt),
-          isNotNull(pl.approvedAt),
-          lte(pl.effectiveFrom, day),
-          or(isNull(pl.effectiveTo), gt(pl.effectiveTo, day)),
-        ),
-      )
+      .where(and(eq(pl.tierId, tierId), company, pricesOn(day)))
       .limit(1);
   const [own] = await live(eq(pl.entityId, entityId));
   if (own) return own.id;
@@ -250,7 +243,7 @@ export async function loadQuoteSources(
           })
           .from(i)
           .leftJoin(pli, and(eq(pli.itemId, i.id), eq(pli.priceListId, priceListId)))
-          .where(and(inArray(i.id, itemIds), eq(i.isActive, true), isNull(i.archivedAt)));
+          .where(and(inArray(i.id, itemIds), itemOnSale()));
   const kitRows =
     kitIds.length === 0
       ? []

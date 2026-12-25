@@ -9,9 +9,10 @@ import {
   UpdateEmployeeInput,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
+import { offeredIn } from '../../hr/offered';
 import { isOnStaff, onStaffSql } from '../../hr/on-staff';
 import { type EmployeeRow, toEmployeeDto } from '../../hr/rows';
 import { istCalendarDate } from '../../numbering/financial-year';
@@ -128,13 +129,7 @@ async function checkShift(ctx: CommandContext, shiftId: string, entityId: number
   const [shift] = await ctx.tx
     .select({ id: s.id })
     .from(s)
-    .where(
-      and(
-        eq(s.id, shiftId),
-        isNull(s.archivedAt),
-        or(isNull(s.entityId), eq(s.entityId, entityId)),
-      ),
-    )
+    .where(and(eq(s.id, shiftId), offeredIn(s, entityId)))
     .limit(1);
   if (!shift) {
     throw new DomainError('validation_failed', `shift ${shiftId} is not one of the company's`, {

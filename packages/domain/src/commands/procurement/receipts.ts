@@ -8,13 +8,14 @@ import {
   type PurchaseOrderState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { assertAsRead, type ChangedBy } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { serialMatchesPattern } from '../../catalogue/serial-pattern';
 import { toScaled } from '../../money/paise';
 import { nextDocumentNo } from '../../numbering/next-document-no';
+import { takesGoodsIn } from '../../procurement/delivery-hub';
 import { withMovement } from '../../procurement/receipt-moved-on';
 import { auditReceiptMovements, emitReceiptMoved } from '../../procurement/receipt-moves';
 import { stockRefusal } from '../../stock/move';
@@ -74,8 +75,6 @@ const RECEIPT_CONSTRAINT_REASONS = {
   ...DCR_CERTIFICATE_CONSTRAINT_REASONS,
 } as const;
 
-const RECEIVING_KINDS: readonly string[] = ['receiving', 'storage', 'quarantine'];
-
 /** `a × b` of two three-decimal quantities, kept at three decimals (the stock unit's scale). */
 function stockQty(qty: string, factor: string): string {
   const milli = (toScaled(qty, 3) * toScaled(factor, 3) + 500n) / 1000n;
@@ -106,9 +105,7 @@ async function receiptBins(
   const rows = await ctx.tx
     .select({ id: b.id, kind: b.kind })
     .from(b)
-    .where(
-      and(eq(b.warehouseId, hubId), isNull(b.archivedAt), inArray(b.kind, [...RECEIVING_KINDS])),
-    );
+    .where(and(eq(b.warehouseId, hubId), takesGoodsIn()));
   return {
     receiving: rows.find((r) => r.kind === 'receiving')?.id,
     usable: new Set(rows.map((r) => r.id)),

@@ -1,7 +1,8 @@
 import { SizingPumpDto } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, exists, isNull } from 'drizzle-orm';
+import { and, asc } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { itemHasCurve, itemOnSale } from './on-sale';
 
 /** An upper bound on the pumps the panel offers; the catalogue holds a few dozen models. */
 const MAX_PUMPS = 500;
@@ -16,17 +17,10 @@ export async function listSizingPumps(
 ): Promise<SizingPumpDto[]> {
   checkPermission(ctx.principal, 'crm.lead.read', 'own');
   const i = schema.items;
-  const pc = schema.pumpCurves;
   const rows = await ctx.tx
     .select({ id: i.id, sku: i.sku, name: i.name })
     .from(i)
-    .where(
-      and(
-        eq(i.isActive, true),
-        isNull(i.archivedAt),
-        exists(ctx.tx.select({ one: pc.id }).from(pc).where(eq(pc.itemId, i.id))),
-      ),
-    )
+    .where(and(itemOnSale(), itemHasCurve(ctx.tx)))
     .orderBy(asc(i.name), asc(i.id))
     .limit(MAX_PUMPS);
   return rows.map((row) => SizingPumpDto.parse(row));

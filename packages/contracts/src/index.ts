@@ -103,6 +103,7 @@ export * from './dto/sales-order';
 export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './dto/home-day';
+export * from './dto/home-first-steps';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';

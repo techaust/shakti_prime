@@ -28,6 +28,7 @@ export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 // The database's own time, for a test that reads its rows back by their day.
 export { databaseNow } from './database-now';
+export { useEmptyDatabase } from './empty-database';
 // A test kept clear of a midnight or of a nightly job's minute, and of a month's first day.
 export { clearOf, INDIA_MIDNIGHT } from './clear-of';
 export { partitionsOfEarlierMonths } from './monthly-partitions';

@@ -1,7 +1,8 @@
 import { DomainError, hasGrant, LEAVE_REQUEST_MAX_DAYS } from '@shakti/contracts';
 import { schema, type RequestContext, type RequestTx } from '@shakti/db';
-import { and, eq, isNull, or } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { isCalendarDate, spanDays } from './leave-days';
+import { offeredIn } from './offered';
 import { isOnStaff } from './on-staff';
 
 // What asking for leave checks, in one place for `hr.leave.request` and for the figures shown before
@@ -77,13 +78,7 @@ export async function assertLeaveTypeOffered(
   const [type] = await tx
     .select({ id: t.id })
     .from(t)
-    .where(
-      and(
-        eq(t.id, leaveTypeId),
-        isNull(t.archivedAt),
-        or(isNull(t.entityId), eq(t.entityId, entityId)),
-      ),
-    )
+    .where(and(eq(t.id, leaveTypeId), offeredIn(t, entityId)))
     .limit(1);
   if (!type) {
     throw new DomainError('validation_failed', `leave type ${leaveTypeId} is not offered`, {

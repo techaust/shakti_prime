@@ -11,7 +11,9 @@ import { schema } from '@shakti/db';
 import { and, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { takesDeliveries } from '../../procurement/delivery-hub';
 import { poLineAmount, purchaseOrderTotals } from '../../procurement/po-totals';
+import { itemBought } from '../../queries/catalogue/on-sale';
 import { readsRates } from '../../queries/procurement/vendor-read';
 import {
   purchaseOrderMachine,
@@ -185,11 +187,11 @@ export async function deliveryHub(
 ): Promise<{ id: string; stateCode: string }> {
   const w = schema.warehouses;
   const [hub] = await ctx.tx
-    .select({ id: w.id, kind: w.kind, stateCode: w.stateCode, archivedAt: w.archivedAt })
+    .select({ id: w.id, stateCode: w.stateCode })
     .from(w)
-    .where(eq(w.id, warehouseId))
+    .where(and(eq(w.id, warehouseId), takesDeliveries()))
     .limit(1);
-  const stateCode = hub?.archivedAt === null && hub.kind !== 'transit' ? hub.stateCode : null;
+  const stateCode = hub?.stateCode ?? null;
   if (hub === undefined || stateCode === null) {
     throw new DomainError('validation_failed', `hub ${warehouseId} does not take deliveries`, {
       reason: 'purchase_order_hub_unusable',
@@ -219,23 +221,19 @@ async function orderItems(
       unit: i.unit,
       purchaseUnit: i.purchaseUnit,
       purchaseUnitFactor: i.purchaseUnitFactor,
-      isActive: i.isActive,
-      archivedAt: i.archivedAt,
-      isStocked: i.isStocked,
     })
     .from(i)
-    .where(inArray(i.id, [...itemIds]));
+    .where(and(inArray(i.id, [...itemIds]), itemBought()));
   const byId = new Map(rows.map((r) => [r.id, r]));
   for (const itemId of itemIds) {
-    const item = byId.get(itemId);
-    if (!item || !item.isActive || item.archivedAt !== null || !item.isStocked) {
+    if (!byId.has(itemId)) {
       throw new DomainError('validation_failed', `item ${itemId} cannot be bought into stock`, {
         reason: 'purchase_order_item_unusable',
         itemId,
       });
     }
   }
-  return new Map(rows.map((r) => [r.id, r]));
+  return byId;
 }
 
 /** The GST rate in force today for each item (its own row, else its HSN's); null where none is. */
