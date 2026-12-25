@@ -119,7 +119,7 @@ describe('what a person reads and cannot change', () => {
   });
 
   it('says of a late step the step, its days and who is told, also when nobody runs it', () => {
-    const late = (ownerName: string | null) =>
+    const late = (ownerName: string | null, customerName: string | null = null) =>
       render(
         suggestion(1, null, {
           agent: 'agent:orchestrator',
@@ -130,6 +130,7 @@ describe('what a person reads and cannot change', () => {
           project: {
             projectId: '01990000-0000-7000-8000-00000000e001',
             projectNo: 'SS/P/0042',
+            customerName,
             stepKey: 'site_survey',
             stepTitle: 'Site survey',
             daysLate: 3,
@@ -145,6 +146,11 @@ describe('what a person reads and cannot change', () => {
     }
     expect(html).not.toContain('<input');
     expect(late(null)).toContain(words.item.runsNobody);
+    // The customer's name comes first, the number under it; alone, the number is the name.
+    expect(html).toMatch(/<h2[^>]*>Project SS\/P\/0042<\/h2>/);
+    const named = late('Vikram', 'Asha Devi');
+    expect(named).toMatch(/<h2[^>]*>Asha Devi<\/h2>/);
+    expect(named).toContain('Project SS/P/0042');
   });
 
   it('shows the one lead of a pair the viewer reads, and says why there is one', () => {
@@ -197,6 +203,12 @@ describe('an enquiry passed on', () => {
     expect(handed('called')).toContain(says.called);
     expect(handed('qualified')).toContain(says.qualified);
     expect(render(passedOn(1, 'Asha'))).toContain(says.customer);
+    // Who may give a lead to somebody goes from here to the board where it is done.
+    const lead = passedOn(1, 'Asha', { subjectType: 'opportunity' });
+    expect(render(lead)).not.toContain('/leads/board');
+    expect(render(lead, { givesLeads: true })).toContain(
+      'href="/leads/board?company=1&amp;pipeline=farmer_pumps"',
+    );
     // One whose lead the reader may not read is told as neither.
     expect(render(passedOn(1, 'Asha', { subjectType: 'opportunity' }))).toContain(says.other);
   });
