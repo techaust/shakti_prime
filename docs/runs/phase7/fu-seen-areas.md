@@ -152,7 +152,10 @@ AGENTS §5, SECURITY and the design system say so in one clause each.
 - `pnpm test:security`, whole, on the new database `postgres`: db 4,092, domain 5,448, web 1,285 passed, 3 skipped, none failed;
 - in the browser, on the production build: two Enters 0 to 600 ms apart and an Enter held for 3.5 s write nothing over a colleague's price, and one Enter later does; a lost press of Set a price on a draft, with a colleague and with nobody else, whether it had reached the server or not, and on a list in use with a colleague; a return and an approval of papers sent again. The look at 1280, 400 and 320 px, light and dark: sound, and axe finds nothing.
 
-Missing, and queued behind the other builder: the last three cases of a list in use in the browser (the script made two lists of one day, which is its own fault), the journeys `price-master` and `subsidy` in three projects, and the whole typecheck, `format:check`, `copy-lint`, `db:docs`, lint and unit tests. **Next step:** those. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
+- the whole typecheck, `format:check`, `copy-lint`, `db:docs` (no change), lint and unit tests: green; the last cases of a list in use in the browser: passed;
+- journeys `price-master` and `subsidy`: light 46 passed; dark and phone 45 passed and 1 failed each, the journey of two Executives, which pressed Enter 0.9 s after it was told and so met the new rule. The journey is mended (it holds the key, then waits the second) and has to run again.
+
+Missing: that run, in three projects, with the typecheck and lint of `apps/web/e2e`. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
 
 ## Review
 

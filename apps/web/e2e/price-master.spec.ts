@@ -376,12 +376,18 @@ test.describe('as two Executives on one price list', () => {
     await box(page).press('Enter');
     await expect(savedOn(page)).toBeVisible();
 
-    // The other's page still shows no price: their own stays typed, and the next press saves it.
+    // The other's page still shows no price: their own stays typed, and the next press saves it,
+    // once they can have read what is new. The key still held down is no such press.
     await box(other).fill('12900');
-    await box(other).press('Enter');
+    await box(other).focus();
+    await other.keyboard.down('Enter');
     const told = other
       .getByText('Arvind Mehta set it to ₹12,400.00 while you had it open.', { exact: false })
       .filter({ visible: true });
+    await expect(told).toBeVisible();
+    await other.waitForTimeout(1_000);
+    await other.keyboard.down('Enter');
+    await other.keyboard.up('Enter');
     await expect(told).toBeVisible();
     await expect(box(other)).toHaveValue('12900');
     await expectNoAxeViolations(other);
