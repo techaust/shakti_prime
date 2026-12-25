@@ -381,7 +381,9 @@ On `5d9ca708d` (the code of `f4e606592`), on the slot's local Postgres (54332), 
 
 ### Review 2, rights and moments (seat 15, lane 1132)
 
-Tested on `5d9ca708d` (the code of `f4e606592`), on 54332, with made-up people. Being written: the findings that stand so far.
+**New since the lead's ruling: R2-9, alone** (what the tests do not hold); R2-1 to R2-8 are as they were ruled on.
+
+Tested on `5d9ca708d` (the code of `f4e606592`), on 54332, with made-up people. Judged on that code; the mends begun since (lane 1147) were not looked at. Nothing critical or high was found here. R2-1, R2-2, R2-3 and R2-8 are worth mending before the merge.
 
 | | Severity | Where | What happens | The smallest fix |
 |---|---|---|---|---|
@@ -393,6 +395,7 @@ Tested on `5d9ca708d` (the code of `f4e606592`), on 54332, with made-up people. 
 | R2-5 | low, *confirmed* | `0481:620`, `0481:658`; `packages/db/tests/security/lead-anonymise.test.ts:465` | No test asks the two new definers of the clean-up directly. `app.stale_leads()` and `app.anonymise_stale_leads()` have theirs (every role, every agent, another company, a period under a year); `app.stale_chats()` and `app.anonymise_stale_chats()` stand only in the lists of grants. They answer rightly today (below). And `p_limit` takes null and any number, where a null limit empties every chat that is due in one transaction | add the two to the statements of that suite; refuse a limit under 1 or over 500 |
 | R2-6 | low, a question | `0481:658` | A chat with no customer in which the person wrote STOP: when the clean-up takes the number, the STOP goes with it, and the number may be written to again if it comes back in an import. The same is so today of a customer erased or cleaned (tried: opted out before, not after) | the lead and the lawyer: may a number that said STOP be kept as a digest for that alone? |
 | R2-7 | low, a question for the merge | `0480`, `0481:658`; `fix/fu-files-certain` (0480, `app.files_held()`) | A legal hold (`files.legal_hold`) stops only that branch's round of files with no row. The clean-up at 24 months, of customers and now of these chats, still marks a held company's files deleted, and the hourly sweep takes their bytes; so does an erasure somebody asked for | the lead: does a hold stop the clean-up? If so, one condition in `app.stale_leads()` and `app.stale_chats()` once both are on `main` |
+| R2-9 | low, *confirmed* | `packages/domain/tests/commands/assistants-erasure.test.ts`, `packages/db/tests/security/assistant-words.test.ts`, `lead-anonymise.test.ts` | **Eight faults that no test saw**, listed below. The first two are the locks by which "nothing is written after" holds; the third is a company's border | one test each: a lead's facts, and then a reply with no trace, filed while an erasure is held open; the two definers called for another company and with a limit of 1; a chat held by a message while the night runs, and one written to between the choice and the lock; a chat that fails, counted in the answer and in `retention_runs` |
 
 **Review 1's R1-2, seen here too, and closed by `fix/fu-files-certain`:** its `app.whatsapp_attach_media()` answers false for a chat with no number, and its file checks refuse a deleted file. Both go by what this slice sets, so nothing is to be built here.
 
@@ -416,3 +419,25 @@ Tested on `5d9ca708d` (the code of `f4e606592`), on 54332, with made-up people. 
 - The app's log of an erasure, of a second click and of a run refused holds none of it: the values of a failed statement are redacted, as they are for Sentry, which takes the same lines.
 
 **The plans** (made-up rows: 60,000 chats, 20,000 of them with no customer and 10,000 due; 480,000 messages; 200,000 runs and suggestions, 60,000 traces, 400,000 audit rows; nearly all in the default partitions). Each statement of `app.erase_assistant_words()`, the traces' trigger and the chats on a number go by an index, with a custom and with a generic plan, in 0.1 to 1.4 ms, and grow with the case alone. Only the choice of the chats due reads the table of chats: 14 to 18 ms, once a night for each company. A night's 100 chats of 60 messages and 10 suggestions: 3.6 s, in the transaction of the company's last batch, so about 13 s at the builder's 8.6 to 9.2 s for a full batch, inside the 20 left to it; 100 of 8 messages: 1.0 s. One person erased: 0.2 s; one with a chat of 5,000 messages: 0.4 s. No lock on a whole table beyond a write's own.
+
+**The tests' own strength.** One fault at a time in a function of the database, then `assistants-erasure`, `assistant-words`, `two-ways`, `lead-anonymise`, `grants` and `shared-writes`, the web's `lead-anonymise` and `joined-retention`; each function put back and compared with its migration afterwards.
+- Caught: a number on record that does not keep a chat; a chat's files that stay; a shared number taken for the asker's; one fault of the round of six below, by `shared-writes.test.ts` (the body no longer asks for its rule).
+- **Not caught:**
+  1. `app.records_gone()` does not hold the chat;
+  2. `app.records_gone()` does not hold the lead;
+  3. `app.stale_chats()` does not ask for the company;
+  4. `app.stale_chats()` keeps no limit;
+  5. `app.anonymise_stale_chats()` does not look again once it holds the chat;
+  6. it waits for a chat in use, where it should pass it by;
+  7. it does not count a chat that failed;
+  8. `app.erase_privacy_subject()` does not hold the chats before it empties them.
+
+  1, 2 and 4 were put in alone. 3 and 5 to 8 were put in together, and every suite named still passed (685 tests), so none of the five is seen.
+
+**Not checked,** for the last look:
+- The faults written and not run: the traces of the runs, the open suggestion, the audit rows, the trigger's traces by chat, a late trace, the number that stays, the last digits, the name of a voice note, the scope of another transaction, our own late message, a choice that is not "erase", and the claim that sends.
+- The whole suites, the journeys and the pictures: the builder's runs cover this code.
+- What is left of a person with calls, papers, an import, a voice session or a question to the assistant: the search above had none of them. R1-1 is of such a case.
+- The plans over many monthly partitions: nearly every row stood in the default one.
+- A second look at a case that waited for an order, with a chat that has no customer; and an erasure beside a document being taken in from a chat.
+- The mends of lane 1147, and the joins with `fix/fu-lead-asker` and `origin/join/two`.
