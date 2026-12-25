@@ -247,7 +247,10 @@ test.describe('a farmer pays a part and cancels', () => {
       await expect(page.getByText('Nothing is left to give back.')).toBeVisible();
       await expect(page.getByText('Sent back to his bank on the same day')).toBeVisible();
       await expectNoAxeViolations(page);
-      await snap(page, 'goods-money-order-settled', { mask: [page.locator('time')] });
+      await snap(page, 'goods-money-order-settled', {
+        // Who settled it and when stands under each settlement.
+        mask: [page.locator('time'), page.getByText(/, \d{2}-\d{2}-\d{4} \d{2}:\d{2}$/)],
+      });
     });
   });
 });

@@ -425,7 +425,7 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     // Accounts sees the confirmed order counted against the dealer.
     await accounts.goto(credit);
     await expect(accounts.getByRole('region', { name: 'How the limit is used' })).toContainText(
-      'Orders confirmed since ₹13,440.00',
+      'Ordered, not yet invoiced ₹13,440.00',
     );
     await expectNoAxeViolations(accounts);
     await accounts.context().close();

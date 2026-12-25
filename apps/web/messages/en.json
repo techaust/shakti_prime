@@ -23199,7 +23199,7 @@
       "customer": "Customer",
       "why": "Why",
       "since": "Since",
-      "amount": "What the goods cost",
+      "amount": "What they were sold for",
       "action": "What to do about it"
     },
     "why": {
@@ -23212,7 +23212,7 @@
       "label": "The goods of order {order} were never invoiced",
       "question": "Were these goods never invoiced?",
       "detail": "Then no credit note is needed. The {amount} for them comes off what order {order} still has to pay, and what was paid of it waits under To give back. This cannot be taken back.",
-      "amount": "What the goods cost",
+      "amount": "What they were sold for",
       "why": "How you know",
       "whyHelper": "In your own words, for whoever asks later",
       "whyMissing": "Say how you know.",
