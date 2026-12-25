@@ -52,7 +52,7 @@ import {
   type Customer,
 } from './erasure-support';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
-import { age, answerOf, clean, MONTHS, workers, type CleanUp } from './retention-support';
+import { age, answerOf, clean, MONTHS, workers, type CleanUp, type Tx } from './retention-support';
 
 /**
  * What the assistants wrote about a person and what we sent them on WhatsApp goes with them, by one
@@ -959,6 +959,136 @@ describe('only what is the person’s own', () => {
       expect(await night()).toMatchObject({ chats: 0, failedChats: 0 });
     });
 
+    /** A stale chat nobody is tied to, and what it holds. */
+    const due = async (words: string) => {
+      const c = await customer();
+      const { talk } = await unmatched(c, words);
+      await old(c, talk, true);
+      return { talk, words };
+    };
+    const numberOf = async (talk: Chat) => (await rowOf('whatsapp_threads', talk.thread)).wa_id;
+    /** A transaction held open until it is told to end. */
+    const hold = async (work: (tx: Tx) => Promise<unknown>) => {
+      let end: () => void = () => undefined;
+      let held: () => void = () => undefined;
+      const ending = new Promise<void>((done) => (end = done));
+      const holding = new Promise<void>((done) => (held = done));
+      const over = asMigrator((m) =>
+        m.begin(async (tx) => {
+          await work(tx);
+          held();
+          await ending;
+        }),
+      );
+      await Promise.race([holding, over]);
+      return { end, over };
+    };
+
+    it('goes in the company of the night alone, and no more in one than it is told', async () => {
+      await night();
+      const [one, two, elsewhere] = [
+        await due('First Due'),
+        await due('Second Due'),
+        await due('Due Elsewhere'),
+      ];
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update whatsapp_threads set entity_id = 2 where id = ${elsewhere.talk.thread}`;
+        }),
+      );
+      const chats = (limit: number) =>
+        asPrincipal(workers, async ({ tx }) => {
+          const [row] = (await tx.execute(
+            sql`select array(select s from app.stale_chats(1::smallint, ${MONTHS}, ${limit}) s) as due,
+                       app.anonymise_stale_chats(1::smallint, ${MONTHS}, ${limit}) as gone`,
+          )) as unknown as { due: string[]; gone: { chats: string[] } }[];
+          return row;
+        });
+      const [first, second, third] = [await chats(1), await chats(1), await chats(10)];
+      for (const x of [first, second]) {
+        expect(x?.due).toHaveLength(1);
+        expect(x?.gone.chats).toEqual(x?.due);
+      }
+      expect([first?.due[0], second?.due[0]].sort()).toEqual(
+        [one.talk.thread, two.talk.thread].sort(),
+      );
+      expect(third?.due).toEqual([]);
+      expect(await numberOf(elsewhere.talk)).not.toBeNull();
+      await asMigrator(
+        (m) => m`update whatsapp_threads set wa_id = null where id = ${elsewhere.talk.thread}`,
+      );
+    });
+
+    it('is passed by while somebody writes in it, and is looked at again once the night holds it', async () => {
+      await night();
+      const first = await due('Held First');
+      const later = await due('Written To');
+      // Somebody is writing in the first: the night does not wait for them.
+      const writing = await hold(
+        (tx) => tx`select id from whatsapp_threads where id = ${first.talk.thread} for update`,
+      );
+      expect(await night()).toMatchObject({ chats: 1, failedChats: 0 });
+      writing.end();
+      await writing.over;
+      expect(await numberOf(first.talk)).not.toBeNull();
+      expect(await numberOf(later.talk)).toBeNull();
+
+      // Chosen, and written to while the night is still at the one before it.
+      const last = await due('Written Since');
+      const file = await hold(
+        (tx) => tx`select id from files where id = ${first.talk.file} for update`,
+      );
+      const running = night();
+      await new Promise((done) => setTimeout(done, 400));
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update whatsapp_messages set created_at = now()
+                    where id = ${last.talk.messages.theirs ?? ''}`;
+        }),
+      );
+      file.end();
+      await file.over;
+      expect(await running).toMatchObject({ chats: 1, failedChats: 0 });
+      expect(await numberOf(first.talk)).toBeNull();
+      expect(await numberOf(last.talk)).not.toBeNull();
+      expect((await placesOf([last.words])).length).toBeGreaterThan(0);
+    });
+
+    it('that fails changes nothing, is counted and recorded, and holds up no other', async () => {
+      await night();
+      const [fails, goes] = [await due('Fails Tonight'), await due('Goes Tonight')];
+      await asMigrator(async (m) => {
+        await m.unsafe(`create or replace function public.chat_test_refuse() returns trigger language plpgsql as $$
+          begin
+            if new.id = '${fails.talk.thread}'::uuid then raise exception 'refused for %', old.wa_id; end if;
+            return new;
+          end $$`);
+        await m.unsafe(`create trigger chat_test_refuse before update on whatsapp_threads
+          for each row execute function public.chat_test_refuse()`);
+      });
+      try {
+        expect(await night()).toMatchObject({ chats: 1, failedChats: 1 });
+      } finally {
+        await asMigrator(async (m) => {
+          await m.unsafe('drop trigger chat_test_refuse on whatsapp_threads');
+          await m.unsafe('drop function public.chat_test_refuse()');
+        });
+      }
+      const [noted] = await asMigrator(
+        (m) => m<{ rows_affected: number; error: string | null }[]>`
+          select rows_affected, error from retention_runs
+           where job = 'chats-anonymise' order by started_at desc limit 1`,
+      );
+      // By its code, never with the number the refusal names.
+      expect(noted).toEqual({ rows_affected: 1, error: 'failed with code P0001 for 1 chat' });
+      expect(await numberOf(goes.talk)).toBeNull();
+      expect(await numberOf(fails.talk)).not.toBeNull();
+      expect((await placesOf([fails.words])).length).toBeGreaterThan(0);
+      expect(await night()).toMatchObject({ chats: 1, failedChats: 0 });
+    });
+
     it('the setting for a number that said STOP is the same in the database', async () => {
       const [row] = await asMigrator(
         (m) => m<{ keeps: boolean }[]>`select app.keeps_stopped_numbers() as keeps`,
@@ -1211,6 +1341,47 @@ describe('nothing is written after the person is gone', () => {
         expect(await filed).toBe(end === 'commit' ? 'validation_failed' : 'filed');
         expect((await placesOf(allOf(c))).length > 0).toBe(end === 'rollback');
       }
+    },
+  );
+
+  it.each(['lead', 'chat'] as const)(
+    'a suggestion that names only the %s, with no trace, waits for an erasure under way and is refused',
+    async (names) => {
+      const c = await customer();
+      const talk = await chat(c, { account: null });
+      const request = await inHand('erasure', { kind: 'contact', id: c.person });
+      const input =
+        names === 'lead'
+          ? facts(c.lead, consumer())
+          : { entityId: 1, threadId: talk.thread, body: `Dear ${c.personName}` };
+      const agent = AGENT_PRINCIPAL_IDS['agent:concierge'];
+      // As the table takes it, whatever the command before it held.
+      const filing = () =>
+        asMigrator((m) =>
+          m.begin(async (tx) => {
+            const [agentRun, type] = [newId(), names === 'lead' ? QUALIFY : REPLY];
+            await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
+              values (${agentRun}, 1, 'agent:concierge', ${agent}, 'assistants suite', ${type}, 'proposed', ${agentRun})`;
+            await tx`insert into agent_actions (id, entity_id, run_id, agent, action_type, input_json, autonomy, state, created_by)
+              values (${newId()}, 1, ${agentRun}, 'agent:concierge', ${type}, ${tx.json(input)}, 'needs_approval',
+                      'proposed', ${agent})`;
+          }),
+        ).then(
+          () => 'filed',
+          (e: unknown) => (e as { constraint_name?: string }).constraint_name ?? String(e),
+        );
+      let filed: Promise<string> = Promise.resolve('');
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`select set_config('app.user_id', ${exec.id}, true), set_config('app.entity_ids', '{1}', true),
+                          set_config('app.permissions', 'privacy.write:entity', true)`;
+          await tx`select app.erase_privacy_subject(1::smallint, ${request}::uuid)`;
+          filed = filing();
+          expect(await soon(filed)).toBe('waits');
+        }),
+      );
+      expect(await filed).toBe('agent_action_records_gone');
+      expect(await placesOf(allOf(c))).toEqual([]);
     },
   );
 
