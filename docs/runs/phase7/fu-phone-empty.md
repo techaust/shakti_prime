@@ -336,3 +336,12 @@ Skills loaded: `add-command`, `vercel-react-native-skills`.
 - **Not done:** no baseline is made and no `main` after #493 is taken in.
 
 ## Review
+### 25-12-2026, seat 3 (lane 906): under way, not the verdict
+Judged on `a44aed228`. Found so far, tried on real Postgres or in the app's own test phone:
+- A phone two people used is emptied by the order on one of them; the other's line in Phones still shows their work as waiting on it, and their company is told nothing.
+- "Someone else has signed in on this phone since" names nobody, and a manager of another company cannot find them.
+- An entry in the register still shows "Empty the lost phone: Waiting" after the order was taken back.
+- The code screen shown before the app was first open never asks the office.
+- On a phone with no room, wrong PINs are not counted (`main` has this too), and a phone signed out and closed never hears the order.
+- Held: 60 rounds of orders, withdrawals, sign-ins, refreshes and questions at random moments, five words at once that the phone is empty, two and three orders at once, an order as the account is suspended, direct SQL on every column by each kind of caller.
+- Still to do: the screens, the rest of the moments, the table.
