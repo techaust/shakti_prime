@@ -291,7 +291,7 @@ Take `main` in first. Then `report: fu-two-tabs fixes`; seat 14 checks.
 
 **Tests that fail without the mend.** 14 mends taken out one at a time, each noticed by a unit test: seven of 1, one of 2, one of 4, one of 5, one of 6, three of 7. For 1 also in the browser: on a build that shows every page, two of its three journeys fail (the old name stays over the other company's page). The first form of those journeys proved nothing, since the person they used sees no lead of the second company; they are an Executive's now and look for a lead that is there.
 
-**The provider.** Without `CompaniesInViewProvider` round the whole frame a source test fails (`drawn-for.test.ts`), and every page of a person of several companies now waits, so no journey of theirs passes. The same test finds a page that does not say which companies it was drawn for: it named four that came with #492. `bare-keys.test.ts` finds a screen that sends a key without the companies, and an action that drops them.
+**The provider.** Without `CompaniesInViewProvider` round the whole frame a source test fails (`drawn-for.test.ts`), and every page of a person of several companies now waits, so no journey of theirs passes. The same test finds a page that does not say which companies it was drawn for: it named four that came with #492. The guard's own list named one place of #492 that takes the companies from the request: the count of what confirming a Tally check would do. It only reads, for a check of the company the form names, and stands in the list with that reason. `bare-keys.test.ts` finds a screen that sends a key without the companies, and an action that drops them.
 
 #### Weight
 First load, gzip, kB; `main` is f89d5d880, built here the same way.
@@ -305,7 +305,7 @@ First load, gzip, kB; `main` is f89d5d880, built here the same way.
 | `/converting` | 201.1 | 201.3 | 201.7 | 201.2 | 202 |
 | `/converters` | 206.5 | | 204.3 | 203.8 | 210 |
 
-"After the merge" was weighed at #494, the other columns with #492. Of 153 pages 88 are at `main`'s weight or under it, 22 are 0.1 over and 43 more; the most are `/admin/users` 0.6 and `/voice` 0.5. No limit is raised. What comes later now, or once:
+"After the merge" was weighed at #494, the other columns with #492. Of 153 pages 85 are at `main`'s weight or under it, 25 are 0.1 over and 43 more; the most are `/admin/users` 0.6 and `/voice` 0.5. No limit is raised. What comes later now, or once:
 - the notice that there is no signal, which every guarded form carried: the guard tells the late part by an event;
 - the theme and the contrast saved on another device, which are followed right after the page and not with it (the first paint has this device's own);
 - the way back to sign-in, also for pages with a picture;
