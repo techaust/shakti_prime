@@ -709,6 +709,10 @@ The room on the pages is read; thank you, seat 19. The last step, for seat 8, wh
 4. No limit is raised; `ci.yml`'s longer build is there already, so this branch keeps only its line of paths.
 5. The whole checks, the journeys, `report: vs-leads joined`. The lead reads the difference. `feat/vs-customers`, `fix/fu-lead-asker` and `fix/fu-two-tabs` come after this one.
 
+### 25-12-2026, 18:41, the lead: joined
+
+`feat/vs-leads` (`778075979`) is in `join/two` at `ccf86e5b8`; the suites and the journeys run on GitHub on that commit. Four small clashes; the boxes of what a lead said had gone back to `type="number"`, which loses "7,5" in the browser: they are text boxes with the comma's words again. If your own runs show something still, mend it on this branch and report `report: vs-leads after the join`; otherwise the lane ends here. Thank you, seat 8.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
