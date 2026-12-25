@@ -122,7 +122,13 @@ export const WhatsAppThread = forwardRef<
       )}
       <ol aria-label={t('messagesLabel')} className="flex flex-col gap-2">
         {messages.map((m) => (
-          <MessageItem key={m.id} message={m} entityId={entityId} offersHeld={view.offersHeld} />
+          <MessageItem
+            key={m.id}
+            message={m}
+            entityId={entityId}
+            offersHeld={view.offersHeld}
+            erased={thread.number === null}
+          />
         ))}
       </ol>
       <p className="text-text-muted text-sm">
@@ -251,11 +257,14 @@ function MessageItem({
   message,
   entityId,
   offersHeld,
+  erased,
 }: {
   message: WhatsAppMessageDto;
   entityId: number;
   /** The company's offers wait: WhatsApp rates its number Low. */
   offersHeld: boolean;
+  /** The chat lost its number when the customer's records went, and its words with them. */
+  erased: boolean;
 }) {
   const t = useTranslations('messaging.thread');
   const inbound = message.direction === 'inbound';
@@ -285,7 +294,11 @@ function MessageItem({
           {t('templateValues', { values: message.templateParams.join(', ') })}
         </p>
       )}
-      {message.body === null ? null : <p className="text-sm whitespace-pre-wrap">{message.body}</p>}
+      {message.body !== null ? (
+        <p className="text-sm whitespace-pre-wrap">{message.body}</p>
+      ) : erased && (message.kind === 'text' || message.kind === 'button') ? (
+        <p className="text-text-muted text-sm">{t('wordsErased')}</p>
+      ) : null}
       {message.kind === 'media' ? (
         message.mediaSummary?.verdict === 'not_kept' ? (
           <p className="text-sm">{t('videoNotKept')}</p>

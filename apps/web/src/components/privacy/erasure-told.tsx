@@ -225,8 +225,18 @@ export function ErasureWaits({
   );
 }
 
-/** Once erased: what went, and what was kept with why. */
-export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
+/**
+ * Once erased: what went, what was kept with why, and where a name may still stand because no free
+ * text is searched for it.
+ */
+export function ErasureAfter({
+  request,
+  askDays,
+}: {
+  request: PrivacyRequestDto;
+  /** The days a question to the assistant is kept after it was last used. */
+  askDays: number;
+}) {
   const t = useTranslations('privacy');
   const text = usePrivacyText();
   const { erasure } = request;
@@ -260,6 +270,9 @@ export function ErasureAfter({ request }: { request: PrivacyRequestDto }) {
           </li>
         ))}
       </ul>
+      {request.subject.kind === 'employee' ? null : (
+        <p className="text-sm">{t('erasure.notSearched', { days: askDays })}</p>
+      )}
     </>
   );
 }

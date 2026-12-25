@@ -1,4 +1,5 @@
 import { hasGrant } from '@shakti/contracts';
+import { WORKSHOP_DEFAULTS } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
@@ -76,7 +77,7 @@ export default async function PrivacyCasePage({
       waits={<ErasureWaits request={data} before={before} companies={companies} />}
       told={
         data.erasure !== null ? (
-          <ErasureAfter request={data} />
+          <ErasureAfter request={data} askDays={WORKSHOP_DEFAULTS.retention.askDays} />
         ) : before !== undefined ? (
           <ErasureBefore request={data} before={before} companies={companies} />
         ) : null

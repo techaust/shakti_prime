@@ -8826,6 +8826,7 @@
       "templateValues": "Filled in: {values}",
       "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
+      "wordsErased": "The words of this message were erased.",
       "file": "File from the customer",
       "open": "Open",
       "removed": {
@@ -14562,6 +14563,8 @@
         "direction": "Sent or received",
         "kind": "Kind",
         "text": "Message",
+        "template": "Template",
+        "templateValues": "Filled in",
         "at": "When"
       },
       "warranty_claims": {
@@ -14913,7 +14916,8 @@
       "documents": "{count, plural, one {# paper of the customer's} other {# papers of the customer's}}",
       "intakes": "{count, plural, one {# paper sent on WhatsApp and not filed} other {# papers sent on WhatsApp and not filed}}",
       "visit_offers": "{count, plural, one {# visit time offered and not chosen} other {# visit times offered and not chosen}}",
-      "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}"
+      "notices": "{count, plural, one {# notice to staff} other {# notices to staff}}",
+      "assistant_drafts": "{count, plural, one {# suggestion an assistant wrote about them} other {# suggestions an assistant wrote about them}}"
     },
     "case": {
       "title": "{kind}",
@@ -14956,6 +14960,7 @@
       "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
+      "notSearched": "We don't search free text for a person's name. A question a staff member asked the assistant may name them, and is removed {days, plural, one {# day} other {# days}} after it was last used. A note about another customer may also name them.",
       "eraseRecords": "Erase their records",
       "nameOneTitle": "This case must name the person who asked",
       "nameOne": "It is about a lead, and the lead's customer has more than one person, so we can't tell whose records to erase. Log a new case for the person who asked, then refuse this one and say why.",
@@ -15076,6 +15081,7 @@
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
       "closed": "Incident closed.",
+      "eraseChats": "In a WhatsApp chat, the messages go, theirs and ours, and the files they sent.",
       "eraseChosen": "You chose to erase: {list}.",
       "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
       "erasedNothing": "Nothing was erased. We need to keep every record.",
@@ -15162,13 +15168,13 @@
       },
       "takes": {
         "customer": "Erase takes the name and the GSTIN. The customer is then named after its other people.",
-        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, and any quote that never became an order.",
+        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, what an assistant wrote about it, and any quote that never became an order.",
         "site": "Erase takes the address, its place on the map and the site's details.",
         "note": "Erase takes the note.",
         "task": "Erase takes the words of the task.",
         "document": "Erase takes the paper and, for an identity paper, its last four digits.",
         "upload": "Erase takes the file.",
-        "chat": "Erase takes the number, the customer's messages, and the files and papers sent in the chat.",
+        "chat": "Erase takes the number, the messages, the customer's and ours, the replies an assistant suggested, and the files and papers sent in the chat.",
         "call": "Erase takes the recording, its written copy and the notes made from it. The time and the length of the call stay.",
         "enquiry_note": "Erase takes the note."
       },

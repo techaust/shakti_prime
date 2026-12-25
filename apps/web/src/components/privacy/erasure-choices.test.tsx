@@ -129,7 +129,7 @@ const section = (
         request.erasure === null && before !== undefined ? (
           <ErasureBefore request={request} before={before} companies={COMPANIES} />
         ) : (
-          <ErasureAfter request={request} />
+          <ErasureAfter request={request} askDays={90} />
         )
       }
       companies={COMPANIES}
@@ -473,6 +473,26 @@ describe('the last question before an erasure', () => {
     );
   });
 
+  it('says that our messages go too, wherever a WhatsApp chat goes and nowhere else', () => {
+    const { eraseChats } = en.privacy.dialogs;
+    const chat = { kind: 'chat' as const, count: 1 };
+    const note = { kind: 'note' as const, count: 1 };
+    const said = (own: (typeof chat | typeof note)[], erase: typeof own, keep: typeof own) =>
+      [true, false].map((left) =>
+        drawn(
+          <ErasePoints
+            joined={null}
+            page={page([], { own })}
+            chosen={{ erase, keep }}
+            left={left}
+          />,
+        ).text.includes(eraseChats),
+      );
+    expect(said([chat], [], [])).toEqual([true, true]);
+    expect(said([note], [chat], [])).toEqual([true, true]);
+    expect(said([note], [note], [chat])).toEqual([false, false]);
+  });
+
   it('says of someone on the staff only that nothing is erased', () => {
     const { text } = drawn(<ErasePoints joined={null} page={page([])} staff />);
     expect(text).toBe(en.privacy.dialogs.eraseStaff);
@@ -505,6 +525,37 @@ describe('the answer to the person', () => {
     expect(short.length).toBeLessThanOrEqual(260);
     expect(short.split('\n').at(-1)).toBe(en.privacy.answerDraft.more);
     expect(short).toContain('WhatsApp chats');
+  });
+});
+
+describe('what an erasure tells once it is done', () => {
+  const after = (over: Partial<PrivacyRequestDto> = {}) =>
+    drawn(
+      <ErasureAfter
+        request={{
+          ...CASE,
+          erasedAt: '2026-11-26T05:00:00.000Z',
+          erasure: { ...ERASURE, erased: { messages: 4, assistant_drafts: 2 } },
+          ...over,
+        }}
+        askDays={90}
+      />,
+    ).text;
+
+  it('counts what the assistants wrote, and says where a name may still stand', () => {
+    const text = after();
+    expect(text).toContain('4 WhatsApp messages');
+    expect(text).toContain('2 suggestions an assistant wrote about them');
+    // Last, after what was kept and why, with the days a question is kept.
+    expect(
+      text.endsWith(
+        "We don't search free text for a person's name. A question a staff member asked the assistant may name them, and is removed 90 days after it was last used. A note about another customer may also name them.",
+      ),
+    ).toBe(true);
+  });
+
+  it('says nothing of a search for somebody on the staff, of whom nothing is erased', () => {
+    expect(after({ subject: { ...CASE.subject, kind: 'employee' } })).not.toContain('free text');
   });
 });
 

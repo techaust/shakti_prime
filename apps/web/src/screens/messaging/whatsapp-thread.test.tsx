@@ -38,12 +38,16 @@ const message = (id: number, over: Partial<WhatsAppMessageDto>): WhatsAppMessage
   ...over,
 });
 
-function render(messages: WhatsAppMessageDto[], offersHeld = false): string {
+function render(
+  messages: WhatsAppMessageDto[],
+  offersHeld = false,
+  number: string | null = '+919876540051',
+): string {
   const view: ThreadViewDto = {
     thread: {
       id: ID,
       entityId: 1,
-      number: '+919876540051',
+      number,
       customerName: 'Sunita Meena',
       accountId: ID,
       opportunityId: null,
@@ -94,6 +98,34 @@ const file = (over: Partial<WhatsAppMessageDto>): string =>
   ]);
 
 describe('a WhatsApp chat', () => {
+  it('says that the words were erased, theirs and ours, once its customer has none', () => {
+    const { wordsErased, template } = en.messaging.thread;
+    const emptied = { isOffer: false, body: null, templateName: null, templateLabel: null };
+    const theirs = message(1, {
+      ...emptied,
+      direction: 'inbound',
+      kind: 'text',
+      templateParams: null,
+    });
+    const press = message(2, {
+      ...emptied,
+      direction: 'inbound',
+      kind: 'button',
+      templateParams: null,
+    });
+    const ours = message(3, { ...emptied, kind: 'text', templateParams: null });
+    expect(render([theirs, press, ours], false, null).split(wordsErased)).toHaveLength(4);
+    // A template we sent keeps its name, which says what it was, and a message with words has them.
+    const named = render([message(4, { templateParams: null })], false, null);
+    expect(named).toContain(template.replace('{name}', 'Season offer'));
+    expect(named).not.toContain(wordsErased);
+    expect(
+      render([message(5, { ...emptied, kind: 'text', body: 'Friday at ten.' })], false, null),
+    ).not.toContain(wordsErased);
+    // In a chat that has its number, a message without words lost none.
+    expect(render([theirs, press, ours])).not.toContain(wordsErased);
+  });
+
   it('says why an offer waits while the number is rated Low, on that offer alone', () => {
     const rest = [
       message(2, { isOffer: false }),

@@ -111,7 +111,7 @@ export const ONE_WAY_ONLY: Readonly<Record<Way, Readonly<Record<string, string>>
   },
   cleanUp: {
     'files.scan_result':
-      'The last digits kept from a paper deleted before, whose bytes no sweep will visit. Only the file checks may change that column, so an erasure asked for by a person leaves them (reported on 24-12-2026).',
+      'The last digits kept from a file whose bytes went before. Only the files’ job may change that column, so an erasure asked for by a person marks the bytes due once more (`files.bytes_pending`) and the next sweep takes the digits (`app.erased_files_gone()`).',
     'opportunities.retention_kept_at': 'Whether the clean-up keeps a lead, its own record.',
     'opportunities.retention_kept_reason': 'Whether the clean-up keeps a lead, its own record.',
   },

@@ -434,12 +434,14 @@ export function ErasePoints({
   const list = (counts: Chosen['erase']) =>
     format.list(counts.map((c) => items(c.kind, { count: c.count })));
   const { own, people, orders } = page;
+  const chats = [...own, ...(chosen?.erase ?? [])].some((c) => c.kind === 'chat');
   if (staff) return <p className="text-sm">{t('eraseStaff')}</p>;
   if (left) {
     return (
       <ul className="flex list-disc flex-col gap-1 ps-6 text-sm">
         {own.length === 0 ? null : <li>{t('eraseOwnSince', { list: list(own) })}</li>}
         <Choices chosen={chosen} list={list} />
+        {chats ? <li>{t('eraseChats')}</li> : null}
         <li>{t('eraseFinal')}</li>
       </ul>
     );
@@ -454,6 +456,7 @@ export function ErasePoints({
       ) : null}
       {joined !== null && joined.reached > 0 ? <li>{t('eraseJoinedFirst')}</li> : null}
       <Choices chosen={chosen} list={list} />
+      {chats ? <li>{t('eraseChats')}</li> : null}
       {orders.length === 0 ? null : (
         <li>
           {t('eraseOrders', { count: orders.length, orders: format.list(orders.map((o) => o.no)) })}
