@@ -97,10 +97,12 @@ describe('making room for the copy', () => {
 
   it('takes the copy of this clean start alone: the one the note names, or one of its day', async () => {
     const own = bench.copyLine;
-    bench.tools.work.migrate = () => Promise.reject(new Error('made-up'));
-    await cleanStart(bench.tools).catch(() => undefined);
     await bench.makeCopy({ keptAgo: 50 });
     const other = bench.copyLine;
+    bench.copyLine = own;
+    bench.tools.work.migrate = () => Promise.reject(new Error('made-up'));
+    await cleanStart(bench.tools).catch(() => undefined);
+    bench.copyLine = other;
     expect((await refused('copy-of-another-run')).message).toContain('clean-start/local/');
     bench.copyLine = own;
     await makeRoom(bench.tools);

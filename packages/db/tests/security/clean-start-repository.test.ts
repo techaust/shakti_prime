@@ -166,8 +166,9 @@ describe('the clean start', () => {
     expect(files).toEqual([
       // Where its copy is kept for 30 days, and the test of that.
       'apps/web/src/backups-template.test.ts',
-      // The two pages that say what must never be put back after it.
+      // What ends the outside security test, and the pages that say what is never put back after it.
       'docs/05-database.md',
+      'docs/13-client-packs/pentest-scope.md',
       'docs/runbooks/deploy.md',
       'docs/runbooks/incidents.md',
       'docs/runs/phase7/production-only.md',

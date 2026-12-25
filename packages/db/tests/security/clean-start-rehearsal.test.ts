@@ -79,6 +79,8 @@ beforeAll(async () => {
 }, 120_000);
 afterEach(async () => {
   for (const run of runs.splice(0)) await run.standIns.close();
+  // The logins are the whole server's: a test that failed half way must not bar the next one's.
+  for (const role of LOGIN_ROLES) await open[0]?.sql.unsafe(`alter role ${role} login`);
 });
 afterAll(async () => {
   useMigrationsFolder(undefined);
@@ -262,11 +264,11 @@ describe('the rehearsal', () => {
     };
     run.lines.length = 0;
     const lacking = await cleanStart(run.tools).catch((error: unknown) => error);
-    expect(run.lines.join('\n')).toContain('public.feature_flags: 1');
     expect(lacking).toMatchObject({
       code: 'not-first-day',
       detail: 'jobs are not scheduled: audit-logs-detach',
     });
+    expect(run.lines.join('\n')).toContain('public.feature_flags: 1');
     run.tools.work.problems = problems;
     await cleanStart(run.tools);
     expect(differences(firstDay, await lines(full))).toEqual(SAME);

@@ -418,6 +418,8 @@ describe('what the app did not make', () => {
     expect(await bench.admin`select * from by_hand`).toHaveLength(1);
     // Once it is taken away by hand, the next run ends it.
     await bench.admin`drop table by_hand`;
+    bench.hooks.said = said;
+    bench.tools.work.clear = clear;
     await cleanStart(bench.tools);
     expect((await bench.state()).signIn).toEqual([true, true]);
   });
@@ -558,7 +560,7 @@ describe('a legal hold', () => {
     bench.admin`insert into feature_flags values ('files.legal_hold', ${company}, ${enabled})`;
 
   it('refuses while one is on, and says whose it is', async () => {
-    await bench.admin`update entities set name = 'Agro Solar Hub' where id = 3`;
+    await bench.admin`update entities set legal_name = 'Agro Solar Hub' where id = 3`;
     await hold(3);
     await hold(1, false);
     expect((await refusedUntouched('legal-hold')).message).toContain('(for Agro Solar Hub)');

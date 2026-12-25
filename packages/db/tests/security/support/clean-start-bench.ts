@@ -34,7 +34,7 @@ const RECORD_TABLES = ['accounts', 'opportunities', 'sales_orders', 'payments', 
 /** The few tables the refusals read, with the columns they read, as the app's schema names them. */
 const TABLES = `
   create table public.principals (id uuid primary key, display_name text not null);
-  create table public.entities (id int primary key, name text not null default 'a company',
+  create table public.entities (id int primary key, legal_name text not null default 'a company',
     created_at timestamptz not null default now());
   create table public.feature_flags (key text not null, entity_id int, enabled boolean not null);
   ${RECORD_TABLES.map(
@@ -114,7 +114,7 @@ export function cleanStartTools(spec: BenchSpec, hooks: BenchHooks): CleanStartT
         await own(tx);
         const tables = await tx<{ name: string }[]>`
           select format('%I.%I', schemaname, tablename) as name from pg_tables
-           where schemaname in ('public', 'audit_partitions', 'drizzle')`;
+           where schemaname = any (${[...APP_SCHEMAS]})`;
         if (tables.length > 0) {
           await tx.unsafe(`truncate table ${tables.map((t) => t.name).join(', ')}`);
         }

@@ -309,16 +309,24 @@ export async function assertNoStrangers(
 /** The flag that stops every removal nobody asked for, for one company or the whole group. */
 const LEGAL_HOLD = 'files.legal_hold';
 
-/** Refuses while a legal hold is on, naming whose. An emptied database holds no flag. */
+/** Refuses while a legal hold is on, naming whose. An emptied database may lack either table. */
 export async function assertNoHold(tx: postgres.ISql): Promise<void> {
-  const [table] = await tx<{ there: boolean }[]>`
-    select to_regclass('public.feature_flags') is not null as there`;
-  if (table?.there !== true) return;
-  const held = await tx<{ whose: string }[]>`
-    select coalesce(e.name, 'the whole group') as whose
-      from public.feature_flags f left join public.entities e on e.id = f.entity_id
-     where f.key = ${LEGAL_HOLD} and f.enabled order by f.entity_id nulls first`;
-  if (held.length > 0) refuse('legal-hold', `for ${held.map(({ whose }) => whose).join(', ')}`);
+  const [there] = await tx<{ flags: boolean; companies: boolean }[]>`
+    select to_regclass('public.feature_flags') is not null as flags,
+           to_regclass('public.entities') is not null as companies`;
+  if (there?.flags !== true) return;
+  const held = await tx<{ company: number | null }[]>`
+    select entity_id as company from public.feature_flags
+     where key = ${LEGAL_HOLD} and enabled order by entity_id nulls first`;
+  if (held.length === 0) return;
+  const companies = there.companies
+    ? await tx<{ id: number; name: string }[]>`select id, legal_name as name from public.entities`
+    : [];
+  const whose = ({ company }: { company: number | null }) =>
+    company === null
+      ? 'the whole group'
+      : (companies.find(({ id }) => id === company)?.name ?? `company ${String(company)}`);
+  refuse('legal-hold', `for ${held.map(whose).join(', ')}`);
 }
 
 /**
