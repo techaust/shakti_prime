@@ -73,11 +73,15 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 ### Where it stands
 
-**Done:** the early check above. The schema of the two tables (`packages/db/src/schema/whatsapp.ts`, migration 0526).
+**Written, not one test yet, typecheck running:**
+- The schema (0526) and the whole of `0527_fu_stop_kept_rls.sql`.
+- The sign and its key: `packages/domain/src/messaging/stop-signs.ts`; `.env.example`, `turbo.json`, `hosted-secrets.ts`, `productionConfigProblems()`, the readiness check `stop_keys`, the owner's two PowerShell scripts. `infra/aws/app.yaml` names no single secret, so it needs no change.
+- The ways out: `crm.lead.anonymise` and `privacy.request.erase` hand the signs. The count `unsigned` says how many the night passed by.
+- The ways in: the six statements above call `lookUpStops()`, after any consent that came with the number.
+- START: the keyword, `messaging.opt_in.record`, and a STOP or START whose chat was erased before it was handled (`wordOfErasedChat()`), in the webhook's handler too.
+- `whatsappStopped` in the answers of `crm.lead.create` and `crm.contact.add`.
 
-**Begun:** `0527_fu_stop_kept_rls.sql` is written whole and applies: the rights on the tables, `app.whatsapp_number_opted_out()` with the marks, `app.keep_whatsapp_stops()` (ways out), `app.whatsapp_stops_arrived()` (ways in), the trigger `whatsapp_stop_leaves`, START and the late words, the three that name what is to be signed, and the three bodies of 0523 with `p_signs`. Of its functions **only `app.whatsapp_stops_arrived()` has been run**, once, by the measurement; nothing has a test. **Until the commands hand the signs, this migration must not be joined:** a customer who said STOP can then not be erased.
-
-**Not begun:** the key and the sign in the app; every command; the sentence; the testing lists, the register, the notice, DEPLOY, `turbo.json`, `infra/aws/app.yaml`; all tests.
+**Not begun:** the sentence on the two screens; the testing lists and the register (the suites fail without them); the notice, SECURITY, DATABASE, API, DEPLOY; all tests.
 
 **Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
 
@@ -90,6 +94,6 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **The slot's database** holds 0000 to 0525 by the migrator and 0526 and 0527 by hand, outside the journal, with the seed: it must be made new before `pnpm db:migrate` or a suite.
 
-**Next step:** `packages/domain/src/messaging/stop-signs.ts`, then the three ways out with their tests.
+**Next step:** the lists and the register, then the tests of each way out and in, then the screens and the documents.
 
 ## Review
