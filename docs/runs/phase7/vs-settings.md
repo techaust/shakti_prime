@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds reads across companies. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check built on seat 19 (lane 825), Opus 5.6 at high, 24-12-2026; the screens on seat 11 (lane 863), Opus 5.6 at high, 24-12-2026 |
-| State | done, 24-12-2026: the screens, their tests and journeys, the suites and the three projects on clean databases |
-| Next step | the two reviews; the owner's `checks-ok` for three new lines in `js-budget.json` |
+| State | ready for `main`, 25-12-2026: both reviews, their check and the lead's last points are in |
+| Next step | the Linux pictures and the pull request; the owner's `checks-ok` for three new lines in `js-budget.json` |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S3 to S5, S7, S8, S10 to S12, S14, S20 to S23 and S25).
@@ -691,14 +691,19 @@ Then lint, types, the unit tests, the suites and the journeys of the area, and `
 | N6 | A date stays in one piece in both questions; the band "9 people need a team" has *See them in People*, which opens that company's people who need somebody | `take-back-question.tsx`, `teams-screen.tsx` | `tax-settings-screen.test.tsx`, `teams.test.tsx`, the journey in `teams.spec.ts` |
 | N7 | A first day that has passed is asked about like one far away: "That day is in the past. Quotes already made do not change. Check the date." Today is not | `use-start-question.tsx` | `tax-settings-screen.test.tsx`; the journey |
 
-**Every page with a bar, looked at for N2:** BARS
+**The pages with a bar, looked at for N2:** the 8 an Executive opens without a record's number (People, Teams, Leads and Prices and tax among them), a company, its form, an invitation and the form of `/design`, on a phone 400 and 320 px wide, at the usual size of text and at twice it: no word is cut and no button reaches past the edge. A company's bar has three lines at twice the text up to 393 px, 355 px high at the most; in a window under 480 px high it moves with the page, as before.
 
 **Pictures, beside the list of lane 1051:** `teams`, for the band's button, which stands on that list already. None new.
 
 **Documents:** `docs/08-design-system.md` §5 has the bar's rule; the help page of Prices and tax has the question.
 
 #### Checks, each through the lock
-CHECKS
+- `pnpm typecheck` of contracts, domain, ui and web; whole `pnpm lint`; `format:check`; `copy-lint`; `pnpm build`; `js-budget`, 142 pages within their limits.
+- **Unit:** web 3,725 (1 skipped), ui 275, contracts 395, domain 4,562.
+- **On Postgres:** the whole of web, 84 files, 1,007 passed (3 skipped); 7 files of domain, 147 passed (customers, suppliers, their import, a company).
+- **Journeys, pictures ignored, on 54332:** 22 files on three projects, 720 passed, 46 skipped, 1 failed: `channels.spec.ts` counted "Not checked yet" over the whole region, and a suite (`visit-cancelled.test.ts`) had left RCREF a WhatsApp number in this shared database. It reads its own number's row now, and passed when run again.
+- **One suite's input was mended:** `actions.test.ts` sent a bank account without what its form showed (`seen`), which now comes back as a second wrong field. It sends it, as the form does, and has a case with two wrong boxes.
+- **Not run:** the db suite, the rest of the domain's and the other journeys, which GitHub runs. No picture was made.
 
 ## Review
 
