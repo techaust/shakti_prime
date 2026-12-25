@@ -49,7 +49,10 @@ async function told(company: string): Promise<unknown> {
     can: (key, scope) => key === TEAM.key && scope === 'team',
   };
   const page = await TargetsPage({ searchParams: Promise.resolve({ company }) });
-  const { nobody } = (page as ReactElement<{ nobody: ReactElement<{ why: string }> }>).props;
+  // `DrawnFor` stands round it.
+  const { nobody } = (
+    page as ReactElement<{ children: ReactElement<{ nobody: ReactElement<{ why: string }> }> }>
+  ).props.children.props;
   return isValidElement(nobody) ? nobody.props.why : undefined;
 }
 

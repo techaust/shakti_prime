@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { WhatsAppTemplateSettingsDto } from '@shakti/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -5,6 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { TemplatesScreen } from './templates-screen';
 
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => '/settings/whatsapp-templates',

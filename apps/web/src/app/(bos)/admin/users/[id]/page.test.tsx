@@ -77,7 +77,8 @@ async function drawn(over: Partial<UserDto>, leftSignIn: LeftSignInDto | null = 
     params: Promise.resolve({ id: user.id }),
     searchParams: Promise.resolve({}),
   });
-  return (page as { props: { standing?: unknown } }).props;
+  // `DrawnFor` stands round it.
+  return (page as { props: { children: { props: { standing?: unknown } } } }).props.children.props;
 }
 
 beforeEach(() => {

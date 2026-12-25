@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type * as NextIntl from 'next-intl';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -6,6 +7,10 @@ import en from '../../../../../../messages/en.json';
 import PriceListPage from './page';
 
 const { read } = vi.hoisted(() => ({ read: vi.fn() }));
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../../../../../components/shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('../../../../../actions/pricing', () => ({
   readPriceSheet: read,
   approvePriceList: vi.fn(),

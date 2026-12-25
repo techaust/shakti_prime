@@ -11,7 +11,7 @@ const { addKnowledgeFile, sendFile } = vi.hoisted(() => ({
   sendFile: vi.fn(),
 }));
 vi.mock('../../actions/knowledge', () => ({ addKnowledgeFile }));
-vi.mock('../files/send-file', () => ({ sendFile }));
+vi.mock('../files/send-file', () => ({ useSendFile: () => sendFile }));
 vi.mock('next/navigation', () => import('../../testing/navigation'));
 
 const words = en.knowledge.add;

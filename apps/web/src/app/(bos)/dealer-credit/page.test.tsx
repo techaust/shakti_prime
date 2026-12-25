@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type * as NextIntl from 'next-intl';
 import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -9,6 +10,10 @@ import DealerCreditPage from './page';
 const { list, screen } = vi.hoisted(() => ({
   list: vi.fn(),
   screen: { activeEntityId: undefined as number | undefined },
+}));
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../../../components/shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
 }));
 vi.mock('../../../actions/dealer-credit', () => ({ listDealerStandings: list }));
 vi.mock('../../../actions/orders', () => ({}));

@@ -82,8 +82,9 @@ describe.each(PAGES)('$name, one person of the team', ({ Page, person, told }) =
   const whose = async (id: string | undefined, company?: string) => {
     const page = (await Page({
       searchParams: Promise.resolve({ [person]: id, company }),
-    })) as ReactElement<Record<string, unknown>>;
-    return page.props[told];
+    })) as ReactElement<{ children: ReactElement<Record<string, unknown>> }>;
+    // `DrawnFor` stands round the screen.
+    return page.props.children.props[told];
   };
 
   it('names the company with the person, and asks for that company’s team alone', async () => {
@@ -102,9 +103,11 @@ describe.each(PAGES)('$name, one person of the team', ({ Page, person, told }) =
     // One's own screen is of every company viewed, and asks nobody's name.
     asked.team = [];
     const own = async (query: Record<string, string>) =>
-      (await Page({ searchParams: Promise.resolve(query) })) as ReactElement<
-        Record<string, unknown>
-      >;
+      (
+        (await Page({ searchParams: Promise.resolve(query) })) as ReactElement<{
+          children: ReactElement<Record<string, unknown>>;
+        }>
+      ).props.children;
     for (const query of [{ view: 'mine' }, { [person]: LEAD }]) {
       expect((await own(query)).props[told]).toBeUndefined();
     }

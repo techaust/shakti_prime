@@ -121,10 +121,16 @@ function setUp() {
     },
   };
   let keys = 0;
-  const hold = createHold(options, time.clock, tab.page, () => {
-    keys += 1;
-    return `key-${String(keys)}`;
-  });
+  const hold = createHold(
+    options,
+    time.clock,
+    tab.page,
+    () => {
+      keys += 1;
+      return `key-${String(keys)}`;
+    },
+    [1],
+  );
   hold.enter();
   return {
     hold,
@@ -162,7 +168,7 @@ describe('a held press', () => {
     const { hold, sent, tab } = setUp();
     hold.hold(NO_ANSWER);
     expect(hold.view()).toEqual({
-      held: { input: NO_ANSWER, key: 'key-1', pressedAt: new Date(START) },
+      held: { input: NO_ANSWER, key: 'key-1', openedFor: [1], pressedAt: new Date(START) },
       sending: [],
       endsAt: START + HOLD_MS,
       leaving: false,
@@ -519,7 +525,7 @@ describe('a refusal', () => {
     await t.answer(0, refusal);
     expect(t.refused).toEqual([
       {
-        action: { input: NO_ANSWER, key: 'key-1', pressedAt: new Date(START) },
+        action: { input: NO_ANSWER, key: 'key-1', openedFor: [1], pressedAt: new Date(START) },
         error: 'forbidden',
         field: 'outcome',
         attempt: 1,

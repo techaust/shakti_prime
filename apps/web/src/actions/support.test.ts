@@ -1,10 +1,12 @@
 import { CancelDispatchInput, DomainError } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
-const state = vi.hoisted((): { principal: { id: string } | undefined; held: boolean } => ({
-  principal: undefined,
-  held: true,
-}));
+const state = vi.hoisted(
+  (): { principal: { id: string; entityIds: number[] } | undefined; held: boolean } => ({
+    principal: undefined,
+    held: true,
+  }),
+);
 
 vi.mock('next/headers', () => ({ headers: () => Promise.resolve(new Headers()) }));
 vi.mock('../workers/outbox', () => ({ nudgeOutbox: () => undefined }));
@@ -23,13 +25,13 @@ describe('signedInIn', () => {
   });
 
   it('throws forbidden for a company the person holds no role in', async () => {
-    state.principal = { id: 'u1' };
+    state.principal = { id: 'u1', entityIds: [1, 2] };
     state.held = false;
     await expect(signedInIn(1)).rejects.toMatchObject({ code: 'forbidden' });
   });
 
   it('answers the person as they act in a company they hold', async () => {
-    state.principal = { id: 'u1' };
+    state.principal = { id: 'u1', entityIds: [1, 2] };
     state.held = true;
     await expect(signedInIn(1)).resolves.toMatchObject({ id: 'u1' });
   });
@@ -44,15 +46,23 @@ describe('readAsHeld', () => {
   };
 
   it('narrows the request to the company its input names, and to none when it names none', async () => {
-    state.principal = { id: 'u1' };
-    expect((await companiesOf({ entityId: 2 })).answer).toEqual({ ok: true, data: [2] });
+    state.principal = { id: 'u1', entityIds: [1, 2] };
+    expect((await companiesOf({ entityId: 2 })).answer).toEqual({
+      ok: true,
+      data: [2],
+      inView: '1,2',
+    });
     for (const input of [{}, { entityId: undefined }, undefined, null, 'text']) {
-      expect((await companiesOf(input)).answer).toEqual({ ok: true, data: undefined });
+      expect((await companiesOf(input)).answer).toEqual({
+        ok: true,
+        data: undefined,
+        inView: '1,2',
+      });
     }
   });
 
   it('reads nothing for a company that is none, or when nobody is signed in', async () => {
-    state.principal = { id: 'u1' };
+    state.principal = { id: 'u1', entityIds: [1, 2] };
     const wrong = await companiesOf({ entityId: 'two' });
     expect(wrong.answer).toMatchObject({ ok: false });
     expect(wrong.run).not.toHaveBeenCalled();
@@ -68,7 +78,7 @@ describe('readAsHeld', () => {
     );
 
   it('acts with the rights of the company its input names, and of the request when it names none', async () => {
-    state.principal = { id: 'u1' };
+    state.principal = { id: 'u1', entityIds: [1, 2] };
     state.held = true;
     expect(await read({ entityId: 2 })).toEqual({ ok: true, data: { who: 'u1', entityIds: [2] } });
     state.held = false;

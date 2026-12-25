@@ -1,6 +1,6 @@
 import type { PermissionGrant, PermissionKey, Principal } from '@shakti/contracts';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -20,6 +20,10 @@ const asked = vi.hoisted(() => ({
   screen: undefined as ScreenAccess | undefined,
 }));
 
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
   usePathname: () => '/reports/funnel',

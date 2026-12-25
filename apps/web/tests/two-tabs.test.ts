@@ -69,6 +69,7 @@ const { exportInventoryReport } = await import('../src/actions/inventory-reports
 const { openKnowledgeFile } = await import('../src/actions/knowledge');
 const { openVoiceNote } = await import('../src/actions/messaging');
 const { draftFromVaultFile } = await import('../src/actions/playbook');
+const { pressOutcome } = await import('../src/actions/press');
 const { makeSalarySheetFile } = await import('../src/actions/salary-sheets');
 const { confirmVoiceCommand, discardVoiceCommand } = await import('../src/actions/voice');
 const { askRoute } = await import('../src/ask/route');
@@ -475,6 +476,27 @@ describe('the companies a page says it was drawn for', () => {
     }
     expect(await archiveTag({ tagId }, sent([2]))).toMatchObject({ ok: true });
     expect(await archived()).toBe(1);
+  });
+
+  it('never tell a lost press that nothing was saved, whichever company is in view', async () => {
+    const form = sent([1]);
+    expect(await createTag({ entityId: 1, name: `Lost ${newId().slice(-6)}` }, form)).toMatchObject(
+      {
+        ok: true,
+      },
+    );
+    for (const inView of [1, undefined]) {
+      browser.cookie = inView;
+      expect(await pressOutcome({ key: form.key })).toMatchObject({
+        ok: true,
+        data: { state: 'saved', answer: { entityId: 1 } },
+      });
+    }
+    // Another tab went over to the second company: the first one's record is not told there, but
+    // not denied either, so that nobody presses again in the belief that nothing was made.
+    browser.cookie = 2;
+    const there = await pressOutcome({ key: form.key });
+    expect(there.ok ? there.data.state : 'refused').not.toBe('none');
   });
 
   it('leave a repeat of a save its own answer', async () => {

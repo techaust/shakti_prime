@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import {
   PersonDto,
   PersonRowDto,
@@ -17,6 +18,10 @@ import { PeopleScreen } from './people-screen';
 import { PeopleTable } from './people-table';
 import { PersonScreen } from './person-screen';
 
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
   usePathname: () => '/admin/users',

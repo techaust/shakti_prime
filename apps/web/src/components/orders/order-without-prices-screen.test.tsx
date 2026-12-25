@@ -13,6 +13,10 @@ import { ItemsToPack } from './items-to-pack';
 import { OrderWithoutPricesScreen } from './order-without-prices-screen';
 import { OrdersList } from './orders-list';
 
+// Drawn alone here, with no frame round it to compare with.
+vi.mock('../shell/drawn-for', () => ({
+  DrawnFor: ({ children }: { children: ReactNode }) => children,
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('next/dynamic', () => ({ default: () => () => null }));
 vi.mock('../../actions/orders', () => ({

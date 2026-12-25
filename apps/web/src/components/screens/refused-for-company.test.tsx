@@ -41,6 +41,7 @@ vi.mock('../../actions/voice', () => ({
   confirmVoiceCommand: vi.fn(),
   discardVoiceCommand: vi.fn(),
 }));
+vi.mock('next/navigation', () => import('../../testing/navigation'));
 vi.mock('../../actions/playbook', () => ({ draftDirective: vi.fn() }));
 vi.mock('../../actions/files', () => ({ startUpload: answers.startUpload, openFile: vi.fn() }));
 vi.mock('../../actions/documents', () => ({ openDocument: answers.openDocument }));
@@ -83,10 +84,15 @@ const open = (screen: ReactNode) =>
   mount(<CompaniesInViewProvider companies={[1]}>{screen}</CompaniesInViewProvider>);
 
 async function type(words: string) {
-  const box = document.querySelector('textarea');
+  // The box of a talk that cannot be held comes a moment after the page.
+  const box = await vi.waitFor(() => {
+    const found = document.querySelector('textarea');
+    if (found === null) throw new Error('no box yet');
+    return found;
+  });
   await acted(() => {
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set?.call(box, words);
-    box?.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 
