@@ -100,11 +100,18 @@ The answer to an approval is read again behind the notice, so the load, the pape
 On e07396226 and, for what changed after it, on 3c5eae298, in the cloud VM of seat 9.
 
 - `pnpm test:security` on a new database (e07396226): the db suite 4,044 passed; the domain suite 4,644 passed and 3 failed, each a test of part two that the joins had left behind (under "The merges"). They are mended, and their files run again with `project-handover` and `project-board`: 154 passed. The failure kept the web suite from starting; run by itself on 3c5eae298: 1,067 passed, 3 skipped.
-- Unit tests: contracts 398, db 259, domain 4,839, ui 307 passed; web 4,571 passed, 1 skipped, 1 failed (`ci-journeys.test.ts`, point 1 above).
+- Unit tests: contracts 398, db 259, domain 4,839, ui 307 passed; web, on 3ef94cbcc, 4,573 passed, 1 skipped, 1 failed (`ci-journeys.test.ts`, point 1 above).
 - Typecheck and `format:check`, `copy-lint`: green. `db:generate` and `db:docs`: no change.
 - Build: passed. `js-budget`: `/home` 183.9 kB of 185. One page is over, `/procurement/orders/[id]/edit`, 188.1 kB of 188: the same 188.1 on `join/two` alone (9dd39ff2c, built and measured in a worktree of its own), so purchasing's and not this slice's. No limit is raised.
-- Whole-repository lint: green.
-- JOURNEYS_HERE
+- Whole-repository lint: green. Build, `js-budget`, typecheck, lint, `format:check` and `copy-lint` ran again after the last change of the code, with the same results.
+- Journeys, on a new database seeded once, retries off, 13 files: `price-master`, `subsidy`, `catalogue`, `dealer-credit`, `projects`, `document-collection`, `discom-packs`, `pipelines`, `project-handover`, `orders`, `orders-without-prices`, `finance`, `qc-costs`. In each of desktop light, dark and phone: 107 passed, 1 failed, always the new price journey. `price-master` then ran whole on the final build and passed, 34 of 34 (its sign-ins included) in each of the three. What its failures were:
+  - light: the words of Try again (mended in the app);
+  - dark: leaving the box saved the price over a colleague's (mended in the app);
+  - phone: the journey waited for a sentence that the band "Arvind Mehta approved this list" replaces at once. It now waits for the band, that the keyboard is there, and that it names the price not saved. It also takes an earlier day at a second attempt, since a draft begins with the prices of the approved list before it.
+- The other 12 files ran once in each project, on the builds before those two mends, which touch the price box, one sentence and nothing else.
+- The full suite did not run again in one piece after the three tests were mended; nothing of the database, the domain or the contracts changed since the web suite on 3c5eae298.
+- The look, at 1280, 400 and 320 px, light and dark, each form as a refused save leaves it: a price typed on the list, Set a price, an item, a pump's curve, a kit, a dealer's limit and days, a project's details, its people, the answer to an approval, the ask for papers, a commission rule. A script that is not in the branch gave the page the refusal, so the server took no part in it; what the server answers is the journeys' and the suites' to prove. What was typed stays, the notice says what stood and what stands, nothing is wider than the screen, and the accessibility check of each passes. Nothing had to be changed.
+- Pictures: these runs did not compare them (`--ignore-snapshots`; only the Linux image can) and wrote none, and `git status` is clean. No form of this slice changes at rest and the new journeys take none, so I expect none to be made; the lead's run in the Linux image is what proves it, first of all `price-master`, `subsidy`, `document-collection`, `catalogue`, `dealer-credit` and `pipelines`.
 
 ### 25-12-2026, the lead: `fix/fu-as-read-b` is in `join/two`
 
