@@ -447,6 +447,15 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table checklists disable trigger checklists_append_only`;
       await tx`delete from checklists where id::text like ${like}`;
       await tx`alter table checklists enable trigger checklists_append_only`;
+      // HR2: a decision on a check-in is append-only and names it; a request names its employee.
+      // F4: a check-in is append-only and may name its project.
+      await tx`alter table attendance_event_reviews disable trigger attendance_event_reviews_append_only`;
+      await tx`delete from attendance_event_reviews where id::text like ${like}`;
+      await tx`alter table attendance_event_reviews enable trigger attendance_event_reviews_append_only`;
+      await tx`delete from regularisations where id::text like ${like}`;
+      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
+      await tx`delete from attendance_events where id::text like ${like}`;
+      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
       // F4: a claim's line may name its project.
@@ -461,20 +470,12 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from commission_accruals where id::text like ${like}`;
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
-      // F4: check-ins are append-only; check-ins and claims name an employee and a file.
+      // F4: a claim names an employee and a file.
       await tx`delete from expense_claims where id::text like ${like}`;
       // FN5: runs are append-only, and a paid claim names its run.
       await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
       await tx`delete from expense_reimbursements where id::text like ${like}`;
       await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
-      // HR2: a decision on a check-in is append-only and names it; a request names its employee.
-      await tx`alter table attendance_event_reviews disable trigger attendance_event_reviews_append_only`;
-      await tx`delete from attendance_event_reviews where id::text like ${like}`;
-      await tx`alter table attendance_event_reviews enable trigger attendance_event_reviews_append_only`;
-      await tx`delete from regularisations where id::text like ${like}`;
-      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
-      await tx`delete from attendance_events where id::text like ${like}`;
-      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
       await tx`delete from attendance_sites where id::text like ${like}`;
       // HR1: a balance's movements are append-only; requests and movements name their employee.
       await tx`alter table leave_balances disable trigger leave_balances_append_only`;

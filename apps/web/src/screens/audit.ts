@@ -734,6 +734,7 @@ const EVENT_NAMES = {
   'projects.project.completed': 'projectCompleted',
   'projects.project.cancelled': 'projectCancelled',
   'projects.project.order_cancelled': 'projectOrderCancelled',
+  'projects.project.site_missing': 'projectSiteMissing',
   // J4 PM Surya Ghar and subsidy gates
   'projects.subsidy.opened': 'subsidyOpened',
   'projects.subsidy.stage_moved': 'subsidyStageMoved',

@@ -348,6 +348,8 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   'inventory.reservation.expiring': { ordering: 'every', handle: notify },
   // J1: a project kept for its cancelled order, told to its owner or the Project Managers.
   'projects.project.order_cancelled': { ordering: 'every', handle: notify },
+  // A check-in at a project whose site is not entered, told to the same people once a project.
+  'projects.project.site_missing': { ordering: 'every', handle: notify },
   // J9: a visit confirmed (or moved once confirmed) goes to the customer as `visit_booked`
   // (docs/03-roadmap-appendix/phase4.md §8.2), once per visit and time however often delivered.
   // F5: the visit's engineer or crew are told too (`visit_assigned`). Each runs whatever the other
