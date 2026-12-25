@@ -482,6 +482,10 @@ What keeps each from 10:
 - **The lead's prep:** the Linux pictures of both specs. The new and changed ones: the two lists (their search box), `warranty-replace-dialog` (the hub, then the bin) and the first return, now of two items.
 - *Usage:* Opus 5.6 at high, seat 10 (lane 903).
 
+### 25-12-2026, the lead: a line whose quantity cannot be read
+
+Found by seat 19: the return's form skips a line whose quantity it cannot read and says nothing (`typedQty` in `apps/web/src/screens/returns.ts`; it takes no comma at all). It names the line and what to write instead, and nothing is saved without it. When `feat/vs-stock` is on `main`, it takes the whole product's rule (`packages/ui/src/commas.ts`); until then the sentence alone. With the next round of mends.
+
 ## Review
 
 _Lane 885, seat 2, on `a47bc90f1`, and lane 886's change to it up to `6d06b8b57`: the slice's diff on `feat/vs-stock`, the cases by data on the slot's Postgres through the real commands and queries, and the production build in the browser with the journeys' own people._
