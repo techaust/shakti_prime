@@ -47,9 +47,9 @@ export interface FirstStepLine {
   /**
    * `do`: the person takes it, on the page of `href`. `widen`: they may once every company is in
    * view. `narrow`: they may in its company, whose page does not open for all those in view.
-   * `ask`: someone else takes it.
+   * `askGroup`: it is theirs in one company and belongs to every one. `ask`: someone else takes it.
    */
-  way: { kind: 'do'; href: Route } | { kind: 'widen' | 'narrow' | 'ask' };
+  way: { kind: 'do'; href: Route } | { kind: 'widen' | 'narrow' | 'askGroup' | 'ask' };
 }
 
 /** The answers of one kind among a line's parts. */
@@ -91,6 +91,15 @@ const PEOPLE_PAGE = {
   signIn: page('/admin/users?view=invited', 'admin-users'),
   team: page('/admin/teams', 'admin-teams'),
 };
+
+/** Every item has its rate, and only the split of what is sold with its installation is missing. */
+export function onlySplitMissing(line: Pick<FirstStepLine, 'parts'>): boolean {
+  return partsOf(line, 'gst_rates').some((p) => p.anyRate && p.withoutRate === 0);
+}
+
+/** Whether the reader takes the step, now or once the view is another one. */
+export const isTheirs = ({ way }: Pick<FirstStepLine, 'way'>): boolean =>
+  way.kind !== 'ask' && way.kind !== 'askGroup';
 
 /** The page a step is taken on: the record itself where there is one, else its list. */
 function pageOf(line: Pick<FirstStepLine, 'step' | 'entityIds' | 'parts'>): StepPage {
@@ -146,7 +155,7 @@ function wayTo(
   scope: FirstStepScope,
 ): FirstStepLine['way'] {
   if (!may) return { kind: 'ask' };
-  if (group && !scope.coversGroup) return { kind: scope.mayWiden ? 'widen' : 'ask' };
+  if (group && !scope.coversGroup) return { kind: scope.mayWiden ? 'widen' : 'askGroup' };
   const { href, screens } = pageOf(line);
   return screens.some((screen) => reach.answers(screen))
     ? { kind: 'do', href }

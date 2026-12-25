@@ -45,6 +45,8 @@ function concerns(principal: Principal) {
   return {
     papers: holds(principal, ['admin.entities.write', 'all'], ['finance.proforma.write', 'entity']),
     tax: quotes || buys || taxes,
+    // A split taxes what is sold with its installation: no purchase and no item waits for one.
+    split: quotes || taxes,
     items: quotes || buys || catalogue,
     prices:
       holds(principal, ['pricing.read', 'entity']) &&
@@ -148,7 +150,7 @@ export function firstStepFacts(ctx: HomeCtx, entityId: number, now: Date): SQL {
       ${forWhom(c.tax, sql`(select count(*)::int from ${i} where ${itemOnSale()} and not ${itemHasRate(tx, day)})`, none)} as without_rate,
       ${forWhom(c.tax, exists(tx.select(one).from(tr).where(inForceOn(tr, day))), yes)} as any_rate,
       ${forWhom(
-        c.tax,
+        c.split,
         sql`(select coalesce(array_agg(g.segment order by g.segment), '{}') from (values ${segments}) g(segment)
               where not exists (select 1 from ${cr} where ${cr.segment} = g.segment and ${inForceOn(cr, day)}))`,
         sql`'{}'::text[]`,

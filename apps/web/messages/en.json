@@ -1798,7 +1798,8 @@
         "vendor": "Add a vendor",
         "staff_list": "Start the staff list",
         "converter": "Choose who takes qualified leads",
-        "lead_sources": "Connect where leads come from"
+        "lead_sources": "Connect where leads come from",
+        "split": "Set the split for solar"
       },
       "people": {
         "invite": "Invite the people",
@@ -1817,7 +1818,8 @@
         "staff_list": "The staff list is not ready",
         "converter": "Nobody takes qualified leads",
         "converterOff": "Nobody takes qualified leads now",
-        "lead_sources": "No lead comes in by itself"
+        "lead_sources": "No lead comes in by itself",
+        "split": "The split for solar is missing"
       },
       "papers": {
         "address": "address",
@@ -1851,7 +1853,8 @@
         "staffStop": "Check-ins and leave wait for it.",
         "converter": "Nobody is set to in {companies}, so each one goes to the Sales Team Lead.",
         "converterOff": "{count, plural, one {{names} is set to take them but has} other {{names} are set to take them but have}} “Taking new leads” off. They turn it on in the menu under their own name.",
-        "sources": "No lead form and no number is set for {companies}, so every lead is typed in by hand."
+        "sources": "No lead form and no number is set for {companies}, so every lead is typed in by hand.",
+        "converterYou": "Nobody is set to in {companies}, so each one comes to you."
       },
       "who": {
         "company_details": "You",
@@ -1880,6 +1883,7 @@
         "converter": "Ask your Sales Team Lead",
         "lead_sources": "Ask an Executive"
       },
+      "askGroup": "Ask an Executive who works in every company",
       "own": {
         "leadsTitle": "New leads do not come to you",
         "qualifiedTitle": "Qualified leads do not come to you",

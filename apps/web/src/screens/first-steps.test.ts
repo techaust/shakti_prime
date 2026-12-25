@@ -105,7 +105,7 @@ describe('firstStepLines', () => {
     // Accounts of one company, without the others: the rates belong to them all.
     const accounts = reach(() => grantsForRole('accounts'));
     const alone = { coversGroup: false, mayWiden: false };
-    expect(firstStepLines([of(1, [RATES])], accounts, alone)[0]?.way).toEqual({ kind: 'ask' });
+    expect(firstStepLines([of(1, [RATES])], accounts, alone)[0]?.way).toEqual({ kind: 'askGroup' });
     expect(firstStepLines([of(1, [RATES])], accounts, ALL)[0]?.way.kind).toBe('do');
   });
 

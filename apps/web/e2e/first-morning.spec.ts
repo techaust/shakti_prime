@@ -225,7 +225,7 @@ test.describe('an empty company', () => {
       await expect(rate).toHaveCount(0);
       await page.goto('/home');
       await expect(list(page)).toContainText('No split of goods and services is set for');
-      await take(page, 'Set the GST rates');
+      await take(page, 'Set the split for solar');
       await page.getByRole('link', { name: 'Solar split' }).click();
       for (const work of ['Home rooftop solar', 'Commercial solar projects']) {
         await page.getByRole('button', { name: 'Add a split' }).click();
@@ -248,7 +248,7 @@ test.describe('an empty company', () => {
         await split.getByRole('button', { name: 'Save split' }).click();
         await expect(split).toHaveCount(0);
       }
-      await done(page, 'Set the GST rates');
+      await done(page, 'Set the split for solar');
     });
 
     await test.step('the first person, in a team', async () => {
@@ -499,7 +499,7 @@ test.describe('with the demo data', () => {
       await page.goto('/home');
       await expect(list(page).getByRole('listitem')).toHaveText([
         /^Fill in the companies’ details/,
-        /^Set the GST rates.*No split of goods and services/,
+        /^Set the split for solar/,
         /^See who has still to sign in/,
         /^Start the staff list/,
         /^Connect where leads come from/,

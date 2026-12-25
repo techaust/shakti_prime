@@ -145,6 +145,27 @@ describe('what comes first', () => {
     );
   });
 
+  it('names the split alone once every item has its rate', async () => {
+    const split: HomeFirstStepDto = {
+      step: 'gst_rates',
+      items: 2,
+      withoutRate: 0,
+      anyRate: true,
+      noSplit: ['commercial_epc'],
+    };
+    say([split]);
+    expect((await show(viewer('executive'))).words).toContain('Set the split for solar You or');
+    say([split], {}, [3]);
+    expect((await show(viewer('store_manager', [3]))).words).toContain(
+      'The split for solar is missing Ask an Executive or Accounts ·',
+    );
+    // Accounts of one company may not set what every company shares.
+    answer.coversGroup = false;
+    expect((await show(viewer('accounts', [3]))).words).toContain(
+      'The split for solar is missing Ask an Executive who works in every company ·',
+    );
+  });
+
   it('tells a converter whom to ask, with no button of somebody else’s', async () => {
     say(
       [

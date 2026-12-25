@@ -405,6 +405,9 @@ describe('homeFirstSteps', () => {
       'quote_item_missing',
     );
     expect(await refusedFor(exec, createQuote, quote)).toBeUndefined();
+    // No purchase waits for a split, so whoever buys is told of none.
+    expect(await step('gst_rates', inventory)).toBeUndefined();
+    expect(await step('gst_rates', accounts)).toBeDefined();
 
     const works = quoteOf((await newLead('commercial_epc')).id, ids.panel, true);
     expect(await refusedFor(exec, createQuote, works)).toBe('composite_rule_missing');

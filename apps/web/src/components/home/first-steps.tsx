@@ -17,7 +17,9 @@ import Link from 'next/link';
 import { cache } from 'react';
 import {
   firstStepLines,
+  isTheirs,
   namedFew,
+  onlySplitMissing,
   onNoStaffList,
   ownLeadsLine,
   partsOf,
@@ -169,7 +171,12 @@ async function firstWords(viewer: FirstStepsViewer) {
       case 'converter': {
         const off = partsOf(line, 'converter').flatMap((p) => p.off);
         return off.length === 0
-          ? [t('why.converter', where)]
+          ? [
+              t(
+                viewer.roles.includes('sales_team_lead') ? 'why.converterYou' : 'why.converter',
+                where,
+              ),
+            ]
           : [t('why.converterOff', { names: few(off), count: off.length })];
       }
       case 'items':
@@ -185,17 +192,19 @@ async function firstWords(viewer: FirstStepsViewer) {
   return {
     companies,
     title: (line: FirstStepLine): string => {
-      if (line.way.kind === 'ask') return t(`missing.${line.step}`);
+      const split = line.step === 'gst_rates' && onlySplitMissing(line);
+      if (!isTheirs(line)) return t(split ? 'missing.split' : `missing.${line.step}`);
       const waits =
         line.step === 'converter' && partsOf(line, 'converter').some((p) => p.off.length > 0);
       if (waits) return t('missing.converterOff');
+      if (split) return t('todo.split');
       return t(line.step === 'people' ? `people.${peopleNext(line)}` : `todo.${line.step}`);
     },
     why,
     /** Who takes the step: the reader and who else, or whom to ask. */
     who: (line: FirstStepLine): string =>
-      line.way.kind === 'ask'
-        ? t(`ask.${line.step}`)
+      !isTheirs(line)
+        ? t(line.way.kind === 'askGroup' ? 'askGroup' : `ask.${line.step}`)
         : executive
           ? t(`who.${line.step}`)
           : t('who.orExecutive'),
@@ -340,8 +349,10 @@ export async function FirstSteps({
   // One more than the open ones is no list of its own.
   const open = steps.length === OPEN_STEPS + 1 ? steps : steps.slice(0, OPEN_STEPS);
   const later = steps.slice(open.length);
+  /** The first step the reader may take from here: a step somebody else takes has no button. */
+  const main = open.find((line) => line.way.kind === 'do');
   const count = steps.length + Number(leads !== undefined) + Number(noStaffList);
-  const setsUp = steps.some((line) => line.way.kind !== 'ask');
+  const setsUp = steps.some(isTheirs);
   return (
     <Section
       title={t(setsUp ? 'title' : 'titleWork')}
@@ -359,13 +370,13 @@ export async function FirstSteps({
         {noStaffList ? (
           <TodoItem icon={<PeopleIcon />} title={t('own.staffTitle')} detail={t('own.staff')} />
         ) : null}
-        {open.map((line, i) => (
+        {open.map((line) => (
           <OpenStep
             key={line.step}
             line={line}
             words={words}
             button={t('open')}
-            primary={primary && i === 0 && leads === undefined}
+            primary={primary && line === main && leads === undefined}
           />
         ))}
       </TodoList>
