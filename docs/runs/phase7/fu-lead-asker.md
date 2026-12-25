@@ -924,6 +924,11 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 
 25-12-2026, Opus 5.6 at high, on `046140d0f` (the fix round's report `08c7e3ed7`), with `main` at `f89d5d880`. Being written; the verdict comes last.
 
+#### What the fixes brought (run, the tables read as their owner)
+| # | Severity | Where | What is wrong | Smallest mend |
+|---|---|---|---|---|
+| R1 | **High** (run) | `app.privacy_shared_records()`, `asked`; `app.privacy_asked_elsewhere()`; the case's `ASKED` in `queries/privacy/items.ts` and `anotherAsked()` read it alike | **One ordinary press gives the stranger's words back to the lead's person, which is finding 2 again.** Any `person_set` after an enquiry nobody could name counts as its answer, also when it names the person the lead already had. Run twice. (a) Vikas's form on Mohan's lead, then "Who asked?" saved with Mohan, whom the dialog has chosen as it opens: before it, Mohan's copy held nothing of Vikas's; after it, his name, "my own roof" and his consumer number, no word that others asked, and Mohan's erasure asked about nothing. (b) The same by "Add a number" for Sita, who had none, on her own lead: Vikas's name, words and number are in her copy | A `person_set` answers only when it changes whom the lead names (`personBefore` is not `contactId`), and an entry of `other` only when it names somebody of the name given; in all four places, with a case for each of the two ways |
+
 #### The bodies against `main` as it is today (by the texts, each statement)
 - `fix/fu-erase-own` is on `main` (#494). Its two migrations there, 0477 and 0478, are word for word those this branch stands on. **Finding 1 is mended:** the four functions of the erasure that this slice writes afresh hold every line of `main`'s but those the report's differences name, and there is one `privacy_shared_records()`.
 - The other functions of `main` it redefines stand on `main`'s latest too: `ensure_account_entity()` 0016, `unmerge_customers()` 0451, `ingest_lead_write()` 0457, and `whatsapp_customer_chat()`, `whatsapp_queue_milestone()` and `visit_cancel_check()` 0473. The two checks of 0481 lose no value of `main`'s and add one each (`person_set`, `person_changed`).
