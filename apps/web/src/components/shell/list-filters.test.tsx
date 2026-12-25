@@ -19,7 +19,7 @@ vi.mock('next/navigation', () => ({
 
 const { ListFilters } = await import('./list-filters');
 
-const SAID = en.shell.filters.noSignal;
+const SAID = `${en.shell.filters.noSignal} ${en.shell.filters.held}`;
 let root: Root;
 let page: HTMLElement;
 let signal: boolean;

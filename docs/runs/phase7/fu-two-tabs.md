@@ -391,11 +391,11 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 | 1. `join/two`'s screens stand | Done. The eight screens that are gone stay gone. `DrawnFor` stands round every page whose client screen, form or later part draws the header; `PageLayout` in the client screens; the companies go with every press made by hand; the new roles form compares again (`rolesRead`), without which every save of roles would have been refused |
 | 2. `layout.tsx` | Done |
 | 3. `Page` | Done: `join/two`'s look in `page-layout.tsx`, `page.tsx` is `DrawnFor` round it |
-| 4. One voice for no signal | **Open:** the guard, the hold of `ListFilters` (`no-signal-hold.ts`) and the band of Leads (`calling/signal-place.tsx`) were not looked at together |
+| 4. One voice for no signal | Done: each of the three keeps what is its own (what stands there may be old, the list changes by itself, the link stays), and whoever speaks second leaves out that there is no signal: the filters under a page's band (`globals.css`), and the guard where a band or the filters say it. In the browser: **not run yet** |
 | 5. `usePress()`, `RecordWatch`, `useRecordCommand()`, `seen` | Done, each held by a test (`press-companies.test.tsx`), with `useHeld()` as well. `usePress()` made text of what `useCommand()` hands it, which is an object now: every press on orders and quotes would have sent one broken key. In `two-tabs.test.ts` a lost press is never answered "nothing was saved" after the company changed: written, **not run yet** |
-| 6. The migration, no limit raised | The migration is done. **The weights are over** on 12 pages, more than the seven named: being mended |
+| 6. The migration, no limit raised | Done. `join/two` alone, built here the same way, is over on 11 pages; with this slice the same 11 and no other. Kilobytes, `join/two` alone / with this slice / limit: `/calling` 198.4 / 198.6 / 196, `/converting` 200.4 / 200.5 / 200, `/leads/board` 194.1 / 194.2 / 193, `/inbox` 193.5 / 193.7 / 193, `/targets` 189.7 / 189.8 / 189, `/admin/privacy/[id]` 189.7 / 189.8 / 189, `/leads/new` and `/leads/walk-in` 189.0 / 189.2 / 188, `/settings/notifications` 188.0 / 188.2 / 188, `/inventory/returns` 184.1 / 184.4 / 184, `/admin/agents/runs` 183.4 / 183.7 / 183; and `/reports/[report]`, which the lead named, is inside its 195 both ways |
 
-**Seat 14's early findings:** E1 to E5 are mended. E1: `drawn-for.test.ts` follows every import now, `import()` and `.ts` too, and judges by the syntax tree; it named ten more pages than E1 did. E2: `bare-keys.test.ts` finds a write called with nothing beside its input. E3: a read says which companies were in view (`toResult()`), and a list shows an answer of others as a refusal for the company (`useReadHere()`); a dial or a recording, which also come through `useQuery()`, write and so say nothing. E4: the waiting page loads itself again after 5 seconds. E5: such an upload can be tried again. **Open:** a test each for E3, E4 and E5.
+**Seat 14's early findings:** E1 to E5 are mended. E1: `drawn-for.test.ts` follows every import now, `import()` and `.ts` too, and judges by the syntax tree; it named ten more pages than E1 did. E2: `bare-keys.test.ts` finds a write called with nothing beside its input. E3: a read says which companies were in view (`toResult()`), and a list shows an answer of others as a refusal for the company (`useReadHere()`); a dial or a recording, which also come through `useQuery()`, write and so say nothing. E4: the waiting page loads itself again after 5 seconds. E5: such an upload can be tried again. A test each for E3, E4 and E5 is written.
 
 **Checks since the merge**
 | Check | On | Result |
@@ -404,10 +404,10 @@ Kept true with each push. **Taken in:** `join/two` at 0d671aee7, by the merge co
 | Typecheck, the other 11 workspaces | 71578a324 | passed |
 | Unit tests, `web` | 6884a2a47 | 6,763 passed, 4 failed; those mended and run alone since, on 9f64efde9 |
 | Build | 9f64efde9 | passed |
-| `js-budget` | 9f64efde9 | 12 pages over: `/calling` 198.6 of 196, `/converting` 200.6 of 200, `/leads/board` 194.3 of 193, `/inbox` 193.8 of 193, `/targets` 189.9 of 189, `/admin/privacy/[id]` 189.9 of 189, `/leads/new` and `/leads/walk-in` 189.3 of 188, `/knowledge/files/[knowledgeFileId]` 189.0 of 189, `/settings/notifications` 188.3 of 188, `/inventory/returns` 184.7 of 184, `/admin/agents/runs` 184.0 of 183 |
+| Build, `js-budget` | e1ace0f5b | built; the 11 pages of point 6 over, no other |
 | Unit tests of the other workspaces, lint, format, copy-lint, the three suites, every journey | | **not run** |
 
-**Next step:** weigh `join/two` alone beside this and take the difference off; point 4; the tests of E3 to E5; then lint, format, copy-lint, all unit tests, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
+**Next step:** typecheck, lint, format, copy-lint, all unit tests, the suites on 54336 (new and empty), the 42 specs with those of Leads, Customers, Sales and Returns.
 
 ## Review
 
