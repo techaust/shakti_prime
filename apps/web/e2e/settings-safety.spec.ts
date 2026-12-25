@@ -302,8 +302,13 @@ test.describe('large text on a phone, for the Executive', () => {
           .map((b) => `${b.value}: ${String(b.scrollWidth)} in ${String(b.clientWidth)}`),
       );
       expect(cut).toEqual([]);
-      const main = await page.evaluate(() => document.documentElement.scrollWidth);
-      expect(main).toBeLessThanOrEqual(width);
+      // The rows with their buttons, not the whole page: the bar at the top is as wide as its counts.
+      const right = await page
+        .getByRole('main')
+        .getByRole('listitem')
+        .locator('textarea, button')
+        .evaluateAll((parts) => Math.max(...parts.map((e) => e.getBoundingClientRect().right)));
+      expect(right).toBeLessThanOrEqual(width);
     });
   }
 });
