@@ -1,7 +1,13 @@
 import { newId, STAFF_ROLE_KEYS, type StaffRoleKey, type SyncChange } from '@shakti/contracts';
 import { closeAuthDb } from '@shakti/db/auth';
 import { closeOutboxDb } from '@shakti/db/outbox';
-import { asMigrator, closeDb, createTestUser } from '@shakti/db/testing';
+import {
+  asMigrator,
+  clearOf,
+  closeDb,
+  createTestUser,
+  INDIA_MIDNIGHT,
+} from '@shakti/db/testing';
 import {
   completeMilestone,
   executeCommand,
@@ -12,7 +18,7 @@ import {
   memoryLogger,
   syncPull,
 } from '@shakti/domain';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { FileRouteDeps } from '../src/files/routes';
 import { fieldFixture, uploadFromPhone, type FieldFixture } from './support/field-fixture';
 import {
@@ -50,7 +56,7 @@ const fileDeps = (): Omit<FileRouteDeps, 'presign' | 'complete'> => ({
   env: field.env as NodeJS.ProcessEnv,
 });
 
-/** Midnight in India as today began there; read at each use, so a run over midnight still holds. */
+/** Midnight in India as today began there. */
 const today = () => Date.parse(`${istCalendarDate(new Date())}T00:00:00+05:30`);
 const yesterday = () => today() - DAY;
 
@@ -166,6 +172,9 @@ afterAll(async () => {
 });
 
 describe("a person's own check-ins", () => {
+  // A test makes its rows by a day and the server reads them by that day.
+  beforeEach(() => clearOf(INDIA_MIDNIGHT));
+
   it('are those of today and yesterday in India, from midnight on, and none before', async () => {
     const engineer = await person('field_engineer', 'Day Engineer');
     await checkedIn(engineer, yesterday() - 1);

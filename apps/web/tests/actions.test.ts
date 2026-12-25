@@ -922,7 +922,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     // a company; of them only the Inventory Manager reads no leads. It finds serials and, with
     // `crm.account.read`, every customer of the company and orders by number, the rows `/customers`
     // and `/orders` already show; quotes and team members stay behind their own grants.
-    const tag = `IHPAL${testTag(12)}`.toUpperCase();
+    // Drawn whole: with a beginning of its own it would be like the names of this test's earlier
+    // runs, whose people stay.
+    const tag = testTag(16).toUpperCase();
     const im = await createTestPrincipal('inventory_manager', [1]);
     const person = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
       name: `Person ${tag}`,

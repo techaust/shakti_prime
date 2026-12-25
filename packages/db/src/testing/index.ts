@@ -21,6 +21,9 @@ export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 // The database's own time, for a test that reads its rows back by their day.
 export { databaseNow } from './database-now';
+// A test kept clear of a midnight or of a nightly job's minute, and of a month's first day.
+export { clearOf, INDIA_MIDNIGHT } from './clear-of';
+export { partitionsOfEarlierMonths } from './monthly-partitions';
 // Two writers at once: one transaction held open until another waits on it.
 export { holding, waitUntilBlockedBy, type Held } from './held-transaction';
 export { onFormerNumber, whatsappChannel, whatsappCustomer } from './whatsapp-fixture';

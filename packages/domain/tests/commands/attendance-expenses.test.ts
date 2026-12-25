@@ -10,10 +10,12 @@ import {
 import {
   asMigrator,
   asPrincipal,
+  clearOf,
   closeDb,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
+  INDIA_MIDNIGHT,
   inLetters,
   principalFor,
   testTag,
@@ -747,6 +749,7 @@ describe('finance.expense.claim', () => {
   });
 
   it('takes no spend of a day still to come, today in India being the last', async () => {
+    await clearOf(INDIA_MIDNIGHT);
     const day = (from: number) =>
       new Date(Date.now() + (5.5 + from * 24) * 60 * 60 * 1000).toISOString().slice(0, 10);
     const claim = (spentOn: string) => ({
