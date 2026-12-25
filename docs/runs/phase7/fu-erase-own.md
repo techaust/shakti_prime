@@ -584,3 +584,7 @@ An eighth, the customer page's `erased_at is not null`, changed nothing that can
 
 #### Not checked
 What only a browser shows: focus, layout, the page read again after a refusal, the dialogs' order, the help page as drawn. Visits offered, surveys, loans, payments and import rows in the comparison of every row (the suite has them; I made none). `main`'s function was read, not run. The speed was not measured again. Whole suites, lint and typecheck: the builder's, not run again; only the slice's own five files were.
+
+### The last look at N1, N2 and N4 (25-12-2026, seat 20, lane 1055, Opus 5.6 at high)
+
+**Under way.** N1: seen on two connections in both orders, at both looks, with a dispatch, a proforma and a first payment: name and GSTIN stay and are told. N2: no word of an erased note left; two small over-removals, both Low. N4 and the tests seen to fail: still running.
