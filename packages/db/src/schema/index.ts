@@ -69,6 +69,8 @@ export {
   whatsappThreads,
   whatsappMessages,
   whatsappMessageKeys,
+  whatsappStoppedPhones,
+  whatsappStops,
   whatsappTemplates,
 } from './whatsapp';
 export { whatsappMilestones, whatsappMilestoneSends } from './whatsapp-milestones';

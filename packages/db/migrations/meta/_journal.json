@@ -3683,6 +3683,20 @@
       "when": 1798188500754,
       "tag": "0525_vs_customers_waiting",
       "breakpoints": true
+    },
+    {
+      "idx": 526,
+      "version": "7",
+      "when": 1798215333305,
+      "tag": "0526_fu_stop_kept",
+      "breakpoints": true
+    },
+    {
+      "idx": 527,
+      "version": "7",
+      "when": 1798215349246,
+      "tag": "0527_fu_stop_kept_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   foreignKey,
   index,
   integer,
@@ -396,3 +397,38 @@ export const whatsappTemplates = pgTable(
     ),
   ],
 );
+
+/**
+ * The STOPs of numbers the BOS no longer holds (docs/07-security.md §5): when the last row of a
+ * number that stopped WhatsApp messages goes, a sign of the number stays here, so that a STOP is in
+ * force when the number comes back. The sign is an HMAC the app makes under a secret the database
+ * never holds (`packages/domain/src/messaging/stop-signs.ts`); `key_id` names that secret and says
+ * nothing of it. Of no company: a STOP holds in all of them. No request role reads or writes it; the
+ * definers put a sign in as a number leaves and take it out as the number comes back or says START.
+ */
+export const whatsappStops = pgTable(
+  'whatsapp_stops',
+  {
+    keyId: text('key_id').notNull(),
+    sign: text('sign').notNull(),
+    stoppedOn: date('stopped_on').notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'whatsapp_stops_pkey', columns: [t.keyId, t.sign] }),
+    check('whatsapp_stops_key_id_check', sql`${t.keyId} ~ '^[a-z0-9]{1,12}$'`),
+    check('whatsapp_stops_sign_check', sql`${t.sign} ~ '^[A-Za-z0-9_-]{43}$'`),
+  ],
+);
+
+/**
+ * The phones that stand as stopped with no STOP in a chat to say so: a number that came back after
+ * it was erased, or one whose chat went while somebody still has the number. Read by
+ * `app.whatsapp_number_opted_out()` alone; no request role reads or writes it, and it goes with the
+ * phone. `stopped_at` is when the STOP was said, or the last moment it can have been.
+ */
+export const whatsappStoppedPhones = pgTable('whatsapp_stopped_phones', {
+  contactPhoneId: uuid('contact_phone_id')
+    .primaryKey()
+    .references(() => contactPhones.id, { onDelete: 'cascade' }),
+  stoppedAt: timestamp('stopped_at', { withTimezone: true }).notNull(),
+});
