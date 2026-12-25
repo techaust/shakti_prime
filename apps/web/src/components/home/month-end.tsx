@@ -53,7 +53,7 @@ export async function MonthEnd({
         <LineButton
           href={href}
           word={word}
-          what={several ? t('inCompany', { step: what, company }) : what}
+          what={several ? t('ofCompany', { step: what, company }) : what}
         />
       ) : undefined;
     const step = (

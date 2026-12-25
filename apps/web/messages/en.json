@@ -2249,6 +2249,7 @@
       "title": "Month end",
       "ends": "{month} ends {count, plural, =0 {today} one {tomorrow} other {in # days}}. It can be closed from {date}.",
       "inCompany": "{step} {company}.",
+      "ofCompany": "{step}, {company}",
       "stock": "Month-end stock in Tally",
       "stockDone": "{month} is recorded.",
       "stockToRecord": "{month} is not recorded yet.{more, plural, =0 {} one { One later month waits too.} other { # later months wait too.}}",
