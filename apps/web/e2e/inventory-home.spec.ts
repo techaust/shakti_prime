@@ -24,7 +24,8 @@ const J = INVENTORY_HOME_JOURNEY;
 
 /** A figure's link on the home, by its words. */
 function figure(page: Page, label: string | RegExp): Locator {
-  return page.getByRole('link', { name: label });
+  // A figure shows its number; the link to a view of the same words ("Running low") has none.
+  return page.getByRole('link', { name: label }).filter({ hasText: /\d/ });
 }
 
 /** Opens the line that folds the figures of zero, where the figure of these words stands in it. */

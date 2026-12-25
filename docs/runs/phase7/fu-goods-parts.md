@@ -66,6 +66,8 @@ Not yours: points 1 to 4, the payment gate, returns.
 | the whole security suite of `web` (`f1d37258a`) | 1,306 passed, 3 skipped, none failed |
 | lint, 27 folders and files, one at a time | clean |
 | build; js-budget | passed; 201 pages, all within |
+| `kit-in-parts.spec.ts`: a kit in three parts, all six orders of sending, two on each of the three screens (app of `ef43276f8`, the journey of `af3c85ea9`) | 6 of 6 passed at the first try; an earlier start had stood still at its first step, since a dispatch is now made on the order's own view of them, and sent nothing |
+| 17 other journeys, desktop light, pictures ignored (`ef43276f8`) | 118 passed (sign-ins among them), 3 failed, 11 not run behind them. `dispatch-gates.spec.ts:94` and `reconciliation.spec.ts:117` are `join/two`'s and on the lead's list of journeys to mend: they read an order's page as it was. `inventory-home.spec.ts:147` met two links named *Running low*, a figure and a view; mended here, proven on dark and phone below |
 
 - **The merge:** 11 conflicts, each read on both sides; `join/two`'s text everywhere, with what this branch added put back (the company before the search box in `list-filters.tsx`, two button names, the figure *Items to put away*). The migrations moved unchanged to `0526` and `0527`. None of its 15 new ones redefines a function, trigger or check of theirs: `app.dispatch_ready()` was last written in `0316`, `app.challan_for_print()` in `0475`; only `app.stock_return_set_lines()` (`0521`) reads `dispatch_lines`, and no value of it.
 
