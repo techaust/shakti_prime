@@ -1476,30 +1476,9 @@
       },
       "range": "{from} to {to}",
       "of": "{actual} of {target}",
-      "ofShort": "of {target} ({percent}%)",
       "met": "Target met"
     },
-    "caller": {
-      "queueHeading": "Your calls",
-      "callsToday": "Calls today",
-      "due": "Calls due now",
-      "late": "First calls late",
-      "waiting": "Leads waiting",
-      "openQueue": "Open your calls",
-      "targetsHeading": "Your targets",
-      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress.",
-      "targetsNoTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one."
-    },
     "lead": {
-      "teamHeading": "Your team",
-      "periodLabel": "Period",
-      "setTargets": "Set targets",
-      "teamTargets": "Targets of {team}",
-      "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
-      "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
-      "rank": "Rank",
-      "caller": "Caller",
       "stayNote": "Each person's figures here are for the time they were in this team.",
       "stay": {
         "joined": "Joined on {date}",
@@ -1512,9 +1491,7 @@
         "not_set": "No target set",
         "cannot_sign_in": "Can't sign in now, so no target is shown",
         "logs_no_calls": "Doesn't log calls now, so no target is shown"
-      },
-      "queuesHeading": "Queues of your team",
-      "rankBy": "Rank by"
+      }
     },
     "manager": {
       "responseHeading": "First calls",
@@ -1636,6 +1613,426 @@
       "cashNoFloor": "No lowest amount is set",
       "cashBelow": "Below the lowest amount of {floor}",
       "cashAbove": "At or above the lowest amount of {floor}"
+    },
+    "views": {
+      "label": "Views of Home",
+      "day": "Today",
+      "figures": "Figures",
+      "inventory": "Stock"
+    },
+    "day": {
+      "title": "Today",
+      "titles": {
+        "caller": "{count, plural, one {# call to make now} other {# calls to make now}}",
+        "converter": "{count, plural, one {# next step for your customers} other {# next steps for your customers}}",
+        "converterMore": "More than {count} next steps for your customers",
+        "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}"
+      },
+      "when": "{weekday} {date}, {company}",
+      "whenAll": "{weekday} {date}, {count} companies",
+      "oneAtATime": "Some pages open for one company at a time. Choose the company at the top to open them.",
+      "line": "Today, hour by hour",
+      "now": "Now {time}",
+      "empty": "Nothing is set for an hour of today.",
+      "lanes": {
+        "callbacks": "Callbacks",
+        "quotes": "Quotes",
+        "visits": "Visits",
+        "left": "Left",
+        "to_leave": "To leave",
+        "new_leads": "New leads",
+        "late": "Late"
+      },
+      "tone": {
+        "done": "Done",
+        "to_come": "To come",
+        "proposed": "Not confirmed yet",
+        "stopped": "Cannot leave",
+        "late": "Late"
+      },
+      "times": {
+        "span": "{from} to {to}",
+        "at": "At {from}",
+        "since": "Since {from}",
+        "allDay": "All day"
+      },
+      "visit": "{place}, {step}",
+      "visitStep": "Visit, {place}",
+      "more": "and {count} more",
+      "moreCallers": "{count, plural, one {and # more caller with calls today} other {and # more callers with calls today}}",
+      "newLeads": "{count} waiting",
+      "dispatch": "Dispatch {number}",
+      "handedOver": "{count} handed over",
+      "firstCalls": "{count, plural, one {# first call} other {# first calls}}",
+      "lateCalls": "{count, plural, one {# late call} other {# late calls}}",
+      "noCustomer": "A customer"
+    },
+    "actions": {
+      "startCalling": "Start calling",
+      "openConverting": "Open Converting",
+      "setTargets": "Set targets",
+      "openTeam": "Open team queues",
+      "openQueue": "Open {name}’s queue",
+      "openCalls": "Open {name}’s calls"
+    },
+    "sections": {
+      "nextUp": "Next up",
+      "needsYou": "Needs you",
+      "pastLimit": "Past its limit",
+      "alsoWaiting": "Also waiting",
+      "waits": "Waits for you",
+      "allSteps": "All {count} in Converting",
+      "allStepsMore": "All of them in Converting",
+      "allCalls": "All {count} late calls"
+    },
+    "quiet": {
+      "plain": "Nothing waits for you right now.",
+      "callback": "Your next callback is with {who}, {when}.",
+      "visit": "The next visit today is at {time}.",
+      "seeQuotes": "{count, plural, one {See the # quote with no answer} other {See the # quotes with no answer}}",
+      "reports": "Open reports",
+      "nothing": "New leads and callbacks show here as they come in.",
+      "nothingTeam": "What needs you shows here as soon as it comes up."
+    },
+    "waiting": {
+      "label": "What waits for you",
+      "customer": "A customer",
+      "somebody": "Somebody",
+      "vendor": "a supplier",
+      "whoPlace": "{name}, {place}",
+      "when": {
+        "time": "at {time}",
+        "day": "on {date}"
+      },
+      "button": {
+        "open": "Open",
+        "decide": "Decide",
+        "review": "Review",
+        "check": "Check",
+        "openChats": "Open chats",
+        "inbox": "Open Inbox",
+        "queue": "Open queue"
+      },
+      "buttonFor": "{button}: {what}",
+      "days": "{count, plural, one {# day late} other {# days late}}",
+      "oldestDays": "{count, plural, one {The oldest is # day late} other {The oldest is # days late}}",
+      "late": "Late",
+      "past": "{count, plural, one {# past the time limit} other {# past the time limit}}",
+      "over": "{amount} over the limit.",
+      "cannotLeave": "Cannot leave",
+      "owner": "{name} looks after it.",
+      "has": "{name} has it.",
+      "people": "{name} has {count}",
+      "nobody": "{count, plural, one {# has no owner} other {# have no owner}}",
+      "step": "a step",
+      "nextCallback": "{who}: call back {when}",
+      "names": "{names}.",
+      "namesMore": "{names} and {count} more.",
+      "nextCallbackDetail": "Your next callback.",
+      "toCall": "{count, plural, one {# lead to call} other {# leads to call}}",
+      "toCallDetail": "Your queue has them in the order to call.",
+      "suggestions": "{count, plural, one {# suggestion from the assistants} other {# suggestions from the assistants}}",
+      "suggestionsMany": "More than {count} suggestions from the assistants",
+      "suggestionsDetail": "Approve, change or reject them in the Inbox.",
+      "firstCalls": "{count, plural, one {{name} has # late first call} other {{name} has # late first calls}}",
+      "callbacks": "{count, plural, one {{name} has # late call} other {{name} has # late calls}}",
+      "both": "{name} has {calls} late calls, {first} of them first calls",
+      "callerDetail": "{count, plural, =0 {No call made today.} one {# call made today.} other {# calls made today.}}",
+      "kind": {
+        "callbacks_late": {
+          "one": "{who}: callback is late",
+          "many": "{count, plural, one {# callback is late} other {# callbacks are late}}",
+          "detail": "The callback was due {when}.",
+          "details": "The first was due {when}."
+        },
+        "team_calls_late": {
+          "one": "{who}: a call is late",
+          "many": "{count, plural, one {# late call in your team} other {# late calls in your team}}",
+          "detail": "The callback was due {when}.",
+          "details": "The first has waited since {time}.",
+          "firstCall": "No first call yet. The lead came in {when}."
+        },
+        "first_calls_late": {
+          "one": "{who} has had no first call",
+          "many": "{count, plural, one {# new lead has had no first call} other {# new leads have had no first call}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}.",
+          "short": "{count, plural, one {# first call} other {# first calls}}"
+        },
+        "leads_new": {
+          "one": "{who} is a new lead",
+          "many": "{count, plural, one {# new lead has had no call} other {# new leads have had no call}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}."
+        },
+        "leads_without_owner": {
+          "one": "{who} has no owner",
+          "many": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}."
+        },
+        "leads_handed_over": {
+          "one": "{who} was handed to you",
+          "many": "{count, plural, one {# lead was handed to you} other {# leads were handed to you}}",
+          "detail": "Call before {time}, or the lead can go to somebody else.",
+          "details": "Call the first before {time}, or the lead can go to somebody else."
+        },
+        "quotes_lapsing_today": {
+          "one": "The quote of {who} ends today",
+          "many": "{count, plural, one {# quote ends today} other {# quotes end today}}",
+          "detail": "Quote {number}, {amount}.",
+          "details": "The first ends {when}."
+        },
+        "quotes_unanswered": {
+          "one": "{who} has not answered the quote",
+          "many": "{count, plural, one {# quote has no answer yet} other {# quotes have no answer yet}}",
+          "detail": "Quote {number}, {amount}, sent {when}.",
+          "details": "The oldest was sent {when}."
+        },
+        "orders_payment_late": {
+          "one": "{who}: a payment is late",
+          "many": "{count, plural, one {# order has a late payment} other {# orders have a late payment}}",
+          "detail": "Order {number}. {amount} is past its date.",
+          "details": "The oldest has been late since {time}."
+        },
+        "orders_held": {
+          "one": "{who} is held for credit",
+          "many": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+          "detail": "Order {number} for {amount}, held since {time}.",
+          "details": "The oldest has been held since {time}.",
+          "cannot": "An Executive or Accounts decides."
+        },
+        "customers_past_due": {
+          "one": "{who} is past due",
+          "many": "{count, plural, one {# customer is past due} other {# customers are past due}}",
+          "detail": "{amount} is past its date.",
+          "details": "The oldest has been late since {time}."
+        },
+        "projects_late": {
+          "one": "{who}: {step} is late",
+          "many": "{count, plural, one {# project is late} other {# projects are late}}",
+          "detail": "Project {number}.",
+          "details": "The oldest has waited since {time}."
+        },
+        "dispatches_without_eway": {
+          "one": "Goods for {who} have no e-way bill number",
+          "many": "{count, plural, one {# dispatch has no e-way bill number} other {# dispatches have no e-way bill number}}",
+          "detail": "Packed {when}. The goods cannot leave without it.",
+          "details": "The first was packed {when}. The goods cannot leave without it.",
+          "cannot": "Accounts or the Inventory Manager enters the number."
+        },
+        "dispatches_to_collect": {
+          "one": "Goods for {who} wait to be collected",
+          "many": "{count, plural, one {# order waits to be collected} other {# orders wait to be collected}}",
+          "detail": "Packed {when}.",
+          "details": "The first was packed {when}."
+        },
+        "purchase_orders_to_approve": {
+          "one": "A purchase order to {who} needs approval",
+          "many": "{count, plural, one {# purchase order needs approval} other {# purchase orders need approval}}",
+          "detail": "Purchase order {number}, drafted {when}.",
+          "details": "The oldest was drafted {when}.",
+          "amount": "Purchase order {number} for {amount}, drafted {when}.",
+          "cannot": "An Executive or the Inventory Manager approves."
+        },
+        "purchase_orders_late": {
+          "one": "Goods from {who} are late",
+          "many": "{count, plural, one {# purchase order is late} other {# purchase orders are late}}",
+          "detail": "Purchase order {number}, late since {time}.",
+          "details": "The oldest has been late since {time}."
+        },
+        "price_lists_unpriced": {
+          "one": "New price list for {who} is not complete",
+          "many": "{count, plural, one {# new price list is not complete} other {# new price lists are not complete}}",
+          "detail": "{missing, plural, one {# item has no price yet.} other {# items have no price yet.}}",
+          "details": "Some of their items have no price yet.",
+          "cannot": "An Executive sets the prices."
+        },
+        "people_not_in": {
+          "one": "{who} is not in yet",
+          "many": "{count, plural, one {# person is not in yet} other {# people are not in yet}}",
+          "detail": "The shift began {when}.",
+          "details": "The first shift began {when}."
+        },
+        "leave_to_decide": {
+          "one": "{who} asked for leave",
+          "many": "{count, plural, one {# application for leave waits} other {# applications for leave wait}}",
+          "detail": "From {from} to {to}.",
+          "details": "The oldest was sent {when}.",
+          "day": "For {from}."
+        },
+        "claims_to_check": {
+          "one": "{who} sent an expense claim",
+          "many": "{count, plural, one {# expense claim waits for a check} other {# expense claims wait for a check}}",
+          "detail": "{amount}, sent {when}.",
+          "details": "The oldest was sent {when}."
+        },
+        "chats_waiting": {
+          "one": "{who} waits for a reply",
+          "many": "{count, plural, one {# chat waits for a reply} other {# chats wait for a reply}}",
+          "detail": "The message came {when}.",
+          "details": "The oldest message came {when}."
+        }
+      }
+    },
+    "steps": {
+      "callback_due": "The call back was due {when}.",
+      "quote_expiring": "Quote {number}, {amount}, ends {when}.",
+      "order_held": "The order is held for credit since {time}.",
+      "sizing_missing": "Needs a sizing before a quote."
+    },
+    "targets": {
+      "day": "Your target today",
+      "week": "Your target this week",
+      "month": "Your target this month",
+      "teamDay": "Team target today",
+      "teamWeek": "Team target this week",
+      "teamMonth": "Team target this month",
+      "none": "No target is set for you yet. An Executive, the General Manager or your team lead sets it.",
+      "noTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one.",
+      "teamNone": "No target is set for the team yet.",
+      "left": "{count, plural, =0 {Today is the last day.} one {# day left after today.} other {# days left after today.}}"
+    },
+    "callers": {
+      "title": "Callers",
+      "caption": "Work done in your team, {period}",
+      "caller": "Caller",
+      "due": "Late calls",
+      "dueList": "{count, plural, one {# late call of {name}} other {# late calls of {name}}}",
+      "waiting": "Waiting",
+      "sort": "Sort by",
+      "most": "most first",
+      "period": "Period",
+      "empty": "No callers in this team yet."
+    },
+    "week": {
+      "title": "This week so far",
+      "link": "Open reports",
+      "ordersConfirmed": "Orders confirmed",
+      "firstCallsInTime": "First calls in time",
+      "visitsDone": "Visits done",
+      "dispatchesDelivered": "Dispatches delivered",
+      "inTime": "{inTime} of {of}",
+      "more": "{count} more than by last {weekday}",
+      "fewer": "{count} fewer than by last {weekday}",
+      "same": "The same as by last {weekday}",
+      "noLimit": "No time limit for the first call is set. An Executive sets one for each pipeline."
+    },
+    "open": {
+      "title": "Open leads",
+      "link": "Open all leads",
+      "caption": "By stage",
+      "summary": "{count, plural, one {# open lead in all.} other {# open leads in all.}}",
+      "stage": "Stage",
+      "leads": "Open leads",
+      "empty": "There are no open leads yet."
+    },
+    "people": {
+      "title": "People today",
+      "link": "See who",
+      "atWork": "At work",
+      "ofTotal": "{count} of {total}",
+      "notIn": "Not in yet",
+      "notInList": "{count, plural, one {# person not in yet: see who} other {# people not in yet: see who}}",
+      "goneHome": "Gone home",
+      "onLeave": "On leave",
+      "dayOff": "Day off",
+      "startsLater": "Shift starts later",
+      "noShift": "No shift set",
+      "empty": "No one is on the staff list yet."
+    },
+    "orders": {
+      "title": "Orders confirmed",
+      "link": "Open orders",
+      "value": "This month",
+      "count": "Orders",
+      "moreValue": "{amount} more than by this day last month",
+      "lessValue": "{amount} less than by this day last month",
+      "more": "{count} more than by this day last month",
+      "fewer": "{count} fewer than by this day last month",
+      "same": "The same as by this day last month",
+      "caption": "Orders confirmed, added up day by day",
+      "summary": "{now} by day {day} of this month. Last month it was {before} by the same day.",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "day": "Day",
+      "table": "See the figures",
+      "empty": "No order has been confirmed this month or last.",
+      "lakh": "₹{value} lakh",
+      "rupees": "₹{value}"
+    },
+    "companies": {
+      "title": "Companies this month",
+      "caption": "Orders, money past due and late projects by company",
+      "company": "Company",
+      "orders": "Orders",
+      "pastDue": "Past due",
+      "late": "Late projects",
+      "total": "All companies",
+      "notShown": "Not shown"
+    },
+    "money": {
+      "title": "Money to come in",
+      "pastDue": "Past due",
+      "customers": "{count, plural, one {From # customer} other {From # customers}}",
+      "who": "See who owes",
+      "caption": "How late it is",
+      "summary": "{amount} of it is more than {days} days late.",
+      "summaryNone": "None of it is more than {days} days late.",
+      "age": "Days late",
+      "amount": "Past due",
+      "bucket": "{from} to {to} days",
+      "beyond": "Over {days} days",
+      "empty": "Nothing is past its date."
+    },
+    "stuck": {
+      "title": "Projects that are late",
+      "link": "All {count}",
+      "empty": "No project is late."
+    },
+    "list": {
+      "title": "What waits",
+      "back": "Home",
+      "next": "Show the next {count}",
+      "first": "Back to the first",
+      "notYours": "This list is not part of your work. Home shows what is.",
+      "group": "For all companies",
+      "none": "Nothing waits here any more.",
+      "company": "{company}: {count}"
+    },
+    "part": {
+      "loading": "Loading {part}",
+      "failed": "We couldn’t load {part}.",
+      "rest": "What you can see on this page is up to date.",
+      "again": "Try again",
+      "names": {
+        "day": "your day",
+        "waiting": "what waits for you",
+        "suggestions": "the assistants’ suggestions",
+        "calls": "your queue",
+        "queues": "the queues of your team",
+        "steps": "the next steps for your customers",
+        "targets": "the targets",
+        "callers": "your callers",
+        "week": "the figures of this week",
+        "open": "the open leads",
+        "people": "the people at work today",
+        "orders": "the orders",
+        "companies": "the companies",
+        "money": "the money to come in",
+        "stuck": "the late projects",
+        "briefing": "this morning’s summary",
+        "list": "this list"
+      }
+    },
+    "roles": {
+      "caller": "Your calls",
+      "converter": "Your converting",
+      "lead": "Your team",
+      "manager": "The companies you manage",
+      "accounts": "Accounts",
+      "executive": "The business",
+      "inventory": "Stock"
     }
   },
   "profile": {
@@ -15533,9 +15930,7 @@
     "hiddenByCount": "Some shelves are being counted. Their stock is left out until the count ends.",
     "loading": "Reading stock health",
     "reportsLink": "Stock reports",
-    "views": "Home views",
-    "ownView": "Overview",
-    "inventoryView": "Inventory"
+    "views": "Home views"
   },
   "inventoryReports": {
     "title": "Stock reports",
