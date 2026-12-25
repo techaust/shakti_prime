@@ -96,7 +96,9 @@ test.describe('on a slow line, as the Executive', () => {
     });
     const addresses = addressesOf(page);
     await page.goto('/admin/agents');
-    const first = () => page.locator('form:has(input[name="cap"])').first();
+    // A phone shows the cards, and has the table's row beside them, hidden.
+    const first = () =>
+      page.locator('form:has(input[name="cap"])').filter({ visible: true }).first();
     const before = await first().locator('input').inputValue();
     // A limit no other project's run and no picture has.
     const limit = `4${String(100 + Math.floor(Math.random() * 900))}`;
