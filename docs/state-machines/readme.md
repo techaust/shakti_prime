@@ -116,6 +116,7 @@ Values used until the discovery workshop answers (docs/03-roadmap-appendix/backe
 | `calling.dndFreshDays` | 7 |
 | `calling.recordingNotice` | call_recording_notice |
 | `whatsapp.keywords.stop` | stop, unsubscribe, stop all, stop promotions, band karo, band kar do, mat bhejo, message mat bhejo |
+| `whatsapp.keywords.start` | start |
 | `whatsapp.keywords.human` | human, agent, person, talk to a person, insaan, insaan se baat, kisi se baat karni hai |
 | `whatsapp.keywords.status` | status, order status, quote status, mera order, mera quote, order kahan hai, status batao |
 | `whatsapp.marketingHoldShare` | 0.8 |

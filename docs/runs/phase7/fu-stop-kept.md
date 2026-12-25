@@ -75,17 +75,17 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 ### Where it stands
 
-**Built, and green when last run by file on this slot's database:**
-- The schema (0526) and `0527_fu_stop_kept_rls.sql`; the lists and the register; `whatsapp-stops.test.ts` (db).
+**Built, and green when last run by file on this slot's database (17:05 UTC):**
+- The schema (0526) and `0527_fu_stop_kept_rls.sql`; the lists and the register; `whatsapp-stops.test.ts`. The whole db suite ran once: 4,128 passed, 5 failed, all of them lists that had to learn the new names or my own new test; those five files pass since (578).
 - The sign and its key (`packages/domain/src/messaging/stop-signs.ts` with its test), and the key's places: `.env.example`, `turbo.json`, `hosted-secrets.ts`, `productionConfigProblems()`, the readiness check `stop_keys`, the owner's two PowerShell scripts. `infra/aws/app.yaml` names no single secret, so it needs no change.
-- The ways out and in, START, and a STOP or START whose chat was erased before it was handled: `packages/domain/tests/commands/stop-kept.test.ts`.
-- The sentence, in the lead form and the two forms of a customer's person, with unit tests.
+- The ways out and in, START, and a STOP or START whose chat was erased before it was handled: `stop-kept.test.ts` (domain), `erased-chats.test.ts` (web, 35 with its two neighbours).
+- The sentence, in the lead form and the two forms of a customer's person, with unit tests; the notice; SECURITY, DATABASE, API, DEPLOY.
 
-**Begun:** `crm.contact.update` (above): written, its two tests not run yet, its definer not in the slot's database yet. The whole db suite is running for the first time.
+**Written, not run:** the last form of the two tests of `crm.contact.update` (their first form sent the page's facts wrongly); the journey in `leads.spec.ts` with its seed `e2e/setup/stopped-numbers.ts`, for which a browser must be asked.
 
-**Written, not run yet:** the webhook's handler with a STOP, an erasure and START (`apps/web/tests/erased-chats.test.ts`, "a STOP whose person was erased"). **Written:** the notice, SECURITY §5 and §7, DATABASE, API, DEPLOY §1 and §5.
+**Under way, waiting for the lock behind another builder's journeys:** each rule taken out once to see its test fail (`faults.py` in my scratch folder; it changes functions of this slot's database and, for a moment each, one source file).
 
-**Not begun:** each rule taken out once to see its test fail; the domain and web suites; the journey; the last checks.
+**Not begun:** the domain and web suites; typecheck, lint, build and page weights on the last commit.
 
 **Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
 
@@ -98,6 +98,6 @@ A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:2
 
 **The slot's database** holds 0526 and 0527 as I applied them by hand, noted in its journal. Whoever takes over needs a new one.
 
-**Next step:** those two test files, then the rules taken out one by one, then the suites.
+**Next step:** the rules taken out one by one, then the last checks, then a new database for the whole suite and the journey.
 
 ## Review
