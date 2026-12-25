@@ -20,3 +20,9 @@ Each as the roles who really do it, at 1280 and 400 px, light and dark once, the
 A table, the worst first: severity, the two areas, the page, what a person sees and what they should, how it was seen, the smallest mend, whose slice. Then, for each story, one line per step: how many presses, where one had to think. Then every word that has two names, and every link that leads to a page the person cannot open. Commit `review: joined-walk, story <n>` after each story, so that the mends can begin.
 
 ## Findings
+
+**How it was walked.** Seat 1, lane 1131, Opus 5.6 at high, 25-12-2026. `join/two` as of `ca18c0058`. The seed, then the demo data (`scripts/demo-data.ts load --assign`), on a database of its own; the first Executive and the demo people signed in through the sign-in page. `pnpm build` fails on this commit (finding 1), so the server runs the same source built with `next build --experimental-build-mode compile`, then `generate`, which leave out the type check and nothing else.
+
+| No. | Severity | Areas | Page | What a person sees, and should | How it was seen | The smallest mend | Whose |
+|---|---|---|---|---|---|---|---|
+| 1 | critical | the join itself: purchasing and Home; settings | none: the build | `pnpm build` stops at the type check, so nothing can be released. `packages/domain/src/queries/home/goods.ts:280` hands `approvalHolds()` an order without `vendorActive`, and `packages/domain/src/commands/crm/referrals.ts:14` imports `lt`, which nothing uses | `pnpm build` on `ca18c0058`; `origin/join/two` at `63d02f57e` holds the same two files | Read the vendor's `is_active` in Home's query and send it; take `lt` out | `join/two` (purchasing gave the order `vendorActive`, Home did not follow) |
