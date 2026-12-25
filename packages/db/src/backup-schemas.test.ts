@@ -29,7 +29,10 @@ const ALWAYS_COPIED = ['public', 'drizzle'];
  * own schemas (`auth`, `storage`, `cron`, `extensions`) are never made by a migration.
  */
 const LEFT_OUT: ReadonlyMap<string, string> = new Map([
-  ['bos_realtime', "two functions beside Supabase's Realtime, on a hosted project alone: no record"],
+  [
+    'bos_realtime',
+    "two functions beside Supabase's Realtime, on a hosted project alone: no record",
+  ],
 ]);
 
 /** The five grants that let `pg_dump`, signed in as app_backup, copy a schema whole. */
