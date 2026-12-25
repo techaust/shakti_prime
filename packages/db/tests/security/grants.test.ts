@@ -675,6 +675,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
+      // Whether the group's daily limit of an assistant is spent, yes or no.
+      'app.agent_group_limits_spent()',
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
@@ -775,6 +777,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
+      // What became of the leads that waited for a form, for the page that connected it.
+      'app.ingest_source_outcomes(uuid,uuid[])',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.

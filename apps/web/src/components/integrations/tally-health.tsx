@@ -10,7 +10,8 @@ import {
 } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { formatCount } from '../../screens/format';
-import { DateTime } from '../date-time';
+import { comesIn, readingOf, type Reading } from '../../screens/tally-standing';
+import { DateTime, momentValues } from '../date-time';
 
 /** How a connector's heartbeat shows: silent in red, late in amber, checking in in green. */
 const HEALTH_TONES: Record<ConnectorHealth['health'], StatusTone> = {
@@ -19,6 +20,17 @@ const HEALTH_TONES: Record<ConnectorHealth['health'], StatusTone> = {
   silent: 'danger',
   never_seen: 'neutral',
 };
+
+/** What the last column says of a company while Tally is open; a trouble has words of its own. */
+const READING_WORDS = {
+  upToDate: 'noProblem',
+  coming: 'noProblem',
+  setAside: 'someSetAside',
+  notComing: 'noneComes',
+  problem: 'notKnown',
+  behind: 'notKnown',
+  notKnown: 'notKnown',
+} as const satisfies Partial<Record<Reading, string>>;
 
 /**
  * Integration health's Tally section (TC2, TC4): each company a Tally connector serves, with the
@@ -30,11 +42,15 @@ const HEALTH_TONES: Record<ConnectorHealth['health'], StatusTone> = {
 export function TallyHealth({
   connectors,
   companies,
+  at,
 }: {
   connectors: readonly ConnectorHealth[];
   companies: Record<number, string>;
+  /** When the connections were read. */
+  at: string;
 }) {
   const t = useTranslations('integrations.tally');
+  const now = Date.parse(at);
   const columns: DataGridColumn<ConnectorHealth>[] = [
     { id: 'connector', header: t('columns.connector'), cell: (r) => r.name, primary: true },
     {
@@ -51,7 +67,14 @@ export function TallyHealth({
       id: 'health',
       header: t('columns.health'),
       cell: (r) => (
-        <StatusBadge tone={HEALTH_TONES[r.health]}>{t(`health.${r.health}`)}</StatusBadge>
+        // Green says more than "on time": Tally is open there too, and its records come in.
+        <StatusBadge
+          tone={
+            r.health === 'ok' && !comesIn(readingOf(r, now)) ? 'neutral' : HEALTH_TONES[r.health]
+          }
+        >
+          {t(`health.${r.health}`)}
+        </StatusBadge>
       ),
     },
     {
@@ -128,12 +151,20 @@ export function TallyHealth({
     {
       id: 'problem',
       header: t('columns.problem'),
-      cell: (r) =>
-        r.problem === null ? (
-          <span className="text-text-muted">{t('noProblem')}</span>
-        ) : (
-          t(`problem.${r.problem}`)
-        ),
+      cell: (r) => {
+        if (r.problem !== null) return t(`problem.${r.problem}`);
+        const reading = readingOf(r, now);
+        if (reading === 'closed') {
+          return (
+            <span data-dynamic>
+              {r.unreachableSince === null
+                ? t('closed')
+                : t.rich('closedSince', momentValues(r.unreachableSince))}
+            </span>
+          );
+        }
+        return <span className="text-text-muted">{t(READING_WORDS[reading])}</span>;
+      },
     },
   ];
   return (

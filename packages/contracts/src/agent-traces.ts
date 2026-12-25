@@ -3,6 +3,7 @@ import {
   AGENT_TRACE_CALLS_MAX,
   AgentFilterReasonSchema,
   AgentRunOutcomeSchema,
+  InboxSubjectTypeSchema,
   ModelIdSchema,
 } from './agents';
 import { EntityIdSchema, IdSchema } from './ids';
@@ -30,6 +31,22 @@ export const ListAgentRunsInput = z
   .strict();
 export type ListAgentRunsInput = z.input<typeof ListAgentRunsInput>;
 
+/**
+ * What a run was about, as its trace keeps it and the viewer may read it: the lead, the customer or
+ * the project, by the customer's name, with a project's number.
+ */
+export const AgentRunSubjectDto = z
+  .object({
+    type: InboxSubjectTypeSchema,
+    id: IdSchema,
+    /** The customer whose lead or project it is, or the customer itself. */
+    accountId: IdSchema,
+    name: z.string(),
+    projectNo: z.string().nullable(),
+  })
+  .strict();
+export type AgentRunSubjectDto = z.infer<typeof AgentRunSubjectDto>;
+
 /** One run as the list shows it: what it was for and how it ended, never its texts. */
 export const AgentRunRowDto = z
   .object({
@@ -43,6 +60,11 @@ export const AgentRunRowDto = z
     createdAt: z.iso.datetime(),
     /** Whether a trace is kept for it (a run that called no model has none). */
     traced: z.boolean(),
+    /**
+     * What it was about; null when no trace says (none was kept, or its 30 days have passed) and
+     * when the viewer does not read the record.
+     */
+    subject: AgentRunSubjectDto.nullable(),
   })
   .strict();
 export type AgentRunRowDto = z.infer<typeof AgentRunRowDto>;

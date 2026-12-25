@@ -59,6 +59,8 @@ export const CLIENT_SCOPES = {
     // What the pages of a setting share: a read that failed, their tabs.
     'settingsParts',
     'sizing',
+    // What runs by itself: connections, Tally and the assistants.
+    'systems',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',

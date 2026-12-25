@@ -1485,7 +1485,7 @@ for (const [n, entityId] of [1, 2, 3].entries()) {
 await asMigrator(
   (m) => m`delete from agent_configs
             where (agent is null or agent = 'agent:copilot')
-              and ((entity_id is null and not enabled)
+              and (((entity_id is null or agent is null) and not enabled)
                 or (action_type is not null and entity_id in (1, 2, 3)))`,
 );
 // Earlier runs' open suggestions are taken away, so every inbox starts from this run's.

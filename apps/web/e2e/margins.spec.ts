@@ -52,7 +52,6 @@ async function openDownload(page: Page, report: string): Promise<Locator> {
   await (
     await hydrated(page.getByLabel('What happened'))
   ).selectOption({ label: 'Report downloaded' });
-  await page.getByRole('button', { name: 'Show', exact: true }).click();
   const log = dataGrid(page, 'Activity log');
   const rows = log.getByRole('button', { name: /Report downloaded/ });
   await expect(rows.first()).toBeVisible({ timeout: 30_000 });

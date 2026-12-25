@@ -185,7 +185,13 @@ describe('every privacy command', () => {
     [
       'privacy.contact.set',
       setPrivacyContact,
-      { entityId: 1, name: 'Officer', email: 'officer@shakti.test', phone: '9800000001' },
+      {
+        entityId: 1,
+        name: 'Officer',
+        email: 'officer@shakti.test',
+        phone: '9800000001',
+        seen: { name: null, email: null, phone: null },
+      },
     ],
   ])(
     '%s is refused to the General Manager, and to an Executive acting for another company',
@@ -1181,12 +1187,16 @@ describe('privacy.request.erase', () => {
 });
 
 describe('privacy.contact.set', () => {
+  /** The form of a company that has named no one. */
+  const NOBODY = { name: null, email: null, phone: null };
+
   it('sets and changes the company’s grievance officer, by the Executive alone', async () => {
     const input = {
       entityId: 3,
       name: 'Grievance officer',
       email: `g-${tag.toLowerCase()}@shakti.test`,
       phone: '98000 00003',
+      seen: NOBODY,
     };
     expect(
       await failure(run(principalFor('general_manager', [3]), setPrivacyContact, input)),
@@ -1203,6 +1213,7 @@ describe('privacy.contact.set', () => {
     const changed = await run<{ name: string }>(exec, setPrivacyContact, {
       ...input,
       name: 'New officer',
+      seen: { name: input.name, email: input.email, phone: '+919800000003' },
     });
     expect(changed.name).toBe('New officer');
     await asMigrator(
@@ -1218,15 +1229,19 @@ describe('privacy.contact.set', () => {
       name,
       email: `o-${tag.toLowerCase()}@shakti.test`,
     });
+    const asRead = (name: string) => ({ name, email: contact(name).email, phone: of.phone });
     const none = () => asMigrator((m) => m`delete from privacy_contacts where entity_id = 3`);
     await none();
     // The first contact named by two at once: there is no row to wait for, and still they take turns.
-    const naming = await heldCommand(other, setPrivacyContact, contact('First officer'));
+    const naming = await heldCommand(other, setPrivacyContact, {
+      ...contact('First officer'),
+      seen: NOBODY,
+    });
     const met = await meets(naming, () =>
       toldOf(
         executeCommand(exec, {}, setPrivacyContact, {
           ...contact('My officer'),
-          seen: { name: null, email: null, phone: null },
+          seen: NOBODY,
         }),
       ),
     );
@@ -1242,8 +1257,16 @@ describe('privacy.contact.set', () => {
           phone: shown?.phone ?? null,
         };
       },
-      first: { by: other, command: setPrivacyContact, input: contact('First officer') },
-      second: { by: other, command: setPrivacyContact, input: contact('Second officer') },
+      first: {
+        by: other,
+        command: setPrivacyContact,
+        input: { ...contact('First officer'), seen: NOBODY },
+      },
+      second: {
+        by: other,
+        command: setPrivacyContact,
+        input: { ...contact('Second officer'), seen: asRead('First officer') },
+      },
       press: (shown) =>
         executeCommand(exec, {}, setPrivacyContact, { ...contact('My officer'), seen: shown }),
       record: () => asMigrator((m) => m`select * from privacy_contacts where entity_id = 3`),

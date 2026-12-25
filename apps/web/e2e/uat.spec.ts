@@ -274,12 +274,14 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 30_000 });
     await expect(leadsPart.getByText('Won', { exact: true })).toBeVisible();
 
-    // The day's record: the Activity log and Integration health.
+    // The day's record: the Activity log and whether everything works.
     await page.goto('/admin/activity');
     await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.goto('/admin/integrations');
-    await expect(page.getByRole('heading', { name: 'Integration health', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Is everything working?', level: 1 }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

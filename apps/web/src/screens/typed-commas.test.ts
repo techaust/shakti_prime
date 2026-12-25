@@ -70,7 +70,6 @@ describe('the days a dealer has to pay', () => {
 
 describe('what a box says of a number it cannot take', () => {
   it.each([
-    en.agents.admin.capInvalid,
     en.catalogue.curveForm.pointWrong,
     en.catalogue.itemForm.factorWrong,
     en.catalogue.itemForm.numberWrong,
@@ -92,6 +91,7 @@ describe('what a box says of a number it cannot take', () => {
     en.projects.qc.numberWrong,
     en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
+    en.systems.assistant.limitInvalid,
     en.targets.wrong,
     en.warranty.dialogs.creditInvalid,
   ])('shows where the point goes: %s', (sentence) => {

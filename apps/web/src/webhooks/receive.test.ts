@@ -8,7 +8,7 @@ import googleLeadform from './fixtures/google-leadform.json';
 import type { QStashConfig } from '../workers/qstash';
 import { WEBHOOK_BODY_MAX_BYTES, WEBHOOK_VERIFIERS, type WebhookEnv } from './providers';
 import { metaHandshake, receiveWebhook, storedChecksum, type WebhookDeps } from './receive';
-import { refusedKey, refusedLastDay } from './refusals';
+import { lastRefusals, refusedKey, refusedLastDay } from './refusals';
 import {
   everyProvider,
   exotelIncomingDelivery,
@@ -293,7 +293,32 @@ describe('receiveWebhook', () => {
       expect(h.rows.size).toBe(0);
       expect(h.published).toEqual([]);
       expect(await h.keyValue.get(refusedKey(d.provider, NOW))).toBe('1');
-      expect(await refusedLastDay(h.keyValue, d.provider, NOW)).toBe(1);
+      expect(await refusedLastDay(h.keyValue, d.provider, NOW)).toEqual({ all: 1, wrong: 1 });
+      expect(await lastRefusals(h.keyValue, d.provider)).toEqual([NOW.toISOString()]);
+    }
+  });
+
+  it('counts a stranger’s post with no secret at all, and keeps no time of it', async () => {
+    for (const d of await everyProvider(NOW)) {
+      const h = harness();
+      const signed = d.request();
+      const { origin, pathname } = new URL(signed.url);
+      const body = signed.method === 'GET' ? undefined : '{"hello": "there"}';
+      for (let i = 0; i < 3; i += 1) {
+        const answer = await route(d.provider, h)(
+          new Request(`${origin}${pathname}`, {
+            method: signed.method,
+            ...(body === undefined ? {} : { body }),
+          }),
+          { params: Promise.resolve({}) },
+        );
+        expect({ provider: d.provider, status: answer.status }).toEqual({
+          provider: d.provider,
+          status: 401,
+        });
+      }
+      expect(await refusedLastDay(h.keyValue, d.provider, NOW)).toEqual({ all: 3, wrong: 0 });
+      expect(await lastRefusals(h.keyValue, d.provider)).toEqual([]);
     }
   });
 

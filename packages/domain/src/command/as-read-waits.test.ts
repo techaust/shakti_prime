@@ -14,10 +14,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.contact.update': "A customer's person: Edit",
     'crm.site.upsert': "A customer's site: Edit",
   },
-  'feat/vs-settings-systems': {
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },

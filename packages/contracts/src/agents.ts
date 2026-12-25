@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MoneySchema } from './catalogue/enums';
 import { LeadQualificationFactsSchema } from './commands/crm/ingest';
 import { EntityIdSchema, IdSchema } from './ids';
 import { ConsentChannelSchema, SegmentSchema } from './crm/enums';
@@ -208,11 +209,18 @@ export const InboxDecisionDto = z
   .strict();
 export type InboxDecisionDto = z.infer<typeof InboxDecisionDto>;
 
+/** One of an agent's settings as it was read: both null where none is set at that level. */
+export const AgentConfigAsRead = z.object({
+  autonomy: AgentAutonomySchema.nullable(),
+  dailySpendCapPaise: PaiseSchema.nullable(),
+});
+export type AgentConfigAsRead = z.infer<typeof AgentConfigAsRead>;
+
 /**
  * `agents.config.set`: one agent's autonomy, for every action type (`actionType` null) or one,
  * and its daily spend cap, for every company (`entityId` null, in a request for every company) or
  * one. Patch-style: a field left out keeps its value, null clears it, and at least one is given. A
- * cap is set on the agent's row for every action type only.
+ * cap is set on the agent's row for every action type only. `seen` is the setting as it was read.
  */
 export const SetAgentConfigInput = z
   .object({
@@ -221,6 +229,7 @@ export const SetAgentConfigInput = z
     entityId: EntityIdSchema.nullable(),
     autonomy: AgentAutonomySchema.nullable().optional(),
     dailySpendCapPaise: PaiseSchema.nullable().optional(),
+    seen: AgentConfigAsRead.strict(),
   })
   .strict()
   .refine((i) => i.autonomy !== undefined || i.dailySpendCapPaise !== undefined, {
@@ -232,6 +241,57 @@ export const SetAgentConfigInput = z
     error: 'spend_cap_per_agent',
   });
 export type SetAgentConfigInput = z.infer<typeof SetAgentConfigInput>;
+
+/** One kind of work, or (null) all of an agent's work with no choice of its own, and what it may do. */
+const AgentWorkAutonomy = z
+  .object({
+    actionType: AgentActionTypeSchema.nullable(),
+    autonomy: AgentAutonomySchema.nullable(),
+  })
+  .strict();
+type AgentWorkAutonomy = z.infer<typeof AgentWorkAutonomy>;
+const byActionType = (a: AgentWorkAutonomy, b: AgentWorkAutonomy) =>
+  (a.actionType ?? '').localeCompare(b.actionType ?? '', 'en');
+
+/**
+ * An agent's settings at one level as its page showed them: the daily spend cap, and the autonomy of
+ * all its work and of each kind it may be given one for, null for none set at this level.
+ */
+export const AgentSettingsAsRead = z.object({
+  dailySpendCapPaise: PaiseSchema.nullable(),
+  autonomies: z
+    .array(AgentWorkAutonomy)
+    .max(20)
+    .transform((all) => [...all].sort(byActionType)),
+});
+export type AgentSettingsAsRead = z.infer<typeof AgentSettingsAsRead>;
+
+/**
+ * `agents.settings.save`: one agent at one level (a company, or the group with `entityId` null, in
+ * a request for every company), its daily spend cap and the autonomy of its action types saved
+ * together. `seen` is the whole page as the person read it, and the save names only what they
+ * changed; anything on the page that is no longer so refuses all of it. `actionType` null is the
+ * agent's own autonomy, for each action type with none of its own.
+ */
+export const SaveAgentSettingsInput = z
+  .object({
+    agent: AgentRoleKeySchema,
+    entityId: EntityIdSchema.nullable(),
+    seen: AgentSettingsAsRead.strict(),
+    dailySpendCapPaise: PaiseSchema.nullable().optional(),
+    autonomies: z
+      .array(AgentWorkAutonomy)
+      .max(20)
+      .refine((all) => new Set(all.map((a) => a.actionType)).size === all.length, {
+        error: 'named_twice',
+      }),
+  })
+  .strict()
+  .refine((i) => i.dailySpendCapPaise !== undefined || i.autonomies.length > 0, {
+    path: ['autonomies'],
+    error: 'nothing_to_change',
+  });
+export type SaveAgentSettingsInput = z.infer<typeof SaveAgentSettingsInput>;
 
 /**
  * `agents.killswitch.set`: stops (or lets run again) every agent (`agent` null) or one, in every
@@ -259,6 +319,10 @@ export const AgentConfigDto = z
   })
   .strict();
 export type AgentConfigDto = z.infer<typeof AgentConfigDto>;
+
+/** What `agents.settings.save` answers: the rows it wrote, one for each setting changed. */
+export const SavedAgentSettingsDto = z.object({ settings: z.array(AgentConfigDto) }).strict();
+export type SavedAgentSettingsDto = z.infer<typeof SavedAgentSettingsDto>;
 
 /**
  * The action an agent proposes or takes: the command's input and what it is about. An action type
@@ -661,6 +725,51 @@ export const AgentActionTypeSettingDto = z
   .strict();
 
 /** One agent on the agents screen, for the request's company or for the group. */
+/**
+ * How an agent stands in one company now, from what is recorded there:
+ * - `works`: its switches are on, it has a daily limit left, and its service answers;
+ * - `stopped`: a person switched it off, there or for the group, it alone or with every agent;
+ * - `limit_spent`: it reached a daily limit today and makes no more calls until tomorrow;
+ * - `group_limit_spent`: the same, over the limit for all companies together, which one company's own
+ *   limit does not lift. Whose spend it was, and how much, is never said;
+ * - `service_down`: the AI service did not answer its latest runs there;
+ * - `no_limit`: no daily limit applies, or one of nothing, so it makes no call at all.
+ */
+export const AGENT_COMPANY_STANDINGS = [
+  'works',
+  'stopped',
+  'limit_spent',
+  'group_limit_spent',
+  'service_down',
+  'no_limit',
+] as const;
+
+export const AgentCompanyDto = z
+  .object({
+    entityId: EntityIdSchema,
+    standing: z.enum(AGENT_COMPANY_STANDINGS),
+    /** The switch that stops it, the widest when there are several; null unless `stopped`. */
+    stop: z
+      .object({
+        /** Every agent's switch, rather than this one's own. */
+        everyAgent: z.boolean(),
+        /** The group's, rather than the company's. */
+        everyCompany: z.boolean(),
+        /** Who switched it off and when; null for a stop from before that was recorded. */
+        by: z.string().nullable(),
+        at: z.iso.datetime().nullable(),
+      })
+      .strict()
+      .nullable(),
+    /** How many of its latest runs there ended without the AI service; null when none did. */
+    unanswered: z
+      .object({ runs: z.number().int().min(1), of: z.number().int().min(1) })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type AgentCompanyDto = z.infer<typeof AgentCompanyDto>;
+
 export const AgentSettingDto = z
   .object({
     agent: AgentRoleKeySchema,
@@ -678,6 +787,8 @@ export const AgentSettingDto = z
     dailySpendCapPaise: PaiseSchema.nullable(),
     /** At a company, the group's cap, which applies as well: a call passes neither. */
     groupCapPaise: PaiseSchema.nullable(),
+    /** How it stands in each company of the request, one when one is viewed. */
+    companies: z.array(AgentCompanyDto),
     spentTodayPaise: PaiseSchema,
     runsToday: z.number().int().min(0),
     actionTypes: z.array(AgentActionTypeSettingDto),
@@ -708,11 +819,46 @@ export const AgentSettingsDto = z
       .object({ windowDays: z.number().int().min(1), minUneditedShare: z.number().min(0).max(1) })
       .strict(),
     agents: z.array(AgentSettingDto),
+    /**
+     * The action types whose record in a company of the request meets the promotion rule while they
+     * still ask there: each waits for an Executive's sign-off.
+     */
+    earned: z.array(
+      z
+        .object({
+          entityId: EntityIdSchema,
+          agent: AgentRoleKeySchema,
+          actionType: AgentActionTypeSchema,
+          decided: z.number().int().min(1),
+          unedited: z.number().int().min(1),
+        })
+        .strict(),
+    ),
+    /** The request is for every active company, as a setting of the group's level needs. */
+    coversGroup: z.boolean(),
     /** Talk to Shakti: what it cost at this level, and whether the group's stop switch is on. */
     voice: VoiceSpend.extend({ stopped: z.boolean() }).strict(),
   })
   .strict();
 export type AgentSettingsDto = z.infer<typeof AgentSettingsDto>;
+
+/**
+ * What the agents spent at the level viewed, as the assistants' page heads it, in rupees (IST days):
+ * today beside the most the daily limits let them spend there (null when no agent has one), and
+ * this month so far beside last month up to the end of the same day of the month (its last day when
+ * last month was shorter). Talk to Shakti's own spend is not in it.
+ */
+export const AgentSpendSummaryDto = z
+  .object({
+    /** The company, or null for every company of the request together. */
+    entityId: EntityIdSchema.nullable(),
+    today: MoneySchema,
+    dailyLimit: MoneySchema.nullable(),
+    monthToDate: MoneySchema,
+    lastMonthToSameDay: MoneySchema,
+  })
+  .strict();
+export type AgentSpendSummaryDto = z.infer<typeof AgentSpendSummaryDto>;
 
 // --- AU1: promotion, Automatic and demotion (docs/03-roadmap-appendix/phase6.md §5) -------------
 

@@ -109,12 +109,9 @@ const {
   loadThread,
   takeOverThread: takeOver,
 } = await import('../src/actions/messaging');
-const {
-  listTallyConnectors,
-  registerTallyConnector,
-  revokeTallyConnector,
-  rotateTallyConnectorKey,
-} = await import('../src/actions/tally');
+const { registerTallyConnector, revokeTallyConnector, rotateTallyConnectorKey } =
+  await import('../src/actions/tally');
+const { tallyComputers } = await import('../src/actions/tally-computers');
 const { resetFieldCipher } = await import('../src/crypto/kms-cipher');
 const { listOrders } = await import('../src/actions/orders');
 const { listQuotes } = await import('../src/actions/quotes');
@@ -1650,9 +1647,12 @@ describe('a new key for a Tally connector (AGENTS.md §5)', () => {
     const { connector } = ok(await registerTallyConnector({ name: `Actions suite ${testTag(6)}` }));
     const connectorId = connector.id;
     const shown = async () => {
-      const found = ok(await listTallyConnectors()).find((c) => c.id === connectorId);
+      const found = ok(await tallyComputers()).computers.find(
+        (c) => c.connector.id === connectorId,
+      );
       if (found === undefined) throw new Error('the connector is not listed');
-      return { keyHint: found.keyHint, nextKeyHint: found.nextKeyHint };
+      const { keyHint, nextKeyHint } = found.connector;
+      return { keyHint, nextKeyHint };
     };
     try {
       const seen = await shown();

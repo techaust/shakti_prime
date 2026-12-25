@@ -36,8 +36,9 @@ const ASKS = `
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
     finance.expense.claim.update finance.expense.claim.submit
     projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
 
-    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -101,11 +102,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
-  },
-  'feat/vs-settings-systems': {
-    'agents.config.set': 'Settings, systems: An assistant',
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
   },
   'feat/vs-customers': {
     'crm.account.update': 'A customer: Edit',

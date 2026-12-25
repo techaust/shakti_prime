@@ -82,6 +82,7 @@ export {
   listIngestSources,
   listUnownedIngestLeads,
   readLeadQualification,
+  readWaitingLeads,
 } from './queries/crm/ingest-sources';
 export type { FoundIngestSource } from './queries/crm/ingest-sources';
 export { dialCall, recordedDndState } from './commands/calls/dial-call';
@@ -567,7 +568,7 @@ export {
   startVoiceSession,
 } from './commands/voice/sessions';
 export { setVoiceStop } from './commands/voice/stop';
-export { readVoiceStopped } from './queries/voice/stop';
+export { readVoiceStopped, readVoiceStoppedAt } from './queries/voice/stop';
 export { readVoiceSpend } from './queries/voice/spend';
 export {
   liveVoiceSession,
@@ -1253,7 +1254,7 @@ export {
   pushPlan,
   QUOTE_EXPIRY_NOTICE_MS,
 } from './notifications/push-plan';
-export { setAgentConfig, setKillSwitch } from './commands/agents/config';
+export { saveAgentSettings, setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
 export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
 export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
@@ -1273,7 +1274,8 @@ export {
   loadSizingSample,
   loadSizingShadowReport,
 } from './queries/agents/shadow-pack';
-export { readAgentSpend } from './queries/agents/spend';
+export { loadAgentSpendSummary, readAgentSpend } from './queries/agents/spend';
+export { loadAgentWeeks } from './queries/agents/record-weeks';
 export {
   addKnowledgeFile,
   archiveKnowledgeFile,
@@ -1464,6 +1466,7 @@ export {
   listTallyConnectors,
   readTallyConnectorAlerts,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
   readTallyCursor,
   shouldAlertHeldRows,
   type TallyConnectorAlertFacts,

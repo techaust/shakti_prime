@@ -73,64 +73,62 @@ export default async function JobCostsAgainstBudgetPage({
           },
         });
   return (
-    <>
-      <ReportPage
-        title={title}
-        about={<ReportAbout company={asked.company} days={days} jobs />}
-        tabs={
-          <Suspense fallback={<JobTabs tab={tab} chosen={chosen} />}>
-            <CountedJobTabs tab={tab} chosen={chosen} reading={reading} />
-          </Suspense>
-        }
-        {...(screen.can('reports.export', 'team') && days !== undefined
-          ? {
-              download: (
-                <VarianceDownload
-                  title={title}
-                  input={{
-                    report: 'job_cost_variance',
-                    entityId,
-                    filters: { ...filters, from: days.from, to: days.to },
-                  }}
-                />
-              ),
-            }
-          : {})}
-        choices={{
-          path: JOB_COST_VARIANCE_PATH,
-          chosen,
-          selects: [
-            ...(await companySelect(asked)),
-            ...(grouped
-              ? []
-              : [
-                  {
-                    param: 'segment',
-                    label: t('choices.segment'),
-                    options: [
-                      { value: '', label: t('choices.allSegments') },
-                      ...REPORT_SEGMENTS.map((value) => ({
-                        value,
-                        label: names(`segments.${value}`),
-                      })),
-                      { value: 'none', label: names('jobCostVariance.noSegment') },
-                    ],
-                  },
-                ]),
-          ],
-          period: await periodChoices(asked),
-        }}
-        usable={days !== undefined}
-      >
-        <Jobs
-          reading={reading}
-          onlyOver={tab === ''}
-          allRows={one(query.rows) === 'all'}
-          allRowsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, rows: 'all' })}
-          allJobsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, view: 'job' })}
-        />
-      </ReportPage>
-    </>
+    <ReportPage
+      title={title}
+      about={<ReportAbout company={asked.company} days={days} jobs />}
+      tabs={
+        <Suspense fallback={<JobTabs tab={tab} chosen={chosen} />}>
+          <CountedJobTabs tab={tab} chosen={chosen} reading={reading} />
+        </Suspense>
+      }
+      {...(screen.can('reports.export', 'team') && days !== undefined
+        ? {
+            download: (
+              <VarianceDownload
+                title={title}
+                input={{
+                  report: 'job_cost_variance',
+                  entityId,
+                  filters: { ...filters, from: days.from, to: days.to },
+                }}
+              />
+            ),
+          }
+        : {})}
+      choices={{
+        path: JOB_COST_VARIANCE_PATH,
+        chosen,
+        selects: [
+          ...(await companySelect(asked)),
+          ...(grouped
+            ? []
+            : [
+                {
+                  param: 'segment',
+                  label: t('choices.segment'),
+                  options: [
+                    { value: '', label: t('choices.allSegments') },
+                    ...REPORT_SEGMENTS.map((value) => ({
+                      value,
+                      label: names(`segments.${value}`),
+                    })),
+                    { value: 'none', label: names('jobCostVariance.noSegment') },
+                  ],
+                },
+              ]),
+        ],
+        period: await periodChoices(asked),
+      }}
+      usable={days !== undefined}
+    >
+      <Jobs
+        reading={reading}
+        onlyOver={tab === ''}
+        allRows={one(query.rows) === 'all'}
+        allRowsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, rows: 'all' })}
+        allJobsHref={reportAddress(JOB_COST_VARIANCE_PATH, { ...chosen, view: 'job' })}
+      />
+    </ReportPage>
   );
 }
 

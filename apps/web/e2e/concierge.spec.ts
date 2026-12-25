@@ -10,13 +10,13 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
-  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { openSuggestion } from './support/inbox';
 import { JOURNEY_SERVER_ENV } from './setup/server-env';
+import { openRecord } from './support/assistants';
 import { SNAPSHOT_COMPANY, SNAPSHOT_LEADS, WHATSAPP } from './support/users';
 import { deliveryFrom, postDelivery, signatureOf } from './support/whatsapp-delivery';
 
@@ -152,12 +152,7 @@ test.describe('the WhatsApp assistant report, as an Executive', () => {
   test.use(signedInAs('executive'));
 
   test('lists each draft beside what the team sent', async ({ page }) => {
-    await page.goto('/admin/agents');
-    await showCompany(page, SNAPSHOT_COMPANY.name);
-    await page.getByRole('link', { name: 'WhatsApp drafts' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'What the WhatsApp assistant drafted', level: 1 }),
-    ).toBeVisible();
+    await openRecord(page, SNAPSHOT_COMPANY.name, 'WhatsApp replies');
     const summary = page.getByRole('region', { name: 'Its drafts' });
     await expect(summary.getByText('1 draft', { exact: true })).toBeVisible();
     const grid = dataGrid(page, 'Drafts, newest first');
@@ -169,7 +164,7 @@ test.describe('the WhatsApp assistant report, as an Executive', () => {
     await expect(row).toContainText(WHATSAPP.snapshot.message);
     await expect(row).toContainText(CONCIERGE_JOURNEY.shadowDraft);
     await expect(row).toContainText('Nothing sent yet');
-    await expect(row).toContainText('Recorded in shadow');
+    await expect(row).toContainText('Recorded while practising');
     await expectNoAxeViolations(page);
     // The seed's one draft alone, refreshed on every run: its time is masked.
     await snap(page, 'concierge-report', { element: grid, mask: [grid.locator('time')] });

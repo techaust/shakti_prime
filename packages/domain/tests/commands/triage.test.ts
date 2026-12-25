@@ -544,7 +544,13 @@ describe('agents.config.set and the shadow-only kinds', () => {
         runCommand(
           setAgentConfig,
           { context, audit, outbox },
-          { agent: 'agent:triage', actionType, entityId: ENTITY, autonomy: 'suggest' },
+          {
+            agent: 'agent:triage',
+            actionType,
+            entityId: ENTITY,
+            autonomy: 'suggest',
+            seen: { autonomy: null, dailySpendCapPaise: null },
+          },
         ),
       );
       await expect(attempt).rejects.toMatchObject({

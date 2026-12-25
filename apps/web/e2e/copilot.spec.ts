@@ -8,11 +8,11 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
-  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { openRecord } from './support/assistants';
 import { heldSends } from './support/held-sends';
 import { expectOpen, leadHeading, openLead, searchFor, unfoldList } from './support/lead-work';
 import { signInThroughScreens } from './support/sign-in';
@@ -32,7 +32,7 @@ const OTHER_PROJECT: Record<ProjectName, ProjectName> = {
   phone: 'desktop-light',
 };
 
-const panel = (page: Page) => page.getByRole('region', { name: 'The Co-pilot suggests' });
+const panel = (page: Page) => page.getByRole('region', { name: 'Call notes' });
 
 // In order, one test after the other: the report counts what the callers did with the
 // suggestions, and the tele-caller's journey approves one and rejects another, so the report's
@@ -61,7 +61,7 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
 
     // The suggested outcome is marked among the outcomes, and nothing is saved.
     const marked = page.getByText(
-      'The marked call result is the one the Co-pilot suggests. You choose.',
+      'The highlighted call result is the one the assistant suggests. You choose.',
     );
     await expect(marked).toBeVisible();
     const noteId = await marked.getAttribute('id');
@@ -120,7 +120,9 @@ test.describe('the Caller Co-pilot as a tele-caller', () => {
     const ask = page.getByRole('menuitem', { name: 'Ask for a short summary' });
     await more.click();
     await ask.click();
-    await expect(page.getByText('The Co-pilot is writing a brief.', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText('The assistant is writing a brief.', { exact: true }),
+    ).toBeVisible();
     await more.click();
     await expect(page.getByRole('menuitem', { name: 'Open the customer' })).toBeVisible();
     await expect(ask).toHaveCount(0);
@@ -235,12 +237,7 @@ test.describe('the Co-pilot report as an Executive', () => {
   test.use(signedInAs('executive'));
 
   test('shows the summaries callers did not see, beside what they saved', async ({ page }) => {
-    await page.goto('/admin/agents');
-    await showCompany(page, 'Shakti Supreme');
-    await page.getByRole('link', { name: 'Co-pilot report' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'What the Co-pilot suggested', level: 1 }),
-    ).toBeVisible();
+    await openRecord(page, 'Shakti Supreme', 'Call notes');
     await expect(page.getByRole('heading', { name: 'How often callers agreed' })).toBeVisible();
     // The seed's summaries written under Needs approval were seen by the callers: left out.
     await expect(

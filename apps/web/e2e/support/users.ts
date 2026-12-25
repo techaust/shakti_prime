@@ -587,7 +587,7 @@ export const KILL_SWITCH = {
  */
 export const AUTONOMY = {
   company: { entityId: 4, name: 'RCREF' },
-  agent: 'Caller Co-pilot',
+  agent: 'Call notes',
   action: 'Record details the customer gave',
   demoted: 'Add a follow-up task',
   project: 'desktop-light',
