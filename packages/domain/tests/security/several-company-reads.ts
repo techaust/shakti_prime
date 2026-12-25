@@ -417,6 +417,12 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     word: 'no team rule',
     reason: 'Projects and their papers are read by company or by who works on the project.',
     calls: {
+      'apps/web/src/actions/project-board.ts': [
+        'loadBoardPeople listProjectBoardPeople',
+        'loadContracts listContracts',
+        'loadFinishedProjects listFinishedProjects',
+        'loadProjectBoard readProjectBoard',
+      ],
       'apps/web/src/actions/document-collection.ts': [
         'loadWaitingDocumentCounts waitingDocumentCounts',
       ],

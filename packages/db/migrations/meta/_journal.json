@@ -3396,6 +3396,27 @@
       "when": 1798156701088,
       "tag": "0484_dealer_credit_positions_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 485,
+      "version": "7",
+      "when": 1798156702088,
+      "tag": "0485_vs_projects_handed_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1798156703088,
+      "tag": "0486_vs_projects_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1798156704088,
+      "tag": "0487_vs_projects_fix_round",
+      "breakpoints": true
     }
   ]
 }

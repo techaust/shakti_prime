@@ -137,11 +137,7 @@ import {
   readDocument,
 } from '../../src/queries/documents/documents';
 // J7 document collection on WhatsApp.
-import {
-  listDocumentQueue,
-  readDocumentSettings,
-  readProjectDocumentAsks,
-} from '../../src/queries/documents/queue';
+import { listDocumentQueue, readDocumentSettings } from '../../src/queries/documents/queue';
 // U2 purchase orders and goods receipt.
 import {
   getPurchaseOrder,
@@ -417,12 +413,7 @@ import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
 import { recordIsHere } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
-import {
-  cmcRegisterCounts,
-  getProjectHandover,
-  listCmcRegister,
-  listProjectMilestoneSends,
-} from '../../src/queries/projects/handover';
+import { getProjectHandover, listProjectMilestoneSends } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import {
@@ -489,12 +480,19 @@ import { readScreenPop } from '../../src/queries/calls/screen-pop';
 import {
   accountProjects,
   getProject,
-  listProjectFilters,
   listProjectPeople,
-  listProjects,
   listProjectTemplates,
   orderProject,
 } from '../../src/queries/projects/list-projects';
+import {
+  listContracts,
+  listFinishedProjects,
+  readProjectBoard,
+  listProjectBoardPeople,
+  readProjectWait,
+} from '../../src/queries/projects/project-board';
+import { readProjectPapers } from '../../src/queries/projects/project-papers';
+import { listProjectStaff } from '../../src/queries/projects/project-staff';
 // J6 QC and cost lines
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
@@ -657,10 +655,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J3: a customer's documents, one document and the company's requirements.
   listCustomerDocuments: (ctx) => listCustomerDocuments(ctx, { entityId: 1, accountId: newId() }),
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
-  // J7: the documents waiting for a person and a project's asks.
+  // J7: the documents waiting for a person.
   listDocumentQueue: (ctx) => listDocumentQueue(ctx, { entityId: 1 }),
-  readProjectDocumentAsks: (ctx) =>
-    readProjectDocumentAsks(ctx, { entityId: 1, projectId: newId() }),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
@@ -1089,11 +1085,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listReservations: (ctx) => listReservations(ctx, { entityId: 1, itemId: newId() }),
   listItemBackorders: (ctx) => listItemBackorders(ctx, { entityId: 1, itemId: newId() }),
   // J1 projects
-  listProjects: (ctx) => listProjects(ctx, { entityId: 1, limit: 20 }),
-  listProjectFilters: (ctx) => listProjectFilters(ctx, { entityId: 1 }),
   getProject: (ctx) => getProject(ctx, { entityId: 1, projectId: newId() }),
   listProjectTemplates: (ctx) => listProjectTemplates(ctx, { entityId: 1 }),
   listProjectPeople: (ctx) => listProjectPeople(ctx, { entityId: 1 }),
+  // What the projects wait for, across the request's companies, and one project's papers and people.
+  readProjectBoard: (ctx) => readProjectBoard(ctx, { view: 'going', q: 'parity' }),
+  listProjectBoardPeople: (ctx) => listProjectBoardPeople(ctx),
+  readProjectWait: (ctx) => readProjectWait(ctx, { entityId: 1, projectId: newId() }),
+  listFinishedProjects: (ctx) => listFinishedProjects(ctx, {}),
+  listContracts: (ctx) => listContracts(ctx, {}),
+  readProjectPapers: (ctx) => readProjectPapers(ctx, { entityId: 1, projectId: newId() }),
+  listProjectStaff: (ctx) => listProjectStaff(ctx, { entityId: 1, projectId: newId() }),
   // J4: a project's subsidy flow (the tab's read and the commands' answer) and the gates waiting.
   getSubsidyFlow: (ctx) => getSubsidyFlow(ctx, { entityId: 1, projectId: newId() }),
   readSubsidyFlow: (ctx) => readSubsidyFlow(ctx.tx, 1, newId()),
@@ -1101,7 +1103,6 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // J11: the Handover tab, its milestones' outcomes, and the CMC register with its counts.
   getProjectHandover: (ctx) => getProjectHandover(ctx, { entityId: 1, projectId: newId() }),
   listProjectMilestoneSends: (ctx) => listProjectMilestoneSends(ctx, newId()),
-  listCmcRegister: (ctx) => listCmcRegister(ctx, { entityId: 1, state: 'due' }),
   // J10: a project's packs for the electricity company, and the render worker's print loader.
   listDiscomPacks: (ctx) => listDiscomPacks(ctx, { entityId: 1, projectId: newId() }),
   loadDiscomPackForPrint: (ctx) => loadDiscomPackForPrint(ctx, newId()),
@@ -1148,8 +1149,6 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // P45: the vendors of a name, asked before one without a GSTIN is added.
   findVendorsNamed: (ctx) => findVendorsNamed(ctx, { name: 'Parity vendor' }),
-  // J11: the CMC register's counts by state.
-  cmcRegisterCounts: (ctx) => cmcRegisterCounts(ctx, { entityId: 1 }),
   // D2: a code scanned on the picking screen, for a line no dispatch has.
   resolveDispatchScan: (ctx) =>
     resolveDispatchScan(ctx, {

@@ -280,6 +280,7 @@ export {
   PROJECT_SEGMENTS,
   MILESTONE_STATES,
   DEFAULT_PROJECT_STEPS,
+  PROJECT_ORDER_CANCELLED_REASON,
 } from './contract-values-by-area/projects';
 
 // Customer loans.

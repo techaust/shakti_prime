@@ -1411,7 +1411,7 @@ const eventCatalogue = {
   'projects.project.milestone_completed': {
     meaning:
       "A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step.",
-    emittedBy: ['projects.milestone.complete'],
+    emittedBy: ['projects.milestone.complete', 'projects.qc.signoff'],
     subscribed: true,
     payload: z.object({ accountId: IdSchema, milestoneId: IdSchema }).strict(),
   },
