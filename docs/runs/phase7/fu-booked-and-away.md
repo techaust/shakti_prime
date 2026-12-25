@@ -226,9 +226,17 @@ Points 1 to 6 are built on the approved table, at the tips `join/two` `d0cdab2de
 
 The skipped cases are those the specs keep for another screen.
 
-*Open:* the whole lint once more.
+*After the journeys, at `484abc76c`:* the whole `pnpm lint` passed; Prettier over the slice's files and `copy-lint` clean; the web folders `my-work`, `schedule` and `projects` 148 passed; `leave-withdrawal`, `subsidy`, `booked-and-away`, `who-decides` and `schedule` of the commands' suites 213 passed (5 files). Only this run file changed after it. An earlier folder lint of today ended in a crash of node for want of memory and yet said 0, so the whole lint above is the one that counts.
 
-*Next step, for somebody new to the slice:* with an empty database on the slot's port and the build of this commit (`pnpm build`), run `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test --project=desktop-light` over `admin`, `booked-and-away`, `error-words`, `expenses`, `hr`, `job-costs`, `my-work`, `orders-without-prices`, `person-leaves`, `project-visits`, `projects`, `salary-sheet`, `schedule`, `settings-people` and `who-sees-pay`, then `booked-and-away`, `schedule` and `project-visits` in `desktop-dark` and `phone`. Mend what fails, then the review.
+*Pictures:* every one the journeys took on the schedule was looked at, and *Somebody else has to go* with five visits, folded and open, on the phone and in dark. For that picture an engineer was taken off his projects in the local test database, which is therefore used.
+
+*Open:* nothing of the brief. `typed-commas.test.ts` fails on this branch until `bed1f27f3` is taken in. The security suite was not run whole again after `83b271ff6`, since only one test, formatting and the types of one test changed.
+
+*Next step, for somebody new to the slice:* the review, on the base `join/two` `d0cdab2de`; then `join/two` is taken in as said below, and the security suite and the journeys run once on what comes out.
+
+*For the lead, seen beside the slice and not mended here:*
+- The shell's top bar is 18 px wider than a phone's screen at twice the text once the bell's count has two digits.
+- `pnpm exec <tool>` from the repository's root answers 0 when the tool crashes (tried with a process that aborts). A lint of one folder run that way can look clean and be none; `pnpm lint`, the type checks, the suites and `pnpm --filter … exec` answer rightly.
 
 *For the lead, the join to come:* `join/two` is at `bed1f27f3`, with `feat/vs-leads` in it, and is not taken in. It takes migration number 0511, so the slice's one migration moves to the next number after it. It conflicts in `en.json`, `as-read-list.test.ts`, the migrations' journal and snapshot, and the two generated documents in `docs/data`.
 
