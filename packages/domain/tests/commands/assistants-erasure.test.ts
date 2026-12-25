@@ -27,12 +27,14 @@ import { databaseAuditSink as audit } from '../../src/audit/sink';
 import { runCommand } from '../../src/command/run-command';
 import { approveInboxItem } from '../../src/commands/agents/inbox';
 import { recordAgentRun } from '../../src/commands/agents/record-run';
+import { anonymiseStaleLeads } from '../../src/commands/crm/anonymise-stale-leads';
 import { deleteVoiceNote } from '../../src/commands/messaging/voice-notes';
 import { privacyExportRecords } from '../../src/commands/privacy/export';
 import { exportPrivacyRequest } from '../../src/commands/privacy/requests';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { loadConciergeDraft } from '../../src/queries/agents/concierge';
 import { listInbox } from '../../src/queries/agents/inbox';
+import { countStaleLeads } from '../../src/queries/crm/stale-leads';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import {
@@ -126,8 +128,7 @@ async function suggestion(s: {
   await asMigrator((m) =>
     m.begin(async (tx) => {
       const input = tx.json(s.input);
-      const changed =
-        s.state === 'edited' ? tx.json((s.decided ?? {})) : null;
+      const changed = s.state === 'edited' ? tx.json(s.decided ?? {}) : null;
       await tx`insert into agent_runs (id, entity_id, agent, principal_id, purpose, action_type, outcome, request_id)
         values (${made.run}, 1, ${s.agent}, ${by}, 'assistants suite', ${s.type}, 'proposed', ${made.run})`;
       await tx`insert into agent_run_traces (id, entity_id, run_id, agent, subject_type, subject_id, thread_id, calls_json)
@@ -698,7 +699,7 @@ describe('the person’s copy', () => {
     const records = await asPrincipal(workers, ({ tx }) =>
       privacyExportRecords({ tx }, 1, requestId, fileId),
     );
-    const sent = (records?.messages ?? []);
+    const sent = records?.messages ?? [];
     expect(sent.find((m) => m.kind === 'template')).toMatchObject({
       direction: 'outbound',
       text: null,
@@ -822,6 +823,123 @@ describe('only what is the person’s own', () => {
     expect(await placesOf(allOf(c))).toEqual([]);
     expect(await rowsBy('agent_run_traces', 'id', s?.trace ?? '')).toEqual([]);
     expect((await placesOf(allOf(elsewhere))).length).toBeGreaterThan(0);
+  });
+
+  describe('a chat matched to no customer', () => {
+    /** A chat of the person's number that nobody tied to a customer, with its suggestions. */
+    const unmatched = async (c: Customer, words = c.personName) => {
+      const talk = await chat({ ...c, personName: words }, { account: null });
+      return { talk, made: await drafts(newId(), talk, words) };
+    };
+    const kindsAsked = (asked: { kind: string }[]) => asked.map((i) => i.kind);
+
+    it('found by the person’s number, goes with its messages, file, suggestions and trace', async () => {
+      const c = await customer();
+      const { talk, made } = await unmatched(c);
+      const done = await erase({ kind: 'contact', id: c.person }, 'erase');
+      expect(kindsAsked(done.asked)).not.toContain('chat');
+      expect(done.erased).toMatchObject({ chats: 1, messages: 8, assistant_drafts: 2 });
+      expect(await placesOf(allOf(c))).toEqual([]);
+      for (const s of made) expect(await rowsBy('agent_run_traces', 'id', s.trace)).toEqual([]);
+      expect(await rowOf('whatsapp_threads', talk.thread)).toMatchObject({ wa_id: null });
+      expect(await rowOf('files', talk.file)).toMatchObject({
+        name: 'Erased file',
+        bytes_pending: true,
+      });
+    });
+
+    it('on a number somebody else has too, is asked about; kept, it stays whole and the answer says so', async () => {
+      const c = await customer();
+      const family = await customer({ phone: c.phone });
+      const { talk, made } = await unmatched(c, 'Anybody');
+      const before = await everything(talk, made);
+      const done = await erase({ kind: 'contact', id: c.person }, 'keep');
+      expect(kindsAsked(done.asked)).toEqual(['chat']);
+      expect(done.asked[0]).toMatchObject({
+        recordId: talk.thread,
+        closed: null,
+        customer: null,
+        text: 'This is Anybody',
+      });
+      expect(done.kept).toContainEqual({ record: 'chats', count: 1, reason: 'may_be_others' });
+      expect(await everything(talk, made)).toEqual(before);
+      expect((await placesOf(allOf(family))).length).toBeGreaterThan(0);
+    });
+
+    it('on such a number, chosen to be erased, goes, and nothing of the other person with it', async () => {
+      const c = await customer();
+      const family = await customer({ phone: c.phone });
+      const theirs = await rowsBy('contact_phones', 'contact_id', family.person);
+      const { talk } = await unmatched(c);
+      const done = await erase({ kind: 'contact', id: c.person }, 'erase');
+      expect(kindsAsked(done.asked)).toEqual(['chat']);
+      expect(done.erased).toMatchObject({ chats: 1, messages: 8, assistant_drafts: 2 });
+      expect(await rowOf('whatsapp_threads', talk.thread)).toMatchObject({ wa_id: null });
+      expect(await placesOf([c.name, c.personName])).toEqual([]);
+      expect(await rowsBy('contact_phones', 'contact_id', family.person)).toEqual(theirs);
+    });
+
+    /** The chat and its messages dated 2001; `nobodys`: the number is no customer's any more. */
+    const old = async (c: Customer, talk: Chat, nobodys: boolean) =>
+      asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          const at = '2001-06-01T00:00:00Z';
+          await tx`update whatsapp_threads set created_at = ${at}, updated_at = ${at}, last_inbound_at = ${at}
+                    where id = ${talk.thread}`;
+          await tx`update whatsapp_messages set created_at = ${at} where thread_id = ${talk.thread}`;
+          if (nobodys) {
+            await tx`update contact_phones set e164 = ${`+91${testPhone()}`} where contact_id = ${c.person}`;
+          }
+        }),
+      );
+    /** The clean-up's last batch of the company: no lead is left to look at. */
+    const lastBatch = { entityId: 1, after: { at: '2999-01-01T00:00:00Z', id: newId() } };
+    const night = () =>
+      run<{ examined: number; chats: number; failedChats: number }>(
+        workers,
+        anonymiseStaleLeads,
+        lastBatch,
+      );
+
+    it('goes at the clean-up once nobody wrote for the period and no customer has the number', async () => {
+      const [c, busy, known] = [await customer(), await customer(), await customer()];
+      const gone = await unmatched(c, 'Somebody Gone');
+      const recent = await unmatched(busy);
+      const matched = await unmatched(known);
+      await old(c, gone.talk, true);
+      await old(busy, recent.talk, true);
+      await old(known, matched.talk, false);
+      // One word of ours in the period keeps the chat, as one of theirs would.
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`update whatsapp_messages set created_at = now()
+                    where id = ${recent.talk.messages.typed ?? ''}`;
+        }),
+      );
+      const kept = [
+        await everything(recent.talk, recent.made),
+        await everything(matched.talk, matched.made),
+      ];
+      const counted = await asPrincipal(workers, (ctx) => countStaleLeads(ctx, lastBatch));
+      expect(counted).toMatchObject({ examined: 0, chats: 1 });
+      expect((await placesOf(['Somebody Gone'])).length).toBeGreaterThan(0);
+
+      expect(await night()).toMatchObject({ examined: 0, chats: 1, failedChats: 0 });
+      expect(await placesOf(['Somebody Gone', c.phone.slice(1)])).toEqual([]);
+      expect(await rowOf('whatsapp_threads', gone.talk.thread)).toMatchObject({ wa_id: null });
+      expect(await rowOf('files', gone.talk.file)).toMatchObject({ bytes_pending: true });
+      expect(await rowsBy('audit_logs', 'aggregate_id', gone.talk.thread)).toMatchObject([
+        { command: 'crm.lead.anonymise', aggregate_type: 'whatsapp_thread' },
+      ]);
+      expect([
+        await everything(recent.talk, recent.made),
+        await everything(matched.talk, matched.made),
+      ]).toEqual(kept);
+      // Another night finds nothing left to do.
+      expect(await night()).toMatchObject({ chats: 0, failedChats: 0 });
+    });
   });
 
   it('erasing or cleaning a second time changes nothing more', async () => {

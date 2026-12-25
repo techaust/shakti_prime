@@ -390,15 +390,21 @@ function TextDialog({
  */
 export function AnswerDialog({
   erasure,
+  askDays,
   ...props
-}: DialogProps & { entityId: number; requestId: string; erasure: PrivacyErasure | null }) {
+}: DialogProps & {
+  entityId: number;
+  requestId: string;
+  erasure: PrivacyErasure | null;
+  askDays: number;
+}) {
   const t = useTranslations('privacy.dialogs');
   const draft = useAnswerDraft();
   return (
     <TextDialog
       mode="answer"
       {...props}
-      start={erasure === null ? undefined : draft(erasure, ANSWER_MAX)}
+      start={erasure === null ? undefined : draft(erasure, ANSWER_MAX, askDays)}
       note={erasure === null ? undefined : t('answerKept')}
     />
   );

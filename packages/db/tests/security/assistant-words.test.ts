@@ -78,7 +78,8 @@ describe('app.erase_assistant_words()', () => {
           from pg_roles r, pg_proc p join pg_namespace n on n.oid = p.pronamespace
          where n.nspname = 'app'
            and p.proname in ('erase_assistant_words', 'assistant_word_keys', 'records_gone',
-                             'agent_actions_refuse_gone', 'agent_run_traces_skip_gone')
+                             'agent_actions_refuse_gone', 'agent_run_traces_skip_gone',
+                             'privacy_unmatched_chats', 'privacy_unmatched_to_erase')
            and r.rolname in ('app_user', 'app_reader', 'readonly_reporter', 'auth_service',
                              'outbox_publisher', 'webhook_receiver')
            and has_function_privilege(r.oid, p.oid, 'execute')`,
@@ -348,6 +349,9 @@ describe('after the records are gone', () => {
         return answers;
       });
     expect(await sentFor(other)).toEqual([true, true]);
-    expect(await sentFor(mine)).toEqual([false, false]);
+    expect(
+      await sentFor(mine),
+      'app.whatsapp_claim_send() takes no message of a chat with no number, of any kind',
+    ).toEqual([false, false]);
   });
 });

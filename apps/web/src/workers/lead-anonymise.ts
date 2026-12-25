@@ -77,6 +77,8 @@ export async function runLeadAnonymise(
     joinedCustomers: 0,
     kept: 0,
     failedCustomers: 0,
+    chats: 0,
+    failedChats: 0,
   };
   let after: LeadRetentionCursor | null = body.after ?? null;
   for (let entityId = body.entityId ?? 1; ; entityId += 1) {
@@ -117,6 +119,7 @@ export async function runLeadAnonymise(
           { name: 'countStaleLeads' },
         );
         result.anonymised += batch.stale;
+        result.chats += batch.chats;
         result.examined += batch.examined;
         after = batch.next;
       } else {
@@ -137,6 +140,15 @@ export async function runLeadAnonymise(
             requestId,
             entityId,
             failedCustomers: batch.failedCustomers,
+          });
+        }
+        result.chats += batch.chats;
+        if (batch.failedChats > 0) {
+          result.failedChats += batch.failedChats;
+          logger.log('error', 'crm.anonymise_chats_failed', {
+            requestId,
+            entityId,
+            failedChats: batch.failedChats,
           });
         }
         after = batch.next;

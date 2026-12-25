@@ -868,6 +868,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.scheduled_jobs()',
       // Why nobody reviewed a sizing outside its limits, for the lead's readers.
       'app.sizing_review_gap(uuid)',
+      // And the chats matched to no customer, which the same dry run counts.
+      'app.stale_chats(smallint,integer,integer)',
       // The retention job's dry run counts a company's stale leads on the reader pool, as the
       // worker (lead-anonymise.test.ts); the anonymisation itself is app_user's alone.
       'app.stale_leads(smallint,integer,timestamp with time zone,uuid,integer)',

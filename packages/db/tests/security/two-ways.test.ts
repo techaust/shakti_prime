@@ -106,6 +106,27 @@ describe('the erasure asked for and the clean-up', () => {
       }
     }
   });
+
+  it('empty a chat with no customer, of which no lead tells the clean-up, as they do any other', () => {
+    const chats = [
+      ...ONE_PLACE_TABLES,
+      'agent_run_traces',
+      'document_intakes',
+      'files',
+      'visit_offers',
+      'whatsapp_threads',
+    ];
+    const ofAChat = (name: string) =>
+      [...emptiedBy(name, bodies).keys()]
+        .filter((what) => chats.some((t) => what.startsWith(`${t}.`) || what.startsWith(`${t} `)))
+        .sort();
+    const alone = ofAChat('app.anonymise_stale_chats');
+    expect(alone).toEqual(ofAChat(TWO_WAYS.cleanUp));
+    expect(alone.length).toBeGreaterThan(chats.length);
+    expect(
+      sqlUse(bodyOf('app.anonymise_stale_chats')).calls.filter((c) => c === ONE_PLACE),
+    ).toHaveLength(1);
+  });
 });
 
 describe('emptied', () => {

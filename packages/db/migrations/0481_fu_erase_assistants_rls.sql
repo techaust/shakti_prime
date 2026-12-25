@@ -457,7 +457,268 @@ create trigger agent_run_traces_skip_gone before insert on public.agent_run_trac
   for each row execute function app.agent_run_traces_skip_gone();
 --> statement-breakpoint
 
--- 9. The erasure somebody asked for, as it stood, with that one call in place of its own statements
+-- 9. A chat matched to no customer holds a number and no more than that, so it is found by the number.
+
+-- The chats with no customer on a number of these people, read before the numbers go: 'asker' where
+-- nobody else still known has the number, else 'unclear', which is asked about.
+create or replace function app.privacy_unmatched_chats(p_people uuid[])
+  returns table (id uuid, entity_id smallint, at timestamptz, whose text)
+  language sql stable set search_path = '' as $$
+  select h.id, h.entity_id, greatest(h.last_inbound_at, h.created_at),
+         case when app.privacy_number_of(null, h.wa_id, p_people) then 'asker' else 'unclear' end
+    from public.whatsapp_threads h
+   where h.account_id is null
+     and h.wa_id = any (array(select pg_catalog.substr(p.e164, 2) from public.contact_phones p
+                               where p.contact_id = any (p_people)))
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_unmatched_chats(uuid[]) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+
+-- Those of them an erasure takes: the asker's own, and those the person who handles the request
+-- chose to erase (p_told, the rows of app.privacy_erasure_items()).
+create or replace function app.privacy_unmatched_to_erase(p_people uuid[], p_told jsonb) returns uuid[]
+  language sql stable set search_path = '' as $$
+  select array(
+    select u.id from app.privacy_unmatched_chats(p_people) u
+     where u.whose = 'asker'
+        or exists (select 1 from pg_catalog.jsonb_array_elements(p_told) x
+                    where x.value ->> 'kind' = 'chat' and x.value ->> 'record_id' = u.id::text
+                      and x.value ->> 'choice' = 'erase'))
+$$;
+--> statement-breakpoint
+revoke execute on function app.privacy_unmatched_to_erase(uuid[], jsonb) from public, readonly_reporter, app_user, app_reader;
+--> statement-breakpoint
+
+-- What the case shows before an erasure, as it stood, with those chats.
+create or replace function app.privacy_erasure_items(p_entity smallint, p_request uuid)
+  returns table (kind text, record_id uuid, entity_id smallint, at timestamptz, names_asker boolean,
+                 choice text, uploaded_by uuid, joined_into uuid, whose text, order_id uuid,
+                 order_no text, said text, version text)
+  language plpgsql stable security definer set search_path = '' as $$
+#variable_conflict use_column
+declare
+  r public.privacy_requests%rowtype;
+  v record;
+  v_phones uuid[];
+  v_open uuid[];
+  v_since timestamptz;
+  v_before uuid[];
+begin
+  if app.user_id() is null or not app.has_perm('privacy.write:entity') then
+    raise exception 'privacy.write is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  select * into r from public.privacy_requests pr where pr.id = p_request and pr.entity_id = p_entity;
+  if not found or r.kind <> 'erasure' or r.state <> 'in_progress' or r.subject_kind = 'employee'
+     or (r.erased_at is not null and r.erasure_json -> 'reach' is null) then
+    return;
+  end if;
+  select * into v from app.privacy_case_reach(p_entity, p_request);
+  if v.before is null and r.subject_kind = 'lead' and app.privacy_several_people(v.full_accounts) then
+    return;
+  end if;
+  v_phones := array(select p.id from public.contact_phones p where p.contact_id = any (v.people));
+  v_open := app.privacy_open_orders(v.full_accounts || v.person_accounts);
+  if v.before is not null then
+    -- Nothing can be done yet while every order it waits for is still open.
+    if not app.privacy_can_finish(p_request) then
+      return;
+    end if;
+    v_since := (v.before ->> 'at')::timestamptz;
+    v_before := app.privacy_ids(v.before, 'theirs') || app.privacy_ids(v.before, 'kept')
+      || app.privacy_ids(v.before, 'near');
+  end if;
+  return query
+    with shown as (
+      -- On the customers others share, by whose each is.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose
+        from app.privacy_shared_records(v.person_accounts, v.people, v.before) s
+       where s.whose in ('unclear', 'asker')
+      union all
+      -- On a customer that is theirs alone, everything.
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, 'asker'
+        from app.privacy_shared_records(v.full_accounts, v.people, v.before) s
+       where s.kind <> 'customer'
+         and (s.kind <> 'lead' or exists (select 1 from public.opportunities o
+                                           where o.id = s.record_id and o.anonymised_at is null))
+      union all
+      select 'customer', a.id, null, a.created_at, false, 'asker'
+        from public.accounts a where a.id = any (v.full_accounts) and a.name <> ''
+      union all
+      -- On any other, by a number that is theirs alone.
+      select 'chat', h.id, h.entity_id, greatest(h.last_inbound_at, h.created_at), false, 'asker'
+        from public.whatsapp_threads h
+       where h.contact_phone_id = any (v_phones) and h.wa_id is not null
+         and not (coalesce(h.account_id = any (v.full_accounts || v.person_accounts), false))
+         and app.privacy_number_of(h.contact_phone_id, h.wa_id, v.people)
+      union all
+      select 'call', pc.id, pc.entity_id, pc.started_at, false, 'asker'
+        from public.provider_calls pc join public.opportunities o on o.id = pc.opportunity_id
+       where pc.contact_phone_id = any (v_phones)
+         and not (o.account_id = any (v.full_accounts || v.person_accounts))
+         and app.privacy_number_of(pc.contact_phone_id, null, v.people)
+      union all
+      -- And the chats with no customer on their numbers.
+      select 'chat', u.id, u.entity_id, u.at, false, u.whose from app.privacy_unmatched_chats(v.people) u),
+    listed as (
+      select s.kind, s.record_id, s.entity_id, s.at, s.names_asker, s.whose, n.id as order_id
+        from shown s
+        left join lateral (
+          select so.id from public.sales_orders so
+           where s.kind in ('customer', 'lead', 'order') and so.id = any (v_open)
+             and case s.kind when 'order' then so.id = s.record_id
+                             when 'lead' then so.opportunity_id = s.record_id
+                             when 'customer' then s.record_id
+                               in (so.account_id, app.customer_of_record(so.account_id, 'allOrders', so.id))
+                             else false end
+           order by so.created_at, so.id limit 1) n on true
+       where ((s.kind = any (app.privacy_asked_kinds())
+               and (s.kind <> 'call' or app.privacy_call_holds(s.record_id)))
+              or (s.kind = 'order' and s.whose = 'asker' and n.id is not null))
+         and (v_since is null
+              or (s.at > v_since and s.kind <> 'customer' and not (s.record_id = any (v_before)))
+              or (s.kind in ('customer', 'site') and app.privacy_changed_since(v.before, s.kind, s.record_id)))
+      union all
+      select 'person', c.id, null, c.created_at, false,
+             case when c.id = any (v.people) then 'asker' else 'other' end, null
+        from public.contacts c
+       where c.name <> ''
+         and (c.id = any (v.people)
+              or exists (select 1 from public.account_contacts ac
+                          where ac.contact_id = c.id and ac.account_id = any (v.person_accounts)))),
+    said as (
+      select l.*, case when l.whose = 'unclear' then app.privacy_item_said(p_request, l.kind, l.record_id) end as said
+        from listed l)
+    select l.kind, l.record_id, l.entity_id, l.at, l.names_asker, i.choice,
+           case l.kind when 'upload' then (select f.created_by from public.files f where f.id = l.record_id) end,
+           case l.kind when 'customer' then
+             (select a from pg_catalog.unnest(v.person_accounts) a
+               where l.record_id = any (app.joined_customers(array[a]))
+                 and not exists (select 1 from public.customer_merges cm
+                                  where cm.merged_account_id = a and cm.undone_at is null)
+               order by a limit 1) end,
+           l.whose, l.order_id, so.so_no, l.said,
+           pg_catalog.md5(pg_catalog.string_agg(
+             pg_catalog.concat_ws(':', l.kind, l.record_id, l.whose, l.order_id, l.said), ' ')
+             over (order by l.kind, l.record_id, l.whose
+                   rows between unbounded preceding and unbounded following))
+      from said l
+      left join public.sales_orders so on so.id = l.order_id
+      left join public.privacy_request_items i
+        on l.whose = 'unclear' and i.request_id = p_request and i.kind = l.kind and i.record_id = l.record_id
+       and i.said = l.said
+     order by pg_catalog.array_position(app.privacy_asked_kinds(), l.kind), l.at, l.record_id;
+end
+$$;
+--> statement-breakpoint
+
+-- The clean-up goes by leads, and such a chat has none. The chats of one company with no customer,
+-- none of whose number is on record, in which nobody wrote for the whole period, theirs or ours.
+create or replace function app.stale_chats(p_entity smallint, p_months integer, p_limit integer)
+  returns setof uuid
+  language plpgsql stable security definer set search_path = '' as $$
+declare
+  v_cutoff timestamptz;
+begin
+  if app.user_id() is null or not app.has_perm('crm.retention.run:entity') then
+    raise exception 'crm.retention.run is required' using errcode = '42501';
+  end if;
+  if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
+    raise exception 'the company is outside the request' using errcode = '42501';
+  end if;
+  if p_months is null or p_months < 12 or p_months > 120 then
+    raise exception 'the retention period must be between 12 and 120 months'
+      using errcode = '22023';
+  end if;
+  v_cutoff := pg_catalog.now() - pg_catalog.make_interval(months => p_months);
+  return query
+    select t.id from public.whatsapp_threads t
+     where t.account_id is null and t.entity_id = p_entity and t.wa_id is not null
+       and t.created_at < v_cutoff
+       and (t.last_inbound_at is null or t.last_inbound_at < v_cutoff)
+       and not exists (select 1 from public.whatsapp_messages m
+                        where m.thread_id = t.id and m.created_at >= v_cutoff)
+       and not exists (select 1 from public.contact_phones p where p.e164 = '+' || t.wa_id)
+     order by t.created_at, t.id
+     limit p_limit;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.stale_chats(smallint, integer, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.stale_chats(smallint, integer, integer) to app_user, app_reader;
+--> statement-breakpoint
+
+-- Empties them as the clean-up of a customer empties theirs: the words by the one list, the papers
+-- and files sent in the chat, and the number. One that fails changes nothing and is recorded; the
+-- others go on.
+create or replace function app.anonymise_stale_chats(p_entity smallint, p_months integer, p_limit integer)
+  returns jsonb
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_run uuid := app.uuid_v7();
+  v_started timestamptz := pg_catalog.clock_timestamp();
+  v_actor uuid := app.user_id();
+  v_tx xid8 := pg_catalog.pg_current_xact_id();
+  v_chat uuid;
+  v_files uuid[];
+  v_done uuid[] := '{}';
+  v_failed integer := 0;
+  v_state text;
+begin
+  for v_chat in select s from app.stale_chats(p_entity, p_months, p_limit) s loop
+    begin
+      -- A message arriving now, or a customer being found for it, holds it and keeps it for tonight.
+      perform 1 from public.whatsapp_threads x where x.id = v_chat for update skip locked;
+      continue when not found;
+      continue when not exists (
+        select 1 from public.whatsapp_threads t
+         where t.id = v_chat and t.account_id is null
+           and not exists (select 1 from public.contact_phones p where p.e164 = '+' || t.wa_id)
+           and not exists (select 1 from public.whatsapp_messages m
+                            where m.thread_id = t.id
+                              and m.created_at >= pg_catalog.now() - pg_catalog.make_interval(months => p_months)));
+      v_files := (select p.files from app.retention_papers('{}', array[v_chat]) p)
+        || array(select m.file_id from public.whatsapp_messages m
+                  where m.thread_id = v_chat and m.direction = 'inbound' and m.file_id is not null);
+      update public.files f
+         set name = 'Erased file', updated_by = v_actor
+       where f.id = any (v_files) and f.name <> 'Erased file';
+      update public.files f
+         set scan_result = f.scan_result - 'lastFour', updated_by = v_actor
+       where f.id = any (v_files)
+         and f.deleted_at is not null and not f.bytes_pending and f.scan_result ? 'lastFour';
+      update public.files f
+         set deleted_at = pg_catalog.now(), bytes_pending = true, updated_by = v_actor
+       where f.id = any (v_files) and f.deleted_at is null;
+      perform app.erase_assistant_words('{}', array[v_chat]);
+      update public.whatsapp_threads x
+         set wa_id = null, needs_reply = false, updated_by = v_actor
+       where x.id = v_chat;
+      delete from app.lead_anonymise_scope s where s.tx = v_tx;
+      v_done := v_done || v_chat;
+    exception when others then
+      get stacked diagnostics v_state = returned_sqlstate;
+      v_failed := v_failed + 1;
+    end;
+  end loop;
+  insert into public.retention_runs (id, job, started_at, finished_at, rows_affected, error, entity_id)
+  values (v_run, 'chats-anonymise', v_started, pg_catalog.clock_timestamp(), pg_catalog.cardinality(v_done),
+          case when v_failed > 0 then 'failed with code ' || v_state || ' for ' || v_failed::text
+                 || case when v_failed = 1 then ' chat' else ' chats' end end, p_entity);
+  return pg_catalog.jsonb_build_object('chats', pg_catalog.to_jsonb(v_done), 'failed', v_failed);
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.anonymise_stale_chats(smallint, integer, integer) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.anonymise_stale_chats(smallint, integer, integer) to app_user;
+--> statement-breakpoint
+
+-- 10. The erasure somebody asked for, as it stood, with that one call in place of its own statements
 --    on the suggestions and the messages.
 create or replace function app.erase_privacy_subject(p_entity smallint, p_request uuid)
   returns jsonb
@@ -691,12 +952,13 @@ begin
   v_renamed_gstins := array(select a.gstin from public.accounts a
                              where a.id = any (v_renamed || v_own) and a.gstin is not null);
   -- The chats of the customers erased whole; on one others share, by whose the chat is; on any
-  -- other customer, by the erased person's number.
+  -- other customer, by the erased person's number; and those on that number with no customer.
   v_threads := array(select x.id from public.whatsapp_threads x
                       where x.account_id = any (v_full) or x.id = any (v_shared.chats)
                          or (x.contact_phone_id = any (v_phone_ids)
                              and not (coalesce(x.account_id = any (v_person_only), false))
-                             and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts)));
+                             and app.privacy_number_of(x.contact_phone_id, x.wa_id, v_contacts))
+                         or x.id = any (app.privacy_unmatched_to_erase(v_contacts, v_told_all)));
   -- One there on a number somebody else has too stays, and is told as what may be theirs. Looking
   -- again, the number is gone: those told then are told still.
   v_kept_chats := array(select x.id from public.whatsapp_threads x
@@ -1307,7 +1569,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 10. And the clean-up, the same.
+-- 11. And the clean-up, the same.
 create or replace function app.anonymise_stale_leads(p_entity smallint, p_months integer,
                                                      p_leads uuid[], p_kept uuid[])
   returns jsonb
@@ -1676,7 +1938,7 @@ end
 $$;
 --> statement-breakpoint
 
--- 11. The person's copy names the template of each message we sent and what was filled in, which
+-- 12. The person's copy names the template of each message we sent and what was filled in, which
 --     without them was an empty line. Nothing else of the copy changes.
 create or replace function app.privacy_export_records(p_entity smallint, p_request uuid, p_file uuid)
   returns jsonb

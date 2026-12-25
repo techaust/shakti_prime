@@ -15256,7 +15256,7 @@
       "reconciliation": "needed to match payments with the accounts",
       "handover_proof": "proof that the work was handed over",
       "other_people": "other people are on the same customer, so it stays for them",
-      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer"
+      "may_be_others": "we could not tell whether they are this person's or belong to someone else"
     },
     "parts": {
       "people": "People",
@@ -15357,7 +15357,7 @@
       "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
-      "notSearched": "We don't search free text for a person's name. A question a staff member asked the assistant may name them, and is removed {days, plural, one {# day} other {# days}} after it was last used. A note about another customer may also name them.",
+      "notSearched": "We don't search free text for a name. A note or a suggestion about another customer may still hold it. So may a question a staff member asked the assistant, which is removed {days, plural, one {# day} other {# days}} after it was last used.",
       "eraseRecords": "Erase their records",
       "nameOneTitle": "This case must name the person who asked",
       "nameOne": "It is about a lead, and the lead's customer has more than one person, so we can't tell whose records to erase. Log a new case for the person who asked, then refuse this one and say why.",
@@ -15478,7 +15478,7 @@
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
       "closed": "Incident closed.",
-      "eraseChats": "In a WhatsApp chat, the messages go, theirs and ours, and the files they sent.",
+      "eraseChats": "In a WhatsApp chat, the messages go, theirs and ours, and the files they sent. The paper of an order or a quote we keep stays.",
       "eraseChosen": "You chose to erase: {list}.",
       "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
       "erasedNothing": "Nothing was erased. We need to keep every record.",
@@ -15623,7 +15623,7 @@
         "consents": "The record of what you agreed to"
       },
       "why": {
-        "may_be_others": "we could not tell whether they are yours or belong to someone else on the same customer",
+        "may_be_others": "we could not tell whether they are yours or belong to someone else",
         "consent_proof": "proof of what you agreed to and when you withdrew"
       }
     }

@@ -270,9 +270,7 @@ export function ErasureAfter({
           </li>
         ))}
       </ul>
-      {request.subject.kind === 'employee' ? null : (
-        <p className="text-sm">{t('erasure.notSearched', { days: askDays })}</p>
-      )}
+      <p className="text-sm">{t('erasure.notSearched', { days: askDays })}</p>
     </>
   );
 }

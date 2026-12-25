@@ -65,7 +65,9 @@ export const ASSISTANT_WORD_KEYS: readonly string[] = [
  * A suggestion's values as the Activity log may keep them: the ids, times and choices, and the
  * names of the fields left out of it (`leftOut`), never what was written in them.
  */
-export function withoutAssistantWords(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
+export function withoutAssistantWords(
+  values: Readonly<Record<string, unknown>>,
+): Record<string, unknown> {
   const leftOut = ASSISTANT_WORD_KEYS.filter((key) => Object.hasOwn(values, key));
   const kept = Object.entries(values).filter(([key]) => !leftOut.includes(key));
   return { ...Object.fromEntries(kept), ...(leftOut.length === 0 ? {} : { leftOut }) };

@@ -37,6 +37,7 @@ export function PrivacyCaseScreen({
   waits,
   told,
   companies,
+  askDays,
   canWrite,
 }: {
   request: PrivacyRequestDto;
@@ -50,6 +51,8 @@ export function PrivacyCaseScreen({
   told: ReactNode;
   /** The viewer's companies by name. */
   companies: Readonly<Record<number, string>>;
+  /** The days a question to the assistant is kept after it was last used. */
+  askDays: number;
   canWrite: boolean;
 }) {
   const t = useTranslations('privacy');
@@ -269,6 +272,7 @@ export function PrivacyCaseScreen({
       ) : null}
       {open?.kind === 'answer' && Dialogs !== undefined ? (
         <Dialogs.AnswerDialog
+          askDays={askDays}
           {...ref}
           erasure={request.erasure}
           returnFocusTo={open.returnFocusTo}

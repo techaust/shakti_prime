@@ -83,6 +83,7 @@ export default async function PrivacyCasePage({
         ) : null
       }
       companies={companies}
+      askDays={WORKSHOP_DEFAULTS.retention.askDays}
       canWrite={canWrite}
     />
   );

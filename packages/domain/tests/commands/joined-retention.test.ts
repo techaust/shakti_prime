@@ -586,6 +586,8 @@ describe('what the record says of the ones joined', () => {
       joinedCustomers: 1,
       kept: 0,
       failedCustomers: 0,
+      chats: 0,
+      failedChats: 0,
       next: null,
     });
     const rows = await asMigrator(

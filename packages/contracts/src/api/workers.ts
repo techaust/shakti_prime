@@ -335,7 +335,7 @@ export type WhatsAppMediaRetentionResponse = z.infer<typeof WhatsAppMediaRetenti
  * What one run did: the batches it ran, the leads it looked at, those it anonymised (or, in a dry
  * run, would anonymise), the customers joined into theirs that went with them (a dry run counts
  * leads alone, so none), those found kept for good, the customers that failed and were recorded,
- * and whether it finished (when not, the rest went to the next call).
+ * the chats matched to no customer it emptied (or would) and those that failed, and whether it finished (when not, the rest went to the next call).
  */
 export const LeadAnonymiseWorkerResponse = z
   .object({
@@ -346,6 +346,8 @@ export const LeadAnonymiseWorkerResponse = z
     joinedCustomers: Count,
     kept: Count,
     failedCustomers: Count,
+    chats: Count,
+    failedChats: Count,
     done: z.boolean(),
     // W2: present only when the media retention job ran in this call.
     media: WhatsAppMediaRetentionResponse.optional(),

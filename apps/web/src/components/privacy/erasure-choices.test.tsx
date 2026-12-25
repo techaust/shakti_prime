@@ -499,31 +499,36 @@ describe('the last question before an erasure', () => {
   });
 });
 
-describe('the answer to the person', () => {
-  const draftOf = (erasure: PrivacyErasure, max = 2000) => {
-    function Draft() {
-      return <pre>{useAnswerDraft()(erasure, max)}</pre>;
-    }
-    return drawn(<Draft />)
-      .html.replaceAll('&#x27;', "'")
-      .replace(/<\/?pre>/g, '');
-  };
+/** Where a name may still stand: the same words on the page and in the answer. */
+const NOT_SEARCHED =
+  "We don't search free text for a name. A note or a suggestion about another customer may still hold it. So may a question a staff member asked the assistant, which is removed 90 days after it was last used.";
+const draftOf = (erasure: PrivacyErasure, max = 2000) => {
+  function Draft() {
+    return <pre>{useAnswerDraft()(erasure, max, 90)}</pre>;
+  }
+  return drawn(<Draft />)
+    .html.replaceAll('&#x27;', "'")
+    .replace(/<\/?pre>/g, '');
+};
 
+describe('the answer to the person', () => {
   it('starts with what was erased, and names each kind kept with why, said to them', () => {
     expect(draftOf(ERASURE).split('\n')).toEqual([
       'We have erased your records.',
       'We keep these, and this is why:',
-      '- WhatsApp chats: we could not tell whether they are yours or belong to someone else on the same customer',
+      '- WhatsApp chats: we could not tell whether they are yours or belong to someone else',
       '- The record of who did what, without personal details: the law requires a record of changes',
       '- The customer you were on, with what belongs to its other people: other people are on the same customer, so it stays for them',
+      NOT_SEARCHED,
     ]);
   });
 
   it('never claims an erasure that took nothing, and never cuts a line short', () => {
     expect(draftOf({ ...ERASURE, erased: {} })).toContain(en.privacy.answerDraft.nothing);
-    const short = draftOf(ERASURE, 260);
-    expect(short.length).toBeLessThanOrEqual(260);
-    expect(short.split('\n').at(-1)).toBe(en.privacy.answerDraft.more);
+    const short = draftOf(ERASURE, 520);
+    expect(short.length).toBeLessThanOrEqual(520);
+    // Where a name may still stand is never what is left out.
+    expect(short.split('\n').slice(-2)).toEqual([en.privacy.answerDraft.more, NOT_SEARCHED]);
     expect(short).toContain('WhatsApp chats');
   });
 });
@@ -547,15 +552,12 @@ describe('what an erasure tells once it is done', () => {
     expect(text).toContain('4 WhatsApp messages');
     expect(text).toContain('2 suggestions an assistant wrote about them');
     // Last, after what was kept and why, with the days a question is kept.
-    expect(
-      text.endsWith(
-        "We don't search free text for a person's name. A question a staff member asked the assistant may name them, and is removed 90 days after it was last used. A note about another customer may also name them.",
-      ),
-    ).toBe(true);
+    expect(text.endsWith(NOT_SEARCHED)).toBe(true);
   });
 
-  it('says nothing of a search for somebody on the staff, of whom nothing is erased', () => {
-    expect(after({ subject: { ...CASE.subject, kind: 'employee' } })).not.toContain('free text');
+  it('says it of somebody on the staff too, in the answer to them as on the page', () => {
+    expect(after({ subject: { ...CASE.subject, kind: 'employee' } })).toContain(NOT_SEARCHED);
+    expect(draftOf({ ...ERASURE, erased: {} }).endsWith(NOT_SEARCHED)).toBe(true);
   });
 });
 
