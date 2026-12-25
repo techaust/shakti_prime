@@ -2,11 +2,21 @@
 
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { unsavedParts } from '../screens/unsaved';
 
 /** The readings that stood on the page in this tab, by the mark each came with. */
 const stood = new Set<string>();
+
+const hasSignal = () => window.navigator.onLine;
+function signalChanges(tell: () => void): () => void {
+  window.addEventListener('online', tell);
+  window.addEventListener('offline', tell);
+  return () => {
+    window.removeEventListener('online', tell);
+    window.removeEventListener('offline', tell);
+  };
+}
 
 /**
  * Shows a form only on a reading that is new. Back and Forward put the page before on the screen as
@@ -31,7 +41,7 @@ export function ReadAnew({
   const t = useTranslations('settingsWork');
   const router = useRouter();
   const [old, setOld] = useState(() => (stood.has(read) ? read : undefined));
-  const [offline, setOffline] = useState(false);
+  const online = useSyncExternalStore(signalChanges, hasSignal, () => true);
   const waiting = old === read;
 
   useEffect(() => {
@@ -46,24 +56,11 @@ export function ReadAnew({
     };
   }, [read]);
 
+  // With no signal the browser would put its own error page here, so the reading waits for one.
   useEffect(() => {
-    if (!waiting) return;
-    const readAgain = () => {
-      setOffline(false);
-      router.refresh();
-    };
-    // With no signal the browser would put its own error page here, so it waits for one.
-    if (window.navigator.onLine) {
-      readAgain();
-      return;
-    }
-    setOffline(true);
-    window.addEventListener('online', readAgain, { once: true });
-    return () => {
-      window.removeEventListener('online', readAgain);
-    };
-  }, [waiting, router]);
+    if (waiting && online) router.refresh();
+  }, [waiting, online, router]);
 
   if (!waiting) return children;
-  return offline ? <p role="status">{t('formOffline')}</p> : loading;
+  return online ? loading : <p role="status">{t('formOffline')}</p>;
 }

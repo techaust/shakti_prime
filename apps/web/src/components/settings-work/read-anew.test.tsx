@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ChangedMeanwhile, DispositionDto } from '@shakti/contracts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
@@ -42,15 +42,24 @@ interface Reading {
   mark: string;
   rows: DispositionDto[];
 }
+const ARRIVES = 'reading';
 /** Puts another reading on the page, as the answer to `router.refresh()` does. */
-let arrives: (next: Reading) => Promise<void>;
+const arrives = (next: Reading) =>
+  acted(() => {
+    window.dispatchEvent(new CustomEvent<Reading>(ARRIVES, { detail: next }));
+  });
 
 function EditPage({ first }: { first: Reading }) {
   const [reading, setReading] = useState(first);
-  arrives = (next) =>
-    acted(() => {
-      setReading(next);
-    });
+  useEffect(() => {
+    const show = (event: Event) => {
+      setReading((event as CustomEvent<Reading>).detail);
+    };
+    window.addEventListener(ARRIVES, show);
+    return () => {
+      window.removeEventListener(ARRIVES, show);
+    };
+  }, []);
   return (
     <ReadAnew read={reading.mark} loading={<p>Loading the form</p>}>
       <OutcomesForm

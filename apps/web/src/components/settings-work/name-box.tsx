@@ -1,10 +1,6 @@
 'use client';
 
-import { cn, Textarea } from '@shakti/ui';
-
-/** One line as high as every other box, and each line more as high as its words. */
-const LINES =
-  'min-h-control max-md:min-h-control-phone py-[calc((var(--spacing-control)-2px-1lh)/2)] max-md:py-[calc((var(--spacing-control-phone)-2px-1lh)/2)]';
+import { Textarea } from '@shakti/ui';
 
 /**
  * The box of a name of one line, which can be read whole: where the name does not fit, as with
@@ -23,18 +19,16 @@ export function NameBox({
   return (
     <span
       data-name={value}
-      className={cn(
-        // The name drawn unseen in the same place gives the box its height.
-        'after:invisible after:col-start-1 after:row-start-1 after:border after:px-3 after:break-words after:whitespace-pre-wrap after:content-[attr(data-name)_"_"]',
-        'grid min-w-0 after:min-w-0 after:py-[calc((var(--spacing-control)-2px-1lh)/2)] max-md:after:py-[calc((var(--spacing-control-phone)-2px-1lh)/2)]',
-      )}
+      // The name drawn unseen in the same place gives the box its height: one line is as high as any
+      // other box.
+      className="grid min-w-0 after:invisible after:col-start-1 after:row-start-1 after:min-w-0 after:border after:px-3 after:py-1.75 after:break-words after:whitespace-pre-wrap after:content-[attr(data-name)_'_'] max-md:after:py-2.5"
     >
       <Textarea
         rows={1}
         value={value}
         maxLength={maxLength}
         autoComplete="off"
-        className={cn(LINES, 'col-start-1 row-start-1 resize-none overflow-hidden break-words')}
+        className="min-h-control max-md:min-h-control-phone col-start-1 row-start-1 resize-none overflow-hidden py-1.75 break-words max-md:py-2.5"
         onChange={(event) => {
           onName(event.target.value.replace(/\s*[\r\n]+\s*/g, ' '));
         }}
