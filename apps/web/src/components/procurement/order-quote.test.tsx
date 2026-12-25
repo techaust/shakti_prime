@@ -24,6 +24,8 @@ const quote = (id: string, rate: string) =>
     id,
     itemId: 'cable',
     entityId: 1,
+    unit: 'metre',
+    unitFactor: '1.000',
     rate,
     validUntil: '2027-01-31',
     status: 'live',
@@ -33,7 +35,14 @@ const sheet = (...quotes: VendorQuoteDto[]) =>
     vendor: { id: 'v', name: 'Rajputana Cables', isActive: true },
     contacts: [],
     items: [
-      { itemId: 'cable', itemName: 'Cable', sku: 'CAB', unit: 'metre', vendorItemCode: null },
+      {
+        itemId: 'cable',
+        itemName: 'Cable',
+        sku: 'CAB',
+        unit: 'metre',
+        unitFactor: '1.000',
+        vendorItemCode: null,
+      },
     ],
     quotes,
   }) as unknown as VendorSheet;
@@ -176,5 +185,55 @@ describe('the rate of a line', () => {
     server.create.mockResolvedValue({ ok: true, data: { id: 'order', poNo: 'PO-1' } });
     await press(words.createSubmit);
     expect(sent()).toEqual({ itemId: 'cable', qty: '10', quoteId: 'new' });
+  });
+});
+
+describe('the pack an item is bought in', () => {
+  const seen = () => (server.create.mock.calls.at(-1)?.[0] as { seen: unknown }).seen;
+
+  it('is told on a new order when it moved, and its boxes are written again', async () => {
+    await press(words.takeQuote);
+    const set = { itemId: 'cable', unit: 'set', factor: '6.000' };
+    server.create.mockResolvedValueOnce({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: {
+        changed: ['packs'],
+        by: { kind: 'person', name: 'Bina Rao' },
+        at: '2026-12-24T05:00:00.000Z',
+        now: { packs: [set] },
+      },
+    });
+    const old = quote('old', '100.0000');
+    const anew = { ...quote('sets', '590.0000'), unit: 'set', unitFactor: '6.000' };
+    server.vendor.mockResolvedValue({
+      ok: true,
+      data: sheet({ ...old, packInUse: false }, anew as VendorQuoteDto),
+    });
+    await press(words.createSubmit);
+    expect(seen()).toEqual({ packs: [{ itemId: 'cable', unit: 'metre', factor: '1.000' }] });
+    await vi.waitFor(async () => {
+      await act(() => Promise.resolve());
+      expect(host.textContent).toContain('The vendor quotes ₹590.00');
+    });
+    const says = host.textContent;
+    for (const word of ['Bina Rao', 'Bought in metres', 'Bought in sets, 6 in each']) {
+      expect(says).toContain(word);
+    }
+    expect(says).toContain(
+      'Was 10 metres. Now bought in sets, 6 in each, so enter how many again.',
+    );
+    expect(says).toContain('Was ₹100.00 per metre. Enter the rate again.');
+    expect([box('qty').value, box('rate').value]).toEqual(['', '']);
+
+    // Ten metres are not ten sets: nothing goes out until the quantity is written again.
+    await press(words.createSubmit);
+    expect(server.create).toHaveBeenCalledOnce();
+    type('qty', '2');
+    await press(words.takeQuote);
+    server.create.mockResolvedValue({ ok: true, data: { id: 'order', poNo: 'PO-1' } });
+    await press(words.createSubmit);
+    expect(sent()).toEqual({ itemId: 'cable', qty: '2', quoteId: 'sets' });
+    expect(seen()).toEqual({ packs: [set] });
   });
 });

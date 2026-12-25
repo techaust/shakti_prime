@@ -18,9 +18,13 @@ const U1_QUOTE_INPUTS: Record<string, unknown> = {
     rate: '41.5',
     validFrom: '2031-04-01',
     validUntil: '2031-05-01',
+    seen: { unit: 'nos', factor: '1.000' },
   },
   'procurement.quote.withdraw': { quoteId: newId() },
 };
+
+/** The item of the purchase orders, whose pack their page names. */
+const U2_ITEM = newId();
 
 /** TC2: Admin › Integrations › Tally, an Executive's alone (admin.integrations.write). */
 const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
@@ -928,12 +932,13 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     vendorId: newId(),
     deliverToWarehouseId: newId(),
-    lines: [{ itemId: newId(), qty: '10' }],
+    lines: [{ itemId: U2_ITEM, qty: '10' }],
+    seen: { packs: [{ itemId: U2_ITEM, unit: 'nos', factor: '1.000' }] },
   },
   'procurement.po.update': {
     purchaseOrderId: newId(),
     notes: 'Deliver before noon',
-    seen: { deliverToWarehouseId: newId(), expectedAt: null, notes: null, lines: [] },
+    seen: { deliverToWarehouseId: newId(), expectedAt: null, notes: null, lines: [], packs: [] },
   },
   'procurement.po.send': { purchaseOrderId: newId(), via: 'by_hand' },
   'procurement.po.cancel': {

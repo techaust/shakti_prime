@@ -40,8 +40,12 @@ export interface QuoteCompany {
 const FIELDS = ['rate', 'moq', 'leadTimeDays', 'validFrom', 'validUntil', 'fileId'] as const;
 
 /** The pack an item was shown in; none before one is chosen, or while it is read. */
-type ShownPack = { [K in keyof ItemPackDto]: ItemPackDto[K] | null };
-const NO_PACK: ShownPack = { unit: null, factor: null };
+interface ShownPack {
+  itemId: string;
+  unit: ItemPackDto['unit'] | null;
+  factor: string | null;
+}
+const NO_PACK = { unit: null, factor: null };
 
 type Problem = 'item' | 'rate' | 'moq' | 'leadTime' | 'validFrom' | 'validUntil' | 'order';
 
@@ -95,7 +99,10 @@ export function QuoteFormDialog({
       : picked !== undefined && found?.itemId === picked.id
         ? found.pack
         : undefined;
-  const { seen, changed, otherFailure } = useAsRead<ShownPack>(shownPack ?? NO_PACK, failure, {
+  // The item stands among the facts, so that what was told of one is never sent for another.
+  const page = { itemId: picked?.id ?? itemId, ...(shownPack ?? NO_PACK) };
+  const { seen, changed, otherFailure } = useAsRead<ShownPack>(page, failure, {
+    itemId: { label: t('item') },
     unit: { label: t('pack'), show: (unit) => (unit === null ? null : many(unit)) },
     factor: {
       label: t('packHolds'),

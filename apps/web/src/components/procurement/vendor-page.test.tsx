@@ -53,6 +53,7 @@ const pump: ItemVendorDto = {
   itemName: 'Pump 5 HP',
   category: 'pump',
   unit: 'nos',
+  unitFactor: '1.000',
   vendorItemCode: 'K-5',
   isPreferred: true,
 };
@@ -64,6 +65,8 @@ const quote: VendorQuoteDto = {
   sku: 'PMP-5',
   itemName: 'Pump 5 HP',
   unit: 'nos',
+  unitFactor: '1.000',
+  packInUse: true,
   entityId: 1,
   rate: '12500.5000',
   moq: '10.000',
@@ -127,6 +130,14 @@ describe('what a vendor supplies', () => {
     expect(html).toContain('Pump 5 HP');
     expect(html).toContain('Take off the list');
     expect(html).not.toMatch(/rate|quote|₹|valid|smallest/i);
+  });
+
+  it('says of a quote for a pack the item is no longer bought in that it is for another', async () => {
+    const words = en.buying.vendor.supplies.otherPack;
+    expect(await supplies([quote])).not.toContain(words);
+    const html = await supplies([{ ...quote, unit: 'set', unitFactor: '6.000', packInUse: false }]);
+    expect(html).toContain('per set');
+    expect(html).toContain(words);
   });
 
   it('marks a quote that has ended, which can no longer be withdrawn', async () => {

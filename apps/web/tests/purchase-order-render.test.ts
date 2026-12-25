@@ -256,6 +256,7 @@ function draft(): Promise<Ref> {
     vendorId: f.vendor,
     deliverToWarehouseId: f.hub,
     lines: [{ itemId: f.item, qty: '10', rate: '100' }],
+    seen: { packs: [{ itemId: f.item, unit: 'metre', factor: '1.000' }] },
   });
 }
 

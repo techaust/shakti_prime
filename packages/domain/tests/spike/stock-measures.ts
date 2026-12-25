@@ -47,6 +47,7 @@ import { getStockCard, listStockBalances } from '../../src/queries/inventory/sto
 import { checkStockLedger } from '../../src/queries/platform/stock-alert-counts';
 import { stockMove, type StockMoveLine } from '../../src/stock/move';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
+import { asShownNow } from '../shown-now';
 import { draftOrder, reservationFixture } from '../stock/reservation-fixture';
 
 const PREFIX = 'STX-';
@@ -275,12 +276,16 @@ async function receipt(manager: Principal, tag: string): Promise<void> {
         values (${newId()}, ${ids.item}, 12, '2020-01-01')`;
     }),
   );
-  const po = await run<{ id: string }>(manager, createPurchaseOrder, {
-    entityId: 1,
-    vendorId: ids.vendor,
-    deliverToWarehouseId: ids.hub,
-    lines: [{ itemId: ids.item, qty: String(SERIALS), rate: '100.00' }],
-  });
+  const po = await run<{ id: string }>(
+    manager,
+    createPurchaseOrder,
+    await asShownNow(createPurchaseOrder, {
+      entityId: 1,
+      vendorId: ids.vendor,
+      deliverToWarehouseId: ids.hub,
+      lines: [{ itemId: ids.item, qty: String(SERIALS), rate: '100.00' }],
+    }),
+  );
   await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
   await run(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
   const [line] = await asMigrator(

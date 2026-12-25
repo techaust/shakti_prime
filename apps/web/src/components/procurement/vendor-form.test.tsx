@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { VendorDto } from '@shakti/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import en from '../../../messages/en.json';
 import { button, click, field, mount, settled, type, unmount } from '../../testing/mount';
 import { VendorFormDialog } from './vendor-form';
 
@@ -101,6 +102,31 @@ describe('a supplier’s form', () => {
     expect(await save()).not.toHaveProperty('gstin');
     await type(field('vendor-gstin'), vendor.gstin ?? '');
     expect(await save()).toMatchObject({ gstin: vendor.gstin, seen: { gstin: theirs } });
+  });
+
+  it('drops no PAN typed here beside a GSTIN a colleague gave: it asks first', async () => {
+    const theirs = '08AAACR5055K1Z7';
+    const now = { ...vendor, gstin: theirs, pan: 'AAACR5055K' };
+    const none = { ...vendor, gstin: null, pan: null };
+    actions.updateVendor.mockResolvedValue({
+      ok: false,
+      error: 'changed_since_read',
+      asRead: { changed: ['gstin'], by: null, at: null, now },
+    });
+    await show(none);
+    await type(field('vendor-pan'), 'ABCDE1234F');
+    await save();
+    expect(field('vendor-gstin').value).toBe(theirs);
+    expect(field('vendor-pan').value).toBe('ABCDE1234F');
+    await save();
+    expect(actions.updateVendor).toHaveBeenCalledTimes(1);
+    expect(document.getElementById('vendor-pan-error')?.textContent).toBe(
+      en.procurement.vendorForm.panOther,
+    );
+    // Cleared, or the one inside the GSTIN, it is no other PAN.
+    await type(field('vendor-pan'), 'aaacr5055k');
+    expect(await save()).toMatchObject({ vendorId: id });
+    expect(actions.updateVendor).toHaveBeenCalledTimes(2);
   });
 
   it('sends the PAN of a supplier without a GSTIN as it stands', async () => {

@@ -1,13 +1,22 @@
 import type { VendorQuoteDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import { changedLines, savedLine, shownRate, type DraftLine } from './order-draft';
-import { lineProblems, linesToSend, quotesFor, lineWrong, wrongBoxes } from './order-line-rules';
+import { changedLines, shownRate, type DraftLine } from './order-draft';
+import {
+  lineProblems,
+  lineWrong,
+  linesToSend,
+  packsShown,
+  quotesFor,
+  wrongBoxes,
+} from './order-line-rules';
+import { savedLine } from './order-packs';
 
 const line = (over: Partial<DraftLine> = {}): DraftLine => ({
   itemId: 'cable',
   name: 'Cable 6 sq mm',
   sku: 'CAB-006',
   unit: 'metre',
+  factor: '1.000',
   qty: '100',
   ...over,
 });
@@ -16,6 +25,8 @@ const quote = (over: Partial<VendorQuoteDto>) =>
     id: `quote of ${over.rate ?? '68'}`,
     itemId: 'cable',
     entityId: 1,
+    unit: 'metre',
+    unitFactor: '1.000',
     rate: '68.0000',
     validUntil: '2027-01-31',
     status: 'live',
@@ -34,14 +45,30 @@ describe('quotesFor', () => {
       quote({ rate: '1.0000', status: 'upcoming' }),
       quote({ rate: '1.0000', itemId: 'pipe' }),
     ];
-    const [first, ...rest] = quotesFor(quotes, 'cable', 1);
+    const [first, ...rest] = quotesFor(quotes, line(), 1);
     expect(first).toEqual({ id: 'quote of 68.5000', rate: '68.5', validUntil: '2027-02-28' });
     expect(rest.map((q) => q.rate)).toEqual(['70', '60']);
-    expect(quotesFor(quotes, 'cable', 3).map((q) => q.rate)).toEqual(['60']);
+    expect(quotesFor(quotes, line(), 3).map((q) => q.rate)).toEqual(['60']);
   });
 
   it('knows no quote before a company is chosen', () => {
-    expect(quotesFor([quote({})], 'cable', undefined)).toEqual([]);
+    expect(quotesFor([quote({})], line(), undefined)).toEqual([]);
+  });
+
+  it('offers no quote for another pack than the line’s', () => {
+    const quotes = [
+      quote({ rate: '400.0000', unit: 'roll' }),
+      quote({ rate: '30.0000', unitFactor: '0.500' }),
+      quote({ rate: '70.0000' }),
+    ];
+    expect(quotesFor(quotes, line(), 1).map((q) => q.rate)).toEqual(['70']);
+    const rolls = line({ unit: 'roll' });
+    expect(quotesFor(quotes, rolls, 1).map((q) => q.rate)).toEqual(['400']);
+    // One that was taken before the pack moved has gone, as the line then says.
+    const taken = { id: 'quote of 70.0000', rate: '70', validUntil: '2027-01-31' };
+    const terms = { canRate: true, quotes, entityId: 1 };
+    expect(lineWrong('rate', line({ taken }), terms)).toBeUndefined();
+    expect(lineWrong('rate', { ...rolls, taken }, terms)).toBe('quoteGone');
   });
 });
 
@@ -78,6 +105,13 @@ describe('a line’s rate', () => {
     expect(send(line({ typedRate: '70' }), false)).toEqual(bare);
     expect(send(line({ taken }), false)).toEqual(bare);
   });
+});
+
+it('tells the save how each item is bought, as the form shows it', () => {
+  expect(packsShown([line(), line({ itemId: 'pump', unit: 'set', factor: '6.000' })])).toEqual([
+    { itemId: 'cable', unit: 'metre', factor: '1.000' },
+    { itemId: 'pump', unit: 'set', factor: '6.000' },
+  ]);
 });
 
 describe('lineProblems', () => {
@@ -133,7 +167,15 @@ describe('changedLines', () => {
 });
 
 it('starts a saved draft’s line with plain numbers', () => {
-  const saved = { itemId: 'c', itemName: 'Cable', sku: 'C', purchaseUnit: 'metre' as const };
+  const pack = { unit: 'metre', factor: '1.000' } as const;
+  const saved = {
+    itemId: 'c',
+    itemName: 'Cable',
+    sku: 'C',
+    purchaseUnit: pack.unit,
+    unitFactor: pack.factor,
+    boughtIn: pack,
+  };
   expect(savedLine({ ...saved, qty: '1000.000' }, '68.5000')).toMatchObject({
     qty: '1000',
     savedRate: '68.5',

@@ -92,6 +92,8 @@ beforeEach(() => {
       disconnect = vi.fn();
     },
   );
+  // jsdom scrolls nothing.
+  Element.prototype.scrollIntoView = () => undefined;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -157,11 +159,20 @@ function toldOf(...words: string[]): void {
 }
 
 describe('a purchase order', () => {
-  const line = (itemId: string, name: string, qty: string, unitRate: string | null) => ({
+  const metre = { unit: 'metre', factor: '1.000' };
+  const line = (
+    itemId: string,
+    name: string,
+    qty: string,
+    unitRate: string | null,
+    boughtIn = metre,
+  ) => ({
     itemId,
     itemName: name,
     sku: itemId,
-    purchaseUnit: 'metre',
+    purchaseUnit: metre.unit,
+    unitFactor: metre.factor,
+    boughtIn,
     qty,
     unitRate,
   });
@@ -176,6 +187,7 @@ describe('a purchase order', () => {
       notes: null,
       lines: [line('cable', 'Cable 6 sq mm', '10.000', '68.0000')],
       totals: null,
+      state: 'draft',
       ...over,
     }) as never;
   const sheet = { vendor: { id: 'v', name: 'Rajputana Cables' }, contacts: [], items: [] };
@@ -217,7 +229,16 @@ describe('a purchase order', () => {
       deliverToWarehouseId: 'north',
       expectedAt: '2026-12-30',
       notes: null,
-      lines: [{ itemId: 'cable', qty: '10.000', unitRate: '68.0000' }],
+      lines: [
+        {
+          itemId: 'cable',
+          qty: '10.000',
+          purchaseUnit: 'metre',
+          unitFactor: '1.000',
+          unitRate: '68.0000',
+        },
+      ],
+      packs: [{ itemId: 'cable', ...metre }],
     });
     await settled(() => {
       toldOf('30-12-2026', '05-01-2027', '10 metres at ₹68.00', '25 metres at ₹70.00', 'Clamp');
@@ -238,6 +259,108 @@ describe('a purchase order', () => {
       ],
       seen: { expectedAt: '2027-01-05', notes: null },
     });
+  });
+
+  const refusedAs = async (over: object, changed = ['lines']) => {
+    server.updatePurchaseOrder.mockResolvedValueOnce(refusal(changed, {}));
+    server.getPurchaseOrder.mockResolvedValue({ ok: true, data: order(over) });
+    await press(words.saveSubmit);
+    await settled(() => {
+      expect(document.activeElement).toBe(notice());
+    });
+  };
+
+  it('tells a pack that moved, and saves no quantity or rate of the one before', async () => {
+    await form();
+    const set = { unit: 'set', factor: '6.000' };
+    server.getVendor.mockResolvedValue({ ok: true, data: sheet });
+    await refusedAs({ lines: [line('cable', 'Cable 6 sq mm', '10.000', '68.0000', set)] }, [
+      'packs',
+    ]);
+    toldOf('10 metres at ₹68.00', '10 metres at ₹68.00. Now bought in sets, 6 in each');
+    expect(box('line-qty-cable')?.value).toBe('');
+    expect(box('line-rate-cable')?.value).toBe('');
+    expect(says()).toContain(
+      'Was 10 metres. Now bought in sets, 6 in each, so enter how many again.',
+    );
+    expect(says()).toContain('Was ₹68.00 per metre. Enter the rate again.');
+
+    await press(words.saveSubmit);
+    expect(server.updatePurchaseOrder).toHaveBeenCalledOnce();
+    type('line-qty-cable', '2');
+    server.updatePurchaseOrder.mockResolvedValueOnce(saved);
+    await press(words.saveSubmit);
+    expect(sent('updatePurchaseOrder')).toMatchObject({
+      lines: [{ itemId: 'cable', qty: '2' }],
+      seen: { packs: [{ itemId: 'cable', ...set }] },
+    });
+  });
+
+  it('opened after the pack moved, starts empty beside what was ordered', async () => {
+    const set = { unit: 'set', factor: '6.000' };
+    const bare = [{ ...line('cable', 'Cable 6 sq mm', '10.000', null, set), unitRate: undefined }];
+    await form(false, { totals: undefined, lines: bare });
+    expect(box('line-qty-cable')?.value).toBe('');
+    expect(says()).toContain(
+      'Was 10 metres. Now bought in sets, 6 in each, so enter how many again.',
+    );
+    // Whoever reads no rates hears nothing of one, in the pack before or now.
+    expect(says()).not.toMatch(/₹|rate/i);
+    await press(words.saveSubmit);
+    expect(server.updatePurchaseOrder).not.toHaveBeenCalled();
+  });
+
+  it('takes a day off the box that a colleague gave and took off again', async () => {
+    await form(true, { expectedAt: null });
+    type('order-expected', '30-12-2026');
+    await refusedAs({ expectedAt: '2026-12-30' }, ['expectedAt']);
+    expect(box('order-expected')?.value).toBe('30-12-2026');
+    await refusedAs({ expectedAt: null }, ['expectedAt']);
+    expect(box('order-expected')?.value).toBe('');
+    server.updatePurchaseOrder.mockResolvedValueOnce(saved);
+    await press(words.saveSubmit);
+    expect(sent('updatePurchaseOrder')).toMatchObject({ expectedAt: null });
+  });
+
+  it('offers a hub the draft was moved to, also one newer than the form', async () => {
+    await form();
+    await refusedAs({ deliverToWarehouseId: 'new', hubName: 'Review godown' }, [
+      'deliverToWarehouseId',
+    ]);
+    toldOf('North godown', 'Review godown');
+    const hub = document.querySelector<HTMLSelectElement>('#order-hub');
+    expect(hub?.value).toBe('new');
+    expect(hub?.selectedOptions[0]?.textContent).toBe('Review godown');
+  });
+
+  it('asks for a hub where the one chosen here is on offer no more', async () => {
+    await form(true, { deliverToWarehouseId: 'gone', hubName: 'Old godown' });
+    const hub = () => document.querySelector<HTMLSelectElement>('#order-hub');
+    expect(hub()?.value).toBe('');
+    await refusedAs({ deliverToWarehouseId: 'gone', hubName: 'Old godown', notes: 'Hurry' }, [
+      'notes',
+    ]);
+    expect(hub()?.value).toBe('');
+    await press(words.saveSubmit);
+    expect(server.updatePurchaseOrder).toHaveBeenCalledOnce();
+    expect(says()).toContain(words.hubMissing);
+  });
+
+  it('says of an order that is no draft any more that it can’t be changed here', async () => {
+    await form();
+    await refusedAs({ notes: 'Theirs', state: 'approved' }, ['notes']);
+    toldOf('Theirs', words.movedOver);
+    expect(notice()?.textContent).not.toContain(en.common.changed.next);
+  });
+
+  it('says beside a line kept here that its rate went with the order’s own', async () => {
+    await form();
+    type('line-qty-cable', '150');
+    await refusedAs({ lines: [line('clamp', 'Clamp', '4.000', null)] });
+    toldOf(words.movedNoLine);
+    expect(box('line-qty-cable')?.value).toBe('150');
+    expect(box('line-rate-cable')?.value).toBe('');
+    expect(says()).toContain('Was ₹68.00 per metre. Enter the rate again.');
   });
 
   it('says the refusal itself when the order could not be read again, and keeps the boxes', async () => {
@@ -273,6 +396,7 @@ describe('a purchase order', () => {
   it('is cancelled only as it stood when the question opened, and the reason stays', async () => {
     const ask = en.procurement.orderActions;
     const { states } = en.buying.order;
+    opened.onClose.mockClear();
     show(
       <EndQuestion
         {...opened}
@@ -292,7 +416,7 @@ describe('a purchase order', () => {
     await press(ask.cancelConfirm);
     expect(sent('cancelPurchaseOrder').seen).toEqual({ state: 'draft' });
     await settled(() => {
-      toldOf(states.draft, states.approved);
+      toldOf(states.draft, states.approved, en.common.changed.next);
     });
     server.cancelPurchaseOrder.mockResolvedValueOnce(saved);
     await press(ask.cancelConfirm);
@@ -301,6 +425,20 @@ describe('a purchase order', () => {
       reason: 'Bought elsewhere',
       seen: { state: 'approved' },
     });
+
+    // Goods are in by now: it can only be closed, and another press is not asked for.
+    server.cancelPurchaseOrder.mockResolvedValueOnce(
+      refusal(['state'], { state: 'partially_received' }),
+    );
+    await press(ask.cancelConfirm);
+    await settled(() => {
+      toldOf(states.partially_received, ask.cancelOver);
+    });
+    expect(notice()?.textContent).not.toContain(en.common.changed.next);
+    expect(opened.onClose).not.toHaveBeenCalled();
+    await press(ask.keep);
+    // The page behind stands as it was read before what refused the press.
+    expect(opened.onClose).toHaveBeenCalledExactlyOnceWith(true);
   });
 });
 
@@ -412,6 +550,38 @@ describe('a vendor', () => {
     server.setItemVendor.mockResolvedValueOnce(saved);
     await press(items.submit);
     expect(sent('setItemVendor').seen).toEqual({ ...blank, preferredVendor: holder('Beta') });
+  });
+
+  it('told that this vendor has the first place already, takes it from nobody', async () => {
+    const holder = { id: 'beta', name: 'Beta' };
+    const blank = { supplies: false, vendorItemCode: null, isPreferred: false };
+    server.getItemVendorFacts.mockResolvedValue({
+      ok: true,
+      data: { ...blank, preferredVendor: holder },
+    });
+    show(<ItemLinkDialog {...opened} vendorId="v" vendorName="Rajputana Cables" exclude={[]} />);
+    await press('Find the cable');
+    await settled(() => {
+      expect(says()).toContain('Beta is the first choice for it now.');
+    });
+    server.setItemVendor.mockResolvedValueOnce(
+      refusal(['supplies', 'vendorItemCode', 'isPreferred'], {
+        supplies: true,
+        vendorItemCode: 'EX-9',
+        isPreferred: true,
+      }),
+    );
+    await press(items.submit);
+    await settled(() => {
+      toldOf('EX-9');
+    });
+    expect(says()).not.toContain('is the first choice for it now');
+    server.setItemVendor.mockResolvedValueOnce(saved);
+    await press(items.submit);
+    expect(sent('setItemVendor')).toMatchObject({
+      isPreferred: true,
+      seen: { isPreferred: true, preferredVendor: { id: 'v', name: 'Rajputana Cables' } },
+    });
   });
 
   it('takes no first place while nobody could read who has it', async () => {

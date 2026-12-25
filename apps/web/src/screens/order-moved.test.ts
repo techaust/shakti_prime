@@ -1,20 +1,32 @@
 import type { PurchaseOrderDto, PurchaseOrderWithRatesDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
+import { shownRate } from './order-draft';
 import {
   followed,
   movedLines,
+  repacked,
   savedDraft,
-  storedRate,
   type DraftBoxes,
   type SavedDraft,
 } from './order-moved';
+import { storedRate } from './order-packs';
 
-const line = (itemId: string, qty: string, unitRate: string | null = null) => ({
+const piece = { unit: 'nos', factor: '1.000' } as const;
+const set = { unit: 'set', factor: '6.000' } as const;
+const line = (
+  itemId: string,
+  qty: string,
+  unitRate: string | null = null,
+  // The pack it was ordered in, and the one its item is bought in now.
+  [ordered, boughtIn]: readonly [object, object] = [piece, piece],
+) => ({
   id: `line-${itemId}`,
   itemId,
   itemName: `Item ${itemId}`,
   sku: itemId,
-  purchaseUnit: 'nos',
+  purchaseUnit: (ordered as typeof piece).unit,
+  unitFactor: (ordered as typeof piece).factor,
+  boughtIn,
   qty,
   unitRate,
 });
@@ -34,7 +46,12 @@ const order = (over: object = {}) =>
 
 const boxesOf = (draft: SavedDraft): DraftBoxes => ({
   hubId: draft.hubId,
-  expected: { iso: draft.expectedAt ?? undefined, text: '', from: draft.expectedAt ?? undefined },
+  expected: {
+    iso: draft.expectedAt ?? undefined,
+    text: '',
+    from: draft.expectedAt ?? undefined,
+    turn: 0,
+  },
   notes: draft.notes ?? '',
   lines: draft.lines,
 });
@@ -44,15 +61,32 @@ const qtys = (boxes: DraftBoxes) => boxes.lines.map((l) => [l.itemId, l.qty]);
 describe('savedDraft', () => {
   it('sends the rates of the lines only where the order gave them', () => {
     expect(was.seen.lines).toEqual([
-      { itemId: 'a', qty: '10.000', unitRate: '68.5000' },
-      { itemId: 'b', qty: '4.000', unitRate: null },
+      { itemId: 'a', qty: '10.000', purchaseUnit: 'nos', unitFactor: '1.000', unitRate: '68.5000' },
+      { itemId: 'b', qty: '4.000', purchaseUnit: 'nos', unitFactor: '1.000', unitRate: null },
     ]);
     const plain = Object.fromEntries(
       Object.entries(order()).filter(([field]) => field !== 'totals'),
     ) as unknown as PurchaseOrderDto;
     const unread = savedDraft(plain);
-    expect(unread.seen.lines[0]).toEqual({ itemId: 'a', qty: '10.000' });
+    expect(unread.seen.lines[0]).toEqual({
+      itemId: 'a',
+      qty: '10.000',
+      purchaseUnit: 'nos',
+      unitFactor: '1.000',
+    });
     expect(unread.lines[0]?.savedRate).toBeUndefined();
+  });
+
+  it('empties the boxes of an item bought in another pack since, and says what was ordered', () => {
+    const [first] = savedDraft(
+      order({ lines: [line('a', '10.000', '68.5000', [piece, set])] }),
+    ).lines;
+    expect(first).toMatchObject({
+      ...set,
+      qty: '',
+      before: { ...piece, qty: '10', rate: '68.5' },
+    });
+    expect(shownRate(first!)).toBe('');
   });
 });
 
@@ -67,13 +101,27 @@ describe('followed', () => {
       }),
     );
     const boxes = followed(boxesOf(was), was, now);
-    expect(boxes).toEqual(boxesOf(now));
+    // The day's box is made anew, as it keeps what was typed in it.
+    expect(boxes).toEqual({ ...boxesOf(now), expected: { ...boxesOf(now).expected, turn: 1 } });
+  });
+
+  it('makes the day’s box anew also where the order says the day it started with', () => {
+    const none = savedDraft(order({ expectedAt: null }));
+    const typed: DraftBoxes = {
+      ...boxesOf(none),
+      expected: { iso: '2026-12-30', text: '30-12-2026', from: undefined, turn: 0 },
+    };
+    // A colleague saved the day that is typed here, then took it off again.
+    const saved = followed(typed, none, was);
+    expect(saved.expected).toMatchObject({ iso: '2026-12-30', text: '30-12-2026', turn: 0 });
+    const off = followed(saved, was, none);
+    expect(off.expected).toEqual({ iso: undefined, text: '', from: undefined, turn: 1 });
   });
 
   it('keeps each box a person wrote in, and the rest of its line follows', () => {
     const mine = boxesOf(was);
     mine.notes = 'Mine';
-    mine.expected = { iso: undefined, text: '01-0', from: '2026-12-30' };
+    mine.expected = { iso: undefined, text: '01-0', from: '2026-12-30', turn: 0 };
     mine.lines = mine.lines.map((l) => (l.itemId === 'a' ? { ...l, qty: '15' } : l));
     const now = savedDraft(
       order({
@@ -106,8 +154,8 @@ describe('followed', () => {
 
   it('keeps a line taken off here off, and one written in here on', () => {
     const mine = boxesOf(was);
-    const added = { itemId: 'd', name: 'Item d', sku: 'd', unit: 'nos' as const, qty: '1' };
-    mine.lines = [{ itemId: 'b', name: 'Item b', sku: 'b', unit: 'nos', qty: '9' }, added];
+    const added = { itemId: 'd', name: 'Item d', sku: 'd', ...piece, qty: '1' };
+    mine.lines = [{ itemId: 'b', name: 'Item b', sku: 'b', ...piece, qty: '9' }, added];
     const now = savedDraft(order({ lines: [line('a', '11.000')] }));
     expect(qtys(followed(mine, was, now))).toEqual([
       ['b', '9'],
@@ -118,6 +166,47 @@ describe('followed', () => {
   it('lets a line go that a colleague took off and nobody wrote in', () => {
     const now = savedDraft(order({ lines: [line('b', '4.000')] }));
     expect(qtys(followed(boxesOf(was), was, now))).toEqual([['b', '4']]);
+  });
+
+  it('says beside a line kept that way that its rate went with the order’s line', () => {
+    const mine = boxesOf(was);
+    mine.lines = mine.lines.map((l) => (l.itemId === 'a' ? { ...l, qty: '15' } : l));
+    const now = savedDraft(order({ lines: [line('b', '4.000')] }));
+    const kept = followed(mine, was, now).lines.find((l) => l.itemId === 'a');
+    expect(kept).toMatchObject({ ...piece, qty: '15', before: { rate: '68.5' } });
+    expect(shownRate(kept!)).toBe('');
+  });
+
+  it('carries no quantity and no rate into another pack, whoever wrote it', () => {
+    const inSets = savedDraft(
+      order({
+        lines: [line('a', '10.000', '68.5000', [piece, set]), line('b', '3.000', null, [set, set])],
+      }),
+    );
+    const mine = boxesOf(was);
+    mine.lines = mine.lines.map((l) => ({ ...l, qty: '15', typedRate: '70' }));
+    for (const boxes of [mine, boxesOf(was)]) {
+      const [a, b] = followed(boxes, was, inSets).lines;
+      expect(a).toMatchObject({ ...set, qty: '' });
+      expect(shownRate(a!)).toBe('');
+      expect(b).toMatchObject({ ...set, qty: boxes === mine ? '' : '3' });
+      expect(shownRate(b!)).toBe('');
+    }
+  });
+
+  it('empties a line the order does not have when its item is bought in another pack', () => {
+    const mine = boxesOf(was);
+    const added = { itemId: 'd', name: 'Item d', sku: 'd', ...piece, qty: '12', typedRate: '9' };
+    mine.lines = [...mine.lines, added];
+    const packs = [{ itemId: 'd', ...set }];
+    const told = { ...set, qty: '', before: { ...piece, qty: '12', rate: '9' } };
+    const last = followed(mine, was, was, packs).lines.at(-1);
+    expect(last).toMatchObject(told);
+    expect(last?.typedRate).toBeUndefined();
+    // So on a new order, whose other lines stay.
+    const [b, d] = repacked([mine.lines[1]!, added], packs);
+    expect(b).toEqual(mine.lines[1]);
+    expect(d).toEqual(last);
   });
 });
 
@@ -130,6 +219,16 @@ describe('movedLines', () => {
       ['b', '4', undefined],
     ]);
     expect(movedLines(was, savedDraft(order()))).toEqual([]);
+    // Ten sets are not ten pieces, nor is ten of a pack twice the size.
+    for (const packs of [
+      [set, set],
+      [piece, set],
+    ] as const) {
+      const other = savedDraft(
+        order({ lines: [line('a', '10.000', '68.5000', packs), line('b', '4.000')] }),
+      );
+      expect(movedLines(was, other).map((l) => l.itemId)).toEqual(['a']);
+    }
   });
 });
 

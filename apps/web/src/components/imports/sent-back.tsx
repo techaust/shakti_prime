@@ -5,7 +5,17 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { WaitBand } from '@shakti/ui/wait-band';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { createContext, use, useCallback, useMemo, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 import { formatCount } from '../../screens/format';
 import { jobHref } from '../../screens/import-file';
 import { isPartlyAdded } from '../../screens/import-wizard';
@@ -15,18 +25,33 @@ interface SentBack {
   sentBack: boolean;
   /** Told what each adding, or each matching, ended with. */
   note: (sentBack: boolean) => void;
+  /** Set as a question that was refused closes, whose button goes with the page as it was. */
+  leftBehind: RefObject<boolean>;
 }
 
-const SentBackContext = createContext<SentBack>({ sentBack: false, note: () => undefined });
+const SentBackContext = createContext<SentBack>({
+  sentBack: false,
+  note: () => undefined,
+  leftBehind: { current: false },
+});
 
 /**
  * What has to outlast one step of an import: that adding sent the rows back to be looked at, since a
  * customer or a vendor who may be in the file came onto the list after the check. The job itself
  * reads as it did before, so it is kept here while the page is read again and its step starts anew.
+ * And that a question closed just before: the button it was asked from is gone with the old step, so
+ * the new step takes the keyboard, or the page itself where the step has no such button.
  */
 export function SentBackMemory({ children }: { children: ReactNode }) {
   const [sentBack, note] = useState(false);
-  const value = useMemo(() => ({ sentBack, note }), [sentBack]);
+  const leftBehind = useRef(false);
+  const value = useMemo(() => ({ sentBack, note, leftBehind }), [sentBack]);
+  useEffect(() => {
+    if (leftBehind.current && document.activeElement === document.body) {
+      document.getElementById('main-content')?.focus();
+    }
+    leftBehind.current = false;
+  }, [children]);
   return <SentBackContext value={value}>{children}</SentBackContext>;
 }
 

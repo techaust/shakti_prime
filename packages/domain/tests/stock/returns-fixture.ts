@@ -23,6 +23,7 @@ import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { stockMove } from '../../src/stock/move';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
+import { asShownNow } from '../shown-now';
 import type { ReservationFixture } from './reservation-fixture';
 import type { StockFixture } from './stock-fixture';
 
@@ -240,12 +241,16 @@ export async function receivedOrder(
     binId?: string;
   }[],
 ): Promise<{ poId: string; receiptId: string; receiptLines: Record<string, string> }> {
-  const po = await run<{ id: string }>(w.manager, createPurchaseOrder, {
-    entityId: w.E,
-    vendorId: w.vendor,
-    deliverToWarehouseId: w.s.hub,
-    lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
-  });
+  const po = await run<{ id: string }>(
+    w.manager,
+    createPurchaseOrder,
+    await asShownNow(createPurchaseOrder, {
+      entityId: w.E,
+      vendorId: w.vendor,
+      deliverToWarehouseId: w.s.hub,
+      lines: lines.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
+    }),
+  );
   await run(w.checker, approvePurchaseOrder, await orderSeen(w.checker, po.id));
   await run(w.manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });
   const poLines = await asMigrator(

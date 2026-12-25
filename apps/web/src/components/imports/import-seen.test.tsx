@@ -17,7 +17,6 @@ const server = vi.hoisted(() => ({
   previewImportJob: vi.fn(),
   commitImportJob: vi.fn(),
   getImportJob: vi.fn(),
-  getImportReconciliation: vi.fn(),
   leadFormOptions: vi.fn(),
   refresh: vi.fn(),
 }));
@@ -76,6 +75,8 @@ beforeEach(() => {
       disconnect = vi.fn();
     },
   );
+  // jsdom scrolls nothing.
+  Element.prototype.scrollIntoView = () => undefined;
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -186,17 +187,35 @@ describe('matching the columns', () => {
     });
     expect(notice()?.textContent).not.toContain('Vendor name');
   });
+
+  it('goes on where a colleague matched the columns just as this form does', async () => {
+    show(step({ mapping: null }));
+    choose('GST No', 'gstin');
+    const mine = vendorColumns({ vendorName: 'Vendor', city: 'Town', gstin: 'GST No' });
+    server.mapImportJob
+      .mockResolvedValueOnce(refusal(['mapping'], { mapping: mine }))
+      .mockResolvedValueOnce({ ok: true, data: { ...job, mapping: mine } });
+    server.previewImportJob.mockResolvedValueOnce({ ok: true, data: job });
+    await press(en.imports.map.submit);
+    await settled(() => {
+      expect(server.previewImportJob).toHaveBeenCalledTimes(1);
+    });
+    expect(server.mapImportJob.mock.calls.map(([input]) => input as object)).toMatchObject([
+      { mapping: mine, seen: { mapping: null } },
+      { mapping: mine, seen: { mapping: mine } },
+    ]);
+    expect(notice()).toBeNull();
+  });
 });
 
 describe('adding the rows', () => {
-  const counts = (suggested: number) => ({ suggested }) as unknown as ImportReconciliationDto;
-
-  it('tells rows a colleague checked again, and asks about those there are now', async () => {
-    show(
-      <CheckStep
-        {...props}
-        reconciliation={{
-          ...counts(0),
+  const check = (key: string) => (
+    <CheckStep
+      key={key}
+      {...props}
+      reconciliation={
+        {
+          suggested: 0,
           rowsIn: 5,
           created: 0,
           skipped: 0,
@@ -206,26 +225,37 @@ describe('adding the rows', () => {
           kept: 0,
           attached: 0,
           refusedByReason: [],
-        }}
-        view="valid"
-        rows={{ rows: [], nextAfter: null, customers: {}, vendors: {} }}
-      />,
-    );
+        } as unknown as ImportReconciliationDto
+      }
+      view="valid"
+      rows={{ rows: [], nextAfter: null, customers: {}, vendors: {} }}
+    />
+  );
+
+  it('tells rows a colleague checked again, and asks about those there are now', async () => {
+    show(check('opened'));
     await press('Add 4 vendors');
     await settled(() => {
       expect(document.body.textContent).toContain(en.imports.addQuestion.keep);
     });
     const theirs = vendorColumns({ vendorName: 'Party' });
     server.commitImportJob.mockResolvedValueOnce(
-      refusal(['readyRows', 'mapping'], { readyRows: 2, mapping: theirs }),
+      refusal(['readyRows', 'mapping', 'suggested'], {
+        readyRows: 2,
+        mapping: theirs,
+        suggested: 1,
+      }),
     );
     server.getImportJob.mockResolvedValue({
       ok: true,
       data: { ...job, mapping: theirs, validRows: 2, invalidRows: 3 },
     });
-    server.getImportReconciliation.mockResolvedValue({ ok: true, data: counts(1) });
     await press('Add 4 vendors');
-    expect(sent('commitImportJob').seen).toEqual({ readyRows: 4, mapping: job.mapping });
+    expect(sent('commitImportJob').seen).toEqual({
+      readyRows: 4,
+      mapping: job.mapping,
+      suggested: 0,
+    });
     await settled(() => {
       const told = notice()?.textContent ?? '';
       for (const word of ['Bina Rao', en.imports.addQuestion.ready, 'From “Party”']) {
@@ -240,6 +270,41 @@ describe('adding the rows', () => {
       data: { ...job, state: 'committing' },
     });
     await press('Add 2 vendors');
-    expect(sent('commitImportJob').seen).toEqual({ readyRows: 2, mapping: theirs });
+    expect(sent('commitImportJob').seen).toEqual({
+      readyRows: 2,
+      mapping: theirs,
+      suggested: 1,
+    });
+  });
+
+  it('tells rows found to be on the list, matched and counted as before', async () => {
+    show(check('opened'));
+    await press('Add 4 vendors');
+    server.commitImportJob.mockResolvedValueOnce(
+      refusal(['suggested'], { readyRows: 4, mapping: job.mapping, suggested: 3 }),
+    );
+    server.getImportJob.mockResolvedValue({ ok: true, data: job });
+    await press('Add 4 vendors');
+    await settled(() => {
+      const told = notice()?.textContent ?? '';
+      expect(told).toContain(en.imports.addQuestion.maybe);
+      expect(told).not.toContain(en.imports.addQuestion.ready);
+      expect(document.body.textContent).toContain('3 of the 4 may already be on your list');
+    });
+  });
+
+  it('left after a refusal, reads the page again and gives it the keyboard', async () => {
+    show(check('opened'));
+    await press('Add 4 vendors');
+    await press(en.imports.addQuestion.keep);
+    expect(server.refresh).not.toHaveBeenCalled();
+
+    await press('Add 4 vendors');
+    server.commitImportJob.mockResolvedValueOnce({ ok: false, error: 'import_job_state' });
+    await press('Add 4 vendors');
+    await press(en.imports.addQuestion.keep);
+    expect(server.refresh).toHaveBeenCalledTimes(1);
+    show(check('read again'));
+    expect(document.activeElement?.textContent).toBe('Add 4 vendors');
   });
 });

@@ -7,7 +7,7 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { Question } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { leadFormOptions } from '../../actions/crm';
 import { commitImportJob, getImportJob, previewImportJob } from '../../actions/imports';
 import { formatCount } from '../../screens/format';
@@ -24,7 +24,7 @@ import { LookOnly, PrivacyNotes, useJobLine, useReadAgain, type StepProps } from
 import { JobMore } from './job-more';
 import { useMappingFacts, type RowNames } from './mapping-facts';
 import { RowList, RowTabs } from './row-parts';
-import { SentBackBand, useAdded } from './sent-back';
+import { SentBackBand, useAdded, useSentBack } from './sent-back';
 
 /** The columns are matched but the rows were not checked, as when checking them failed. */
 export function CheckRowsStep({ job, kind, company, may }: StepProps) {
@@ -105,6 +105,10 @@ export function CheckStep({
   const corrections = useCorrectionsDownload(job);
   const [adding, setAdding] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  const { leftBehind } = useSentBack();
+  useEffect(() => {
+    if (leftBehind.current && document.activeElement === document.body) button.current?.focus();
+  }, [leftBehind]);
   const correctable = hasCorrections(job);
   // Rows adding left out come back here with the others added: those are undone, never thrown away,
   // and the columns they were read by stay.
@@ -230,6 +234,7 @@ function AddQuestion({
   const { run, pending, failure } = useCommand(commitImportJob);
   const { refresh, pending: reading } = useReadAgain();
   const added = useAdded(job, refresh);
+  const { leftBehind } = useSentBack();
   const [opened] = useState<ImportCheckAsRead>(() => ({
     readyRows: job.validRows - job.committedRows,
     mapping: job.mapping,
@@ -277,8 +282,10 @@ function AddQuestion({
       onOpenChange={(open) => {
         if (open) return;
         onClose();
+        if (failure === undefined) return;
         // The rows behind the question are those of before what refused it.
-        if (failure !== undefined) refresh();
+        leftBehind.current = true;
+        refresh();
       }}
       title={t('title', count)}
       detail={

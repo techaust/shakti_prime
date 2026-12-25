@@ -25,6 +25,7 @@ const sheet = {
       itemName: 'Cable 6 sq mm',
       sku: 'CAB-006',
       unit: 'metre',
+      unitFactor: '1.000',
       vendorItemCode: null,
     },
   ],
@@ -34,6 +35,8 @@ const quotes = [
     id: 'quote',
     itemId: 'cable',
     entityId: 1,
+    unit: 'metre',
+    unitFactor: '1.000',
     rate: '68.0000',
     validUntil: '2027-01-31',
     status: 'live',
@@ -134,7 +137,13 @@ describe('OrderForm', () => {
   });
 
   it('keeps a draft’s lines and vendor when what the vendor supplies could not be read', async () => {
-    const line = { itemId: 'cable', name: 'Cable 6 sq mm', sku: 'CAB-006', unit: 'metre' } as const;
+    const line = {
+      itemId: 'cable',
+      name: 'Cable 6 sq mm',
+      sku: 'CAB-006',
+      unit: 'metre',
+      factor: '1.000',
+    } as const;
     const saved = draft('south').draft;
     const html = await render({ draft: { ...saved, lines: [{ ...line, qty: '40' }] } });
     expect(html).toContain('Cable 6 sq mm');

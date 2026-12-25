@@ -11574,7 +11574,7 @@
       "loadMore": "Load more items",
       "days": "{count, plural, =0 {Delivered the same day} one {Delivered in # day} other {Delivered in # days}}",
       "failed": "The quotes could not be loaded",
-      "otherPack": "Rate {unit}, for another pack",
+      "otherPack": "Rate {unit}. It is bought in another pack now.",
       "noQuoteOf": "{count, plural, one {# other vendor} other {# other vendors}}"
     },
     "orderStates": {

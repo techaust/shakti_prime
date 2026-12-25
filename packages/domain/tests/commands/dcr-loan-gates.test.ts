@@ -51,6 +51,7 @@ import { dcrSerialCheck, type DcrLine } from '../../src/sizing/dcr-serials';
 import { stockMove } from '../../src/stock/move';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
 import { orderSeen, receivedSeen } from '../fixtures/seen';
+import { asShownNow } from '../shown-now';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
 
@@ -778,12 +779,16 @@ describe('the receipt records a DCR line’s certificate number', () => {
   });
 
   async function sentOrder(lines: unknown[]): Promise<{ id: string }> {
-    const po = await run<{ id: string }>(manager, createPurchaseOrder, {
-      entityId: E,
-      vendorId: vendor,
-      deliverToWarehouseId: s.hub,
-      lines,
-    });
+    const po = await run<{ id: string }>(
+      manager,
+      createPurchaseOrder,
+      await asShownNow(createPurchaseOrder, {
+        entityId: E,
+        vendorId: vendor,
+        deliverToWarehouseId: s.hub,
+        lines,
+      }),
+    );
     await run(checker, approvePurchaseOrder, await orderSeen(checker, po.id));
     return run<{ id: string }>(manager, sendPurchaseOrder, {
       purchaseOrderId: po.id,

@@ -170,6 +170,7 @@ async function received(checker: Principal, qty: string, rate: string): Promise<
     vendorId: f.vendor,
     deliverToWarehouseId: f.hub,
     lines: [{ itemId: f.item, qty, rate }],
+    seen: { packs: [{ itemId: f.item, unit: 'metre', factor: '1.000' }] },
   });
   await run(checker, approvePurchaseOrder, await seenBy(checker, po.id));
   await run(manager, sendPurchaseOrder, { purchaseOrderId: po.id, via: 'by_hand' });

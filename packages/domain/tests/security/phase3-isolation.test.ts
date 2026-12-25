@@ -99,6 +99,7 @@ import { readArrivalRecord } from '../../src/queries/projects/field-records';
 import { readStockValuationReport } from '../../src/queries/reports/stock-valuation';
 import { voiceSessionPrincipal } from '../../src/auth/voice-principal';
 import { countSeen, orderSeen } from '../fixtures/seen';
+import { asShownNow } from '../shown-now';
 import { reservationFixture } from '../stock/reservation-fixture';
 import {
   confirmedOrder,
@@ -284,14 +285,18 @@ beforeAll(async () => {
   const today = todayIst();
   const weekOn = new Date(Date.parse(today) + 7 * 86_400_000).toISOString().slice(0, 10);
   ids.quote = (
-    await act<{ id: string }>(manager, recordVendorQuote, {
-      vendorId: vendor,
-      itemId: ids.pump,
-      entityId: E,
-      rate: QUOTE_RATE,
-      validFrom: today,
-      validUntil: weekOn,
-    })
+    await act<{ id: string }>(
+      manager,
+      recordVendorQuote,
+      await asShownNow(recordVendorQuote, {
+        vendorId: vendor,
+        itemId: ids.pump,
+        entityId: E,
+        rate: QUOTE_RATE,
+        validFrom: today,
+        validUntil: weekOn,
+      }),
+    )
   ).id;
   const received = await receivedOrder(w, [{ itemId: ids.pump, qty: '3', rate: RECEIPT_RATE }]);
   ids.po = received.poId;
@@ -573,12 +578,16 @@ beforeAll(async () => {
     tallyValue: '1000.00',
   });
   ids.mailedPo = (
-    await act<{ id: string }>(manager, createPurchaseOrder, {
-      entityId: E,
-      vendorId: vendor,
-      deliverToWarehouseId: s.hub,
-      lines: [{ itemId: ids.pump, qty: '1', rate: RECEIPT_RATE }],
-    })
+    await act<{ id: string }>(
+      manager,
+      createPurchaseOrder,
+      await asShownNow(createPurchaseOrder, {
+        entityId: E,
+        vendorId: vendor,
+        deliverToWarehouseId: s.hub,
+        lines: [{ itemId: ids.pump, qty: '1', rate: RECEIPT_RATE }],
+      }),
+    )
   ).id;
   await act(checker, approvePurchaseOrder, await orderSeen(checker, ids.mailedPo));
   await act(manager, sendPurchaseOrder, {
