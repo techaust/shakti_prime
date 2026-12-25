@@ -236,12 +236,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/org.ts': ['listEntities listEntities'],
       'apps/web/src/actions/pin-codes.ts': ['lookupPin lookupPin'],
       'apps/web/src/actions/pricing.ts': [
-        'countUnpriced countUnpriced',
-        'listKitPrices listKitPrices',
         'listPriceChanges listPriceChanges',
-        'listPriceLists listPriceLists',
-        'listPrices listPrices',
+        'listPricedItems listPricedItems',
+        'listPricedKits listPricedKits',
         'readCoversAllCompanies requestCoversAllCompanies',
+        'readPriceLists readPriceLists',
+        'readPriceSheet readPriceSheet',
+        'readPricesOnLists readPricesOnLists',
       ],
       'apps/web/src/actions/quotes.ts': ['listTierOptions listPriceTierOptions'],
       'apps/web/src/actions/tally-releases.ts': ['listTallyReleases listTallyReleases'],
@@ -350,6 +351,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listCodedReferralPartners listCodedReferralPartners',
         'listCommissionRules listCommissionRules',
         'listReferralPartners listReferralPartners',
+      ],
+      'apps/web/src/actions/dealer-credit.ts': [
+        'listDealerStandings listDealerStandings',
+        'readDealerStanding readDealerStanding',
       ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',

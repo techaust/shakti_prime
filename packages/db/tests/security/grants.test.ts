@@ -705,6 +705,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.customer_search_ranked(text,real,text,integer)',
       // The dealer credit screen's figures, the one place the exposure is worked out (0117).
       'app.dealer_credit_position(smallint,uuid,uuid)',
+      // The same for every dealer of the companies at once, for the dealers' list and Accounts' home.
+      'app.dealer_credit_positions(integer[],uuid[])',
+      // The limit and dues of a dealer, for the person who may make the dealer's order.
+      'app.dealer_order_credit(smallint,uuid)',
       // TC3: whether a dealer's outstanding comes from its ledger in Tally.
       'app.dealer_outstanding_from_tally(smallint,uuid)',
       // What a dial is checked against, for the workspaces' plan of a call (0161).

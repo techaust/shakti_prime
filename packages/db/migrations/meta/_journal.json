@@ -3375,6 +3375,27 @@
       "when": 1798156698088,
       "tag": "0481_fu_person_leaves_check",
       "breakpoints": true
+    },
+    {
+      "idx": 482,
+      "version": "7",
+      "when": 1798156699088,
+      "tag": "0482_dealer_order_credit_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 483,
+      "version": "7",
+      "when": 1798156700088,
+      "tag": "0483_price_readers_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 484,
+      "version": "7",
+      "when": 1798156701088,
+      "tag": "0484_dealer_credit_positions_rls",
+      "breakpoints": true
     }
   ]
 }

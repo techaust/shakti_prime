@@ -34,6 +34,7 @@ const TABLES: Record<RecordKind, [table: string, id?: string]> = {
   knowledgeFile: ['knowledge_files'],
   lead: ['opportunities'],
   order: ['sales_orders'],
+  priceList: ['price_lists'],
   privacyCase: ['privacy_requests'],
   privacyIncident: ['privacy_incidents'],
   project: ['projects'],

@@ -155,11 +155,35 @@
     },
     "/catalogue": {
       "maxKb": 196,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the items grid with its search, category filter and saved views; the item sheet and forms load when first opened. Measured 186.2 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the grid of the items with its search, filters and saved views. Measured 194.4 kB on 24-12-2026."
+    },
+    "/catalogue/items/[id]": {
+      "maxKb": 193,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and an item with its details and the question that stops selling it; the form of a pump's curve loads when first opened. Measured 183.6 kB on 24-12-2026, plus 5 %."
+    },
+    "/catalogue/items/new": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that adds an item, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/catalogue/items/[id]/edit": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of an item, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
     },
     "/catalogue/kits": {
       "maxKb": 195,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the kits grid with its search and saved views; the kit sheet and form load when first opened. Measured 185.0 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the grid of the kits with its search, filters and saved views. Measured 194.4 kB on 24-12-2026."
+    },
+    "/catalogue/kits/[id]": {
+      "maxKb": 193,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a kit with its details and the question that stops selling it; the form of a pump's curve loads when first opened. Measured 183.6 kB on 24-12-2026, plus 5 %."
+    },
+    "/catalogue/kits/new": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that adds a kit, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/catalogue/kits/[id]/edit": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of a kit, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
     },
     "/design": {
       "maxKb": 243,
@@ -202,8 +226,44 @@
       "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the walk-in form. Measured 178.6 kB on 22-12-2026, plus 5 %."
     },
     "/price-master": {
-      "maxKb": 213,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the item and kit price grids, saved views and the price dialog; the list, approve and history views load when first opened. Measured 202.4 kB on 22-12-2026, plus 5 %."
+      "maxKb": 207,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the grid of items and prices with its search, filters and saved views; the form of a new price list loads when first opened. Measured 196.8 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/kits": {
+      "maxKb": 207,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the grid of kits and prices with its search, filters and saved views; the form of a new price list loads when first opened. Measured 196.8 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/lists": {
+      "maxKb": 192,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the button that starts a new price list, whose form loads when first opened; the table is plain markup. Measured 182.6 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/lists/[id]": {
+      "maxKb": 208,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one price list: its search and category filter, the boxes its prices are typed in, and the questions that approve and withdraw it. Measured 197.2 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/items/[id]": {
+      "maxKb": 215,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and an item with its prices, its stock and its details, the form that sets a price and the question that stops selling it. Measured 204.1 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/items/new": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that adds an item, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/items/[id]/edit": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of an item, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/kits/[id]": {
+      "maxKb": 215,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and a kit with its prices, its stock and its details, the form that sets a price and the question that stops selling it. Measured 204.1 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/kits/new": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form that adds a kit, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
+    },
+    "/price-master/kits/[id]/edit": {
+      "maxKb": 201,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the form of a kit, with the question before it is lost. Measured 190.7 kB on 24-12-2026, plus 5 %."
     },
     "/set-password": {
       "maxKb": 168,
@@ -319,7 +379,11 @@
     },
     "/dealer-credit": {
       "maxKb": 193,
-      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the dealers' credit grid with its terms and outstanding dialogs. Measured 183.2 kB on 22-12-2026, plus 5 %."
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and the dealers with their search and order; the form of the dues loads when first opened. Measured 190.5 kB on 24-12-2026."
+    },
+    "/dealer-credit/[entityId]/[accountId]": {
+      "maxKb": 192,
+      "reason": "Staff screen: the framework (about 152 kB), the app shell every staff page shares (about 21 kB: the menu, the top bar, the merging of class names and the buttons of the company switcher and profile menu, whose Radix menus, like the toasts, the search palette and a grid's own menus, load after the page), and one dealer's figures, which are plain markup; the forms of the limit and the dues load when first opened. Measured 182.2 kB on 24-12-2026, plus 5 %."
     },
     "/inventory/counts": {
       "maxKb": 210,
