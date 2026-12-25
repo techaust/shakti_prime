@@ -94,6 +94,114 @@ const actionsIn = (source: ts.SourceFile): Map<string, string> => {
   return imported;
 };
 
+/** Whether a file's code (its words left out) uses one of these names, however it came by it. */
+const uses = (source: ts.SourceFile, names: RegExp): boolean => {
+  let found = false;
+  walk(source, (node) => {
+    if (ts.isIdentifier(node) && names.test(node.text)) found = true;
+  });
+  return found;
+};
+
+describe('a command run outside the actions', () => {
+  /** Every other file that runs one, but the workers', and for whom. */
+  const RUNS: Record<string, string> = {
+    'app/(bos)/hr/salary-sheets/[month]/file/route.ts': 'its address says whose page it is on',
+    'field-capture/routes.ts': 'the field app',
+    'files/uploads.ts': 'with the options of whoever calls it: the actions, or the field app',
+    'ingest/routes.ts': 'the lead forms of the group’s websites, by their key',
+    'integrations/tally/routes.ts': 'the Tally connector, by its signature',
+    'observability/integration-health.ts': 'the check of the queue, for the action or the route',
+    'observability/integration-routes.ts': 'an address no page calls',
+    'print/documents.ts': 'the render worker',
+    'realtime/issue.ts': 'for the route, which asks isDrawnFor() first',
+    'voice/route-deps.ts': 'a talk, which asks asOpenedFor() first, and the voice worker',
+    'webhooks/replay.ts': 'with the options of the action that calls it',
+  };
+
+  it('stands here with whose it is', () => {
+    const runs = [...sources]
+      .filter(([file, source]) => {
+        const action = file.startsWith('actions/') && says(source, 'use server');
+        return !action && !/(^|\/)workers\//.test(file) && uses(source, /^executeCommand$/);
+      })
+      .map(([file]) => file);
+    expect(runs.sort()).toEqual(Object.keys(RUNS).sort());
+  });
+
+  /** Who may leave out whose page a call comes from: what no page of the BOS sends. */
+  const NO_PAGE: Record<string, string> = {
+    'actions/salary-sheets.ts': 'the file’s own record, once the version was made for the page',
+    'actions/support.ts': 'where it is made',
+    'app/(bos)/hr/salary-sheets/[month]/file/route.ts': 'adds the person its address names',
+    'ask/route-deps.ts': 'after asOpenedFor(), and the voice worker',
+    'field-capture/route-deps.ts': 'the field app',
+    'files/route-deps.ts': 'the field app',
+    'ingest/route-deps.ts': 'the lead forms of the group’s websites',
+    'integrations/tally/route-deps.ts': 'the Tally connector',
+    'sync/route-deps.ts': 'the field app',
+    'voice/route-deps.ts': 'after asOpenedFor(), and the voice worker',
+  };
+
+  it('says so by callerOptions(), which stands here where it is used', () => {
+    const used = [...sources].filter(([, s]) => uses(s, /^callerOptions$/)).map(([file]) => file);
+    expect(used.sort()).toEqual(Object.keys(NO_PAGE).sort());
+  });
+
+  it('goes by its own name, from the one folder of the actions', () => {
+    const others: string[] = [];
+    for (const [file, source] of sources) {
+      if (says(source, 'use server') && !file.startsWith('actions/')) others.push(file);
+      for (const s of source.statements) {
+        if (!ts.isImportDeclaration(s)) continue;
+        const names = s.importClause?.namedBindings;
+        const from = s.moduleSpecifier.getText();
+        const whole = names !== undefined && ts.isNamespaceImport(names);
+        if (whole && /@shakti\/domain|\/actions\/|current-principal/.test(from)) others.push(file);
+        if (/\bexecuteCommand as\b/.test(names?.getText() ?? '')) others.push(file);
+      }
+    }
+    expect(others, 'import what is needed, by its name').toEqual([]);
+  });
+});
+
+describe('an action that counts, pays or asks before its command', () => {
+  /** What an action does that a refusal by its command would come too late for. */
+  const EARLY = /^(countRequest|withinUploadCap|aiProvider|dndRegistry|verifyPassword)$/;
+  const LATER: Record<string, string> = {
+    'actions/calling.ts: planCall': 'a read; the platform records what it learns, in its own name',
+    'actions/integrations.ts: processWebhookAgain':
+      'counts nothing: it hands on what its command left',
+  };
+
+  it('is refused first, by signedInOnOwnPage()', () => {
+    const late = new Set<string>();
+    for (const [file, source] of ACTIONS) {
+      if (file === 'actions/auth.ts') continue;
+      const helpers = new Map(
+        source.statements.filter(ts.isFunctionDeclaration).map((f) => [f.name?.text ?? '', f]),
+      );
+      const does = (f: ts.FunctionDeclaration, seen = new Set<string>()): Set<string> => {
+        walk(f, (node) => {
+          if (!ts.isIdentifier(node) || seen.has(node.text)) return;
+          seen.add(node.text);
+          const helper = helpers.get(node.text);
+          if (helper !== undefined && helper !== f) does(helper, seen);
+        });
+        return seen;
+      };
+      for (const [name, action] of helpers) {
+        if (!BESIDE.has(name)) continue;
+        const all = [...does(action)];
+        if (all.some((used) => EARLY.test(used)) && !all.includes('signedInOnOwnPage')) {
+          late.add(`${file}: ${name}`);
+        }
+      }
+    }
+    expect([...late].sort()).toEqual(Object.keys(LATER).sort());
+  });
+});
+
 describe('an action that runs a command', () => {
   /** Commands an action runs with other options than what its page sent, and why. */
   const OTHERWISE: Record<string, string> = {
@@ -156,7 +264,7 @@ describe('an action that runs a command', () => {
 
 describe('what a screen reads by an action', () => {
   /** What hands an answer on only when it is for the person whose page this is. */
-  const HELD = /^(settle|useCommand|useScopedList|useOpenFile|load|checkProgress)$/;
+  const HELD = /^(settle|useCommand|useScopedList|useOpenFile|checkProgress)$/;
   /** Reads and forms outside these, and why none shows one person what is another's. */
   const OUTSIDE: Record<string, string> = {
     'components/auth/code-form.tsx: verifyBackupCode': 'signing in',
@@ -202,12 +310,15 @@ describe('what a screen reads by an action', () => {
       walk(source, (node) => {
         if (!ts.isIdentifier(node) || !imported.has(node.text)) return;
         const { parent } = node;
-        // Handed on by name (`sign = openFile`): held where it is called.
-        if (!ts.isCallExpression(parent)) return;
+        // Handed on by name (`sign = openFile`): held where it is called. Another name of the
+        // file's own would hide the call.
+        const renamed = ts.isVariableDeclaration(parent) && parent.initializer === node;
+        if (!ts.isCallExpression(parent) && !renamed) return;
         const held = around(parent).some((at) => {
           if (!ts.isCallExpression(at) || at.expression === node) return false;
-          const by = at.expression.getText().split('.').at(-1) ?? '';
-          return HELD.test(by) || loads.has(by);
+          const by = at.expression;
+          if (ts.isPropertyAccessExpression(by)) return by.name.text === 'load';
+          return HELD.test(by.getText()) || loads.has(by.getText());
         });
         if (held) return;
         outside.add(`${file}: ${imported.get(node.text) ?? ''}`);
@@ -217,6 +328,24 @@ describe('what a screen reads by an action', () => {
       Object.keys(OUTSIDE).sort(),
     );
   });
+});
+
+it('an action reaches a screen by a plain import, where these tests find it', () => {
+  const others: string[] = [];
+  for (const [file, source] of sources) {
+    walk(source, (node) => {
+      const dynamic =
+        ts.isCallExpression(node) &&
+        node.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        /\/actions\//.test(node.arguments[0]?.getText() ?? '');
+      const passedOn =
+        ts.isExportDeclaration(node) &&
+        !node.isTypeOnly &&
+        /\/actions\//.test(node.moduleSpecifier?.getText() ?? '');
+      if (dynamic || passedOn) others.push(`${file}: ${oneLine(node)}`);
+    });
+  }
+  expect(others).toEqual([]);
 });
 
 describe('what goes by the browser’s sign-in without an action', () => {
@@ -232,6 +361,8 @@ describe('what goes by the browser’s sign-in without an action', () => {
     'actions/salary-sheets.ts': 'the name of the company, beside signedIn()',
     'actions/sign-ins.ts': 'the id of the sign-in in use, beside signedIn()',
     'app/(bos)/layout.tsx': 'draws the frame, and says for whom',
+    'app/(bos)/hr/salary-sheets/[month]/file/route.ts': 'its address says whose page it is on',
+    'app/(bos)/procurement/orders/[id]/pdf/route.ts': 'a page of its own, not in the trail',
     'app/(public)/sign-in/page.tsx': 'no page of a person',
     'app/(public)/two-factor/page.tsx': 'no page of a person',
     'app/api/v1/admin/integrations/replay/route.ts': 'no page calls it',
@@ -250,39 +381,59 @@ describe('what goes by the browser’s sign-in without an action', () => {
     'voice/route-deps.ts': 'asOpenedFor()',
   };
 
+  /** Where the sign-in itself is read, and the names are made. */
+  const HERE = /^auth\/(current-principal|session-principal|create-auth|company-in-view|auth)\.ts$/;
+
   it('stands here with what holds it', () => {
-    const asks = [...sources].flatMap(([file, source]) => {
-      if (file === 'auth/current-principal.ts' || file === 'auth/company-in-view.ts') return [];
-      return source.statements.some(
-        (s) =>
-          ts.isImportDeclaration(s) &&
-          /\b(current(Principal|Session)|resolveSessionPrincipal)/.test(
-            s.importClause?.getText() ?? '',
-          ),
+    const asks = [...sources]
+      .filter(
+        ([file, source]) =>
+          !HERE.test(file) &&
+          (file.startsWith('actions/')
+            ? uses(source, /^(current(Principal|Session)\w*|getSession|resolveSessionPrincipal)$/)
+            : uses(
+                source,
+                /^(current(Principal|Session)\w*|getSession|resolveSessionPrincipal|downloadCaller|signedIn(In|Quietly|OnOwnPage)?)$/,
+              )),
       )
-        ? [file]
-        : [];
-    });
+      .map(([file]) => file);
     expect(asks.sort()).toEqual(Object.keys(ASKS).sort());
   });
 
+  /** Calls a screen makes to another address than one of ours written beside them. */
+  const ELSEWHERE: Record<string, string> = {
+    'components/files/send-file.ts: XMLHttpRequest': 'the store’s own signed address, for one file',
+    'calls/realtime-channel.ts: WebSocket': 'the live updates, by the token of this page’s person',
+    'i18n/error-words.ts: href': 'the sentences of refusals, which are nobody’s',
+    'calls/pop-transport.ts: fetcher': 'the ringing call, by the ticket that names the person',
+  };
+
   it('says whose page it comes from in every call a screen makes by itself', () => {
-    const calls = [...sources].flatMap(([file, source]) => {
-      const found: string[] = [];
+    const without: string[] = [];
+    const elsewhere = new Set<string>();
+    for (const [file, source] of sources) {
+      if (!CLIENT.has(file)) continue;
       walk(source, (node) => {
-        if (
-          !ts.isCallExpression(node) ||
-          !/^(fetch|fetcher|sendBeacon)$/.test(node.expression.getText())
-        )
+        if (ts.isNewExpression(node)) {
+          const made = node.expression.getText();
+          if (/^(window\.)?(EventSource|XMLHttpRequest|WebSocket)$/.test(made)) {
+            elsewhere.add(`${file}: ${made}`);
+          }
           return;
+        }
+        if (!ts.isCallExpression(node)) return;
+        const by = node.expression.getText().split('.').at(-1) ?? '';
+        if (!/^(fetch|fetcher|sendBeacon)$/.test(by)) return;
         const [address] = node.arguments;
-        if (address === undefined || !/^['"`]\/api\//.test(address.getText())) return;
-        if (!/openedForHeader\(|headerNow\(|RINGING_TICKET_HEADER/.test(node.getText())) {
-          found.push(`${file}: ${address.getText()}`);
+        if (by === 'fetcher') elsewhere.add(`${file}: fetcher`);
+        else if (address === undefined || !ts.isStringLiteralLike(address)) {
+          elsewhere.add(`${file}: ${address?.getText() ?? ''}`);
+        } else if (!/openedForHeader\(|headerNow\(/.test(node.getText())) {
+          without.push(`${file}: ${address.text}`);
         }
       });
-      return found;
-    });
-    expect(calls, 'send openedForHeader() or headerNow()').toEqual([]);
+    }
+    expect(without, 'send openedForHeader() or headerNow()').toEqual([]);
+    expect([...elsewhere].sort()).toEqual(Object.keys(ELSEWHERE).sort());
   });
 });
