@@ -61,6 +61,7 @@ Not yours: points 1 to 4, the payment gate, returns.
 | units: contracts, domain | 408; 4,958 passed |
 | units of web | 6,704 passed, 2 failed, neither this branch's: `ask-start.test.ts` wants `leadsByStage` among the four questions Ask offers (test and code are `join/two`'s own); `doors.test.ts` ran over its 5 s once and passes alone |
 | migrated from empty; units of db; `db:docs`, `machines:docs` (at `f1d37258a`) | passed; 259 passed; `docs/data` committed, `docs/state-machines` unchanged |
+| the whole security suite of `packages/db` (`f1d37258a`) | 4,119 passed, none failed |
 | lint, 27 folders and files, one at a time | clean |
 | build; js-budget | passed; 201 pages, all within |
 
