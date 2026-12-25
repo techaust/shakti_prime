@@ -875,6 +875,10 @@ Seats 18 and 14 look once more afterwards, each at its own.
 
 Its verdict stands as the measure of the second round: **no way was found to empty the wrong database or to lose a record** but N2, and the owner may press it once the two things it names are mended. **N9** joins the second round. Whatever its last text adds to N1 to N8 beyond the ruling above is part of the round too.
 
+### 25-12-2026, 15:50, the lead: the scope pack comes with the second round
+
+The owner sends the enquiry letter for the outside security test now, for a start on about 19-01-2027 (`docs/13-client-packs/pentest-enquiry.md`, on the documents' branch). So `docs/13-client-packs/pentest-scope.md` is rewritten in your second round, as your proposal lists it: the site is production while it holds made-up data only, behind the mark; its accounts, addresses, window, stop call and ban on load; what ends the test (the clean start); the retest before it. No real name, address of a project or key.
+
 ## Review
 
 ### 24-12-2026, seat 18 (lane 992): review of the early check
