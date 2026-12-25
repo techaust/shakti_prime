@@ -617,6 +617,25 @@ describe('one word for two visits cancelled at one time', () => {
     );
   });
 
+  it('nor when they are of two projects of the customer', async () => {
+    const c = await customer();
+    const [here, there] = [await projectOf(c), await projectOf(c)];
+    const one = await toldVisit(here, 3 * DAY_MS);
+    const other = await toldVisit(there, one.startsAt);
+    await stops(c.threadId);
+    await cancelByHand(one);
+    await cancelByHand(other);
+    const events = await eventsOf([one, other]);
+    await Promise.all(events.map((event) => deliver([event])));
+    await deliver(events);
+    await sweep();
+    const said = [
+      ...(await noticeRows(here, 'visit_cancel_not_told')),
+      ...(await noticeRows(there, 'visit_cancel_not_told')),
+    ];
+    expect(said.map((n) => n.payload_json)).toEqual([{ visitIds: [one.id, other.id].sort() }]);
+  });
+
   it('but not about one that another person still hears of', async () => {
     const c = await customer();
     const project = await projectOf(c);

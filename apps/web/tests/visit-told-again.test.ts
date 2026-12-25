@@ -793,10 +793,11 @@ describe('random lives of a customer’s visits', () => {
     }
     for (let more = true; more;) more = (await handle(false)) || (await send(false));
 
+    // A notice names every visit it asks to call about.
     const calls = await asMigrator(
       (m) => m<
         { about: string }[]
-      >`select split_part(dedupe_key, ':', 2) as about from notifications
+      >`select jsonb_array_elements_text(payload_json -> 'visitIds') as about from notifications
         where type = 'visit_cancel_not_told'
           and subject_id = any(${projects.map((p) => p.projectId)}::uuid[])`,
     );
