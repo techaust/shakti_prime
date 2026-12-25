@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A: it erases personal data, by a nightly job ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 14 (lane 737), Opus 5.6 at high, 23-12-2026; built by seat 4 (the early check, then lane 931), Opus 5.6 at high, 24-12-2026; the last mends by seat 16 (lane 1060), Opus 5.6 at high, 24-12-2026 |
-| State | ready for `main`, 25-12-2026 (seat 16, lane 1060) |
-| Next step | the lead's look, then the pull request; the whole suites and the journeys run on GitHub |
+| State | merged (#496, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 **The owner, 23-12-2026:** customers joined into another take part in the 24-month clean-up of old data.

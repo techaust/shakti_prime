@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): stock changes, dispatch gates, purchase approval |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built to the early check by seat 8 (lane 465), Opus 5.6 at high, 22-12-2026 UTC; points 4 to 10 by seat 8 (lane 532), Opus 5.6 at high, 23-12-2026; checked, mended and finished by seat 11 (lane 612), and its fix round (lane 663), Opus 5.6 at high, 23-12-2026; the lead's answers built and the prep by seat 8 (lane 664), Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed, corrected, the lead's answers on Approve and Post count built; in the merge queue |
-| Next step | none; its leave guard gives way to `fu-settings-safety`'s, which merges after it |
+| State | merged (#472, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 Actions that change stock or commit money too easily, and lists that lose their oldest rows. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-inventory:docs/14-reviews/2026-12-ux-audit/inventory.md`, `git show origin/docs/audit-procurement:docs/14-reviews/2026-12-ux-audit/procurement.md`. **Needs:** nothing unmerged.

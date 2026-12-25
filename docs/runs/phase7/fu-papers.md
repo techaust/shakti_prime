@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what customers, vendors and the electricity company read |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check, build and fix round on seat 17, Opus 5.6 at high; review on seat 4, Opus 5.6 at high |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migrations are 0424 to 0428 there) |
+| State | merged (#463, 23-12-2026) |
 | Next step | none; the label files kept 30 days are fu-label-files |
 
 ## Brief

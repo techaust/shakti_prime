@@ -22,6 +22,8 @@ What is built so far, in business words, is in [progress-for-client.md](progress
 | 5 | Sign off the look of the system: colours, text, spacing and the writing rules | An Executive, with one tele-caller and one field or store person | Every screen already built and the ones still to come | Not started | [Design sign-off](design-signoff.md) |
 | 6 | Send one or two people per role to a 30 to 40 minute screen review | Owner picks the people | The screens still to be built: sales orders and dealer credit, the converter's screen and the home pages | Not started | [Screen review](wireframe-review.md) |
 | 7 | Send each company's letterhead, logo (with a version for dark backgrounds), bank account and UPI ID | Accounts | Printed quotes on each company's own letterhead | Not started | Workshop SALE-2 |
+| 7a | Name the calling teams of each company, who leads each, and who is in it | Sales head | Every team lead's screens and every target: without a team a team lead sees only their own work, and no target can be set | Not started | Settings › Teams |
+| 7b | Say whether the days off and holidays that fall inside unpaid leave count as unpaid. Today the salary sheet counts them, so 5 working days without pay can show as 8, while the person's leave balance counts 5 | The group's CA, with HR | The salary sheet for the CA | Not started | The person's leave and the month's sheet |
 
 ## 2. Needed during Phase 1
 

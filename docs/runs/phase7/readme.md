@@ -5,8 +5,8 @@ One file per slice, `docs/runs/phase7/<slug>.md`, kept as [the Phase 3 run files
 ## Slices in flight
 Each run file is on its slice's branch until the slice merges.
 - [The push from 23-12-2026](push-plan.md): its slices, the order of the merges and the follow-ups sorted; [the visual audit](ux-audit.md) and the `fu-*` slices are named there; [the visual build](visual-build.md): its rules, its slices and the 10/10 checklist.
-- The push's slices merged or in the merge queue: [fu-dev-scripts](fu-dev-scripts.md) (the integration, drill, watcher, renumbering and load scripts, and the client's progress page), [fu-visits-race](fu-visits-race.md) (two picks of a visit at once).
-- [sr1-sessions-lockout](sr1-sessions-lockout.md) (SR1 part three: 12-hour sessions and the account-wide sign-in cap) and `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has each one's state.
+- The slices joined on `join/two` and those that follow it, each with its branch and state: [STATUS](../../10-status.md#in-progress). [The prompts](next-day-prompt.md) that start the next day.
+- `g7-go-live` (the go-live pack, once every other slice has merged); STATUS has its state.
 
 ## Merged
 - [SR1 Internal security review, part one, and the pentest scope pack](sr1-security-review.md) (#328).
@@ -20,3 +20,71 @@ Each run file is on its slice's branch until the slice merges.
 - [ND2 The Amplify runtime and the secrets loader](nd2-amplify-runtime.md) (#421).
 - [ND3 The release and the infrastructure](nd3-release-and-infra.md) (#422); its review's M3 closed by #424.
 - [ND4 The documents](nd4-documents.md) (#423).
+- [The project's scripts, and the client's progress page](fu-dev-scripts.md) (#443).
+- [SR1 part three: 12-hour sessions and the account-wide sign-in cap](sr1-sessions-lockout.md) (#444).
+- [Two picks of a visit at once](fu-visits-race.md) (#446).
+- [The owner's label guard and the merge workflow's gaps](fu-merge-guard.md) (#447).
+- [The borders between the visual briefs](visual-borders.md) (#448).
+- [Field app: work saved to the right job](fu-field-jobs.md) (#449).
+- [Finance reads at volume, and the 00:30 lock order](fu-finance-speed.md) (#450).
+- [Projects: visits for every project, and safe endings](fu-projects-truth.md) (#451).
+- [Stored files, guides and tracing](fu-files-guides.md) (#452).
+- [Lighter pages, before the visual build](fu-page-weight.md) (#453).
+- [CI's journeys in two parts](fu-ci-journeys.md) (#454).
+- [A quote's sent time, the filter's look-alikes and the review sheet](fu-sales-assistants.md) (#455).
+- [Leads, quotes and orders: lists and buttons that tell the truth](fu-sales-truth.md) (#456).
+- [Papers, labels and emails that say the right thing](fu-papers.md) (#463).
+- [Whatever can switch a check off waits for the owner](fu-close-out-ci.md) (#458).
+- [The shared parts of the visual build](vs-kit.md) (#465).
+- [Imports: the right words, counts and warnings](fu-imports-truth.md) (#466).
+- [WhatsApp and calling controls](fu-messaging-controls.md) (#466).
+- [Leave for people with no sign-in, and leave on the schedule](fu-hr-leave.md) (#466).
+- [Finance and HR: ask before it is done, and show what was sent](fu-money-confirm.md) (#466).
+- [The stock audit rehearsal's test, and a count's review](fu-rehearsal-flake.md) (#466).
+- [A right that cannot be decided is refused](fu-scope-null.md) (#466).
+- [Talk to Shakti and call transcripts when a service is down](fu-voice-fallbacks.md) (#467).
+- [The suites: refusals that prove a refusal, and tests that hold under load (follow-ups)](fu-test-suites.md) (#468).
+- [Shared records are written only for the whole group (follow-up)](fu-group-writes.md) (#470).
+- [Search finds people and records; the shell survives a failure](fu-shell-search.md) (#470).
+- [Stock and purchase orders: nothing hidden, nothing on one press](fu-stock-truth.md) (#472).
+- [A call is saved on the lead it was made to](fu-calling-lead.md) (#472).
+- [Agent Inbox and Knowledge: only what you can decide, and the file itself](fu-inbox-knowledge.md) (#472).
+- [The parts of the kit that several areas still ask for (visual build)](vs-kit-more.md) (#472).
+- [Four things several visual slices need (vs-shared)](vs-shared.md) (#472).
+- [A package label's file is deleted after 30 days](fu-label-files.md) (#474).
+- [A joined customer keeps every paper and project](fu-joined-customers.md) (#474).
+- [A visit ends with its project](fu-visits-end.md) (#475).
+- [The Inventory Manager opens every order, without prices](fu-orders-without-prices.md) (#475).
+- [Signing out a phone, from every screen](fu-phone-signout.md) (#479).
+- [The field app's screens (visual build)](vs-field.md) (#479).
+- [The error sentences are loaded once, not with every page](fu-error-words.md) (#480).
+- [Settings: what is saved is what is seen](fu-settings-safety.md) (#480).
+- [A person is told before they send, cancel or lose something](fu-told-before.md) (#480).
+- [The landing page, sign-in and the privacy notice (visual build)](vs-public.md) (#480).
+- [Teams are made and filled from the screens](fu-teams.md) (#481).
+- [A lockfile that takes a package from outside the registry waits for the owner](fu-lockfile-judged.md) (#482).
+- [What a team lead of two companies sees under All companies (follow-up)](fu-customers-across.md) (#483).
+- [Stock's lists say what happened, in the order it happened](fu-stock-lists.md) (#483).
+- [Labels and emails (visual build)](vs-labels-mail.md) (#483).
+- [Suites that pass on a database used before (follow-ups)](fu-aged-suites.md) (#485).
+- [A call saved on the right lead, and lists that say what happened](fu-calls-lists.md) (#485).
+- [Only a project's own people learn which papers it lacks](fu-missing-papers.md) (#485).
+- [Cancelling approved leave (follow-up)](fu-leave-cancel.md) (#486).
+- [A team's figures count the work done while a person was in it](fu-team-day.md) (#486).
+- [The menu, the top bar and the shared layouts (visual build)](vs-shell.md) (#487), part one.
+- [A customer hears that their visit is cancelled](fu-visit-cancelled.md) (#488).
+- [The papers in their new layout (visual build)](vs-print.md) (#489), without the screen of point 9.
+- [Small ones from the reviews of 24-12-2026](fu-small-ones.md) (#490).
+- [The shared parts the areas are missing (visual build)](vs-kit-rows.md) (#490).
+- [What a person read is what happens](fu-read-then-done.md) (#491), the shared part; the first half of its commands (#496).
+- [The field app: the person's own day (visual build)](vs-field-2.md) (#491).
+- [Money (visual build)](vs-money.md) (#492).
+- [My work and people (visual build)](vs-people.md) (#492), points 12 to 17.
+- [Home (visual build)](vs-home.md) (#493).
+- [An erasure takes what was the asker's own, on a customer others share too](fu-erase-own.md) (#494).
+- [The 24-month clean-up reaches joined customers](fu-joined-retention.md) (#496).
+- [When a person leaves](fu-person-leaves.md) (#496).
+- [Prices, items and dealer credit (visual build)](vs-prices.md) (#496).
+- [Projects (visual build)](vs-projects.md) (#496), part one.
+- [Working hours, leave, holidays, offices and incentive rules (visual build)](vs-settings-people.md) (#496).
+- [How sales and projects run: stages, call results, lead sources, steps, checklists, papers (visual build)](vs-settings-work.md) (#496).

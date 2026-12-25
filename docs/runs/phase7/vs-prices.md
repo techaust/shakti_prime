@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): reads across companies over credit and prices |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 7 (lane 543) in the cloud; both Opus 5.6 at high, 23-12-2026; the early check and the screens built by seat 9 (lanes 776 and 830), Opus 5.6 at high |
-| State | built and reported (24-12-2026): findings 13 to 17, `seen` on both sides for the six presses of this area, the phone's rows, the weights; the suite's one failure mended and its file passing, the journeys green |
-| Next step | the lead's look; then the prep: `main` taken in, the Linux baselines, and `checks-ok` from the owner for `js-budget.json`. Marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
+| State | merged (#496, 25-12-2026) |
+| Next step | none; marks 16 to 20 and questions 1 and 5 are answered by [visual-borders](visual-borders.md#2-the-marked-choices) section 2, which holds where this page says otherwise |
 
 ## Brief
 Sales staff make, send and follow quotes and orders without leaving the page to look something up; the Executive sets prices by typing down a list; Accounts sees which dealers need a call. The owner approved the direction on 23-12-2026. Nothing here moves a price, a tax or a credit rule out of `packages/domain`: the browser never adds up money.

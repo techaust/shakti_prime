@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it erases personal data, by a definer |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 1, Opus 5.6 at high, 23-12-2026; the screen, the journeys and the fix rounds by seat 8, Opus 5.6 at high, 24-12-2026 and 25-12-2026 |
-| State | ready for `main`: the check's findings mended, `main` taken in at `23547e136`, migrations 0477 and 0478 (seat 8, 25-12-2026) |
-| Next step | the Linux baselines (four new pictures, one changed); seat 20's look at N1, N2 and N4; the pull request |
+| State | merged (#494, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 A person asks for their data to be erased. When theirs is the only person on the customer, everything goes. When others are on it, `app.erase_privacy_subject()` erases the person's own record and number and leaves the customer. What was only theirs then stays: a note with their name and number, a bill in their name, an upload never filed, and with a full record their identity papers. The next person's copy of their data lists them, the last four digits of an Aadhaar number among them. Seat 7 tried it on 23-12-2026 (`fu-joined-customers.md`, lane 718, finding N2, with N3). It is so on `main` too, for two people typed into one customer, with no join.

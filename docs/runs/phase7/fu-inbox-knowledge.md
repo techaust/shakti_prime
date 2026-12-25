@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): who decides an agent's suggestion, and reading a knowledge file |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 16, reviewed and fixed by seat 15, all Opus 5.6 at high |
-| State | built, reviewed, corrected and prepared; in the merge queue (its migration is 0446 there) |
+| State | merged (#472, 24-12-2026) |
 | Next step | none |
 
 ## Brief

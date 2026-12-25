@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the merge workflow |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 12 (lanes 597, 613 and 632) and seat 3 (lane 665), Opus 5.6 at high |
-| State | built, reviewed twice, fixed and checked, the last fixes done |
-| Next step | the owner's `checks-ok` |
+| State | merged (#458, 23-12-2026) |
+| Next step | none |
 
 ## Brief
 Finding 10 of seat 10's third review of fu-merge-guard: pnpm reads a package from `package.yaml` or `package.json5` as well as from `package.json`, so a new package under either name brings its `scripts` in without the owner's label. The repository holds neither. **Needs:** nothing unmerged.

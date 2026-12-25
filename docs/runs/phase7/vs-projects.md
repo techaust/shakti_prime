@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts (confirmed: borders §2, projects 2) ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 11, Opus 5.6 at high, 23-12-2026; the early check built on seat 2 (lane 732), Opus 5.6 at high, 23-12-2026; the screens and journeys of part one built on seat 15 (lane 812), Opus 5.6 at high, 23-12 and 24-12-2026; the fix round on seat 15 (lane 938), Opus 5.6 at high, 24-12-2026; the check of the fixes on seat 14 (lane 1006), Opus 5.6 at high, 24-12-2026; the last mends and `main` taken in on seat 15 (lane 1048), then the checks on seat 10 (lane 1062), Opus 5.6 at high, 24-12-2026 |
-| State | part one built, reviewed twice, mended, checked and mended again; `main` at `23547e136` is in it, the migrations stand at 0477 to 0479 |
-| Next step | the lead's look, the Linux pictures and the pull request, whose suites and journeys run on GitHub and which needs the owner's `checks-ok` (`js-budget.json`) |
+| State | merged (#496, 25-12-2026), part one |
+| Next step | none; part two is [vs-visits](vs-visits.md) |
 
 ## Brief
 Drafted 23-12-2026 from the drawing, the audit and the code as the fix slices leave it. A choice the drafter made is marked **(lead to confirm)**; in this file each mark now carries the row of [visual-borders.md](visual-borders.md) that answers it, and none of part one is left open. A function that is new in the drawing is marked **NEW**.

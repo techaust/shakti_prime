@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): parts every screen will use |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 18, reviewed and fixed on seat 8, Opus 5.6 at high |
-| State | reviewed, its findings fixed and prepared; in the merge queue |
+| State | merged (#472, 24-12-2026) |
 | Next step | none |
 
 ## Brief

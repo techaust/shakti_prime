@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what each role can find, across companies |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; early check and the rest (lane 531) built by seat 2, Opus 5.6 at high, 22 and 23-12-2026 |
-| State | built, reviewed, corrected; in the merge queue (its migrations are 0444 and 0445 there) |
-| Next step | none; `vs-shell` stands on it |
+| State | merged (#470, 23-12-2026) |
+| Next step | none |
 
 ## Brief
 Search opens the wrong thing, cannot find a customer, and one failed download replaces the whole app. The points come from the visual audit of 23-12-2026; the codes in brackets are its findings. Read them first: `git show origin/docs/audit-shell:docs/14-reviews/2026-12-ux-audit/shell.md`. **Needs:** nothing unmerged.

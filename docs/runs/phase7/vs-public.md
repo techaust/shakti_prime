@@ -7,8 +7,8 @@
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): how every person signs in **(lead to confirm)** |
 | Usage | the outline by the lead on the PC, the brief drafted by seat 17, both Opus 5.6 at high, 23-12-2026 |
 | Built by | seat 12 (lane 699; the fix round, lane 743; the pictures, lane 800), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed; the fix round done: S5, P10 and the lead's second point left, each with its reason; seat 20's check says it may go to the merge; `main` taken in by the lead (`3e5a33a7c`); the 45 pictures made, opened and verified; N1, N3 and the notice's paper journey mended (lane 808) |
-| Next step | the lead: GitHub's run and the pull request; no picture needs to be made again |
+| State | merged (#480, 24-12-2026) |
+| Next step | none; S5, P10 and the lead's second point are left, each with its reason in the report |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice builds the seven pages a person meets before signing in: the landing page, sign-in, the forgotten password, the new password, the code, the code's set-up and the privacy notice. What a password, a link, a code or the robot check must pass stays as it is.

@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): what a field engineer records, and under which job |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built by seat 18, Opus 5.6 at high; the last point by seat 9, Opus 5.6 at high |
-| State | built, reviewed twice, prepared; its last fix (N1) read by the lead; in the merge queue |
+| State | merged (#449, 23-12-2026) |
 | Next step | none; remarks that cannot be emptied and a decimal comma in a checklist go to a later slice |
 
 ## Brief

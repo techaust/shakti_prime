@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)), as the lead confirmed: it loosens a security header, and two of its reads cross companies |
 | Usage | the outline by the lead on the PC; the brief drafted by seat 3 (lane 578) in the cloud; both Opus 5.6 at high, 23-12-2026; built by seat 6 (lanes 648 and 672) and its one fix round (lane 725), Opus 5.6 at high |
-| State | built whole, reviewed twice and every finding mended; in the merge queue |
-| Next step | none; `vs-leads`, `vs-projects`, `vs-money` and the settings stand on it |
+| State | merged (#472, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 Four small things that several area slices would otherwise each build: pictures from the file store drawn on a page, the rule for a lead that is ready to quote, an action that waits ten seconds before it is sent, and the count of open leads. **No screen, menu, word on a screen or right changes here.** Each user takes its part by the names below.

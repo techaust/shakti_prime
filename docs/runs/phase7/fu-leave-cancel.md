@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): it changes a leave balance and the visit board |
 | Usage | brief drafted on seat 9 (lane 589), Opus 5.6 at high, 23-12-2026; built to the early check on seat 19 (lane 680), Opus 5.6 at high, 23-12-2026; the screens on seat 19 (lane 733), Opus 5.6 at high, 23-12-2026; the fixes after two reviews on seat 20 (lane 807), Opus 5.6 at high, 23 and 24-12-2026 |
-| State | fixed, 24-12-2026, on `main` as of #475: all seventeen findings of both reviews mended, and the lead's further point of 24-12-2026; "Fixes, 24-12-2026" in the Report has the checks, and what was not run |
-| Next step | the lead: the decisions at the end of "Fixes, 24-12-2026", then on GitHub or a fresh database the whole security suite, the journeys and the pictures that changed |
+| State | merged (#486, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 Approved leave is final today. A person whose plans change stays "On leave" in attendance, on the salary sheet and on the visit board, and HR can only correct the number of days by hand. This slice lets HR cancel approved leave, whole or its days to come; lets HR take back a waiting request on screen; and moves the time away when a person's sign-in is linked late or corrected.

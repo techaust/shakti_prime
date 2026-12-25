@@ -6,9 +6,9 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 23-12-2026; brief drafted by seat 18 (lane 727), Opus 5.6 at high, 23-12-2026; built by seat 15 (lane 785), Opus 5.6 at high, 23-12-2026 |
-| State | reviewed, ready for the prep |
+| State | merged (#483, 24-12-2026) |
 | Base | `origin/fix/fu-orders-without-prices` at `bcd529c30` (the merge line: `main` to #474, migrations to 0454, `fix/fu-stock-truth` in it), taken in by the merge commit `6cb36a5ad` |
-| Next step | the prep: `main` taken in, the migration renumbered, the pictures compared |
+| Next step | none |
 
 ## Brief
 Three small faults, found by reviews on 23-12-2026; each older than the slice that met it.

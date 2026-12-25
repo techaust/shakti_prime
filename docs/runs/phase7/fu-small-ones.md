@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
 | Usage | written by the lead on the PC, Opus 5.6 at high, 24-12-2026; built by seat 3, Opus 5.6 at high, 24-12-2026 |
-| State | built, reviewed, and the review's six points mended, the journeys and the full suite run |
-| Next step | the lead's look, then the merge line |
+| State | merged (#490, 25-12-2026) |
+| Next step | none |
 
 ## Brief
 Each stands in a review and is too small for a slice of its own. A point that turns out larger is reported and left.

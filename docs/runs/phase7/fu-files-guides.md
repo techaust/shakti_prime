@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): files with personal data, workers |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026; built on seat 20 (lanes 457 and 490), Opus 5.6 at high; reviewed on seat 8 (lane 512) and fixed on seat 20 (lane 516), Opus 5.6 at high |
-| State | built, reviewed, prepared; in the merge queue (its migrations are 0419 to 0421 there) |
+| State | merged (#452, 23-12-2026) |
 | Next step | none |
 
 ## Brief

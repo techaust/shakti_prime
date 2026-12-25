@@ -5,8 +5,8 @@
 | Branch | `fix/fu-told-before` on GitHub, from `main` once what it waits for is there |
 | Tier | B: one new fact in an assistant's inbox query and one detail on a refusal; no migration, no new right (the lead confirms it) |
 | Usage | drafted by seat 9 (lane 681), confirmed by the lead; both Opus 5.6 at high, 23-12-2026 |
-| State | the fix round is applied, point 2 with it; it holds fu-visits-end at `f15206917`, which was not finished |
-| Next step | its prep, after fu-visits-end is on `main` |
+| State | merged (#480, 24-12-2026) |
+| Next step | none |
 
 ## Brief
 Found by the fix rounds of fu-inbox-knowledge, fu-visits-end, fu-money-confirm and fu-group-writes. Each point names the branch its lines are of.

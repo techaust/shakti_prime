@@ -6,7 +6,7 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | B ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the visit schedule and a project's end |
 | Usage | briefed by the lead on the PC, Opus 5.6 at high, 23-12-2026 |
-| State | built, reviewed, prepared; in the merge queue (its migrations are 0417 and 0418 there) |
+| State | merged (#451, 23-12-2026) |
 | Next step | none |
 
 ## Brief
