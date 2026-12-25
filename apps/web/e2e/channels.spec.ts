@@ -131,8 +131,9 @@ test.describe('company numbers as an Executive', () => {
     await back.filter({ visible: true }).click();
     // As it was, its check kept, and no longer offered.
     await expect(back).toHaveCount(0);
-    await expect(numbers.getByText('+91 14000 00401')).toBeVisible();
-    await expect(numbers.getByText('Not checked yet')).toHaveCount(0);
+    const again = numbers.getByRole('definition').filter({ hasText: '+91 14000 00401' });
+    await expect(again).toBeVisible();
+    await expect(again).not.toContainText('Not checked yet');
 
     // Another number in its place: the first cannot come back beside it, and the page says why.
     await chooseFromMore(page, 'Phone numbers');
