@@ -243,6 +243,8 @@ test.describe('returns and leftover stock', () => {
       const dialog = asked(page);
       await expect(dialog).toBeVisible();
       await expectNoAxeViolations(page, DIALOG_ONLY);
+      // The message that the form did not open fades by itself, and lies over the form until then.
+      await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
       await snap(page, 'return-send-dialog', { element: dialog });
       await dialog.getByRole('button', { name: 'Send it' }).click();
       await expect(dialog).toBeHidden();

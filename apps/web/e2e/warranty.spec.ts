@@ -113,7 +113,13 @@ test.describe('as the Inventory Manager, warranty claims', () => {
     await page.getByRole('radio', { name: new RegExp(j.freeSerial) }).check();
     await page.getByLabel('What is wrong?').fill(`No water since Monday, walk ${run}`);
     await expectNoAxeViolations(page);
-    await snap(page, 'warranty-start', { mask: [page.getByRole('radiogroup')] });
+    // The serial numbers, their day of delivery and the run's own number are new every time.
+    await snap(page, 'warranty-start', {
+      mask: [
+        page.getByRole('group', { name: 'Which product has the fault?' }),
+        page.getByLabel('What is wrong?'),
+      ],
+    });
     // What is filled in is not lost without a question.
     await page.getByRole('link', { name: 'Warranty claims' }).first().click();
     await page.getByRole('button', { name: 'Keep editing' }).click();
@@ -149,6 +155,8 @@ test.describe('as the Inventory Manager, warranty claims', () => {
       .getByLabel('Quarantine bin')
       .selectOption({ label: WARRANTY_JOURNEY.quarantineBin });
     // Pictured before the replacement's serial number, which names the run.
+    // The message that the form did not open fades by itself, and lies over the form until then.
+    await expect(page.locator('[data-sonner-toast]')).toHaveCount(0, { timeout: 30_000 });
     await snap(page, 'warranty-replace-dialog', { element: replace });
     await replace.getByLabel('Serial number of the new one').fill(replacementNo);
     await expectNoAxeViolations(page);
