@@ -60,7 +60,7 @@ test.describe('as Accounts, Tally work', () => {
       receipt,
       toMatch: `/finance/reconciliation?company=${company}`,
       matched: `/finance/reconciliation?company=${company}&view=matched`,
-      order: `/orders/${company}/${receipt.orderId}`,
+      order: `/orders/${company}/${receipt.orderId}?view=payments`,
     };
   };
   const question = (page: Page) => page.getByRole('alertdialog');

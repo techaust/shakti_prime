@@ -165,7 +165,7 @@ test.describe('a dealer sends a pump back', () => {
 
       await page.goto(orderPage(order[project]));
       await expect(
-        payments(page).getByRole('heading', { name: 'Goods that were credited' }),
+        page.getByRole('heading', { name: 'Goods that were credited' }),
       ).toBeVisible();
       await expect(page.getByText(/^₹28,000\.00 to credit, since /)).toBeVisible();
 
