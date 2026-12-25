@@ -23,6 +23,7 @@ import { confirmSalesOrder } from '../../src/commands/sales/confirm-order';
 import { readDispatchHolds } from '../../src/queries/inventory/dispatch-holds';
 import { loadChallanForPrint } from '../../src/queries/inventory/dispatch-print';
 import { readDispatchSheet } from '../../src/queries/inventory/dispatch';
+import { returnSeen } from '../fixtures/seen';
 import { heldCommand, meets } from '../held-command';
 import { reservationFixture, type ReservationFixture } from '../stock/reservation-fixture';
 import { gain, notPicked, photo, run, type ReturnsWorld } from '../stock/returns-fixture';
@@ -362,7 +363,7 @@ describe('a kit sent in three parts', () => {
       reason: 'One panel was the wrong one',
       lines: [{ sourceLineId: line?.id, qty: '1' }],
     });
-    await run(w.manager, receiveReturn, { entityId: E, returnId: back.returnId });
+    await run(w.manager, receiveReturn, await returnSeen(w.manager, E, back.returnId));
     const [returned] = await asMigrator(
       (m) =>
         m<{ id: string }[]>`select id from stock_return_lines where return_id = ${back.returnId}`,
