@@ -37,6 +37,7 @@ import {
 } from '../../src/queries/finance/goods-credited';
 import { readOrderMoney } from '../../src/queries/finance/give-back';
 import { readReconVoucher, searchReconOrders } from '../../src/queries/finance/reconciliation';
+import { readOrderPayments } from '../../src/queries/finance/order-payments';
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 import { returnReceived } from '../fixtures/seen';
 import { heldCommand, meets } from '../held-command';
@@ -270,6 +271,31 @@ describe('credited goods end that part of the order', () => {
     expect(await planOf(order)).toEqual([expect.stringContaining('part_paid 20000.00/40000.00')]);
     expect(await stateOf(order)).toBe('invoiced');
     await tally(w, 'receipt', '20000.00', order);
+    expect(await stateOf(order)).toBe('closed');
+    expect(await owedBack(order)).toBe('0.00');
+  });
+
+  it('a dealer with two invoices and one pump back owes the rest to the paisa, and the order closes', async () => {
+    await pieces(4);
+    const order = await confirmed(w, '154615.00', { qty: 4, steps: onCredit(30) });
+    const first = await sent(order, 2);
+    expect((await tally(w, 'sales', '77307.00', order)).state).toBe('linked');
+    await comesBack(first, 1, 'credited');
+    expect((await tally(w, 'credit_note', '38653.83', order)).state).toBe('linked');
+    expect(await notesDue(order)).toEqual([]);
+    await sent(order);
+    expect(await goodsOf(order)).toBe('needs 4, waits 0, ended 1, held 0');
+    expect((await tally(w, 'sales', '77307.00', order)).state).toBe('linked');
+    // The rupee between the order's total and Tally's two invoices stays with the order.
+    const owes = await asPrincipal(w.accounts, (ctx) =>
+      readOrderPayments(ctx, { entityId: E, orderId: order.id }),
+    );
+    const owed = owes.milestones.reduce(
+      (sum, m) => sum + Math.round(Number(m.amount) * 100) - Math.round(Number(m.paidAmount) * 100),
+      0,
+    );
+    expect(owed).toBe(11_596_117);
+    expect((await tally(w, 'receipt', '115961.17', order)).state).toBe('linked');
     expect(await stateOf(order)).toBe('closed');
     expect(await owedBack(order)).toBe('0.00');
   });
