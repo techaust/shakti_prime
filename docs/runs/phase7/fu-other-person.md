@@ -153,12 +153,12 @@ Seat 11 measured `/calling` at 198.8 without this slice. What made room: one wor
 |---|---|---|
 | Typecheck of `contracts`, `db`, `domain` and `web` | `67a04bcc6` | passed |
 | `next build`; `js-budget` | `e99dd80a9` | passed; 153 pages within their budgets |
-| Journeys, computer in light: `other-person` and `two-tabs` | `e99dd80a9` | 58 passed, the set-up's among them |
-| Journeys, computer in light: 21 specs of the screens this touches | `67a04bcc6` | 204 passed, 12 skipped, each a phone's or another project's |
+| Journeys, computer in light: `other-person` and `two-tabs` | `e99dd80a9` | 30 passed (13 and 17), after the 28 sign-ins of the set-up |
+| Journeys, computer in light: 21 specs of the screens this touches | `67a04bcc6` | 176 passed, after the 28 sign-ins of the set-up; 12 skipped, most of them a phone's |
 | Format, copy lint | `67a04bcc6` | passed |
 | `db:generate` | `67a04bcc6` | no schema change |
-| Document links | `67a04bcc6` | one bad path, in `docs/runs/phase7/fu-label-files.md`, which this slice does not touch |
-| Whole lint; unit tests of the four | `340902ce7` | LINTUNIT |
+| Document links | `67a04bcc6` | one bad path, in `docs/runs/phase7/fu-label-files.md`; it is on `main` too, and this slice does not touch it |
+| Whole lint; unit tests of the four | `340902ce7` | **no result yet**; the last whole unit run of `web` was on `bfbba1f30`: 4,165 passed, 1 skipped |
 | The security suite | `340902ce7` | run by the lead from a checkout of its own |
 | Journeys, computer in dark and phone | | wait for a fresh database |
 
@@ -168,6 +168,14 @@ The later commits changed one unit test, one line of a suite's list and document
 - **Seat 11's branch** is in up to its report (`244f4e518`). It has since taken in `join/two` (about 4,000 files) and goes on there. That is not in here: screens `join/two` brings are not covered by this slice until the two meet, and `whose-page.test.ts` will name each file that must say whose page it is.
 - **`/calling`** stands 5 bytes under its limit.
 - **The document link** in `fu-label-files.md`.
+
+#### Where it stands
+Written as the lead closed the day, 25-12-2026.
+- **Done:** the code, the tests, the documents, seat 13's eight findings, each rule taken out once, the weight, the probe of Back, and the journeys on the computer in light.
+- **Left, in this order:** 1. the whole lint and the unit tests of the four workspaces on the tip (started, no result yet); 2. the lead's security suite on `340902ce7`, and whatever it finds; 3. on a fresh database on 54331, the journeys on `desktop-dark` and `phone`, `other-person` and `two-tabs` first, then the specs of the screens this touches; 4. `join/two`, through seat 11's branch, once that lane reports.
+- **How to go on:** ask the lead for the fresh database, build, `pnpm --filter web e2e:seed`, then `pnpm --filter web exec playwright test e2e/other-person.spec.ts e2e/two-tabs.spec.ts --ignore-snapshots --project=phone`, each through `heavy.sh`. Name the specs by file path: the bare word `other-person` matches the worktree's folder and runs them all.
+- **Seen and not mended:** nothing known in this slice. Not known: how it does on a phone and in the dark, where only the widths and themes that one journey sets by itself have run.
+- **Which check ran on which commit:** the table "Checks" above. After `340902ce7` only this file has changed.
 
 ## Review
 
