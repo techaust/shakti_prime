@@ -875,10 +875,21 @@ In the emptying's one transaction the strangers are looked for first, then every
 
 Reviewer: Opus 5.6 at high. The code read is `98777b708`. **Seats 18 and 1 work beside me:** seat 18 (lane 1116) checks its own findings again and cuts `work.ts`, `back.ts` and `look.ts`; seat 1 (lane 1117) has the one hosted name, the shut site by every route, the workflows, the made-up data's loaders, DEPLOY on Windows and the removed tests. Mine: the real `pg_dump` and `pg_restore` 17.6, the cut at every statement, colleagues and releases at each lock, the look against the run, `main`'s new migrations, fifteen refusals taken out. **In work: the findings so far.**
 
-**R1, high. On the hosted database the clean start refuses for good: the app's own schema `bos_realtime` is on no list** (`known.ts`, `SUPABASE_SCHEMAS` and `strangersIn`; `app-schemas.ts`).
-Migration `0411_sr1_realtime_policies.sql` makes the schema `bos_realtime` where Supabase's `realtime.messages` stands, which is on a hosted project alone, so no local database and no CI run has ever had it. *Tried:* `realtime.messages`, `realtime.topic()` and `auth.jwt()` made by hand on a migrated database, then that migration: the tool answers `stranger` (the schema bos_realtime) and says "Take it away by hand". Nothing is lost, but no clean start can run on production, and a person who follows the words takes the live screens' rules away.
-*Fix:* a list of its own for what the app made and the run leaves standing (the migration may run again over it), since the copy does not hold it either; and a `realtime.messages` stand-in in the rehearsal, so that a hosted-only branch of a migration is seen.
+**R1, high, is seat 18's N1,** found apart from it: the schema `bos_realtime` of migration `0411` stands on a hosted project alone, is on no list of `known.ts`, and makes every clean start and every look refuse with `stranger`.
 
 **R2, high, plausible. On Windows no real copy opens** (`copy.ts`, `startedAt`; `contents.ts`, `eachLine`).
 The owner starts the tool on Windows. PostgreSQL's own Windows build prints the time of a copy without its time zone (`PGDUMP_STRFTIME_FMT` in its `dumputils.h`), and writes text to standard output with Windows line ends. `startedAt` asks for ` UTC` at the end, `contentsOfCopy` for a bare `\.` and `FROM stdin;`. *Tried with the real 17.6 tools and a filter that makes each of the two differences:* `copy-does-not-open` both times, "Do not go on without a copy that opens". It fails closed, on the day, and `look` cannot see it before.
 *Fix:* take the time with or without ` UTC` (the tool sets `TZ`), and take a carriage return off each line's end (a real one in a value is written as `\r`). Then one real copy read on the owner's own computer before the day.
+
+**R3, low. The look says "Nothing here would stop the clean start now" where the run refuses** (`look.ts`). 51 states of the bench, each through the look and then the run: they agree on 44, and for 2 more the look says itself that it cannot know (a colleague's open transaction). The other 5:
+
+| State | The look | The run |
+|---|---|---|
+| Something in one of Supabase's schemas points at a table of the app (a foreign key from `storage`) | ready | `work-failed` (0A000), nothing changed, every time |
+| A view in one of Supabase's schemas reads a table of the app | ready | goes through; the view goes with the table and nobody is told |
+| No company in the database | ready | `not-the-app` |
+| A record made at `infinity`, or the database set to write dates another way | the look ends with a bare error, which the command words as "Keep the site shut and ask the lead developer" | `work-failed`, nothing changed |
+
+*Fix:* look for what stands on the app's tables from outside its schemas (`pg_depend`, `pg_constraint`), with the strangers.
+
+**Cut so far, on a whole database of the app** (every migration, rows in 189 tables), the whole tool through a proxy that counts what it sends: a whole run sends 9,225 statements. Another session, asked before each of them, saw 36 states and no other: full and marked; emptied, noted and barred; the 32 steps of the dropping; the migrator's empty table; made again. Each of the 605 statements up to the emptying's commit was cut twice (never sent; sent, its answer lost), 1,210 cuts: 1,209 left everything as before, line for line, and the lost answer of the commit left the note and the barred logins.
