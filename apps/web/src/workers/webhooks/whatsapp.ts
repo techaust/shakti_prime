@@ -24,6 +24,7 @@ import {
   recordInboundWhatsApp,
   recordQuality,
   recordWhatsAppHandOff,
+  recordWhatsAppOptIn,
   recordWhatsAppOptOut,
   recordWhatsAppStatus,
   recordWhatsAppTemplateStatus,
@@ -258,7 +259,8 @@ const instant = (seconds: string): string => new Date(Number(seconds) * 1000).to
  * that one came) is downloaded with the system key, stored and attached to the message for its
  * checks, unless the message already has its file; a number no customer
  * holds goes to the lead intake, and the chat is matched to the customer it made; STOP (or Meta's
- * "Stop promotions" reply) opts the number out and sends the one confirmation, HUMAN hands the
+ * "Stop promotions" reply) opts the number out and sends the one confirmation, START takes a STOP off
+ * again, HUMAN hands the
  * chat to people; STATUS, and six digits while a quote's one-time code waits on the chat, are
  * answered by the platform from the records (docs/03-roadmap-appendix/phase2.md §7.1), their
  * `messaging.message.received` marked `platform` so no agent drafts a reply, and a code's digits
@@ -428,10 +430,20 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
       handledBy: assistant ? 'assistant' : 'people',
       platform: platform !== null,
     });
-    // Delivered again after its person was erased: it still carries their name, number and file, and
-    // nothing of them is taken in a second time.
-    if (recorded.erased) return;
     const thread = { entityId, threadId: recorded.threadId };
+    const keyword =
+      read.kind === 'media'
+        ? null
+        : (matchKeyword(read.body) ??
+          (read.buttonPayload === null ? null : matchKeyword(read.buttonPayload)));
+    const word = { ...thread, at: instant(message.timestamp), waId: message.from };
+    // Delivered again after its person was erased: it still carries their name, number and file, and
+    // nothing of them is taken in a second time. Their STOP or START alone is still followed.
+    if (recorded.erased) {
+      if (keyword === 'stop') await run(recordWhatsAppOptOut, word);
+      if (keyword === 'start') await run(recordWhatsAppOptIn, word);
+      return;
+    }
 
     // A file is kept when the message has none yet: an earlier try may have stopped before it.
     // Once kept, it is never downloaded or stored again, since its checks may have replaced the
@@ -454,15 +466,13 @@ export function whatsappHandler(deps: WhatsAppHandlerDeps) {
       }
     }
 
-    const keyword =
-      read.kind === 'media'
-        ? null
-        : (matchKeyword(read.body) ??
-          (read.buttonPayload === null ? null : matchKeyword(read.buttonPayload)));
     if (keyword === 'stop') {
-      await run(recordWhatsAppOptOut, { ...thread, at: instant(message.timestamp) });
+      await run(recordWhatsAppOptOut, word);
       await run(queueWhatsAppMessage, { ...thread, purpose: 'opt_out_confirmation' });
       return;
+    }
+    if (keyword === 'start') {
+      await run(recordWhatsAppOptIn, word);
     }
     if (keyword === 'human') {
       const handOff = { ...thread, reason: KEYWORD_HANDOFF };

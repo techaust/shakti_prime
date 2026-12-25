@@ -4,6 +4,7 @@ export {
   checkDatabaseReady,
   checkReaderReady,
   checkRealtimePoliciesReady,
+  checkStopKeysReady,
   probeReady,
 } from './ready';
 export { closeDb, readerConfigured } from './client';

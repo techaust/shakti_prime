@@ -18,6 +18,7 @@ const GOOD: NodeJS.ProcessEnv = {
   QSTASH_TOKEN: 'qstash-value',
   QSTASH_CURRENT_SIGNING_KEY: 'qstash-current-value',
   QSTASH_NEXT_SIGNING_KEY: 'qstash-next-value',
+  WHATSAPP_STOP_KEYS: 'now:a private phrase for the stopped numbers',
 };
 
 /** A DSN of the shape Sentry gives, naming no real project. */

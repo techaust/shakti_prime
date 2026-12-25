@@ -58,6 +58,7 @@ export {
   queueWhatsAppMessage,
   recordInboundWhatsApp,
   recordWhatsAppHandOff,
+  recordWhatsAppOptIn,
   recordWhatsAppOptOut,
   recordWhatsAppSend,
   recordWhatsAppStatus,
@@ -1493,6 +1494,7 @@ export {
   type QuoteButtonAction,
   type QuoteButtonAudience,
 } from './messaging/quote-button';
+export { LOCAL_STOP_KEYS, stopKeyProblems, stopKeys, stopSignsOf } from './messaging/stop-signs';
 export { filterOutbound, type OutputFilterReason } from './messaging/output-filter';
 export {
   decideSend,

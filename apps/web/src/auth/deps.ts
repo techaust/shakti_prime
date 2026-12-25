@@ -2,6 +2,7 @@ import {
   consoleMailer,
   memoryKeyValue,
   recipientOnlyMailer,
+  stopKeyProblems,
   type KeyValue,
   type Logger,
   type Mailer,
@@ -49,6 +50,7 @@ const PRODUCTION_ENV = [
   'QSTASH_TOKEN',
   'QSTASH_CURRENT_SIGNING_KEY',
   'QSTASH_NEXT_SIGNING_KEY',
+  'WHATSAPP_STOP_KEYS',
 ] as const;
 
 /** Secrets that sit in the repository (the example file, CI, tests) and so protect nothing. */
@@ -176,6 +178,9 @@ export function productionConfigProblems(env: NodeJS.ProcessEnv = process.env): 
       `WHATSAPP_BUTTON_SECRET must be at least ${String(MIN_SECRET_LENGTH)} characters when set`,
     );
   }
+  // The secrets a stopped number is remembered by once it is erased (docs/07-security.md §5): each
+  // private and long, since a mobile number is easily guessed.
+  problems.push(...stopKeyProblems(env.WHATSAPP_STOP_KEYS));
   // The field app's key pair (F1): when set, both halves of one P-256 key. F5: required in
   // production, where the app is rolled out; dev and staging may run without it (the mobile
   // routes then answer unavailable).

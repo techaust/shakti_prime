@@ -394,7 +394,83 @@ create trigger whatsapp_stop_leaves before delete or update of wa_id on whatsapp
   for each row execute function app.whatsapp_stop_leaves();
 --> statement-breakpoint
 
--- 7. START (messaging.opt_in.record): the STOP of a number comes off, in every company: off every
+-- 7. STOP (messaging.opt_out.record), as 0188 wrote it, with two changes: it holds the chats of the
+--    number in the order an erasure does, so the two never wait for each other; and it says when the
+--    chat was erased meanwhile, since the word must then reach the number another way (step 9).
+drop function app.whatsapp_record_opt_out(uuid, timestamptz);
+--> statement-breakpoint
+create or replace function app.whatsapp_record_opt_out(p_thread uuid, p_at timestamptz)
+  returns table (opted_out_at timestamptz, newly boolean, consents_withdrawn int, erased boolean)
+  language plpgsql volatile security definer set search_path = '' as $$
+declare
+  v_actor uuid := app.user_id();
+  v_thread public.whatsapp_threads;
+  v_at timestamptz := least(coalesce(p_at, pg_catalog.now()), pg_catalog.now());
+  v_withdrawn int := 0;
+  v_consent record;
+begin
+  if v_actor is null or not app.has_perm('messaging.process:entity') then
+    raise exception 'messaging.process is required' using errcode = '42501';
+  end if;
+  select * into v_thread from public.whatsapp_threads t
+   where t.id = p_thread and t.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]));
+  if v_thread.id is null then
+    return;
+  end if;
+  perform 1 from public.whatsapp_threads t
+   where t.id = p_thread or t.wa_id = v_thread.wa_id order by t.id for update;
+  select * into v_thread from public.whatsapp_threads t where t.id = p_thread;
+  if v_thread.wa_id is null then
+    return query select v_thread.opted_out_at, false, 0, v_thread.wa_id is null;
+    return;
+  end if;
+  -- A STOP older than a WhatsApp consent a holder gave since (a delivery of it handled again
+  -- later) changes nothing: the consent given after it stands.
+  if exists (select 1 from public.contact_phones cp
+               join public.consents g on g.contact_id = cp.contact_id
+              where cp.e164 = '+' || v_thread.wa_id and g.channel = 'whatsapp'
+                and g.withdrawn_at is null and g.given_at > v_at) then
+    return query select v_thread.opted_out_at, false, 0, v_thread.wa_id is null;
+    return;
+  end if;
+  if app.whatsapp_number_opted_out('+' || v_thread.wa_id, v_thread.opted_out_at) then
+    update public.whatsapp_threads t
+       set opted_out_at = v_at, updated_by = v_actor
+     where t.wa_id = v_thread.wa_id and t.opted_out_at is null;
+    return query select coalesce(v_thread.opted_out_at, v_at), false, 0, false;
+    return;
+  end if;
+  for v_consent in
+    update public.consents c
+       set withdrawn_at = v_at, updated_at = pg_catalog.now(), updated_by = v_actor
+     where c.channel = 'whatsapp' and c.withdrawn_at is null
+       and c.contact_id in (select cp.contact_id from public.contact_phones cp
+                             where cp.e164 = '+' || v_thread.wa_id)
+    returning c.id, c.contact_id, c.channel, c.purpose
+  loop
+    v_withdrawn := v_withdrawn + 1;
+    if v_thread.account_id is not null
+       and exists (select 1 from public.account_contacts ac
+                    where ac.account_id = v_thread.account_id and ac.contact_id = v_consent.contact_id) then
+      insert into public.activities (id, entity_id, opportunity_id, account_id, type, actor_principal_id, payload_json)
+      values (app.uuid_v7(), v_thread.entity_id, null, v_thread.account_id, 'consent_withdrawn', v_actor,
+              pg_catalog.jsonb_build_object('consentId', v_consent.id, 'channel', v_consent.channel,
+                                            'purpose', v_consent.purpose));
+    end if;
+  end loop;
+  update public.whatsapp_threads t
+     set opted_out_at = v_at, updated_by = v_actor
+   where t.wa_id = v_thread.wa_id;
+  return query select v_at, true, v_withdrawn, false;
+end
+$$;
+--> statement-breakpoint
+revoke execute on function app.whatsapp_record_opt_out(uuid, timestamptz) from public, readonly_reporter;
+--> statement-breakpoint
+grant execute on function app.whatsapp_record_opt_out(uuid, timestamptz) to app_user;
+--> statement-breakpoint
+
+-- 8. START (messaging.opt_in.record): the STOP of a number comes off, in every company: off every
 --    chat and phone, and each holder whose WhatsApp consent was withdrawn has one given again, for
 --    service messages alone, since a withdrawn consent stops the number too. An offer needs a consent
 --    of its own. Null when nothing changes: the number did not stop, or stopped after `p_at` (a START
@@ -488,7 +564,7 @@ revoke execute on function app.whatsapp_record_opt_in(uuid, timestamptz) from pu
 grant execute on function app.whatsapp_record_opt_in(uuid, timestamptz) to app_user;
 --> statement-breakpoint
 
--- 8. A STOP or a START whose chat was erased between the message and its handling. The message still
+-- 9. A STOP or a START whose chat was erased between the message and its handling. The message still
 --    names the number, so the word is not lost: first it is put on whatever has the number by now
 --    (true), and when nothing does (false), the app hands the sign in a second call, so that no
 --    statement holds a number beside its sign. Both hold the whole list alone until the end, since a
@@ -579,7 +655,7 @@ revoke execute on function app.whatsapp_erased_sign(uuid, jsonb, boolean, timest
 grant execute on function app.whatsapp_erased_sign(uuid, jsonb, boolean, timestamptz) to app_user;
 --> statement-breakpoint
 
--- 9. The numbers a call is about to take away that stopped WhatsApp messages, for the app to sign: the
+-- 10. The numbers a call is about to take away that stopped WhatsApp messages, for the app to sign: the
 --    phone or chat and its number, and no number that did not stop. More may be named than go; the
 --    call itself decides, under its locks. For whoever may make the call itself, and nobody else.
 create or replace function app.stopped_rows(p_phones uuid[], p_threads uuid[])
@@ -677,7 +753,7 @@ revoke execute on function app.stale_chat_stops(smallint, integer, integer) from
 grant execute on function app.stale_chat_stops(smallint, integer, integer) to app_user;
 --> statement-breakpoint
 
--- 10. The three that take a number away, each as 0523 wrote it but for the signs: they keep the STOP
+-- 11. The three that take a number away, each as 0523 wrote it but for the signs: they keep the STOP
 --     of every number before anything goes. Without the signs a number that did not stop goes as before.
 drop function app.erase_privacy_subject(smallint, uuid);
 --> statement-breakpoint

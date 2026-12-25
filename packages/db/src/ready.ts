@@ -40,6 +40,24 @@ export function checkReaderReady(timeoutMs = 3_000): Promise<'ok' | 'down'> {
 }
 
 /**
+ * Readiness of the list of stopped numbers: `down` while it holds signs of a secret whose id is not
+ * among those the app has (docs/runbooks/deploy.md §5). Such a number could come back and be written to,
+ * so the intake refuses every new number meanwhile; this says so before anybody meets it.
+ */
+export function checkStopKeysReady(
+  keyIds: () => readonly string[],
+  timeoutMs = 3_000,
+): Promise<'ok' | 'down'> {
+  return probeReady(async () => {
+    const ids = `{${keyIds().join(',')}}`;
+    const [row] = (await rawDb().execute(
+      sql`select app.whatsapp_stop_keys_known(${ids}::text[]) as known`,
+    )) as unknown as { known: boolean }[];
+    if (row?.known !== true) throw new Error('a secret of the list of stopped numbers is missing');
+  }, timeoutMs);
+}
+
+/**
  * How many spike-only Realtime send policies `<schema>.messages` carries
  * (docs/04-architecture-appendix/realtime/spike-only-latency.sql). Broadcasts come only from the
  * notify worker after commit (ADR 0005), so its presence on any environment is drift (SR1-L12).

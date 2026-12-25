@@ -27,6 +27,7 @@ const ALL_OK: ReadyChecks = {
   config: 'ok',
   outbox: 'ok',
   realtime_policies: 'ok',
+  stop_keys: 'ok',
 };
 
 /** An address no other test used, so the per-address cap never carries over between tests. */

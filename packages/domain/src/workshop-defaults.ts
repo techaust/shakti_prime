@@ -377,10 +377,11 @@ export interface WorkshopDefaults {
 /** WhatsApp messaging (docs/03-roadmap-appendix/phase2.md §6.1, §11). */
 export interface WhatsAppDefaults {
   /**
-   * What a customer writes, the whole message and in any case, to opt out (`stop`), to ask for a
+   * What a customer writes, the whole message and in any case, to opt out (`stop`), to take
+   * that back (`start`), to ask for a
    * person (`human`) or for the state of their order (`status`, S3), in English and Roman Hindi.
    */
-  readonly keywords: Readonly<Record<'stop' | 'human' | 'status', readonly string[]>>;
+  readonly keywords: Readonly<Record<'stop' | 'start' | 'human' | 'status', readonly string[]>>;
   /**
    * The share of the portfolio's messaging limit (business-initiated conversations to distinct
    * customers in a rolling 24 hours) past which a marketing template waits, so service messages
@@ -764,6 +765,7 @@ export const WORKSHOP_DEFAULTS: WorkshopDefaults = {
         'mat bhejo',
         'message mat bhejo',
       ],
+      start: ['start'],
       human: [
         'human',
         'agent',

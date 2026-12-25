@@ -99,7 +99,8 @@
         "VAPID_PUBLIC_KEY",
         "VAPID_PRIVATE_KEY",
         "VAPID_SUBJECT",
-        "WHATSAPP_BUTTON_SECRET"
+        "WHATSAPP_BUTTON_SECRET",
+        "WHATSAPP_STOP_KEYS"
       ]
     },
     "test:e2e": {
@@ -144,6 +145,7 @@
         "VAPID_PRIVATE_KEY",
         "VAPID_SUBJECT",
         "WHATSAPP_BUTTON_SECRET",
+        "WHATSAPP_STOP_KEYS",
         "E2E_APP_HOST",
         "E2E_PORT",
         "E2E_PART",

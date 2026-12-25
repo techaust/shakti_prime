@@ -8,6 +8,7 @@ import {
   QueueWhatsAppMessageInput,
   RecordInboundWhatsAppInput,
   RecordWhatsAppHandOffInput,
+  RecordWhatsAppOptInInput,
   RecordWhatsAppOptOutInput,
   RecordWhatsAppSendInput,
   RecordWhatsAppStatusInput,
@@ -18,6 +19,7 @@ import {
   WhatsAppMessageClaimed,
   WhatsAppMessageQueued,
   WhatsAppMessageStatusSchema,
+  WhatsAppOptInRecorded,
   WhatsAppOptOutRecorded,
   WhatsAppSendRecorded,
   WhatsAppStatusRecorded,
@@ -28,8 +30,10 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { uploadKey } from '../../files/limits';
+import { lookUpStops, stopSignsOf } from '../../messaging/stop-signs';
 import { requireEntity } from '../crm/opportunity-shared';
 import { providerIdDigest } from '../../privacy/provider-id';
 import { isoOf, maskMessageText, threadOptedOut } from './shared';
@@ -108,6 +112,13 @@ export const recordInboundWhatsApp = defineCommand({
       });
     }
     const entityId = EntityIdSchema.parse(row.entity_id);
+    // The message opened the chat: a number that stopped messages before the BOS forgot it stands as
+    // stopped in it, before anything can be sent there.
+    const stopped =
+      !row.duplicate &&
+      row.first_message &&
+      (await lookUpStops(ctx.tx, { threads: [{ id: row.thread_id, e164: `+${input.waId}` }] }))
+        .size > 0;
     if (!row.duplicate) {
       const facts = { messageId: row.message_id, accountId: row.account_id };
       if (input.kind === 'button') {
@@ -142,7 +153,7 @@ export const recordInboundWhatsApp = defineCommand({
       accountId: row.account_id,
       opportunityId: row.opportunity_id,
       holders: row.holders,
-      optedOut: row.opted_out,
+      optedOut: row.opted_out || stopped,
       handledBy: WhatsAppThreadHandlerSchema.parse(row.handled_by),
       fileId: row.file_id,
       erased: row.erased,
@@ -283,12 +294,85 @@ export const recordWhatsAppTemplateStatus = defineCommand({
   },
 });
 
+/** The audit row of a STOP or a START names the chat, never the number the word came from. */
+const withoutNumber = <I extends { waId?: string | undefined }>({ waId: _, ...rest }: I) => rest;
+
+/**
+ * A STOP or a START whose chat was erased between the message and its handling. The word is put on
+ * whatever has the number by now, and when nothing does, on the list by the number's sign: two calls,
+ * so that no statement holds a number beside its sign.
+ */
+async function wordOfErasedChat(
+  ctx: CommandContext,
+  input: { threadId: string; at: string; waId?: string | undefined },
+  stop: boolean,
+): Promise<void> {
+  if (input.waId === undefined) {
+    throw new DomainError('internal', 'the word of an erased chat came without its number');
+  }
+  const [found] = (await ctx.tx.execute(sql`
+    select app.whatsapp_erased_word(${input.threadId}::uuid, ${input.waId}, ${stop},
+                                    ${input.at}::timestamptz) as here`)) as unknown as {
+    here: boolean;
+  }[];
+  if (found?.here === true) return;
+  const signs = JSON.stringify(stopSignsOf(`+${input.waId}`));
+  await ctx.tx.execute(sql`
+    select app.whatsapp_erased_sign(${input.threadId}::uuid, ${signs}::jsonb, ${stop},
+                                    ${input.at}::timestamptz)`);
+}
+
+/**
+ * `messaging.opt_in.record`: the customer sent START on a thread, through
+ * `app.whatsapp_record_opt_in()`: the STOP of the number comes off in every company, and each holder
+ * whose WhatsApp consent was withdrawn has one given again, for service messages alone. A START older
+ * than the STOP, or of a number that did not stop, changes nothing. No message answers it.
+ */
+export const recordWhatsAppOptIn = defineCommand({
+  name: 'messaging.opt_in.record',
+  permission: 'messaging.process',
+  minScope: 'entity',
+  input: RecordWhatsAppOptInInput,
+  output: WhatsAppOptInRecorded,
+  auditFields: ['optedInAt', 'consentsGiven'],
+  auditWhen: 'changed',
+  auditInput: withoutNumber,
+  unmaskedFields: ['waId'],
+  async handler(ctx, input) {
+    requireEntity(ctx, input.entityId);
+    const rows = (await ctx.tx.execute(sql`
+      select newly, consents_given, erased
+        from app.whatsapp_record_opt_in(${input.threadId}::uuid, ${input.at}::timestamptz)`)) as unknown as {
+      newly: boolean;
+      consents_given: number;
+      erased: boolean;
+    }[];
+    const row = rows[0];
+    if (row === undefined) {
+      throw new DomainError('not_found', `thread ${input.threadId} is not visible`, {
+        reason: 'whatsapp_thread_missing',
+      });
+    }
+    if (row.erased) await wordOfErasedChat(ctx, input, false);
+    if (row.newly) {
+      ctx.audit({
+        aggregateType: 'whatsapp_thread',
+        aggregateId: input.threadId,
+        entityId: input.entityId,
+        after: { optedInAt: input.at, consentsGiven: row.consents_given },
+      });
+    }
+    return { threadId: input.threadId, newly: row.newly, consentsGiven: row.consents_given };
+  },
+});
+
 /**
  * `messaging.opt_out.record`: the customer sent STOP on a thread (BLUEPRINT §7.8, PRD CRM-10),
  * through `app.whatsapp_record_opt_out()`: the number opts out, and every WhatsApp consent of every
  * holder of the number is withdrawn, the thread's own customer's on its timeline. A number already
  * opted out changes nothing (`newly` false). From here no message reaches the number by any path
- * but the one confirmation of the STOP (`messaging.message.queue`).
+ * but the one confirmation of the STOP (`messaging.message.queue`). A STOP whose chat was erased
+ * before it was handled is kept all the same (`wordOfErasedChat()`).
  */
 export const recordWhatsAppOptOut = defineCommand({
   name: 'messaging.opt_out.record',
@@ -298,14 +382,17 @@ export const recordWhatsAppOptOut = defineCommand({
   output: WhatsAppOptOutRecorded,
   auditFields: ['optedOutAt', 'consentsWithdrawn'],
   auditWhen: 'changed',
+  auditInput: withoutNumber,
+  unmaskedFields: ['waId'],
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const rows = (await ctx.tx.execute(sql`
-      select opted_out_at, newly, consents_withdrawn
+      select opted_out_at, newly, consents_withdrawn, erased
         from app.whatsapp_record_opt_out(${input.threadId}::uuid, ${input.at}::timestamptz)`)) as unknown as {
       opted_out_at: Date | string;
       newly: boolean;
       consents_withdrawn: number;
+      erased: boolean;
     }[];
     const row = rows[0];
     if (row === undefined) {
@@ -313,6 +400,7 @@ export const recordWhatsAppOptOut = defineCommand({
         reason: 'whatsapp_thread_missing',
       });
     }
+    if (row.erased) await wordOfErasedChat(ctx, input, true);
     const optedOutAt = isoOf(row.opted_out_at) ?? ctx.now.toISOString();
     if (row.newly) {
       ctx.audit({

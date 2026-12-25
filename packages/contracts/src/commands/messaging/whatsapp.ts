@@ -259,9 +259,17 @@ export const WhatsAppTemplateStatusRecorded = z
   .strict();
 export type WhatsAppTemplateStatusRecorded = z.infer<typeof WhatsAppTemplateStatusRecorded>;
 
-/** `messaging.opt_out.record`: the customer sent STOP on a thread, at `at`. */
+/**
+ * `messaging.opt_out.record`: the customer sent STOP on a thread, at `at`. `waId` is the number the
+ * word came from, needed only when the chat was erased before the word was handled.
+ */
 export const RecordWhatsAppOptOutInput = z
-  .object({ entityId: EntityIdSchema, threadId: IdSchema, at: z.iso.datetime() })
+  .object({
+    entityId: EntityIdSchema,
+    threadId: IdSchema,
+    at: z.iso.datetime(),
+    waId: WhatsAppWaIdSchema.optional(),
+  })
   .strict();
 export type RecordWhatsAppOptOutInput = z.input<typeof RecordWhatsAppOptOutInput>;
 
@@ -274,6 +282,20 @@ export const WhatsAppOptOutRecorded = z
   })
   .strict();
 export type WhatsAppOptOutRecorded = z.infer<typeof WhatsAppOptOutRecorded>;
+
+/** `messaging.opt_in.record`: the customer sent START on a thread, at `at`, as a STOP is recorded. */
+export const RecordWhatsAppOptInInput = RecordWhatsAppOptOutInput;
+export type RecordWhatsAppOptInInput = z.input<typeof RecordWhatsAppOptInInput>;
+
+/** Whether the START took a STOP off, and how many withdrawn consents it gave again. */
+export const WhatsAppOptInRecorded = z
+  .object({
+    threadId: IdSchema,
+    newly: z.boolean(),
+    consentsGiven: z.number().int().min(0),
+  })
+  .strict();
+export type WhatsAppOptInRecorded = z.infer<typeof WhatsAppOptInRecorded>;
 
 /**
  * `messaging.thread.record_hand_off`: the platform hands a thread to people: the customer's HUMAN,

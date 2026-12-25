@@ -216,7 +216,7 @@ const NOBODY: Readonly<Record<string, string>> = {
     voice.session.token voice.command.propose`,
   'a worker, a webhook, a printed document or the Tally connector: nobody has read anything': `
     messaging.inbound.record messaging.thread.match messaging.status.record
-    messaging.template.record_status messaging.opt_out.record messaging.thread.record_hand_off
+    messaging.template.record_status messaging.opt_in.record messaging.opt_out.record messaging.thread.record_hand_off
     messaging.message.queue messaging.message.claim messaging.message.record_send
     messaging.media.attach messaging.media.note_video messaging.media.expire
     messaging.media.record_orphans messaging.voice_note.delete messaging.milestone.send

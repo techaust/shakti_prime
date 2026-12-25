@@ -125,10 +125,13 @@ if (Ask-Section '3. The environment: where it runs, its secret, its site, its ma
   }
 }
 
-# --- 4. The sign-in secret ------------------------------------------------------------------------
-if (Ask-Section '4. The sign-in secret (made here)') {
+# --- 4. The sign-in secret, and the one stopped numbers are remembered by --------------------------
+if (Ask-Section '4. The sign-in secret and the stopped-numbers secret (made here)') {
   if ($null -eq (Get-VaultValue $vault 'BETTER_AUTH_SECRET')) { Set-VaultValue $vault 'BETTER_AUTH_SECRET' (New-RandomSecret 48) }
   Set-AppSecretValues @{ BETTER_AUTH_SECRET = (Get-VaultValue $vault 'BETTER_AUTH_SECRET') }
+  # Kept in the vault and never replaced: the list made with it cannot be made again (deploy.md, section 5).
+  if ($null -eq (Get-VaultValue $vault 'WHATSAPP_STOP_KEYS')) { Set-VaultValue $vault 'WHATSAPP_STOP_KEYS' ('s1:' + (New-RandomSecret 48)) }
+  Set-AppSecretValues @{ WHATSAPP_STOP_KEYS = (Get-VaultValue $vault 'WHATSAPP_STOP_KEYS') }
 }
 
 # --- 5. Turnstile ---------------------------------------------------------------------------------
@@ -213,7 +216,7 @@ if (Ask-Section '9. Other secret values (key pairs, vendor keys) from a JSON fil
 # --- Read back ------------------------------------------------------------------------------------
 Write-Host ''
 Write-Host '== Read back ==' -ForegroundColor Cyan
-$secretNeeded = @('DATABASE_URL', 'DATABASE_URL_AUTH', 'DATABASE_URL_OUTBOX', 'DATABASE_URL_READER', 'DATABASE_CA_CERT', 'BETTER_AUTH_SECRET', 'TURNSTILE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'VAPID_PRIVATE_KEY')
+$secretNeeded = @('DATABASE_URL', 'DATABASE_URL_AUTH', 'DATABASE_URL_OUTBOX', 'DATABASE_URL_READER', 'DATABASE_CA_CERT', 'BETTER_AUTH_SECRET', 'TURNSTILE_SECRET_KEY', 'UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN', 'QSTASH_TOKEN', 'QSTASH_CURRENT_SIGNING_KEY', 'QSTASH_NEXT_SIGNING_KEY', 'VAPID_PRIVATE_KEY', 'WHATSAPP_STOP_KEYS')
 if ($Environment -eq 'production') { $secretNeeded += 'BACKUP_BUCKET' }
 $secretHave = @((Get-AppSecret).Keys)
 $missingSecret = @($secretNeeded | Where-Object { $secretHave -notcontains $_ })

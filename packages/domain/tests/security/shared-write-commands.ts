@@ -237,6 +237,7 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'knowledge.playbook.record_check',
       'messaging.media.expire',
       'messaging.media.record_orphans',
+      'messaging.opt_in.record',
       'messaging.opt_out.record',
       'notifications.due.scan',
       'notifications.push.record',

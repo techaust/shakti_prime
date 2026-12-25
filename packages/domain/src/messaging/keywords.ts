@@ -1,7 +1,7 @@
 import { WORKSHOP_DEFAULTS } from '../workshop-defaults';
 
 /** What a customer's message asks for, when it is one of the keywords and nothing else. */
-export type WhatsAppKeyword = 'stop' | 'human' | 'status';
+export type WhatsAppKeyword = 'stop' | 'start' | 'human' | 'status';
 
 /** A message read for a keyword: lower case, punctuation and emoji gone, spaces collapsed. */
 function normalise(text: string): string {
@@ -27,7 +27,7 @@ export function matchKeyword(
   if (text === null) return null;
   const read = normalise(text);
   if (read === '') return null;
-  for (const keyword of ['stop', 'human', 'status'] as const) {
+  for (const keyword of ['stop', 'start', 'human', 'status'] as const) {
     if (keywords[keyword].some((k) => normalise(k) === read)) return keyword;
   }
   return null;

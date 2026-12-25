@@ -141,6 +141,7 @@ const ACTIONS = {
   'messaging.thread.match': 'whatsappMatch',
   'messaging.status.record': 'whatsappStatus',
   'messaging.template.record_status': 'whatsappTemplateStatus',
+  'messaging.opt_in.record': 'whatsappOptIn',
   'messaging.opt_out.record': 'whatsappOptOut',
   'messaging.thread.record_hand_off': 'whatsappPlatformHandOff',
   'messaging.message.queue': 'whatsappQueue',
@@ -1194,6 +1195,8 @@ const FIELD_KINDS = [
   ['matched', 'yesNo'],
   ['optedOutAt', 'time'],
   ['consentsWithdrawn', 'number'],
+  ['optedInAt', 'time'],
+  ['consentsGiven', 'number'],
   // Tax
   ['hsn', 'text'],
   ['segment', 'segment'],

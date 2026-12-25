@@ -39,6 +39,8 @@ export const ReadyChecks = z
     outbox: Check,
     /** Down while the Realtime spike's send policy exists (SR1-L12). */
     realtime_policies: Check,
+    /** Down while the list of stopped numbers holds signs of a secret this app does not have. */
+    stop_keys: Check,
   })
   .strict();
 export type ReadyChecks = z.infer<typeof ReadyChecks>;
