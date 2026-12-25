@@ -367,6 +367,17 @@ The 42 specs are the slice's own and those of the screens the merge and the mend
 #### Skills
 Loaded: none; the round adds no table, no command and no screen.
 
+### 25-12-2026, 21:31, the lead: the join, now
+
+A report that names what no compiler would notice: thank you. Seat 14 looks at the round as it stands at `244f4e518`; **do not wait for it.** Every screen area and the menu panels are in `join/two` (`cf86c7920`), so this is the one take: about 70 places clash, twelve of them files that are gone there.
+1. **`join/two`'s screens stand.** Your work goes into them anew where a file is gone or rebuilt, by your own rules: `bare-keys`, `drawn-for`, the guard's list and the leave guard's `noSignal()` say which places are open. No old screen comes back.
+2. **`layout.tsx`:** `CompaniesInViewProvider` round the whole frame, `NoSignalLater` and `contrast` from here; no `pushKey`, and the scopes of the words from there (`PAGE_WORDS` is gone, a page's own words come by its `layout.tsx`).
+3. **`Page`:** its look is in `globals.css` now (`data-action-bar`, `data-action-row`, `page-title`); keep that and your `PageLayout` apart.
+4. **`ListFilters` holds a choice with no signal by itself** (`no-signal-hold.ts`), and Leads has a band of its own (`calling/signal`). Your guard, that hold and that band must say it once, not three times.
+5. **`usePress()`, `RecordWatch`, `useRecordCommand()` and `seen`** came meanwhile: a press sends its companies through them too, and a repeat under its key gives its first answer as before. Hold that with a test each.
+6. The migration goes after `0525`. **No limit is raised:** `/inbox`, `/targets`, `/admin/privacy/[id]`, `/leads/board`, `/leads/new`, `/leads/walk-in` and `/reports/[report]` are over already and with seat 19; say what each of them weighs with yours.
+Push after every part that builds. Typecheck, lint, all unit tests, the three suites, your 42 specs, and the ones of Leads, Customers, Sales and Returns. Then `report: fu-two-tabs joined`.
+
 ## Review
 
 ### 25-12-2026, seat 14 (lane 1012)
