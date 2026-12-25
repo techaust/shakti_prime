@@ -81,6 +81,7 @@ import * as reports from '../../src/queries/inventory/reports';
 import * as reservations from '../../src/queries/inventory/reservations';
 import * as returns from '../../src/queries/inventory/returns';
 import * as serialSearch from '../../src/queries/inventory/serial-search';
+import * as soldWarranty from '../../src/queries/inventory/sold-warranty';
 import * as stock from '../../src/queries/inventory/stock';
 import * as warranty from '../../src/queries/inventory/warranty';
 import * as orders from '../../src/queries/procurement/order-queries';
@@ -771,6 +772,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     warranty.listClaimSerials(ctx, { entityId: E, accountId: w.f.account }),
   readWarrantyClaimCosts: (ctx) =>
     warranty.readWarrantyClaimCosts(ctx, { entityId: E, claimId: ids.claim }),
+  // What whoever sold the goods reads of them.
+  readSoldWarranty: (ctx) =>
+    soldWarranty.readSoldWarranty(ctx, { entityId: E, accountId: w.f.account }),
   // U1
   listVendors: (ctx) => vendorQueries.listVendors(ctx, { limit: 100, includeArchived: true }),
   findVendorsNamed: (ctx) =>
@@ -853,6 +857,7 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   reservations,
   returns,
   serialSearch,
+  soldWarranty,
   stock,
   warranty,
   orders,

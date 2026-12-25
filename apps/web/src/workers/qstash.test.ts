@@ -212,6 +212,7 @@ describe('qstashEventPublisher', () => {
       'calls.missed.recorded',
       'crm.lead.attached',
       'inventory.reservation.expiring',
+      'inventory.warranty.raised',
     ] as const;
     const events = types.map((type) => event(type));
     queue.batchJSON.mockResolvedValue(events.map(() => ({ messageId: 'm', url: 'u' })));

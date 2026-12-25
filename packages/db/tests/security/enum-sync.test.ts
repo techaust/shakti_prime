@@ -1,4 +1,7 @@
 import {
+  DOCUMENT_REQUIREMENT_KEYS,
+  PAPER_GIVERS,
+  SUBSIDY_STAGES,
   PRIVACY_ITEM_CHOICES,
   PRIVACY_ITEM_KINDS,
   PRIVACY_REQUEST_KINDS,
@@ -796,5 +799,18 @@ describe('value ranges the database holds (AUDIT L3)', () => {
           values ('01990000-0000-7000-8000-0000000e1703', ${account}, 'borewell', 95.0, 75.0, ${owner.id})`,
       ),
     ).rejects.toMatchObject({ constraint_name: 'customer_sites_point_check' });
+  });
+});
+
+describe('the lists a definer reads by name are the contracts’ own', () => {
+  it('the papers a customer gives and the rooftop stages, in their order', async () => {
+    const [row] = await asMigrator(
+      (m) => m<{ papers: string[]; stages: string[] }[]>`
+        select app.papers_from_customer() as papers, app.rooftop_stages() as stages`,
+    );
+    expect([...(row?.papers ?? [])].sort()).toEqual(
+      DOCUMENT_REQUIREMENT_KEYS.filter((key) => PAPER_GIVERS[key] === 'customer').sort(),
+    );
+    expect(row?.stages).toEqual([...SUBSIDY_STAGES]);
   });
 });

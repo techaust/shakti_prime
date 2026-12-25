@@ -104,6 +104,18 @@ describe('where a notice takes its person (docs/03-roadmap-appendix/phase1.md §
     ).toBe(`/admin/privacy/${subject}?company=2`);
   });
 
+  it('takes a claim whoever sold the goods raised to the claim, for the stores', () => {
+    expect(
+      noticeHref({
+        type: 'warranty_claim_raised',
+        entityId: 2,
+        accountId: null,
+        quoteId: null,
+        subjectId: subject,
+      }),
+    ).toBe(`/inventory/warranty/2/${subject}`);
+  });
+
   it('falls back to a screen everyone has when the record is not named', () => {
     expect(
       noticeHref({

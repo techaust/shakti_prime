@@ -98,6 +98,8 @@ describe('the event catalogue', () => {
         'inventory.reservation.moved',
         'inventory.reservation.released',
         'inventory.stock.moved',
+        // A claim raised by whoever sold the goods, told to the company's stores.
+        'inventory.warranty.raised',
         'knowledge.file.index_requested',
         'knowledge.playbook.changed',
         'messaging.button.pressed',
