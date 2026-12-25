@@ -8,16 +8,14 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getStockCountReview } from '../../../../../../actions/stock-counts';
 import { CountMore } from '../../../../../../components/inventory/counts/count-more';
-import {
-  CountFailure,
-  CountTasks,
-} from '../../../../../../components/inventory/counts/count-tasks';
+import { CountFailure } from '../../../../../../components/inventory/counts/count-tasks';
 import {
   CountMovements,
   ReviewBand,
   ReviewItems,
   ReviewValue,
 } from '../../../../../../components/inventory/counts/review-parts';
+import { ReviewTasks } from '../../../../../../components/inventory/counts/review-tasks';
 import { ReadFailed } from '../../../../../../components/screens/read-failed';
 import { Page } from '../../../../../../components/shell/page';
 import { navRequires } from '../../../../../../nav';
@@ -110,7 +108,7 @@ export default async function CountReviewPage({
           count: (count.scope === 'bins' ? count.binIds : count.itemIds)?.length ?? 0,
         });
   return (
-    <CountTasks
+    <ReviewTasks
       entityId={entityId}
       countId={count.id}
       state={count.state}
@@ -217,6 +215,6 @@ export default async function CountReviewPage({
         ) : null}
         <CountMovements movements={review.movements} more={review.moreMovements} />
       </Page>
-    </CountTasks>
+    </ReviewTasks>
   );
 }

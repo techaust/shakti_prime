@@ -4,8 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../../messages/en.json';
 import { acted, button, click, mount, press, settled, unmount } from '../../../testing/mount';
 import { CountMore } from './count-more';
-import { CountTasks } from './count-tasks';
+import { CountFailure } from './count-tasks';
 import { PostCountButton } from './review-buttons';
+import { ReviewTasks } from './review-tasks';
 
 // The forms that cancel and post a count are fetched when they are asked for: a slow line loses no
 // press, and none at all is said, with the page and the keyboard's place kept.
@@ -50,12 +51,13 @@ const noSignal = () => {
   signal.until.catch(() => undefined);
 };
 
-const show = () =>
+const show = (state: 'open' | 'counting' = 'counting') =>
   mount(
-    <CountTasks entityId={1} countId="c" state="counting">
+    <ReviewTasks entityId={1} countId="c" state={state} changes={1} itemsDiffer={1} missing={[]}>
+      <CountFailure />
       <CountMore label="More" links={[]} cancels />
       <PostCountButton>Post it</PostCountButton>
-    </CountTasks>,
+    </ReviewTasks>,
   );
 /** Opens the menu, then chooses Cancel the count from it. */
 async function chooseCancel(): Promise<void> {
@@ -105,6 +107,45 @@ describe('cancelling a count', () => {
     signal.until = Promise.resolve();
     await chooseCancel();
     await shows(words.review.cancel.intro);
+  });
+});
+
+describe('cancelling a count that nobody had started when the page was read', () => {
+  it('reads it again, then asks', async () => {
+    actions.getStockCountReview.mockResolvedValue({ ok: true, data: { count: { state: 'open' } } });
+    await show('open');
+    await chooseCancel();
+    await shows(words.review.cancel.intro);
+  });
+
+  it('says that someone has started since, and asks nothing', async () => {
+    actions.getStockCountReview.mockResolvedValue({
+      ok: true,
+      data: { count: { state: 'counting' } },
+    });
+    await show('open');
+    await chooseCancel();
+    await vi.waitFor(async () => {
+      await settled();
+      expect(said.error).toHaveBeenCalledWith(words.cancelMovedOn);
+    });
+    expect(dialog()).toBeNull();
+  });
+
+  it('says on the page why it could not be read, and reads it again on the next press', async () => {
+    actions.getStockCountReview.mockResolvedValue({ ok: false, error: 'connection_lost' });
+    await show('open');
+    await chooseCancel();
+    const alert = () => document.querySelector('[role="alert"]')?.textContent;
+    await vi.waitFor(async () => {
+      await settled();
+      expect(alert()).toBe(en.errors.answer_lost);
+    });
+    expect(dialog()).toBeNull();
+    actions.getStockCountReview.mockResolvedValue({ ok: true, data: { count: { state: 'open' } } });
+    await chooseCancel();
+    await shows(words.review.cancel.intro);
+    expect(alert()).toBeUndefined();
   });
 });
 

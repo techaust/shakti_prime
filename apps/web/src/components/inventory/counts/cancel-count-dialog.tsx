@@ -22,8 +22,7 @@ import { formText } from '../../screens/form-data';
 import { useCommand } from '../../screens/use-command';
 
 /**
- * Cancel a count, with why; nothing moves (`inventory.stock.adjust`). On the counts list for one not
- * yet started, and on the review of any other live one.
+ * Cancel a count, with why; nothing moves (`inventory.stock.adjust`). `CancelCount` opens it.
  */
 export function CancelCountDialog({
   entityId,

@@ -9,10 +9,11 @@ import { recountStockCount } from '../../../actions/stock-counts';
 import { FailureWords } from '../../screens/save-failure';
 import { useCommand } from '../../screens/use-command';
 import { CountTasksContext } from './count-tasks';
+import { PostTaskContext } from './review-tasks';
 
 /** Opens the question that posts the count. */
 export function PostCountButton({ children }: { children: ReactNode }) {
-  const { post, posting } = use(CountTasksContext);
+  const { post, posting } = use(PostTaskContext);
   return (
     <Button
       pending={posting}

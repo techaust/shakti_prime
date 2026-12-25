@@ -119,6 +119,13 @@ afterEach(async () => {
 });
 
 const save = () => click(button(words.save));
+/** The box for a serial number, once its form has come and Save waits for nothing. */
+const serialBox = (saves: string) =>
+  vi.waitFor(async () => {
+    await settled();
+    expect(button(saves).getAttribute('aria-busy')).toBeNull();
+    return boxOf('count-serial');
+  });
 const problem = () => document.getElementById('count-qty-error')?.textContent ?? '';
 
 describe('how much is here', () => {
@@ -175,6 +182,7 @@ describe('how much is here', () => {
 describe('the serial numbers in the bin', () => {
   it('names the one the records do not know', async () => {
     await show(row({ isSerialTracked: true }));
+    await serialBox(words.save);
     for (const code of ['SN-1', 'SN-X', 'SN-3']) {
       await typeIn(boxOf('count-serial'), code);
       await click(button(en.inventory.shelf.add));
@@ -306,13 +314,6 @@ describe('the scanning', () => {
     if (found === undefined) throw new Error(`no line for ${name}`);
     return found;
   };
-  const here = () =>
-    vi.waitFor(async () => {
-      await settled();
-      expect(button(words.save).getAttribute('aria-busy')).toBeNull();
-      return boxOf('count-serial');
-    });
-
   it('stands in the server’s page, and keeps a code typed before its file is here', async () => {
     let late = { back: () => Promise.resolve() };
     await mountAfterWhole(screen(sheet(pump)), () => {
@@ -328,7 +329,7 @@ describe('the scanning', () => {
     box.form?.dispatchEvent(enter);
     expect(enter.defaultPrevented).toBe(true);
     await late.back();
-    expect(await here()).toBe(box);
+    expect(await serialBox(words.save)).toBe(box);
     expect(box.value).toBe('SN-1');
     expect(document.activeElement).toBe(box);
     await click(button(en.inventory.shelf.add));
@@ -342,22 +343,22 @@ describe('the scanning', () => {
     await settled();
     await typeIn(boxOf('count-qty'), '7');
     await click(line('Panel 550 W'));
-    await here();
+    await serialBox(words.saveNext);
     expect(document.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('says so with no signal, and the page’s own button asks for it again', async () => {
     noSignal();
     await show(panel, row({}));
-    await settled();
-    expect(document.querySelector('[role="alert"]')?.textContent).toBe(en.common.openFailed);
-    signal.until = Promise.resolve();
-    await click(button(words.saveNext));
+    const alert = () => document.querySelector('[role="alert"]')?.textContent;
     await vi.waitFor(async () => {
       await settled();
-      boxOf('count-serial');
+      expect(alert()).toBe(en.common.openFailed);
     });
-    expect(document.querySelector('[role="alert"]')).toBeNull();
+    signal.until = Promise.resolve();
+    await click(button(words.saveNext));
+    await serialBox(words.saveNext);
+    expect(alert()).toBeUndefined();
     expect(record.action).not.toHaveBeenCalled();
   });
 
@@ -385,7 +386,6 @@ describe('the scanning', () => {
     const found = document.querySelector<HTMLElement>('[aria-label="Count Panel 550 W"]');
     if (found === null) throw new Error('the panel was not found');
     await click(found);
-    await settled();
-    expect(boxOf('count-serial').value).toBe('');
+    expect((await serialBox(words.save)).value).toBe('');
   });
 });
