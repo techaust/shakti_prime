@@ -106,6 +106,11 @@ export const SWEEP_RECORDS = {
   settledAway: at(0x68),
   /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
   awayUnderWay: at(0x69),
+  /** Leave of the person over their visit of tomorrow, for whoever looks after the project. */
+  awayOverVisit: at(0x7a),
+  /** The fixture owner is in at the order's project, which has no site: the photo and the check-in. */
+  siteSelfie: at(0x6a),
+  siteCheckIn: at(0x6b),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */
@@ -165,6 +170,8 @@ export async function addSweepRecords(): Promise<void> {
         values (${R.settledAway}, 1, ${owner}, '2098-02-01T18:30:00Z', '2098-02-02T18:30:00Z', 'leave',
           ${PHASE5_RECORDS.approvedLeave}, ${owner}),
           (${R.awayUnderWay}, 1, ${owner}, now() - interval '30 hours', now() + interval '30 hours', 'leave',
+          ${PHASE5_RECORDS.approvedLeave}, ${owner}),
+          (${R.awayOverVisit}, 1, ${R.person}, now() - interval '1 hour', now() + interval '60 hours', 'leave',
           ${PHASE5_RECORDS.approvedLeave}, ${owner})`;
 
       // ---- the orders: each confirmed as it is written, so no trigger plans or budgets it
@@ -259,6 +266,14 @@ export async function addSweepRecords(): Promise<void> {
         (${R.endedStep}, 1, ${R.endedProject}, 1, 'survey', 'matrix step')`;
       await tx`insert into project_assignments (id, entity_id, project_id, person_id, created_by)
         values (${R.projectPerson}, 1, ${R.project}, ${R.person}, ${owner})`;
+      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256, status,
+          created_by)
+        values (${R.siteSelfie}, 1, 'attendance_selfie', 'matrix', ${`sweep/${R.siteSelfie}`}, 'selfie.jpg',
+          'image/jpeg', 1, ${'a'.repeat(64)}, 'ready', ${owner})`;
+      await tx`insert into attendance_events (id, entity_id, employee_id, type, occurred_at, lat, lng, accuracy_m,
+          project_id, within_geofence, needs_review, selfie_file_id, created_by)
+        values (${R.siteCheckIn}, 1, ${PHASE5_RECORDS.ownEmployee}, 'site_in', now(), 28.0229, 73.3119, 10,
+          ${R.project}, false, true, ${R.siteSelfie}, ${owner})`;
       // Tomorrow in India, the day the reminders go out for.
       await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at,
           state, proposed_by, confirmed_at, confirmed_by, created_by)

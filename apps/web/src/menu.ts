@@ -166,7 +166,7 @@ export const MENU_AREAS: readonly MenuArea[] = [
       {
         key: 'papersAndApprovals',
         icon: PapersIcon,
-        screens: ['projects-documents', 'projects-subsidy'],
+        screens: ['projects-approvals'],
       },
     ],
   },

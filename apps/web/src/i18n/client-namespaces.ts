@@ -30,6 +30,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -48,6 +50,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'sizing',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
@@ -58,8 +62,9 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask'],
-  '/voice': ['ask', 'playbook', 'voice'],
+  '/ask': ['ask', 'knowledgePages'],
+  // The question before drafted rules nobody kept are left.
+  '/voice': ['ask', 'common', 'playbook', 'unsaved', 'voice'],
   '/calling': [
     'activity',
     'agents',
@@ -94,7 +99,8 @@ export const CLIENT_SCOPES = {
   // HR1 people and leave
   // HR3: the incentive statements and rules.
   // What HR is asked before a person is marked as left, and when they are put back.
-  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
+  // The questions on leave are asked by Money's hook, which holds the words for what changed
+  // meanwhile.
   // The settings' forms: what is not saved yet, and the question before it is left.
   '/hr': [
     'common',
@@ -122,7 +128,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -179,8 +185,20 @@ export const CLIENT_SCOPES = {
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
-  '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
+  '/inbox': [
+    'activity',
+    'agentInbox',
+    'agents',
+    'common',
+    'customers',
+    'documents',
+    'holds',
+    'qualification',
+    'quotes',
+    // The question before words typed and not sent are left.
+    'unsaved',
+  ],
+  '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
   '/orders': [
@@ -200,6 +218,7 @@ export const CLIENT_SCOPES = {
   // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab
   // and the papers waiting for a person. F3: a photo's place and time. J10: an approval's packs for the electricity company.
   '/projects': [
+    'approvals',
     'common',
     'discomPacks',
     'documents',
@@ -235,11 +254,12 @@ export const CLIENT_SCOPES = {
     'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
-    'listWait',
     'loans',
     'pipelineSettings',
     'profile',
     'projectSteps',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'settingsWork',
     'taxSettings',
     'unsaved',

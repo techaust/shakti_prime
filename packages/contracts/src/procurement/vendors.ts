@@ -121,7 +121,11 @@ export const VendorAsRead = z.object({
 });
 export type VendorAsRead = z.infer<typeof VendorAsRead>;
 
-/** `procurement.vendor.update`: every field of the vendor sheet, sent as the sheet shows it. */
+/**
+ * `procurement.vendor.update`: every field of the vendor sheet, sent as the sheet shows it. A GSTIN
+ * nobody changed is left out: it stays, with the state and the PAN it gave, so that a vendor whose
+ * GSTIN was mistyped before its last character was checked can still be renamed. `null` takes it away.
+ */
 export const UpdateVendorInput = z
   .object({
     vendorId: IdSchema,

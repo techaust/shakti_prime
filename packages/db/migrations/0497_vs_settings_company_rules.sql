@@ -1,0 +1,3 @@
+ALTER TABLE "whatsapp_milestones" ALTER COLUMN "template_id" DROP NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "entities_gstin_unique" ON "entities" USING btree ("gstin") WHERE "entities"."gstin" is not null;--> statement-breakpoint
+ALTER TABLE "whatsapp_milestones" ADD CONSTRAINT "whatsapp_milestones_active_check" CHECK ("whatsapp_milestones"."template_id" is not null or not "whatsapp_milestones"."is_active");

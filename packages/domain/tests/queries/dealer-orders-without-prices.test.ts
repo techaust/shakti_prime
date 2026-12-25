@@ -1,6 +1,7 @@
 import {
   newId,
   ROLE_KEYS,
+  type BackordersDto,
   type PermissionGrant,
   type Principal,
   type RoleKey,
@@ -15,8 +16,10 @@ import {
   createTestTeam,
   createTestUser,
   createTestVoicePrincipal,
+  inLetters,
   principalFor,
   SWEEP_POOLS,
+  withoutIds,
 } from '@shakti/db/testing';
 import { sql, type SQL } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -68,6 +71,9 @@ const order: Record<number, string> = {};
 let dealer: string;
 let item: string;
 
+/** An order's number, in letters: a digit of its id could be one of the amount looked for. */
+const orderNo = (id: string): string => `T${tag}/${inLetters(id.slice(-8))}`;
+
 /** A dealer of the company and its confirmed order, with a proforma and a payment due. */
 async function dealerOrder(
   entityId: number,
@@ -77,7 +83,7 @@ async function dealerOrder(
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, created_by)
-        values (${account}, 'dealer', ${`Dealer ${tag} ${account.slice(-6)}`}, ${w.lc.id})`;
+        values (${account}, 'dealer', ${`Dealer ${tag} ${inLetters(account.slice(-6))}`}, ${w.lc.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
         values (${newId()}, ${account}, ${entityId}, ${by.owner ?? null}, ${by.team ?? null}, ${w.lc.id})`;
       if (by.lead !== undefined) {
@@ -88,7 +94,7 @@ async function dealerOrder(
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${id}, ${entityId}, ${`T${tag}/${id.slice(-8)}`}, '2098-99', ${account}, 'dealer', ${w.f.tierId},
+        values (${id}, ${entityId}, ${orderNo(id)}, '2098-99', ${account}, 'dealer', ${w.f.tierId},
                 '08', 'intra', 'confirmed', ${TOTAL}, 0, 0, 0, 0, 0, ${TOTAL}, now(), ${w.lc.id}, ${w.lc.id})`;
       await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,
                  description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value, cgst,
@@ -97,7 +103,7 @@ async function dealerOrder(
                 ${w.f.taxRate}, 12.00, ${TOTAL}, 0, 0, 0, ${TOTAL})`;
       await tx`insert into proformas (id, entity_id, proforma_no, fy, sales_order_id, place_of_supply_state,
                  supply_kind, subtotal, cgst, sgst, igst, tax_total, round_off, grand_total, created_by)
-        values (${proforma}, ${entityId}, ${`T${tag}/P/${id.slice(-8)}`}, '2098-99', ${id}, '08', 'intra',
+        values (${proforma}, ${entityId}, ${`T${tag}/P/${inLetters(id.slice(-8))}`}, '2098-99', ${id}, '08', 'intra',
                 ${TOTAL}, 0, 0, 0, 0, 0, ${TOTAL}, ${w.lc.id})`;
       await tx`insert into payment_milestones (id, entity_id, sales_order_id, seq, key, label, amount,
                  paid_amount, due_rule, state, created_by)
@@ -314,7 +320,7 @@ describe('what the Inventory Manager is answered for a dealer’s order', () => 
       'grandTotal',
       'lineTotal',
       'unitPrice',
-    ].filter((t) => JSON.stringify(answer).includes(t));
+    ].filter((t) => withoutIds(answer).includes(t));
 
   it('the form without prices, in the page, the list and the dealer’s page; the full reads give none', async () => {
     const orderId = order[E] ?? '';
@@ -449,17 +455,29 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
     );
     expect(waiting.items.map((b) => b.soNo)).toEqual([soNo]);
     // The report of orders waiting for stock, on the screen and in the download.
-    const [screen, download] = await asPrincipal(w.manager, async (ctx) => [
-      await readBackorders(ctx, { entityId: E, limit: 100 }),
-      await readInventoryReportWhole(
+    // The screen's to its last page: the oldest come first, those of other files among them.
+    const [screen, download] = await asPrincipal(w.manager, async (ctx) => {
+      const rows: BackordersDto['rows'] = [];
+      let cursor: string | undefined;
+      do {
+        const page: BackordersDto = await readBackorders(ctx, {
+          entityId: E,
+          limit: 100,
+          ...(cursor === undefined ? {} : { cursor }),
+        });
+        rows.push(...page.rows);
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor !== undefined);
+      const whole = await readInventoryReportWhole(
         ctx,
         { report: 'backorders', entityId: E, filters: {} },
         new Date(),
-      ),
-    ]);
-    for (const report of [screen, download]) {
-      if (report.report !== 'backorders') throw new Error('another report');
-      expect(report.rows.find((r) => r.itemId === cable)).toMatchObject({
+      );
+      if (whole.report !== 'backorders') throw new Error('another report');
+      return [rows, whole.rows];
+    });
+    for (const rows of [screen, download]) {
+      expect(rows.find((r) => r.itemId === cable)).toMatchObject({
         soNo,
         salesOrderId: orderId,
       });
@@ -506,6 +524,6 @@ describe('the Inventory Manager’s work on an order with no lead goes on', () =
                 ${m.json({ accountId: dealer })}, ${`test:${id}`})`,
     );
     const { items } = await asPrincipal(w.manager, (ctx) => listNotices(ctx, { limit: 20 }));
-    expect(items.map((n) => n.orderNo)).toEqual([`T${tag}/${id.slice(-8)}`]);
+    expect(items.map((n) => n.orderNo)).toEqual([orderNo(id)]);
   });
 });

@@ -1,7 +1,8 @@
 import { asMigrator } from '@shakti/db/testing';
 import type { AnyCommand } from '../src/command/define-command';
+import { asShownNow as visitsShownNow } from './schedule-shown';
 
-// A press on a buying or an import page opened just now, for the tests of a command's other rules:
+// A press on a page opened just now, for the tests of a command's other rules:
 // `seen` is the record as it stands when the press is made. The tests of `seen` itself read the page
 // first and send what it showed (`readBefore()`, `expectHeldToPage()`).
 
@@ -61,12 +62,13 @@ async function importOf(jobId: unknown): Promise<Input> {
   return job ?? { readyRows: 0, mapping: null };
 }
 
-/** The input with what its page shows now, for the commands above; any other as it is. */
+/** The input with what its page shows now, for the commands above and the schedule's. */
 export async function asShownNow(
-  command: Pick<AnyCommand, 'name'>,
+  command: Parameters<typeof visitsShownNow>[0],
   input: unknown,
 ): Promise<unknown> {
   const facts = seenNow[command.name];
-  if (facts === undefined || 'seen' in (input as Input)) return input;
+  if (facts === undefined) return visitsShownNow(command, input);
+  if ('seen' in (input as Input)) return input;
   return { ...(input as Input), seen: await facts(input as Input) };
 }

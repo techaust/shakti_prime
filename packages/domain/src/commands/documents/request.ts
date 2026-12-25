@@ -6,6 +6,7 @@ import {
   DocumentRequestSendOutcomeSchema,
   DocumentRequirementKeySchema,
   DomainError,
+  MissingDocumentsAsRead,
   newId,
   PAPER_GIVERS,
   RequestDocumentsInput,
@@ -17,6 +18,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import { defineCommand } from '../../command/define-command';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -72,7 +74,8 @@ function toDocumentRequestDto(
  * a number, not opted out, with a WhatsApp consent in force (`app.documents_request_check()`).
  * The request replaces the step's earlier open one, so the customer's files match the newest, and
  * emits `documents.request.created`, on which the platform sends it (`documents.request.deliver`).
- * People only: in Phase 6 the Orchestrator proposes it and a person approves.
+ * People only: in Phase 6 the Orchestrator proposes it and a person approves. When the documents
+ * missing are not those the page showed (`seen`), nothing is asked for.
  */
 export const requestDocuments = defineCommand({
   name: 'documents.request.create',
@@ -109,6 +112,15 @@ export const requestDocuments = defineCommand({
     if (missing.length === 0) {
       throw new DomainError('conflict', 'every mandatory document of the step is filed', {
         reason: 'document_request_nothing_missing',
+      });
+    }
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { requirementKeys: missing },
+        dto: MissingDocumentsAsRead,
+        // A paper filed or taken off, or a change of what the step asks for: no one row says who.
+        by: {},
       });
     }
     const asked = missing.filter((key) => PAPER_GIVERS[key] === 'customer');

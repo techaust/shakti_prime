@@ -1,4 +1,5 @@
 import { test as base, expect, type Locator, type Page } from '@playwright/test';
+import { pagesHaveNoScripts, pagesReadyWhenOpened } from './ready';
 import { standInForTurnstile } from './turnstile';
 import { storageStatePath, type ProjectName, type SignedInRole } from './users';
 
@@ -11,8 +12,17 @@ export { savedMessagesGone, snap } from './snap';
  * A run against an environment with real Turnstile keys (staging, through E2E_BASE_URL) sets
  * E2E_REAL_TURNSTILE=1 and keeps Cloudflare's own widget.
  */
-export const test = base.extend({
-  context: async ({ context }, provide) => {
+export const test = base.extend<object, object>({
+  // Every page is ready for a person once `goto` or `reload` answers (ready.ts).
+  browser: [
+    async ({ browser }, provide) => {
+      pagesReadyWhenOpened(browser);
+      await provide(browser);
+    },
+    { scope: 'worker' },
+  ],
+  context: async ({ context, javaScriptEnabled }, provide) => {
+    if (!javaScriptEnabled) pagesHaveNoScripts(context);
     if (process.env.E2E_REAL_TURNSTILE !== '1') await standInForTurnstile(context);
     await provide(context);
   },
@@ -92,6 +102,19 @@ export async function openVoice(page: Page): Promise<Locator> {
     await expect(start).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 45_000 });
   return hydrated(start);
+}
+
+/** Chooses one line of a More menu, by the menu's name. */
+export async function chooseMore(page: Page, menu: string | RegExp, line: string): Promise<void> {
+  await (
+    await hydrated(
+      page
+        .getByRole('button', { name: menu, exact: typeof menu === 'string' })
+        .filter({ visible: true })
+        .first(),
+    )
+  ).click();
+  await page.getByRole('menuitem', { name: line, exact: true }).click();
 }
 
 /**

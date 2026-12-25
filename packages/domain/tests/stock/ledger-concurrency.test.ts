@@ -4,8 +4,10 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  holding,
   inLetters,
   principalFor,
+  waitUntilBlockedBy,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -38,18 +40,24 @@ let f: StockFixture;
 let manager: Principal;
 let exec: Principal;
 
-const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
 /**
- * Posts `lines` in a transaction that stays open `holdMs` after the definer answers, so a second
- * writer started meanwhile has to wait for its locks.
+ * Posts `first` and keeps its transaction open, its locks taken, until `second`, posted meanwhile,
+ * waits on it.
  */
-function postAndHold(lines: readonly StockMoveLine[], holdMs: number): Promise<string[]> {
-  return asPrincipal(manager, async ({ tx }) => {
-    const ids = await stockMove(tx, lines);
-    await tx.execute(sql`select pg_sleep(${holdMs / 1000})`);
-    return ids;
-  });
+async function secondWhileFirstIsOpen(
+  first: StockMoveLine,
+  second: StockMoveLine,
+): Promise<PromiseSettledResult<unknown>[]> {
+  const open = await holding(manager, ({ tx }) => stockMove(tx, [first]));
+  const later = asPrincipal(manager, ({ tx }) => stockMove(tx, [second]));
+  // Read below; its refusal must not surface as an unhandled rejection meanwhile.
+  later.catch(() => undefined);
+  try {
+    await waitUntilBlockedBy(open.pid);
+  } finally {
+    open.release();
+  }
+  return Promise.allSettled([open.done, later]);
 }
 
 function reasonOf(result: PromiseSettledResult<unknown>): string | undefined {
@@ -78,11 +86,8 @@ describe('concurrent writers', () => {
       fromBinId: f.binA,
       qty: '1',
     };
-    const results = await Promise.allSettled([
-      postAndHold([loss], 400),
-      pause(100).then(() => postAndHold([loss], 0)),
-    ]);
-    expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const results = await secondWhileFirstIsOpen(loss, loss);
+    expect(results.map((r) => r.status)).toEqual(['fulfilled', 'rejected']);
     expect(results.map(reasonOf).filter(Boolean)).toEqual(['stock_insufficient']);
     expect(await onHand(1, f.binA, f.cable)).toBe('0.000');
   });
@@ -103,10 +108,7 @@ describe('concurrent writers', () => {
       qty: '1',
       serialNo,
     });
-    const results = await Promise.allSettled([
-      postAndHold([to(f.binB)], 400),
-      pause(100).then(() => postAndHold([to(f.dispatch)], 0)),
-    ]);
+    const results = await secondWhileFirstIsOpen(to(f.binB), to(f.dispatch));
     expect(results.map(reasonOf).filter(Boolean)).toEqual(['stock_serial_not_in_bin']);
     expect(await serialOf(f.pump, serialNo)).toMatchObject({ state: 'in_stock', binId: f.binB });
     expect(await onHand(1, f.binB, f.pump)).toBe('1.000');
@@ -201,24 +203,27 @@ describe('concurrent writers', () => {
 
     /**
      * The probe: the item's average row is held, so a gain into the bin takes its hub and bin
-     * locks and then waits; the archive starts meanwhile; the average is let go.
+     * locks and then waits; the archive starts once it does; the average is let go when the
+     * archive waits on the gain in turn.
      */
     async function race(
       binId: string,
       archive: () => Promise<unknown>,
     ): Promise<[PromiseSettledResult<unknown>, PromiseSettledResult<unknown>]> {
-      let held: () => void = () => undefined;
-      const holding = new Promise<void>((resolve) => {
-        held = resolve;
-      });
+      let held!: (pid: number) => void;
+      let release!: () => void;
+      const isHeld = new Promise<number>((resolve) => (held = resolve));
+      const released = new Promise<void>((resolve) => (release = resolve));
       const holder = asMigrator((m) =>
         m.begin(async (tx) => {
-          await tx`select 1 from item_costs where entity_id = 1 and item_id = ${f.cable} for update`;
-          held();
-          await tx`select pg_sleep(0.6)`;
+          const [row] = await tx<{ pid: number }[]>`
+            select pg_backend_pid() as pid from item_costs
+             where entity_id = 1 and item_id = ${f.cable} for update`;
+          held(row?.pid ?? 0);
+          await released;
         }),
       );
-      await holding;
+      const holderPid = await Promise.race([isHeld, holder.then(() => 0)]);
       const gain = asPrincipal(manager, ({ tx }) =>
         stockMove(tx, [
           {
@@ -231,7 +236,16 @@ describe('concurrent writers', () => {
           },
         ]),
       );
-      const archived = pause(200).then(archive);
+      gain.catch(() => undefined);
+      let archived: Promise<unknown> = Promise.resolve();
+      try {
+        const gainPid = await waitUntilBlockedBy(holderPid);
+        archived = archive();
+        archived.catch(() => undefined);
+        await waitUntilBlockedBy(gainPid);
+      } finally {
+        release();
+      }
       const results = await Promise.allSettled([gain, archived]);
       await holder;
       return [results[0], results[1]] as [
@@ -282,26 +296,28 @@ describe('concurrent writers', () => {
     it('a gain into a bin archived while the gain waited is refused', async () => {
       const { binId } = await emptiedBin();
       // The archive holds the bin first; the gain waits for it and then finds the bin archived.
-      const archived = asPrincipal(exec, async (context) => {
-        const out = await runCommand(archiveBin, { context, audit, outbox }, { binId });
-        await context.tx.execute(sql`select pg_sleep(0.4)`);
-        return out;
-      });
-      const gain = pause(150).then(() =>
-        asPrincipal(manager, ({ tx }) =>
-          stockMove(tx, [
-            {
-              reason: 'adjust_gain',
-              entityId: 1,
-              itemId: f.cable,
-              toBinId: binId,
-              qty: '4',
-              unitCost: '10.0000',
-            },
-          ]),
-        ),
+      const archive = await holding(exec, (context) =>
+        runCommand(archiveBin, { context, audit, outbox }, { binId }),
       );
-      const results = await Promise.allSettled([archived, gain]);
+      const gain = asPrincipal(manager, ({ tx }) =>
+        stockMove(tx, [
+          {
+            reason: 'adjust_gain',
+            entityId: 1,
+            itemId: f.cable,
+            toBinId: binId,
+            qty: '4',
+            unitCost: '10.0000',
+          },
+        ]),
+      );
+      gain.catch(() => undefined);
+      try {
+        await waitUntilBlockedBy(archive.pid);
+      } finally {
+        archive.release();
+      }
+      const results = await Promise.allSettled([archive.done, gain]);
       expect(results.map(reasonOf)).toEqual([undefined, 'stock_bin_archived']);
       expect(await binState(binId)).toMatchObject({ archived: true });
       expect(await onHand(1, binId, f.cable)).toBe('0.000');

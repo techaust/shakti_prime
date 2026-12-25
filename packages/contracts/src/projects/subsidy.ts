@@ -157,10 +157,15 @@ export const SubsidyGateInput = z
   .strict();
 export type SubsidyGateInput = z.input<typeof SubsidyGateInput>;
 
+/** Which sending of a gate's papers the page showed: they can be returned, changed and sent again. */
+export const SubsidyGateAsRead = z.object({ submittedAt: z.iso.datetime().nullable() });
+export type SubsidyGateAsRead = z.infer<typeof SubsidyGateAsRead>;
+
 /**
  * `projects.subsidy.gate.approve`: the portal's or the DISCOM's approval, with the day it was given
  * and, for feasibility, the load it allows, both kept on the application in the same change. The
- * load must be the one the gate was sent with: it is frozen while the answer is awaited.
+ * load must be the one the gate was sent with: it is frozen while the answer is awaited. `seen` is
+ * the sending whose papers were read.
  */
 export const ApproveSubsidyGateInput = z
   .object({
@@ -168,6 +173,7 @@ export const ApproveSubsidyGateInput = z
     gateId: IdSchema,
     answeredOn: z.iso.date().optional(),
     sanctionedLoadKw: SanctionedLoadKwSchema.optional(),
+    seen: SubsidyGateAsRead.strict().optional(),
   })
   .strict();
 export type ApproveSubsidyGateInput = z.input<typeof ApproveSubsidyGateInput>;
@@ -267,37 +273,3 @@ export const SubsidyViewDto = z
   })
   .strict();
 export type SubsidyViewDto = z.infer<typeof SubsidyViewDto>;
-
-/** `/projects/subsidy`: one company's gates waiting. */
-export const SubsidyQueueInput = z.object({ entityId: EntityIdSchema }).strict();
-export type SubsidyQueueInput = z.input<typeof SubsidyQueueInput>;
-
-/** The most gates `/projects/subsidy` lists, the longest waiting first. */
-export const SUBSIDY_QUEUE_LIMIT = 200;
-
-/** A gate waiting at its project's stage: to be sent, for a decision, or to be sent again. */
-export const SubsidyQueueRowDto = z
-  .object({
-    gateId: IdSchema,
-    gate: SubsidyGateKeySchema,
-    state: SubsidyGateStateSchema,
-    stateChangedAt: z.iso.datetime(),
-    projectId: IdSchema,
-    projectNo: z.string(),
-    customerName: z.string().nullable(),
-    village: z.string().nullable(),
-  })
-  .strict();
-export type SubsidyQueueRowDto = z.infer<typeof SubsidyQueueRowDto>;
-
-/** The running flows per stage, and the gates waiting, the longest waiting first. Strict. */
-export const SubsidyQueueDto = z
-  .object({
-    entityId: EntityIdSchema,
-    stages: z.array(z.object({ stage: SubsidyStageSchema, count: z.number().int() }).strict()),
-    gates: z.array(SubsidyQueueRowDto).max(SUBSIDY_QUEUE_LIMIT),
-    /** More gates wait than the list shows. */
-    more: z.boolean(),
-  })
-  .strict();
-export type SubsidyQueueDto = z.infer<typeof SubsidyQueueDto>;

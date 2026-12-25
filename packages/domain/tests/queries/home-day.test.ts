@@ -988,6 +988,21 @@ describe('homePurchaseOrdersToApprove', () => {
     const manager = await lists(d.people.inventory_manager, query, 'purchaseOrders', want, never);
     expect(manager.row('large').mayDecide).toBe(false);
   });
+
+  it('offers nobody the approval of an order to a vendor who was archived since', async () => {
+    const archive = (active: boolean) =>
+      asMigrator(
+        (m) => m`update vendors set is_active = ${active} where name = ${`Home vendor ${d.tag}`}`,
+      );
+    await archive(false);
+    try {
+      const exec = await lists(d.people.executive, query, 'purchaseOrders', ['small', 'large'], []);
+      expect(exec.row('small')).toMatchObject({ amount: '1180.00', mayDecide: false });
+      expect(exec.row('large').mayDecide).toBe(false);
+    } finally {
+      await archive(true);
+    }
+  });
 });
 
 describe('homeWeek', () => {

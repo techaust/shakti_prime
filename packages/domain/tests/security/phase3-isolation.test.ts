@@ -68,12 +68,15 @@ import { recordVendorQuote } from '../../src/commands/procurement/quotes';
 import { setReorderRule } from '../../src/commands/procurement/reorder';
 import * as financeValuation from '../../src/queries/finance/stock-valuation';
 import * as availability from '../../src/queries/inventory/availability';
+import * as countWork from '../../src/queries/inventory/count-work';
 import * as counts from '../../src/queries/inventory/counts';
 import * as dispatchGates from '../../src/queries/inventory/dispatch-gates';
 import * as dispatchHolds from '../../src/queries/inventory/dispatch-holds';
 import * as dispatchPrint from '../../src/queries/inventory/dispatch-print';
 import * as dispatch from '../../src/queries/inventory/dispatch';
+import * as dispatchWork from '../../src/queries/inventory/dispatch-work';
 import * as home from '../../src/queries/inventory/home';
+import * as itemOrders from '../../src/queries/inventory/item-orders';
 import * as hubs from '../../src/queries/inventory/hubs';
 import * as jobDispatches from '../../src/queries/inventory/job-dispatches';
 import * as labels from '../../src/queries/inventory/labels';
@@ -82,6 +85,7 @@ import * as reservations from '../../src/queries/inventory/reservations';
 import * as returns from '../../src/queries/inventory/returns';
 import * as serialSearch from '../../src/queries/inventory/serial-search';
 import * as stock from '../../src/queries/inventory/stock';
+import * as stockLists from '../../src/queries/inventory/stock-lists';
 import * as warranty from '../../src/queries/inventory/warranty';
 import * as orders from '../../src/queries/procurement/order-queries';
 // vs-buying: the lists of work, an order's worth and arrivals, and vendors with what is open.
@@ -161,6 +165,7 @@ const ids = {
   customerReturn: '',
   supplierReturn: '',
   count: '',
+  openCount: '',
   claim: '',
   failedSerial: '',
   replacementSerial: '',
@@ -268,6 +273,10 @@ beforeAll(async () => {
 
   ids.pump = await freshItem(w);
   ids.tracked = await freshItem(w, true);
+  await asMigrator(
+    (m) => m`insert into item_vendors (id, item_id, vendor_id, is_preferred, created_by)
+      values (${newId()}, ${ids.pump}, ${vendor}, true, ${exec.id})`,
+  );
 
   // A supplier's quote, a receipt at its rate, and stock gained at a cost of its own.
   // Valid from today in India for a week: a quote valid for the UTC day alone has already ended
@@ -466,8 +475,12 @@ beforeAll(async () => {
       await tx`insert into vendor_contacts (id, vendor_id, name, email, position, created_by, updated_by)
         values (${ids.vendorContact}, ${vendor}, 'Sweep contact', 'orders@example.invalid', 1,
                 ${exec.id}, ${exec.id})`;
-      await tx`insert into principals (id, kind, display_name)
-        values (${engineer.id}, 'user', 'G3 sweep field engineer') on conflict (id) do nothing`;
+      // Each role's person has their row, so the definers that answer people alone answer them.
+      for (const { label, principal } of sessions()) {
+        if (!isPersonOwn(principal)) continue;
+        await tx`insert into principals (id, kind, display_name)
+          values (${principal.id}, 'user', ${`G3 sweep ${label}`}) on conflict (id) do nothing`;
+      }
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
                                      scheme, flow, state, owner_id, created_by, updated_by)
         values (${ids.project}, ${E}, ${`G3/${f.tag}`}, '2098-99', ${ids.order}, ${f.account},
@@ -573,6 +586,23 @@ beforeAll(async () => {
     vendorContactId: ids.vendorContact,
   });
 
+  // A count of the other hub, sent for review with one unit more than the ledger holds.
+  ids.openCount = (
+    await act<{ id: string }>(manager, startStockCount, {
+      entityId: E,
+      hubId: s.otherHub,
+      scope: 'items',
+      itemIds: [ids.pump],
+    })
+  ).id;
+  await act(store, recordStockCount, {
+    countId: ids.openCount,
+    binId: otherReceiving,
+    itemId: ids.pump,
+    qty: '2.000',
+  });
+  await act(store, submitStockCount, { countId: ids.openCount });
+
   // The notices the flows' events stand for, as the notify worker writes them (its scan and the
   // mailer's, reorder's and dispatch's events), to real people of the company.
   const owner = await createTestUser([{ entityId: E, roleKey: 'tele_caller_lc' }]);
@@ -648,8 +678,10 @@ describe('the sentinels (G3)', () => {
   });
 });
 
-/** Today's date and month in India. */
-const todayIst = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+/** The date in India, some days from today. */
+const dayIst = (days: number) =>
+  new Date(Date.now() + 330 * 60_000 + days * 86_400_000).toISOString().slice(0, 10);
+const todayIst = () => dayIst(0);
 
 /**
  * Every Phase 3 query a caller can reach, with the run's own records. A function a Phase 3 query
@@ -664,6 +696,33 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => stock.getStockCard(ctx, { entityId: E, itemId: ids.pump }),
   getSerial: (ctx) => stock.getSerial(ctx, { entityId: E, serialId: ids.replacementSerial }),
   readStockValuation: (ctx) => stock.readStockValuation(ctx, { entityId: E, asOf: todayIst() }),
+  // The stock, dispatch and count screens' reads (vs-stock).
+  listHubNames: (ctx) => hubs.listHubNames(ctx),
+  getHub: (ctx) => hubs.getHub(ctx, { hubId: w.s.hub }),
+  readItemValue: (ctx) => stock.readItemValue(ctx, { entityId: E, itemId: ids.pump }),
+  listStockItems: (ctx) => stockLists.listStockItems(ctx, { limit: 100 }),
+  listRunningLow: (ctx) => stockLists.listRunningLow(ctx, { limit: 100 }),
+  readStockTabs: (ctx) => stockLists.readStockTabs(ctx, { tabs: ['running_low', 'items'] }),
+  readItemOrders: (ctx) => itemOrders.readItemOrders(ctx, { entityId: E, itemId: ids.pump }),
+  listDispatchWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'on_the_road', 'delivered'] as const).map((view) =>
+        dispatchWork.listDispatchWork(ctx, { view, limit: 100 }),
+      ),
+    ),
+  readDispatchTabs: (ctx) => dispatchWork.readDispatchTabs(ctx, {}),
+  findDispatches: (ctx) => dispatchWork.findDispatches(ctx, { q: w.f.tag }),
+  readPickBins: (ctx) =>
+    dispatchWork.readPickBins(ctx, { entityId: E, dispatchId: ids.scanDispatch }),
+  listCountWork: async (ctx) =>
+    Promise.all(
+      (['open', 'finished'] as const).map((view) =>
+        countWork.listCountWork(ctx, { view, limit: 100 }),
+      ),
+    ),
+  readCountTabs: (ctx) => countWork.readCountTabs(ctx, {}),
+  readCountDifferences: (ctx) =>
+    countWork.readCountDifferences(ctx, { countIds: [ids.openCount, ids.count] }),
   // H2
   readLineAvailability: (ctx) =>
     availability.readLineAvailability(ctx, { entityId: E, kind: 'order', id: ids.order }),
@@ -684,7 +743,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     home.readInventoryHome(ctx, { entityId: E, figures: [...INVENTORY_HOME_FIGURES] }),
   readStockOnHand: (ctx) => reports.readStockOnHand(ctx, { entityId: E, hubId: w.s.hub }),
   readMovements: (ctx) =>
-    reports.readMovements(ctx, { entityId: E, from: todayIst(), to: todayIst() }, new Date()),
+    // From the day before: the run's stock may have moved on the other side of a midnight.
+    reports.readMovements(ctx, { entityId: E, from: dayIst(-1), to: dayIst(0) }, new Date()),
   readStockAgeing: (ctx) => reports.readStockAgeing(ctx, { entityId: E }, new Date()),
   readBackorders: (ctx) => reports.readBackorders(ctx, { entityId: E }),
   readPurchaseOrderReport: async (ctx) =>
@@ -776,6 +836,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getItemVendorFacts: (ctx) =>
     vendorQueries.getItemVendorFacts(ctx, { vendorId: w.vendor, itemId: ids.pump }),
   readQuoteComparison: (ctx) => vendorQueries.readQuoteComparison(ctx, { entityId: E }),
+  listItemVendors: (ctx) => vendorQueries.listItemVendors(ctx, { itemId: ids.pump }),
+  listItemVendorRates: (ctx) =>
+    vendorQueries.listItemVendorRates(ctx, { entityId: E, itemId: ids.pump }),
   // U2
   listPurchaseOrders: async (ctx) =>
     Promise.all(
@@ -841,12 +904,15 @@ const READ_NAME = /^(read|list|get|load|search|resolve|find|preview)[A-Z]/;
 const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   availability,
   counts,
+  countWork,
   dispatchGates,
   dispatchHolds,
   dispatchPrint,
   dispatch,
+  dispatchWork,
   home,
   hubs,
+  itemOrders,
   jobDispatches,
   labels,
   reports,
@@ -854,6 +920,7 @@ const QUERY_MODULES: Record<string, Record<string, unknown>> = {
   returns,
   serialSearch,
   stock,
+  stockLists,
   warranty,
   orders,
   // vs-buying
@@ -938,6 +1005,8 @@ describe('Phase 3 answers carry no cost or rate to a caller without the grant (G
     expect(await seen(exec, 'readWarrantyClaimCosts', textsOf(CREDIT))).toBeGreaterThan(0);
     expect(await seen(exec, 'readStockValuation', textsOf('5163.745'))).toBeGreaterThan(0);
     expect(await seen(w.manager, 'getPurchaseOrder', textsOf(RECEIPT_RATE))).toBeGreaterThan(0);
+    expect(await seen(exec, 'readItemValue', textsOf('5163.745'))).toBeGreaterThan(0);
+    expect(await seen(w.manager, 'listItemVendorRates', textsOf(QUOTE_RATE))).toBeGreaterThan(0);
     expect(await seen(w.manager, 'getVendor', textsOf(QUOTE_RATE))).toBeGreaterThan(0);
     // vs-buying: the totals of a page of orders, as the sheet's own figures.
     const worth = (await asPrincipal(

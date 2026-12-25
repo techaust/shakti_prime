@@ -1,7 +1,7 @@
 import type { TargetMetric } from '@shakti/contracts';
 import type { Route } from 'next';
 import { INCENTIVE_ORDER_METRICS, INCENTIVE_SLAB_PCT_MAX } from './contract-values';
-import { moneyFromTyped } from './format';
+import { moneyFromTyped } from './typed-money';
 import { monthOf, monthParts } from './stock-valuation';
 
 // HR › Incentive rules (HR3, docs/03-roadmap-appendix/phase5.md §8.3): what the list and the form

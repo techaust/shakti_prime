@@ -140,7 +140,7 @@ describe('the vendors import kind', () => {
     const byRow = new Map(rows.rows.map((r) => [r.rowNo, r]));
     expect(byRow.get(3)?.state).toBe('skipped');
     expect(byRow.get(4)?.errors).toEqual([{ field: 'gstin', code: 'vendor_archived' }]);
-    expect(byRow.get(5)?.errors).toEqual([{ field: 'gstin', code: 'invalid' }]);
+    expect(byRow.get(5)?.errors).toEqual([{ field: 'gstin', code: 'gstin_invalid' }]);
     expect(byRow.get(6)?.errors).toEqual([{ field: 'vendorName', code: 'required' }]);
     expect(byRow.get(7)?.errors).toEqual([{ field: 'leadTimeDays', code: 'invalid' }]);
 

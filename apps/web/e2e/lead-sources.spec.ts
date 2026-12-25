@@ -87,6 +87,7 @@ test.describe('lead sources as an Executive', () => {
     // Until it is said to be copied the key holds the page: a link asks, and so Save stays.
     await page.getByRole('main').getByRole('link', { name: 'Lead sources' }).click();
     const leaving = page.getByRole('dialog', { name: 'Leave without copying the key?' });
+    await expect(leaving).toBeVisible();
     await expectNoAxeViolations(page);
     await leaving.getByRole('button', { name: 'Keep editing' }).click();
     await page
