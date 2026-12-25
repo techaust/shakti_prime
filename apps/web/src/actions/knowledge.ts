@@ -42,6 +42,7 @@ import {
   parseInput,
   requestMeta,
   signedIn,
+  signedInOnOwnPage,
   signedInQuietly,
   unkeyedOptions,
 } from './support';
@@ -183,9 +184,10 @@ async function readFile(principal: Principal, rawId: unknown): Promise<Knowledge
  */
 export async function searchKnowledge(
   rawInput: unknown,
+  sentWith?: unknown,
 ): Promise<ActionResult<KnowledgeSearchDto>> {
   return toResult('searchKnowledge', async () => {
-    const principal = await signedIn();
+    const principal = await signedInOnOwnPage(sentWith);
     const input = parseInput(SearchKnowledgeInput, rawInput);
     // Before the question is counted or sent anywhere: a role without the search spends nothing.
     checkPermission(principal, 'knowledge.vault.read.staff', 'all');

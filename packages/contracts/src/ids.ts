@@ -38,7 +38,8 @@ export type OpenedFor = z.infer<typeof OpenedForSchema>;
  * companies the page was opened for, and the person it was drawn for. The person is only compared
  * with the one the session names, as the companies are with those in view, and is never taken as
  * who is acting: a page that leaves it out or names somebody else is refused before anything runs
- * (docs/07-security.md §3.1). It is any text here, so that every wrong one meets that refusal.
+ * (docs/07-security.md §3.1). Any
+ * text is taken here, so that a wrong name meets that refusal; what is no text is no input.
  */
 export const SentWithSchema = z
   .object({

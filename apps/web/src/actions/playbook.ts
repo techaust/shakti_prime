@@ -44,6 +44,7 @@ import {
   parseInput,
   requestMeta,
   signedIn,
+  signedInOnOwnPage,
   signedInQuietly,
 } from './support';
 
@@ -213,7 +214,7 @@ export async function draftFromVaultFile(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<PlaybookDraftsDto>> {
   return toResult('draftFromVaultFile', async () => {
-    const principal = await signedIn();
+    const principal = await signedInOnOwnPage(idempotencyKey);
     const input = parseInput(DraftFromFileRequest, rawInput);
     // Before anything is counted or sent: a role that may not draft spends nothing.
     checkPermission(principal, 'knowledge.playbook.draft', 'all');

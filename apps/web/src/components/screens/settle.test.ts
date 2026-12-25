@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
+import { stubBrowser } from './mount-hook';
 import { answerLost, mayBeSaved, settle } from './settle';
+import { coverPage, PERSON_LOOK, showPage } from './this-page';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -50,5 +52,61 @@ describe('an answer that got lost', () => {
     expect(
       ['connection_lost', 'internal', 'quote_expired'].map((error) => mayBeSaved({ error })),
     ).toEqual([true, true, false]);
+  });
+});
+
+describe('settle, on the page of one person', () => {
+  const page = async (run: () => Promise<void>) => {
+    const { document } = stubBrowser();
+    let told = 0;
+    window.addEventListener(PERSON_LOOK, () => {
+      told += 1;
+    });
+    showPage({ person: 'asha', companies: [1] });
+    try {
+      await run();
+      return { told, covered: document.documentElement.hasAttribute('data-covered') };
+    } finally {
+      showPage(undefined);
+    }
+  };
+  const read = (person?: string): ActionResult<string> => ({
+    ok: true,
+    data: 'a lead',
+    ...(person === undefined ? {} : { person }),
+  });
+
+  it('hands on what was answered for that person, and for nobody named', async () => {
+    const seen = await page(async () => {
+      for (const answer of [read('asha'), read()]) {
+        await expect(settle(() => Promise.resolve(answer))).resolves.toEqual(answer);
+      }
+    });
+    expect(seen).toEqual({ told: 0, covered: false });
+  });
+
+  it('drops what was answered for somebody else, a refusal too, and covers the page', async () => {
+    const refused: ActionResult<string> = { ok: false, error: 'not_found', person: 'birju' };
+    for (const answer of [read('birju'), refused]) {
+      const seen = await page(async () => {
+        await expect(settle(() => Promise.resolve(answer))).resolves.toEqual({
+          ok: false,
+          error: 'person_changed',
+        });
+      });
+      expect(seen).toEqual({ told: 1, covered: true });
+    }
+  });
+
+  it('leaves the way to sign-in as it is while the page is not covered', async () => {
+    const signedOut: ActionResult<string> = { ok: false, error: 'unauthorized' };
+    await page(async () => {
+      await expect(settle(() => Promise.resolve(signedOut))).resolves.toEqual(signedOut);
+      coverPage(true);
+      await expect(settle(() => Promise.resolve(signedOut))).resolves.toEqual({
+        ok: false,
+        error: 'person_changed',
+      });
+    });
   });
 });

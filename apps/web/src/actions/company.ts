@@ -4,11 +4,10 @@
 // and going on in the company a tab was in. The choice itself is `switchEntity` (`auth.ts`).
 
 import { CompanyInViewDto, DomainError } from '@shakti/contracts';
-import { assertDrawnFor } from '@shakti/domain';
 import { currentSession } from '../auth/current-principal';
 import { putInView } from '../auth/company-in-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import { parseInput, signedInOnOwnPage, signedInQuietly } from './support';
 
 /** Which company is in view, asked by a tab in the background: the session is not extended. */
 export async function companyInView(): Promise<ActionResult<CompanyInViewDto>> {
@@ -27,8 +26,7 @@ export async function stayInCompany(
   sentWith?: unknown,
 ): Promise<ActionResult<CompanyInViewDto>> {
   return toResult('stayInCompany', async () => {
-    const principal = await signedIn();
-    assertDrawnFor(principal, commandOptions(await requestMeta(), sentWith).drawnFor);
+    await signedInOnOwnPage(sentWith);
     const input = parseInput(CompanyInViewDto, rawInput);
     const session = await currentSession();
     const put = session && (await putInView(session.access, input.company ?? undefined));

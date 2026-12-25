@@ -7,6 +7,7 @@ import { asOpenedFor } from '../../opened-for-request';
 import { openedForHeader, sentWith } from '../../opened-for';
 import { stubBrowser } from './mount-hook';
 import { PageOfProvider } from './opened-for';
+import { isCovered, personOfPage } from './this-page';
 import { useCommand } from './use-command';
 
 const KEY = '0190e5a0-0000-4000-8000-000000000001';
@@ -64,14 +65,19 @@ describe('what a form sends beside its input', () => {
         await new Promise((resolve) => setImmediate(resolve));
       });
     await draw(ASHA, [1]);
+    expect(isCovered()).toBe(false);
     await draw(BIRJU, [2]);
+    // The frame names the other person now: the page is covered before that is painted.
+    expect(isCovered()).toBe(true);
+    expect(personOfPage()).toBe(ASHA);
     await send();
-    // A form opened afresh is of the person and the company the page was drawn for then.
+    // A form opened afresh is of the company in view then, and still of the person whose tab it is:
+    // with the other's name on it, it would be saved as theirs.
     await draw(BIRJU, [2], 'second');
     await send();
     expect(sent).toMatchObject([
       { person: ASHA, openedFor: [1] },
-      { person: BIRJU, openedFor: [2] },
+      { person: ASHA, openedFor: [2] },
     ]);
     await act(async () => {
       root.unmount();

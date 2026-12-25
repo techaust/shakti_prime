@@ -31,6 +31,7 @@ import {
   parseInput,
   requestMeta,
   signedIn,
+  signedInOnOwnPage,
 } from './support';
 
 /*
@@ -62,7 +63,7 @@ export async function startUpload(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<FilePresignResponse>> {
   return toResult('startUpload', async () => {
-    const principal = await signedIn();
+    const principal = await signedInOnOwnPage(idempotencyKey);
     await withinUploadCap(principal);
     const input = parseInput(FilePresignRequest, rawInput);
     const meta = await requestMeta();
@@ -79,7 +80,7 @@ export async function finishUpload(
   idempotencyKey?: unknown,
 ): Promise<ActionResult<FileDto>> {
   return toResult('finishUpload', async () => {
-    const principal = await signedIn();
+    const principal = await signedInOnOwnPage(idempotencyKey);
     await withinUploadCap(principal);
     const input = parseInput(FileCompleteRequest.extend({ fileId: IdSchema }).strict(), rawInput);
     const meta = await requestMeta();

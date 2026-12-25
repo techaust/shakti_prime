@@ -27,7 +27,7 @@ import {
 } from '../../actions/knowledge';
 import { formatDate } from '../../screens/format';
 import { ErrorFact, FailureMessage } from '../screens/failure';
-import { useCommand, useQuery } from '../screens/use-command';
+import { useCommand, useQuery, useSentWith } from '../screens/use-command';
 
 // The dialogs load when they are opened, so the screen ships only the search and the list.
 const AddFileDialog = dynamic(() => import('./add-file-dialog').then((m) => m.AddFileDialog));
@@ -318,6 +318,7 @@ function SearchSection() {
   const [query, setQuery] = useState('');
   const [answer, setAnswer] = useState<KnowledgeSearchDto | undefined>();
   const search = useQuery<KnowledgeSearchDto>();
+  const sentWith = useSentWith();
   const asked = useRef('');
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
@@ -326,7 +327,7 @@ function SearchSection() {
     if (text.length < 2) return;
     asked.current = text;
     search.load(
-      () => searchKnowledge({ query: text }),
+      () => searchKnowledge({ query: text }, sentWith()),
       (found) => {
         if (asked.current === text) setAnswer(found);
       },

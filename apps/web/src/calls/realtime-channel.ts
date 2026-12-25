@@ -1,4 +1,4 @@
-import { headerNow } from '../components/screens/this-page';
+import { headerNow, personChanged } from '../components/screens/this-page';
 import type { WakeChannel } from './pop-transport';
 
 /**
@@ -57,7 +57,13 @@ export function browserChannelHost(): ChannelHost {
         body: '{}',
         cache: 'no-store',
       });
-      if (!response.ok) return undefined;
+      if (!response.ok) {
+        const refused = (await response.json().catch(() => undefined)) as
+          { error?: { details?: { reason?: string } } } | undefined;
+        // Another person has signed in: the page is told, and is not to ask for theirs again.
+        if (refused?.error?.details?.reason === 'person_changed') personChanged();
+        return undefined;
+      }
       return (await response.json()) as { token: string; expiresAt: string; channels: string[] };
     },
     now: () => Date.now(),

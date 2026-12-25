@@ -29,6 +29,18 @@ export async function signedIn(): Promise<Principal> {
 }
 
 /**
+ * The caller of an action that counts, pays, asks another service or stores something before its
+ * command runs, or without one: refused at once when the page is not theirs (`assertDrawnFor()`), so
+ * that nothing is spent, tried or counted in their name.
+ */
+export async function signedInOnOwnPage(sentWith: unknown): Promise<Principal> {
+  const principal = await signedIn();
+  const said = typeof sentWith === 'object' && sentWith !== null && 'person' in sentWith;
+  assertDrawnFor(principal, said && typeof sentWith.person === 'string' ? sentWith.person : null);
+  return principal;
+}
+
+/**
  * The caller of a background read the person did not ask for (the bell's poll, a progress check):
  * `unauthorized` when nobody is signed in, and the session is never extended by it (WEB-8).
  */

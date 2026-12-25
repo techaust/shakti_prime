@@ -14,6 +14,7 @@ import {
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { defaultAuthDeps } from '../src/auth/deps';
 import { fromPageOf } from './support/from-page';
 
 // One browser, two people (docs/07-security.md §3.1). The first has a page open; the second signs in
@@ -217,6 +218,27 @@ describe('a page of the first person, once the second has signed in', () => {
         ),
     ],
     [
+      'an upload that has landed',
+      async (b) =>
+        (await import('../src/actions/files')).finishUpload(
+          { fileId: newId(), purpose: 'knowledge' },
+          b,
+        ),
+    ],
+    [
+      'a vault file to draft rules from',
+      async (b) =>
+        (await import('../src/actions/playbook')).draftFromVaultFile(
+          { knowledgeFileId: newId(), entityId: 1 },
+          b,
+        ),
+    ],
+    [
+      'a question to the vault',
+      async (b) =>
+        (await import('../src/actions/knowledge')).searchKnowledge({ query: 'pump depth' }, b),
+    ],
+    [
       'its own company back in view',
       async (b) => (await import('../src/actions/company')).stayInCompany({ company: null }, b),
     ],
@@ -231,6 +253,11 @@ describe('a page of the first person, once the second has signed in', () => {
   ];
 
   it.each(SENT)('sends %s, and nothing anywhere is written', async (_name, send) => {
+    // Counts, spend and locks stand in the store beside the database, and a model is paid.
+    const { keyValue } = defaultAuthDeps();
+    const stored = (['incr', 'set', 'del'] as const)
+      .filter((write) => typeof keyValue[write] === 'function')
+      .map((write) => vi.spyOn(keyValue, write));
     const before = await everyTable();
     const page = fromPageOf(first, newId());
     // Whose page it is, one that does not say, a name made up, and a key alone as an older page sent.
@@ -248,6 +275,10 @@ describe('a page of the first person, once the second has signed in', () => {
     expect(await send(page)).toMatchObject({ error: 'person_changed' });
     expect(await send(undefined)).toMatchObject({ ok: false });
     expect(await everyTable()).toEqual(before);
+    for (const write of stored) {
+      expect(write).not.toHaveBeenCalled();
+      write.mockRestore();
+    }
   });
 
   it('is told so by the routes of a question, a talk and the live updates', async () => {

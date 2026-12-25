@@ -16,7 +16,7 @@ const PageOf = createContext<OpenedFor | undefined>(undefined);
 /**
  * Says whose page this is and which companies are in view: the `(bos)` layout's, as the frame
  * names them. A tab stays the person's it was opened for: when the server draws the frame again for
- * another one, who signed in since, `other-person.tsx` covers it.
+ * another one, who signed in since, nothing in it is theirs, and `other-person.tsx` covers it.
  */
 export function PageOfProvider({
   person,
@@ -28,11 +28,13 @@ export function PageOfProvider({
   children: ReactNode;
 }) {
   const [mine] = useState(person);
-  const page = useMemo(() => ({ person, companies }), [person, companies]);
+  // A form opened after that redraw is still on this person's tab: were it to name the other one, it
+  // would be saved as theirs.
+  const page = useMemo(() => ({ person: mine, companies }), [mine, companies]);
   // Before the effects of what stands in the page, which may already ask for something.
   useLayoutEffect(() => {
-    showPage({ person: mine, companies });
-  }, [mine, companies]);
+    showPage(page);
+  }, [page]);
   // The server drew the frame for somebody else, around what the first person has here.
   useLayoutEffect(() => {
     if (person !== mine) personChanged();
@@ -47,7 +49,7 @@ export function PageOfProvider({
   return <PageOf value={page}>{children}</PageOf>;
 }
 
-/** For whom and for which companies the server last drew the frame. */
+/** Whose tab this is, and the companies the server last drew the frame for. */
 export const usePageOf = (): OpenedFor | undefined => useContext(PageOf);
 
 /**

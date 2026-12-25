@@ -44,6 +44,7 @@ import {
   parseInput,
   requestMeta,
   signedIn,
+  signedInOnOwnPage,
   testNow,
   unkeyedOptions,
 } from './support';
@@ -95,28 +96,26 @@ export async function dialCall(
   sentWith?: unknown,
 ): Promise<ActionResult<DialOutcomeDto>> {
   return toResult('dialCall', async () => {
-    const principal = await signedIn();
+    const principal = await signedInOnOwnPage(sentWith);
     const input = parseInput(DialCallInput, rawInput);
     const meta = await requestMeta();
     const now = (await testNow()) ?? new Date();
-    // `placeDial` also runs a command of the platform's own, which no page sends.
-    const { drawnFor, ...options } = unkeyedOptions(meta, sentWith);
+    const options = unkeyedOptions(meta, sentWith);
+    // `placeDial` also runs a command of the platform's own, which is of no page.
+    delete options.drawnFor;
     const provider = await dialler();
     try {
-      const call = await asItsCommandSays(
-        principal,
-        { ...options, drawnFor: drawnFor ?? null },
-        () =>
-          placeDial(principal, input, {
-            registry: dndRegistry(),
-            dialler: provider,
-            workers: systemWorkersPrincipal,
-            requestId: meta.requestId,
-            hosted: hostedRuntime(),
-            now,
-            options,
-            logger,
-          }),
+      const call = await asItsCommandSays(principal, options, () =>
+        placeDial(principal, input, {
+          registry: dndRegistry(),
+          dialler: provider,
+          workers: systemWorkersPrincipal,
+          requestId: meta.requestId,
+          hosted: hostedRuntime(),
+          now,
+          options,
+          logger,
+        }),
       );
       return { kind: 'placed', call };
     } catch (e) {
