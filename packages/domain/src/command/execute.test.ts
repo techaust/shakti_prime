@@ -1,13 +1,14 @@
 // The timing line of executeCommand and executeQuery, with the request context, the audit sink
 // and the outbox sink replaced by in-memory ones, so no database is needed. The commands' own
 // behaviour on real Postgres is covered by the security suite under tests/.
-import { newId, type Principal } from '@shakti/contracts';
+import { DomainError, newId, type Principal } from '@shakti/contracts';
 import type * as DbModule from '@shakti/db';
 import type { RequestContext, RequestOptions, RequestScope } from '@shakti/db';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import type * as AuditSinkModule from '../audit/sink';
 import type * as OutboxSinkModule from '../outbox/sink';
+import { memoryKeyValue } from '../ports/key-value';
 import { memoryLogger } from '../ports/logger';
 import { defineCommand } from './define-command';
 import { executeCommand, executeQuery } from './execute';
@@ -313,6 +314,58 @@ describe('executeQuery timing', () => {
       ]);
     } finally {
       vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('a page drawn for another person', () => {
+  const run = async (drawnFor: string | null | undefined, who: Principal) => {
+    audited.rows.length = 0;
+    audited.contexts.length = 0;
+    const front = { get: vi.fn(), set: vi.fn() };
+    const logger = memoryLogger();
+    const answer = await executeCommand(
+      who,
+      {},
+      echo,
+      { phone: '98765' },
+      {
+        drawnFor,
+        logger,
+        idempotencyKey: newId(),
+        idempotencyFront: { ...memoryKeyValue(), ...front },
+      },
+    ).then(
+      () => 'ran',
+      (error: unknown) => (error instanceof DomainError ? error.details?.reason : error),
+    );
+    return {
+      answer,
+      asked: front.get.mock.calls.length,
+      contexts: audited.contexts.length,
+      logger,
+    };
+  };
+
+  it('is refused before the kept answers, a connection or a line of the trail', async () => {
+    const who = principal();
+    for (const drawnFor of [newId(), null, '', 'made up', ` ${who.id}`]) {
+      const { answer, asked, contexts, logger } = await run(drawnFor, who);
+      expect(answer).toBe('person_changed');
+      expect({ asked, contexts, trail: audited.rows }).toEqual({
+        asked: 0,
+        contexts: 0,
+        trail: [],
+      });
+      // The call's own log line keeps it.
+      expect(logger.entries.map((entry) => entry.event)).toEqual(['command.completed']);
+    }
+  });
+
+  it('is not asked of its own person, nor of what no page sends', async () => {
+    const who = principal();
+    for (const drawnFor of [who.id, undefined]) {
+      expect((await run(drawnFor, who)).answer).toBe('ran');
     }
   });
 });
