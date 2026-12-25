@@ -59,7 +59,6 @@ import {
   updatePipeline,
   updateStage,
 } from '../commands/crm/pipeline-settings';
-import { savePipeline } from '../commands/crm/save-pipeline';
 import {
   createReferralPartner,
   setCommissionRule,
@@ -319,14 +318,20 @@ import { setContrast } from '../commands/profile/set-contrast';
 // SR1 hardening: a person's own sign-ins
 import { endOwnSession, signOutOwnPhone } from '../commands/profile/sign-ins';
 import { setCompositeRule } from '../commands/tax/set-composite-rule';
+import { takeBackCompositeRule } from '../commands/tax/take-back-composite-rule';
+import { takeBackTaxRate } from '../commands/tax/take-back-tax-rate';
 import { setTaxRate } from '../commands/tax/set-tax-rate';
 // U1 vendors and supplier quotes.
 import { archiveVendor, createVendor, updateVendor } from '../commands/procurement/vendors';
 import { setItemVendor, setVendorContacts } from '../commands/procurement/vendor-links';
 import { recordVendorQuote, withdrawVendorQuote } from '../commands/procurement/quotes';
 // J3 customer documents and requirements.
-import { fileDocument, unfileDocument, viewDocument } from '../commands/documents/documents';
-import { setDocumentRequirement } from '../commands/documents/requirements';
+import {
+  fileDocument,
+  setDocumentRequirement,
+  unfileDocument,
+  viewDocument,
+} from '../commands/documents/documents';
 // J7 document collection on WhatsApp.
 import { deliverDocumentRequest, requestDocuments } from '../commands/documents/request';
 import {
@@ -581,7 +586,6 @@ export const commands = Object.freeze({
   [updateStage.name]: updateStage,
   [reorderStages.name]: reorderStages,
   [archiveStage.name]: archiveStage,
-  [savePipeline.name]: savePipeline,
   [setDispositions.name]: setDispositions,
   [setScoreRules.name]: setScoreRules,
   [rescoreLead.name]: rescoreLead,
@@ -698,6 +702,8 @@ export const commands = Object.freeze({
   [setPumpCurve.name]: setPumpCurve,
   [setTaxRate.name]: setTaxRate,
   [setCompositeRule.name]: setCompositeRule,
+  [takeBackTaxRate.name]: takeBackTaxRate,
+  [takeBackCompositeRule.name]: takeBackCompositeRule,
   [inviteUser.name]: inviteUser,
   [setUserRoles.name]: setUserRoles,
   [createTeam.name]: createTeam,

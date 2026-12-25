@@ -1,73 +1,76 @@
 'use client';
 
 import type { DocumentSettingsDto } from '@shakti/contracts';
-import { toast } from '@shakti/ui';
-import { Question } from '@shakti/ui/question';
-import { Section } from '@shakti/ui/section';
-import { Switch } from '@shakti/ui/switch';
+import { Button, Field, Select, StatusBadge, toast } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { setDocumentTrial } from '../../actions/document-collection';
+import { loadDocumentSettings, setDocumentTrial } from '../../actions/document-collection';
 import { FailureMessage } from '../screens/failure';
-import { useCommand } from '../screens/use-command';
+import { useCommand, useQuery } from '../screens/use-command';
 
 /**
- * Whether a person looks at every paper a customer sends on WhatsApp before it is filed (J7,
- * docs/03-roadmap-appendix/phase4.md §2 question 9, PROJ-3). On for each company until an
- * Executive switches it off, which asks first: from then on clear papers are filed by themselves.
+ * Settings › Document requirements, the trial (J7, docs/03-roadmap-appendix/phase4.md §2 question
+ * 9, PROJ-3): while it is on, every document a customer sends on WhatsApp waits for a person. On
+ * for each company until an Executive switches it off, after the first two weeks of live use.
  */
-export function TrialSetting({ initial }: { initial: DocumentSettingsDto }) {
+export function TrialSetting({
+  companies,
+  initial,
+}: {
+  companies: readonly { id: number; name: string }[];
+  initial: DocumentSettingsDto;
+}) {
   const t = useTranslations('documents.trial');
   const [settings, setSettings] = useState(initial);
-  const [asking, setAsking] = useState(false);
+  const read = useQuery<DocumentSettingsDto>();
   const save = useCommand(setDocumentTrial);
 
-  function set(trial: boolean) {
-    if (save.pending) return;
-    save.run(
-      { entityId: settings.entityId, trial },
-      (saved) => {
-        setAsking(false);
-        setSettings(saved);
-        toast.success(t(saved.trial ? 'savedOn' : 'savedOff'));
-      },
-      {
-        onFailed: () => {
-          setAsking(false);
-        },
-      },
-    );
-  }
-
   return (
-    <Section title={t('heading')}>
-      <div className="max-w-form">
-        <Switch
-          label={t('label')}
-          detail={settings.trial ? t('on') : t('off')}
-          checked={settings.trial}
+    <section
+      aria-labelledby="documents-trial"
+      className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4"
+    >
+      <h2 id="documents-trial" className="text-h3">
+        {t('heading')}
+      </h2>
+      <p className="text-text-muted">{t('intro')}</p>
+      {companies.length > 1 ? (
+        <Field id="trial-company" label={t('company')}>
+          <Select
+            value={String(settings.entityId)}
+            onChange={(e) => {
+              const entityId = Number(e.currentTarget.value);
+              read.load(() => loadDocumentSettings({ entityId }), setSettings);
+            }}
+          >
+            {companies.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-medium">{t('label')}</span>
+        <StatusBadge tone={settings.trial ? 'warning' : 'success'}>
+          {settings.trial ? t('on') : t('off')}
+        </StatusBadge>
+        <Button
+          size="sm"
+          variant="secondary"
           pending={save.pending}
-          onCheckedChange={(on) => {
-            if (on) set(true);
-            else setAsking(true);
+          onClick={() => {
+            save.run({ entityId: settings.entityId, trial: !settings.trial }, (saved) => {
+              setSettings(saved);
+              toast.success(t('savedToast'));
+            });
           }}
-        />
+        >
+          {settings.trial ? t('switchOff') : t('switchOn')}
+        </Button>
       </div>
-      <FailureMessage failure={save.failure} />
-      <Question
-        open={asking}
-        onOpenChange={setAsking}
-        title={t('askTitle')}
-        detail={t('askBody')}
-        confirmLabel={t('switchOff')}
-        keepLabel={t('keepOn')}
-        serious
-        pending={save.pending}
-        failed={t('questionFailed')}
-        onConfirm={() => {
-          set(false);
-        }}
-      />
-    </Section>
+      <FailureMessage failure={save.failure ?? read.failure} />
+    </section>
   );
 }

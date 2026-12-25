@@ -46,6 +46,7 @@ export const inviteUser = defineCommand({
     if (taken) {
       throw new DomainError('conflict', 'email already belongs to a user', {
         reason: 'invite_email_taken',
+        field: 'email',
       });
     }
     const rows = await resolveEntityRoles(ctx, input.entityRoles);

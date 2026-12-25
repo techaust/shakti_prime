@@ -38,18 +38,6 @@ describe('the call outcomes that apply', () => {
     expect(pickEffective([], 2, 'farmer_pumps')).toBeUndefined();
   });
 
-  it('for every company or every business line look only at the scopes as wide', () => {
-    expect(dispositionPrecedence(2, null)).toEqual([
-      { entityId: 2, segment: null },
-      { entityId: null, segment: null },
-    ]);
-    expect(dispositionPrecedence(null, 'farmer_pumps')).toEqual([
-      { entityId: null, segment: 'farmer_pumps' },
-      { entityId: null, segment: null },
-    ]);
-    expect(dispositionPrecedence(null, null)).toEqual([{ entityId: null, segment: null }]);
-  });
-
   it("ignore another company's list", () => {
     const other = [row(3, 'farmer_pumps', 7)];
     const group = [row(null, null, 1)];

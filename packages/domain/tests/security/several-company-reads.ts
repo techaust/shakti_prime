@@ -198,6 +198,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The group’s own rows, or the company’s settings: people, roles, catalogue, prices, tax, holidays, connectors and what Executives set.',
     calls: {
       'apps/web/src/actions/admin.ts': [
+        'countUsers countUsers',
         'getRoleGrants getRoleGrants',
         'inviteUser.facts invitationFacts',
         'listAuditLog queryAudit',
@@ -205,6 +206,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listRoles listRoles',
         'listUserSessions listUserSessions',
         'listUsers listUsers',
+        'readUser readUser',
       ],
       'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
       'apps/web/src/actions/catalogue.ts': [
@@ -215,9 +217,9 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readCatalogueWrite.writesFor requestCoversAllCompanies',
       ],
       'apps/web/src/actions/crm-settings.ts': [
-        'callResults effectiveDispositions, listScoreRules, listLeadSources, requestCoversAllCompanies',
-        'listDispositions listDispositions, requestCoversAllCompanies',
-        'scoreRules listScoreRules, listLeadSources, requestCoversAllCompanies',
+        'listDispositions listDispositions',
+        'listScoreRules listScoreRules',
+        'pipelineSettings listPipelineSettings, listLeadSources',
       ],
       'apps/web/src/actions/crm.ts': [
         'leadFormOptions listPipelines, listLeadSources',
@@ -348,10 +350,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     calls: {
       'apps/web/src/actions/crm-settings.ts': [
         'listCodedReferralPartners listCodedReferralPartners',
-        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
+        'listCommissionRules listCommissionRules',
         'listReferralPartners listReferralPartners',
-        'pipelineSettings readPipelines',
-        'pipelinesToChange readPipelines',
       ],
       'apps/web/src/actions/dispatch-gates.ts': [
         'readDispatchGates readDispatchGates',

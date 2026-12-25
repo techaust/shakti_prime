@@ -3,7 +3,6 @@ import {
   SYSTEM_MATRIX,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type Principal,
-  type Segment,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -35,7 +34,6 @@ import {
   listCommissionRules,
   listReferralPartners,
 } from '../../src/queries/crm/pipeline-settings';
-import { withOpened } from '../fixtures/opened';
 
 // Score rules are matched to a district of this run only, so rescoring never changes another
 // suite's leads; every rule, partner code and commission rule written here is removed afterwards.
@@ -125,10 +123,6 @@ async function scoreOf(id: string) {
   return row;
 }
 
-/** A save from a page opened at this moment. */
-const opened = <I extends { entityId: number | null; segment: Segment | null }>(input: I) =>
-  withOpened('lead_score_rules', input);
-
 const districtRule = (points: number, district = DISTRICT) => ({
   factor: 'district',
   match: { districts: [district] },
@@ -137,7 +131,7 @@ const districtRule = (points: number, district = DISTRICT) => ({
 
 describe('crm.score_rule.set', () => {
   it('is refused to a role without crm.config.write, to an agent, and outside the request', async () => {
-    const input = { entityId: 1, segment: null, opened: [], rules: [districtRule(10)] };
+    const input = { entityId: 1, segment: null, rules: [districtRule(10)] };
     for (const principal of [gm, caller, principalFor('agent:triage', [1])]) {
       expect(await refusal(run(principal, setScoreRules, input))).toMatchObject({
         code: 'forbidden',
@@ -159,9 +153,7 @@ describe('crm.score_rule.set', () => {
       { factor: 'district', match: { codes: ['x'] }, points: 5 },
     ]) {
       expect(
-        await refusal(
-          run(exec, setScoreRules, { entityId: 1, segment: null, opened: [], rules: [rule] }),
-        ),
+        await refusal(run(exec, setScoreRules, { entityId: 1, segment: null, rules: [rule] })),
       ).toMatchObject({ code: 'validation_failed' });
     }
   });
@@ -174,15 +166,11 @@ describe('crm.score_rule.set', () => {
     for (const l of leads) expect((await scoreOf(l.id))?.score).toBe(50);
 
     const recorded = memoryAuditSink();
-    const set = await asPrincipal(execOne, async (context) =>
+    const set = await asPrincipal(execOne, (context) =>
       runCommand(
         setScoreRules,
         { context, audit: recorded, outbox },
-        await opened({
-          entityId: 1,
-          segment: 'farmer_pumps',
-          rules: [districtRule(20), districtRule(-5)],
-        }),
+        { entityId: 1, segment: 'farmer_pumps', rules: [districtRule(20), districtRule(-5)] },
       ),
     );
     // Any lead still scored by rules an earlier run removed is corrected too.
@@ -212,26 +200,18 @@ describe('crm.score_rule.set', () => {
     const rows = batches.map((b) => (b.after as { rows: number }).rows);
     expect(rows.reduce((sum, n) => sum + n, 0)).toBe(set.rescored);
 
-    const again = await run(
-      execOne,
-      setScoreRules,
-      await opened({
-        entityId: 1,
-        segment: 'farmer_pumps',
-        rules: [districtRule(20), districtRule(-5)],
-      }),
-    );
+    const again = await run(execOne, setScoreRules, {
+      entityId: 1,
+      segment: 'farmer_pumps',
+      rules: [districtRule(20), districtRule(-5)],
+    });
     expect(again).toMatchObject({ rescored: 0 });
 
-    const cleared = await run(
-      execOne,
-      setScoreRules,
-      await opened({
-        entityId: 1,
-        segment: 'farmer_pumps',
-        rules: [],
-      }),
-    );
+    const cleared = await run(execOne, setScoreRules, {
+      entityId: 1,
+      segment: 'farmer_pumps',
+      rules: [],
+    });
     // Only this run's two leads carry its district's points, whatever else the scope holds.
     expect(cleared).toMatchObject({ rules: [] });
     expect((cleared as { rescored: number }).rescored).toBeGreaterThanOrEqual(2);
@@ -243,44 +223,36 @@ describe('crm.score_rule.set', () => {
   it('treats a rule saved again with its keys in another order as unchanged', async () => {
     const scope = { entityId: 1, segment: 'residential_rooftop' as const };
     const sized = (match: Record<string, unknown>) => ({ factor: 'system_size', match, points: 5 });
-    const first = (await run(
-      execOne,
-      setScoreRules,
-      await opened({
-        ...scope,
-        rules: [sized({ unit: 'kw', min: 3, max: 10 })],
-      }),
-    )) as { rules: { id: string }[] };
+    const first = (await run(execOne, setScoreRules, {
+      ...scope,
+      rules: [sized({ unit: 'kw', min: 3, max: 10 })],
+    })) as { rules: { id: string }[] };
     const recorded = memoryAuditSink();
-    const again = await asPrincipal(execOne, async (context) =>
+    const again = await asPrincipal(execOne, (context) =>
       runCommand(
         setScoreRules,
         { context, audit: recorded, outbox },
-        await opened({ ...scope, rules: [sized({ max: 10, min: 3, unit: 'kw' })] }),
+        { ...scope, rules: [sized({ max: 10, min: 3, unit: 'kw' })] },
       ),
     );
     expect(again.rules.map((r) => r.id)).toEqual(first.rules.map((r) => r.id));
     expect(again.rescored).toBe(0);
     // Only the call itself is recorded; no rule changed.
     expect(recorded.records.filter((r) => r.aggregateType !== null)).toEqual([]);
-    await run(execOne, setScoreRules, await opened({ ...scope, rules: [] }));
+    await run(execOne, setScoreRules, { ...scope, rules: [] });
   });
 
   it('keeps a group rule to a request acting for every company, and applies it in every company', async () => {
     const district = `Group ${DISTRICT}`;
     const l = await lead('farm', district);
-    const set = await run(
-      exec,
-      setScoreRules,
-      await opened({
-        entityId: null,
-        segment: null,
-        rules: [districtRule(-20, district)],
-      }),
-    );
+    const set = await run(exec, setScoreRules, {
+      entityId: null,
+      segment: null,
+      rules: [districtRule(-20, district)],
+    });
     expect((set as { rescored: number }).rescored).toBeGreaterThanOrEqual(1);
     expect((await scoreOf(l.id))?.score).toBe(30);
-    await run(exec, setScoreRules, await opened({ entityId: null, segment: null, rules: [] }));
+    await run(exec, setScoreRules, { entityId: null, segment: null, rules: [] });
     expect((await scoreOf(l.id))?.score).toBe(50);
   });
 });
@@ -635,7 +607,7 @@ describe('crm.referral_partner.set', () => {
       runCommand(
         setReferralPartner,
         { context, audit: recorded, outbox },
-        { accountId, opened: null, code: code.toLowerCase(), isActive: true },
+        { accountId, code: code.toLowerCase(), isActive: true },
       ),
     );
     expect(done).toEqual({ accountId, code, isActive: true });
@@ -653,7 +625,6 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execOne, setReferralPartner, {
           accountId: other.accountId,
-          opened: null,
           code: code.toLowerCase(),
           isActive: true,
         }),
@@ -667,7 +638,6 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execOne, setReferralPartner, {
           accountId: farm.accountId,
-          opened: null,
           code: 'FARM1234',
           isActive: true,
         }),
@@ -680,7 +650,6 @@ describe('crm.referral_partner.set', () => {
         await refusal(
           run(refused, setReferralPartner, {
             accountId: partner.accountId,
-            opened: null,
             code: 'OWN12345',
             isActive: true,
           }),
@@ -691,7 +660,6 @@ describe('crm.referral_partner.set', () => {
       await refusal(
         run(execTwo, setReferralPartner, {
           accountId: partner.accountId,
-          opened: null,
           code: 'TWO12345',
           isActive: true,
         }),
@@ -846,7 +814,7 @@ describe('crm.lead.create with a referral code and score rules', () => {
     const { accountId } = await lead('referral_partner');
     partners.push(accountId);
     const code = `A${testTag(7)}`.toUpperCase();
-    await run(execOne, setReferralPartner, { accountId, opened: null, code, isActive });
+    await run(execOne, setReferralPartner, { accountId, code, isActive });
     return code;
   }
 
@@ -964,7 +932,6 @@ describe('crm.commission_rule.set', () => {
     partners.push(accountId);
     await run(execOne, setReferralPartner, {
       accountId,
-      opened: null,
       code: `C${testTag(7)}`.toUpperCase(),
       isActive: true,
     });
@@ -985,7 +952,7 @@ describe('crm.commission_rule.set', () => {
       basis: 'per_kw',
       amount: '750.00',
       trigger: 'order_confirmed',
-      lastDay: null,
+      effectiveTo: null,
     });
     const [closed] = await asMigrator(
       (m) =>
@@ -1001,7 +968,7 @@ describe('crm.commission_rule.set', () => {
           basis: 'fixed',
           amount: '100.00',
           effectiveFrom: '2091-06-01',
-          lastDay: '2091-08-31',
+          effectiveTo: '2091-09-01',
         }),
       ),
     ).toMatchObject({ code: 'validation_failed', details: { reason: 'commission_rule_overlap' } });
@@ -1027,48 +994,6 @@ describe('crm.commission_rule.set', () => {
     ).toMatchObject({ code: 'validation_failed' });
   });
 
-  it('is typed and read by its last day, and no day has two rules', async () => {
-    const { accountId } = await lead('referral_partner');
-    partners.push(accountId);
-    await run(execOne, setReferralPartner, {
-      accountId,
-      opened: null,
-      code: `D${testTag(7)}`.toUpperCase(),
-      isActive: true,
-    });
-    const ruleFor = (effectiveFrom: string, lastDay?: string) =>
-      run(exec, setCommissionRule, {
-        partnerId: accountId,
-        basis: 'fixed',
-        amount: '100.00',
-        effectiveFrom,
-        ...(lastDay === undefined ? {} : { lastDay }),
-      });
-    expect(await ruleFor('2091-04-01', '2091-04-30')).toMatchObject({ lastDay: '2091-04-30' });
-    // Its last day is its own; the next rule may start the day after, and for that day alone.
-    const overlap = { details: { reason: 'commission_rule_overlap' } };
-    expect(await refusal(ruleFor('2091-04-30'))).toMatchObject(overlap);
-    expect(await ruleFor('2091-05-01', '2091-05-01')).toMatchObject({ lastDay: '2091-05-01' });
-    expect(await refusal(ruleFor('2091-06-02', '2091-06-01'))).toMatchObject({
-      code: 'validation_failed',
-    });
-    // One that goes on counts for the last time on the day before the one that follows.
-    await ruleFor('2091-05-02');
-    await ruleFor('2091-07-01');
-    const rows = await asPrincipal(exec, (ctx) => listCommissionRules(ctx));
-    expect(
-      rows
-        .filter((r) => r.partnerId === accountId)
-        .map((r) => [r.effectiveFrom, r.lastDay])
-        .sort(),
-    ).toEqual([
-      ['2091-04-01', '2091-04-30'],
-      ['2091-05-01', '2091-05-01'],
-      ['2091-05-02', '2091-06-30'],
-      ['2091-07-01', null],
-    ]);
-  });
-
   it('is read by those who set rules or pay commission, and by no one else', async () => {
     const count = (principal: Principal) =>
       asPrincipal(principal, async ({ tx }) => {
@@ -1091,12 +1016,7 @@ describe('the referral partners and commission rules of the settings page', () =
     const coded = await lead('referral_partner');
     partners.push(coded.accountId);
     const code = `L${testTag(7)}`.toUpperCase();
-    await run(execOne, setReferralPartner, {
-      accountId: coded.accountId,
-      opened: null,
-      code,
-      isActive: false,
-    });
+    await run(execOne, setReferralPartner, { accountId: coded.accountId, code, isActive: false });
     const bare = await lead('referral_partner');
     partners.push(bare.accountId);
     const farm = await lead('farm');

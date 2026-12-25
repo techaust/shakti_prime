@@ -46,7 +46,9 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'admin.role.permissions.set',
       'crm.commission_rule.set',
       'tax.composite.set',
+      'tax.composite.take_back',
       'tax.rate.set',
+      'tax.rate.take_back',
     ],
   },
   {
@@ -71,7 +73,6 @@ export const SHARED_WRITE_COMMANDS: readonly SharedWriteCommands[] = [
       'agents.killswitch.set',
       'agents.promotion.signoff',
       'crm.disposition.set',
-      'crm.pipeline.save',
       'crm.pipeline.update',
       'crm.score_rule.set',
       'crm.stage.archive',

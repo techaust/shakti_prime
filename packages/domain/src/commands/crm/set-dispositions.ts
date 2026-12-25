@@ -9,12 +9,6 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, asc, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
-import {
-  changedMeanwhile,
-  changedRows,
-  lastChangers,
-  lockSetting,
-} from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertConfigScope } from './config-scope';
@@ -29,9 +23,6 @@ export function dispositionScope(entityId: number | null, segment: Segment | nul
   return sql`${company} and ${kind}`;
 }
 
-/** The most characters of a code (`call_dispositions_code_check`). */
-const CODE_MAX = 40;
-
 /** A code made from a label: lower case, words joined by underscores, starting with a letter. */
 export function codeFromLabel(label: string): string {
   const words = label
@@ -39,7 +30,7 @@ export function codeFromLabel(label: string): string {
     .replaceAll(/[^a-z0-9]+/g, '_')
     .replaceAll(/^_+|_+$/g, '');
   const code = /^[a-z]/.test(words) ? words : `outcome_${words}`;
-  return code.slice(0, CODE_MAX).replace(/_+$/, '').padEnd(2, '_');
+  return code.slice(0, 40).replace(/_+$/, '').padEnd(2, '_');
 }
 
 function toDto(row: DispositionRow): DispositionDto {
@@ -54,64 +45,17 @@ function toDto(row: DispositionRow): DispositionDto {
   });
 }
 
-/**
- * The scope's live rows, held for this save by the lock on the scope: a call being logged on one
- * of them never waits for it. The form's `opened` must be the list as it is, so a
- * result another person changed, added or took away meanwhile is never undone.
- */
-async function liveAsOpened(
+async function liveRows(
   ctx: CommandContext,
-  { entityId, segment, opened }: SetDispositionsInput,
+  entityId: number | null,
+  segment: Segment | null,
 ): Promise<DispositionRow[]> {
-  await lockSetting(ctx, 'crm.disposition', entityId, segment);
-  const rows = await ctx.tx
+  return ctx.tx
     .select()
     .from(cd)
-    .where(dispositionScope(entityId, segment))
-    .orderBy(asc(cd.position));
-  const live = rows.filter((r) => r.archivedAt === null);
-  const shown = opened.flatMap((id) => rows.filter((r) => r.id === id));
-  const things = changedRows(shown, live, {
-    id: (r) => r.code,
-    same: (a, b) => a.key === b.key && a.label === b.label && a.nextAction === b.nextAction,
-    called: (r) => ({ name: r.label }),
-  });
-  if (things.length > 0 || shown.length !== opened.length) {
-    // A result that changed is a new row, and one that only moved keeps its own.
-    const by = [
-      ...shown.filter((r) => r.archivedAt !== null).map((r) => r.updatedBy),
-      ...live.map((r) => (opened.includes(r.id) ? null : r.createdBy)),
-      ...(things.some((t) => t.how === 'order')
-        ? await lastChangers(ctx, 'call_disposition', [{ ids: opened, fields: ['position'] }])
-        : []),
-    ];
-    throw await changedMeanwhile(ctx, 'dispositions_changed_meanwhile', by, things);
-  }
-  return live;
-}
-
-/**
- * The codes of the list to be saved. A result keeps its own, and a new one takes the code of the
- * one it replaces under the same name, else one made from its name. A code another row of the list
- * holds is not free: *Interested* renamed keeps its code, so a new *Interested* gets the next one.
- */
-export function withFreeCodes<D extends { code?: string | undefined; label: string }>(
-  wanted: readonly D[],
-  current: readonly { code: string; label: string }[],
-): (D & { code: string })[] {
-  const byLabel = new Map(current.map((r) => [r.label.toLowerCase(), r.code]));
-  const taken = new Set(wanted.flatMap((d) => (d.code === undefined ? [] : [d.code])));
-  return wanted.map((d) => {
-    if (d.code !== undefined) return { ...d, code: d.code };
-    const first = byLabel.get(d.label.toLowerCase()) ?? codeFromLabel(d.label);
-    let code = first;
-    for (let n = 2; taken.has(code); n += 1) {
-      const end = `_${String(n)}`;
-      code = `${first.slice(0, CODE_MAX - end.length)}${end}`;
-    }
-    taken.add(code);
-    return { ...d, code };
-  });
+    .where(and(dispositionScope(entityId, segment), isNull(cd.archivedAt)))
+    .orderBy(asc(cd.position))
+    .for('update');
 }
 
 /**
@@ -120,9 +64,6 @@ export function withFreeCodes<D extends { code?: string | undefined; label: stri
  * that recorded it keep their meaning, and the new ones are added. An empty list clears a company
  * or segment list, so the wider list applies again; the group's own list for every segment is
  * never emptied, so callers always have outcomes to choose from.
- *
- * A list somebody else changed since the form was opened is refused, with who changed what
- * (`dispositions_changed_meanwhile`), and nothing is written.
  */
 export const setDispositions = defineCommand({
   name: 'crm.disposition.set',
@@ -142,9 +83,13 @@ export const setDispositions = defineCommand({
         reason: 'dispositions_group_empty',
       });
     }
-    const current = await liveAsOpened(ctx, input);
-    const wanted = withFreeCodes(input.dispositions, current).map((d, i) => ({
+    const current = await liveRows(ctx, input.entityId, input.segment);
+
+    // A new outcome keeps the code of the one it replaces under the same label.
+    const byLabel = new Map(current.map((r) => [r.label.toLowerCase(), r.code]));
+    const wanted = input.dispositions.map((d, i) => ({
       ...d,
+      code: d.code ?? byLabel.get(d.label.toLowerCase()) ?? codeFromLabel(d.label),
       position: i + 1,
     }));
     if (new Set(wanted.map((d) => d.code)).size !== wanted.length) {

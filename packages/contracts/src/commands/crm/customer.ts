@@ -10,6 +10,7 @@ import {
 } from '../../crm/enums';
 import { PhoneInputSchema } from '../../crm/phone';
 import { EntityIdSchema, IdSchema } from '../../ids';
+import { EntityGstinSchema } from '../org/update-entity';
 
 /**
  * The customer edits of Account 360 (docs/03-roadmap-appendix/phase1.md §6.5, ADR 0008). Each names the
@@ -20,11 +21,6 @@ const Customer = { entityId: EntityIdSchema, accountId: IdSchema };
 
 const Name = z.string().trim().min(2).max(120);
 const StateCode = z.string().regex(/^[0-9]{2}$/);
-const Gstin = z
-  .string()
-  .trim()
-  .toUpperCase()
-  .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/);
 const Place = z.string().trim().min(1).max(120);
 
 /** `crm.account.update`: the customer's name, type, GSTIN and billing state; left out stays. */
@@ -33,7 +29,7 @@ export const UpdateAccountInput = z
     ...Customer,
     name: Name.optional(),
     type: AccountTypeSchema.optional(),
-    gstin: Gstin.nullable().optional(),
+    gstin: EntityGstinSchema.nullable().optional(),
     billingStateCode: StateCode.nullable().optional(),
   })
   .strict();

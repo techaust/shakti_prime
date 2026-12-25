@@ -152,7 +152,6 @@ export async function ingestLeadRoute(request: Request, deps: IngestRouteDeps): 
     ...(body.segment === undefined && site !== null
       ? { sourceId: site.sourceId }
       : { pipelineKey: body.segment }),
-    ...(site === null ? {} : { siteId: site.sourceId }),
     contact: { name: body.name, phone: body.phone },
     ...(body.pin === undefined ? {} : { site: { pin: body.pin } }),
     ...(body.utm === undefined ? {} : { attribution: { utm: body.utm } }),

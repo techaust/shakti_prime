@@ -57,6 +57,7 @@ export {
 
 // WhatsApp and a company's channels.
 export {
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_THREAD_HANDLERS,
@@ -306,6 +307,7 @@ export {
   MILESTONE_STEPS_MAX,
   MILESTONE_DUE_DAYS_MAX,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
 } from './contract-values-by-area/payments';
 

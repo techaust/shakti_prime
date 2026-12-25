@@ -30,6 +30,8 @@ export const CLIENT_SCOPES = {
     'documents',
     'duplicates',
     'files',
+    // The count of what is not saved, in the header of a form.
+    'formPage',
     'imports',
     'integrations',
     'knowledge',
@@ -46,6 +48,8 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'roles',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'sizing',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
@@ -94,7 +98,7 @@ export const CLIENT_SCOPES = {
   '/hr': ['common', 'hr', 'incentives'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
   '/expenses': ['common', 'expenses', 'files', 'unsaved'],
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -187,7 +191,7 @@ export const CLIENT_SCOPES = {
     'documents',
     'files',
     'finance',
-    // The header of a page that is one form, and what these settings' own parts say.
+    // The count of what is not saved, in the header of a form.
     'formPage',
     'leadSources',
     // A company's list being read, or not read, and the question before unsaved changes are left.
@@ -196,7 +200,9 @@ export const CLIENT_SCOPES = {
     'pipelineSettings',
     'profile',
     'projectSteps',
-    'settingsWork',
+    'projects',
+    // What the pages of a setting share: a read that failed, their tabs.
+    'settingsParts',
     'taxSettings',
     'unsaved',
     'whatsappTemplates',

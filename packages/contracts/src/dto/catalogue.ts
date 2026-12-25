@@ -3,7 +3,7 @@ import { ItemCategorySchema, ItemUnitSchema, MoneySchema } from '../catalogue/en
 import { ItemSpecsSchema } from '../catalogue/specs';
 import { FlowLphSchema, HeadMSchema } from '../commands/catalogue/items';
 import { EntityIdSchema, IdSchema } from '../ids';
-import { CompositeRuleRowSchema, TaxRateRowSchema } from '../tax/engine';
+import { CompositeRuleDto, TaxRateDto } from '../tax/engine';
 import { ItemDto } from './item';
 import { KitSortSchema, ItemSortSchema, KitPriceSortSchema } from './list-sort';
 
@@ -165,19 +165,36 @@ export const ListPriceChangesInput = z
   });
 export type ListPriceChangesInput = z.input<typeof ListPriceChangesInput>;
 
+/**
+ * What taking a rate or a split back would leave: the row that goes on in its place with its last day
+ * then, or null in `goesOnId` when nothing applies on its first day. Null on the row itself when it
+ * cannot be taken back: a paper carries it, or the reader may not change rates from here.
+ */
+export const TakeBackDto = z
+  .object({ goesOnId: IdSchema.nullable(), goesOnLastDay: z.iso.date().nullable() })
+  .strict();
+export type TakeBackDto = z.infer<typeof TakeBackDto>;
+
 /** One GST rate as Settings › Tax lists it: the HSN code or the item, with its source. */
-export const TaxRateListRowDto = TaxRateRowSchema.extend({
+export const TaxRateListRowDto = TaxRateDto.extend({
+  takeBack: TakeBackDto.nullable(),
   sourceRef: z.string().nullable(),
   itemSku: z.string().nullable(),
   itemName: z.string().nullable(),
 }).strict();
 export type TaxRateListRowDto = z.infer<typeof TaxRateListRowDto>;
 
+/** One composite-supply split as Settings › Tax lists it. */
+export const CompositeRuleListRowDto = CompositeRuleDto.extend({
+  takeBack: TakeBackDto.nullable(),
+}).strict();
+export type CompositeRuleListRowDto = z.infer<typeof CompositeRuleListRowDto>;
+
 /** Settings › Tax: every GST rate and every composite-supply rule, newest period first. */
 export const TaxSettingsDto = z
   .object({
     rates: z.array(TaxRateListRowDto),
-    compositeRules: z.array(CompositeRuleRowSchema),
+    compositeRules: z.array(CompositeRuleListRowDto),
     /** Whether the request acts for every active company, as a change to either table needs. */
     coversAllCompanies: z.boolean(),
   })

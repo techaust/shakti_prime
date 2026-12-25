@@ -153,11 +153,7 @@ describe('a reason is no wider than it is true', () => {
         'apps/web/src/actions/crm-settings.ts',
         'listCodedReferralPartners listCodedReferralPartners',
       ],
-      [
-        'apps/web/src/actions/crm-settings.ts',
-        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
-      ],
-      ['apps/web/src/actions/crm-settings.ts', 'pipelineSettings readPipelines'],
+      ['apps/web/src/actions/crm-settings.ts', 'listCommissionRules listCommissionRules'],
       ['apps/web/src/actions/crm-settings.ts', 'listReferralPartners listReferralPartners'],
       ['apps/web/src/actions/home.ts', 'homeMargins.group homeMarginsGroup'],
       ['apps/web/src/actions/job-costs.ts', 'readJobCostSummary readJobCostSummary'],

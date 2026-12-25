@@ -23,11 +23,14 @@ function valuePages(dir = bos): string[] {
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
   '/admin/roles/[roleKey]',
+  // A person may work in several companies, and is found in each of theirs being viewed.
+  '/admin/users/[id]',
+  // The company itself, and one of the messages every company sends.
+  '/settings/companies/[id]',
+  '/settings/whatsapp-templates/[message]',
   '/hr/salary-sheets/[month]',
   '/inventory/reports/[report]',
   '/reports/[report]',
-  // A pipeline, by its key, is a setting; one of a company out of view is not found.
-  '/settings/pipelines/[key]/edit',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
 ];

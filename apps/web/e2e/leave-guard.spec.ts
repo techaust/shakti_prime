@@ -38,21 +38,28 @@ async function goToSetting(page: Page, name: string) {
     await (await hydrated(main.getByRole('link', { name: 'Settings', exact: true }))).click();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
   }
-  const setting = main.getByRole('link', onPhone() ? { name: `${name} ` } : { name, exact: true });
+  const setting = onPhone()
+    ? main.getByRole('link', { name: `${name} ` })
+    : main.getByRole('navigation', { name: 'Settings' }).getByRole('link', { name, exact: true });
   await (await hydrated(setting)).click();
 }
 
-/** The page a person came to Roles from: Team members, or on a phone all the settings. */
+/** The page a person came to Roles from: People, or on a phone all the settings. */
 function beforeRoles(page: Page) {
-  const name = onPhone() ? 'Settings' : 'Team members';
+  const name = onPhone() ? 'Settings' : 'People';
   return page.getByRole('heading', { name, level: 1 });
 }
 
-/** Opens a role from the Roles page, reached from Team members, all inside the app. */
+/** The way back over a role's name; on a wide screen the list of the settings has a Roles too. */
+function backToRoles(page: Page) {
+  return page.locator('[data-form-page]').getByRole('link', { name: 'Roles', exact: true });
+}
+
+/** Opens a role from the Roles page, reached from People, all inside the app. */
 async function openRole(page: Page) {
   await page.goto('/admin/users');
   await goToSetting(page, 'Roles');
-  await page.getByRole('link', { name: 'Change permissions of Store Manager' }).click();
+  await page.getByRole('link', { name: 'Store Manager', exact: true }).click();
   return hydrated(page.getByLabel('See leads'));
 }
 
@@ -192,12 +199,12 @@ test.describe("leaving a role's changes, for the Executive", () => {
     await page.waitForLoadState('networkidle');
     await context.setOffline(true);
     const chosen = await change(page);
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await backToRoles(page).click();
     await expect(question(page)).toBeVisible();
     await question(page).getByRole('button', { name: 'Keep editing' }).click();
     await expect(leads).toHaveValue(chosen);
     await context.setOffline(false);
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await backToRoles(page).click();
     await question(page).getByRole('button', { name: 'Leave' }).click();
     await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   });
@@ -206,9 +213,7 @@ test.describe("leaving a role's changes, for the Executive", () => {
     page,
   }) => {
     await page.goto('/admin/roles');
-    const role = await hydrated(
-      page.getByRole('link', { name: 'Change permissions of Store Manager' }),
-    );
+    const role = await hydrated(page.getByRole('link', { name: 'Store Manager', exact: true }));
     await page.waitForLoadState('networkidle');
     let lost = true;
     let stopped = 0;
@@ -226,14 +231,14 @@ test.describe("leaving a role's changes, for the Executive", () => {
     const chosen = await change(page);
     // The browser code of Next.js tries each piece twice before it gives up.
     await expect.poll(() => stopped).toBe(2);
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await backToRoles(page).click();
     // The press asked for it again, and both tries were stopped again.
     await expect.poll(() => stopped).toBe(4);
     await expect(question(page)).toHaveCount(0);
     await expect(leads).toHaveValue(chosen);
     expect(new URL(page.url()).pathname).toBe(ROLE);
     lost = false;
-    await page.getByRole('link', { name: 'All roles' }).click();
+    await backToRoles(page).click();
     await expect(question(page)).toBeVisible();
     await expect(leads).toHaveValue(chosen);
   });
@@ -259,24 +264,22 @@ test.describe("leaving a role's changes, for the Executive", () => {
   });
 });
 
-test.describe('leaving call results and scores not saved, for the Executive', () => {
+test.describe('leaving call outcomes and score rules not saved, for the Executive', () => {
   test.use(signedInAs('executive'));
 
-  for (const { part, open } of [
-    { part: 'Call results', open: 'Change call results' },
-    { part: 'Lead score', open: /^(Change|Set) the score$/ },
-  ]) {
-    test(`${part}: a link, Back or a reload asks before they are lost`, async ({ page }) => {
+  for (const part of ['Call outcomes', 'Lead score'] as const) {
+    test(`${part} ask before a link, Back or a reload loses them`, async ({ page }) => {
       await page.goto('/admin/users');
-      await goToSetting(page, 'Call results and scores');
-      await (await hydrated(page.getByRole('link', { name: open }))).click();
-      await expect(page.getByRole('heading', { name: part, level: 1 })).toBeVisible();
-      const results = part === 'Call results';
-      const box = page.getByLabel(results ? 'Call result' : 'Points', { exact: true }).last();
-      if (!results) {
-        await (await hydrated(page.getByRole('button', { name: 'Add a line' }))).click();
+      await goToSetting(page, 'Pipelines and stages');
+      const region = page.getByRole('region', { name: part });
+      const box =
+        part === 'Call outcomes'
+          ? region.getByLabel('Call outcome', { exact: true }).last()
+          : region.getByLabel('Points', { exact: true }).last();
+      if (part === 'Lead score') {
+        await (await hydrated(region.getByRole('button', { name: 'Add rule' }))).click();
       }
-      const typed = results ? 'Spoke to the family' : '7';
+      const typed = part === 'Call outcomes' ? 'Spoke to the family' : '7';
       await (await hydrated(box)).fill(typed);
       const history = await browserHistory(page);
 
@@ -299,12 +302,19 @@ test.describe('leaving call results and scores not saved, for the Executive', ()
       await expect.poll(() => asked).toBe(1);
       await expect(box).toHaveValue(typed);
 
-      // Leave gives them up and saves nothing.
+      // One question, though both lists hold changes, and Leave gives both up and saves nothing.
+      if (part === 'Lead score') {
+        await page
+          .getByRole('region', { name: 'Call outcomes' })
+          .getByLabel('Call outcome', { exact: true })
+          .last()
+          .fill('Spoke to the family');
+      }
       const saves: string[] = [];
       page.on('request', (request) => {
         if (request.headers()['next-action'] !== undefined) saves.push(request.url());
       });
-      const next = onPhone() ? 'Call results and scores' : 'Roles';
+      const next = onPhone() ? 'Settings' : 'Roles';
       await page.getByRole('main').getByRole('link', { name: next, exact: true }).click();
       await expect(question(page)).toHaveCount(1);
       await question(page).getByRole('button', { name: 'Leave' }).click();

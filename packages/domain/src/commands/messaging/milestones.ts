@@ -7,10 +7,12 @@ import {
   WhatsAppMilestoneSchema,
   WhatsAppMilestoneSent,
   WhatsAppTemplateButtonSchema,
+  type WhatsAppMilestone,
 } from '@shakti/contracts';
 import { z } from 'zod';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
+import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { milestoneMisfit } from '../../messaging/template-shape';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -29,9 +31,77 @@ function toMilestoneDto(row: MilestoneRow): WhatsAppMilestoneDto {
 }
 
 /**
+ * The template a milestone is mapped to, held until the command commits: the company's own, of the
+ * values, header and buttons the milestone is sent with.
+ */
+async function fittingTemplate(
+  ctx: CommandContext,
+  input: { entityId: number; milestone: WhatsAppMilestone; templateId: string },
+): Promise<{ id: string; name: string }> {
+  const w = schema.whatsappTemplates;
+  const [template] = await ctx.tx
+    .select({
+      id: w.id,
+      name: w.name,
+      category: w.category,
+      params: w.params,
+      buttons: w.buttons,
+      header: w.header,
+      purpose: w.purpose,
+    })
+    .from(w)
+    .where(and(eq(w.id, input.templateId), eq(w.entityId, input.entityId)))
+    .limit(1)
+    .for('share');
+  if (!template) {
+    throw new DomainError('not_found', `template ${input.templateId} is not registered`, {
+      reason: 'whatsapp_template_missing',
+    });
+  }
+  const misfit = milestoneMisfit(input.milestone, {
+    category: template.category,
+    params: Array.isArray(template.params) ? template.params : [],
+    buttons: z.array(WhatsAppTemplateButtonSchema).parse(template.buttons),
+    header: template.header,
+    purpose: template.purpose,
+  });
+  if (misfit === 'unfit') {
+    throw new DomainError('validation_failed', 'the template is not one a milestone sends', {
+      reason: 'whatsapp_milestone_template_unfit',
+    });
+  }
+  if (misfit === 'values') {
+    throw new DomainError('validation_failed', 'the template takes other values', {
+      reason: 'whatsapp_milestone_values',
+    });
+  }
+  if (misfit === 'shape') {
+    throw new DomainError('validation_failed', 'the template has other buttons or header', {
+      reason: 'whatsapp_milestone_template_shape',
+    });
+  }
+  // FN3: a payment reminder's QR code pays the company's UPI id, so a template that carries one
+  // is mapped only for a company that has it (Settings › Companies).
+  if (input.milestone === 'payment_due' && template.header === 'image') {
+    const [entity] = await ctx.tx
+      .select({ upiId: schema.entities.upiId })
+      .from(schema.entities)
+      .where(eq(schema.entities.id, input.entityId))
+      .limit(1);
+    if ((entity?.upiId ?? null) === null) {
+      throw new DomainError('validation_failed', 'the company has no UPI id for the QR code', {
+        reason: 'whatsapp_milestone_needs_upi',
+      });
+    }
+  }
+
+  return template;
+}
+
+/**
  * `messaging.milestone.set` (docs/03-roadmap-appendix/phase2.md §7.1, PRD WA-01): an Executive maps
  * a customer milestone of the company to one of its registered templates, or switches the
- * milestone off, in Settings › WhatsApp templates. The template must be the company's, a
+ * milestone off, in Settings › Message templates. The template must be the company's, a
  * template people or the milestones send (not one of the platform's own purposes, nor a one-time
  * code), taking exactly the values the milestone gives (`WHATSAPP_MILESTONE_VALUES`), with the
  * header and buttons the platform sends with it (`WHATSAPP_MILESTONE_SHAPES`: a quote's PDF and
@@ -41,6 +111,7 @@ function toMilestoneDto(row: MilestoneRow): WhatsAppMilestoneDto {
  * company's UPI id (`whatsapp_milestone_needs_upi`), and a plain one takes the values before the
  * UPI link. The template is read under a share lock, so it cannot be
  * registered again differently while it is mapped (`messaging.template.register` then refuses).
+ * A milestone may be switched off with no template, as in a new company, so it does not wait for one.
  * One map per company and milestone, updated in place. A template not yet approved may be mapped:
  * the milestone is then held, not sent, until Meta approves it (WA-01). People only;
  * `messaging.templates.write` for the whole group, which the policies check.
@@ -59,79 +130,31 @@ export const setWhatsAppMilestone = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const w = schema.whatsappTemplates;
-    const [template] = await ctx.tx
-      .select({
-        id: w.id,
-        name: w.name,
-        category: w.category,
-        params: w.params,
-        buttons: w.buttons,
-        header: w.header,
-        purpose: w.purpose,
-      })
-      .from(w)
-      .where(and(eq(w.id, input.templateId), eq(w.entityId, input.entityId)))
-      .limit(1)
-      .for('share');
-    if (!template) {
-      throw new DomainError('not_found', `template ${input.templateId} is not registered`, {
-        reason: 'whatsapp_template_missing',
-      });
-    }
-    const misfit = milestoneMisfit(input.milestone, {
-      category: template.category,
-      params: Array.isArray(template.params) ? template.params : [],
-      buttons: z.array(WhatsAppTemplateButtonSchema).parse(template.buttons),
-      header: template.header,
-      purpose: template.purpose,
-    });
-    if (misfit === 'unfit') {
-      throw new DomainError('validation_failed', 'the template is not one a milestone sends', {
-        reason: 'whatsapp_milestone_template_unfit',
-      });
-    }
-    if (misfit === 'values') {
-      throw new DomainError('validation_failed', 'the template takes other values', {
-        reason: 'whatsapp_milestone_values',
-      });
-    }
-    if (misfit === 'shape') {
-      throw new DomainError('validation_failed', 'the template has other buttons or header', {
-        reason: 'whatsapp_milestone_template_shape',
-      });
-    }
-    // FN3: a payment reminder's QR code pays the company's UPI id, so a template that carries one
-    // is mapped only for a company that has it (Settings › Companies).
-    if (input.milestone === 'payment_due' && template.header === 'image') {
-      const [entity] = await ctx.tx
-        .select({ upiId: schema.entities.upiId })
-        .from(schema.entities)
-        .where(eq(schema.entities.id, input.entityId))
-        .limit(1);
-      if ((entity?.upiId ?? null) === null) {
-        throw new DomainError('validation_failed', 'the company has no UPI id for the QR code', {
-          reason: 'whatsapp_milestone_needs_upi',
-        });
-      }
-    }
-
+    const template =
+      input.templateId === null
+        ? null
+        : await fittingTemplate(ctx, { ...input, templateId: input.templateId });
     const m = schema.whatsappMilestones;
     const [current] = await ctx.tx
       .select({ row: m, templateName: w.name })
       .from(m)
-      .innerJoin(w, eq(w.id, m.templateId))
+      .leftJoin(w, eq(w.id, m.templateId))
       .where(and(eq(m.entityId, input.entityId), eq(m.milestone, input.milestone)))
       .limit(1)
       .for('update', { of: m });
     const after = {
       milestone: input.milestone,
-      templateName: template.name,
+      templateName: template?.name ?? null,
       milestoneActive: input.isActive,
     };
     if (current) {
       const [row] = await ctx.tx
         .update(m)
-        .set({ templateId: template.id, isActive: input.isActive, updatedBy: ctx.principal.id })
+        .set({
+          templateId: template?.id ?? null,
+          isActive: input.isActive,
+          updatedBy: ctx.principal.id,
+        })
         .where(eq(m.id, current.row.id))
         .returning();
       if (!row) throw new DomainError('forbidden', `milestone ${current.row.id} is outside scope`);
@@ -154,7 +177,7 @@ export const setWhatsAppMilestone = defineCommand({
         id: newId(),
         entityId: input.entityId,
         milestone: input.milestone,
-        templateId: template.id,
+        templateId: template?.id ?? null,
         isActive: input.isActive,
         createdBy: ctx.principal.id,
       })

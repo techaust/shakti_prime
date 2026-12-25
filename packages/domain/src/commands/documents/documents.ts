@@ -1,11 +1,13 @@
 import {
   DocumentDto,
+  DocumentRequirementDto,
   DocumentViewDto,
   DomainError,
   FileDocumentInput,
   hasGrant,
   isSensitiveKind,
   newId,
+  SetDocumentRequirementInput,
   UnfileDocumentInput,
   ViewDocumentInput,
   type DocumentKind,
@@ -15,7 +17,7 @@ import { schema } from '@shakti/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
-import { readDocument, toDocumentDto } from '../../queries/documents/documents';
+import { readDocument, toDocumentDto, toRequirementDto } from '../../queries/documents/documents';
 import { scanResultOf, type FileRow } from '../files/shared';
 import { assertEntityInScope } from '../imports/shared';
 
@@ -326,5 +328,109 @@ export const viewDocument = defineCommand({
       });
     }
     return { documentId: document.id, fileId: document.fileId, sensitive: document.sensitive };
+  },
+});
+
+/**
+ * `documents.requirement.set` (an Executive: `documents.write` for every company): adds a
+ * requirement to a flow's step in a company, or changes one, as the caller says. An Add of a
+ * requirement the step already has, turned off or not, is refused and changes nothing. A
+ * requirement is turned off rather than removed, so the seed never brings back one an Executive
+ * took away.
+ */
+export const setDocumentRequirement = defineCommand({
+  name: 'documents.requirement.set',
+  permission: 'documents.write',
+  minScope: 'all',
+  peopleOnly: true,
+  input: SetDocumentRequirementInput,
+  output: DocumentRequirementDto,
+  // Two Executives adding the same requirement at once: the second is told so, as an Add of one
+  // the step has is.
+  constraintReasons: { document_requirements_step_key_unique: 'document_requirement_taken' },
+  auditFields: [
+    'flow',
+    'stepKey',
+    'requirementKey',
+    'mandatory',
+    'acceptedKinds',
+    'position',
+    'active',
+  ],
+  async handler(ctx, input) {
+    assertEntityInScope(ctx.entityIds, input.entityId);
+    const r = schema.documentRequirements;
+    const [before] = await ctx.tx
+      .select()
+      .from(r)
+      .where(
+        and(
+          eq(r.entityId, input.entityId),
+          eq(r.flow, input.flow),
+          eq(r.stepKey, input.stepKey),
+          eq(r.requirementKey, input.requirementKey),
+        ),
+      )
+      .limit(1)
+      .for('update');
+    if (input.mode === 'add' && before !== undefined) {
+      throw new DomainError('conflict', 'the step already has this requirement', {
+        reason: 'document_requirement_taken',
+      });
+    }
+    if (input.mode === 'change' && before === undefined) {
+      throw new DomainError('not_found', 'the step has no such requirement', {
+        reason: 'document_requirement_missing',
+      });
+    }
+    const settings = {
+      mandatory: input.mandatory,
+      acceptedKinds: [...input.acceptedKinds],
+      position: input.position,
+      active: input.active,
+    };
+    const [row] =
+      before === undefined
+        ? await ctx.tx
+            .insert(r)
+            .values({
+              id: newId(),
+              entityId: input.entityId,
+              flow: input.flow,
+              stepKey: input.stepKey,
+              requirementKey: input.requirementKey,
+              ...settings,
+              createdBy: ctx.principal.id,
+              updatedBy: ctx.principal.id,
+            })
+            .returning()
+        : await ctx.tx
+            .update(r)
+            .set({ ...settings, updatedBy: ctx.principal.id })
+            .where(eq(r.id, before.id))
+            .returning();
+    if (!row) throw new DomainError('internal', 'requirement write returned no row');
+    const keyed = {
+      flow: input.flow,
+      stepKey: input.stepKey,
+      requirementKey: input.requirementKey,
+    };
+    ctx.audit({
+      aggregateType: 'document_requirement',
+      aggregateId: row.id,
+      entityId: row.entityId,
+      before:
+        before === undefined
+          ? null
+          : {
+              ...keyed,
+              mandatory: before.mandatory,
+              acceptedKinds: before.acceptedKinds,
+              position: before.position,
+              active: before.active,
+            },
+      after: { ...keyed, ...settings },
+    });
+    return toRequirementDto(row);
   },
 });

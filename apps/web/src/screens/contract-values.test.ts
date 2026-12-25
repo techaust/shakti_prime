@@ -55,6 +55,7 @@ import {
   CMC_RENEW_YEARS_MAX,
   CMC_RENEW_YEARS_MIN,
   MILESTONE_LABEL_MAX,
+  MILESTONE_LABEL_MIN,
   MILESTONE_STEPS_MAX,
   MILESTONE_WAIVE_REASON_MAX,
   MilestoneDueRuleSchema,
@@ -280,6 +281,7 @@ import {
   // F3 field jobs in the app
   SURVEY_FIELDS,
   SURVEY_STATES,
+  BANK_PARTS,
   CLICK_TO_DIAL_FLAG as contractClickToDialFlag,
   HOME_LANE_MARKS_MAX as CONTRACT_LANE_MARKS_MAX,
   HOME_TEAM_NEXT_MAX as CONTRACT_TEAM_NEXT_MAX,
@@ -314,6 +316,7 @@ import {
   ACCOUNT_TYPES,
   ACTIVITY_TYPES,
   CONSENT_CHANNELS,
+  BANK_PART_CODES,
   ENTITY_CHANNEL_KINDS,
   MESSAGING_REFUSALS,
   WHATSAPP_HANDOFF_REASONS,
@@ -440,6 +443,7 @@ import {
   CMC_RENEW_YEARS_MIN as CMC_RENEW_YEARS_MIN_WEB,
   MILESTONE_DUE_RULES as MILESTONE_DUE_RULES_WEB,
   MILESTONE_LABEL_MAX as MILESTONE_LABEL_MAX_WEB,
+  MILESTONE_LABEL_MIN as MILESTONE_LABEL_MIN_WEB,
   MILESTONE_LOAN_GATES as MILESTONE_LOAN_GATES_WEB,
   MILESTONE_REASON_MAX,
   MILESTONE_STEPS_MAX as MILESTONE_STEPS_MAX_WEB,
@@ -649,6 +653,7 @@ describe('the contract values copied for the browser', () => {
     expect(SITE_TYPES).toEqual(SiteTypeSchema.options);
     expect(CUSTOMER_LANGUAGES).toEqual(CustomerLanguageSchema.options);
     expect(CONSENT_CHANNELS).toEqual(ConsentChannelSchema.options);
+    expect(BANK_PART_CODES).toEqual(Object.values(BANK_PARTS));
     expect(ENTITY_CHANNEL_KINDS).toEqual(EntityChannelKindSchema.options);
     expect(MESSAGING_REFUSALS).toEqual(MessagingRefusalSchema.options);
     expect(WHATSAPP_THREAD_HANDLERS).toEqual(WhatsAppThreadHandlerSchema.options);
@@ -818,6 +823,7 @@ describe('the contract values copied for the browser', () => {
     expect(CMC_RENEW_YEARS_MIN_WEB).toBe(CMC_RENEW_YEARS_MIN);
     expect(CMC_RENEW_YEARS_MAX_WEB).toBe(CMC_RENEW_YEARS_MAX);
     expect(MILESTONE_LABEL_MAX_WEB).toBe(MILESTONE_LABEL_MAX);
+    expect(MILESTONE_LABEL_MIN_WEB).toBe(MILESTONE_LABEL_MIN);
     expect(MILESTONE_REASON_MAX).toBe(MILESTONE_WAIVE_REASON_MAX);
     expect(MILESTONE_REASON_MAX).toBe(PROFORMA_CANCEL_REASON_MAX);
     // FN4 stock valuation reconciliation

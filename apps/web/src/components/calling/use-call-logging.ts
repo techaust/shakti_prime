@@ -43,15 +43,8 @@ export interface UnsavedCall {
  * another lead is on its way (`leaving`) nothing is dialled or picked: the person has already
  * turned to that one, and a saved call cannot be taken back. A save that failed is kept for its lead
  * until a call on it is saved, so the screen can say so while another lead is open (`unsaved`).
- * A result an Executive took off the list since the lead was opened is refused: `readAgain` then
- * brings the new list, and nothing is saved until the person chooses from it.
  */
-export function useCallLogging(
-  lead: CallLeadDto | null,
-  leaving: boolean,
-  onSaved: () => void,
-  readAgain: () => void,
-) {
+export function useCallLogging(lead: CallLeadDto | null, leaving: boolean, onSaved: () => void) {
   const t = useTranslations('calling');
   // The number Dial showed, for which lead and when: that moment is the call's start, which
   // calling hours are checked on (DOM-6). It goes when another lead opens: back on this one later,
@@ -144,15 +137,11 @@ export function useCallLogging(
               ...all.filter((call) => call.opportunityId !== opportunityId),
               { entityId, opportunityId, customerName, failure },
             ]);
-            if (failure.error !== 'disposition_not_offered') return;
-            // The dialog asks for the detail of a result that is no longer there.
-            setPicked(undefined);
-            readAgain();
           },
         },
       );
     },
-    [lead, save, t, onSaved, readAgain, number, dialled, settled],
+    [lead, save, t, onSaved, number, dialled, settled],
   );
 
   const pick = useCallback(

@@ -1,8 +1,6 @@
 import type {
   DispositionDto,
   PipelineSettingsDto,
-  PipelineSettingsViewDto,
-  SavePipelineInput,
   StageExitField,
   StageSettingsDto,
   DispositionNextAction,
@@ -11,12 +9,6 @@ import type {
   Segment,
   SystemSizeUnit,
 } from '@shakti/contracts';
-import {
-  FIRST_CONTACT_SLA_MAX,
-  LOCK_HOURS_MAX,
-  PROTECTED_STAGE_KEYS,
-  SEGMENTS,
-} from './contract-values';
 
 // The pipelines settings page's drafts and the command inputs made from them (docs/03-roadmap-appendix/phase1.md
 // §6.6). Pure functions, so the screen and its tests share them. Values are sent as typed; the
@@ -62,258 +54,76 @@ export function districtList(text: string): string[] {
 
 // --- Rows edited and saved as a set -----------------------------------------------------------
 
-/** How many rows of a list differ from the ones saved: new, gone or changed, and their order. */
-export function rowsChanged<T extends { rowId: string }>(
-  saved: readonly T[],
-  now: readonly T[],
-): number {
-  const before = new Map(saved.map((r) => [r.rowId, r]));
-  const after = new Set(now.map((r) => r.rowId));
-  const kept = now.filter((r) => before.has(r.rowId));
-  const changed = kept.filter((r) => JSON.stringify(r) !== JSON.stringify(before.get(r.rowId)));
-  const moved =
-    kept.map((r) => r.rowId).join() !==
-    saved
-      .filter((r) => after.has(r.rowId))
-      .map((r) => r.rowId)
-      .join();
-  return now.length - kept.length + (saved.length - kept.length) + changed.length + (moved ? 1 : 0);
+/** A set of rows as it stands on the screen, beside the set last read or saved. */
+export interface EditedRows<T> {
+  rows: T[];
+  saved: readonly T[];
+}
+
+/** The rows as they were read or saved, with nothing changed yet. */
+export function edited<T>(rows: T[]): EditedRows<T> {
+  return { rows, saved: rows };
+}
+
+/**
+ * The rows once `sent` is stored as `stored`: as stored when nothing changed since Save was
+ * pressed; else what was typed meanwhile stays, still to be saved.
+ */
+export function savedAs<T>(now: EditedRows<T>, sent: readonly T[], stored: T[]): EditedRows<T> {
+  return now.rows === sent ? edited(stored) : { rows: now.rows, saved: sent };
+}
+
+/** Whether the screen holds a change that would be lost; one put back by hand is none. */
+export function hasUnsaved<T>({ rows, saved }: EditedRows<T>): boolean {
+  return rows !== saved && JSON.stringify(rows) !== JSON.stringify(saved);
 }
 
 // --- Pipelines and stages --------------------------------------------------------------------
 
-/** A stage as a row of the form: a new one has no id until it is saved. */
-export interface StageDraft {
-  rowId: string;
-  id: string | null;
-  key: string | null;
-  kind: StageSettingsDto['kind'];
-  name: string;
-  requiredFields: StageExitField[];
+/**
+ * The `crm.pipeline.update` fields that differ from the pipeline as typed; undefined when none
+ * does. An empty time limit sets none; a box that is not a whole number is sent as such, so the
+ * contract answers with the field it is about.
+ */
+export function pipelineChanges(
+  pipeline: Pick<PipelineSettingsDto, 'name' | 'lockHours' | 'firstContactSlaMinutes'>,
+  typed: { name: string; lockHours: string; firstContactSlaMinutes: string },
+): { name?: string; lockHours?: number; firstContactSlaMinutes?: number | null } | undefined {
+  const changes: { name?: string; lockHours?: number; firstContactSlaMinutes?: number | null } = {};
+  const name = typed.name.trim();
+  if (name !== pipeline.name) changes.name = name;
+  const lock = wholeOrEmpty(typed.lockHours) ?? Number.NaN;
+  if (lock !== pipeline.lockHours) changes.lockHours = lock;
+  const sla = wholeOrEmpty(typed.firstContactSlaMinutes);
+  if (sla !== pipeline.firstContactSlaMinutes) changes.firstContactSlaMinutes = sla;
+  return Object.keys(changes).length === 0 ? undefined : changes;
 }
 
-/** A pipeline as its form holds it, saved whole (`crm.pipeline.save`). */
-export interface PipelineForm {
-  name: string;
-  firstContactSlaMinutes: string;
-  lockHours: string;
-  /** The open stages in their order, the new ones among them. */
-  stages: StageDraft[];
-  /** The stages that go when the form is saved. */
-  removed: StageDraft[];
-  /** Won and Lost, which stay last. */
-  closing: StageDraft[];
-}
-
-const stageDraft = (stage: StageSettingsDto, rowId = stage.id): StageDraft => ({
-  rowId,
-  id: stage.id,
-  key: stage.key,
-  kind: stage.kind,
-  name: stage.name,
-  requiredFields: stage.requiredFields,
-});
-
-/** The form of a pipeline as it was read. */
-export function pipelineForm({ pipeline, stages }: PipelineSettingsViewDto): PipelineForm {
-  return {
-    name: pipeline.name,
-    firstContactSlaMinutes:
-      pipeline.firstContactSlaMinutes === null ? '' : String(pipeline.firstContactSlaMinutes),
-    lockHours: String(pipeline.lockHours),
-    stages: stages.filter((s) => s.kind === 'open').map((s) => stageDraft(s)),
-    removed: [],
-    closing: stages.filter((s) => s.kind !== 'open').map((s) => stageDraft(s)),
-  };
-}
-
-/** How many things differ: each name, each stage's needs, each time, each stage, and the order. */
-export function pipelineFormChanges(saved: PipelineForm, now: PipelineForm): number {
-  const before = new Map([...saved.stages, ...saved.closing].map((s) => [s.rowId, s]));
-  let count = 0;
-  for (const field of ['name', 'firstContactSlaMinutes', 'lockHours'] as const) {
-    if (now[field].trim() !== saved[field]) count += 1;
-  }
-  for (const stage of [...now.stages, ...now.closing]) {
-    const was = before.get(stage.rowId);
-    if (was === undefined) {
-      count += 1;
-      continue;
-    }
-    if (stage.name.trim() !== was.name) count += 1;
-    if (stage.requiredFields.join() !== was.requiredFields.join()) count += 1;
-  }
-  const order = (form: PipelineForm) =>
-    form.stages.map((s) => s.rowId).filter((id) => before.has(id));
-  const kept = new Set(order(now));
-  const moved = order(saved)
-    .filter((id) => kept.has(id))
-    .join();
-  return count + now.removed.length + (moved === order(now).join() ? 0 : 1);
-}
-
-/** Why a stage has to stay, for what the page can know before it is saved; undefined if it may go. */
-export function stageStays(
-  stage: Pick<StageDraft, 'id' | 'key'>,
-  index: number,
-  /** Leads by stage id, the ones to follow up later too; null when they cannot be read. */
-  leads: Readonly<Record<string, number>> | null,
-): { because: 'kept' | 'first' } | { because: 'leads'; count: number } | undefined {
-  if (stage.id === null) return undefined;
-  const kept: readonly string[] = PROTECTED_STAGE_KEYS;
-  if (stage.key !== null && kept.includes(stage.key)) return { because: 'kept' };
-  if (index === 0) return { because: 'first' };
-  const count = leads?.[stage.id] ?? 0;
-  return count === 0 ? undefined : { because: 'leads', count };
-}
-
-/** The form with the stage at `index` taken out: a new one is gone, another goes with Save. */
-export function withoutStage(form: PipelineForm, index: number): PipelineForm {
-  const stage = form.stages[index];
-  if (stage === undefined) return form;
-  return {
-    ...form,
-    stages: form.stages.filter((s) => s !== stage),
-    removed: stage.id === null ? form.removed : [...form.removed, stage],
-  };
-}
-
-/** The form with a removed stage back, after the last stage that stood before it in `saved`. */
-export function withStageBack(
-  saved: PipelineForm,
-  form: PipelineForm,
-  rowId: string,
-): PipelineForm {
-  const stage = form.removed.find((s) => s.rowId === rowId);
-  if (stage === undefined) return form;
-  const order = saved.stages.map((s) => s.rowId);
-  const before = new Set(order.slice(0, order.indexOf(rowId)));
-  const at = form.stages.findLastIndex((s) => before.has(s.rowId)) + 1;
-  return {
-    ...form,
-    stages: [...form.stages.slice(0, at), stage, ...form.stages.slice(at)],
-    removed: form.removed.filter((s) => s !== stage),
-  };
-}
-
-/** What is wrong with the form before it is sent, by the id of the row or the name of the box. */
-export type PipelineProblem = 'nameShort' | 'nameTwice' | 'notMinutes' | 'notHours';
-
-export function pipelineProblems(form: PipelineForm): Map<string, PipelineProblem> {
-  const problems = new Map<string, PipelineProblem>();
-  const whole = (text: string, max: number) => {
-    const n = wholeOrEmpty(text);
-    return n !== null && n >= 1 && n <= max;
-  };
-  if (form.name.trim().length < 2) problems.set('name', 'nameShort');
-  const seen = new Set<string>();
-  for (const { rowId, name } of [...form.stages, ...form.closing]) {
-    const key = name.trim().toLowerCase();
-    if (key.length < 2) problems.set(rowId, 'nameShort');
-    else if (seen.has(key)) problems.set(rowId, 'nameTwice');
-    seen.add(key);
-  }
-  if (
-    form.firstContactSlaMinutes.trim() !== '' &&
-    !whole(form.firstContactSlaMinutes, FIRST_CONTACT_SLA_MAX)
-  ) {
-    problems.set('firstContactSlaMinutes', 'notMinutes');
-  }
-  if (!whole(form.lockHours, LOCK_HOURS_MAX)) problems.set('lockHours', 'notHours');
-  return problems;
+/** The stages with a new one placed as the last open stage, before Won and Lost. */
+export function withStage(
+  stages: readonly StageSettingsDto[],
+  stage: StageSettingsDto,
+): StageSettingsDto[] {
+  const open = stages.filter((s) => s.kind === 'open');
+  const closing = stages.filter((s) => s.kind !== 'open');
+  return [...open, stage, ...closing];
 }
 
 /**
- * The `crm.pipeline.save` input: the pipeline as it was opened and the rows of the form. The
- * removed stages stand after the ones that stay, so that a stage which was first and is not any
- * more is judged by how the pipeline ends. `rows` names the row of each place, for the refusal
- * that is about one of them (`stages.2.name`).
+ * The `crm.stage.update` fields that differ from the stage as edited; undefined when none does.
+ * A Won or Lost stage has no exit rules, so only its name is compared.
  */
-export function savePipelineInput(
-  { pipeline, stages }: PipelineSettingsViewDto,
-  form: PipelineForm,
-): { input: SavePipelineInput; rows: string[] } {
-  const kept = (s: StageDraft) => ({
-    removed: false as const,
-    id: s.id,
-    name: s.name.trim(),
-    requiredFields: s.requiredFields,
-  });
-  return {
-    input: {
-      pipelineId: pipeline.id,
-      opened: {
-        name: pipeline.name,
-        lockHours: pipeline.lockHours,
-        firstContactSlaMinutes: pipeline.firstContactSlaMinutes,
-        stages: stages.map(({ id, name, requiredFields }) => ({ id, name, requiredFields })),
-      },
-      name: form.name.trim(),
-      lockHours: wholeOrEmpty(form.lockHours) ?? Number.NaN,
-      firstContactSlaMinutes: wholeOrEmpty(form.firstContactSlaMinutes),
-      stages: [
-        ...form.stages.map(kept),
-        ...form.removed.flatMap((s) =>
-          s.id === null ? [] : [{ removed: true as const, id: s.id }],
-        ),
-        ...form.closing.map(kept),
-      ],
-    },
-    rows: [...form.stages, ...form.removed, ...form.closing].map((s) => s.rowId),
-  };
-}
-
-/** The form as it was stored: each row keeps its place on the page, and a new stage has its id. */
-export function savedPipelineForm(sent: PipelineForm, view: PipelineSettingsViewDto): PipelineForm {
-  const rows = [...sent.stages, ...sent.closing];
-  const stored = pipelineForm(view);
-  const named = (list: StageDraft[], from: number) =>
-    list.map((s, i) => ({ ...s, rowId: rows[from + i]?.rowId ?? s.rowId }));
-  return {
-    ...stored,
-    stages: named(stored.stages, 0),
-    closing: named(stored.closing, sent.stages.length),
-  };
-}
-
-/** What was typed while the form was being saved, on top of what was stored. */
-export function typedOntoPipeline(typed: PipelineForm, stored: PipelineForm): PipelineForm {
-  const known = new Map(stored.stages.map((s) => [s.rowId, s]));
-  const withId = (s: StageDraft) => ({
-    ...s,
-    id: known.get(s.rowId)?.id ?? s.id,
-    key: known.get(s.rowId)?.key ?? s.key,
-  });
-  return {
-    ...typed,
-    stages: typed.stages.map(withId),
-    removed: typed.removed.filter((s) => known.has(s.rowId)).map(withId),
-  };
-}
-
-/** A pipeline's name on these pages: its business line's, with the company when it is one's own. */
-export function pipelineLabels<
-  P extends Pick<PipelineSettingsDto, 'entityId' | 'segment' | 'name'>,
->(
-  pipelines: readonly P[],
-  lineName: (segment: Segment) => string,
-  /** The words for one company's own: "Farmer pumps, RCREF". */
-  ownName: (line: string, entityId: number) => string,
-): { pipeline: P; label: string }[] {
-  const place = (p: P) => (p.entityId === null ? 0 : SEGMENTS.length) + SEGMENTS.indexOf(p.segment);
-  const named = [...pipelines]
-    .sort((a, b) => place(a) - place(b) || a.name.localeCompare(b.name, 'en'))
-    .map((pipeline) => {
-      const line = lineName(pipeline.segment);
-      const label = pipeline.entityId === null ? line : ownName(line, pipeline.entityId);
-      return { pipeline, label };
-    });
-  // Two pipelines of one line and one company go by their own names.
-  return named.map((one) =>
-    named.some((other) => other !== one && other.label === one.label)
-      ? { ...one, label: one.pipeline.name }
-      : one,
-  );
+export function stageChanges(
+  stage: Pick<StageSettingsDto, 'name' | 'kind' | 'requiredFields'>,
+  edited: { name: string; requiredFields: readonly StageExitField[] },
+): { name?: string; requiredFields?: StageExitField[] } | undefined {
+  const changes: { name?: string; requiredFields?: StageExitField[] } = {};
+  const name = edited.name.trim();
+  if (name !== stage.name) changes.name = name;
+  if (stage.kind === 'open' && edited.requiredFields.join(',') !== stage.requiredFields.join(',')) {
+    changes.requiredFields = [...edited.requiredFields];
+  }
+  return Object.keys(changes).length === 0 ? undefined : changes;
 }
 
 // --- Call outcomes ----------------------------------------------------------------------------
@@ -344,44 +154,13 @@ export function nextFreeKey(drafts: readonly Pick<OutcomeDraft, 'key'>[]): numbe
   return undefined;
 }
 
-export type OutcomeProblem = 'labelShort' | 'labelTwice' | 'keyTwice';
-
-/** What is wrong with the call results before they are sent, by row; each says one thing. */
-export function outcomeProblems(drafts: readonly OutcomeDraft[]): Map<string, OutcomeProblem> {
-  const problems = new Map<string, OutcomeProblem>();
-  const keys = new Set<number>();
-  const labels = new Set<string>();
-  for (const { rowId, key, label } of drafts) {
-    const name = label.trim().toLowerCase();
-    if (name.length < 2) problems.set(rowId, 'labelShort');
-    else if (labels.has(name)) problems.set(rowId, 'labelTwice');
-    else if (keys.has(key)) problems.set(rowId, 'keyTwice');
-    keys.add(key);
-    labels.add(name);
-  }
-  return problems;
-}
-
-/** The rows with the codes they were stored under, which a row keeps when it is saved again. */
-export function withCodes(
-  drafts: readonly OutcomeDraft[],
-  sent: readonly OutcomeDraft[],
-  stored: readonly Pick<DispositionDto, 'code'>[],
-): OutcomeDraft[] {
-  const codes = new Map(sent.map((d, i) => [d.rowId, stored[i]?.code]));
-  return drafts.map((d) => ({ ...d, code: codes.get(d.rowId) ?? d.code }));
-}
-
 /** The `crm.disposition.set` input for a scope and its rows as on screen. */
 export function dispositionsInput(
   scope: { entityId: number | null; segment: Segment | null },
-  /** The rows of the list the form was opened on, or last saved as. */
-  opened: readonly string[],
   drafts: readonly OutcomeDraft[],
 ) {
   return {
     ...scope,
-    opened: [...opened],
     dispositions: drafts.map((d) => ({
       key: d.key,
       ...(d.code === undefined ? {} : { code: d.code }),
@@ -494,9 +273,22 @@ export function ruleInput(d: RuleDraft): { factor: ScoreFactor; match: object; p
 /** The whole `crm.score_rule.set` input for a scope. */
 export function scoreRulesInput(
   scope: { entityId: number | null; segment: Segment | null },
-  /** The lines the form was opened on, or last saved as. */
-  opened: readonly string[],
   drafts: readonly RuleDraft[],
 ) {
-  return { ...scope, opened: [...opened], rules: drafts.map(ruleInput) };
+  return { ...scope, rules: drafts.map(ruleInput) };
+}
+
+/** A scope chosen on screen, from the two pickers' values (`group` and `all` mean none). */
+export function scopeOf(
+  company: string,
+  segment: string,
+): {
+  entityId: number | null;
+  segment: Segment | null;
+} {
+  const entityId = company === 'group' ? null : Number(company);
+  return {
+    entityId: Number.isInteger(entityId) ? entityId : null,
+    segment: segment === 'all' ? null : (segment as Segment),
+  };
 }

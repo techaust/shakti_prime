@@ -899,6 +899,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.target_caller_ok(uuid,smallint,uuid)',
       // A team's figures: the work done while a person was in it (team-membership.test.ts).
       'app.team_actuals(smallint,uuid,timestamp with time zone,timestamp with time zone)',
+      // The GST rates and splits no paper carries, which Prices and tax offers to take back.
+      'app.unused_tax_rows()',
       'app.user_is_active(uuid)',
       // Whether every company of a person is being viewed, for Team members (ADR 0016).
       'app.user_roles_outside_request(uuid)',

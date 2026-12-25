@@ -3,23 +3,26 @@ import { ItemCategorySchema, ItemUnitSchema, MoneySchema } from '../catalogue/en
 import { SegmentSchema, StageKindSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { LeadSortSchema, PriceSortSchema, UserSortSchema } from './list-sort';
-import { SessionDto, UserDto } from './user';
+import { PeopleFilterShape, PeopleViewSchema, PersonRowDto } from './people';
+import { SessionDto } from './user';
 
 /** A page of a keyset-paginated list: `nextCursor` is null on the last page (docs/06-api.md §1). */
 export const pageOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), nextCursor: z.string().nullable() }).strict();
 
-/** Admin › Team members: staff users with their roles, a page at a time. */
-export const UserPageDto = pageOf(UserDto);
+/** Admin › People: staff users with their roles and what each needs, a page at a time. */
+export const UserPageDto = pageOf(PersonRowDto);
 export type UserPageDto = z.infer<typeof UserPageDto>;
 
-/** Admin › Team members › Sign-ins: one person's sessions, newest first. */
+/** Admin › People: one person's sign-ins, newest first. */
 export const SessionListDto = z.array(SessionDto);
 export type SessionListDto = z.infer<typeof SessionListDto>;
 
-/** Filters of the users list: by name unless another order is asked for. */
+/** Filters of the users list: everyone, by name, unless a view, a filter or an order is asked for. */
 export const ListUsersInput = z
   .object({
+    ...PeopleFilterShape,
+    view: PeopleViewSchema.default('all'),
     cursor: z.string().max(512).optional(),
     limit: z.number().int().min(1).max(100).default(50),
     sort: UserSortSchema.optional(),

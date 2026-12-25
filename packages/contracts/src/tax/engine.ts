@@ -44,6 +44,16 @@ export const TaxRateRowSchema = z
   .strict();
 export type TaxRateRow = z.infer<typeof TaxRateRowSchema>;
 
+/**
+ * A GST rate as a person reads it: `lastDay` is the last day it applies, null while it applies until
+ * changed. The engine's row above keeps the first day it no longer applies; only
+ * `packages/domain/src/tax/last-day.ts` turns one into the other.
+ */
+export const TaxRateDto = TaxRateRowSchema.omit({ effectiveTo: true })
+  .extend({ lastDay: CalendarDateSchema.nullable() })
+  .strict();
+export type TaxRateDto = z.infer<typeof TaxRateDto>;
+
 /** One `composite_supply_rules` row: the goods and services shares and their rates. */
 export const CompositeRuleRowSchema = z
   .object({
@@ -58,6 +68,12 @@ export const CompositeRuleRowSchema = z
   })
   .strict();
 export type CompositeRuleRow = z.infer<typeof CompositeRuleRowSchema>;
+
+/** A split as a person reads it, with its last day as `TaxRateDto` has it. */
+export const CompositeRuleDto = CompositeRuleRowSchema.omit({ effectiveTo: true })
+  .extend({ lastDay: CalendarDateSchema.nullable() })
+  .strict();
+export type CompositeRuleDto = z.infer<typeof CompositeRuleDto>;
 
 export const SupplyKindSchema = z.enum(['intra', 'inter']);
 export type SupplyKind = z.infer<typeof SupplyKindSchema>;

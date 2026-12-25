@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, jsonb, pgTable, smallint, text } from 'drizzle-orm/pg-core';
+import { boolean, check, jsonb, pgTable, smallint, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { actors, archivable, timestamps } from './columns';
 
 /**
@@ -46,6 +46,10 @@ export const entities = pgTable(
       'entities_gstin_check',
       sql`${t.gstin} is null or ${t.gstin} ~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'`,
     ),
+    // Each company files under its own GSTIN.
+    uniqueIndex('entities_gstin_unique')
+      .on(t.gstin)
+      .where(sql`${t.gstin} is not null`),
     check('entities_pin_check', sql`${t.pin} is null or ${t.pin} ~ '^[1-9][0-9]{5}$'`),
     check('entities_phone_check', sql`${t.phone} is null or ${t.phone} ~ '^\\+[1-9]\\d{6,14}$'`),
     check(

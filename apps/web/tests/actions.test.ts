@@ -1,5 +1,5 @@
 import { closeAuthDb } from '@shakti/db/auth';
-import { hasGrant, newId, type Principal } from '@shakti/contracts';
+import { hasGrant, newId, STAFF_ROLE_KEYS, type Principal } from '@shakti/contracts';
 import { closeOutboxDb } from '@shakti/db/outbox';
 import {
   asMigrator,
@@ -102,7 +102,7 @@ const {
   reopenOpportunity,
   winOpportunity,
 } = await import('../src/actions/crm');
-const { listEntities, updateEntity } = await import('../src/actions/org');
+const { listEntities, loadCompanyNumbers, updateEntity } = await import('../src/actions/org');
 const {
   listAccountThreads,
   loadThread,
@@ -140,7 +140,8 @@ const {
   loadTeams,
   renameTeam,
 } = await import('../src/actions/teams');
-const { setCompositeRule, setTaxRate } = await import('../src/actions/tax');
+const { setCompositeRule, setTaxRate, takeBackCompositeRule, takeBackTaxRate } =
+  await import('../src/actions/tax');
 const { saveTheme } = await import('../src/actions/profile');
 const { defaultAuthDeps } = await import('../src/auth/deps');
 const { auditChanges } = await import('../src/screens/audit');
@@ -481,7 +482,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     const bad = { ...lead(1), contact: { name: 'Field check customer', phone: '12' } };
     await expect(createLead(bad)).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
+      error: 'phone_invalid',
       field: 'contact.phone',
     });
   });
@@ -1075,6 +1076,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(inviteUser({ ...invite, email: active.email })).resolves.toEqual({
       ok: false,
       error: 'invite_email_taken',
+      field: 'email',
     });
   });
 
@@ -1144,18 +1146,94 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('executive');
     await expect(updateEntity({ entityId: 1, upiId: 'not a upi' })).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
+      error: 'upi_id_invalid',
       field: 'upiId',
     });
     // Entity 1 is registered in state 08: a GSTIN of another state is named under the GSTIN.
     await expect(
-      updateEntity({ entityId: 1, gstin: '27ABCDE1234F1Z5' }, crypto.randomUUID()),
+      updateEntity({ entityId: 1, gstin: '27ABCDE1234F1Z0' }, crypto.randomUUID()),
     ).resolves.toEqual({ ok: false, error: 'gstin_state_mismatch', field: 'gstin' });
-    await expect(updateEntity({ entityId: 1, pin: '12345' })).resolves.toEqual({
+  });
+
+  it('say of each value of a company, a bank account and an invitation what is wrong (M4)', async () => {
+    request.principal = await createTestPrincipal('executive');
+    const bank = {
+      bankName: 'State Bank of India',
+      accountNumber: '301872645',
+      ifsc: 'SBIN0011528',
+      branch: 'Vaishali Nagar',
+    };
+    // As its form shows it where no account is recorded yet.
+    const seen = { bankName: null, accountNumber: null, ifsc: null, branch: null };
+    const wrong: [Record<string, unknown>, string, string][] = [
+      [{ brandName: 'S' }, 'brandName', 'brand_name_invalid'],
+      [{ gstin: '08ABCDE1234F1Z5' }, 'gstin', 'gstin_invalid'],
+      [{ stateCode: '39' }, 'stateCode', 'gst_state_invalid'],
+      [{ addressLine1: 'P' }, 'addressLine1', 'address_line_invalid'],
+      [{ city: 'J' }, 'city', 'city_invalid'],
+      [{ pin: '12' }, 'pin', 'pin_invalid'],
+      [{ phone: '12345' }, 'phone', 'phone_invalid'],
+      [{ email: 'office at shakti' }, 'email', 'email_invalid'],
+      [{ website: 'shakti supreme' }, 'website', 'website_invalid'],
+      [
+        { seen, bankDetails: { ...bank, bankName: 'S' } },
+        'bankDetails.bankName',
+        'bank_name_invalid',
+      ],
+      [
+        { seen, bankDetails: { ...bank, accountNumber: '3018x' } },
+        'bankDetails.accountNumber',
+        'account_number_invalid',
+      ],
+      [{ seen, bankDetails: { ...bank, ifsc: 'SBIN1' } }, 'bankDetails.ifsc', 'ifsc_invalid'],
+      [
+        { seen, bankDetails: { ...bank, branch: 'V' } },
+        'bankDetails.branch',
+        'bank_branch_invalid',
+      ],
+    ];
+    for (const [value, field, error] of wrong) {
+      await expect(updateEntity({ entityId: 1, ...value }), field).resolves.toEqual({
+        ok: false,
+        error,
+        field,
+      });
+    }
+    // Two at once: the first, and the other beside it (N3).
+    const both = { seen, bankDetails: { ...bank, accountNumber: '3018x', ifsc: 'SBIN1' } };
+    await expect(updateEntity({ entityId: 1, ...both })).resolves.toEqual({
       ok: false,
-      error: 'validation_failed',
-      field: 'pin',
+      error: 'account_number_invalid',
+      field: 'bankDetails.accountNumber',
+      others: [{ field: 'bankDetails.ifsc', error: 'ifsc_invalid' }],
     });
+    const invitation = {
+      email: 'new.person@shakti.test',
+      displayName: 'New Person',
+      entityRoles: [{ entityId: 1, roleKey: 'accounts' }],
+    };
+    await expect(inviteUser({ ...invitation, email: 'new.person' })).resolves.toEqual({
+      ok: false,
+      error: 'email_invalid',
+      field: 'email',
+    });
+    await expect(inviteUser({ ...invitation, displayName: 'N' })).resolves.toEqual({
+      ok: false,
+      error: 'person_name_invalid',
+      field: 'displayName',
+    });
+  });
+
+  it('give a company’s numbers to who may change them, and to no other role (D9)', async () => {
+    request.principal = await createTestPrincipal('executive', [1]);
+    expect(ok(await loadCompanyNumbers({ entityId: 1 }))).toHaveProperty('outOfUse');
+    for (const role of STAFF_ROLE_KEYS.filter((r) => r !== 'executive')) {
+      request.principal = await createTestPrincipal(role, [1]);
+      await expect(loadCompanyNumbers({ entityId: 1 }), role).resolves.toEqual({
+        ok: false,
+        error: 'forbidden',
+      });
+    }
   });
 
   it('read price lists and prices, and keep price changes to an Executive', async () => {
@@ -1209,7 +1287,7 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
       await setTaxRate({ hsn: code, ratePct: '12.00', effectiveFrom: farDay(0) }, newId()),
     );
     created.rates.push(rate.id);
-    expect(rate).toMatchObject({ hsn: code, ratePct: '12.00', effectiveTo: null });
+    expect(rate).toMatchObject({ hsn: code, ratePct: '12.00', lastDay: null });
     await expect(
       setTaxRate({ hsn: code, itemId: newId(), ratePct: '12.00', effectiveFrom: farDay(1) }),
     ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
@@ -1230,6 +1308,42 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
     ).resolves.toEqual({ ok: false, error: 'unauthorized' });
   });
 
+  it('takes back a rate and a split nobody has used, and says what a wrong date is (D2, M4)', async () => {
+    request.principal = await createTestPrincipal('accounts');
+    const code = hsn();
+    const first = ok(
+      await setTaxRate({ hsn: code, ratePct: '12.00', effectiveFrom: farDay(0) }, newId()),
+    );
+    const mistyped = ok(
+      await setTaxRate({ hsn: code, ratePct: '81.00', effectiveFrom: farDay(5) }, newId()),
+    );
+    created.rates.push(first.id, mistyped.id);
+    const taken = { taxRateId: mistyped.id, reason: 'Typed 81 for 18' };
+    await expect(takeBackTaxRate({ ...taken, reason: ' ' })).resolves.toEqual({
+      ok: false,
+      error: 'reason_too_short',
+      field: 'reason',
+    });
+    request.principal = await createTestPrincipal('general_manager', [1]);
+    await expect(takeBackTaxRate(taken)).resolves.toEqual({ ok: false, error: 'forbidden' });
+    request.principal = await createTestPrincipal('accounts');
+    const key = newId();
+    const answer = { ok: true, data: { id: mistyped.id, goesOnId: first.id } };
+    await expect(takeBackTaxRate(taken, key)).resolves.toEqual(answer);
+    // The same press again is answered from its key.
+    await expect(takeBackTaxRate(taken, key)).resolves.toEqual(answer);
+    await expect(takeBackTaxRate(taken)).resolves.toEqual({ ok: false, error: 'tax_row_gone' });
+    await expect(
+      takeBackCompositeRule({ compositeRuleId: newId(), reason: 'Not there' }),
+    ).resolves.toEqual({ ok: false, error: 'tax_row_gone' });
+    await expect(
+      setTaxRate({ hsn: code, ratePct: '5.00', effectiveFrom: farDay(9), lastDay: farDay(8) }),
+    ).resolves.toEqual({ ok: false, error: 'last_day_too_soon', field: 'lastDay' });
+    await expect(
+      setTaxRate({ hsn: '12', ratePct: '5.00', effectiveFrom: farDay(9) }),
+    ).resolves.toEqual({ ok: false, error: 'hsn_invalid', field: 'hsn' });
+  });
+
   it('setCompositeRule records a split for Accounts and refuses shares that miss 100', async () => {
     request.principal = await createTestPrincipal('accounts');
     const split = {
@@ -1240,20 +1354,17 @@ describe('tax and appearance actions answer a result, never a thrown error', () 
       servicesRatePct: '18.00',
     };
     const rule = ok(
-      await setCompositeRule(
-        { ...split, effectiveFrom: farDay(10), effectiveTo: farDay(20) },
-        newId(),
-      ),
+      await setCompositeRule({ ...split, effectiveFrom: farDay(10), lastDay: farDay(19) }, newId()),
     );
     created.rules.push(rule.id);
-    expect(rule).toMatchObject({ goodsSharePct: '70.00', effectiveTo: farDay(20) });
+    expect(rule).toMatchObject({ goodsSharePct: '70.00', lastDay: farDay(19) });
     await expect(
       setCompositeRule({ ...split, servicesSharePct: '20.00', effectiveFrom: farDay(30) }),
-    ).resolves.toMatchObject({ ok: false, error: 'validation_failed' });
+    ).resolves.toEqual({ ok: false, error: 'shares_not_whole', field: 'servicesSharePct' });
 
     request.principal = await createTestPrincipal('general_manager', [1]);
     await expect(
-      setCompositeRule({ ...split, effectiveFrom: farDay(40), effectiveTo: farDay(50) }),
+      setCompositeRule({ ...split, effectiveFrom: farDay(40), lastDay: farDay(49) }),
     ).resolves.toEqual({ ok: false, error: 'forbidden' });
   });
 

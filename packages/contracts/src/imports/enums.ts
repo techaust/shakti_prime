@@ -341,6 +341,8 @@ export const ImportRowErrorCodeSchema = z.enum([
   'invalid',
   'too_long',
   'phone_invalid',
+  // Of the wrong shape, or its last character does not check the others.
+  'gstin_invalid',
   'pipeline_unknown',
   'source_unknown',
   'commit_failed',
