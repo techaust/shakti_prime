@@ -516,13 +516,15 @@ Seat 14 stands still at its account's limit; its journeys and suites were runnin
 - **Clashes git does not show:** a script lists every line of either side the joined files lack, and every line one side took out that is still there; each is in the tables above.
 - **A sign-in the night closes:** `mobile-auth.test.ts` has a case on real Postgres: ordered before the night, ordered after it, and never ordered. Not run yet.
 - **Tests added:** `lost-phone.test.tsx` (9), `incidents/page.test.tsx` (7); `field-phones.spec.ts` follows the band and both ways back.
-- **Checks on `47f3da638`:** unit tests: field 855, contracts 406, ui 309, copy-lint 20, tokens 218, db 259, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,931, web 5,745 (1 skipped), none failed. The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass. Typecheck of contracts, db, domain, field and web, the lint of the folders touched and copy-lint pass.
+- **Checks after both merges,** on `457b97f35` and `d13bce72e`: typecheck 12 of 12, the whole lint, `format:check`, copy-lint, the build; `db:generate`, `db:docs` and `machines:docs` find nothing. Unit tests: field 855, contracts 410, ui 313, copy-lint 20, tokens 218, db 259, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,945, none failed; web 6,690 of 6,695 with 1 skipped and 4 failed, all four run again and passing on `d13bce72e`: two were this slice's to settle (the menu's name Staff did not find Phones for a Project Manager; a stand-in notice had no `phone`), two are Calling's own test of a late answer, red only beside the others. The random orders of a claim, 1 to 20,000, and the random days, 1 to 120,000 and the 16 listed, pass on `47f3da638`; nothing of the field app has changed since.
+- **`js-budget`:** seven pages are over their limit, each by what `join/two` alone measures at that commit (`fu-web-types.md`: `/leads/new` 189.0, `/targets` 189.7, `/settings/notifications` 188.0 and the rest), and `join/two` has mended them since (`eaeebb1a2`, `3bd0d6d36`, `620bfcfc3`). `/hr/phones` and `/hr/phones/[id]` are within theirs. No limit is raised.
+- **Seen red** with its line taken out, each of six: the entry that opens by itself, the dialog that knows of the phone, the way to an entry that is there, the phone read for who may write alone, the link for who may open phones alone, the order taken back.
 
 **Where it stands**
 - **Done:** both merges, the register, the notice centre, the words, the migrations' comparison, the rules, the field app's runs (after the first merge).
-- **Not done:** the suites on real Postgres; the journeys; the whole lint, `format:check`, build and `js-budget`; the pictures.
+- **Not done:** the suites on real Postgres (running on a database of their own, 54334); the journeys; the pictures.
 - **Failed last:** nothing.
-- **Next step:** the unit tests, the whole lint and the build on the last commit, then a fresh database for `pnpm test:security` and one for the journeys.
+- **Next step:** read the suite's result (`pnpm test:security` on an empty database), then an empty one for the journeys: `field-phones`, `privacy`, `settings-people`, `person-leaves`, `hr`, `notifications`, `shell-panels`.
 - **Not on GitHub:** nothing. The database 54331 is empty.
 
 ## Review
