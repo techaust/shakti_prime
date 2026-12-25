@@ -285,6 +285,8 @@ export const SHARED_CONSTRAINT_REASONS: Readonly<Record<string, string>> = {
   sales_order_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
   sales_order_lines_composite_rule_fk: 'tax_changed_meanwhile',
   po_lines_tax_rate_id_tax_rates_id_fk: 'tax_changed_meanwhile',
+  // Any way a number comes in, while a secret of the stopped numbers is missing (deploy.md §5).
+  whatsapp_stop_key_missing: 'new_numbers_cannot_be_saved',
 };
 
 /** A PostgreSQL SQLSTATE: five digits or capitals. Driver codes such as ECONNREFUSED are not. */

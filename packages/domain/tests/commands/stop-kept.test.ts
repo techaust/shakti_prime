@@ -320,6 +320,21 @@ describe('a number that leaves', () => {
     expect(await stopped(stopping)).toBe(true);
   });
 
+  it('is refused with another number’s sign', async () => {
+    const [one, two] = [await whoStopped(), await whoStopped()];
+    const ids = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from contact_phones where contact_id = any (${[one.person, two.person]}::uuid[])`,
+    );
+    const signs = Object.fromEntries(ids.map((p) => [p.id, stopSignsOf(one.phone)]));
+    await expect(
+      asMigrator(
+        (m) => m`select app.keep_whatsapp_stops(${ids.map((p) => p.id)}::uuid[],
+                          ${[one.threadId, two.threadId]}::uuid[], ${m.json(signs)}, true)`,
+      ),
+    ).rejects.toMatchObject({ constraint_name: 'whatsapp_stop_sign_repeated' });
+  });
+
   it('cannot be deleted or changed past the function that keeps its sign, whoever tries', async () => {
     const c = await whoStopped();
     const tries = [
@@ -444,6 +459,18 @@ describe('a stopped number that comes back', () => {
     },
   );
 
+  it('stands as stopped in a chat it opens later, which says so itself', async () => {
+    const e164 = await forgotten();
+    await run(caller, createLead, leadInput(e164));
+    const chat = await receive(e164, 3);
+    expect(chat.optedOut).toBe(true);
+    const [thread] = await asMigrator(
+      (m) => m<{ stopped: boolean }[]>`
+        select opted_out_at is not null as stopped from whatsapp_threads where id = ${chat.threadId}`,
+    );
+    expect(thread?.stopped).toBe(true);
+  });
+
   it('leaves its sign again when it goes again', async () => {
     const e164 = await forgotten();
     const lead = await run<CreateLeadResultDto>(caller, createLead, leadInput(e164));
@@ -564,6 +591,7 @@ describe('a stopped number that comes back', () => {
       const number = freshNumber();
       await expect(run(caller, createLead, leadInput(number))).rejects.toMatchObject({
         code: 'internal',
+        details: { reason: 'new_numbers_cannot_be_saved' },
         cause: { cause: { constraint_name: 'whatsapp_stop_key_missing' } },
       });
       expect(await placesOf([number.slice(-10)])).toEqual([]);
