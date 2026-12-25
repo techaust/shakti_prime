@@ -299,6 +299,22 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `project_order_cancelled:${input.projectId}`,
       }));
     }
+    case 'projects.project.site_missing': {
+      // A check-in at a project with no site: its owner, else the company's Project Managers, while
+      // the site is still not entered; each once a project, however many check in there.
+      const people = (await ctx.tx.execute(
+        sql`select user_id, account_id
+              from app.notice_site_missing_people(${input.entityId}::smallint, ${input.projectId}::uuid)`,
+      )) as unknown as { user_id: string; account_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'project_site_missing',
+        subjectType: 'project',
+        subjectId: input.projectId,
+        payload: { accountId: p.account_id },
+        dedupeKey: `project_site_missing:${input.projectId}`,
+      }));
+    }
     case 'crm.loan.rejected': {
       // J2 `notify_owner`: the owner of the order's lead, or of the customer in the company where
       // the order has no lead, unless they recorded the rejection themselves; once a loan.
@@ -662,8 +678,9 @@ async function quoteLead(
  * `notifications.event.notify`: the notices one event stands for (`crm.opportunity.assigned`,
  * `crm.duplicate.found`, `crm.enquiry.routed`, `sales.order.credit_held`, `sales.quote.accepted`,
  * `calls.missed.recorded`, `crm.loan.rejected`, a quote marked sent on WhatsApp that did not go, an Accept pressed
- * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled`, HP1's `help.feedback.submitted` and
- * `hr.employee.left`), each for the person who acts on it in the event's company and
+ * on WhatsApp on a lapsed quote, J1's `projects.project.order_cancelled`, a check-in at a project with no
+ * site (`projects.project.site_missing`), HP1's `help.feedback.submitted` and `hr.employee.left`), each for
+ * the person who acts on it in the event's company and
  * once per person however often the event is delivered.
  */
 export const notifyEvent = defineCommand({

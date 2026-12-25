@@ -4,7 +4,7 @@ import type { CustomerSiteDto } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { warrantyClaimHref } from '../../screens/warranty';
+import { warrantyClaimHref } from '../../screens/warranty-claim-href';
 import { usePartOnPress } from '../screens/use-part-on-press';
 
 // Fetched by the press, so Account 360 and the serial's page ship only the button.

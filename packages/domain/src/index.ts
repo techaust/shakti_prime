@@ -292,13 +292,24 @@ export {
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
 export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
-export { listHubs } from './queries/inventory/hubs';
+export { getHub, listHubNames, listHubs } from './queries/inventory/hubs';
 export {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from './queries/inventory/stock';
+// vs-stock: the stock, dispatch and count screens' reads
+export { listRunningLow, listStockItems, readStockTabs } from './queries/inventory/stock-lists';
+export { readItemOrders } from './queries/inventory/item-orders';
+export {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from './queries/inventory/dispatch-work';
+export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -444,6 +455,8 @@ export {
   findVendorsNamed,
   readQuoteComparison,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';

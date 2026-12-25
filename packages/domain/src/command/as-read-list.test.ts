@@ -31,7 +31,7 @@ const ASKS = `
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
-    knowledge.transcript.correct
+    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit
     crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial`;
 
 /**
@@ -89,9 +89,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
   },
-  'fix/fu-field-server': {
-    'finance.expense.claim.update': "One's own claim: Edit",
-  },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',
     'org.channel.set': 'A company: Phone numbers and mail',
@@ -146,6 +143,8 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
     crm.site.upsert finance.expense.claim.update`,
+  'the field app of before this release, which sends a claim without what it showed': `
+    finance.expense.claim.submit`,
 };
 
 /** Nothing a colleague does meanwhile changes what the press does, for the reason given. */
@@ -211,8 +210,7 @@ const SAFE: Readonly<Record<string, string>> = {
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
-    projects.qc.reject projects.cost.reverse finance.expense.claim.submit
-    hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
+    projects.qc.reject projects.cost.reverse hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
     finance.expense.claim.manager_approve finance.expense.claim.accounts_approve
     finance.expense.claim.reject projects.slot.done privacy.request.start privacy.request.answer
     privacy.request.refuse privacy.request.export privacy.incident.notify privacy.incident.close

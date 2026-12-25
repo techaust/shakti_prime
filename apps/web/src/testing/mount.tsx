@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
+import { prerenderToNodeStream } from 'react-dom/static';
 import { vi } from 'vitest';
 import en from '../../messages/en.json';
 
@@ -58,6 +59,22 @@ export const again = (screen: ReactNode): Promise<void> => acted(() => root?.ren
 export async function mountAfter(screen: ReactNode, early: () => void): Promise<void> {
   const page = document.body.appendChild(document.createElement('div'));
   page.innerHTML = renderToString(words(screen));
+  early();
+  await acted(() => {
+    root = hydrateRoot(page, words(screen));
+  });
+}
+
+/**
+ * `mountAfter` for a screen with a part whose file the server has and the browser is still
+ * fetching: `early` also makes the file late.
+ */
+export async function mountAfterWhole(screen: ReactNode, early: () => void): Promise<void> {
+  const page = document.body.appendChild(document.createElement('div'));
+  const { prelude } = await prerenderToNodeStream(words(screen));
+  let html = '';
+  for await (const part of prelude) html += String(part);
+  page.innerHTML = html;
   early();
   await acted(() => {
     root = hydrateRoot(page, words(screen));
@@ -145,4 +162,22 @@ export function heldAction<T>() {
       });
     },
   };
+}
+
+/** Types into a box, in place of what it held, as a person does. */
+export async function typeIn(box: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  await acted(() => {
+    box.focus();
+    // React listens to its own setter, so the browser's one writes the text.
+    const own = Object.getPrototypeOf(box) as object;
+    Object.getOwnPropertyDescriptor(own, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** The box with this name on the page. */
+export function boxOf(id: string): HTMLInputElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no box "${id}"`);
+  return found;
 }

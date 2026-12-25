@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { formatQty } from './inventory';
-import type { StockCountSheetRowDto } from '@shakti/contracts';
+import type { StockCountReviewLineDto, StockCountSheetRowDto } from '@shakti/contracts';
 import {
   ALL_BINS_UP_TO,
   countBins,
   countedQtyFromTyped,
+  countsAsk,
   countHref,
   countReviewHref,
   countSheetHref,
@@ -12,7 +13,9 @@ import {
   formatSignedQty,
   linesChangingStock,
   resolveSerial,
+  reviewItems,
   shownBin,
+  statesOf,
 } from './stock-counts';
 
 const BIN_A = '01990000-0000-7000-8000-00000000000a';
@@ -123,5 +126,97 @@ describe('stock count screens', () => {
     expect(formatSignedQty('-123456.000', formatQty)).toBe('-1,23,456');
     expect(formatSignedQty('0.000', formatQty)).toBe('0');
     expect(formatSignedQty('-0.000', formatQty)).toBe('0');
+  });
+});
+
+/** A review line that matches the records, with what a case changes. */
+const reviewed = (over: Partial<StockCountReviewLineDto>): StockCountReviewLineDto => ({
+  lineId: BIN_A,
+  binId: BIN_A,
+  binCode: 'A1',
+  itemId: BIN_B,
+  sku: 'SKU-1',
+  itemName: 'Pump',
+  unit: 'nos',
+  serialId: null,
+  serialNo: null,
+  expectedAtStart: '40.000',
+  movedDuringCount: '0.000',
+  expectedAtCount: '40.000',
+  firstCount: '40.000',
+  recount: null,
+  counted: '40.000',
+  recountOpen: false,
+  variance: '0.000',
+  foundFrom: null,
+  value: null,
+  postRefusal: null,
+  ...over,
+});
+
+describe('the counts list’s address', () => {
+  it('names a tab, and a state names its own tab', () => {
+    expect(countsAsk(undefined, undefined)).toEqual({ view: 'open' });
+    expect(countsAsk('finished', undefined)).toEqual({ view: 'finished' });
+    expect(countsAsk('open', 'posted')).toEqual({ view: 'finished', state: 'posted' });
+    expect(countsAsk(undefined, 'review')).toEqual({ view: 'open', state: 'review' });
+    expect(countsAsk(undefined, 'nothing')).toEqual({ view: 'open' });
+  });
+
+  it('puts every state on one tab', () => {
+    expect(statesOf('open')).toEqual(['open', 'counting', 'review']);
+    expect(statesOf('finished')).toEqual(['posted', 'cancelled']);
+  });
+});
+
+describe('reviewItems()', () => {
+  it('reads one line as it stands', () => {
+    const [item] = reviewItems([reviewed({ counted: '38.500', variance: '-1.500' })]);
+    expect(item).toMatchObject({ counted: '38.500', difference: '-1.500', differs: true });
+    expect(reviewItems([])).toEqual([]);
+  });
+
+  it('puts an item’s serial numbers together, and names the missing and the extra', () => {
+    const serial = (serialNo: string, expected: string, counted: string, variance: string) =>
+      reviewed({
+        lineId: serialNo,
+        serialId: BIN_B,
+        serialNo,
+        expectedAtCount: expected,
+        counted,
+        variance,
+        value: '-100.00',
+      });
+    const items = reviewItems([
+      serial('S-1', '1.000', '1.000', '0.000'),
+      serial('S-2', '1.000', '0.000', '-1.000'),
+      serial('S-3', '0.000', '1.000', '1.000'),
+      reviewed({ binId: BIN_B, binCode: 'B1' }),
+    ]);
+    expect(items).toHaveLength(2);
+    // One missing and one too many: the number agrees, and it differs all the same.
+    expect(items[0]).toMatchObject({
+      expected: '2.000',
+      counted: '2.000',
+      difference: '0.000',
+      differs: true,
+      missing: ['S-2'],
+      extra: ['S-3'],
+      value: '-300.00',
+    });
+    expect(items[1]).toMatchObject({ binCode: 'B1', differs: false, value: null });
+  });
+
+  it('gives no sum while a part is not counted, and keeps why it cannot post', () => {
+    const [item] = reviewItems([
+      reviewed({ lineId: 'a' }),
+      reviewed({ lineId: 'b', counted: null, variance: null, recountOpen: true }),
+    ]);
+    expect(item).toMatchObject({ counted: null, difference: null, recountOpen: true });
+  });
+
+  it('shows the first count of an item counted twice', () => {
+    const [item] = reviewItems([reviewed({ firstCount: '38.000', recount: '40.000' })]);
+    expect(item).toMatchObject({ countedTwice: true, firstCount: '38.000' });
   });
 });

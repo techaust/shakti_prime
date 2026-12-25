@@ -28,6 +28,7 @@ const checkIn = (type: DayCheckIn['type'], occurredAt: Date, o: Partial<DayCheck
   needsReview: false,
   withinGeofence: true,
   noPlace: false,
+  noJobSite: false,
   review: null,
   ...o,
 });
