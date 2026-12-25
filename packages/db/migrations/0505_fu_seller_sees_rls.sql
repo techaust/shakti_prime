@@ -297,7 +297,7 @@ begin
            exists (select 1 from public.document_intakes i
                     where i.project_id = p.id and i.state = 'masked'
                       and i.classified_at is not null),
-           coalesce(m.missing && p_customer_papers, false),
+           coalesce(m.missing && app.papers_from_customer(), false),
            coalesce(not (m.missing <@ app.papers_from_customer()), false),
            exists (select 1 from public.document_requests r
                     where r.project_id = p.id

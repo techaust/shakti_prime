@@ -13,6 +13,7 @@ import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import { executeQuery } from '../../src/command/execute';
+import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import {
   identifyWarrantySerial,
@@ -89,7 +90,11 @@ beforeAll(async () => {
   teamA = await createTestTeam(E, 'sold claims');
   const person = async (role: RoleKey, teamId?: string, entityIds = [E]) => {
     const user = await createTestUser(
-      entityIds.map((entityId) => ({ entityId, roleKey: role, ...(teamId ? { teamId } : {}) })),
+      entityIds.map((entityId) => ({
+        entityId,
+        roleKey: role,
+        ...(teamId && entityId === E ? { teamId } : {}),
+      })),
       { name: `Claims ${role} ${testTag(4)}` },
     );
     return principalFor(role, entityIds, { id: user.id, ...(teamId ? { teamId } : {}) });
@@ -155,7 +160,7 @@ describe('inventory.warranty.raise by whoever sold the goods', () => {
       'inventory_manager',
       'field_engineer',
       'tele_caller_cc',
-      'hr',
+      'hr_admin',
       'agent:copilot',
       'agent:chief',
       'system:workers',
@@ -182,10 +187,11 @@ describe('inventory.warranty.raise by whoever sold the goods', () => {
       await expect(raise(converter, input)).rejects.toMatchObject({ code: 'forbidden' });
     }
     const claim = await raise(converter, inputOf(order));
-    for (const [command, input] of [
+    const steps: [AnyCommand, unknown][] = [
       [identifyWarrantySerial, { entityId: E, claimId: claim.id, serialId: newId() }],
       [rejectWarrantyClaim, { entityId: E, claimId: claim.id, rejectedReason: 'Not a fault' }],
-    ] as const) {
+    ];
+    for (const [command, input] of steps) {
       await expect(
         asPrincipal(converter, (context) => runCommand(command, { context, audit, outbox }, input)),
       ).rejects.toMatchObject({ code: 'forbidden' });

@@ -75,7 +75,11 @@ beforeAll(async () => {
   teamB = await createTestTeam(E, 'sold orders B');
   const person = async (role: RoleKey, teamId?: string, entityIds = [E]) => {
     const user = await createTestUser(
-      entityIds.map((entityId) => ({ entityId, roleKey: role, ...(teamId ? { teamId } : {}) })),
+      entityIds.map((entityId) => ({
+        entityId,
+        roleKey: role,
+        ...(teamId && entityId === E ? { teamId } : {}),
+      })),
       { name: `Sold ${role} ${testTag(4)}` },
     );
     return principalFor(role, entityIds, { id: user.id, ...(teamId ? { teamId } : {}) });
@@ -166,7 +170,7 @@ describe.each(POOLS)('the projects of the orders a person sold, on %s', (pool) =
       'project_manager',
       'accounts',
       'inventory_manager',
-      'hr',
+      'hr_admin',
       'field_engineer',
       'tele_caller_cc',
       'agent:copilot',
