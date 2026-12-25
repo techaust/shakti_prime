@@ -536,6 +536,20 @@ One more take of `origin/join/two` (`73539537b` or later: Stock, the assistants,
 
 **For the merge:** `js-budget.json` changes, so the pull request needs the owner's `checks-ok`.
 
+### 25-12-2026, seat 16, lane 1208: after the join (cloud worktree)
+
+**Where it stands (16:20 UTC; branch `fix/fu-panels-after`, from `join/two` at `cf86c7920`)**
+
+- **Done and pushed:**
+  - Point 4, the mend: each press of the quote and order builder brings its band into sight (`sales-builder.tsx`, `InSight`). Its journey is in `shell-panels.spec.ts` ("show from the foot of the page what a press could not do").
+  - Point 6: `Page`'s `actions` and `page-actions.test.ts` are out, with their line in `docs/08-design-system.md`.
+  - Point 5: marks mended in the help of Orders, Customers and Warranty claims, with five cases in `help/registry.test.ts`. The cases have not been run.
+  - Points 1, 2 and 3: the code of 1 and 2 was read, and nothing wrong was found. Point 3 was read only in part, and none of the three was looked at in the browser.
+- **Failed last:** the new journey on the build before the mend, in all three projects, as it should. It has not passed yet on a build with the mend.
+- **Not done:** the typecheck and the build of the mend (running), the journey on that build, the marks against the pages in the browser as the eleven roles, lint, format:check, copy-lint, unit tests, js-budget, the six journeys.
+- **Next step:** build, start the app on 3031, run `shell-panels.spec.ts -g "show from the foot"`.
+- **Not on GitHub:** nothing of the worktree. The database on 54331 is seeded, and holds five or so quotes for the snapshot company's lead that a probe of mine made by mistake: a fresh database before anyone takes pictures on it.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
