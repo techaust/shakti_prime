@@ -327,7 +327,7 @@ test.describe('a split order across two godowns', () => {
         const pressed = lostPress(page, '**/orders/1/*');
         await deliver.click();
         await pressed;
-        await lookAgain(page, '**/orders/1/*', /^We don't know yet if that was saved$/);
+        await lookAgain(page, '**/orders/1/*', /so we don't know yet if this was saved/);
       } else {
         await deliver.click();
       }
