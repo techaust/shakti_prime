@@ -189,10 +189,10 @@ export function PlaybookScreen({
         moved(about.id, t('retire.done'));
       });
     } else {
-      const { kind: _kind, ...settled } = given;
-      settle.run({ entityId: ref.entityId, ...settled }, () => {
+      const { checkId, resolution, note, seen: read } = given;
+      settle.run({ entityId: ref.entityId, checkId, resolution, note, seen: read }, () => {
         setAsked(undefined);
-        toast(t(given.resolution === 'not_a_conflict' ? 'bothHold.done' : 'retireOther.done'));
+        toast(t(resolution === 'not_a_conflict' ? 'bothHold.done' : 'retireOther.done'));
         router.refresh();
       });
     }

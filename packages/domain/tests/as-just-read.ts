@@ -1,4 +1,4 @@
-import { newId, TranscriptAsRead } from '@shakti/contracts';
+import { newId, PlaybookWordsAsRead, TranscriptAsRead } from '@shakti/contracts';
 import { asMigrator } from '@shakti/db/testing';
 
 // For tests about something else than what a page showed: the press of a page read just before it,
@@ -17,13 +17,17 @@ async function ruleNow(id: string | undefined): Promise<Row> {
   return row === undefined ? GONE : { ...row };
 }
 
+/** Its words alone, without where it stands. */
+const wordsNow = async (id: string | undefined): Promise<Row> =>
+  PlaybookWordsAsRead.parse(await ruleNow(id));
+
 async function pairNow(checkId: string | undefined): Promise<Row> {
   const [pair] = await asMigrator(
     (m) => m<{ directive: string; other: string }[]>`
       select directive_id::text as directive, other_id::text as other
         from playbook_conflict_checks where id = ${checkId ?? newId()}`,
   );
-  const { state: _state, ...draft } = await ruleNow(pair?.directive);
+  const draft = await wordsNow(pair?.directive);
   const other = await ruleNow(pair?.other);
   return {
     ...draft,
@@ -46,10 +50,8 @@ export async function asJustRead(command: string, input: unknown): Promise<unkno
   if (given.seen !== undefined) return input;
   switch (command) {
     case 'knowledge.playbook.approve':
-    case 'knowledge.playbook.edit': {
-      const { state: _state, ...words } = await ruleNow(given.directiveId);
-      return { ...given, seen: words };
-    }
+    case 'knowledge.playbook.edit':
+      return { ...given, seen: await wordsNow(given.directiveId) };
     case 'knowledge.playbook.retire':
       return { ...given, seen: await ruleNow(given.directiveId) };
     case 'knowledge.playbook.resolve_conflict':
