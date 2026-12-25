@@ -371,6 +371,8 @@ Migration `fu_phone_shared_rls` (0483 here, after this slice's four): custom SQL
 | 11 | A line in §19 | |
 
 - **The random days** play one phone in eleven full at times, from numbers of their own; the 14 listed seeds play event for event as before this round. A new promise, that nobody is answered more wrong PINs than the rule, is broken by either half of 6 taken out (seeds 13908 and 4074, now listed). In their first long run two seeds broke it with the code whole: the model had counted a PIN typed in the instant the app was closed, which it never answered; it counts the answered ones now.
+- **Checks:** on `67ec0bc8b` typecheck 12 of 12, the whole lint, `format:check`, copy-lint, the build and `js-budget` (140 pages) pass; unit tests, none from a cache: field 818, contracts 394, ui 275, copy-lint 20, tokens 218, db 249, tally-connector 151 (1 skipped), voice 51, voice-agent 72, domain 4,552, web 3,742 (1 skipped), none failed. The random days, seeds 1 to 120,000 and the 16 listed, pass on `8a819b03a`, which changed their model; the field app's 818 pass again whole on `ca6ba9cb6`.
+- **`pnpm test:security --continue`,** whole, on a new and empty database, on `c06b0bb66`: db 4,011 of 4,012, domain 3,801, web 1,054 passed and 3 skipped. The one failure was `grants.test.ts`, whose list of what the reader may call lacked `app.phones_emptied_with_another()`; the entry is added in `ca6ba9cb6`, where the file's 422 pass on the same database. The whole suite has not run again since: that list is all that changed.
 - **A limit, named:** a phone that can neither write nor remove a value in its secure store keeps no count at all; the app then signs out at the first wrong PIN, and if even that cannot be written, nothing in the app can hold it.
 
 ## Review
