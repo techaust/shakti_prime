@@ -110,10 +110,11 @@ export const warrantyClaimMachine = defineMachine<
       from: 'new',
       event: 'raise',
       to: 'raised',
-      permission: 'inventory.warranty.write',
-      scope: 'entity',
+      permission: null,
+      permissionByInput:
+        '`inventory.warranty.raise` for goods delivered on an order the person sold, `inventory.warranty.write` (`entity`) otherwise (`RAISE_GRANT`, `packages/domain/src/commands/inventory/warranty.ts`)',
       emits: 'inventory.warranty.raised',
-      note: 'From Account 360, or from the serial reported, whose customer the claim takes.',
+      note: 'From Account 360, or from the serial reported, whose customer the claim takes; or by whoever sold an order, on a product delivered on it.',
     },
     {
       from: ['raised'],

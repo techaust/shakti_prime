@@ -1,12 +1,45 @@
 -- Whoever sold an order can answer its customer (docs/runs/phase7/fu-seller-sees.md): how the
 -- order's project stands, and a warranty claim for the goods delivered on it.
 --
--- The seller of an order is its lead's owner today, and the team lead of the lead's team, by the
--- scope of the permission (app.scope_ok()); never wider than the lead they read (crm.lead.read). An
--- order with no lead, a dealer's own, has no seller here. Definers answer the few columns a seller
--- may have; every read policy of projects, visits, papers, dispatches and claims stays as it is.
--- A person only: an agent, the platform and a voice session are answered nothing.
+-- The seller of an order is the owner of its lead today, or the team lead of the lead's team; of a
+-- dealer's own order, which has no lead, the dealer's owner or their team lead. The scope of the
+-- permission says which (app.scope_ok()), and only an order the caller opens today counts
+-- (app.order_person_reads()). Definers answer the few columns a seller may have; every read policy
+-- of projects, visits, papers, dispatches and claims stays as it is. A person only: an agent, the
+-- platform and a voice session are answered nothing.
 
+-- Whether the caller, a person, reads the order as sales_orders_read lets them: one made from a quote
+-- with its lead; a dealer's own with the dealer and, where every customer is read, leads too. For
+-- definers to ask; no request role runs it. The function of the orders' views, line for line.
+create or replace function app.order_person_reads(p_order uuid) returns boolean
+  language sql stable set search_path = '' as $$
+  select app.request_is_person() is true and exists (
+    select 1
+      from public.sales_orders so
+      left join public.opportunities o on o.id = so.opportunity_id
+      left join public.account_entities ae
+             on so.opportunity_id is null
+            and ae.account_id = so.account_id
+            and ae.entity_id = so.entity_id
+     where so.id = p_order
+       and so.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
+       and case when so.opportunity_id is not null
+                then app.scope_ok('crm.lead.read', o.owner_id, o.team_id)
+                else ae.account_id is not null
+                     and (not app.has_perm('crm.account.read:entity')
+                          or app.has_perm('crm.lead.read:own'))
+                     and (app.scope_ok('crm.account.read', ae.owner_id, ae.team_id)
+                          or exists (
+                            select 1 from public.opportunities lo
+                             where lo.account_id = ae.account_id
+                               and lo.entity_id = ae.entity_id
+                               and lo.archived_at is null
+                               and app.scope_ok('crm.lead.read', lo.owner_id, lo.team_id))) end)
+$$;
+--> statement-breakpoint
+revoke execute on function app.order_person_reads(uuid)
+  from public, app_user, app_reader, readonly_reporter;
+--> statement-breakpoint
 -- 1. The orders of a customer, or one order, that the caller sold, for one of the two permissions.
 --    Called only inside the definers below. No row without the permission, the company or the reach.
 create function app.sold_order_ids(p_perm text, p_entity smallint, p_account uuid, p_order uuid)
@@ -31,12 +64,16 @@ begin
   return query
     select so.id
       from public.sales_orders so
-      join public.opportunities o on o.id = so.opportunity_id and o.entity_id = so.entity_id
+      left join public.opportunities o on o.id = so.opportunity_id and o.entity_id = so.entity_id
+      left join public.account_entities ae
+        on so.opportunity_id is null and ae.account_id = so.account_id
+       and ae.entity_id = so.entity_id
      where so.entity_id = p_entity
        and (p_order is null or so.id = p_order)
        and (p_account is null or so.account_id = p_account)
-       and app.scope_ok(p_perm, o.owner_id, o.team_id)
-       and app.scope_ok('crm.lead.read', o.owner_id, o.team_id);
+       and case when so.opportunity_id is not null then app.scope_ok(p_perm, o.owner_id, o.team_id)
+                else app.scope_ok(p_perm, ae.owner_id, ae.team_id) end
+       and app.order_person_reads(so.id);
 end
 $$;
 --> statement-breakpoint
@@ -527,9 +564,10 @@ end
 $$;
 --> statement-breakpoint
 
--- 9. A claim that names its order and no product by serial yet goes where its order goes when two
---    customers are joined, or taken apart again: the order moves with its lead, by its key. A claim
---    whose serial is known follows the serial, as app.merge_customers() and its undoing have it.
+-- 9. When a join of two customers is undone, a claim raised on an order since the join goes back with
+--    its order. app.merge_customers() and app.unmerge_customers() move the claims they know of: one
+--    whose product is known by its serial, one the join moved, one at a site that goes back. A claim
+--    on an order that went back would stay with the other customer, so the order brings it.
 create function app.warranty_claims_follow_order() returns trigger
   language plpgsql security definer set search_path = '' as $$
 begin
@@ -538,7 +576,11 @@ begin
          updated_by = coalesce(app.user_id(), c.updated_by)
    where c.sales_order_id = new.id
      and c.serial_id is null
-     and c.account_id = old.account_id;
+     and c.account_id = old.account_id
+     and exists (select 1 from public.customer_merges cm
+                  where cm.merged_account_id = new.account_id
+                    and cm.kept_account_id = old.account_id
+                    and cm.undone_at is null);
   return null;
 end
 $$;

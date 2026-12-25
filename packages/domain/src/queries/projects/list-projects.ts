@@ -138,6 +138,20 @@ export async function ownProjectIds(ctx: ProjectReadContext, entityId: number): 
 }
 
 /**
+ * Whether the caller runs or is on any project of the request's companies: a person who reads
+ * their own projects only has none to open until then, so *Projects* stays out of their menu.
+ */
+export async function namedOnProject(ctx: ProjectReadContext): Promise<boolean> {
+  const [row] = (await ctx.tx.execute(sql`
+    select (exists (select 1 from projects p where p.owner_id = ${ctx.principal.id}::uuid)
+            or exists (select 1 from project_assignments a
+                        where a.person_id = ${ctx.principal.id}::uuid)) as named`)) as unknown as {
+    named: boolean;
+  }[];
+  return row?.named === true;
+}
+
+/**
  * The query `ownProjectIds` runs, unexecuted, so its plan can be read
  * (`tests/spike/project-board-explain.ts`). Checks the permission and the company first.
  */

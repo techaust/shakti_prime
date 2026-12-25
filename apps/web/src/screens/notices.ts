@@ -86,6 +86,9 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'eway_bill_lapsing':
     case 'eway_bill_lapsed':
       return `/inventory/dispatch/${notice.subjectId}` as Route;
+    // The claim whoever sold the goods raised, where the stores look at it.
+    case 'warranty_claim_raised':
+      return `/inventory/warranty/${notice.subjectId}` as Route;
     case 'whatsapp_reply_waiting':
       return messagesHref(notice.entityId, notice.subjectId);
     // fu-erase-own: the case, where the rest of the erasure is done.

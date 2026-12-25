@@ -250,6 +250,21 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
         dedupeKey: `reorder_drafted:${input.purchaseOrderId}`,
       }));
     }
+    case 'inventory.warranty.raised': {
+      // The people who handle the company's claims, for one raised by whoever sold the goods and
+      // still waiting to be looked at; once a claim. A claim of the stores' own tells nobody.
+      const people = (await ctx.tx.execute(
+        sql`select user_id from app.notice_warranty_people(${input.entityId}::smallint, ${input.claimId}::uuid)`,
+      )) as unknown as { user_id: string }[];
+      return people.map((p) => ({
+        userId: p.user_id,
+        type: 'warranty_claim_raised',
+        subjectType: 'warranty_claim',
+        subjectId: input.claimId,
+        payload: {},
+        dedupeKey: `warranty_claim_raised:${input.claimId}`,
+      }));
+    }
     case 'finance.milestones.plan_failed': {
       // FN1: the people who plan an order's payments by hand in its company, while the failure
       // stands; one notice per failure.

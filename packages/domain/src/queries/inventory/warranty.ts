@@ -63,6 +63,7 @@ interface ClaimRow {
   supplierRmaRef: string | null;
   settlement: string | null;
   rejectedReason: string | null;
+  raisedBy: string | null;
   serial: SerialJson | null;
   replacement: SerialJson | null;
   supplierSerial: SerialJson | null;
@@ -91,6 +92,7 @@ const CLAIM_SELECT = sql`
   c.item_id as "itemId", i.sku, i.name as "itemName", c.reported_fault as "reportedFault",
   c.vendor_id as "vendorId", v.name as "vendorName", c.supplier_rma_ref as "supplierRmaRef",
   c.settlement, c.rejected_reason as "rejectedReason",
+  (select w.display_name from principals w where w.id = c.created_by) as "raisedBy",
   ${serialJson(sql`c.serial_id`)} as serial,
   ${serialJson(sql`c.replacement_serial_id`)} as replacement,
   ${serialJson(sql`c.supplier_serial_id`)} as "supplierSerial"`;
@@ -119,6 +121,7 @@ function toClaimDto(row: ClaimRow): WarrantyClaimDto {
     reportedFault: row.reportedFault,
     replacementSerial: row.replacement,
     vendor: row.vendorId === null ? null : { id: row.vendorId, name: row.vendorName ?? '' },
+    raisedBy: row.raisedBy,
     supplierRmaRef: row.supplierRmaRef,
     settlement: row.settlement,
     supplierSerial: row.supplierSerial,

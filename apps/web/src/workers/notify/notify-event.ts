@@ -186,6 +186,8 @@ export function notifyInputOf(event: DeliveredEvent): NotifyEventInput {
     case 'help.feedback.submitted':
       return { ...base, event: 'help.feedback.submitted', feedbackId: event.aggregateId };
     // A person marked as left, told while they can still sign in.
+    case 'inventory.warranty.raised':
+      return { ...base, event: 'inventory.warranty.raised', claimId: event.aggregateId };
     case 'hr.employee.left':
       return { ...base, event: 'hr.employee.left', employeeId: event.aggregateId };
     default:

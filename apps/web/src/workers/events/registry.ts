@@ -408,6 +408,7 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
   // HP1: feedback from the help panel, told to the company's Executives.
   'help.feedback.submitted': { ordering: 'every', handle: notify },
   // A person marked as left who can still sign in, told to the company's Executives.
+  'inventory.warranty.raised': { ordering: 'every', handle: notify },
   'hr.employee.left': { ordering: 'every', handle: notify },
   // AU1: an agent acted on its own; an agent went back to asking for approval.
   'agents.action.executed': { ordering: 'every', handle: notify },

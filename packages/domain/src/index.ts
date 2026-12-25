@@ -1686,8 +1686,13 @@ export {
   getProject,
   listProjectPeople,
   listProjectTemplates,
+  namedOnProject,
   orderProject,
 } from './queries/projects/list-projects';
+// How the projects and the warranty of the orders a person sold stand.
+export { readSoldProjects } from './queries/projects/sold';
+export { readSoldWarranty } from './queries/inventory/sold-warranty';
+export { soldWaiting, soldWord, type SoldFacts } from './projects/sold';
 // What a project waits for, and the project screens' reads across companies.
 export {
   needsAttention,

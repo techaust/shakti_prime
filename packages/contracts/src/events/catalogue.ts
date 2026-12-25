@@ -1256,10 +1256,18 @@ const eventCatalogue = {
   },
   // R3 warranty claims (docs/03-roadmap-appendix/phase3.md §7.5): ids only, never a cost.
   'inventory.warranty.raised': {
-    meaning: 'A warranty claim was raised on a customer, or on the serial they reported.',
+    meaning:
+      'A warranty claim was raised on a customer, on the serial they reported, or on goods delivered on an order.',
     emittedBy: ['inventory.warranty.raise'],
-    subscribed: false,
-    payload: z.object({ accountId: IdSchema, serialId: IdSchema.nullable() }).strict(),
+    subscribed: true,
+    payload: z
+      .object({
+        accountId: IdSchema,
+        serialId: IdSchema.nullable(),
+        // On a claim raised by whoever sold the goods.
+        salesOrderId: IdSchema.optional(),
+      })
+      .strict(),
   },
   'inventory.warranty.serial_identified': {
     meaning: "A warranty claim's failed serial was identified, in warranty.",

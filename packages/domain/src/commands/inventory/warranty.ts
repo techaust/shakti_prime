@@ -15,7 +15,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
-import { defineCommand } from '../../command/define-command';
+import { defineCommand, type Requirement } from '../../command/define-command';
 import { nextDocumentNo } from '../../numbering/next-document-no';
 import { transition } from '../../state-machines/define-machine';
 import {
@@ -56,7 +56,22 @@ const CLAIM_AUDIT_FIELDS = [
 ] as const;
 
 /** The one open claim a serial may have, which two people raising at once can race for. */
-const CLAIM_RACES = { warranty_claims_open_serial_unique: 'warranty_claim_open' } as const;
+const CLAIM_RACES = {
+  warranty_claims_open_serial_unique: 'warranty_claim_open',
+  warranty_claims_waiting_goods_unique: 'warranty_claim_waiting',
+} as const;
+
+/**
+ * Who raises a claim: the stores on a customer or a serial, and whoever sold an order on the goods
+ * delivered on it (the owner, 25-12-2026). The order's shape needs the second right alone, so the
+ * stores' right does not raise a claim in a seller's name.
+ */
+const RAISE_GRANT = {
+  stores: { permission: 'inventory.warranty.write', minScope: 'entity' },
+  seller: { permission: 'inventory.warranty.raise', minScope: 'own' },
+} as const;
+const raiseGrant = (input: RaiseWarrantyClaimInput) =>
+  'orderId' in input ? RAISE_GRANT.seller : RAISE_GRANT.stores;
 
 interface ClaimRow {
   id: string;
@@ -185,11 +200,13 @@ function fire(
   record: WarrantyClaimRecord,
   event: WarrantyClaimEvent,
   params: WarrantyClaimParams = {},
+  requirement?: Requirement,
 ): WarrantyClaimState {
   return transition(warrantyClaimMachine, record, event, {
     actor: { kind: 'principal', principal: ctx.principal },
     now: ctx.now,
     params,
+    ...(requirement === undefined ? {} : { requirement }),
   }).to;
 }
 
@@ -229,15 +246,93 @@ function changed(claim: ClaimRow, state: WarrantyClaimState) {
   return { id: claim.id, entityId: claim.entityId, claimNo: claim.claimNo, state };
 }
 
+/** What a claim is about: its customer, and the site, order, product and serial that are known. */
+interface ClaimSubject {
+  accountId: string;
+  siteId: string | null;
+  orderId: string | null;
+  itemId: string | null;
+  serialId: string | null;
+}
+
 /**
- * `inventory.warranty.raise`: a claim on a customer of the company (from Account 360), or on a
- * serial delivered to one (from the serial's page), whose customer and site the claim takes. The
- * number comes from the company's `warranty_claim` series.
+ * What the seller names: an order of the company the caller reads, whose customer and site the
+ * claim takes, and a product delivered on it that has not all come back. Any order the caller does
+ * not read is answered as one that does not exist, and an order they read but did not sell as one
+ * with nothing to claim; the row's own policy asks the same again (`app.may_claim_sold_goods()`).
+ */
+async function soldGoods(
+  ctx: CommandContext,
+  input: { entityId: number; orderId: string; itemId: string },
+): Promise<ClaimSubject> {
+  const o = schema.salesOrders;
+  const [order] = await ctx.tx
+    .select({ accountId: o.accountId, siteId: o.siteId })
+    .from(o)
+    .where(and(eq(o.id, input.orderId), eq(o.entityId, input.entityId)))
+    .limit(1);
+  if (!order) throw new DomainError('not_found', 'order not found', { reason: 'order_missing' });
+  const goods = (await ctx.tx.execute(
+    sql`select g.claim_waits from app.sold_warranty_goods(
+          ${input.entityId}::smallint, null, ${input.orderId}::uuid) g
+         where g.item_id = ${input.itemId}::uuid`,
+  )) as unknown as { claim_waits: boolean }[];
+  const [found] = goods;
+  if (found === undefined) {
+    throw new DomainError('validation_failed', 'not delivered on this order', {
+      reason: 'warranty_goods_not_delivered',
+    });
+  }
+  if (found.claim_waits) {
+    throw new DomainError('conflict', 'a claim for it waits', { reason: 'warranty_claim_waiting' });
+  }
+  return { ...order, orderId: input.orderId, itemId: input.itemId, serialId: null };
+}
+
+/** What the stores name: a customer, or a serial delivered to one. */
+async function reportedGoods(
+  ctx: CommandContext,
+  input: {
+    entityId: number;
+    accountId?: string | undefined;
+    siteId?: string | null | undefined;
+    serialId?: string | undefined;
+  },
+): Promise<ClaimSubject> {
+  let accountId = input.accountId ?? null;
+  let siteId = input.siteId ?? null;
+  let serial: SerialRow | null = null;
+  if (input.serialId !== undefined) {
+    serial = await serialOf(ctx, input.entityId, input.serialId);
+    assertWithCustomer(serial, accountId);
+    accountId = serial.accountId;
+    siteId ??= serial.siteId;
+    await assertNoOpenClaim(ctx, serial.id, null);
+  }
+  if (accountId === null) {
+    throw new DomainError('validation_failed', 'no customer', { reason: 'account_missing' });
+  }
+  return {
+    accountId,
+    siteId,
+    orderId: null,
+    itemId: serial?.itemId ?? null,
+    serialId: serial?.id ?? null,
+  };
+}
+
+/**
+ * `inventory.warranty.raise`: a claim on a customer of the company (from Account 360), on a serial
+ * delivered to one (from the serial's page), whose customer and site the claim takes, or, by
+ * whoever sold them, on goods delivered on an order. The number comes from the company's
+ * `warranty_claim` series.
  */
 export const raiseWarrantyClaim = defineCommand({
   name: 'inventory.warranty.raise',
-  permission: 'inventory.warranty.write',
-  minScope: 'entity',
+  permission: {
+    keys: ['inventory.warranty.write', 'inventory.warranty.raise'],
+    of: raiseGrant,
+  },
   peopleOnly: true,
   input: RaiseWarrantyClaimInput,
   output: WarrantyClaimChangedDto,
@@ -245,19 +340,8 @@ export const raiseWarrantyClaim = defineCommand({
   constraintReasons: CLAIM_RACES,
   async handler(ctx, input) {
     assertEntityInScope(ctx.entityIds, input.entityId);
-    let accountId = input.accountId ?? null;
-    let siteId = input.siteId ?? null;
-    let serial: SerialRow | null = null;
-    if (input.serialId !== undefined) {
-      serial = await serialOf(ctx, input.entityId, input.serialId);
-      assertWithCustomer(serial, accountId);
-      accountId = serial.accountId;
-      siteId ??= serial.siteId;
-      await assertNoOpenClaim(ctx, serial.id, null);
-    }
-    if (accountId === null) {
-      throw new DomainError('validation_failed', 'no customer', { reason: 'account_missing' });
-    }
+    const { accountId, siteId, orderId, itemId, serialId } =
+      'orderId' in input ? await soldGoods(ctx, input) : await reportedGoods(ctx, input);
     // The customer deals with this company, as the caller's row security shows it.
     const ae = schema.accountEntities;
     const [link] = await ctx.tx
@@ -289,6 +373,8 @@ export const raiseWarrantyClaim = defineCommand({
         supplierSettled: false,
       },
       'raise',
+      {},
+      raiseGrant(input),
     );
     const [company] = await ctx.tx
       .select({ code: schema.entities.code })
@@ -304,8 +390,9 @@ export const raiseWarrantyClaim = defineCommand({
       claimNo: number.formatted,
       accountId,
       siteId,
-      itemId: serial?.itemId ?? null,
-      serialId: serial?.id ?? null,
+      salesOrderId: orderId,
+      itemId,
+      serialId,
       reportedFault: input.reportedFault,
       state,
       stateChangedAt: ctx.now,
@@ -320,7 +407,9 @@ export const raiseWarrantyClaim = defineCommand({
         claimState: state,
         accountId,
         siteId,
-        serialId: serial?.id ?? null,
+        salesOrderId: orderId,
+        itemId,
+        serialId,
         reportedFault: input.reportedFault,
       },
     });
@@ -329,7 +418,7 @@ export const raiseWarrantyClaim = defineCommand({
       entityId: input.entityId,
       aggregateType: 'warranty_claim',
       aggregateId: id,
-      payload: { accountId, serialId: serial?.id ?? null },
+      payload: { accountId, serialId, ...(orderId === null ? {} : { salesOrderId: orderId }) },
     });
     return { id, entityId: input.entityId, claimNo: number.formatted, state };
   },

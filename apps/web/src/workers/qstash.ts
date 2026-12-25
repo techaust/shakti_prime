@@ -134,6 +134,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // HP1 help feedback.
   'help.feedback.submitted': { path: NOTIFY_PATH, body: (event) => event },
   // A person marked as left who can still sign in.
+  // A warranty claim raised by whoever sold the goods.
+  'inventory.warranty.raised': { path: NOTIFY_PATH, body: (event) => event },
   'hr.employee.left': { path: NOTIFY_PATH, body: (event) => event },
   // AU1
   'agents.action.executed': { path: NOTIFY_PATH, body: (event) => event },

@@ -90,6 +90,8 @@ const Count = z.number().int().min(0);
  * - `left_can_sign_in`: a person HR marked as left can still sign in on their last day or after it,
  *   for every Executive of a company where they still hold a role but the person themselves, once a
  *   last day.
+ * - `warranty_claim_raised`: whoever sold an order raised a warranty claim for its customer, for the
+ *   people who handle the claims of the company, else its Executives; never whoever raised it.
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -148,6 +150,8 @@ export const NOTICE_TYPES = [
   'visit_time_not_told',
   // Leave approved for a person who is on a visit in those days.
   'visit_person_away',
+  // A warranty claim raised by whoever sold the goods.
+  'warranty_claim_raised',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -195,6 +199,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'privacy_request',
   // A person who left.
   'user',
+  // A warranty claim raised by whoever sold the goods.
+  'warranty_claim',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -492,6 +498,8 @@ export const NOTICE_EVENT_TYPES = [
   'inventory.dispatch.departed',
   // HR marked a person as left: the Executives are told while the person can still sign in.
   'hr.employee.left',
+  // Whoever sold an order raised a warranty claim: the people who handle claims are told.
+  'inventory.warranty.raised',
 ] as const;
 export type NoticeEventType = (typeof NOTICE_EVENT_TYPES)[number];
 
@@ -795,6 +803,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       slotId: IdSchema,
       projectId: IdSchema,
       awayId: IdSchema,
+    })
+    .strict(),
+  // A warranty claim raised for goods an order delivered: the people who handle the company's claims.
+  z
+    .object({
+      event: z.literal('inventory.warranty.raised'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      claimId: IdSchema,
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.
