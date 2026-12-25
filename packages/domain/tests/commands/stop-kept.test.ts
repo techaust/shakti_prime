@@ -53,6 +53,7 @@ import {
   inHand,
   placesOf,
   reasonOf,
+  run as pressed,
   seenNow,
   type Customer,
 } from './erasure-support';
@@ -286,7 +287,7 @@ describe('a number that leaves', () => {
     const c = await whatsappCustomer(1);
     const [stopping, quiet] = [freshNumber(), freshNumber()];
     const edit = (input: object) =>
-      run<CustomerChangeDto>(c.owner, updateContact, {
+      pressed<CustomerChangeDto>(c.owner, updateContact, {
         entityId: 1,
         accountId: c.accountId,
         contactId: c.contactId,
@@ -418,7 +419,7 @@ const WAYS_IN: [string, (e164: string) => Promise<unknown>][] = [
     'a number added to a person who is there',
     async (e164) => {
       const c = await whatsappCustomer(1);
-      return run(c.owner, updateContact, {
+      return pressed(c.owner, updateContact, {
         entityId: 1,
         accountId: c.accountId,
         contactId: c.contactId,

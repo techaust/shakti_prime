@@ -151,6 +151,7 @@ import { ensureAutonomyJourney } from './autonomy';
 import { ensureChiefBriefingJourney } from './chief-briefing';
 // AG1 the Sizing & Quote agent's suggested quotes.
 import { ensureSizingAgentJourneys } from './sizing-agent';
+import { ensureStoppedNumbers } from './stopped-numbers';
 import { ensureUatJourneys } from './uat';
 import { ensureWhatsAppJourneys } from './whatsapp';
 import { ensureWhatsAppQuoteJourneys } from './whatsapp-quotes';
@@ -1354,6 +1355,8 @@ const voiceCommands = await ensureVoiceCommandJourneys({
   executive: ids.executive ?? '',
   gm: ids.gm ?? '',
 });
+progress('the numbers that stopped messages');
+await ensureStoppedNumbers();
 // F1: the phones of People, one owner per project in company 1.
 progress('the field app phones');
 const phoneOwners = {} as Record<ProjectName, string>;

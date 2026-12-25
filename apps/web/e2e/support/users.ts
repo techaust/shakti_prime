@@ -1356,6 +1356,16 @@ export const FIELD_JOBS_JOURNEY = {
 } as const;
 
 /**
+ * Mobile numbers whose STOP on WhatsApp is all the BOS remembers of them, one per project, typed into
+ * the New lead form (leads.spec.ts, `e2e/setup/stopped-numbers.ts`).
+ */
+export const STOPPED_NUMBERS: Readonly<Record<ProjectName, string>> = {
+  'desktop-light': '9900000301',
+  'desktop-dark': '9900000302',
+  phone: '9900000303',
+};
+
+/**
  * F1: the phones of Admin › People › Phones (field-phones.spec.ts), written by the seed
  * (`e2e/setup/field.ts`) as the auth module would: for the screenshot, a phone of the snapshot
  * company's tele-caller at fixed times, only ever shown; and per project, a field engineer of

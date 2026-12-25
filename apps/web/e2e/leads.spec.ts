@@ -10,7 +10,7 @@ import {
   test,
 } from './support/fixtures';
 import { expectDocumentWithinBudget } from './support/document-weight';
-import { FULL_LEADS, SNAPSHOT_LEADS, UNOWNED_LEADS } from './support/users';
+import { FULL_LEADS, SNAPSHOT_LEADS, STOPPED_NUMBERS, UNOWNED_LEADS } from './support/users';
 import { chooseWants, fillLead, openMore, saveButton } from './support/new-lead';
 
 const ROLES = [
@@ -107,6 +107,28 @@ test.describe('the lead screens as a tele-caller', () => {
     await save.focus();
     await save.click();
     await expect(mobile).toBeFocused();
+  });
+
+  test('a number that asked for no WhatsApp messages says so once its lead is saved', async ({
+    page,
+  }) => {
+    await page.goto('/leads/new');
+    const name = `Stopped ${String(Date.now()).slice(-6)}`;
+    await fillLead(page, { name, mobile: STOPPED_NUMBERS[projectName()] });
+    await saveButton(page).click();
+    // One sentence, and nothing of who had the number before.
+    const said = page.getByText(
+      `Lead saved for ${name}. This number asked for no WhatsApp messages, so none can be sent to it.`,
+      { exact: true },
+    );
+    await expect(said).toBeVisible();
+    await expectNoAxeViolations(page);
+    // The next number says nothing of the kind.
+    await page.goto('/leads/new');
+    const other = `Free ${String(Date.now()).slice(-6)}`;
+    await fillLead(page, { name: other });
+    await saveButton(page).click();
+    await expect(page.getByText(`Lead saved for ${other}.`, { exact: true })).toBeVisible();
   });
 
   test('Save is in sight on the smallest phone, before anything is moved', async ({ page }) => {
