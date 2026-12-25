@@ -164,6 +164,15 @@ async function fill(by: string): Promise<void> {
                'whatsapp_number_unknown'
           from generate_series(1, 3000) g,
                lateral (select now() - (g % 30) * interval '1 day' - interval '1 hour' as at) d`;
+      // And as many calls of the month to such a number.
+      await tx`insert into webhook_inbox (id, provider, provider_event_id, payload_json, payload_sha256,
+                                          signature_ok, attempts, received_at, processed_at, error_code)
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, 'exotel_incoming', ${PURPOSE} || 'c' || g,
+               jsonb_build_object('CallSid', g),
+               encode(sha256(convert_to(${PURPOSE} || 'c' || g, 'UTF8')), 'hex'), true, 1, d.at, d.at,
+               'call_number_unknown'
+          from generate_series(1, 3000) g,
+               lateral (select now() - (g % 30) * interval '1 day' - interval '1 hour' as at) d`;
     }),
   );
   await asMigrator(async (m) => {

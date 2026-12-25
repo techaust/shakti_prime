@@ -29,10 +29,13 @@ type OfSeveralCompanies = 'meta_whatsapp' | 'livekit';
  *   that went through, and what a customer sent would be lost under a Yes.
  */
 export type WebhookHandled<P extends WebhookProvider = WebhookProvider> =
-  | { entityId: number; code?: WebhookNote; failed?: false }
-  | { entityId: null; code: WebhookNote; failed?: false }
-  | { entityId: number | null; code: WebhookErrorCode; failed: true }
-  | (P extends OfSeveralCompanies ? { entityId: null; code?: undefined; failed?: false } : never);
+  | { entityId: number | null; code: WebhookNote; failed?: false }
+  | {
+      entityId: P extends OfSeveralCompanies ? number | null : number;
+      code?: undefined;
+      failed?: false;
+    }
+  | { entityId: number | null; code: WebhookErrorCode; failed: true };
 
 /**
  * A provider's handler (docs/03-roadmap-appendix/phase2.md §5.1). It acts only through domain
