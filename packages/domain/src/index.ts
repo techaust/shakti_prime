@@ -291,13 +291,24 @@ export {
 export { printLabels, reprintLabels } from './commands/inventory/labels';
 export { loadLabelsForPrint, resolveScannedCode } from './queries/inventory/labels';
 export { labelPayload, parseLabelPayload, type ParsedLabel } from './labels/payload';
-export { listHubs } from './queries/inventory/hubs';
+export { getHub, listHubNames, listHubs } from './queries/inventory/hubs';
 export {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from './queries/inventory/stock';
+// vs-stock: the stock, dispatch and count screens' reads
+export { listRunningLow, listStockItems, readStockTabs } from './queries/inventory/stock-lists';
+export { readItemOrders } from './queries/inventory/item-orders';
+export {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from './queries/inventory/dispatch-work';
+export { listCountWork, readCountDifferences, readCountTabs } from './queries/inventory/count-work';
 export { existingSerialsOf } from './stock/serials';
 // H3 stock counts
 export {
@@ -443,6 +454,8 @@ export {
   findVendorsNamed,
   readQuoteComparison,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
 } from './queries/procurement/vendor-queries';
 export { readsRates, readsVendors } from './queries/procurement/vendor-read';
@@ -568,6 +581,7 @@ export {
 } from './commands/voice/commands';
 export { voiceCommandTypesFor, VOICE_COMMAND_TYPES } from './commands/voice/command-types';
 export { listVoiceCommands } from './queries/voice/commands';
+export { listVoiceCommandLinks } from './queries/voice/command-links';
 export { createImportJob } from './commands/imports/create-job';
 export { mapImportJob } from './commands/imports/map-job';
 export { previewImportJob } from './commands/imports/preview-job';
@@ -1230,6 +1244,8 @@ export {
 } from './notifications/push-plan';
 export { setAgentConfig, setKillSwitch } from './commands/agents/config';
 export { countInbox, countInboxAcross, listInbox, listInboxAcross } from './queries/agents/inbox';
+export { listInboxDecided, listInboxDecidedAcross } from './queries/agents/inbox-decided';
+export { countInboxWaiting, countInboxWaitingAcross } from './queries/agents/inbox-waiting';
 // AG1: a suggested quote as its Inbox card and the builder read it.
 export { loadQuoteSuggestion } from './queries/agents/quote-suggestion';
 export { loadAgentSettings } from './queries/agents/settings';
@@ -1277,6 +1293,7 @@ export {
   listKnowledgeFiles,
   searchKnowledge,
 } from './queries/knowledge/vault';
+export { readKnowledgeFileText } from './queries/knowledge/file-text';
 export { chunkText, KNOWLEDGE_CHUNKING } from './knowledge/chunk';
 export {
   extractWorkbook,
@@ -1313,6 +1330,11 @@ export {
   playbookSourcePassages,
 } from './queries/knowledge/playbook';
 export type { PlaybookSource } from './queries/knowledge/playbook';
+export {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from './queries/knowledge/playbook-rules';
 export { askCapReached, askTheBusiness, personSpendKey } from './ai/ask/ask';
 export { firstRecord, recordedAskTransport, STAND_IN_ASK } from './ai/ask/recorded';
 export type { AskRecording, LookupResults } from './ai/ask/recorded';

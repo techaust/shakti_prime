@@ -1459,6 +1459,13 @@ const eventCatalogue = {
     subscribed: true,
     payload: z.object({ accountId: IdSchema, salesOrderId: IdSchema }).strict(),
   },
+  'projects.project.site_missing': {
+    meaning:
+      'Someone checked in at a project whose site is not entered, so no distance could be measured; the notify worker tells its owner, or the Project Managers of its company when it has none, once a project.',
+    emittedBy: ['hr.attendance.check_in'],
+    subscribed: true,
+    payload: z.object({ checkInId: IdSchema }).strict(),
+  },
   // AG2 the Project Orchestrator (docs/03-roadmap-appendix/phase6.md §5): a step of a project in
   // progress ran past its days and its alert was raised; the notify worker tells the project's
   // owner, or the company's General Managers when it has none. The aggregate is the alert.

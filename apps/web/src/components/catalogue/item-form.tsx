@@ -16,7 +16,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState, type SyntheticEvent } from 'react';
 import { createItem, getItem, updateItem } from '../../actions/catalogue';
-import { specNumber } from '../../screens/catalogue';
+import { purchaseFactor, specNumber } from '../../screens/catalogue';
 import {
   BARCODE_MAX_LENGTH,
   ITEM_SPEC_FIELDS,
@@ -30,6 +30,7 @@ import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -62,12 +63,6 @@ function typedMonths(typed: string): number | null | undefined {
   if (!/^\d{1,3}$/.test(plain)) return undefined;
   const months = Number(plain);
   return months <= WARRANTY_MONTHS_MAX ? months : undefined;
-}
-
-/** A purchase unit's factor typed with up to three decimals, at least 1; undefined when wrong. */
-function typedFactor(typed: string): string | undefined {
-  const plain = typed.trim().replaceAll(',', '');
-  return /^\d{1,9}(\.\d{1,3})?$/.test(plain) && Number(plain) >= 1 ? plain : undefined;
 }
 
 /** The fields of an item that its form saves, as the item holds them. */
@@ -144,6 +139,7 @@ const FORM = 'item-form';
  */
 export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase }) {
   const t = useTranslations('catalogue.itemForm');
+  const commaWords = useCommaWords();
   const words = useTranslations('catalogue');
   const common = useTranslations('common');
   const router = useRouter();
@@ -200,7 +196,10 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
     if (f.kind === 'number') {
       const value = specNumber(typed, f);
       if (value === undefined) {
-        return t('numberWrong', { min: f.min, max: f.max, decimals: f.decimals });
+        return (
+          commaWords(typed, f.decimals === 0) ??
+          t('numberWrong', { min: f.min, max: f.max, decimals: f.decimals })
+        );
       }
       specs[f.key] = value;
       return undefined;
@@ -230,8 +229,10 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
       problems.supplierWarrantyMonths = t('monthsWrong', { max: WARRANTY_MONTHS_MAX });
     }
     const factorTyped = formText(data, 'purchaseUnitFactor');
-    const factor = needsFactor ? typedFactor(factorTyped) : undefined;
-    if (needsFactor && factor === undefined) problems.purchaseUnitFactor = t('factorWrong');
+    const factor = needsFactor ? purchaseFactor(factorTyped) : undefined;
+    if (needsFactor && factor === undefined) {
+      problems.purchaseUnitFactor = commaWords(factorTyped) ?? t('factorWrong');
+    }
     const barcode = formText(data, 'barcode').trim();
     const serialPattern = formText(data, 'serialPattern').trim();
     setStockProblems(problems);

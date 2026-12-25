@@ -149,6 +149,8 @@ export async function loadPlaybookReview(ctx: Ctx, rawInput: unknown): Promise<P
             : PlaybookOtherDto.parse({
                 id: other.id,
                 entityId: other.entityId,
+                type: other.type,
+                audience: other.audience,
                 title: other.title,
                 text: other.text,
                 state: other.state,

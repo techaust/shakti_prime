@@ -37,6 +37,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecided, listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaiting, countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import { loadAgentSettings } from '../../src/queries/agents/settings';
 // AU1 the promotion report
 import { loadPromotionReport } from '../../src/queries/agents/promotion-report';
@@ -77,6 +79,12 @@ import {
   readAskConversation,
   readAskConversationAcross,
 } from '../../src/queries/knowledge/ask';
+import { readKnowledgeFileText } from '../../src/queries/knowledge/file-text';
+import {
+  countPlaybook,
+  listRulesFromFile,
+  loadPlaybookPeople,
+} from '../../src/queries/knowledge/playbook-rules';
 import {
   getKnowledgeFile,
   listKnowledgeFiles,
@@ -128,10 +136,13 @@ import { getItem, getKit, listKits } from '../../src/queries/catalogue/catalogue
 import { listItems, listItemsWithCost } from '../../src/queries/catalogue/list-items';
 // VC1 Voice Command mode.
 import { listVoiceCommands } from '../../src/queries/voice/commands';
+import { listVoiceCommandLinks } from '../../src/queries/voice/command-links';
 // U1 vendors and supplier quotes.
 import {
   findVendorsNamed,
   getVendor,
+  listItemVendorRates,
+  listItemVendors,
   listVendors,
   readQuoteComparison,
 } from '../../src/queries/procurement/vendor-queries';
@@ -259,7 +270,25 @@ import {
 import { dealerCreditHistory, listDealerCredit } from '../../src/queries/sales/dealer-credit';
 import { listDealerStandings, readDealerStanding } from '../../src/queries/sales/dealer-standings';
 // H1 stock ledger
-import { listHubs } from '../../src/queries/inventory/hubs';
+import { getHub, listHubNames, listHubs } from '../../src/queries/inventory/hubs';
+// The stock, dispatch and count screens (vs-stock)
+import {
+  listCountWork,
+  readCountDifferences,
+  readCountTabs,
+} from '../../src/queries/inventory/count-work';
+import {
+  findDispatches,
+  listDispatchWork,
+  readDispatchTabs,
+  readPickBins,
+} from '../../src/queries/inventory/dispatch-work';
+import { readItemOrders } from '../../src/queries/inventory/item-orders';
+import {
+  listRunningLow,
+  listStockItems,
+  readStockTabs,
+} from '../../src/queries/inventory/stock-lists';
 // F4 expense capture
 import { getMyExpenses } from '../../src/queries/finance/expenses';
 import {
@@ -318,6 +347,7 @@ import {
   getSerial,
   getStockCard,
   listStockBalances,
+  readItemValue,
   readStockValuation,
 } from '../../src/queries/inventory/stock';
 // H3 stock counts
@@ -678,6 +708,8 @@ const QUOTES_AT = new Date('2026-10-05T06:00:00Z');
 
 /** R3: a claim and a customer no company has, the same on both pools. */
 const NO_CLAIM = newId();
+/** An id no record has, the same for both pools' answers. */
+const NO_RECORD = newId();
 const NO_CUSTOMER = newId();
 /** A paper and a visit no company has. */
 const NO_PAPER = newId();
@@ -715,6 +747,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getVendor: (ctx) => getVendor(ctx, { vendorId: newId() }),
   // VC1: the person's open spoken proposals.
   listVoiceCommands: (ctx) => listVoiceCommands(ctx, {}),
+  listVoiceCommandLinks: (ctx) => listVoiceCommandLinks(ctx, { commandIds: [newId()] }),
   // The comparison of company 1, judged on one day on both pools (review L11).
   readQuoteComparison: (ctx) => readQuoteComparison(ctx, { entityId: 1 }, QUOTES_AT),
   // J3: a customer's documents, one document and the company's requirements.
@@ -828,6 +861,11 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listInboxAcross: (ctx) => listInboxAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countInbox: (ctx) => countInbox(ctx),
   countInboxAcross: (ctx) => countInboxAcross(ctx.principal, (_, read) => read(ctx)),
+  countInboxWaiting: (ctx) => countInboxWaiting(ctx),
+  countInboxWaitingAcross: (ctx) => countInboxWaitingAcross(ctx.principal, (_, read) => read(ctx)),
+  listInboxDecided: (ctx) => listInboxDecided(ctx, { limit: 20 }, new Date(NOW)),
+  listInboxDecidedAcross: (ctx) =>
+    listInboxDecidedAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }, new Date(NOW)),
   listNotices: (ctx) => listNotices(ctx, { limit: 20 }),
   listNoticesAcross: (ctx) =>
     listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
@@ -889,10 +927,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     readSizingFacts(ctx, { entityId: 1, opportunityId: newId(), sizingId: newId() }, new Date(NOW)),
   listKnowledgeFiles: (ctx) => listKnowledgeFiles(ctx, {}),
   getKnowledgeFile: (ctx) => getKnowledgeFile(ctx, newId()),
+  readKnowledgeFileText: (ctx) => readKnowledgeFileText(ctx, { knowledgeFileId: newId() }),
   searchKnowledge: (ctx) => searchKnowledge(ctx, fakeEmbedding('solar pump care')),
   listPlaybook: (ctx) => listPlaybook(ctx, {}),
   listPlaybookSources: (ctx) => listPlaybookSources(ctx, {}),
   loadPlaybookReview: (ctx) => loadPlaybookReview(ctx, { directiveId: newId() }),
+  countPlaybook: (ctx) => countPlaybook(ctx, {}),
+  listRulesFromFile: (ctx) => listRulesFromFile(ctx, { knowledgeFileId: newId() }),
+  loadPlaybookPeople: (ctx) => loadPlaybookPeople(ctx, { directiveId: newId() }),
   loadAskConversation: (ctx) => loadAskConversation(ctx, newId(), 4),
   listAskConversations: (ctx) => listAskConversations(ctx, {}),
   readAskConversation: (ctx) => readAskConversation(ctx, { conversationId: newId() }),
@@ -1074,6 +1116,31 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   getStockCard: (ctx) => getStockCard(ctx, { entityId: 1, itemId: newId() }, QUOTES_AT),
   getSerial: (ctx) => getSerial(ctx, { entityId: 1, serialId: newId() }, QUOTES_AT),
   readStockValuation: (ctx) => readStockValuation(ctx, { entityId: 1, asOf: '2026-11-01' }),
+  // The stock, dispatch and count screens' reads (vs-stock).
+  listHubNames: (ctx) => listHubNames(ctx),
+  getHub: (ctx) => getHub(ctx, { hubId: NO_RECORD }),
+  readItemValue: (ctx) => readItemValue(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listItemVendors: (ctx) => listItemVendors(ctx, { itemId: NO_RECORD }),
+  listItemVendorRates: (ctx) =>
+    listItemVendorRates(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listStockItems: (ctx) => listStockItems(ctx, { limit: 20 }),
+  listRunningLow: (ctx) => listRunningLow(ctx, { limit: 20 }, QUOTES_AT),
+  readStockTabs: (ctx) => readStockTabs(ctx, { tabs: ['running_low', 'items'] }),
+  readItemOrders: (ctx) => readItemOrders(ctx, { entityId: 1, itemId: NO_RECORD }, QUOTES_AT),
+  listDispatchWork: async (ctx) =>
+    Promise.all(
+      (['to_do', 'on_the_road', 'delivered'] as const).map((view) =>
+        listDispatchWork(ctx, { view, limit: 20 }, QUOTES_AT),
+      ),
+    ),
+  readDispatchTabs: (ctx) => readDispatchTabs(ctx, {}),
+  readPickBins: (ctx) => readPickBins(ctx, { entityId: 1, dispatchId: NO_RECORD }),
+  listCountWork: async (ctx) =>
+    Promise.all(
+      (['open', 'finished'] as const).map((view) => listCountWork(ctx, { view, limit: 20 })),
+    ),
+  readCountTabs: (ctx) => readCountTabs(ctx, {}),
+  readCountDifferences: (ctx) => readCountDifferences(ctx, { countIds: [NO_RECORD] }),
   // H3 stock counts
   listStockCounts: (ctx) => listStockCounts(ctx, { entityId: 1, limit: 20 }),
   getStockCountSheet: (ctx) => getStockCountSheet(ctx, { countId: newId() }),
@@ -1279,6 +1346,7 @@ const firstCompany = (ctx: RequestContext): RequestContext => ({
  * pools for every caller.
  */
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
+  findDispatches: (ctx) => findDispatches(ctx, { q: 'pump' }, QUOTES_AT),
   // Whether a record of an address is in the caller's companies (the not-found page).
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // The people who need an administrator, read from the audit trail, leads and invitations.

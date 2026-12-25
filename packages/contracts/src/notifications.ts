@@ -28,7 +28,8 @@ const Count = z.number().int().min(0);
  * - `quote_expiring`: a quote on your lead lapses within a day;
  * - `first_call_late`: a new lead of your company was not called within its first-contact limit
  *   (to the company's General Manager, criterion 2);
- * - `enquiry_routed`: an enquiry for a customer you look after was passed to you;
+ * - `enquiry_routed`: an enquiry was passed to you: one of a customer you look after, or a new one
+ *   with no caller present, so its sentence claims no customer of yours;
  * - `order_credit_held`: a dealer's order was held by the credit check, for the Executive who may
  *   release it and the person who made the order (SAL-07);
  * - `whatsapp_reply_waiting`: a WhatsApp chat handed to people has waited 10 minutes in calling
@@ -60,6 +61,9 @@ const Count = z.number().int().min(0);
  *   docs/03-roadmap-appendix/phase3.md §7.1).
  * - `project_order_cancelled`: the order of a project you run was cancelled after work on it was
  *   recorded, so the project was left for you to close (J1; its Project Managers when nobody runs
+ *   it).
+ * - `project_site_missing`: someone checked in at a project you run whose site is not entered, so
+ *   the office cannot tell how far they were; once a project (its Project Managers when nobody runs
  *   it).
  * - `payments_not_planned`: the platform could not plan a confirmed order's payments, for the
  *   people who plan them by hand in its company (FN1).
@@ -114,6 +118,8 @@ export const NOTICE_TYPES = [
   'reservation_expiring',
   // J1: a project kept for a cancelled order.
   'project_order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'project_site_missing',
   // FN1: the platform could not plan a confirmed order's payments.
   'payments_not_planned',
   // J2: a lender turned down a customer's loan.
@@ -466,6 +472,8 @@ export const NOTICE_EVENT_TYPES = [
   'inventory.reservation.expiring',
   // J1: a project kept for a cancelled order.
   'projects.project.order_cancelled',
+  // A check-in at a project whose site is not entered.
+  'projects.project.site_missing',
   // FN1: an order's payments the platform could not plan.
   'finance.milestones.plan_failed',
   // J2: a customer's loan turned down, told to the lead's owner (the machine's `notify_owner`).
@@ -655,6 +663,15 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
   z
     .object({
       event: z.literal('projects.project.order_cancelled'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+    })
+    .strict(),
+  // A check-in at a project with no site: whoever runs the project is told, once a project.
+  z
+    .object({
+      event: z.literal('projects.project.site_missing'),
       entityId: EntityIdSchema,
       eventId: IdSchema,
       projectId: IdSchema,

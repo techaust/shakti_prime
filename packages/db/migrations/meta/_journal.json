@@ -3519,8 +3519,71 @@
     {
       "idx": 502,
       "version": "7",
+      "when": 1798164111172,
+      "tag": "0502_vs_assistants_decided_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 503,
+      "version": "7",
+      "when": 1798188478754,
+      "tag": "0503_vs_assistants_routed_work_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1798188479754,
+      "tag": "0504_fu_field_true_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1798188480754,
+      "tag": "0505_vs_stock_dispatch_find_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1798188481754,
+      "tag": "0506_vs_stock_list_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1798188482754,
+      "tag": "0507_vs_stock_count_by_another",
+      "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1798188483754,
+      "tag": "0508_vs_stock_accounts_hold",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1798188484754,
+      "tag": "0509_vs_stock_count_review_probes",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1798188485754,
+      "tag": "0510_vs_stock_blind_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
       "when": 1798192051385,
-      "tag": "0502_fu_booked_and_away",
+      "tag": "0511_fu_booked_and_away",
       "breakpoints": true
     }
   ]

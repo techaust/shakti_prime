@@ -8,6 +8,7 @@ import {
   signedInAs,
   test,
 } from './support/fixtures';
+import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { chooseFromMore } from './support/settings';
 import { storageStatePath } from './support/users';
 
@@ -147,20 +148,33 @@ test.describe('a qualified lead with no Lead Converter in its company', () => {
 
     const context = await browser.newContext({ storageState: storageStatePath('teamLead') });
     const lead = await context.newPage();
-    await lead.goto('/inbox');
+    await openInbox(lead);
     await expect(async () => {
       await lead.reload();
-      await expect(lead.getByRole('heading', { name: `${name} is ready for a quote` })).toBeVisible(
-        {
-          timeout: 2_000,
-        },
-      );
+      await expect(inboxRow(lead, name)).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 30_000 });
-    const card = lead.getByRole('listitem').filter({ hasText: name });
-    await expect(card.getByText('Qualified lead with no Lead Converter free')).toBeVisible();
+    const item = await openSuggestion(lead, name, `Enquiry of ${name}`);
+    await expect(
+      item.getByText('Ready for a quote, and no Lead Converter was free.'),
+    ).toBeVisible();
+    await expect(
+      item.getByText('It leaves the inbox once the lead is given', { exact: false }),
+    ).toBeVisible();
     await expectNoAxeViolations(lead);
-    await card.getByRole('button', { name: 'Done' }).click();
-    await expect(card).toHaveCount(0);
+
+    // It is hers: a colleague of the accounts, who has an inbox too, finds nothing of it.
+    const other = await browser.newContext({ storageState: storageStatePath('accounts') });
+    const colleague = await other.newPage();
+    await openInbox(colleague);
+    await expect(
+      colleague.getByRole('list', { name: 'Enquiries passed on' }).filter({ hasText: name }),
+    ).toHaveCount(0);
+    await expect(colleague.getByText(name)).toHaveCount(0);
+    await other.close();
+    await item.getByRole('button', { name: 'Done' }).click();
+    await tenSeconds(lead);
+    await expect(lead.getByText('Marked as done.')).toBeVisible();
+    await expect(inboxRow(lead, name)).toHaveCount(0);
     await context.close();
   });
 });
@@ -181,6 +195,10 @@ test.describe('lead converters as a team lead', () => {
     await row.getByRole('button', { name: 'Edit settings for Kishan Verma' }).click();
     const dialog = page.getByRole('dialog', { name: 'Settings for Kishan Verma' });
     await expect(dialog.getByLabel('Takes qualified leads')).toBeChecked();
+    await dialog.getByLabel('Most open leads').fill('50,0');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByText('Write the number without commas.')).toBeVisible();
+    await expect(dialog.getByLabel('Most open leads')).toHaveValue('50,0');
     await dialog.getByLabel('Most open leads').fill('500');
     await expectNoAxeViolations(page, { include: '[role="dialog"]' });
     await dialog.getByRole('button', { name: 'Save' }).click();

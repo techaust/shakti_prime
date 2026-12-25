@@ -18,10 +18,12 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState, type SyntheticEvent } from 'react';
 import { readPriceSheet, setPrice } from '../../actions/pricing';
-import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { listNameOf } from '../../screens/price-words';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { useSetsWhatStands } from '../sales-lists/after-lost';
 
 type ListWithPrice = PricesOnListsDto['lists'][number];
@@ -96,6 +98,7 @@ function SetPriceForm({
   const router = useRouter();
   const [listId, setListId] = useState(lists[0]?.id ?? '');
   const [typedWrong, setTypedWrong] = useState(false);
+  const commas = useSentCommas();
   const { run, pending, failure } = useSetsWhatStands(setPrice);
   const { fieldError, formFailure } = useFieldFailure(failure, FIELDS);
   const list = lists.find((l) => l.id === listId);
@@ -113,6 +116,7 @@ function SetPriceForm({
     const price = moneyFromTyped(formText(data, 'price'));
     const wrong = price === undefined || Number(price) <= 0;
     setTypedWrong(wrong);
+    commas.keep(e.currentTarget, ['price']);
     if (wrong) return;
     const reason = formText(data, 'reason').trim();
     const rowId = 'itemId' in target.key ? target.key.itemId : target.key.kitId;
@@ -174,7 +178,7 @@ function SetPriceForm({
             ? t('priceHelper', { unit: target.unit })
             : t('priceNow', { unit: target.unit, price: formatRupees(list.price) })
         }
-        error={typedWrong ? t('priceWrong') : fieldError('price')}
+        error={typedWrong ? (commas.said('price') ?? t('priceWrong')) : fieldError('price')}
       >
         <Input name="price" inputMode="decimal" autoComplete="off" className="tabular-nums" />
       </Field>

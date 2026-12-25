@@ -73,7 +73,8 @@ Dependency direction: `apps/*` → `packages/*`. `packages/domain` depends on `p
 - Dates: store UTC `timestamptz`, displayed in IST. Money: `numeric(14,2)` in the DB and a two-decimal string in DTOs (`MoneySchema`).
 - Formatting helpers:
   - `apps/web/src/print/format.ts`: lakh/crore grouping and DD-MM-YYYY dates in IST (`formatRupees()`, `formatAmount()`, `formatDate()`, used by the print templates);
-  - `apps/web/src/screens/format.ts`: the screens' formats, `formatDate()` and `formatRupees()` from the print module plus `formatDateTime()`, `formatPhone()`, `formatCount()` and `moneyFromTyped()`;
+  - `apps/web/src/screens/format.ts`: the screens' formats, `formatDate()` and `formatRupees()` from the print module plus `formatDateTime()`, `formatPhone()` and `formatCount()`;
+  - a comma in a number a person types or brings counts only between thousands (`1,200`, `1,25,000`): `withoutCommas()` reads it, in `packages/contracts/src/commas.ts` for the domain and the phone and in its equal copy `packages/ui/src/commas.ts` for the browser, `useCommaWords()` says how to write any other, `moneyFromTyped()` (`apps/web/src/screens/typed-money.ts`) reads an amount, and `apps/web/src/comma-rule.test.ts` fails a place that takes commas out by itself;
   - `packages/ui/src/date.ts`: the DD-MM-YYYY date input (`parseDmy()`, `formatDmy()`, `maskDmy()`);
   - `packages/domain/src/money/paise.ts`: integer-paise arithmetic.
 

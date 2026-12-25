@@ -11,9 +11,11 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import type { ActionResult } from '../../actions/result';
 import { recordStockValuation, reviseStockValuation } from '../../actions/stock-valuation';
 import { STOCK_CHECK_NOTE_MAX, STOCK_CHECK_REASON_MAX } from '../../screens/contract-values';
-import { formatDate, formatRupees, moneyFromTyped } from '../../screens/format';
+import { formatDate, formatRupees } from '../../screens/format';
+import { moneyFromTyped } from '../../screens/typed-money';
 import { stockDifference } from '../../screens/stock-valuation';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand, type CommandFailure } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
@@ -105,6 +107,7 @@ export function MonthStockForm({
     opened === undefined && !revising.pending && !revising.failure ? recording : revising;
   const { pending, failure } = last;
   const { fieldError, formFailure } = useFieldFailure(failure, ['tallyValue', 'note', 'reason']);
+  const commaWords = useCommaWords();
   // On a phone Record stands in the bar and the refusal under the last box: it is brought into sight.
   const refusal = useRef<HTMLDivElement>(null);
   const refused = formFailure?.attempt;
@@ -221,7 +224,11 @@ export function MonthStockForm({
           id="tally-value"
           label={t('tallyValue')}
           helper={t('tallyValueHelper')}
-          error={tried && tallyValue === undefined ? t('valueInvalid') : fieldError('tallyValue')}
+          error={
+            tried && tallyValue === undefined
+              ? (commaWords(typed.tallyValue) ?? t('valueInvalid'))
+              : fieldError('tallyValue')
+          }
         >
           <Input
             name="tallyValue"

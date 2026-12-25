@@ -321,6 +321,24 @@ describe('one check-in or correction', () => {
     expect(page).toContain('The phone sent no place, so there is no distance to show.');
   });
 
+  it('says that a job has no place, and neither that the phone was there nor how far off', async () => {
+    const page = await one({
+      ...far,
+      type: 'site_in',
+      cause: 'no_job_site',
+      atSite: true,
+      distanceM: null,
+      allowedM: null,
+      placeName: null,
+    });
+    expect(page).toContain('No place is set for this job, so there is no distance to show.');
+    expect(page).toContain(', at a job. No place is set for this job.');
+    expect(page).not.toContain(', at the site');
+    // Nothing was measured, so nothing is named as what it was measured from.
+    expect(page).not.toContain('Measured from');
+    expect(page).not.toContain('The site of a visit');
+  });
+
   it('puts the day now beside the day as it would be', async () => {
     const before = {
       status: 'half_day' as const,

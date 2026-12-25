@@ -12,6 +12,7 @@ import type {
   LeadQualificationDto,
   LeadQualificationFact,
 } from '@shakti/contracts';
+import { withoutCommas } from '@shakti/ui/commas';
 import { INGEST_FIELD_TARGETS, LEAD_QUALIFICATION_FACTS } from './contract-values';
 
 /**
@@ -38,7 +39,7 @@ export function qualificationInput(
       if (typed !== before) facts[fact] = typed;
       continue;
     }
-    const n = Number(typed);
+    const n = Number(withoutCommas(typed) ?? Number.NaN);
     const value = Number.isFinite(n) ? n : typed;
     if (value !== before) facts[fact] = value;
   }
