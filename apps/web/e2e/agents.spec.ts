@@ -201,13 +201,12 @@ test.describe('as a tele-caller who leaves the inbox', () => {
     await expect(item.getByLabel('What to do')).toHaveValue(words);
 
     // With no signal the way out says what stays undone, and she may stay.
+    const out = page.getByRole('menuitem', { name: 'Sign out' });
     await item.getByRole('button', { name: 'Add task' }).click();
+    await (await accountButton(page)).click();
+    await expect(out).toBeVisible();
     await page.context().setOffline(true);
-    const signOut = async () => {
-      await (await accountButton(page)).click();
-      await page.getByRole('menuitem', { name: 'Sign out' }).click();
-    };
-    await signOut();
+    await out.click();
     const unsent = page.getByRole('dialog', { name: 'Leave before this is sent?' });
     await expect(unsent).toContainText('“Call to Kavita Saini” has not gone through.');
     await expectNoAxeViolations(page);
@@ -219,7 +218,8 @@ test.describe('as a tele-caller who leaves the inbox', () => {
     // With it, the answer goes first and she is signed out after it, with no ten seconds between.
     await item.getByRole('button', { name: 'Add task' }).click();
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
-    await signOut();
+    await (await accountButton(page)).click();
+    await out.click();
     await page.waitForURL('**/sign-in');
     expect(await page.evaluate(() => JSON.stringify(window.sessionStorage))).not.toContain(note);
     await signInThroughScreens(page, emailFor('teleCaller'));

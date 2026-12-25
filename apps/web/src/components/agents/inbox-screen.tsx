@@ -28,10 +28,7 @@ import {
 } from '../../actions/agents';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
-import { inboxKeyAction } from '../../screens/inbox-keys';
 import {
-  actYourself,
-  boxesOf,
   callsToAddTogether,
   canCarryOut,
   emptyBox,
@@ -40,10 +37,8 @@ import {
   inboxAddress,
   inboxHref,
   kindOf,
-  lesserDecision,
   openOf,
   pressOf,
-  suggestedQuote,
   waitingGroups,
   whenOf,
   type CallsOfOne,
@@ -88,6 +83,7 @@ const loadQuestion = () => import('./inbox-question');
 const InboxQuestion = dynamic(() => loadQuestion().then((m) => m.InboxQuestion));
 const loadTogether = () => import('./add-together');
 const AddTogether = dynamic(() => loadTogether().then((m) => m.AddTogether));
+const loadKeys = () => import('./inbox-keyboard');
 const loadLeaving = () => import('./inbox-leaving');
 type Leaving = Awaited<ReturnType<typeof loadLeaving>>['InboxLeaving'];
 
@@ -104,14 +100,6 @@ function useSamePress() {
     at.current = Date.now();
   }, []);
   return { isSame, taken };
-}
-
-/** Typing in a field, or a key on a control that uses it, is never a shortcut. */
-function typing(target: EventTarget): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-  );
 }
 
 /** Sends one press by the action that exists for it. */
@@ -209,6 +197,8 @@ export function InboxScreen({
   const lastPress = useSamePress();
   const pushed = useRef(false);
   const beside = useRef<HTMLDivElement>(null);
+  /** What the keys do, once it is here. */
+  const keys = useRef<Awaited<ReturnType<typeof loadKeys>>>(undefined);
   useEffect(() => {
     // One that fails is tried again when it is shown.
     for (const load of [
@@ -220,6 +210,12 @@ export function InboxScreen({
     ]) {
       load().catch(() => undefined);
     }
+    loadKeys().then(
+      (m) => {
+        keys.current = m;
+      },
+      () => undefined,
+    );
     loadLeaving().then(
       (m) => {
         setLeaving(() => m.InboxLeaving);
@@ -365,82 +361,25 @@ export function InboxScreen({
     if (press !== null) open(press.input.itemId, chosenId === null ? 'push' : 'replace');
   }
 
-  /** The item a key acts on: the row that holds the focus, else the one that is open. */
-  function itemAt(target: EventTarget): { item: InboxItemDto | undefined; onRow: boolean } {
-    const row = (target as Element).closest('[data-beside-row]')?.getAttribute('data-beside-row');
-    const id = row ?? chosen?.id;
-    return { item: shown.find((i) => i.id === id), onRow: row != null };
-  }
-
-  function move(from: InboxItemDto | undefined, by: 1 | -1, onRow: boolean) {
-    const at = inOrder.findIndex((i) => i.id === from?.id);
-    const to = inOrder[at + by];
-    if (to === undefined) return;
-    if (onRow || chosen === undefined) {
-      beside.current?.querySelector<HTMLElement>(`[data-beside-row="${to.id}"]`)?.focus();
-    } else open(to.id, 'replace');
-  }
-
-  function toFirstBox(item: InboxItemDto) {
-    if (suggestedQuote(item) && !actYourself(item)) {
-      void loadItem().then((m) => {
-        askBeforeLeaving(() => {
-          router.push(m.builderOf(item));
-        });
-      });
-      return;
-    }
-    if (boxesOf(item).length === 0) return;
-    if (item.id !== chosen?.id) open(item.id);
-    // The item draws first, and takes the focus as it opens; the box then takes it.
-    window.setTimeout(() => {
-      beside.current
-        ?.querySelector<HTMLElement>(`[id^="inbox-${item.id}-"]:is(input, textarea)`)
-        ?.focus();
-    }, 50);
-  }
-
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    // A key pressed in a question over the page is the question's own: React hands it on here.
-    if (!event.currentTarget.contains(event.target as Node)) return;
-    if (typing(event.target) || event.repeat) return;
-    if (event.key.toLowerCase() === 'u' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-      if (hold.held === null) return;
-      event.preventDefault();
-      undo();
-      return;
-    }
-    const action = inboxKeyAction(event);
-    if (action === undefined) return;
-    const { item, onRow } = itemAt(event.target);
-    if (action === 'next' || action === 'previous') {
-      // Beside a long item the arrows scroll it, as they do on any page.
-      if (event.key.startsWith('Arrow') && !onRow) return;
-      event.preventDefault();
-      move(item, action === 'next' ? 1 : -1, onRow);
-      return;
-    }
-    if (item === undefined || isGone(item.id)) return;
-    if (action === 'edit') {
-      event.preventDefault();
-      toFirstBox(item);
-    } else if (action === 'open') {
-      event.preventDefault();
-      void loadItem().then((m) => {
-        const record = m.recordOf(item);
-        if (record === undefined) return;
+    keys.current?.onInboxKey(event, {
+      shown,
+      inOrder,
+      chosen,
+      list: beside.current,
+      holding: hold.held !== null,
+      isGone,
+      open,
+      undo,
+      ask: (item, decision) => {
+        setAsking({ itemId: item.id, decision, from: event.target as HTMLElement });
+      },
+      goTo: (href) => {
         askBeforeLeaving(() => {
-          router.push(record.href);
+          router.push(href);
         });
-      });
-    } else {
-      const decision = action === 'approve' ? 'approve' : lesserDecision(item);
-      const fits =
-        action === 'approve' ? canCarryOut(item) : actYourself(item) === (action === 'dismiss');
-      if (!fits) return;
-      event.preventDefault();
-      setAsking({ itemId: item.id, decision, from: event.target as HTMLElement });
-    }
+      },
+    });
   }
 
   const heldItem = hold.held === null ? undefined : list.known[hold.held.input.itemId];

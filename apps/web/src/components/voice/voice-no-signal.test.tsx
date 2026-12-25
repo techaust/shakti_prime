@@ -22,7 +22,7 @@ vi.mock('./typed-question', () => {
 });
 
 beforeEach(() => {
-  vi.stubGlobal('RTCPeerConnection', class {});
+  vi.stubGlobal('RTCPeerConnection', vi.fn());
   Object.defineProperty(navigator, 'mediaDevices', {
     value: { getUserMedia: vi.fn() },
     configurable: true,
