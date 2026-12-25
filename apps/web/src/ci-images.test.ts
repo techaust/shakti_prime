@@ -8,7 +8,12 @@ import { describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const read = (path: string): string => readFileSync(`${root}${path}`, 'utf8');
-const SOURCES = ['.github/workflows/ci.yml', 'compose.yaml', 'apps/web/e2e/setup/snap-in-linux.ts'];
+const SOURCES = [
+  '.github/workflows/ci.yml',
+  '.github/workflows/release-build.yml',
+  'compose.yaml',
+  'apps/web/e2e/setup/snap-in-linux.ts',
+];
 
 function references(image: string): { path: string; reference: string }[] {
   const pattern = new RegExp(`${image.replaceAll('.', '\\.')}[^\\s'"]*`, 'g');
@@ -28,6 +33,8 @@ describe('the container images', () => {
       '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
       '.github/workflows/ci.yml',
+      // The release's build, started and asked for a document.
+      '.github/workflows/release-build.yml',
       'compose.yaml',
     ]);
     for (const { reference } of found) expect(reference).toMatch(PINNED);

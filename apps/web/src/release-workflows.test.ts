@@ -574,7 +574,9 @@ describe('the release workflow', () => {
       'uses: actions/setup-node@',
       '- name: Install',
       '- name: The variables',
+      '- name: The OCR model',
       '- name: Build',
+      '- name: The packed server is whole',
       '- name: Pack the build',
       '- name: Keep the build for the deploy',
       '- name: The copy is still from just before this release',
@@ -606,6 +608,64 @@ describe('the release workflow', () => {
     expect(step(build, 'Build')).toMatch(/run: pnpm exec adapter-nextjs build$/m);
     const commands = RELEASE.split('\n').filter((line) => !line.trimStart().startsWith('#'));
     expect(commands.join('\n')).not.toMatch(/\bnpx\b/);
+  });
+
+  // Amplify's adapter packs a package only from the top of node_modules, and no link is deployed.
+  it('lays the packages flat for the whole job that builds, and nowhere else', () => {
+    expect(runs(build)).toMatch(/\n {4}env:\n {6}pnpm_config_node_linker: hoisted\n {4}steps:\n/);
+    expect(runs(RELEASE).split('node_linker').length - 1).toBe(1);
+    for (const other of [MIGRATE, ACTION, read('.github/workflows/ci.yml')]) {
+      expect(other).not.toMatch(/node.?linker/i);
+    }
+    expect(read('pnpm-workspace.yaml')).not.toMatch(/nodeLinker/);
+  });
+
+  it('is built the same way before a release: on what it is made of, and once a day', () => {
+    const REHEARSAL = read('.github/workflows/release-build.yml');
+    const rehearsed = job(REHEARSAL, 'build');
+    expect(rehearsed).toMatch(/\n {6}pnpm_config_node_linker: hoisted\n/);
+    for (const name of ['Install', 'The OCR model', 'The packed server is whole']) {
+      expect(runs(step(rehearsed, name)).trimEnd(), name).toBe(runs(step(build, name)).trimEnd());
+    }
+    expect(/run: (.+)/.exec(step(rehearsed, 'Build'))?.[1]).toBe(
+      /run: (.+)/.exec(step(build, 'Build'))?.[1],
+    );
+    inOrder(rehearsed, [
+      '- name: Install',
+      '- name: The OCR model',
+      '- name: Build',
+      '- name: The packed server is whole',
+      'scripts/packed-app.ts',
+    ]);
+    // It holds nothing of production's and changes nothing.
+    expect(startedBy(REHEARSAL)).toEqual(['pull_request', 'schedule']);
+    expect(rights(REHEARSAL)).toEqual(['contents: read']);
+    expect(unpinned(REHEARSAL)).toEqual([]);
+    expect(runs(REHEARSAL)).not.toMatch(/secrets\.|vars\.|\n {4}environment:|amplifygen3 deploy/);
+    expect(REHEARSAL).toContain('persist-credentials: false');
+    // Every file it is started by exists, so a renamed one is not left out without a word.
+    const paths = REHEARSAL.slice(REHEARSAL.indexOf('paths:'), REHEARSAL.indexOf('schedule:'));
+    const named = [...paths.matchAll(/^ {6}- (.+)$/gm)].map((found) => found[1] ?? '');
+    expect(named).toContain('pnpm-lock.yaml');
+    for (const path of named.filter((name) => name !== '.npmrc')) {
+      expect(existsSync(`${root}${path.replace('/**', '')}`), path).toBe(true);
+    }
+  });
+
+  it('takes the OCR model CI’s masking tests read', () => {
+    const model = read('tools/release/ocr-model.sh');
+    const ci = read('.github/workflows/ci.yml');
+    for (const pinned of [
+      '@tesseract.js-data/eng@1.0.0',
+      '45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
+      'package/4.0.0_best_int/eng.traineddata.gz',
+    ]) {
+      expect(model).toContain(pinned);
+      expect(ci).toContain(pinned);
+    }
+    expect(read('apps/web/scripts/packed-build.ts')).toContain(
+      '45b4cb346724ac1774f1c36f42f182b887bcdb28ebe63e6fff90ac41f3fcff91',
+    );
   });
 
   it('builds with the adapter apps/web holds at an exact version', () => {

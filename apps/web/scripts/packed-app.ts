@@ -131,7 +131,13 @@ async function stop(child: ChildProcess): Promise<void> {
 
 async function answering(at: string): Promise<void> {
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    if (await fetch(at).then(() => true, () => false)) return;
+    if (
+      await fetch(at).then(
+        () => true,
+        () => false,
+      )
+    )
+      return;
     await wait(500);
   }
   throw new Error(`${at} did not answer within 30 seconds`);
@@ -178,7 +184,10 @@ try {
   });
   const app = run('default', APP_PORT);
   await answering(`${app.at}/api/v1/health`);
-  const health = (await (await fetch(`${app.at}/api/v1/health`)).json()) as { status: string; commit: string | null };
+  const health = (await (await fetch(`${app.at}/api/v1/health`)).json()) as {
+    status: string;
+    commit: string | null;
+  };
   expect('the health address', health.status, 'ok');
   if ((process.env.BOS_COMMIT_SHA ?? '') !== '') {
     expect('the commit it was built from', health.commit, process.env.BOS_COMMIT_SHA);
@@ -186,7 +195,11 @@ try {
   const page = await fetch(`${app.at}/sign-in`);
   expect('a page', [page.status, (await page.text()).includes('</html>')], [200, true]);
   const me = await fetch(`${app.at}/api/v1/me`);
-  expect('an API route', [me.status >= 400 && me.status < 500, 'error' in ((await me.json()) as object)], [true, true]);
+  expect(
+    'an API route',
+    [me.status >= 400 && me.status < 500, 'error' in ((await me.json()) as object)],
+    [true, true],
+  );
 
   const documentId = newId();
   const job: PdfRenderJob = {
@@ -202,12 +215,20 @@ try {
   });
   expect('a document printed', printed.status, 200);
   const pdf = [...services.stored].find(([path]) => path.includes(documentId))?.[1];
-  expect('its PDF', [pdf?.subarray(0, 5).toString(), pageCount(pdf ?? Buffer.alloc(0)) > 0], ['%PDF-', true]);
+  expect(
+    'its PDF',
+    [pdf?.subarray(0, 5).toString(), pageCount(pdf ?? Buffer.alloc(0)) > 0],
+    ['%PDF-', true],
+  );
 
   const proxy = run('middleware', PROXY_PORT);
   await answering(`${proxy.at}/sign-in`);
   const toSignIn = await fetch(`${proxy.at}/leads`, { redirect: 'manual' });
-  expect('the proxy, for a screen with no sign-in', [toSignIn.status, toSignIn.headers.get('location')], [307, '/sign-in?returnTo=%2Fleads']);
+  expect(
+    'the proxy, for a screen with no sign-in',
+    [toSignIn.status, toSignIn.headers.get('location')],
+    [307, '/sign-in?returnTo=%2Fleads'],
+  );
   await stop(proxy.child);
   const shut = run('middleware', PROXY_PORT, { BOS_SITE_SHUT: 'yes' });
   await answering(`${shut.at}/sign-in`);

@@ -81,7 +81,8 @@ export function lookAtPacked(app: string): { report: string[]; problems: string[
   const files = filesUnder(app);
   const total = files.reduce((sum, file) => sum + file.size, 0);
   const parts = new Map<string, number>();
-  for (const { path, size } of files) parts.set(partOf(path), (parts.get(partOf(path)) ?? 0) + size);
+  for (const { path, size } of files)
+    parts.set(partOf(path), (parts.get(partOf(path)) ?? 0) + size);
   const report = [
     `The server weighs ${mb(total)} MB; Amplify takes ${String(LIMIT_MB)} MB, so ${mb(LIMIT_MB * MB - total)} MB are left.`,
     'Its ten largest parts:',
