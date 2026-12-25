@@ -1309,13 +1309,15 @@ describe('the days and the papers of a GST rate and a split (H1, D2)', () => {
     { kitId: ids.kit, qty: '1', worksContract: true },
   ];
 
-  /** The lead's quote as it would be made at `now`. */
+  /** The lead's quote as it would be made at `now`, at the total its form shows then. */
   const quoteAt = (now: Date, hold: () => Promise<void> = () => Promise.resolve()) =>
     asPrincipal(lc, async (context) => {
+      const input = { entityId: E, opportunityId: lead.id, lines };
+      const { totals } = await previewQuote(context, input, now);
       const quote = await runCommand(
         createQuote,
         { context, audit, outbox, now },
-        { entityId: E, opportunityId: lead.id, lines },
+        { ...input, seen: { grandTotal: totals.grandTotal } },
       );
       await hold();
       return quote;

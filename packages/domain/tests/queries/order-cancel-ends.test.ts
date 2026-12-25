@@ -62,8 +62,8 @@ beforeAll(async () => {
       }
       const item = async (name: string, unit: string) => {
         const id = newId();
-        await tx`insert into items (id, sku, name, category, unit, created_by)
-          values (${id}, ${`${tag}-${name}`}, ${`${tag} ${name}`}, 'accessory', ${unit}, ${exec.id})`;
+        await tx`insert into items (id, sku, name, category, hsn, unit)
+          values (${id}, ${`${tag}-${name}`}, ${`${tag} ${name}`}, 'other', '8544', ${unit})`;
         return id;
       };
       const hold = (id: string, qty: string, state = 'active') =>
@@ -90,8 +90,9 @@ beforeAll(async () => {
             flow, state, owner_id, created_by)
           values (${projects[key]}, ${E}, ${`${tag}/P/${key}`}, ${FY}, ${orders[key]}, ${account}, 'farmer_pumps',
             'none', 'standard', ${state}, ${exec.id}, ${exec.id})`;
-        await tx`insert into project_milestones (id, entity_id, project_id, position, key, state)
-          values (${step}, ${E}, ${projects[key]}, 1, 'install', ${done ? 'done' : 'open'})`;
+        await tx`insert into project_milestones (id, entity_id, project_id, position, key, state, done_at, done_by)
+          values (${step}, ${E}, ${projects[key]}, 1, 'install', ${done ? 'done' : 'open'},
+            ${done ? inHours(-2) : null}, ${done ? exec.id : null})`;
         return step;
       };
       const visit = (projectId: string, step: string, at: string, state: string) =>
