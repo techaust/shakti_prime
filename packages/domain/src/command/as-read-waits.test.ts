@@ -9,10 +9,6 @@ import { commands } from './registry';
  * that also runs with nothing read) and takes the line out. The list is empty when all have.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-settings-systems': {
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
   'feat/vs-shell-panels': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },

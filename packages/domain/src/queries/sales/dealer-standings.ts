@@ -1,4 +1,5 @@
 import {
+  CreditHoldReasonSchema,
   DEALER_ATTENTION_REASONS,
   DealerStandingDto,
   DealerStandingPageDto,
@@ -6,6 +7,7 @@ import {
   HELD_ORDERS_SHOWN,
   ListDealerStandingsInput,
   ReadDealerStandingInput,
+  type CreditHoldReason,
   type DealerAttentionReason,
   type DealerStandingRowDto,
   type DealerStandingSort,
@@ -16,6 +18,7 @@ import { sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { checkPermission, checkPerson } from '../../command/run-command';
 import { moneyFromPaise, toPaise } from '../../money/paise';
+import { creditCheck } from '../../sales/credit-check';
 import { HELD_FOR_CREDIT } from '../home/home';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
@@ -27,6 +30,7 @@ type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 /** A judged dealer with what the views, the order and the row add to its position. */
 interface Dealer extends JudgedDealer {
   heldOrders: number;
+  readyOrders: number;
   /** The exposure less the limit, in paise; null with no limit. */
   over: bigint | null;
   lateDays: number | null;
@@ -44,23 +48,46 @@ function checkCreditReader(ctx: Ctx, query: string, entityId: number | undefined
   }
 }
 
-/** The orders held for credit of each dealer of the scope, unexecuted for its plan. */
+/** The orders held for credit of each dealer of the scope, by their totals, unexecuted for its plan. */
 export const heldByDealerSql = ({ entityIds, accountId }: DealerScope): SQL => sql`
-  select so.entity_id as "entityId", so.account_id as "accountId", count(*)::int as held
+  select so.entity_id as "entityId", so.account_id as "accountId", array_agg(so.grand_total::text) as totals
     from sales_orders so
    where so.entity_id = any(${`{${entityIds.join(',')}}`}::int[]) and ${HELD_FOR_CREDIT}
      ${accountId === undefined ? sql`` : sql`and so.account_id = ${accountId}::uuid`}
    group by so.entity_id, so.account_id`;
 
 /**
- * Why a dealer needs a call. Late is the oldest unpaid invoice's age beyond the credit days, both
+ * Why one of a dealer's held orders would be held today: the check its confirmation runs, over the
+ * position the dealer is judged by. Null when it would pass.
+ */
+function holdOf(dealer: JudgedDealer, total: string, now: Date): CreditHoldReason | null {
+  const { creditLimit, creditDays, confirmedUnpaid } = dealer;
+  const checked = creditCheck(
+    {
+      accountType: 'dealer',
+      creditLimit,
+      creditDays,
+      confirmedUnpaid,
+      outstanding: dealer.outstanding ?? '0.00',
+      oldestUnpaidInvoiceDate: dealer.oldestUnpaidInvoiceDate,
+      oldestUnpaidInvoiceNo: dealer.oldestUnpaidInvoiceNo,
+      orderValue: total,
+    },
+    null,
+    now,
+  );
+  return checked.blocked ? CreditHoldReasonSchema.parse(checked.failure.reason) : null;
+}
+
+/**
+ * Why a dealer needs a call. An order that can be confirmed by now needs none. Late is the oldest unpaid invoice's age beyond the credit days, both
  * as `creditStanding()` judged them.
  */
-function reasonsOf(dealer: JudgedDealer, heldOrders: number): DealerAttentionReason[] {
+function reasonsOf(dealer: JudgedDealer, waiting: number): DealerAttentionReason[] {
   const holds: Record<DealerAttentionReason, boolean> = {
     over_limit: dealer.standing.overLimit,
     overdue: dealer.standing.overdue,
-    order_held: heldOrders > 0,
+    order_held: waiting > 0,
     no_limit: dealer.creditLimit === null && toPaise(dealer.outstanding ?? '0.00') > 0n,
   };
   return DEALER_ATTENTION_REASONS.filter((reason) => holds[reason]);
@@ -73,21 +100,23 @@ async function dealersOf(ctx: Ctx, scope: DealerScope, now: Date): Promise<Deale
   const held = (await ctx.tx.execute(heldByDealerSql(scope))) as unknown as {
     entityId: number;
     accountId: string;
-    held: number;
+    totals: string[];
   }[];
-  const heldOf = new Map(held.map((h) => [keyOf(h.entityId, h.accountId), h.held]));
+  const heldOf = new Map(held.map((h) => [keyOf(h.entityId, h.accountId), h.totals]));
   return judged.map((d) => {
-    const heldOrders = heldOf.get(keyOf(d.entityId, d.accountId)) ?? 0;
+    const totals = heldOf.get(keyOf(d.entityId, d.accountId)) ?? [];
+    const readyOrders = totals.filter((total) => holdOf(d, total, now) === null).length;
     const { overdue, oldestUnpaidAgeDays, exposure } = d.standing;
     return {
       ...d,
-      heldOrders,
+      heldOrders: totals.length,
+      readyOrders,
       over: d.creditLimit === null ? null : toPaise(exposure) - toPaise(d.creditLimit),
       lateDays:
         overdue && oldestUnpaidAgeDays !== null && d.creditDays !== null
           ? oldestUnpaidAgeDays - d.creditDays
           : null,
-      reasons: reasonsOf(d, heldOrders),
+      reasons: reasonsOf(d, totals.length - readyOrders),
     };
   });
 }
@@ -125,6 +154,7 @@ function rowOf(d: Dealer, towns: ReadonlyMap<string, string>): DealerStandingRow
     oldestUnpaidAgeDays: d.standing.oldestUnpaidAgeDays,
     lateDays: d.lateDays,
     heldOrders: d.heldOrders,
+    readyOrders: d.readyOrders,
     fromTally: d.fromTally,
   };
 }
@@ -227,7 +257,7 @@ export async function listDealerStandings(
 /** One dealer's orders held for credit in one company, the longest held first. */
 export const heldOrdersOfSql = (entityId: number, accountId: string): SQL => sql`
   select so.id as "orderId", so.so_no as "orderNo", so.grand_total::text as total,
-         so.credit_held_at as "heldAt", so.credit_hold_reason as reason
+         so.credit_held_at as "heldAt"
     from sales_orders so
    where so.account_id = ${accountId}::uuid and so.entity_id = ${entityId} and ${HELD_FOR_CREDIT}
    order by so.credit_held_at, so.id
@@ -255,6 +285,7 @@ export async function readDealerStanding(
     dealer.heldOrders === 0
       ? []
       : ((await ctx.tx.execute(heldOrdersOfSql(entityId, accountId))) as unknown as {
+          total: string;
           heldAt: Date | string;
         }[]);
   // The entry the position reads: the newest day, then the newest entry of that day.
@@ -270,6 +301,10 @@ export async function readDealerStanding(
   return DealerStandingDto.parse({
     ...rowOf(dealer, await townsOf(ctx, [accountId])),
     enteredByName: entry?.name ?? null,
-    held: held.map((o) => ({ ...o, heldAt: new Date(o.heldAt).toISOString() })),
+    held: held.map((o) => ({
+      ...o,
+      heldAt: new Date(o.heldAt).toISOString(),
+      reason: holdOf(dealer, o.total, now),
+    })),
   });
 }

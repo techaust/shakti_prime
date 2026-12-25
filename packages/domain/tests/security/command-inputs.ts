@@ -27,7 +27,11 @@ const TC2_CONNECTOR_INPUTS: Record<string, unknown> = {
   'tally.connector.register': { name: 'Refused connector', key: 'k'.repeat(43) },
   'tally.connector.map': { connectorId: newId(), tallyCompany: 'Refused company', entityId: 1 },
   'tally.connector.unmap': { connectorId: newId(), entityId: 1, tallyCompany: 'Tally company' },
-  'tally.connector.rotate': { connectorId: newId(), key: 'k'.repeat(43) },
+  'tally.connector.rotate': {
+    connectorId: newId(),
+    key: 'k'.repeat(43),
+    seen: { keyHint: 'aaaa', nextKeyHint: null },
+  },
   'tally.connector.retire_key': { connectorId: newId(), keyHint: 'aaaa', nextKeyHint: 'bbbb' },
   'tally.connector.revoke': { connectorId: newId() },
   // TC4: a connector release, an Executive's in person.
@@ -103,7 +107,12 @@ export const J2_LOAN_INPUTS: Record<string, unknown> = {
   'crm.loan.create': { entityId: 1, orderId: newId(), lenderId: newId(), amount: '1000.00' },
   'crm.loan.sanction': { entityId: 1, loanId: newId(), sanctionedAmount: '1000.00' },
   'crm.loan.disburse': { entityId: 1, loanId: newId() },
-  'crm.loan.reject': { entityId: 1, loanId: newId(), reason: 'Refused' },
+  'crm.loan.reject': {
+    entityId: 1,
+    loanId: newId(),
+    reason: 'Refused',
+    seen: { state: 'applied' },
+  },
   'crm.loan.gates.waive': { entityId: 1, loanId: newId(), reason: 'Paid in cash' },
 };
 
@@ -149,6 +158,13 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     actionType: 'crm.task.create',
     entityId: 1,
     autonomy: 'needs_approval',
+    seen: { autonomy: null, dailySpendCapPaise: null },
+  },
+  'agents.settings.save': {
+    agent: 'agent:copilot',
+    entityId: 1,
+    seen: { dailySpendCapPaise: null, autonomies: [] },
+    autonomies: [{ actionType: 'crm.task.create', autonomy: 'needs_approval' }],
   },
   'agents.inbox.approve': { entityId: 1, itemId: newId() },
   'agents.inbox.edit': { entityId: 1, itemId: newId(), changes: { title: 'Refused edit' } },
@@ -341,7 +357,12 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   'tax.rate.take_back': { taxRateId: newId(), reason: 'Refused removal' },
   // Dealer credit decides which orders are held (SAL-07): Accounts enter it, the Executive
   // releases a hold; no agent does either.
-  'sales.credit.release': { entityId: 1, orderId: newId(), reason: 'Refused release' },
+  'sales.credit.release': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused release',
+    seen: { owesWithOrder: '1000.00', limit: null, creditDays: null, oldestInvoiceNo: null },
+  },
   'sales.dealer_terms.set': {
     entityId: 1,
     accountId: newId(),
@@ -494,6 +515,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     name: 'Refused officer',
     email: 'refused@shakti.test',
     phone: '9800000000',
+    seen: { name: null, email: null, phone: null },
   },
   // J6: a project's cost lines (finance.cost.read).
   ...J6_COST_INPUTS,
@@ -730,6 +752,7 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
       'agents.inbox.edit',
       'agents.inbox.reject',
       'agents.killswitch.set',
+      'agents.settings.save',
       // AU1
       'agents.promotion.signoff',
     ].map((name) => [name, RESTRICTED_INPUTS[name]]),
@@ -847,9 +870,15 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     entityId: 1,
     accountId: newId(),
     lines: [{ itemId: newId(), qty: '1' }],
+    seen: { grandTotal: '1000.00' },
   },
   'sales.order.confirm': { entityId: 1, orderId: newId() },
-  'sales.order.cancel': { entityId: 1, orderId: newId(), reason: 'Refused cancel' },
+  'sales.order.cancel': {
+    entityId: 1,
+    orderId: newId(),
+    reason: 'Refused cancel',
+    seen: { state: 'draft' },
+  },
   ...Object.fromEntries(
     [
       'knowledge.playbook.draft',

@@ -12,6 +12,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { lookAgain, lostPress, numberOnPage } from './support/sales';
 import { moreOf, noticeGone, onProject, projectHref, tabsOf } from './support/projects';
 import {
   FIELD_NOTICES_JOURNEY,
@@ -396,14 +397,18 @@ test.describe('as the Project Manager, an order with no project', () => {
     await expect(section).toHaveCount(0);
 
     await page.goto(`/orders/${String(PROJECT_JOURNEY.entityId)}/${start.orderIds[project]}`);
-    await expect(page.getByRole('heading', { name: soNo, level: 1 })).toBeVisible();
+    expect(await numberOnPage(page, 'order')).toBe(soNo);
     await (await hydrated(page.getByRole('button', { name: 'Start project' }))).click();
     const dialog = page.getByRole('dialog', { name: `Start a project for ${soNo}` });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel('Business line').selectOption({ label: 'Farmer pumps' });
     await expectNoAxeViolations(page);
     await snap(page, 'project-start-dialog', { element: dialog });
+    // Its answer is lost: the page looks for the project and opens it, and starts no second one.
+    const pressed = lostPress(page, '**/orders/*/*');
     await dialog.getByRole('button', { name: 'Start project' }).click();
+    await pressed;
+    await lookAgain(page, '**/orders/*/*', /^We don't know yet if that was saved$/);
     await expect(page.getByText('Project started.')).toBeVisible();
     // The new project's page, with its number from the company's series.
     await expect(page.getByRole('heading', { level: 1 })).toContainText(start.customer);

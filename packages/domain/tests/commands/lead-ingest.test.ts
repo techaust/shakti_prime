@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import {
   MESSAGE_MAX,
   newId,
@@ -9,6 +9,7 @@ import {
   type LeadIngestResultDto,
   type LeadQualificationDto,
   type Principal,
+  type SavedIngestSourceDto,
 } from '@shakti/contracts';
 import {
   asMigrator,
@@ -23,6 +24,7 @@ import {
   testPhone,
   testTag,
 } from '@shakti/db/testing';
+import { closeWebhookDb, storeWebhookDelivery } from '@shakti/db/webhooks';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseAuditSink as audit } from '../../src/audit/sink';
@@ -38,8 +40,9 @@ import {
   setIngestSource,
 } from '../../src/commands/crm/ingest-sources';
 import { setLeadQualification } from '../../src/commands/crm/lead-qualification';
-import { listUnownedIngestLeads } from '../../src/queries/crm/ingest-sources';
 import { mergeCustomers, unmergeCustomers } from '../../src/commands/crm/merges';
+import { claimWebhook, markWebhook } from '../../src/commands/webhooks/inbox';
+import { listUnownedIngestLeads, readWaitingLeads } from '../../src/queries/crm/ingest-sources';
 import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-stage';
 import { updateStage } from '../../src/commands/crm/pipeline-settings';
 import { newIngestKey } from '../../src/crm/ingest-key';
@@ -148,7 +151,10 @@ beforeAll(async () => {
   teamLeadId = lead.id;
 });
 
-afterAll(closeDb);
+afterAll(async () => {
+  await closeWebhookDb();
+  await closeDb();
+});
 
 describe('crm.lead.ingest', () => {
   it("is 'forbidden' to every person and agent: it is the platform's alone", async () => {
@@ -893,6 +899,220 @@ describe('crm.source.set and crm.source.archive', () => {
         ),
       ),
     ).toMatchObject({ reason: 'lead_pipeline_missing' });
+  });
+});
+
+describe('the leads that waited for a form', () => {
+  const COMPLETE = { FULL_NAME: 'fullName', PHONE_NUMBER: 'phone' };
+  const form = (externalId: string, overrides: Record<string, unknown> = {}) => ({
+    entityId: ENTITY,
+    provider: 'google_leadform',
+    externalId,
+    name: 'Waiting form',
+    pipelineId: PUMPS.id,
+    fieldMap: COMPLETE,
+    consent: null,
+    ...overrides,
+  });
+  // Digits, few enough for a JSON number to hold them.
+  const formId = () => `${String(Date.now())}${String(Math.floor(Math.random() * 90) + 10)}`;
+
+  /** A message set aside, as the platform leaves it: `code`, filed under a company or under none. */
+  async function setAside(
+    provider: 'google_leadform' | 'meta_leadgen',
+    payload: unknown,
+    code = 'form_unmapped',
+    entityId: number | null = null,
+  ): Promise<string> {
+    const eventId = newId();
+    const { inboxId } = await storeWebhookDelivery(
+      provider,
+      eventId,
+      payload,
+      createHash('sha256').update(eventId).digest('hex'),
+    );
+    const claimed = await run<{ lease: string }>(workers([]), claimWebhook, { inboxId });
+    await run(workers([]), markWebhook, {
+      inboxId,
+      lease: claimed.lease,
+      outcome: 'failed',
+      errorCode: code,
+      entityId,
+    });
+    return inboxId;
+  }
+  const google = (id: string, code?: string, entityId?: number | null) =>
+    setAside('google_leadform', { form_id: Number(id), lead_id: newId() }, code, entityId);
+  const facebook = (ids: readonly string[], code?: string, entityId?: number | null) =>
+    setAside(
+      'meta_leadgen',
+      {
+        object: 'page',
+        entry: [{ changes: ids.map((id) => ({ field: 'leadgen', value: { form_id: id } })) }],
+      },
+      code,
+      entityId,
+    );
+  /** Where a message stands. */
+  async function standing(id: string): Promise<'waiting' | 'set aside' | 'handled'> {
+    const [row] = await asMigrator(
+      (m) => m<{ failed: boolean; done: boolean }[]>`
+        select failed_at is not null as failed, processed_at is not null as done
+          from webhook_inbox where id = ${id}`,
+    );
+    return row?.done === true ? 'handled' : row?.failed === true ? 'set aside' : 'waiting';
+  }
+
+  it('are put back to be read in the act that connects it, oldest first, and no others', async () => {
+    const id = formId();
+    const first = await google(id);
+    const second = await google(id);
+    const elsewhere = await google(formId());
+    // The same id at another provider is another form.
+    const other = await facebook([id]);
+    // A failure that connecting the form does not mend stays for Process again.
+    const broken = await google(id, 'payload_unreadable');
+    // One filed under another company is that company's.
+    const theirs = await google(id);
+    await asMigrator((m) => m`update webhook_inbox set entity_id = 1 where id = ${theirs}`);
+    const saved = await run<SavedIngestSourceDto>(exec, setIngestSource, form(id));
+    expect(saved.readAgain).toEqual([first, second]);
+    for (const mine of [first, second]) expect(await standing(mine)).toBe('waiting');
+    for (const not of [elsewhere, other, broken, theirs]) {
+      expect(await standing(not)).toBe('set aside');
+    }
+    // The Activity log says how many, and holds no id and no message.
+    const [row] = await asMigrator(
+      (m) => m<{ after: Record<string, unknown> }[]>`
+        select after_json as after from audit_logs
+         where aggregate_id = ${saved.id} and command = 'crm.source.set'`,
+    );
+    expect(row?.after).toMatchObject({ messagesReadAgain: 2 });
+    expect(JSON.stringify(row?.after)).not.toContain(first);
+  });
+
+  it('are put back once by a second press, and by the same press repeated', async () => {
+    const id = formId();
+    const waited = await google(id);
+    const input = form(id);
+    const press = newId();
+    const one = await run<SavedIngestSourceDto>(exec, setIngestSource, input, press);
+    expect(one.readAgain).toEqual([waited]);
+    // The same press, its answer lost: the same answer, and nothing done again.
+    expect(await run<SavedIngestSourceDto>(exec, setIngestSource, input, press)).toEqual(one);
+    const attempts = async () =>
+      (
+        await asMigrator(
+          (m) => m<{ n: number }[]>`
+            select count(*)::int as n from audit_logs
+             where aggregate_id = ${one.id} and command = 'crm.source.set' and outcome = 'ok'`,
+        )
+      )[0]?.n;
+    expect(await attempts()).toBe(1);
+    // A second save finds nothing set aside: it is waiting to be read already.
+    const again = await run<SavedIngestSourceDto>(
+      exec,
+      setIngestSource,
+      form(id, { sourceId: one.id, opened: openedOf(one) }),
+    );
+    expect(again.readAgain).toEqual([]);
+    expect(await standing(waited)).toBe('waiting');
+  });
+
+  it('are put back by what this save mends: the questions, or the Page access', async () => {
+    const id = formId();
+    const base = form(id, { provider: 'meta_leadgen', fieldMap: { full_name: 'fullName' } });
+    const made = await run<SavedIngestSourceDto>(exec, setIngestSource, base);
+    const unmatched = await facebook([id], 'form_map_incomplete', ENTITY);
+    const refused = await facebook([id], 'page_token_refused', ENTITY);
+    // No mobile number is matched and no key was given: neither could be read.
+    const same = await run<SavedIngestSourceDto>(exec, setIngestSource, {
+      ...base,
+      sourceId: made.id,
+      opened: openedOf(made),
+    });
+    expect(same.readAgain).toEqual([]);
+    const matched = await run<SavedIngestSourceDto>(exec, setIngestSource, {
+      ...base,
+      sourceId: made.id,
+      opened: openedOf(made),
+      fieldMap: { full_name: 'fullName', phone_number: 'phone' },
+    });
+    expect(matched.readAgain).toEqual([unmatched]);
+    const opened = await run<SavedIngestSourceDto>(exec, setIngestSource, {
+      ...base,
+      sourceId: made.id,
+      opened: openedOf(matched),
+      pageToken: `EAAG${'x'.repeat(24)}`,
+    });
+    expect(opened.readAgain).toEqual([refused]);
+  });
+
+  it('stay as they are when the save is refused', async () => {
+    const id = formId();
+    const waited = await google(id);
+    await run(
+      await createTestPrincipal('executive', [3]),
+      setIngestSource,
+      form(id, { entityId: 3 }),
+    );
+    // Company 3 has the form now, so company 2's save is refused, and changes nothing.
+    const late = await google(id, 'form_map_incomplete', 3);
+    expect(await refusal(run(exec, setIngestSource, form(id)))).toMatchObject({
+      reason: 'lead_source_taken',
+    });
+    expect(await standing(waited)).toBe('waiting');
+    expect(await standing(late)).toBe('set aside');
+  });
+
+  it('are counted by what became of each, by the leads in it, for the form’s own company', async () => {
+    const id = formId();
+    const other = formId();
+    const ids = [
+      await facebook([id, id, other]),
+      await facebook([id]),
+      await facebook([id]),
+      await facebook([id]),
+    ];
+    const stranger = await facebook([other]);
+    const saved = await run<SavedIngestSourceDto>(
+      exec,
+      setIngestSource,
+      form(id, { provider: 'meta_leadgen' }),
+    );
+    expect(saved.readAgain).toEqual(ids);
+    const settle = async (inboxId: string, outcome: string, errorCode: string | null) => {
+      const claimed = await run<{ lease: string }>(workers([]), claimWebhook, { inboxId });
+      await run(workers([]), markWebhook, {
+        inboxId,
+        lease: claimed.lease,
+        outcome,
+        errorCode,
+        entityId: null,
+      });
+    };
+    await settle(ids[0] ?? '', 'processed', null);
+    await settle(ids[1] ?? '', 'processed', 'test_lead');
+    await settle(ids[2] ?? '', 'failed', 'page_token_missing');
+    const input = { entityId: ENTITY, sourceId: saved.id, inboxIds: [...ids, stranger] };
+    const read = (who: Principal, what: unknown = input) =>
+      asPrincipal(who, (ctx) => readWaitingLeads(ctx, what));
+    // Two leads of this form in the first message; the third lead there is another form's.
+    expect(await read(exec)).toEqual({
+      cameIn: 2,
+      tests: 1,
+      setAside: 1,
+      causes: ['page_access'],
+      waiting: 1,
+    });
+    // Another company's Executive learns nothing, whichever company it names.
+    expect(await refusal(read(execElsewhere))).toMatchObject({ code: 'forbidden' });
+    expect(await read(execElsewhere, { ...input, entityId: 1 })).toMatchObject({
+      cameIn: 0,
+      setAside: 0,
+      waiting: 0,
+    });
+    await expect(read(gm)).rejects.toThrow();
   });
 });
 

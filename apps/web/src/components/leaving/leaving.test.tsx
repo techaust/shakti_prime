@@ -41,6 +41,7 @@ const render = (node: ReactNode): string =>
   );
 
 const USER = '01990000-0000-7000-8000-00000000e001';
+const READER = '01990000-0000-7000-8000-00000000e003';
 const RECORD = '01990000-0000-7000-8000-00000000e002';
 const COMPANIES = { 1: 'First', 2: 'Second' };
 
@@ -56,7 +57,7 @@ const person = (over: Partial<LeftSignInDto> = {}): LeftSignInDto => ({
 /** The words alone: a date is held together in a mark of its own. */
 const words = (html: string) => html.replace(/<[^>]+>/g, '');
 const list = (...people: LeftSignInDto[]) =>
-  render(<LeftSignIns left={{ people, more: false }} companies={COMPANIES} />);
+  render(<LeftSignIns left={{ people, more: false }} companies={COMPANIES} selfId={READER} />);
 const button = (label: string) => new RegExp(`<button[^>]*aria-label="${label}"`);
 
 describe('who left and can still sign in', () => {
@@ -91,6 +92,22 @@ describe('who left and can still sign in', () => {
     expect(html).toMatch(button('Suspend Mohan Lal'));
   });
 
+  it("offers nothing on the reader's own line, and says to ask another Executive", () => {
+    for (const over of [{}, { onStaffElsewhere: true }, { canChangeAccess: false }]) {
+      const own = list(person({ userId: READER, ...over }));
+      expect(words(own)).toContain('Mohan Lal left on 30-11-2026');
+      expect(words(own)).toContain('You can&#x27;t change your own access. Ask another Executive.');
+      expect(own).not.toContain('<button');
+      expect(own).not.toContain('Change roles');
+      expect(words(own)).not.toContain('Suspend them');
+      expect(words(own)).not.toContain('Choose All companies');
+    }
+    // Beside them, somebody else's line keeps its button.
+    const both = list(person({ userId: READER, name: 'Asha Devi' }), person());
+    expect(both).toMatch(button('Suspend Mohan Lal'));
+    expect(both).not.toMatch(button('Suspend Asha Devi'));
+  });
+
   it('is nothing when nobody is left to close', () => {
     expect(list()).toBe('');
   });
@@ -104,6 +121,7 @@ describe('whose sign-in the night closed', () => {
     employeeId: RECORD,
     backOnStaff: false,
     stillClosed: true,
+    canChangeAccess: true,
     ...over,
   });
   const show = (closed: NightClosedDto[], canPutBack: boolean, canOpen: boolean) =>
@@ -122,8 +140,9 @@ describe('whose sign-in the night closed', () => {
 
   it('leads HR to their page to put them back, and never opens their sign-in', () => {
     expect(show([row()], true, false)).toMatch(putBack);
-    const back = show([row({ backOnStaff: true })], true, false);
+    const back = show([row({ backOnStaff: true, canChangeAccess: false })], true, false);
     expect(back).not.toMatch(open);
+    expect(back).not.toContain('Choose All companies');
     expect(back).toContain('Ask an Executive to reactivate their sign-in.');
   });
 
@@ -132,9 +151,19 @@ describe('whose sign-in the night closed', () => {
     expect(show([row({ backOnStaff: true })], true, true)).toMatch(open);
   });
 
+  it('says to choose All companies, not Reactivate, where they also work in one not viewed', () => {
+    const html = show([row({ backOnStaff: true, canChangeAccess: false })], true, true);
+    expect(html).not.toMatch(/<button|<a /);
+    expect(html).toContain('Back on the staff list. Their sign-in is still closed.');
+    expect(html).toContain('Choose All companies at the top of the screen first.');
+    // Not back yet, they are put back first: that is HR's, in the company viewed.
+    expect(show([row({ canChangeAccess: false })], true, true)).toMatch(putBack);
+  });
+
   it('says so where an Executive opened the sign-in and the staff list still says they left', () => {
     const html = show([row({ stillClosed: false })], true, false);
-    expect(html).toContain('Marked as left in First. Their sign-in is open again.');
+    expect(html).toContain('Marked as left in First. Their sign-in is open again,');
+    expect(html).toContain('closes tonight unless they are put back');
     expect(html).toMatch(putBack);
   });
 
@@ -174,18 +203,30 @@ describe("HR's question before Mark as left", () => {
       />,
     );
 
-  it('says that they can still sign in, until when and who closes it', () => {
+  it('says that their sign-in closes by itself, when, and whose does not', () => {
+    const html = ask({ closesItself: true });
+    expect(html).toContain('closes by itself in the night after their last day');
+    expect(html).toContain('or tonight if that day is over');
+    expect(html).toContain('stays open while another company has them on its staff list');
+    expect(html).toContain('For an Executive, another Executive closes it.');
+    expect(html).not.toContain('This does not close their sign-in.');
+  });
+
+  it('says who closes it where the Executives are only told', () => {
     const html = ask({});
     expect(html).toContain('This does not close their sign-in.');
     expect(html).toContain('until an Executive suspends them');
     expect(html).not.toContain('no one would be told');
-    expect(ask({ closesItself: true })).toContain('until the night after their last day');
   });
 
   it('says so when no other Executive would hear of it', () => {
     expect(ask({ leaving: { signIn: 'open', someoneTold: false } })).toContain(
-      'Make another person an Executive before they go.',
+      'no one would be told to close it. Make another person an Executive before they go.',
     );
+    const alone = ask({ closesItself: true, leaving: { signIn: 'open', someoneTold: false } });
+    expect(alone).toContain('If they are an Executive, no one would close their sign-in');
+    expect(alone).toContain('make another person an Executive before they go');
+    expect(alone).not.toContain('no one would be told');
   });
 
   it('offers to link a sign-in where none is linked, and says nothing is left to close when closed', () => {
@@ -199,6 +240,10 @@ describe("HR's question before Mark as left", () => {
 
   it('never says they can no longer sign in when that could not be read', () => {
     expect(ask({ leaving: undefined })).toContain('Their sign-in could not be checked.');
+    const closes = ask({ closesItself: true, leaving: undefined });
+    expect(closes).toContain('Their sign-in could not be checked. Reload the page');
+    // Nobody still at work is to be suspended for it.
+    expect(closes).not.toContain('suspend');
   });
 
   it('lists what stands in their name, and says that an Executive sees the rest', () => {

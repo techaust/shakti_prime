@@ -1,7 +1,7 @@
 // What the orders list shows, one filter at a time. Apart from `orders.ts`, which pages that show no
 // such list load for an order's address: the states come from `contract-values.ts`, whose weight
 // those pages would then carry. Browser code: types only from the contracts.
-import type { ListSalesOrdersInput } from '@shakti/contracts';
+import type { ListSalesOrdersInput, OrderView } from '@shakti/contracts';
 import type { Route } from 'next';
 import { SALES_ORDER_STATES } from './contract-values';
 import { isOneOf } from './customers';
@@ -16,6 +16,19 @@ export type OrderFilter = (typeof ORDER_FILTERS)[number];
 /** The filter `/orders?show=` names, or none for anything else. */
 export function orderFilter(value: string | string[] | undefined): OrderFilter | undefined {
   return typeof value === 'string' && isOneOf(ORDER_FILTERS, value) ? value : undefined;
+}
+
+/**
+ * The filter a view of `/orders` offers: what is held, on what needs attention; that and every state,
+ * on all orders. The other views have none, so an address that names one there is as if it did not.
+ */
+export function filterOf(
+  view: OrderView,
+  value: string | string[] | undefined,
+): OrderFilter | undefined {
+  const show = orderFilter(value);
+  if (view === 'all') return show;
+  return view === 'attention' && show === 'held' ? show : undefined;
 }
 
 /** `/orders` opened on one filter, as the held count on Accounts' home opens it. */

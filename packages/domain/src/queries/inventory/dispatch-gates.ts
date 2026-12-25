@@ -11,6 +11,7 @@ import {
   type DcrProblemDto,
   type DispatchPaymentGate,
   type PermissionGrant,
+  type Principal,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -145,13 +146,16 @@ function readsLoanGate(grants: readonly PermissionGrant[]): boolean {
 
 /**
  * Whether `app.order_dispatch_payment_gate()` answers the caller, as its own check reads the
- * grants: the dispatcher, who learns that a payment is due and never how much, or a reader of the
- * order's payments (the definer then checks the order).
+ * grants: the dispatcher, a reader of the order's payments, or a person who reads orders, each of
+ * whom learns that a payment is due and never how much (the definer then checks the order).
  */
-function readsPaymentGate(grants: readonly PermissionGrant[]): boolean {
+function readsPaymentGate({ kind, permissions }: Principal): boolean {
   return (
-    hasGrant(grants, 'inventory.dispatch.write', 'entity') ||
-    hasGrant(grants, 'finance.read', 'own')
+    hasGrant(permissions, 'inventory.dispatch.write', 'entity') ||
+    hasGrant(permissions, 'finance.read', 'own') ||
+    (kind === 'user' &&
+      (hasGrant(permissions, 'crm.lead.read', 'own') ||
+        hasGrant(permissions, 'crm.account.read', 'own')))
   );
 }
 
@@ -188,7 +192,7 @@ async function loanAnswer(ctx: Ctx, orderId: string) {
 }
 
 async function paymentAnswer(ctx: Ctx, orderId: string): Promise<DispatchPaymentGate | null> {
-  return readsPaymentGate(ctx.principal.permissions) ? dispatchPaymentGate(ctx.tx, orderId) : null;
+  return readsPaymentGate(ctx.principal) ? dispatchPaymentGate(ctx.tx, orderId) : null;
 }
 
 /**
@@ -233,10 +237,10 @@ const accountsHold = (grants: readonly PermissionGrant[], id: SQL): SQL =>
 /**
  * The payment, loan and DCR gates of these dispatches in one statement, for what each waits for
  * (`dispatchHoldsOf()`). A holder of `inventory.dispatch.write` is answered with the facts the
- * departure's guards read (`dispatchGateFacts()`), any other reader with what they may read: the
- * payment with `finance.read`, the loan and the panels as `readDispatchGates()` answers them. A
- * gate the reader may not have is not asked; one that holds the dispatch all the same is told as
- * what Accounts sees to.
+ * departure's guards read (`dispatchGateFacts()`), any other reader with what they may read, as
+ * `readDispatchGates()` answers them: the payment with `finance.read` or the order itself. A gate
+ * the reader may not have is not asked; one that holds the dispatch all the same is told as what
+ * Accounts sees to.
  */
 export async function knownGatesOf(
   ctx: Pick<RequestContext, 'tx' | 'principal'>,
@@ -249,7 +253,7 @@ export async function knownGatesOf(
   const rows = (await ctx.tx.execute(sql`
     select d.id, d.kind,
            ${asks(
-             readsPaymentGate(grants),
+             readsPaymentGate(ctx.principal),
              sql`case when d.sales_order_id is not null
                       then app.order_dispatch_payment_gate(d.sales_order_id) end`,
            )} as payment,

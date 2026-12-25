@@ -4,8 +4,8 @@ import { paiseFromRupees } from './agents';
 import { curveNumber, kitQuantity, purchaseFactor, specNumber } from './catalogue';
 import { creditDaysFromTyped } from './dealer-credit';
 import { twoDecimals } from './finance';
+import { typedTarget } from './target-edits';
 import { moneyFromTyped } from './typed-money';
-import { parseTargetValue } from './home';
 import { readLevels } from './incentive-rules';
 import { quantityFromTyped } from './inventory';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
@@ -26,7 +26,7 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   "a vendor's rate": rateFromTyped,
   'the figure of a payment': twoDecimals,
   'a spending limit': paiseFromRupees,
-  'a target': parseTargetValue,
+  'a target': typedTarget,
   'stock adjusted or moved, a reorder level': quantityFromTyped,
   'stock counted': countedQtyFromTyped,
   'the quantity of a charge': costQuantity,
@@ -70,7 +70,6 @@ describe('the days a dealer has to pay', () => {
 
 describe('what a box says of a number it cannot take', () => {
   it.each([
-    en.agents.admin.capInvalid,
     en.catalogue.curveForm.pointWrong,
     en.catalogue.itemForm.factorWrong,
     en.catalogue.itemForm.numberWrong,
@@ -92,7 +91,8 @@ describe('what a box says of a number it cannot take', () => {
     en.projects.qc.numberWrong,
     en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
-    en.targets.form.valueInvalid,
+    en.systems.assistant.limitInvalid,
+    en.targets.wrong,
     en.warranty.dialogs.creditInvalid,
   ])('shows where the point goes: %s', (sentence) => {
     expect(sentence).toMatch(/\d\.\d|(?:after|with) (?:a|the) point/);

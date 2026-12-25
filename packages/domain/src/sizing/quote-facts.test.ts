@@ -123,6 +123,7 @@ describe('quoteSizingFacts: worked example 1, a pump quote', () => {
     expect(quoteSizingFacts(sizing, pumpQuote())).toEqual({
       sizingComplete: true,
       pumpCurveInBounds: true,
+      pumpChosen: true,
       dcrRuleMet: true,
     });
   });
@@ -131,6 +132,7 @@ describe('quoteSizingFacts: worked example 1, a pump quote', () => {
     expect(quoteSizingFacts(pumpSizing(), pumpQuote({ quotedPumpItemId: PUMP_Q }))).toMatchObject({
       sizingComplete: true,
       pumpCurveInBounds: false,
+      pumpChosen: true,
     });
   });
 
@@ -145,6 +147,7 @@ describe('quoteSizingFacts: worked example 1, a pump quote', () => {
     expect(quoteSizingFacts(sizing, pumpQuote())).toMatchObject({
       sizingComplete: true,
       pumpCurveInBounds: false,
+      pumpChosen: false,
     });
   });
 
@@ -199,6 +202,7 @@ describe('quoteSizingFacts: worked example 2, a rooftop quote', () => {
     expect(quoteSizingFacts(rooftopSizing(), rooftopQuote())).toEqual({
       sizingComplete: true,
       pumpCurveInBounds: false,
+      pumpChosen: false,
       dcrRuleMet: true,
     });
   });

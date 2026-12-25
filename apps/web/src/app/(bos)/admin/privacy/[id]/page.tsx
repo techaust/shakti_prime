@@ -10,11 +10,13 @@ import {
   ErasureWaits,
 } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
-import { FailureMessage } from '../../../../../components/screens/failure';
+import { FailedRead } from '../../../../../components/integrations/failed-read';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
 import { companyParam } from '../../../../../screens/customers';
+import { istToday } from '../../../../../screens/ist';
+import { privacyListHref } from '../../../../../screens/privacy';
 import { firstFailure } from '../../../../../screens/result';
 
 export const dynamic = 'force-dynamic';
@@ -49,8 +51,12 @@ export default async function PrivacyCasePage({
   if (!request.ok) {
     const t = await getTranslations('privacy');
     return (
-      <Page title={t('title')} width="detail">
-        <FailureMessage failure={firstFailure(request)} />
+      <Page
+        title={t('title')}
+        back={{ href: privacyListHref(entityId), label: t('back') }}
+        width="detail"
+      >
+        <FailedRead failure={firstFailure(request)} />
       </Page>
     );
   }
@@ -83,6 +89,7 @@ export default async function PrivacyCasePage({
       }
       companies={companies}
       canWrite={canWrite}
+      today={istToday(new Date())}
     />
   );
 }

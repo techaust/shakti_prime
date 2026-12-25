@@ -35,7 +35,8 @@ const SIZED_KIND: Partial<Record<string, SizingKind>> = {
  * lead has a quote that still stands; and the quote as `sales.quote.preview` works it out now for
  * the viewer (the customer's tier, each line's name, quantity and tier price, the tax and the total),
  * with each line's availability as the viewer may read it. A suggestion the caller's inbox does not
- * reach, or of another kind, is `inbox_item_missing`; a caller who may not make quotes is refused
+ * reach, or of another kind, is `inbox_item_missing`, and one that is decided already
+ * `inbox_item_transition_not_allowed`, as deciding it again would be; a caller who may not make quotes is refused
  * by the builder's own check. Nothing here is stored.
  */
 export async function loadQuoteSuggestion(
@@ -56,14 +57,13 @@ export async function loadQuoteSuggestion(
   const i = schema.inboxItems;
   const a = schema.agentActions;
   const [row] = await ctx.tx
-    .select({ autonomy: a.autonomy, input: a.inputJson })
+    .select({ state: i.state, autonomy: a.autonomy, input: a.inputJson })
     .from(i)
     .innerJoin(a, and(eq(a.id, i.agentActionId), eq(a.entityId, i.entityId)))
     .where(
       and(
         eq(i.id, input.itemId),
         eq(i.entityId, input.entityId),
-        eq(i.state, 'open'),
         eq(a.actionType, QUOTE_ACTION),
         inboxScope(ctx),
       ),
@@ -73,6 +73,11 @@ export async function loadQuoteSuggestion(
   if (row === undefined || !proposed.success) {
     throw new DomainError('not_found', `inbox item ${input.itemId} is not visible`, {
       reason: 'inbox_item_missing',
+    });
+  }
+  if (row.state !== 'open') {
+    throw new DomainError('conflict', `inbox item ${input.itemId} is decided`, {
+      reason: 'inbox_item_transition_not_allowed',
     });
   }
   const quote = proposed.data;

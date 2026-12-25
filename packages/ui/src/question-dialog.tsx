@@ -50,7 +50,7 @@ function Asked({
 }: QuestionProps & { keep: RefObject<HTMLButtonElement | null>; fieldId: string }) {
   const id = useId();
   const box = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState('');
+  const [text, setText] = useState(reason?.typed ?? '');
   const [missing, setMissing] = useState(false);
   const [tries, setTries] = useState(0);
   const wrong = hasWords(field?.problem);

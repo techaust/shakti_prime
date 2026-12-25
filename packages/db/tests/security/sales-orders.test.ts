@@ -370,6 +370,40 @@ describe('commission accruals and the credit definers (0117)', () => {
     expect(row).toEqual({ u: false, r: false, o: false });
   });
 
+  it('answers it to whoever releases holds, of an order that is held and that they read', async () => {
+    const id = await draftOrder();
+    const releases = (who: Principal): Principal => ({
+      ...who,
+      permissions: [...who.permissions, { key: 'sales.credit.release', scope: 'all' }],
+    });
+    const position = (who: Principal, order: string | null) =>
+      asPrincipal(who, async ({ tx }) => [
+        ...(await tx.execute(
+          sql`select confirmed_unpaid::text as c
+                from app.dealer_credit_position(${E}::smallint, ${dealer}::uuid, ${order}::uuid)`,
+        )),
+      ]);
+    const refusal = /sales.credit.write or sales.order.confirm/;
+    const manager = releases(await createTestPrincipal('project_manager', [E]));
+    // Not held yet: nobody is asked to release it.
+    expect(await failure(position(manager, id))).toMatch(refusal);
+    await asMigrator(
+      (m) => m`update sales_orders set credit_held_at = now(),
+                 credit_hold_reason = 'credit_limit_missing', credit_hold_json = '{}'::jsonb
+                where id = ${id}`,
+    );
+    expect(await position(manager, id)).toEqual([{ c: '0' }]);
+    expect(await failure(position(manager, null))).toMatch(refusal);
+    expect(await failure(position(await createTestPrincipal('project_manager', [E]), id))).toMatch(
+      refusal,
+    );
+    // Who sends the goods opens the order without its prices, so they are not told this either.
+    const stock = releases(await createTestPrincipal('inventory_manager', [E]));
+    expect(await failure(position(stock, id))).toMatch(refusal);
+    const elsewhere = releases(await createTestPrincipal('project_manager', [1]));
+    expect(await failure(position(elsewhere, id))).toMatch(/outside the request/);
+  });
+
   it('answers a dealer’s credit position only to Accounts or to whoever may confirm the order', async () => {
     const id = await draftOrder();
     const position = (who: Principal, order: string | null) =>

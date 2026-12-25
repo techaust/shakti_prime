@@ -2,7 +2,8 @@ import { z } from 'zod';
 import { MoneySchema } from '../../catalogue/enums';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { CalendarDateSchema, QuantitySchema } from '../../tax/engine';
-import { QUOTE_MAX_LINES, QUOTE_MAX_QTY } from './quotes';
+import { SalesOrderStateSchema } from '../../dto/sales-order';
+import { QUOTE_MAX_LINES, QUOTE_MAX_QTY, ShownTotal } from './quotes';
 
 /**
  * `sales.quote.accept` (docs/03-roadmap-appendix/phase1.md §8.3, PRD SAL-05): a sent quote accepted by the
@@ -71,17 +72,23 @@ export const OrderLineInput = z
 export type OrderLineInput = z.input<typeof OrderLineInput>;
 
 /**
- * `sales.order.create` (PRD SAL-06): a dealer's order without a quote, in one company, priced
- * from the live list of the dealer's tier there. The same shape previews the order without saving
- * it.
+ * What a dealer's order without a quote is made of, in one company, priced from the live list of the
+ * dealer's tier there: the preview works it out without saving it.
  */
-export const CreateSalesOrderInput = z
+export const SalesOrderDraftInput = z
   .object({
     entityId: EntityIdSchema,
     accountId: IdSchema,
     lines: z.array(OrderLineInput).min(1).max(QUOTE_MAX_LINES),
   })
   .strict();
+export type SalesOrderDraftInput = z.input<typeof SalesOrderDraftInput>;
+
+/**
+ * `sales.order.create` (PRD SAL-06): the order a preview worked out, with the total it showed. Only
+ * people make one, on the form that shows its total, so none is made without it.
+ */
+export const CreateSalesOrderInput = SalesOrderDraftInput.extend({ seen: ShownTotal }).strict();
 export type CreateSalesOrderInput = z.input<typeof CreateSalesOrderInput>;
 
 /** One order of a company, for `sales.order.confirm` and the reads of one order. */
@@ -90,15 +97,36 @@ export const SalesOrderRefInput = z
   .strict();
 export type SalesOrderRefInput = z.input<typeof SalesOrderRefInput>;
 
-/** `sales.credit.release` and `sales.order.cancel`: an order and why, in the person's words. */
-export const SalesOrderReasonInput = z
+/** An order and why, in the person's words. */
+const SalesOrderReason = SalesOrderRefInput.extend({ reason: z.string().trim().min(1).max(300) });
+
+/**
+ * What the question before a release says of the dealer, as they stand on that day: what they would
+ * owe with this order, their limit and credit days, and their oldest unpaid invoice.
+ */
+export const CreditReleaseSeen = z
   .object({
-    entityId: EntityIdSchema,
-    orderId: IdSchema,
-    reason: z.string().trim().min(1).max(300),
+    owesWithOrder: MoneySchema,
+    limit: MoneySchema.nullable(),
+    creditDays: z.number().int().nullable(),
+    oldestInvoiceNo: z.string().max(60).nullable(),
   })
   .strict();
-export type SalesOrderReasonInput = z.input<typeof SalesOrderReasonInput>;
+export type CreditReleaseSeen = z.infer<typeof CreditReleaseSeen>;
+
+/** `sales.credit.release`: the hold, why it is released, and the figures the Executive read. */
+export const ReleaseCreditInput = SalesOrderReason.extend({ seen: CreditReleaseSeen }).strict();
+export type ReleaseCreditInput = z.input<typeof ReleaseCreditInput>;
+
+/** What the question before a cancellation rests on: how far the order had come. */
+export const CancelSalesOrderSeen = z.object({ state: SalesOrderStateSchema }).strict();
+export type CancelSalesOrderSeen = z.infer<typeof CancelSalesOrderSeen>;
+
+/** `sales.order.cancel`: the order, why, and the state the person read it in. */
+export const CancelSalesOrderInput = SalesOrderReason.extend({
+  seen: CancelSalesOrderSeen,
+}).strict();
+export type CancelSalesOrderInput = z.input<typeof CancelSalesOrderInput>;
 
 /** The longest credit days a dealer is given. */
 export const CREDIT_DAYS_MAX = 365;

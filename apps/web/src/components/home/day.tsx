@@ -13,9 +13,11 @@ import {
   callerLanes,
   dayFrame,
   hoursBeside,
-  inThreeRows,
+  inRows,
   mergeLanes,
   minutesToday,
+  rowsOfStore,
+  visitTone,
 } from '../../screens/home-day';
 import {
   homeListHref,
@@ -29,12 +31,14 @@ import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
 import { quoteHref } from '../../screens/quotes';
 import { firstFailure } from '../../screens/result';
+import { withQuery } from '../../screens/grown-list';
 import { scheduleHref } from '../../screens/visit-links';
 import { FailedPart } from './home-part';
-import { LINK } from './link';
+import { LINK_IN_WORDS } from './link';
 import { readLanes, readNow, readTeamQueues, readWaiting } from './reads';
 import { ScreenLink } from './screen-link';
 import { homeWords } from './words';
+import { workLanes, type WorkLane } from './work-lanes';
 
 const STATE = { done: 'done', to_come: 'next', late: 'late', proposed: 'next' } as const;
 
@@ -61,7 +65,7 @@ function restHref(
   if (lane === 'callbacks') {
     return reach.page('converter', 'converting') ? '/converting' : undefined;
   }
-  if (lane === 'quotes') return homeListHref('quotes_lapsing_today');
+  if (lane === 'quotes') return homeListHref('quotes_lapsing_today', { figureOf: 'converter' });
   const [entityId, ...others] = entityIds;
   if (entityId === undefined || others.length > 0) return undefined;
   if (lane === 'visits') {
@@ -70,7 +74,11 @@ function restHref(
       : undefined;
   }
   return lane === 'to_leave' && reach.opens(entityId, 'inventory-dispatch')
-    ? (`/inventory/dispatch?company=${String(entityId)}&view=ready` as Route)
+    ? withQuery('/inventory/dispatch', {
+        company: String(entityId),
+        view: 'to_do',
+        kind: 'ready',
+      })
     : undefined;
 }
 
@@ -85,7 +93,9 @@ function markHref(
     return mark.accountId === null ? undefined : customerHref(mark.accountId, entityId);
   }
   if (lane === 'quotes') return quoteHref(entityId, mark.opens);
-  return lane === 'visits' ? projectHref(entityId, mark.opens) : dispatchHref(mark.opens);
+  if (lane !== 'visits') return dispatchHref(mark.opens);
+  // A project they are not among the people of names no customer to them, and does not open.
+  return mark.name === null ? undefined : projectHref(entityId, mark.opens);
 }
 
 /** The app's own link in the shape the kit's line asks for: an address that may be missing. */
@@ -110,15 +120,21 @@ export async function HomeDay({
   reach: HomeReach;
 }) {
   const isLead = sections.includes('lead');
-  const [day, waiting, queues, now] = await Promise.all([
+  const [day, waiting, queues, now, work] = await Promise.all([
     readLanes(),
     readWaiting(),
     isLead ? readTeamQueues() : undefined,
     readNow(),
+    workLanes(sections, reach),
   ]);
   // What waits and the team's queues say so in their own place when they cannot be read; the day's
   // own lanes stand without them.
   if (!day.ok) return <FailedPart part="day" failure={firstFailure(day)} />;
+  const marked = day.data.lanes.some((l) => l.marks.length > 0);
+  // With nothing else on the line, a lane that could not be read is not an hour with nothing in it.
+  if (work.failure !== undefined && work.lanes.length === 0 && !marked) {
+    return <FailedPart part="day" failure={work.failure} />;
+  }
   const t = await getTranslations('home.day');
   const words = await homeWords(now);
   const nowMinute = minutesToday(now.toISOString(), now) ?? 0;
@@ -127,6 +143,15 @@ export async function HomeDay({
     day.data.lanes.flatMap((l) => l.marks.map((m) => [m.id, l.entityId] as const)),
   );
 
+  /** A visit nobody has marked done, which the schedule and its engineer are told of alike. */
+  const isOpenVisit = (lane: HomeLaneDto['lane'], m: HomeMarkDto) =>
+    lane === 'visits' && (m.tone === 'to_come' || m.tone === 'late') && !m.allDay;
+  /** The state in words: goods that are packed are not to come, nor is a visit that has begun. */
+  const toneOf = (lane: HomeLaneDto['lane'], m: HomeMarkDto) => {
+    if (lane === 'to_leave' && m.tone === 'late') return 'stopped';
+    if (lane === 'to_leave' && m.tone === 'to_come') return 'packed';
+    return isOpenVisit(lane, m) ? visitTone(m, now) : m.tone;
+  };
   const toMark = (lane: HomeLaneDto['lane'], m: HomeMarkDto): DayMark => {
     const from = m.allDay ? undefined : minutesToday(m.startsAt, now);
     const to = m.endsAt === null || from === undefined ? undefined : minutesToday(m.endsAt, now);
@@ -142,8 +167,8 @@ export async function HomeDay({
     return {
       id: m.id,
       text,
-      state: STATE[m.tone],
-      stateText: t(lane === 'to_leave' && m.tone === 'late' ? 'tone.stopped' : `tone.${m.tone}`),
+      state: isOpenVisit(lane, m) ? 'next' : STATE[m.tone],
+      stateText: t(`tone.${toneOf(lane, m)}`),
       timeText:
         m.allDay || (from === undefined && m.endsAt === null)
           ? t('times.allDay')
@@ -183,22 +208,28 @@ export async function HomeDay({
       name: t(`lanes.${lane.lane}`),
       items: lane.marks.map((m) => toMark(lane.lane, m)),
     }));
-  /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
-  const withRoom = (own: DayLane, frame: { from: number; to: number }): DayLane => {
-    const lane = merged.find((l) => l.person === null && l.lane === own.id);
-    if (lane === undefined) return own;
-    const { shown, left } = inThreeRows(own.items, frame);
-    const count = lane.more + left;
-    if (count === 0) return own;
+  /** What a lane of a kind of work leaves out before its rows are counted, and what holds it all. */
+  const restOf = (id: string): { count: number; href: Route | undefined } | undefined => {
+    const lane = merged.find((l) => l.person === null && l.lane === id);
+    if (lane === undefined) return work.lanes.find((w) => w.lane.id === id)?.rest;
     const of = day.data.lanes.filter(
       (l) => l.person === null && l.lane === lane.lane && l.marks.length > 0,
     );
-    const href = restHref(
-      lane.lane,
-      of.map((l) => l.entityId),
-      istDay(now),
-      reach,
-    );
+    const entityIds = of.map((l) => l.entityId);
+    return { count: lane.more, href: restHref(lane.lane, entityIds, istDay(now), reach) };
+  };
+  /** A lane of a kind of work, as far as its rows have room, and the way to the rest. */
+  const withRoom = (
+    own: DayLane,
+    frame: { from: number; to: number },
+    rows: number | undefined,
+  ): DayLane => {
+    const rest = restOf(own.id);
+    if (rest === undefined) return own;
+    const { shown, left } = inRows(own.items, frame, rows);
+    const count = rest.count + left;
+    if (count === 0) return own;
+    const { href } = rest;
     const words = t('more', { count: formatCount(count) });
     return {
       ...own,
@@ -207,7 +238,7 @@ export async function HomeDay({
         href === undefined ? (
           words
         ) : (
-          <Link href={href} className={LINK}>
+          <Link href={href} className={LINK_IN_WORDS}>
             {words}
           </Link>
         ),
@@ -244,7 +275,7 @@ export async function HomeDay({
     };
   });
   const moreCallers = team.more + day.data.moreCallers;
-  const lanes = [...kinds, ...callers];
+  const lanes: WorkLane['lane'][] = [...kinds, ...work.lanes.map((w) => w.lane), ...callers];
   const fresh = line('leads_new');
   const handed = line('leads_handed_over');
   if (fresh !== undefined || handed !== undefined) {
@@ -270,8 +301,33 @@ export async function HomeDay({
       items: [waitMark(late, waits('first_calls_late.short', { count: late.count }), true)],
     });
   }
+  // Goods that cannot leave stand beside those that may, for who enters the number.
+  const stopped = line('dispatches_without_eway');
+  if (stopped !== undefined && (sections.includes('inventory') || sections.includes('accounts'))) {
+    const text =
+      stopped.count === 1 && stopped.rows[0] !== undefined
+        ? t('noNumber', { who: words.who(stopped.rows[0]) })
+        : t('noNumbers', { count: stopped.count });
+    lanes.splice(lanes.findIndex((l) => l.id === 'to_leave') + 1, 0, {
+      id: 'eway',
+      name: t('lanes.eway'),
+      items: [{ ...waitMark(stopped, text, true), stateText: t('tone.stopped') }],
+    });
+  }
   const minutes = lanes.flatMap((l) => l.items.flatMap((m) => [m.from ?? [], m.to ?? []].flat()));
   const frame = dayFrame([...minutes, nowMinute]);
+  // What holds from the start of the day to its end runs through the whole line.
+  const placed = lanes.map((lane) => ({
+    ...lane,
+    items: lane.items.map(({ through, ...m }) => (through === true ? { ...m, ...frame } : m)),
+  }));
+  const rows =
+    sections.includes('store') || sections.includes('inventory')
+      ? rowsOfStore(
+          placed.map((l) => ({ items: l.items, cuts: restOf(l.id) !== undefined })),
+          frame,
+        )
+      : [];
   const clock = (at: number) =>
     `${String(Math.floor(at / 60)).padStart(2, '0')}:${String(at % 60).padStart(2, '0')}`;
   return (
@@ -282,13 +338,28 @@ export async function HomeDay({
         to={frame.to}
         hours={hoursBeside(frame.hours, nowMinute).map((at) => ({ at, text: clock(at) }))}
         now={{ at: nowMinute, text: t('now', { time: clock(nowMinute) }) }}
-        lanes={lanes.map((lane) => withRoom(lane, frame))}
+        lanes={placed.map((lane, i) => withRoom(lane, frame, rows[i]))}
         emptyText={t('empty')}
         linkAs={MarkLink}
       />
+      {work.more > 0 ? (
+        <p className={join('text-text-muted text-body-dense', roomForLinks)}>
+          <ScreenLink
+            opens={reach.page('project', 'projects-schedule')}
+            href="/projects/schedule"
+            className={LINK_IN_WORDS}
+          >
+            {t('morePeople', { count: work.more })}
+          </ScreenLink>
+        </p>
+      ) : null}
       {moreCallers > 0 ? (
         <p className={join('text-text-muted text-body-dense', roomForLinks)}>
-          <ScreenLink opens={reach.page('lead', 'calling')} href="/calling" className={LINK}>
+          <ScreenLink
+            opens={reach.page('lead', 'calling')}
+            href="/calling"
+            className={LINK_IN_WORDS}
+          >
             {t('moreCallers', { count: moreCallers })}
           </ScreenLink>
         </p>

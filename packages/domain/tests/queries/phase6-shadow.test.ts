@@ -16,6 +16,7 @@ import {
   whatsappCustomer,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
 import {
   loadOrchestratorSample,
   loadOrchestratorShadowReport,
@@ -387,6 +388,42 @@ describe('the Project Orchestrator’s shadow figures', () => {
   });
 });
 
+describe('the record week by week', () => {
+  const weeks = (who: Principal, agent: string) =>
+    ask(who, (ctx, input) => loadAgentWeeks(ctx, { ...(input as object), agent }));
+
+  it.each([
+    [SIZING, loadSizingShadowReport],
+    [ORCHESTRATOR, loadOrchestratorShadowReport],
+  ] as const)('adds up to the report’s own figures: %s', async (agent, report) => {
+    const figures = (await ask(executive, report)).proposals;
+    const sum = (of: (p: AgentProposalFiguresDto) => number) =>
+      figures.reduce((total, p) => total + of(p), 0);
+    const { weeks: rows, compared } = await weeks(executive, agent);
+    expect(compared).toBe(true);
+    expect(rows.reduce((n, w) => n + w.practice.compared, 0)).toBe(
+      sum((p) => p.agreed + p.edited + p.disagreed),
+    );
+    expect(rows.reduce((n, w) => n + w.practice.same, 0)).toBe(sum((p) => p.agreed));
+    // Every week of the period is there, and one with nothing to divide is a gap, never 0 %.
+    expect(rows.length).toBeGreaterThanOrEqual(5);
+    const last = rows.at(-1);
+    expect(last?.practice).toEqual({ compared: 0, same: 0, share: null });
+    expect(rows.every((w) => w.approvals.share === null)).toBe(true);
+  });
+
+  it('compares nothing for a viewer without the audit trail, and is open to a General Manager', async () => {
+    const withoutAudit: Principal = {
+      ...executive,
+      permissions: executive.permissions.filter((g) => g.key !== 'audit.read'),
+    };
+    const plain = await weeks(withoutAudit, SIZING);
+    expect(plain.compared).toBe(false);
+    expect(plain.weeks.every((w) => w.practice.share === null)).toBe(true);
+    expect((await weeks(gm, SIZING)).weeks).toEqual((await weeks(executive, SIZING)).weeks);
+  });
+});
+
 describe('who reads them', () => {
   it('compares nothing for a viewer without the audit trail', async () => {
     const withoutAudit: Principal = {
@@ -404,6 +441,7 @@ describe('who reads them', () => {
       loadOrchestratorShadowReport,
       loadSizingSample,
       loadOrchestratorSample,
+      (ctx, input) => loadAgentWeeks(ctx, { ...(input as object), agent: SIZING }),
     ];
     for (const query of queries) {
       await expect(ask(caller, query)).rejects.toMatchObject({ code: 'forbidden' });

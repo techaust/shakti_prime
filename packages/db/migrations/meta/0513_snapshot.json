@@ -1,6 +1,6 @@
 {
-  "id": "7d1f78ca-b1b2-40f7-bfca-01e8a7bc7c29",
-  "prevId": "e06e879c-40a0-42af-9c4d-bf4922e897f1",
+  "id": "bfbbd669-1f8d-4e9b-9ef4-26bc19adae02",
+  "prevId": "c4a204af-1796-4bf2-bedd-379088a9509a",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1395,6 +1395,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "stopped_at": {
+          "name": "stopped_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "stopped_by": {
+          "name": "stopped_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "limit_raised_at": {
+          "name": "limit_raised_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1430,6 +1448,19 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "agent_configs_stopped_by_principals_id_fk": {
+          "name": "agent_configs_stopped_by_principals_id_fk",
+          "tableFrom": "agent_configs",
+          "tableTo": "principals",
+          "columnsFrom": [
+            "stopped_by"
           ],
           "columnsTo": [
             "id"
@@ -21985,28 +22016,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "opportunities_live_updated_idx": {
-          "name": "opportunities_live_updated_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "updated_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"opportunities\".\"state\" in ('open', 'nurture') and \"opportunities\".\"archived_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -34829,28 +34838,6 @@
           "method": "btree",
           "with": {}
         },
-        "sales_orders_open_waiting_idx": {
-          "name": "sales_orders_open_waiting_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "(coalesce(\"credit_held_at\", \"state_changed_at\"))",
-              "asc": true,
-              "isExpression": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"sales_orders\".\"state\" in ('draft', 'confirmed', 'partially_dispatched')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "sales_orders_tier_idx": {
           "name": "sales_orders_tier_idx",
           "columns": [
@@ -41022,6 +41009,12 @@
         "reachable": {
           "name": "reachable",
           "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "unreachable_since": {
+          "name": "unreachable_since",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -47250,6 +47243,22 @@
           ],
           "isUnique": false,
           "where": "\"webhook_inbox\".\"failed_at\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "webhook_inbox_unknown_number_idx": {
+          "name": "webhook_inbox_unknown_number_idx",
+          "columns": [
+            {
+              "expression": "received_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"webhook_inbox\".\"error_code\" = 'whatsapp_number_unknown'",
           "concurrently": false,
           "method": "btree",
           "with": {}

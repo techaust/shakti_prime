@@ -15,6 +15,9 @@ import {
   QUOTE_ORDER_GROUPS as CONTRACT_QUOTE_ORDER_GROUPS,
   REPORT_KEYS as CONTRACT_REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX as CONTRACT_REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS as CONTRACT_REPORT_PERIODS,
+  TARGET_VALUE_MAX as CONTRACT_TARGET_VALUE_MAX,
+  PROJECT_CYCLE_KINDS as CONTRACT_PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX as CONTRACT_REPORT_ROWS_MAX,
   // H4 the Inventory home and stock reports
   INVENTORY_EXPORT_ROWS_MAX as CONTRACT_INVENTORY_EXPORT_ROWS_MAX,
@@ -191,6 +194,7 @@ import {
   DEALER_STANDING_VIEWS as CONTRACT_DEALER_STANDING_VIEWS,
   SavedViewScreenSchema,
   QUOTE_MAX_QTY as CONTRACT_QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT as CONTRACT_PRICED_SEARCH_LIMIT,
   SEARCH_MAX_CHARS as CONTRACT_SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS as CONTRACT_SEARCH_MIN_CHARS,
   SegmentSchema,
@@ -198,6 +202,8 @@ import {
   SizingAdvisorySchema,
   SizingKindSchema,
   QuoteStateSchema,
+  QuoteViewSchema,
+  OrderViewSchema,
   QuoteAcceptedViaSchema,
   SalesOrderStateSchema,
   TargetMetricSchema,
@@ -311,6 +317,8 @@ import {
   JOB_COST_VARIANCE_VIEWS,
   REPORT_KEYS,
   REPORT_PERIOD_DAYS_MAX,
+  REPORT_PERIODS,
+  PROJECT_CYCLE_KINDS,
   REPORT_ROWS_MAX,
   // H4
   INVENTORY_EXPORT_ROWS_MAX,
@@ -405,6 +413,7 @@ import {
   PUMP_TYPES,
   SAVED_VIEW_SCREENS,
   SCOPE_VALUES,
+  PRICED_SEARCH_LIMIT,
   QUOTE_MAX_QTY,
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
@@ -414,11 +423,14 @@ import {
   SIZING_INPUT_LIMITS,
   SIZING_KINDS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   TARGET_METRICS,
   HOME_LANE_MARKS_MAX,
   HOME_TEAM_NEXT_MAX,
   TARGET_PERIODS,
+  TARGET_VALUE_MAX,
   TARGET_SCOPES,
   WEBHOOK_PROVIDERS,
   QUOTE_ACCEPTED_VIA,
@@ -640,6 +652,8 @@ describe('the contract values copied for the browser', () => {
     expect(COMMISSION_BASES).toEqual(CommissionBasisSchema.options);
     expect(SIZING_KINDS).toEqual(SizingKindSchema.options);
     expect(QUOTE_STATES).toEqual(QuoteStateSchema.options);
+    expect(QUOTE_VIEWS).toEqual(QuoteViewSchema.options);
+    expect(ORDER_VIEWS).toEqual(OrderViewSchema.options);
     expect(SALES_ORDER_STATES).toEqual(SalesOrderStateSchema.options);
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
@@ -647,6 +661,7 @@ describe('the contract values copied for the browser', () => {
     expect(HOME_LANE_MARKS_MAX).toBe(CONTRACT_LANE_MARKS_MAX);
     expect(HOME_TEAM_NEXT_MAX).toBe(CONTRACT_TEAM_NEXT_MAX);
     expect(TARGET_PERIODS).toEqual(TargetPeriodSchema.options);
+    expect(TARGET_VALUE_MAX).toBe(CONTRACT_TARGET_VALUE_MAX);
     expect(QUOTE_ACCEPTED_VIA).toEqual(QuoteAcceptedViaSchema.options);
     expect(COMMISSION_ACCRUAL_STATES).toEqual(CommissionAccrualStateSchema.options);
     expect(SUBSIDY_SCHEMES).toEqual(SubsidySchemeSchema.options);
@@ -928,6 +943,7 @@ describe('the contract values copied for the browser', () => {
     expect(SEARCH_MIN_CHARS).toBe(CONTRACT_SEARCH_MIN_CHARS);
     expect(SEARCH_MAX_CHARS).toBe(CONTRACT_SEARCH_MAX_CHARS);
     expect(QUOTE_MAX_QTY).toBe(CONTRACT_QUOTE_MAX_QTY);
+    expect(PRICED_SEARCH_LIMIT).toBe(CONTRACT_PRICED_SEARCH_LIMIT);
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(TAB_COUNT_LIMIT).toBe(CONTRACT_TAB_COUNT_LIMIT);
     expect(SCOPE_VALUES).toEqual(SCOPES);
@@ -962,6 +978,8 @@ describe('the contract values copied for the browser', () => {
         ]),
       ].sort(),
     );
+    expect(REPORT_PERIODS).toEqual(CONTRACT_REPORT_PERIODS);
+    expect(PROJECT_CYCLE_KINDS).toEqual(CONTRACT_PROJECT_CYCLE_KINDS);
     expect(REPORT_PERIOD_DAYS_MAX).toBe(CONTRACT_REPORT_PERIOD_DAYS_MAX);
     expect(REPORT_ROWS_MAX).toEqual(CONTRACT_REPORT_ROWS_MAX);
     // H4 the Inventory home and stock reports

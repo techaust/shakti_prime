@@ -11,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { numberOnPage } from './support/sales';
 import { COLLECTIONS_CUSTOMERS, seededUsers } from './support/users';
 import { openCompany } from './support/settings';
 
@@ -143,8 +144,8 @@ test.describe('as Accounts, an order’s payment reminders', () => {
     // The reminder job, run twice by the seed on its clock: one reminder, then none.
     expect(order.firstRun).toBe(1);
     expect(order.secondRun).toBe(0);
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const section = page.getByRole('region', { name: 'Payment reminders', exact: true });
     await expect(section).toBeVisible();
     const reminders = dataGrid(page, 'Payment reminders queued on WhatsApp');

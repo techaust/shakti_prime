@@ -59,6 +59,8 @@ export const CLIENT_SCOPES = {
     // What the pages of a setting share: a read that failed, their tabs.
     'settingsParts',
     'sizing',
+    // What runs by itself: connections, Tally and the assistants.
+    'systems',
     'tallyConnectors',
     // TC4: the connector versions on Admin › Integrations › Tally.
     'tallyReleases',
@@ -145,6 +147,7 @@ export const CLIENT_SCOPES = {
     'common',
     'converting',
     'customers.timeline',
+    'formPage',
     'holds',
     'leadBoard',
     'leadPage',
@@ -153,6 +156,7 @@ export const CLIENT_SCOPES = {
     'paperGaps',
     'qualification',
     'quotes',
+    'salesBuilder',
     'signal',
     'sizing',
     'unsaved',
@@ -252,6 +256,7 @@ export const CLIENT_SCOPES = {
     'calling',
     'converting',
     'customers.timeline',
+    'formPage',
     'holds',
     'leadPage',
     'messaging',
@@ -259,6 +264,7 @@ export const CLIENT_SCOPES = {
     'qualification',
     'quotes',
     'sizing',
+    'salesBuilder',
     'unsaved',
   ],
   '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
@@ -268,12 +274,16 @@ export const CLIENT_SCOPES = {
     'common',
     'dispatch',
     'finance',
+    'formPage',
     'holds',
     'loans',
     'orders',
     'paperGaps',
     'projects',
     'quotes',
+    'salesBuilder',
+    'salesLists',
+    'unsaved',
   ],
   '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
@@ -296,7 +306,18 @@ export const CLIENT_SCOPES = {
     'subsidy',
     'unsaved',
   ],
-  '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
+  '/quotes': [
+    'common',
+    'files',
+    'formPage',
+    'holds',
+    'orders',
+    'paperGaps',
+    'quotes',
+    'salesBuilder',
+    'salesLists',
+    'unsaved',
+  ],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
   // their own names.
   '/reports': ['loans', 'projects', 'reports', 'subsidy'],
@@ -328,7 +349,8 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['common', 'targets'],
+  // The question before targets typed and not saved are left.
+  '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly GroupOrPart[]>;

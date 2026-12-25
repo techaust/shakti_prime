@@ -675,6 +675,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.account_orders_without_prices(smallint,uuid,integer)',
       // The thread an agent's run is bound to, which the customer, lead, task and Playbook read
       // policies ask (A3).
+      // Whether the group's daily limit of an assistant is spent, yes or no.
+      'app.agent_group_limits_spent()',
       'app.agent_thread_binding()',
       // The hourly jobs check's counts for the Phase 2 alerts, the workers principal's only (G2).
       'app.alert_counts()',
@@ -775,6 +777,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ingest lookups of a form, its sealed Page token and a website key, which the lead
       // handlers and the website route ask as queries (I1).
       'app.ingest_key_find(text)',
+      // What became of the leads that waited for a form, for the page that connected it.
+      'app.ingest_source_outcomes(uuid,uuid[])',
       'app.ingest_source_token(uuid)',
       'app.ingest_source(text,text)',
       // F3: the deliveries of the caller's own jobs, with what was issued on each.
@@ -807,6 +811,7 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.order_dispatch_payment_gate(uuid)',
       'app.order_finance_readable(uuid)',
       // An order's lines without a price, for whoever dispatches it (with its list and search below).
+      'app.order_history_without_prices(uuid)',
       'app.order_lines_without_prices(uuid)',
       // J2: an order's loan gates, read by the order's Loan tab, the dispatch guard (J8) and the
       // payment milestones (FN1, also by the platform planning them).
@@ -815,6 +820,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.order_search_without_prices(text,integer)',
+      'app.order_view_counts_without_prices(smallint,text,boolean,uuid[],text)',
+      'app.order_view_without_prices(text,smallint,text,boolean,uuid[],text,timestamp with time zone,uuid,integer)',
       'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // A company's package label files past their 30 days, which the hourly files sweep deletes,

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MoneySchema } from '../../catalogue/enums';
 import { SubsidySchemeSchema } from '../../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../../ids';
 import { QuantitySchema } from '../../tax/engine';
@@ -32,11 +33,17 @@ export type QuoteLineInput = z.input<typeof QuoteLineInput>;
 export const QUOTE_MAX_LINES = 40;
 
 /**
- * `sales.quote.create` (docs/03-roadmap-appendix/phase1.md §7.3): a quote for a lead, its lines priced from the
- * live price list of the customer's tier in the lead's company. The same shape previews a quote
- * (`sales.quote.preview`) without saving it.
+ * The total with GST a person read before they made a quote or an order (`seen`). It sets no price:
+ * the document is priced again as it is made, and refused when it comes to another total.
  */
-export const CreateQuoteInput = z
+export const ShownTotal = z.object({ grandTotal: MoneySchema }).strict();
+export type ShownTotal = z.infer<typeof ShownTotal>;
+
+/**
+ * What a quote for a lead is made of, its lines priced from the live price list of the customer's
+ * tier in the lead's company: `sales.quote.preview` works it out without saving it.
+ */
+export const QuoteDraftInput = z
   .object({
     entityId: EntityIdSchema,
     opportunityId: IdSchema,
@@ -53,6 +60,14 @@ export const CreateQuoteInput = z
     sizingId: IdSchema.optional(),
   })
   .strict();
+export type QuoteDraftInput = z.input<typeof QuoteDraftInput>;
+
+/**
+ * `sales.quote.create` (docs/03-roadmap-appendix/phase1.md §7.3): the quote a preview worked out, with the
+ * total it showed. A person's quote is refused without one; an assistant shows nobody a total, and
+ * leaves it out.
+ */
+export const CreateQuoteInput = QuoteDraftInput.extend({ seen: ShownTotal.optional() }).strict();
 export type CreateQuoteInput = z.input<typeof CreateQuoteInput>;
 
 /** One quote of a company, for `sales.quote.send` and the reads of one quote. */

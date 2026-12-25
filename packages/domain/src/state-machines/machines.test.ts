@@ -189,6 +189,7 @@ const FIXTURES: Fixture[] = [
       priceListId: newId(),
       sizingComplete: true,
       pumpCurveInBounds: true,
+      pumpChosen: true,
       dcrRuleMet: true,
       pdfFileId: newId(),
       validUntil: new Date(NOW.getTime() + DAY),
@@ -653,6 +654,14 @@ const GUARDS: GuardCase[] = [
     record: { pumpCurveInBounds: false },
     code: 'validation_failed',
     reason: 'pump_curve_out_of_bounds',
+  },
+  {
+    fixture: 'quote',
+    from: null,
+    event: 'create',
+    record: { pumpCurveInBounds: false, pumpChosen: false },
+    code: 'validation_failed',
+    reason: 'pump_not_chosen',
   },
   {
     fixture: 'quote',

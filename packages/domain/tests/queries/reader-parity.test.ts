@@ -24,6 +24,7 @@ import {
   listTallyConnectors,
   readTallyConnectorAlerts,
   readTallyConnectorHealth,
+  readUnlinkedTallyConnectors,
   readTallyCursor,
 } from '../../src/queries/tally/connector';
 import { listTallyReleases, readLatestTallyRelease } from '../../src/queries/tally/releases';
@@ -55,9 +56,10 @@ import {
   loadSizingSample,
   loadSizingShadowReport,
 } from '../../src/queries/agents/shadow-pack';
-import { readAgentSpend } from '../../src/queries/agents/spend';
+import { loadAgentWeeks } from '../../src/queries/agents/record-weeks';
+import { loadAgentSpendSummary, readAgentSpend } from '../../src/queries/agents/spend';
 import { readVoiceSpend } from '../../src/queries/voice/spend';
-import { readVoiceStopped } from '../../src/queries/voice/stop';
+import { readVoiceStopped, readVoiceStoppedAt } from '../../src/queries/voice/stop';
 import { readBriefingCard } from '../../src/queries/agents/briefing-card';
 import { readChiefFacts } from '../../src/ai/chief/facts';
 import { readTriageFacts } from '../../src/ai/triage/read-facts';
@@ -268,6 +270,7 @@ import {
 import { dialFacts } from '../../src/queries/calls/dial-plan';
 import {
   listIngestSources,
+  readWaitingLeads,
   listUnownedIngestLeads,
   readLeadQualification,
 } from '../../src/queries/crm/ingest-sources';
@@ -401,17 +404,22 @@ import {
   listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
+import { readOrderCancelEnds } from '../../src/queries/sales/order-cancel-ends';
 import {
-  getOrderWithoutPrices,
-  listOrdersWithoutPrices,
-  searchOrdersWithoutPrices,
-} from '../../src/queries/sales/orders-without-prices';
-import {
+  readOrderContact,
   readOrderHistory,
+  readOrderHistoryWithoutPrices,
   readOrderPaid,
   readOrderPapers,
+  readOrderViewSizes,
 } from '../../src/queries/sales/order-record';
-import { listOrderView } from '../../src/queries/sales/order-views';
+import {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from '../../src/queries/sales/order-views';
+import { listOrderDealers } from '../../src/queries/sales/order-dealers';
+import { listSalespeople } from '../../src/queries/sales/salespeople';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
@@ -427,7 +435,13 @@ import {
   previewQuote,
   searchQuoteItems,
 } from '../../src/queries/sales/quote-builder';
+import {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  searchOrdersWithoutPrices,
+} from '../../src/queries/sales/orders-without-prices';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
+import { readPressOutcome } from '../../src/queries/press-outcome';
 import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
@@ -532,13 +546,18 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAccounts from '../../src/queries/home/accounts';
 import * as homeAnswers from '../../src/queries/home/answers';
 import * as homeCalls from '../../src/queries/home/calls';
 import * as homeConverter from '../../src/queries/home/converter';
+import { homeJob } from '../../src/queries/home/engineer';
 import * as homeGoods from '../../src/queries/home/goods';
+import * as homeHr from '../../src/queries/home/hr';
+import * as homeInventory from '../../src/queries/home/inventory';
 import * as homeOrders from '../../src/queries/home/orders';
 import { homePastDue } from '../../src/queries/home/past-due';
 import { homePeople } from '../../src/queries/home/people';
+import * as homeManager from '../../src/queries/home/project-manager';
 import * as homeProjects from '../../src/queries/home/projects';
 import { homeWeek } from '../../src/queries/home/week';
 // RP1a the report library.
@@ -555,8 +574,22 @@ import {
 } from '../../src/queries/reports/index';
 // RP1b margins, job-cost variance and incentive statements.
 import { homeMargins, homeMarginsGroup } from '../../src/queries/home/margins';
-import { readIncentiveStatements, readJobCostVariance } from '../../src/queries/reports/index';
-import { myProgress, targetsScreen, teamProgress } from '../../src/queries/sales/targets';
+import {
+  readIncentiveStatements,
+  readJobCostsAgainstBudget,
+  readJobCostVariance,
+  readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
+  readReportBefore,
+  readReportPage,
+} from '../../src/queries/reports/index';
+import {
+  myProgress,
+  targetsGrid,
+  targetsScreen,
+  teamProgress,
+} from '../../src/queries/sales/targets';
 import {
   listAccountThreads,
   readSendFacts,
@@ -822,8 +855,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCommissionRules: (ctx) => listCommissionRules(ctx),
   listCodedReferralPartners: (ctx) => listCodedReferralPartners(ctx),
   readOrderHistory: (ctx) => readOrderHistory(ctx, { entityId: 1, orderId: newId() }),
+  readOrderWait: (ctx) => readOrderWait(ctx, { entityId: 1, orderId: newId() }),
   readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
+  readOrderCancelEnds: (ctx) => readOrderCancelEnds(ctx, { entityId: 1, orderId: newId() }),
   readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
+  readPressOutcome: (ctx) => readPressOutcome(ctx, { key: newId() }),
+  readOrderContact: (ctx) => readOrderContact(ctx, { entityId: 1, orderId: newId() }),
+  readOrderViewSizes: (ctx) => readOrderViewSizes(ctx, { entityId: 1, orderId: newId() }),
   readDealerOrderCredit: (ctx) =>
     readDealerOrderCredit(ctx, { entityId: 1, accountId: DEALER_WITH_LIMIT }, QUOTES_AT),
   searchLeads: (ctx) => searchLeads(ctx, { q: 'ram' }),
@@ -876,6 +914,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listOutOfUseEntityChannels: (ctx) => listOutOfUseEntityChannels(ctx, { entityId: 1 }),
   // Settings › Lead sources, Integration health's leads with no owner and the qualification card (I1).
   listIngestSources: (ctx) => listIngestSources(ctx, { entityId: 1 }),
+  readWaitingLeads: (ctx) =>
+    readWaitingLeads(ctx, { entityId: 1, sourceId: newId(), inboxIds: [newId()] }),
   listUnownedIngestLeads: (ctx) => listUnownedIngestLeads(ctx),
   readLeadQualification: (ctx) =>
     readLeadQualification(ctx, { entityId: 1, opportunityId: newId() }),
@@ -938,6 +978,14 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // G6: the runs and a run's trace.
   listAgentRuns: (ctx) => listAgentRuns(ctx, { entityId: 1, limit: 20 }),
   readAgentRunTrace: (ctx) => readAgentRunTrace(ctx, { entityId: 1, runId: newId() }),
+  loadAgentWeeks: (ctx) =>
+    loadAgentWeeks(ctx, {
+      agent: 'agent:copilot',
+      entityId: 1,
+      from: '2026-09-01',
+      to: '2026-09-30',
+    }),
+  loadAgentSpendSummary: (ctx) => loadAgentSpendSummary(ctx, { now: new Date(NOW) }),
   loadShadowReport: (ctx) =>
     loadShadowReport(ctx, { entityId: 1, from: '2026-09-01', to: '2026-09-30', limit: 20 }),
   // The Caller Co-pilot's panel and shadow report (A2).
@@ -965,6 +1013,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readAgentSpend: (ctx) => readAgentSpend(ctx, new Date(NOW)),
   readVoiceSpend: (ctx) => readVoiceSpend(ctx, new Date(NOW)),
   readVoiceStopped: (ctx) => readVoiceStopped(ctx),
+  readVoiceStoppedAt: (ctx) => readVoiceStoppedAt(ctx),
   readTriageFacts: (ctx) =>
     readTriageFacts(
       ctx.tx,
@@ -1004,6 +1053,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
   listQuoteLeads: (ctx) =>
     listQuoteLeads(ctx.principal, (_, read) => read(ctx), { q: 'pari' }, QUOTES_AT),
+  listOrderDealers: (ctx) => listOrderDealers(ctx.principal, (_, read) => read(ctx), {}, QUOTES_AT),
+  listSalespeople: (ctx) => listSalespeople(ctx),
   listQuoteView: (ctx) =>
     listQuoteView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }, QUOTES_AT),
   listTeamQueuesAcross: (ctx) =>
@@ -1089,6 +1140,53 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyLastRead: (ctx) => readTallyLastRead(ctx, { entityId: 1 }),
   // RP1a the report library: each report of company 1 over a year to the clock.
   readFunnel: (ctx) => readFunnel(ctx, { entityId: 1, from: '2025-12-02', to: '2026-12-01' }),
+  // The report pages: the same reads over a year, and the year before in a read of its own.
+  readLeadsAndOrders: (ctx) =>
+    readLeadsAndOrders(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01', groupBy: 'segment' },
+    }),
+  readLeadsAndOrdersBefore: (ctx) =>
+    readLeadsAndOrdersBefore(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01' },
+    }),
+  readOrdersConfirmed: (ctx) =>
+    readOrdersConfirmed(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2025-12-02', to: '2026-12-01' },
+    }),
+  readReportBefore: (ctx) =>
+    readReportBefore(
+      ctx,
+      {
+        report: 'fulfilment',
+        entityId: 1,
+        period: 'dates',
+        filters: { from: '2025-12-02', to: '2026-12-01' },
+      },
+      new Date(NOW),
+    ),
+  readReportPage: (ctx) =>
+    readReportPage(
+      ctx,
+      {
+        report: 'project_cycle',
+        entityId: 1,
+        period: 'dates',
+        filters: { from: '2025-12-02', to: '2026-12-01', kind: 'farmer_pumps' },
+      },
+      new Date(NOW),
+    ),
+  readJobCostsAgainstBudget: (ctx) =>
+    readJobCostsAgainstBudget(ctx, {
+      entityId: 1,
+      period: 'dates',
+      filters: { from: '2026-01-01', to: '2026-12-31' },
+    }),
   // RP1b: the job-cost variance over FN6's fixed period, and a month's incentive statements.
   readJobCostVariance: (ctx) =>
     readJobCostVariance(ctx, {
@@ -1128,6 +1226,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The same orders without a price, for whoever dispatches them.
   listOrdersWithoutPrices: (ctx) => listOrdersWithoutPrices(ctx, { limit: 20 }),
   searchOrdersWithoutPrices: (ctx) => searchOrdersWithoutPrices(ctx, { q: 'SO/2026', limit: 8 }),
+  listOrderViewWithoutPrices: (ctx) =>
+    listOrderViewWithoutPrices(ctx, { view: 'all', q: 'pari', limit: 20 }),
+  readOrderHistoryWithoutPrices: (ctx) =>
+    readOrderHistoryWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   getOrderWithoutPrices: (ctx) => getOrderWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   loadSalesOrderBuilder: (ctx) =>
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),
@@ -1213,6 +1315,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readTallyConnector: (ctx) => readTallyConnector(ctx, newId()),
   readTallyConnectorAlerts: (ctx) => readTallyConnectorAlerts(ctx),
   readTallyConnectorHealth: (ctx) => readTallyConnectorHealth(ctx, QUOTES_AT),
+  readUnlinkedTallyConnectors: (ctx) => readUnlinkedTallyConnectors(ctx, QUOTES_AT),
   listTallyConnectors: (ctx) => listTallyConnectors(ctx),
   listHeldTallySnapshots: (ctx) => listHeldTallySnapshots(ctx),
   listHeldTallyVouchers: (ctx) => listHeldTallyVouchers(ctx, { snapshotId: newId() }),
@@ -1473,6 +1576,7 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   myProgress: (ctx) => myProgress(ctx, {}, new Date(NOW)),
   teamProgress: (ctx) => teamProgress(ctx, { entityId: 1, period: 'week' }, new Date(NOW)),
   targetsScreen: (ctx) => targetsScreen(ctx, { entityId: 1 }, new Date(NOW)),
+  targetsGrid: (ctx) => targetsGrid(ctx, { entityId: 1 }, new Date(NOW)),
   homeCaller: (ctx) => homeCaller(ctx, new Date(NOW)),
   homePipeline: (ctx) => homePipeline(ctx),
   homeResponseTimes: (ctx) => homeResponseTimes(ctx, new Date(NOW)),
@@ -1520,6 +1624,29 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     homeGoods.homePurchaseOrdersToApprove(firstCompany(ctx), {}, new Date(NOW)),
   homeWeek: (ctx) => homeWeek(firstCompany(ctx), new Date(NOW)),
   homePeople: (ctx) => homePeople(firstCompany(ctx), {}, new Date(NOW)),
+  // The homes of the work (docs/runs/phase7/vs-home-work.md).
+  homeGoodsIn: (ctx) => homeInventory.homeGoodsIn(firstCompany(ctx), new Date(NOW)),
+  homeDispatchesToSend: (ctx) =>
+    homeInventory.homeDispatchesToSend(firstCompany(ctx), {}, new Date(NOW)),
+  homeCountsToCheck: (ctx) => homeInventory.homeCountsToCheck(firstCompany(ctx)),
+  homeClaimsAtSupplier: (ctx) => homeInventory.homeClaimsAtSupplier(firstCompany(ctx)),
+  homeSchedule: (ctx) => homeManager.homeSchedule(firstCompany(ctx), {}, new Date(NOW)),
+  homeVisitsToBook: (ctx) => homeManager.homeVisitsToBook(firstCompany(ctx), {}, new Date(NOW)),
+  homeChecksToSign: (ctx) => homeManager.homeChecksToSign(firstCompany(ctx)),
+  homeApprovalsToSend: (ctx) => homeManager.homeApprovalsToSend(firstCompany(ctx)),
+  homePapersToFile: (ctx) => homeManager.homePapersToFile(firstCompany(ctx)),
+  homeJob: (ctx) => homeJob(firstCompany(ctx), { projectId: newId() }),
+  homeTallyUnmatched: (ctx) => homeAccounts.homeTallyUnmatched(firstCompany(ctx)),
+  homeTallyHeld: (ctx) => homeAccounts.homeTallyHeld(firstCompany(ctx)),
+  homeClaimsToPay: (ctx) => homeAccounts.homeClaimsToPay(firstCompany(ctx)),
+  homeWhoToAsk: (ctx) => homeAccounts.homeWhoToAsk(firstCompany(ctx), new Date(NOW)),
+  homeHadStock: (ctx) => homeAccounts.homeHadStock(firstCompany(ctx), new Date(NOW)),
+  homeMoneyWork: (ctx) => homeAccounts.homeMoneyWork(firstCompany(ctx), new Date(NOW)),
+  homeDealersOverLimit: (ctx) =>
+    homeAccounts.homeDealersOverLimit(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveAsked: (ctx) => homeHr.homeLeaveAsked(firstCompany(ctx)),
+  homeAttendanceToDecide: (ctx) => homeHr.homeAttendanceToDecide(firstCompany(ctx)),
+  homeRolesOf: (ctx) => homeHr.homeRolesOf(firstCompany(ctx), { employeeIds: [newId()] }),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.
@@ -1624,7 +1751,9 @@ describe('every query reads the same on the reader pool as on app_user', () => {
     async (_name, query) => {
       const lc = await createTestPrincipal('tele_caller_lc', [1]);
       expect(await outcome(lc, 'app_user', query)).toHaveProperty('ok');
-      expect(await outcome(lc, 'reader', query)).toEqual({ refused: '42501' });
+      expect(await outcome(lc, 'reader', query)).toEqual({
+        refused: expect.stringMatching(/^permission denied for function /) as string,
+      });
     },
   );
 

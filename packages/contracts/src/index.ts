@@ -108,11 +108,14 @@ export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/order-record';
+export * from './dto/last-change';
+export * from './dto/press-outcome';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';
 export * from './dto/home';
 export * from './dto/home-day';
+export * from './dto/home-work';
 export * from './commands/org/update-entity';
 export * from './commands/crm/create-lead';
 export * from './commands/crm/opportunity';
@@ -161,6 +164,7 @@ export * from './commands/print/print';
 export * from './commands/sales/quotes';
 export * from './commands/sales/orders';
 export * from './commands/sales/targets';
+export * from './commands/sales/targets-grid';
 export * from './imports/enums';
 export * from './commands/imports/jobs';
 export * from './commands/imports/rows';

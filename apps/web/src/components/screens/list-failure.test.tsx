@@ -5,10 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { KeptItems } from '../catalogue/kept-items';
 import { KeptKits } from '../catalogue/kept-kits';
-import { OrdersScreen } from '../orders/orders-screen';
 import { PricedItems } from '../pricing/priced-items';
 import { PricedKits } from '../pricing/priced-kits';
-import { QuotesScreen } from '../quotes/quotes-screen';
 import type { CommandFailure } from './use-command';
 
 // A list that could not be read says so and never that there is nothing: under the error, "No
@@ -25,7 +23,6 @@ vi.mock('../../actions/catalogue', () => ({}));
 vi.mock('../../actions/crm', () => ({}));
 vi.mock('../../actions/orders', () => ({}));
 vi.mock('../../actions/pricing', () => ({}));
-vi.mock('../../actions/quotes', () => ({}));
 vi.mock('../../actions/profile', () => ({
   deleteView: vi.fn(),
   listSavedViews: vi.fn(),
@@ -43,17 +40,6 @@ const unpriced = {
 };
 
 const screens: [name: string, empty: string, screen: ReactElement][] = [
-  ['Quotes', en.quotes.empty, <QuotesScreen key="q" initial={nothing} {...many} />],
-  [
-    'Orders',
-    en.orders.empty,
-    <OrdersScreen
-      key="o"
-      initial={{ ...nothing, searchCapped: false }}
-      initialShow={undefined}
-      {...many}
-    />,
-  ],
   [
     'Items with their prices',
     en.catalogue.itemsEmpty,

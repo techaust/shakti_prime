@@ -1,6 +1,7 @@
 import {
   AGENT_ROLE_KEYS,
   AgentNameSchema,
+  AgentSpendSummaryDto,
   type AgentRoleKey,
   type AgentSpend,
   type IntegrationHealthResponse,
@@ -10,6 +11,7 @@ import { sql } from 'drizzle-orm';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { moneyFromPaise } from '../../money/paise';
 import { readVoiceSpend } from '../voice/spend';
+import { assertAgentControl } from './settings';
 
 type Ctx = Pick<RequestContext, 'tx' | 'entityIds' | 'principal'>;
 
@@ -101,4 +103,92 @@ export async function readAgentSpend(
     byAgent,
     voice: await readVoiceSpend(ctx, now),
   };
+}
+
+/** A daily limit set for one agent, in a company or (null) for the group, in paise. */
+export interface AgentLimit {
+  agent: string;
+  entityId: number | null;
+  paise: number;
+}
+
+/**
+ * The most the agents may spend in a day in `entityIds` together, or null when none has a limit
+ * there. A company's limit and the group's both apply, so an agent with a limit in each company is
+ * held to the smaller of their sum and the group's; without the group's, a company where it has
+ * none adds nothing, since it makes no call there.
+ */
+export function dailyLimitOf(
+  limits: readonly AgentLimit[],
+  entityIds: readonly number[],
+): number | null {
+  const each = [...new Set(limits.map((l) => l.agent))].flatMap((agent) => {
+    const of = (entityId: number | null) =>
+      limits.find((l) => l.agent === agent && l.entityId === entityId)?.paise;
+    const group = of(null);
+    const own = entityIds.map(of).filter((paise) => paise !== undefined);
+    const sum = own.reduce((total, paise) => total + paise, 0);
+    if (group === undefined) return own.length === 0 ? [] : [sum];
+    return [own.length === entityIds.length ? Math.min(group, sum) : group];
+  });
+  return each.length === 0 ? null : each.reduce((total, paise) => total + paise, 0);
+}
+
+/**
+ * The part of last month that the month so far is set beside, for an IST day: from its first day to
+ * the end of the same day of the month, or of its last day when it was shorter.
+ */
+export function lastMonthToSameDay(day: string): { from: string; until: string } {
+  const [year = 0, month = 0, date = 0] = day.split('-').map(Number);
+  const lastDay = new Date(Date.UTC(year, month - 1, 0)).getUTCDate();
+  const iso = (d: number) => new Date(Date.UTC(year, month - 2, d)).toISOString().slice(0, 10);
+  const midnight = (d: number) => `${iso(d)}T00:00:00+05:30`;
+  return { from: midnight(1), until: midnight(Math.min(date, lastDay) + 1) };
+}
+
+/**
+ * What every agent together spent at the level viewed (`AgentSpendSummaryDto`), for the head of the
+ * assistants' page: with either agent control, not the Integration health permission. One scan of
+ * `agent_runs_entity_created_idx` from the first of last month; a read of its own, so Integration
+ * health and Home, which show no last month, do not read one.
+ */
+export async function loadAgentSpendSummary(
+  ctx: Ctx,
+  options: { now?: Date } = {},
+): Promise<AgentSpendSummaryDto> {
+  assertAgentControl(ctx);
+  const day = istCalendarDate(options.now ?? new Date());
+  const last = lastMonthToSameDay(day);
+  const idList = `{${ctx.entityIds.map(String).join(',')}}`;
+  const [spent] = (await ctx.tx.execute(sql`
+    select coalesce(sum(r.cost_paise) filter (where r.created_at >= ${`${day}T00:00:00+05:30`}::timestamptz), 0)::text as today,
+           coalesce(sum(r.cost_paise) filter (where r.created_at >= ${`${day.slice(0, 8)}01T00:00:00+05:30`}::timestamptz), 0)::text as month,
+           coalesce(sum(r.cost_paise) filter (where r.created_at < ${last.until}::timestamptz), 0)::text as last_month
+      from agent_runs r
+     where r.entity_id = any(${idList}::smallint[]) and r.created_at >= ${last.from}::timestamptz
+       and r.created_at < ${`${day}T00:00:00+05:30`}::timestamptz + interval '1 day'`)) as unknown as {
+    today: string;
+    month: string;
+    last_month: string;
+  }[];
+  const limits = (await ctx.tx.execute(sql`
+    select c.agent, c.entity_id as "entityId", c.daily_spend_cap_paise::text as paise
+      from agent_configs c
+     where c.agent is not null and c.action_type is null and c.daily_spend_cap_paise is not null
+       and (c.entity_id is null or c.entity_id = any(${idList}::smallint[]))`)) as unknown as {
+    agent: string;
+    entityId: number | null;
+    paise: string;
+  }[];
+  const limit = dailyLimitOf(
+    limits.map((l) => ({ ...l, paise: Number(l.paise) })),
+    ctx.entityIds,
+  );
+  return AgentSpendSummaryDto.parse({
+    entityId: ctx.entityIds.length === 1 ? ctx.entityIds[0] : null,
+    today: rupees(spent?.today ?? 0),
+    dailyLimit: limit === null ? null : rupees(limit),
+    monthToDate: rupees(spent?.month ?? 0),
+    lastMonthToSameDay: rupees(spent?.last_month ?? 0),
+  });
 }

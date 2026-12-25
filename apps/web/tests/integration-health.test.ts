@@ -1,5 +1,6 @@
 import {
   ErrorEnvelope,
+  INTEGRATION_HEALTH_STORE_PARTS,
   IntegrationHealthResponse,
   IntegrationReplayResponse,
   newId,
@@ -14,7 +15,7 @@ import {
   createTestPrincipal,
   testTag,
 } from '@shakti/db/testing';
-import { memoryKeyValue } from '@shakti/domain';
+import { memoryKeyValue, type KeyValue } from '@shakti/domain';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The actions outside a Next.js request: the headers and the signed-in caller are stand-ins; the
@@ -121,6 +122,26 @@ describe('GET /api/v1/admin/integrations (docs/06-api.md §3.7)', () => {
     // And Talk to Shakti's, beside it.
     expect(body.aiSpend.voice.today).toMatch(/^\d+\.\d{2}$/);
     expect(body.aiSpend.voice.monthToDate).toMatch(/^\d+\.\d{2}$/);
+  });
+
+  it('names the parts a store that does not answer left out, and none when it does', async () => {
+    const read = async (keyValue: KeyValue) => {
+      const response = await getIntegrationHealth(
+        new Request('http://localhost:3000/api/v1/admin/integrations'),
+        { ...route(executive), keyValue },
+      );
+      expect(response.status).toBe(200);
+      return IntegrationHealthResponse.parse(await response.json());
+    };
+    expect((await read(memoryKeyValue())).unread).toEqual([]);
+    // Every read of the store fails, whichever it is: its parts are empty, and said to be unread.
+    const down = new Proxy(memoryKeyValue(), {
+      get: () => () => Promise.reject(new Error('the store is down')),
+    });
+    const body = await read(down);
+    expect([...body.unread].sort()).toEqual([...INTEGRATION_HEALTH_STORE_PARTS].sort());
+    expect(body.outbox.lastPublisherRun).toBeNull();
+    expect(body.whatsappBudget.used).toBe(0);
   });
 
   it('pages the dead letters by the cursor it answers', async () => {

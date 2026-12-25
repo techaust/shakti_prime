@@ -3590,14 +3590,42 @@
       "idx": 512,
       "version": "7",
       "when": 1798188487754,
-      "tag": "0512_vs_customers_numbers",
+      "tag": "0512_vs_systems_truth",
       "breakpoints": true
     },
     {
       "idx": 513,
       "version": "7",
       "when": 1798188488754,
-      "tag": "0513_vs_customers_waiting",
+      "tag": "0513_vs_systems_truth_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1798188489754,
+      "tag": "0514_order_views_without_prices_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1798188490754,
+      "tag": "0515_credit_release_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1798188491754,
+      "tag": "0516_vs_customers_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1798188492754,
+      "tag": "0517_vs_customers_waiting",
       "breakpoints": true
     }
   ]

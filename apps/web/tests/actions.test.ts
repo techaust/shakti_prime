@@ -109,15 +109,12 @@ const {
   loadThread,
   takeOverThread: takeOver,
 } = await import('../src/actions/messaging');
-const {
-  listTallyConnectors,
-  registerTallyConnector,
-  revokeTallyConnector,
-  rotateTallyConnectorKey,
-} = await import('../src/actions/tally');
+const { listOrderView } = await import('../src/actions/orders');
+const { listQuoteView } = await import('../src/actions/quotes');
+const { registerTallyConnector, revokeTallyConnector, rotateTallyConnectorKey } =
+  await import('../src/actions/tally');
+const { tallyComputers } = await import('../src/actions/tally-computers');
 const { resetFieldCipher } = await import('../src/crypto/kms-cipher');
-const { listOrders } = await import('../src/actions/orders');
-const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
@@ -723,13 +720,15 @@ describe('command and query actions answer a result, never a thrown error (revie
     request.principal = await createTestPrincipal('sales_team_lead', [1, 2], {
       entityTeams: teams,
     });
-    const quoteRows = ok(await listQuotes({ limit: 50 })).items;
-    const orderRows = ok(await listOrders({ limit: 50 })).items;
+    const quoteRows = ok(await listQuoteView({ view: 'all', limit: 50 })).items;
+    const orderRows = ok(await listOrderView({ view: 'all', limit: 50 })).items;
     expect(quoteRows.map((q) => q.id)).toEqual(quotes);
     expect(orderRows.map((o) => o.id)).toEqual(orders);
     // Each quote and order names its customer, whose page opens and shows it.
     await expectCustomersOpen(quoteRows);
-    const pages = await expectCustomersOpen(orderRows);
+    // An order of the list carries no customer's id; it is made from the quote beside it.
+    expect(orderRows.map((o) => o.customerName)).toEqual(quoteRows.map((q) => q.customerName));
+    const pages = await expectCustomersOpen(quoteRows);
     expect(pages.map((c) => c.orders.map((o) => o.id))).toEqual(orders.map((id) => [id]));
     expect(pages.map((c) => c.quotes.map((q) => q.id))).toEqual(quotes.map((id) => [id]));
   });
@@ -1652,9 +1651,12 @@ describe('a new key for a Tally connector (AGENTS.md §5)', () => {
     const { connector } = ok(await registerTallyConnector({ name: `Actions suite ${testTag(6)}` }));
     const connectorId = connector.id;
     const shown = async () => {
-      const found = ok(await listTallyConnectors()).find((c) => c.id === connectorId);
+      const found = ok(await tallyComputers()).computers.find(
+        (c) => c.connector.id === connectorId,
+      );
       if (found === undefined) throw new Error('the connector is not listed');
-      return { keyHint: found.keyHint, nextKeyHint: found.nextKeyHint };
+      const { keyHint, nextKeyHint } = found.connector;
+      return { keyHint, nextKeyHint };
     };
     try {
       const seen = await shown();

@@ -1,10 +1,11 @@
-# Privacy
+# Privacy cases
 
-What people ask about their own records, privacy incidents, and who people can complain to.
+What people ask about their own records, leaks or losses of personal details, and who people can complain to.
 
 ## What you can do
 
 - Log a case when someone asks to see, correct or erase their records, complains, or withdraws consent, as it reached the company: by letter, email, phone or in person.
+- See the open cases by the day each is due. A case's page says what it waits for.
 - Start work on a case, then mark it answered with what the person was told, or refuse it with the reason they are told.
 - For a person who asks to see their records, prepare a copy, then download it and send it to them.
 - For a person who asks to erase their records, erase them. The case lists what was erased, and what was kept and why.

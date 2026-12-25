@@ -7,8 +7,9 @@ export type SalesOrderRow = typeof schema.salesOrders.$inferSelect;
 
 /**
  * What decides a dealer's credit in one company takes turns here, to the end of the transaction: a
- * second confirmation reads the first's order as confirmed, and a confirmation reads the terms and
- * the dues Accounts were entering, or is done before they count.
+ * second confirmation reads the first's order as confirmed, a release reads the confirmations before
+ * it, and both read the terms and the dues Accounts were entering, or are done before they count.
+ * Taken after the order's own lock.
  */
 export async function lockDealerCredit(
   ctx: Pick<CommandContext, 'tx'>,

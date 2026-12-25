@@ -36,7 +36,7 @@ function checks(page: Page) {
 
 /** Makes the order's dispatch from its Dispatch tab, picks its one line and marks it ready. */
 async function dispatchOrder(page: Page, orderId: string, serial: string | null): Promise<void> {
-  await page.goto(`/orders/${String(g.entityId)}/${orderId}`);
+  await page.goto(`/orders/${String(g.entityId)}/${orderId}?view=dispatch`);
   const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
   await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
   await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);
@@ -131,7 +131,7 @@ test.describe("a dispatch waiting for the customer's loan", () => {
     test.use(signedInAs('gm'));
 
     test("records the loan's payout on the order", async ({ page }) => {
-      await page.goto(`/orders/${String(g.entityId)}/${g.loanOrders[projectName()]}`);
+      await page.goto(`/orders/${String(g.entityId)}/${g.loanOrders[projectName()]}#order-loan`);
       const loan = page.getByRole('region', { name: 'Loan' });
       await (await hydrated(loan.getByRole('button', { name: 'Record payout' }))).click();
       const payout = page.getByRole('dialog', { name: 'Record the payout' });
@@ -161,11 +161,16 @@ test.describe('a dispatch waiting for a payment', () => {
   }) => {
     const waits = 'Waits for a payment due before dispatch';
     await page.goto(`/orders/${String(g.entityId)}/${g.paymentOrders[projectName()]}`);
-    const before = page.getByRole('region', { name: 'What this order waits for' });
+    await expect(page.getByText('What this order waits for')).toBeVisible();
+    const before = page.getByRole('main');
     await expect(before.getByText('A payment due before dispatch is not in.')).toBeVisible();
     // Whoever has no finance.read learns that a payment is due, never how much.
     await expect(before.getByText(/₹|4,000/)).toHaveCount(0);
     await expectNoAxeViolations(page);
+    await page
+      .getByRole('navigation', { name: 'Views of this order' })
+      .getByRole('link', { name: /^Dispatch( \d+)?$/ })
+      .click();
     const tab = page.getByRole('region', { name: 'Dispatch', exact: true });
     await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
     await expect(page).toHaveURL(/\/inventory\/dispatch\/[0-9a-f-]+\/pick$/);

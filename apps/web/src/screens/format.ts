@@ -2,8 +2,9 @@
 // DTO already carries; no screen computes a price, a tax or a total.
 
 import { formatDate, formatRupees } from '../print/format';
+import { formatCount } from './format-count';
 
-export { formatDate, formatRupees };
+export { formatCount, formatDate, formatRupees };
 
 const IST_TIME = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kolkata',
@@ -70,6 +71,3 @@ export function describeDevice(userAgent: string | null): DeviceDescription {
               : 'other';
   return { browser, system };
 }
-
-// In a file of its own, for a page that writes a count and no amount or date in its first load.
-export { formatCount } from './format-count';

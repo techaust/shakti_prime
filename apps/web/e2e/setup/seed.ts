@@ -103,6 +103,8 @@ import { ensurePrivacyJourneys } from './privacy';
 import { ensureHrJourneys } from './hr';
 // VS Home
 import { ensureHomeJourney } from './home';
+import { ensurePersonLeavesJourney } from './person-leaves';
+import { ensureHomeWorkJourney } from './home-work';
 // F4 attendance and expense capture.
 import { ensureExpenseJourneys } from './expenses';
 // FN5 expense approval and reimbursement
@@ -161,8 +163,10 @@ import {
   E2E_PASSWORD,
   emailFor,
   HOME_JOURNEY,
+  HOME_WORK_JOURNEY,
   INBOX_SUGGESTIONS,
   KILL_SWITCH,
+  PERSON_LEAVES_JOURNEY,
   PROJECTS,
   REFERRAL_PARTNER,
   WALK_IN_PIN,
@@ -934,6 +938,19 @@ await ensureTeamLeadAcross({
   callers: { one: await acrossCaller('one'), two: await acrossCaller('two') },
 });
 
+progress('the people whose sign-in the night closed');
+const closedAtNight = {} as Record<ProjectName, string>;
+for (const project of PROJECTS) {
+  closedAtNight[project] = await ensureUser(
+    emailFor(`closed-at-night-${project}`),
+    PERSON_LEAVES_JOURNEY.closed[project],
+    // Not the role whose holders a picture counts (roles.spec.ts).
+    'accounts',
+    [PERSON_LEAVES_JOURNEY.company.entityId, PERSON_LEAVES_JOURNEY.other.entityId],
+  );
+}
+await ensurePersonLeavesJourney(closedAtNight, ids.executive ?? '');
+
 progress('the leaving callers');
 // Per project, a caller with two open leads of their own in company 1, made afresh on every run
 // (the Move all leads journey moves them away), so People always has one to move.
@@ -1095,7 +1112,7 @@ progress('the WhatsApp quotes');
 const whatsappQuotes = await ensureWhatsAppQuoteJourneys(ids.executive ?? '');
 
 progress('the orders and dealers');
-const orders = await ensureOrderJourneys(ids.executive ?? '');
+const orders = await ensureOrderJourneys(ids.executive ?? '', ids.storeManager ?? '');
 await ensureDealerCreditJourneys(ids.executive ?? '');
 
 // FN1: the finance journeys' confirmed orders, whose payments the platform plans on delivery.
@@ -1474,7 +1491,7 @@ for (const [n, entityId] of [1, 2, 3].entries()) {
 await asMigrator(
   (m) => m`delete from agent_configs
             where (agent is null or agent = 'agent:copilot')
-              and ((entity_id is null and not enabled)
+              and (((entity_id is null or agent is null) and not enabled)
                 or (action_type is not null and entity_id in (1, 2, 3)))`,
 );
 // Earlier runs' open suggestions are taken away, so every inbox starts from this run's.
@@ -1591,6 +1608,23 @@ const homeAt = await ensureHomeJourney({
     HOME_JOURNEY.entityId,
   ]),
   third: await ensureUser(emailFor('home-third'), HOME_JOURNEY.people.third, 'tele_caller_cc', [
+    HOME_JOURNEY.entityId,
+  ]),
+});
+
+const { engineers } = HOME_WORK_JOURNEY.projects;
+await ensureHomeWorkJourney(homeAt, {
+  store: ids.homeStore ?? '',
+  stores: ids.homeStores ?? '',
+  projects: ids.homeProjects ?? '',
+  engineer: ids.homeEngineer ?? '',
+  accounts: ids.homeAccounts ?? '',
+  hr: ids.homeHr ?? '',
+  executive: ids.homeExecutive ?? '',
+  second: await ensureUser(emailFor('home-engineer-2'), engineers.second, 'field_engineer', [
+    HOME_JOURNEY.entityId,
+  ]),
+  third: await ensureUser(emailFor('home-engineer-3'), engineers.third, 'field_engineer', [
     HOME_JOURNEY.entityId,
   ]),
 });

@@ -1,45 +1,44 @@
 'use client';
 
 import type { ExportReportInput } from '@shakti/contracts';
-import { Button, toast } from '@shakti/ui';
+import { Button } from '@shakti/ui';
+import { DownloadIcon } from '@shakti/ui/icons';
 import { useTranslations } from 'next-intl';
-import { exportReport } from '../../actions/reports';
 import { formatDate } from '../../screens/format';
 import { varianceTable } from '../../screens/margins';
 import { reportCsv } from '../../screens/reports';
-import { FailureMessage } from '../screens/failure';
-import { saveFile } from '../screens/save-file';
-import { useCommand } from '../screens/use-command';
+import { useReportDownload } from './use-report-download';
 import { useVarianceWords } from './use-variance-words';
 
 /**
- * Download file for job costs against budget (`reports.report.export`, RP1b point 5): asks the
- * server again for the report with the page's filters, through the audited download, and saves
- * its answer as a CSV file in the page's order and words, with FN6's totals as the last line. Over
- * its cap it is refused with the sentence saying to narrow it, never cut short.
+ * Download file for job costs against budget (RP1b point 5): every job of the days with every
+ * column, or the jobs added up as the page shows them, with the totals as the last line.
  */
 export function VarianceDownload({ input, title }: { input: ExportReportInput; title: string }) {
   const t = useTranslations('reports');
   const words = useVarianceWords();
-  const download = useCommand(exportReport);
-
-  function save() {
-    download.run(input, (answer) => {
-      if (answer.report !== 'job_cost_variance') return;
-      saveFile(
-        t('fileName', { report: title, from: formatDate(answer.from), to: formatDate(answer.to) }),
-        reportCsv(varianceTable(answer, words)),
-      );
-      toast.success(t('downloaded'));
-    });
-  }
-
+  const { pending, save } = useReportDownload((answer) =>
+    answer.report === 'job_cost_variance'
+      ? {
+          name: t('fileName', {
+            report: title,
+            from: formatDate(answer.from),
+            to: formatDate(answer.to),
+          }),
+          text: reportCsv(varianceTable(answer, words)),
+        }
+      : undefined,
+  );
   return (
-    <div className="flex flex-col gap-2">
-      <Button type="button" variant="secondary" pending={download.pending} onClick={save}>
-        {t('download')}
-      </Button>
-      <FailureMessage failure={download.failure} />
-    </div>
+    <Button
+      variant="secondary"
+      pending={pending}
+      onClick={() => {
+        save(input);
+      }}
+    >
+      <DownloadIcon aria-hidden />
+      {t('download')}
+    </Button>
   );
 }

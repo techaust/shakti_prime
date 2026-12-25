@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import {
   dataGrid,
+  rowOf,
   expect,
   expectNoAxeViolations,
   hydrated,
@@ -12,6 +13,7 @@ import {
 import { heldLine, openLead, saveAnyway, sendHeld } from './support/lead-work';
 import { callingHours, setClocks } from './support/clock';
 import { solidPng } from './support/png';
+import { addItem, expectTotal, numberOnPage, quotationReady, recordSent } from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
   QUOTE_TIER,
@@ -45,9 +47,8 @@ async function press(page: Page, key: string, until: () => Promise<void>): Promi
   }).toPass();
 }
 
-/** The quote builder's word for a customer with no price tier yet. */
-const TIER_MISSING =
-  "This customer has no price tier yet. Ask an Executive to set it on the customer's page.";
+/** The quote builder's word for a customer with no price list yet. */
+const TIER_MISSING = 'No price list is chosen for this customer';
 
 /** S opens the lead's sizing on the rooftop's figures; they are typed and Enter saves. */
 async function sizeRooftop(page: Page): Promise<void> {
@@ -222,28 +223,16 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
 
     // The quote, priced from the tier's list, printed, sent, then accepted by the signed copy.
     await page.getByRole('link', { name: 'Make a quote' }).click();
-    await expect(page.getByRole('heading', { name: `Quote for ${name}`, level: 1 })).toBeVisible();
-    await page
-      .getByLabel('Item or kit')
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('2');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
     await expect(
-      page
-        .getByRole('region', { name: 'The quote as it will be made' })
-        .getByText('₹26,880.00')
-        .filter({ visible: true })
-        .first(),
+      page.getByRole('heading', { name: `New quote for ${name}`, level: 1 }),
     ).toBeVisible();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '2' });
+    await expectTotal(page, '₹26,880.00');
     await page.getByRole('button', { name: 'Make the quote' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/Q\// })).toBeVisible({
-      timeout: 60_000,
-    });
-    await expect(page.getByText('The quote document is ready.')).toBeVisible({ timeout: 60_000 });
-    // Handed over and recorded, in the send dialog (docs/03-roadmap-appendix/phase2.md §7.1).
-    await page.getByRole('button', { name: 'Send the quote' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Record as sent' }).click();
-    await expect(page.getByText('Quote marked as sent.')).toBeVisible();
+    expect(await numberOnPage(page, 'quote')).toContain('/Q/');
+    await quotationReady(page);
+    // Handed over and recorded, in the send question (docs/03-roadmap-appendix/phase2.md §7.1).
+    await recordSent(page);
     await page.getByRole('button', { name: 'Record acceptance' }).click();
     const accept = page.getByRole('dialog');
     await accept.locator('input[type="file"]').setInputFiles({
@@ -251,30 +240,35 @@ test.describe('UAT: the Executive takes a lead from enquiry to a confirmed order
       mimeType: 'image/png',
       buffer: solidPng(320, 200, [240, 240, 235]),
     });
-    await expect(accept.getByText('The signed copy is ready.')).toBeVisible({ timeout: 45_000 });
+    await expect(accept.getByText(/^The signed copy is ready: /)).toBeVisible({ timeout: 45_000 });
     await accept.getByRole('button', { name: 'Record acceptance' }).click();
     await expect(page.getByText(/^Quote accepted\. Order /)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // The order, confirmed: the credit check passes a household, and the lead is won.
-    await page.getByRole('link', { name: /\/SO\// }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/SO\// })).toBeVisible({
-      timeout: 30_000,
-    });
+    await page.getByRole('link', { name: 'Open the order' }).click();
+    await expect(page).toHaveURL(/\/orders\//, { timeout: 30_000 });
+    expect(await numberOnPage(page, 'order')).toContain('/SO/');
     await page.getByRole('button', { name: 'Confirm the order' }).click();
     await expect(page.getByText('Order confirmed.')).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('link', { name }).click();
+    await page
+      .getByRole('region', { name: 'Customer' })
+      .getByRole('link', { name, exact: true })
+      .click();
+    await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
     await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible({ timeout: 30_000 });
     await (await hydrated(page.getByText('Closed leads'))).click();
     await expect(page.getByText(', Won')).toBeVisible();
 
-    // The day's record: the Activity log and Integration health.
+    // The day's record: the Activity log and whether everything works.
     await page.goto('/admin/activity');
     await expect(page.getByRole('heading', { name: 'Activity log', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
     await page.goto('/admin/integrations');
-    await expect(page.getByRole('heading', { name: 'Integration health', level: 1 })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Is everything working?', level: 1 }),
+    ).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -394,40 +388,34 @@ test.describe('UAT: a dealer order held for credit, from Accounts to the Executi
     await page.goto(`/customers/${dealer.accountId}?company=${company}`);
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
     await page.getByRole('link', { name: 'New dealer order' }).click();
-    await page
-      .getByLabel('Item', { exact: true })
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('1');
-    await page.getByRole('button', { name: 'Work out the order' }).click();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '1' });
+    await expectTotal(page, '₹13,440.00');
+    // The form says beforehand that the credit check will hold it.
     await expect(
-      page
-        .getByRole('region', { name: 'The order as it will be made' })
-        .getByText('₹13,440.00')
-        .filter({ visible: true })
-        .first(),
+      page.getByText('This order will be held. An Executive must release it.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Make the order' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: /\/SO\// })).toBeVisible({
-      timeout: 30_000,
-    });
+    const orderNo = await numberOnPage(page, 'order');
     await page.getByRole('button', { name: 'Confirm the order' }).click();
-    await expect(page.getByText('This order is held for credit.')).toBeVisible();
-    await expect(page.getByText(/over their credit limit of ₹1,000\.00/)).toBeVisible();
+    await expect(page.getByText('This order waits for a credit decision')).toBeVisible();
+    await expect(page.getByText(/their credit limit is ₹1,000\.00\./)).toBeVisible();
     await expectNoAxeViolations(page);
 
     // Accounts reads the held orders from the count on its home, and opens this one.
-    const orderNo = (await page.getByRole('heading', { level: 1 }).textContent()) ?? '';
     await accounts.goto('/home');
-    await accounts.getByRole('link', { name: /held for credit, open the list$/ }).click();
-    await expect(accounts).toHaveURL(/\/orders\?show=held$/);
+    await accounts.getByRole('link', { name: /held for credit$/ }).click();
+    await expect(accounts).toHaveURL(/\/orders(\?show=held$|\/)/);
     await expectNoAxeViolations(accounts);
-    await dataGrid(accounts, 'Orders').getByRole('link', { name: orderNo }).click();
+    await rowOf(dataGrid(accounts, 'Orders'), orderNo)
+      .getByRole('link', { name: dealer.name })
+      .click();
     // Accounts cannot release it; only the Executive may, with a reason.
     await expect(accounts).toHaveURL(page.url());
-    await expect(accounts.getByText('This order is held for credit.')).toBeVisible();
+    await expect(accounts.getByText('This order waits for a credit decision')).toBeVisible();
+    await expect(accounts.getByText('An Executive decides')).toBeVisible();
     await expect(accounts.getByRole('button', { name: 'Release the hold' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Release the hold' }).click();
-    const release = page.getByRole('dialog');
+    const release = page.getByRole('alertdialog');
     await release.getByLabel('Why it is released').fill('Dealer paid by cheque at the counter');
     await release.getByRole('button', { name: 'Release the hold' }).click();
     await expect(page.getByText('Credit hold released. Confirm the order now.')).toBeVisible();

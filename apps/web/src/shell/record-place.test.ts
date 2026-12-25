@@ -22,6 +22,8 @@ function valuePages(dir = bos): string[] {
 
 /** Pages that take a value but open no record of one company. */
 const NO_RECORD = [
+  // An assistant is the group's: its page has a box for the company its settings are of.
+  '/admin/agents/[agent]',
   '/admin/roles/[roleKey]',
   // A person may work in several companies, and is found in each of theirs being viewed.
   '/admin/users/[id]',
