@@ -346,7 +346,9 @@ export const WAITING: Record<HomeWaitingKind, KindRule> = {
     screen: 'inventory-warranty',
     row: (r) => warrantyClaimHref(r.entityId, r.id),
     button: 'open',
-    list: { one: (entityId) => `${CLAIMS_PATH}?company=${String(entityId)}&state=rma_raised` },
+    list: {
+      one: (entityId) => withQuery(CLAIMS_PATH, { company: String(entityId), state: 'rma_raised' }),
+    },
   },
   visits_to_book: {
     icon: VisitScheduleIcon,

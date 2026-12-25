@@ -114,7 +114,7 @@ export const ITEM_SPEC_SCHEMAS = {
   inverter: InverterSpecsSchema,
   battery: BatterySpecsSchema,
   other: NoSpecsSchema,
-} as const satisfies Record<ItemCategory, z.ZodType>;
+} as const satisfies Record<ItemCategory, z.core.$ZodType>;
 
 /** The specifications of one category, typed. */
 export type ItemSpecsOf<C extends ItemCategory> = z.infer<(typeof ITEM_SPEC_SCHEMAS)[C]>;

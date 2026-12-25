@@ -21,7 +21,7 @@ import {
 } from '../../screens/privacy';
 import { Page } from '../shell/page';
 import { useReadAgain } from '../integrations/use-read-again';
-import { FailureMessage } from '../screens/failure';
+import { FailureLater } from '../screens/failure-later';
 import { useCommand, useQuery } from '../screens/use-command';
 import { DueWords } from './due-words';
 import { ErasureSection, type EraseQuestion } from './erasure-section';
@@ -46,6 +46,7 @@ export function PrivacyCaseScreen({
   waits,
   told,
   companies,
+  askDays,
   canWrite,
   today,
 }: {
@@ -56,12 +57,14 @@ export function PrivacyCaseScreen({
   before: PrivacyItemsDto | undefined;
   /** What waits for an order and what was written since, drawn on the server. */
   waits: ReactNode;
-  /** What the case tells of its erasure, drawn on the server. */
+  /** What the case tells of its erasure, or of what its copy leaves out, drawn on the server. */
   told: ReactNode;
   /** The viewer's companies by name. */
   companies: Readonly<Record<number, string>>;
   /** Today in India, as the server read it. */
   today: string;
+  /** The days a question to the assistant is kept after it was last used. */
+  askDays: number;
   canWrite: boolean;
 }) {
   const t = useTranslations('privacy');
@@ -156,7 +159,7 @@ export function PrivacyCaseScreen({
         )
       }
     >
-      <FailureMessage failure={start.failure} />
+      <FailureLater failure={start.failure} />
       {wait === undefined ? null : (
         <WaitBand
           tone={canWrite && wait !== 'copyComing' ? 'you' : 'others'}
@@ -200,7 +203,7 @@ export function PrivacyCaseScreen({
               </ul>
             </>
           )}
-          <FailureMessage failure={copy.failure ?? download.failure} />
+          <FailureLater failure={copy.failure ?? download.failure} />
           <div className="flex flex-wrap gap-2">
             {exported?.fileId === null || exported?.fileId === undefined ? null : (
               <Button
@@ -242,6 +245,7 @@ export function PrivacyCaseScreen({
               </Button>
             ) : null}
           </div>
+          {told}
         </Section>
       ) : null}
       {request.kind === 'erasure' ? (
@@ -261,6 +265,7 @@ export function PrivacyCaseScreen({
       ) : null}
       {open?.kind === 'answer' && dialogs !== undefined ? (
         <dialogs.AnswerDialog
+          askDays={askDays}
           {...ref}
           erasure={request.erasure}
           returnFocusTo={open.returnFocusTo}

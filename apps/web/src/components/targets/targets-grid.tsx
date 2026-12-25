@@ -29,7 +29,7 @@ import {
   type TargetChange,
 } from '../../screens/target-edits';
 import { settle } from '../screens/settle';
-import { leaveIfSignedOut } from '../screens/use-command';
+import { leaveIfSignedOut } from '../screens/signed-out';
 import { useLeaveGuard } from '../screens/use-leave-guard';
 import { FormPage } from '../shell/form-page';
 import type { TargetBars } from './target-bars';
@@ -228,6 +228,8 @@ export function TargetsGrid({
       // header's line parts it from the rows that pass under it.
       className={scrolled ? '' : '*:first:form-head:border-transparent'}
       changes={left}
+      // Each box that was refused says why, with the cursor in the first of them.
+      failure={null}
       save={
         left === 0 ? null : (
           <Button

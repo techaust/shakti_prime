@@ -6,7 +6,7 @@ import { NoticeBand } from '@shakti/ui/notice-band';
 import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { commitImportJob, getImportJob } from '../../actions/imports';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { commitProgress, isStalled } from '../../screens/import-wizard';
 import { useFailureWords } from '../procurement/failure-words';
 import { FailureMessage } from '../screens/failure';

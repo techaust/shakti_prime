@@ -69,6 +69,7 @@ export function InviteForm({
       title={t('title')}
       back={{ href: PEOPLE, label: users('title') }}
       changes={changes}
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={pending}>
           {t('submit')}
@@ -105,7 +106,6 @@ export function InviteForm({
           error={needsRole ? t('needsRole') : fieldError('entityRoles')}
           errorRow={needsRole ? undefined : failedRow(failure)}
         />
-        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

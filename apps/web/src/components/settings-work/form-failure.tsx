@@ -6,8 +6,7 @@ import type { CommandFailure } from '../screens/use-command';
 import { useChangedWords, type ChangedSetting } from './changed-words';
 
 /**
- * Why a form was not saved, at the top of the form and brought into sight: Save stands in the
- * header, which is in sight wherever the person is on a long form. Where somebody else changed the
+ * Why a form was not saved, at its Save button (`FormPage`) or in a question, and brought into sight. Where somebody else changed the
  * setting since the form was opened (`setting`), it says who changed what; what was typed stays.
  */
 export function FormFailure({

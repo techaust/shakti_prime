@@ -120,6 +120,13 @@ export function ScoreForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={
+        <FormFailure
+          failure={formFailure}
+          setting="score"
+          fieldName={(field) => t(`factor.${field as ScoreFactor}`)}
+        />
+      }
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('saveRules')}
@@ -127,11 +134,6 @@ export function ScoreForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure
-          failure={formFailure}
-          setting="score"
-          fieldName={(field) => t(`factor.${field as ScoreFactor}`)}
-        />
         <p className="text-text-muted">{t('scoreAtOnce')}</p>
         {form.length === 0 ? (
           <EmptyState title={t('rulesNone')} message={t('rulesEmpty')} action={addButton} />

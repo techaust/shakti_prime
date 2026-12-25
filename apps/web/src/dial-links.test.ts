@@ -18,7 +18,6 @@ const MAY_DIAL: Readonly<Record<string, string>> = {
  * offered only where the do-not-disturb list and the consent allow it; the hours are not asked.
  */
 const STILL_TO_GO: Readonly<Record<string, string>> = {
-  'components/customers/account-screen.tsx': 'the customer’s page: vs-customers',
   'components/finance/call-button.tsx': 'the customer of an unpaid order: the area of money',
   'components/orders/order-aside.tsx': 'the customer of an order: the area of orders',
   'components/projects/project-beside.tsx': 'the customer of a project: the area of projects',

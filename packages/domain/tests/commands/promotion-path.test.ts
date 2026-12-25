@@ -137,6 +137,7 @@ async function sizedLead(): Promise<{ leadId: string; sizingId: string }> {
     entityId: E,
     accountId: lead.account.id,
     tierId: ids.tier,
+    seen: { tierId: null },
   });
   const sizing = await run<{ id: string }>(lc, recordSizing, {
     entityId: E,
@@ -351,7 +352,7 @@ const PATHS: PromotionPath[] = [
     },
     madeAsExpected: { created_by: agentPrincipal(ORCHESTRATOR, E).id },
     undo: (filed, alertId) =>
-      run(filed.person, dismissLateStep, { entityId: E, alertId, reason: 'in_hand' }),
+      run(filed.person, dismissLateStep, { entityId: E, alertId, reason: 'not_late' }),
   },
 ];
 

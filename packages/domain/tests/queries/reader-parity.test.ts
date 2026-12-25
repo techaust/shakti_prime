@@ -105,6 +105,7 @@ import {
 import {
   loadNotificationSettings,
   loadPushBrowser,
+  loadNoticeTypesReached,
 } from '../../src/queries/notifications/settings';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
 import {
@@ -197,7 +198,26 @@ import {
   countMergeMoves,
 } from '../../src/queries/crm/duplicates';
 import { loadConvertingBoard } from '../../src/queries/crm/converting-board';
-import { listBoardLeads, listBoardStageLeads } from '../../src/queries/crm/list-board-leads';
+import {
+  countBoardKindsAcross,
+  listBoardLeads,
+  listBoardLeadsAcross,
+  listBoardStageLeads,
+  listBoardStageLeadsAcross,
+} from '../../src/queries/crm/list-board-leads';
+import { listLeadRowsAcross } from '../../src/queries/crm/list-lead-rows';
+import {
+  loadCustomerHeader,
+  loadCustomerOpen,
+  loadCustomerPeople,
+  loadCustomerSales,
+} from '../../src/queries/crm/customer-page';
+import {
+  countCustomerViewsAcross,
+  listCustomersWithWorkAcross,
+} from '../../src/queries/crm/customer-views';
+import { loadDuplicatePairAcross } from '../../src/queries/crm/duplicate-pair';
+import { countLeadViewsAcross } from '../../src/queries/crm/lead-views';
 import { readAcrossCompanies } from '../../src/queries/across-companies';
 import { listLeadAssignees } from '../../src/queries/crm/list-lead-assignees';
 import { latestSizing } from '../../src/queries/crm/latest-sizing';
@@ -377,7 +397,7 @@ import { getWarrantyClaim, readWarrantyClaimCosts } from '../../src/queries/inve
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
-import { listPrivacyItems } from '../../src/queries/privacy/items';
+import { listPrivacyItems, listPrivacyLeftOut } from '../../src/queries/privacy/items';
 import {
   getPrivacyContact,
   getPrivacyIncident,
@@ -522,7 +542,7 @@ import {
 } from '../../src/queries/inventory/reports';
 import { searchSerials } from '../../src/queries/inventory/serial-search';
 import { searchRecords, searchRecordsAcross } from '../../src/queries/search/records';
-import { recordIsHere } from '../../src/queries/shell/record-place';
+import { recordIsHere, wentToColleague } from '../../src/queries/shell/record-place';
 import { loadHandoverKitForPrint } from '../../src/queries/projects/handover-kit-print';
 import { getProjectHandover, listProjectMilestoneSends } from '../../src/queries/projects/handover';
 // J8: the dispatch sheet's Gates section.
@@ -803,7 +823,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readDocument: (ctx) => readDocument(ctx.tx, newId()),
   readDocumentSettings: (ctx) => readDocumentSettings(ctx, 1),
   listDocumentRequirements: (ctx) => listDocumentRequirements(ctx, { entityId: 1 }),
+  countBoardKindsAcross: (ctx) => countBoardKindsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  countLeadViewsAcross: (ctx) => countLeadViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
   listBoardLeads: (ctx) => listBoardLeads(ctx, { pipelineKey: PIPELINE }),
+  listBoardLeadsAcross: (ctx) =>
+    listBoardLeadsAcross(ctx.principal, (_, read) => read(ctx), { pipelineKey: PIPELINE }),
+  listBoardStageLeadsAcross: (ctx) =>
+    listBoardStageLeadsAcross(ctx.principal, (_, read) => read(ctx), {
+      pipelineKey: PIPELINE,
+      stageId: STAGE,
+      cursor: 'bm8',
+    }),
+  listLeadRowsAcross: (ctx) =>
+    listLeadRowsAcross(ctx.principal, (_, read) => read(ctx), { view: 'attention', q: 'ramesh' }),
   listBoardStageLeads: (ctx) =>
     listBoardStageLeads(ctx, { pipelineKey: PIPELINE, stageId: STAGE, cursor: 'bm8' }),
   // A lead's own page: the newest lead the caller sees, and one that is not there.
@@ -859,6 +891,19 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listCustomersAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   searchCustomers: (ctx) => listCustomers(ctx, { q: 'ram', limit: 20 }),
   searchCustomersByPhone: (ctx) => listCustomers(ctx, { q: '98765', limit: 20 }),
+  loadCustomerHeader: (ctx) => loadCustomerHeader(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerOpen: (ctx) => loadCustomerOpen(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerPeople: (ctx) => loadCustomerPeople(ctx, { accountId: newId(), entityId: 1 }),
+  loadCustomerSales: (ctx) => loadCustomerSales(ctx, { accountId: newId(), entityId: 1 }),
+  listCustomersWithWorkAcross: (ctx) =>
+    listCustomersWithWorkAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
+  countCustomerViewsAcross: (ctx) =>
+    countCustomerViewsAcross(ctx.principal, (_, read) => read(ctx), {}),
+  loadDuplicatePairAcross: (ctx) =>
+    loadDuplicatePairAcross(ctx.principal, (_, read) => read(ctx), {
+      entityId: 1,
+      candidateId: newId(),
+    }),
   loadAccount360: (ctx) => loadAccount360(ctx, { accountId: newId(), entityId: 1 }),
   listDuplicates: (ctx) => listDuplicates(ctx, { limit: 20 }),
   listDuplicatesAcross: (ctx) =>
@@ -938,6 +983,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listNoticesAcross(ctx.principal, (_, read) => read(ctx), { limit: 20 }),
   countNotices: (ctx) => countNotices(ctx),
   loadNotificationSettings: (ctx) => loadNotificationSettings(ctx),
+  loadNoticeTypesReached: (ctx) => loadNoticeTypesReached(ctx),
   loadPushBrowser: (ctx) =>
     loadPushBrowser(ctx, { endpoint: 'https://fcm.googleapis.com/fcm/send/reader-parity' }),
   listCallerProfiles: (ctx) => listCallerProfiles(ctx, { entityId: 1 }),
@@ -1479,6 +1525,7 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
   getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
   listPrivacyItems: (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyLeftOut: (ctx) => listPrivacyLeftOut(ctx, { entityId: 1, requestId: newId() }),
   listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
@@ -1497,6 +1544,7 @@ const firstCompany = (ctx: RequestContext): RequestContext => ({
 const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   findDispatches: (ctx) => findDispatches(ctx, { q: 'pump' }, QUOTES_AT),
   // Whether a record of an address is in the caller's companies (the not-found page).
+  wentToColleague: (ctx) => wentToColleague(ctx, { kind: 'customer', id: newId() }),
   recordIsHere: (ctx) => recordIsHere(ctx, { kind: 'order', id: newId() }),
   // The people who need an administrator, read from the audit trail, leads and invitations.
   peopleWhoNeedYou: (ctx) => listUsers(ctx, { limit: 20, view: 'needs_you' }, new Date(NOW)),

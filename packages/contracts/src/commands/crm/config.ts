@@ -287,7 +287,7 @@ export const ScoreMatchSchemas = {
     })
     .strict()
     .refine((v) => between(v.minDays, v.maxDays), { error: 'an age range', path: ['minDays'] }),
-} as const satisfies Record<z.infer<typeof ScoreFactorSchema>, z.ZodType>;
+} as const satisfies Record<z.infer<typeof ScoreFactorSchema>, z.core.$ZodType>;
 
 export const ScoreRuleInput = z.discriminatedUnion('factor', [
   z

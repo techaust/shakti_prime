@@ -291,17 +291,15 @@ describe('a claim that cannot be saved', () => {
     expect(times(sentence)).toBe(0);
   });
 
-  it('says anything about no one spend once, under them all', async () => {
-    const seen: string[] = [];
-    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
-      seen.push(this.textContent);
-    });
+  it('says anything about no one spend once, at Save', async () => {
     await save();
     await refuse(0, 'expense_receipt_used');
     await settled();
     expect(times(en.errors.expense_receipt_used)).toBe(1);
-    // Save stands at the foot of a phone's screen, so the sentence is brought into sight.
-    expect(seen).toEqual([en.errors.expense_receipt_used]);
+    // Save stands at the foot of a phone's screen, so the sentence stands beside it, in sight.
+    expect(document.querySelector('[data-action-bar="form"] [role="alert"]')?.textContent).toBe(
+      en.errors.expense_receipt_used,
+    );
     expect([1, 2, 3].some((n) => says(n, en.errors.expense_receipt_used))).toBe(false);
     expect([1, 2, 3].map((n) => says(n, ON_FILE))).toEqual([true, true, true]);
   });

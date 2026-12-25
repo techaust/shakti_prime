@@ -511,7 +511,17 @@ export const SNAPSHOT_LEADS = [
  * weight of `/leads` is checked with as many leads as a page ever holds, and one more, so the page
  * offers the rest. In RCREF, where no journey reads a list of leads.
  */
-export const FULL_LEADS = { entityId: 4, perPage: 50, count: 51 } as const;
+export const FULL_LEADS = { entityId: 4, perPage: 25, count: 51 } as const;
+
+/** A lead nobody has for each project, which its journey of the leads list gives out. */
+export const UNOWNED_LEADS = {
+  entityId: 1,
+  leads: {
+    'desktop-light': { customer: 'Ratan Lal Dhaka', phoneEnding: '4421' },
+    'desktop-dark': { customer: 'Sharda Devi Dhaka', phoneEnding: '4422' },
+    phone: { customer: 'Chhotu Ram Dhaka', phoneEnding: '4423' },
+  } satisfies Record<ProjectName, { customer: string; phoneEnding: string }>,
+} as const;
 
 /**
  * The update held back in the snapshot company (Integration health), made once with a fixed id
@@ -1563,8 +1573,16 @@ export function privacyJourneyOf(project: ProjectName) {
     orderPerson: `Journey order person ${tag}`,
     // One whose order was cancelled since, so that the case can be finished.
     readyFarm: `Journey ready farm ${tag}`,
+    // fu-erase-assistants: one whose phone somebody on another customer has too, with a WhatsApp
+    // chat on it that is on neither.
+    numberFarm: `Journey number farm ${tag}`,
+    numberPerson: `Journey number person ${tag}`,
+    numberOther: `Journey same-phone person ${tag}`,
   };
 }
+
+/** What was written in the chat on the number two people have. */
+export const PRIVACY_NUMBER_CHAT = 'When will the pump for the lower field come?';
 
 /** The notes of the customer two people share; the second names the one who asks. */
 export const privacySharedNotes = (person: string) =>

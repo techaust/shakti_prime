@@ -16,7 +16,7 @@ import { NotificationBell } from '../notifications/notification-bell';
 import { CountBadge } from './count-badge';
 import { DeferredCompanySwitcher, DeferredProfileMenu, type ShellPerson } from './deferred-menus';
 import { SpriteLogo } from './menu-icon';
-import type { CompanyOption } from './menu-triggers';
+import { CompanyLine, type CompanyOption } from './menu-triggers';
 import type { ShellNavEntry } from './nav-entry';
 import { PhoneBar } from './phone-bar';
 import { SettingsBeside } from './settings-beside';
@@ -154,7 +154,6 @@ export function AppShell({
   sidebarCollapsed,
   inboxCount,
   noticeCount,
-  pushKey,
   screenPop,
   children,
 }: {
@@ -183,8 +182,6 @@ export function AppShell({
   inboxCount?: number | null | undefined;
   /** The caller's unread notices, up to 100; null when the count could not be read. */
   noticeCount: number | null;
-  /** The app's public key for alerts (`VAPID_PUBLIC_KEY`); null when alerts are not set up. */
-  pushKey: string | null;
   /** For a person who places calls, what the screen-pop needs; undefined for everyone else. */
   screenPop?: ScreenPopSettings | undefined;
   children: ReactNode;
@@ -203,6 +200,8 @@ export function AppShell({
   const inView = companies.filter(
     (c) => activeCompany === undefined || c.entityId === activeCompany,
   );
+
+  const shownCompany = inView.length === 1 ? inView[0] : undefined;
 
   const at = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
   // The person's own screens hang on their button, where no line of the menu holds them.
@@ -288,6 +287,7 @@ export function AppShell({
             <Button
               variant="secondary"
               aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
+              pending={palette.waiting}
               onClick={togglePalette}
               onPointerEnter={preloadPalette}
               onFocus={preloadPalette}
@@ -297,7 +297,7 @@ export function AppShell({
               {/* The button's name is its own words (WCAG 2.5.3), kept for screen readers on a phone
                 and where the box has no room for a word of them. */}
               <span className="flex-1 truncate text-left opacity-0 @min-[8rem]:opacity-100 max-md:sr-only">
-                {t('search')}
+                {t(`search.${reach}`)}
               </span>
               {/* aria-keyshortcuts names the shortcut, so the key itself is left out of the name. */}
               <kbd
@@ -308,16 +308,20 @@ export function AppShell({
               </kbd>
             </Button>
 
-            <div className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto max-md:[&_a]:min-w-0 max-md:[&_a]:shrink max-md:[&_button]:min-w-0 max-md:[&_button]:shrink [&_a_svg]:size-4.5 [&_a_svg]:text-text-muted [&_button_svg]:size-4.5 [&_button_svg]:text-text-muted">
+            <div
+              data-bar-icons
+              className="flex min-w-0 items-center gap-2 max-md:gap-0.5 md:ml-auto"
+            >
               {talk === undefined ? null : <TalkLink href={talk} current={at(talk)} />}
               {inboxCount === undefined ? null : (
                 <InboxLink count={inboxCount} current={at('/inbox')} />
               )}
-              <NotificationBell initial={noticeCount} pushKey={pushKey} />
+              <NotificationBell initial={noticeCount} companies={companies} />
               {/* HP1: the help of this screen, its feedback form and the role's guide. */}
               <HelpButton />
             </div>
           </header>
+          <CompanyLine name={shownCompany?.label ?? t('allCompanies')} />
 
           <main
             id="main-content"
@@ -376,6 +380,7 @@ export function AppShell({
           open: palette.open,
           onOpenChange: palette.setOpen,
           nav,
+          work: menu.lines,
           iconSprite,
           actionIds,
           reach,

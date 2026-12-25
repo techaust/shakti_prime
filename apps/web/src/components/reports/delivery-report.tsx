@@ -9,7 +9,7 @@ import { PlainTable, type PlainTableColumn } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { getTranslations } from 'next-intl/server';
 import type { ActionResult } from '../../actions/result';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { deliveryAnswer } from '../../screens/report-answers';
 import { difference } from '../../screens/report-differences';
 import { OpenRows } from './open-rows';

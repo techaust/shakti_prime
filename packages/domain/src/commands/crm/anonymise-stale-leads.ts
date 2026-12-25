@@ -10,11 +10,18 @@ import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { requireEntity } from './opportunity-shared';
 
 /**
- * How many leads one batch looks at. A lead takes every customer joined into its own with it, so a
- * batch of 250 due leads on groups of three customers takes about 7 seconds, where 500 took over
- * 12 (docs/runs/phase7/fu-joined-retention.md).
+ * How many leads one batch looks at. A lead takes every customer joined into its own with it, and
+ * each customer their chats and what the assistants wrote: with ten suggestions, a chat of sixty
+ * messages and thirty audit rows, a customer takes about 40 ms, so a batch of 75 due leads on
+ * groups of three stays under ten seconds (docs/runs/phase7/fu-erase-assistants.md).
  */
-export const LEAD_RETENTION_BATCH = 250;
+export const LEAD_RETENTION_BATCH = 75;
+
+/**
+ * How many chats matched to no customer one night empties in a company, after its last leads; the
+ * rest wait for the next night.
+ */
+export const STALE_CHATS_A_NIGHT = 100;
 
 interface WindowRow {
   lead_id: string;
@@ -64,6 +71,17 @@ export async function readStaleWindow(
   };
 }
 
+/** The chats of one company matched to no customer that are due (`app.stale_chats()`). */
+export async function countStaleChats(tx: RequestTx, entityId: number): Promise<number> {
+  const [row] = (await tx.execute(
+    sql`select count(*)::int as n
+          from app.stale_chats(${entityId}::smallint,
+                               ${WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths}::integer,
+                               ${STALE_CHATS_A_NIGHT}::integer)`,
+  )) as unknown as { n: number }[];
+  return row?.n ?? 0;
+}
+
 const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
 
 /**
@@ -79,7 +97,8 @@ const uuidArray = (ids: readonly string[]) => `{${ids.join(',')}}`;
  * and their audit rows, skips a customer that fails (recording it) and records the batch in
  * `retention_runs`. One audit row per anonymised lead, and one per customer joined into
  * theirs that went with them, records the time and no personal value; no event is sent, since
- * nothing waits on it.
+ * nothing waits on it. With the company's last batch go the WhatsApp chats matched to no customer in
+ * which nobody wrote for the period (`app.anonymise_stale_chats()`): a lead leads to none of them.
  */
 export const anonymiseStaleLeads = defineCommand({
   name: 'crm.lead.anonymise',
@@ -130,6 +149,24 @@ export const anonymiseStaleLeads = defineCommand({
         after: { anonymisedAt: at },
       });
     }
+    let chats: { chats: string[]; failed: number } = { chats: [], failed: 0 };
+    if (window.next === null) {
+      const [emptied] = (await ctx.tx.execute(
+        sql`select app.anonymise_stale_chats(${input.entityId}::smallint,
+                                             ${WORKSHOP_DEFAULTS.retention.unqualifiedLeadMonths}::integer,
+                                             ${STALE_CHATS_A_NIGHT}::integer) as result`,
+      )) as unknown as { result: typeof chats }[];
+      chats = emptied?.result ?? chats;
+    }
+    for (const chatId of chats.chats) {
+      ctx.audit({
+        aggregateType: 'whatsapp_thread',
+        aggregateId: chatId,
+        entityId: input.entityId,
+        before: { anonymisedAt: null },
+        after: { anonymisedAt: at },
+      });
+    }
     return LeadAnonymiseBatchDto.parse({
       entityId: input.entityId,
       examined: window.examined,
@@ -137,6 +174,8 @@ export const anonymiseStaleLeads = defineCommand({
       joinedCustomers: result.joined.length,
       kept: result.kept,
       failedCustomers: result.failed,
+      chats: chats.chats.length,
+      failedChats: chats.failed,
       next: window.next,
     });
   },

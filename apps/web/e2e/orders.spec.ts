@@ -3,14 +3,17 @@ import {
   dataGrid,
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   rowOf,
   savedMessagesGone,
   showCompany,
   signedInAs,
   snap,
+  tableOrCards,
   test,
 } from './support/fixtures';
+import { openView } from './support/customers';
 import { solidPng } from './support/png';
 import {
   addItem,
@@ -117,13 +120,19 @@ test.describe('as an Executive, a signed quote to a confirmed order', () => {
 
     await section(page, 'Customer').getByRole('link', { name: lead.name, exact: true }).click();
     await expect(page).toHaveURL(/\/customers\//, { timeout: 30_000 });
-    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
-    await expect(section(page, 'Leads').getByText('Won', { exact: true })).toBeVisible();
-    await expect(section(page, 'Orders').getByRole('link', { name: orderNo })).toBeVisible();
+    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible({
+      timeout: 30_000,
+    });
+    // The lead that was won is among the closed ones, and the order among the quotes and orders.
+    await (await hydrated(page.getByText('Closed leads'))).click();
+    await expect(page.getByText(', Won')).toBeVisible();
+    await openView(page, 'Quotes and orders');
 
     // Cancelling the order: the question says what becomes of its project, which was drafted when
     // the order was confirmed and has no step done, and that is what happens to it.
-    await section(page, 'Orders').getByRole('link', { name: orderNo }).click();
+    await rowOf(tableOrCards(page, 'Quotes and orders'), orderNo)
+      .getByRole('link', { name: orderNo })
+      .click();
     await expect(page).toHaveURL(/\/orders\//, { timeout: 30_000 });
     expect(await numberOnPage(page, 'order')).toBe(orderNo);
     const projectLink = page.getByRole('link', { name: /SMP\/PRJ\/\d{4}-\d{2}\/\d{4,}/ });
@@ -168,7 +177,7 @@ test.describe('as an Executive, a dealer order over its limit', () => {
       `/customers/${dealer.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
     );
     await expect(page.getByRole('heading', { name: dealer.name, level: 1 })).toBeVisible();
-    await section(page, 'Orders').getByRole('link', { name: 'New dealer order' }).click();
+    await page.getByRole('link', { name: 'New dealer order' }).click();
     await expect(
       page.getByRole('heading', { name: `New order for ${dealer.name}`, level: 1 }),
     ).toBeVisible();

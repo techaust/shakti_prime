@@ -2,7 +2,7 @@ import { getTranslations } from 'next-intl/server';
 import type { Route } from 'next';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /**
  * What a part of Home has no room for, at the end of its heading: the way to the whole list, or how

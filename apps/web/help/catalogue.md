@@ -5,8 +5,8 @@ The items and kits every company in the group sells, with their details.
 ## What you can do
 
 - Search for an item or a kit and open it to see its details.
-- Add or change an item, a kit or a pump's curve, if your role may, with All companies chosen at the top.
-- Stop selling an item or a kit, under More on its page.
+- {catalogue.write} Add or change an item, a kit or a pump's curve, with All companies chosen at the top.
+- {catalogue.write} Stop selling an item or a kit, under More on its page.
 
 ## Good to know
 

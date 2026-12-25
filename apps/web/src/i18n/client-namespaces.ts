@@ -58,6 +58,7 @@ export const CLIENT_SCOPES = {
     'roles',
     // What the pages of a setting share: a read that failed, their tabs.
     'settingsParts',
+    'signal',
     'sizing',
     // What runs by itself: connections, Tally and the assistants.
     'systems',
@@ -142,7 +143,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'users'],
+  '/converters': ['common', 'converters', 'unsaved', 'users'],
   '/converting': [
     'agents',
     'calling',
@@ -163,27 +164,41 @@ export const CLIENT_SCOPES = {
     'sizing',
     'unsaved',
   ],
+  // The list with its views; a customer's page adds its own.
   '/customers': [
     'calling.near',
     'calling.nearDay',
     'common',
+    'customerWork',
+    'customersList',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'pairs',
+    'signal',
+  ],
+  '/customers/[accountId]': [
+    'customerPage',
     'customers',
-    // J3: the Documents section.
     'documents',
     'duplicates',
     'files',
-    'leads',
+    // What is wrong with a person's number, in the words of the New lead form.
+    'leadNew.problem',
+    // J2: the loans under Quotes and orders.
     'loans',
     'messaging',
-    'orders',
     'pinLookup',
-    'qualification',
-    'quotes',
-    'signal',
+    // Papers: what a project still needs, and the question before the customer is asked for it.
+    'projects.ask',
+    'projects.lost',
+    'projects.papers',
+    // The price list of a customer (PRICE-1).
+    'quotes.tier',
     'sizing',
     'unsaved',
-    // R3: Raise a warranty claim on Account 360.
-    'warranty',
+    // R3: Start a warranty claim.
+    'warranty.begin',
   ],
   '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
@@ -208,7 +223,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   '/design': ['common', 'design', 'formPage', 'leadBoard', 'unsaved'],
-  '/duplicates': ['common', 'duplicates', 'leads'],
+  '/duplicates': ['common', 'pairs', 'signal'],
   // Who left and can still sign in, for the Executives; whose sign-in the night closed.
   '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
@@ -230,8 +245,19 @@ export const CLIENT_SCOPES = {
   '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   // The list's words, which its full page of leads leaves little room beside (js-budget.json); the
   // board and the two forms add their own.
-  '/leads': ['common', 'leads'],
-  '/leads/board': ['leadBoard', 'qualification', 'unsaved'],
+  '/leads': [
+    'calling.near',
+    'calling.nearDay',
+    'calling.wants',
+    'common',
+    'leadBoard',
+    'leadPage.size',
+    'leadWaits',
+    'leads',
+    'leadsList',
+    'signal',
+  ],
+  '/leads/board': ['qualification', 'unsaved'],
   // A lead's own page: its calls, its size and quote, and its chats.
   '/leads/[entityId]/[opportunityId]': [
     'agents',
@@ -240,19 +266,17 @@ export const CLIENT_SCOPES = {
     'customers.timeline',
     'formPage',
     'holds',
-    'leadBoard',
     'leadPage',
     'messaging',
     'paperGaps',
     'qualification',
     'quotes',
-    'signal',
     'sizing',
     'salesBuilder',
     'unsaved',
   ],
   '/leads/new': ['leadNew', 'pinLookup', 'unsaved'],
-  '/leads/walk-in': ['leadWalkIn', 'pinLookup', 'unsaved'],
+  '/leads/walk-in': ['leadNew', 'pinLookup', 'unsaved'],
   '/messages': ['calling.near', 'calling.nearDay', 'common', 'messaging', 'signal', 'unsaved'],
   '/orders': [
     'common',
@@ -339,6 +363,8 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
+  // No other page has the words of these settings (`PANEL_FRAME_WORDS`).
+  '/settings/notifications': ['notifications.settings', 'notifications.types'],
   // The question before targets typed and not saved are left.
   '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
@@ -346,3 +372,36 @@ export const CLIENT_SCOPES = {
 } as const satisfies Record<string, readonly GroupOrPart[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;
+
+/**
+ * Of the words of Help and of the notices, the ones every page has: those of the button in the top
+ * bar, and what the panel says until its answer has come, or has failed to. The answer brings the
+ * rest (`panelWords()`).
+ */
+export const PANEL_FRAME_WORDS = {
+  help: [
+    'open',
+    'close',
+    'loading',
+    'panelIntro',
+    'panelKey',
+    'panelOwnKey',
+    'readFailed',
+    'titleFor',
+  ],
+  notifications: [
+    'allRead',
+    'bell',
+    'bellMore',
+    'bellMoreLabel',
+    'bellUnread',
+    'close',
+    'loading',
+    'markAllRead',
+    'panelIntro',
+    'panelTitle',
+    'readFailed',
+  ],
+} as const satisfies Partial<Record<Namespace, readonly string[]>>;
+
+export type PanelWithWords = keyof typeof PANEL_FRAME_WORDS;

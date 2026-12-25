@@ -5,53 +5,21 @@
 // backlog, so the notice reaches the company's Executives and General Managers. Beside it, one open
 // lead with no owner, so the card's first check always has something to link to.
 import { CHIEF_COMPOSE_ACTION_TYPE } from '@shakti/contracts';
-import { asMigrator, principalFor, testPhoneEnding } from '@shakti/db/testing';
+import { asMigrator } from '@shakti/db/testing';
 import {
   agentPrincipal,
-  createLead,
   executeCommand,
   istCalendarDate,
   recordAgentRun,
   recordChiefBriefing,
 } from '@shakti/domain';
 import { CHIEF_BRIEFING } from '../support/users';
+import { ensureUnownedLead } from './unowned-leads';
 
 const E = CHIEF_BRIEFING.company.entityId;
 
-/** The company's open lead with no owner, made once and kept so across runs. */
-async function ensureUnownedLead(executiveId: string): Promise<void> {
-  const { customer, phoneEnding } = CHIEF_BRIEFING.unownedLead;
-  const [held] = await asMigrator(
-    (m) => m<{ id: string }[]>`
-      select o.id from opportunities o join accounts a on a.id = o.account_id
-       where o.entity_id = ${E} and a.name = ${customer} and o.state = 'open'
-         and o.archived_at is null
-       limit 1`,
-  );
-  const id =
-    held?.id ??
-    (
-      await executeCommand(
-        principalFor('executive', [E], { id: executiveId }),
-        { entityIds: [E] },
-        createLead,
-        {
-          entityId: E,
-          pipelineKey: 'farmer_pumps',
-          contact: { name: customer, phone: testPhoneEnding(phoneEnding) },
-          account: { type: 'farm', name: customer },
-          site: { type: 'borewell', village: 'Phulera', pin: '303338' },
-          sourceCode: 'walk_in',
-        },
-      )
-    ).id;
-  await asMigrator(
-    (m) => m`update opportunities set owner_id = null, team_id = null where id = ${id}`,
-  );
-}
-
 export async function ensureChiefBriefingJourney(executiveId: string): Promise<void> {
-  await ensureUnownedLead(executiveId);
+  await ensureUnownedLead(executiveId, E, CHIEF_BRIEFING.unownedLead);
   const today = istCalendarDate(new Date());
   const [held] = await asMigrator(
     (m) => m<{ id: string }[]>`

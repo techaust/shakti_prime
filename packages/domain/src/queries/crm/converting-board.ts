@@ -20,7 +20,7 @@ import { checkMember } from '../calls/call-queue';
 import { shownQuoteState } from '../sales/quote-dto';
 import { newestSizesQuery, quoteReadinessOf } from '../sales/quote-readiness';
 import { parseQueryInput } from '../parse-input';
-import { sizesOf, stageMovesOf } from './list-board-leads';
+import { sizesOf, stageMovesOf } from './lead-facts';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -194,7 +194,7 @@ export async function sizeGapsOf(
  * The leads a quote can be made for now, of those whose size lacks nothing; none for a person who
  * may not make one (`quoteReadinessOf()` asks for these rights).
  */
-async function readyLeads(
+export async function readyLeads(
   ctx: Ctx,
   ids: readonly string[],
   now: Date,
@@ -242,7 +242,7 @@ export function callbacksQuery(ctx: Ctx, ids: readonly string[], ownerId: string
  * Each lead's quote: its newest draft or sent one, else its newest of any state, with the state a
  * person sees (a lapsed draft or sent quote reads as expired).
  */
-async function quotesOf(
+export async function quotesOf(
   ctx: Ctx,
   ids: readonly string[],
   now: Date,

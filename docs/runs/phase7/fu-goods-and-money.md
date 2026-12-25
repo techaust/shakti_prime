@@ -366,7 +366,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 **Merged into this branch:** `join/two` at `2bdef4d1f` (by `ac56b4bd8`; it holds the returns, `b1c09515e`) and the lead's note (`f0d5cd1fb`). `join/two` has moved since (`77cb18299`, tests of load only) and is not taken in. Not in `join/two` and not here: `fix/fu-goods-parts` (`e0f5d77ba`, lane B) and `fix/fu-seller-sees` (`app.goods_with_customer()`; nothing here needs it so far).
 
-**The slice's migrations:** 0522 to 0529, after `join/two`'s 0521, in pairs (schema, then policies and functions): payments and follower (0522, 0523), money to give back (0524, 0525), the dealer's days and *Let go* (0526, 0527), the returns (0528, 0529). None cites its number in code.
+**The slice's migrations:** 0526 to 0533, after `join/two`'s 0525, in pairs (schema, then policies and functions): payments and follower (0526, 0527), money to give back (0528, 0529), the dealer's days and *Let go* (0530, 0531), the returns (0532, 0533). No function of theirs is redefined by the migrations that came with `join/two`. None cites its number in code.
 
 | Point | Stands | Tested |
 |---|---|---|
@@ -389,7 +389,7 @@ Read in the code and the tests; nothing of it was run by me yet. "Tested" means 
 
 **Checks, and on which commit:** on this push: typecheck of db, domain and web, prettier, eslint of `packages/db`, `packages/domain` and the web's `components` and `i18n`, copy-lint, all clean; the web's unit tests; the db suite as above. No build, no whole suite of domain or web, no journey yet.
 
-**Databases:** 54331 is the working one (migrated to 0529 as committed; its functions were replaced in place while 0529 was written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
+**Databases:** 54331 is the working one (migrated to 0533 as committed; the functions were replaced in place while they were written, so a fresh one is the proof). 54332 to 54335 are empty and wait for the final checks: 54332 the whole suite and the plans, 54333 to 54335 light, dark and phone.
 
 **Decided here, beyond the plan:**
 - *Dealers:* they follow the published dealers' terms whatever the lead's line of business; a customer without a lead who is no dealer follows the standard terms. The release always asks for days when the dealer has none. Only a payment due before dispatch can be let go. The oldest unpaid invoice is judged by its own share.

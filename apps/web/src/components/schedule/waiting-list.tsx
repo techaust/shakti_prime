@@ -4,7 +4,7 @@ import { Fold } from '@shakti/ui/fold';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import type { ComponentProps, ComponentType } from 'react';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { bookVisitHref } from '../../screens/schedule';
 import { useVisitStepName } from './use-visit-step-name';
 import { useVisitName } from './use-visit-words';

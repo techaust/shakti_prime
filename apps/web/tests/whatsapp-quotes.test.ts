@@ -233,7 +233,12 @@ async function customerOnWhatsApp(large = false): Promise<Customer> {
       site: { type: 'rooftop', village: 'S3 web test village' },
     },
   );
-  await run(exec, setAccountTier, { entityId: E, accountId: lead.account.id, tierId: ids.tier });
+  await run(exec, setAccountTier, {
+    entityId: E,
+    accountId: lead.account.id,
+    tierId: ids.tier,
+    seen: { tierId: null },
+  });
   await run(lc, recordSizing, {
     entityId: E,
     opportunityId: lead.id,

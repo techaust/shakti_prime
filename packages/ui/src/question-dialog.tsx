@@ -29,7 +29,11 @@ const hasWords = (words: ReactNode) =>
   words !== undefined && words !== null && words !== false && words !== '';
 
 /** The caller's own control, by the id its `Field` gives it. */
-const focusField = (id: string) => document.getElementById(id)?.focus();
+const focusField = (id: string, options?: FocusOptions) =>
+  document.getElementById(id)?.focus(options);
+
+/** A long question opens at its title: the focus takes its place without moving the words. */
+const IN_PLACE = { preventScroll: true };
 
 /** What is asked: its words, its field, its reason and its two buttons. It is made anew at each opening. */
 function Asked({
@@ -173,8 +177,8 @@ export function QuestionDialog(props: QuestionProps) {
           opener.current = document.activeElement;
           event.preventDefault();
           // A serious act keeps the way out first: a hurried Enter in a box would run it.
-          if (field === undefined || serious) keep.current?.focus();
-          else focusField(fieldId);
+          if (field === undefined || serious) keep.current?.focus(IN_PLACE);
+          else focusField(fieldId, IN_PLACE);
         }}
         returnFocusTo={() => [
           ...(props.focusAfter?.() ?? []),

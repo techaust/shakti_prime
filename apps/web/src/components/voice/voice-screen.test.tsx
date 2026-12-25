@@ -229,7 +229,10 @@ describe('/voice before a talk', () => {
         microphone: () => Promise.reject(Object.assign(new Error('no'), { name })),
       });
       await show();
+      // On a phone the button stands a screen below the top, where the reason is.
+      document.documentElement.scrollTop = 300;
       await startTalk();
+      expect(document.documentElement.scrollTop).toBe(0);
       const alert = document.querySelector('[role="alert"]')?.textContent;
       expect(alert).toContain(words.microphone[problem].title);
       expect(alert).toContain(words.microphone[problem].detail);

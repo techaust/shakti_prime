@@ -21,9 +21,18 @@ export type AnswerPart =
 
 const MARKS = /\[ref:([0-9a-f-]{36})\]|\[unsourced\]/gi;
 
+/**
+ * The rupee amounts of an answer with the commas an amount has everywhere else in the BOS: the
+ * records an answer is written from give `₹893114.98`. One already grouped stays as it is.
+ */
+const grouped = (words: string): string =>
+  words.replace(/(₹\s?)(\d{4,})(?![\d,])/g, (_, sign: string, rupees: string) => {
+    return sign + rupees.replace(/\B(?=(?:\d{2})+\d$)/g, ',');
+  });
+
 /** An answer as paragraphs of runs: text, a citation by id, or a figure taken out. */
 export function answerParts(answer: string): AnswerPart[][] {
-  return answer
+  return grouped(answer)
     .split(/\n{2,}|\n(?=\s*(?:[-*•]|\d{1,2}[.)])\s)/)
     .map((p) => p.trim())
     .filter((p) => p !== '')
@@ -106,7 +115,7 @@ const FIGURE =
 export function answerFigures(answer: string): AnswerFigure[] {
   const out: AnswerFigure[] = [];
   const seen = new Set<string>();
-  for (const sentence of answer.split(/(?<=[.!?])\s+|\n+/)) {
+  for (const sentence of grouped(answer).split(/(?<=[.!?])\s+|\n+/)) {
     const cited = /\[ref:([0-9a-f-]{36})\]/i.exec(sentence)?.[1]?.toLowerCase();
     for (const m of sentence.matchAll(FIGURE)) {
       const value = m[0].replace(/\s+/g, ' ').trim();
@@ -120,7 +129,7 @@ export function answerFigures(answer: string): AnswerFigure[] {
 
 /** An answer as plain words, for a screen reader's one sentence that it has come. */
 export const spokenAnswer = (answer: string): string =>
-  answer
+  grouped(answer)
     .replace(/\s*\[ref:[0-9a-f-]{36}\]/gi, '')
     .replaceAll(UNSOURCED_MARK, '…')
     .replace(/\s+/g, ' ')

@@ -7,7 +7,7 @@ import type { Route } from 'next';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { customerHref } from '../../screens/customers';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { quoteBuilderHref } from '../../screens/quotes';
 import { dayValues } from '../sales-lists/day';
 

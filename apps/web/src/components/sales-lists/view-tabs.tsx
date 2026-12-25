@@ -1,7 +1,7 @@
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import type { Route } from 'next';
 import Link from 'next/link';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 
 /** One view of a list: its name, its address and how many it holds. */
 export interface ListView {

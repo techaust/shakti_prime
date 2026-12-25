@@ -130,6 +130,7 @@ const item = (customerName: string): CallQueueItemDto => ({
   customerName,
   village: null,
   phoneLast4: '0191',
+  onDnd: false,
   segment: 'residential_rooftop',
   stageName: 'New',
   state: 'open',

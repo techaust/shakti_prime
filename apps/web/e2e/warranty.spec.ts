@@ -12,6 +12,7 @@ import {
   test,
 } from './support/fixtures';
 import { STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from './support/users';
+import { openCustomer } from './support/customers';
 
 // Warranty claims (docs/03-roadmap-appendix/phase3.md §7.5). The seed gives each project a customer of
 // company 1 with two delivered serials of a pump (one in warranty, one whose warranty ended), the
@@ -22,15 +23,6 @@ import { STOCK_JOURNEY, WARRANTY_JOURNEY, warrantyJourneyOf } from './support/us
 // seeing a cost; ends a claim the vendor is late with by the new one that came, not by one written
 // off since; and turns down a claim started from the customer's page. The General Manager opens
 // the closed claim and sees no cost; Accounts sees both.
-
-async function openCustomer(page: Page, name: string): Promise<void> {
-  await page.goto('/customers');
-  await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
-  await page.getByRole('searchbox', { name: 'Find a customer' }).fill(name);
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
-  await dataGrid(page, 'Customers').getByRole('link', { name }).click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-}
 
 /** The list's finished claims, and the seeded closed one of this project opened from it. */
 async function openClosedClaim(page: Page): Promise<void> {

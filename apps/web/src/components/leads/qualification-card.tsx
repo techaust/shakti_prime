@@ -18,7 +18,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { leadQualification, setLeadQualification } from '../../actions/lead-sources';
 import { LEAD_QUALIFICATION_FACTS } from '../../screens/contract-values';
-import { formatCount } from '../../screens/format';
+import { formatCount } from '../../screens/format-count';
 import { qualificationInput } from '../../screens/lead-sources';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';

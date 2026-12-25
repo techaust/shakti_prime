@@ -1,6 +1,6 @@
 {
-  "id": "b350aa03-a8cb-4ec2-a3b7-4ffe37e80f17",
-  "prevId": "d7a6e370-ac7b-4493-ab75-2e373eeb57c3",
+  "id": "b7010e8f-6feb-4d29-8318-3e25f9d847a5",
+  "prevId": "5a557a36-eb7f-428d-94ea-0e7a7c992f74",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1954,6 +1954,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_call_id": {
+          "name": "provider_call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2007,6 +2019,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_runs_thread_idx": {
+          "name": "agent_runs_thread_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_runs\".\"thread_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_runs_provider_call_idx": {
+          "name": "agent_runs_provider_call_idx",
+          "columns": [
+            {
+              "expression": "provider_call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_runs\".\"provider_call_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -26242,7 +26286,7 @@
         },
         "privacy_request_items_choice_check": {
           "name": "privacy_request_items_choice_check",
-          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
+          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep', 'theirs', 'not_theirs')"
         },
         "privacy_request_items_why_check": {
           "name": "privacy_request_items_why_check",
@@ -29249,6 +29293,12 @@
         "call_id": {
           "name": "call_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

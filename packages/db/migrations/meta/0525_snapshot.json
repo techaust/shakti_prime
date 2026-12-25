@@ -1,6 +1,6 @@
 {
-  "id": "50cbbcbf-bf27-4e91-8766-379e94a65d62",
-  "prevId": "a4360fd3-969f-431d-8e4d-2cb1f1adc113",
+  "id": "654d314c-2576-4056-a92f-a9b659f5665e",
+  "prevId": "25fd5f84-0e55-4ab2-a61b-96873aa796a6",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -1954,6 +1954,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "thread_id": {
+          "name": "thread_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "provider_call_id": {
+          "name": "provider_call_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -2007,6 +2019,38 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_runs_thread_idx": {
+          "name": "agent_runs_thread_idx",
+          "columns": [
+            {
+              "expression": "thread_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_runs\".\"thread_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "agent_runs_provider_call_idx": {
+          "name": "agent_runs_provider_call_idx",
+          "columns": [
+            {
+              "expression": "provider_call_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"agent_runs\".\"provider_call_id\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -22016,6 +22060,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "opportunities_live_updated_idx": {
+          "name": "opportunities_live_updated_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"opportunities\".\"state\" in ('open', 'nurture') and \"opportunities\".\"archived_at\" is null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -22361,162 +22427,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.order_money_settlements": {
-      "name": "order_money_settlements",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "entity_id": {
-          "name": "entity_id",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_order_id": {
-          "name": "sales_order_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "amount": {
-          "name": "amount",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "note": {
-          "name": "note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "reverses_id": {
-          "name": "reverses_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "order_money_settlements_order_idx": {
-          "name": "order_money_settlements_order_idx",
-          "columns": [
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "order_money_settlements_entity_id_entities_id_fk": {
-          "name": "order_money_settlements_entity_id_entities_id_fk",
-          "tableFrom": "order_money_settlements",
-          "tableTo": "entities",
-          "columnsFrom": [
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "order_money_settlements_created_by_principals_id_fk": {
-          "name": "order_money_settlements_created_by_principals_id_fk",
-          "tableFrom": "order_money_settlements",
-          "tableTo": "principals",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "order_money_settlements_order_entity_fk": {
-          "name": "order_money_settlements_order_entity_fk",
-          "tableFrom": "order_money_settlements",
-          "tableTo": "sales_orders",
-          "columnsFrom": [
-            "sales_order_id",
-            "entity_id"
-          ],
-          "columnsTo": [
-            "id",
-            "entity_id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "order_money_settlements_reverses_fk": {
-          "name": "order_money_settlements_reverses_fk",
-          "tableFrom": "order_money_settlements",
-          "tableTo": "order_money_settlements",
-          "columnsFrom": [
-            "reverses_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "order_money_settlements_reverses_unique": {
-          "name": "order_money_settlements_reverses_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "reverses_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "order_money_settlements_amount_check": {
-          "name": "order_money_settlements_amount_check",
-          "value": "\"order_money_settlements\".\"amount\" <> 0 and (\"order_money_settlements\".\"reverses_id\" is null) = (\"order_money_settlements\".\"amount\" > 0)"
-        },
-        "order_money_settlements_note_check": {
-          "name": "order_money_settlements_note_check",
-          "value": "length(btrim(\"order_money_settlements\".\"note\")) between 3 and 300"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.outbox_events": {
@@ -22936,24 +22846,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "split_from": {
-          "name": "split_from",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoice_link_id": {
-          "name": "invoice_link_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_on": {
-          "name": "invoiced_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "waived_at": {
           "name": "waived_at",
           "type": "timestamp with time zone",
@@ -23036,44 +22928,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "payment_milestones_no_day_idx": {
-          "name": "payment_milestones_no_day_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"payment_milestones\".\"due_on\" is null and \"payment_milestones\".\"state\" in ('pending', 'part_paid')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payment_milestones_invoice_link_idx": {
-          "name": "payment_milestones_invoice_link_idx",
-          "columns": [
-            {
-              "expression": "invoice_link_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"payment_milestones\".\"invoice_link_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -23083,32 +22937,6 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_milestones_split_from_payment_milestones_id_fk": {
-          "name": "payment_milestones_split_from_payment_milestones_id_fk",
-          "tableFrom": "payment_milestones",
-          "tableTo": "payment_milestones",
-          "columnsFrom": [
-            "split_from"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_milestones_invoice_link_id_reconciliation_links_id_fk": {
-          "name": "payment_milestones_invoice_link_id_reconciliation_links_id_fk",
-          "tableFrom": "payment_milestones",
-          "tableTo": "reconciliation_links",
-          "columnsFrom": [
-            "invoice_link_id"
           ],
           "columnsTo": [
             "id"
@@ -23207,11 +23035,7 @@
       "checkConstraints": {
         "payment_milestones_seq_check": {
           "name": "payment_milestones_seq_check",
-          "value": "\"payment_milestones\".\"seq\" between 1 and 200"
-        },
-        "payment_milestones_invoice_check": {
-          "name": "payment_milestones_invoice_check",
-          "value": "(\"payment_milestones\".\"invoice_link_id\" is null) = (\"payment_milestones\".\"invoiced_on\" is null)\n       and (\"payment_milestones\".\"due_rule\" = 'days_after_invoice' or (\"payment_milestones\".\"invoice_link_id\" is null and \"payment_milestones\".\"split_from\" is null))"
+          "value": "\"payment_milestones\".\"seq\" between 1 and 10"
         },
         "payment_milestones_key_check": {
           "name": "payment_milestones_key_check",
@@ -26484,7 +26308,7 @@
         },
         "privacy_request_items_choice_check": {
           "name": "privacy_request_items_choice_check",
-          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep')"
+          "value": "\"privacy_request_items\".\"choice\" in ('erase', 'keep', 'theirs', 'not_theirs')"
         },
         "privacy_request_items_why_check": {
           "name": "privacy_request_items_why_check",
@@ -29494,6 +29318,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "erased_at": {
+          "name": "erased_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -31908,19 +31738,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "over": {
-          "name": "over",
-          "type": "numeric(14, 2)",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'0'"
-        },
-        "part_of_id": {
-          "name": "part_of_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
         "reverses_id": {
           "name": "reverses_id",
           "type": "uuid",
@@ -32025,44 +31842,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "reconciliation_links_over_idx": {
-          "name": "reconciliation_links_over_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"reconciliation_links\".\"over\" > 0",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "reconciliation_links_part_of_idx": {
-          "name": "reconciliation_links_part_of_idx",
-          "columns": [
-            {
-              "expression": "part_of_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"reconciliation_links\".\"part_of_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -32085,19 +31864,6 @@
           "tableTo": "tally_vouchers",
           "columnsFrom": [
             "tally_voucher_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "reconciliation_links_part_of_id_reconciliation_links_id_fk": {
-          "name": "reconciliation_links_part_of_id_reconciliation_links_id_fk",
-          "tableFrom": "reconciliation_links",
-          "tableTo": "reconciliation_links",
-          "columnsFrom": [
-            "part_of_id"
           ],
           "columnsTo": [
             "id"
@@ -32170,10 +31936,6 @@
         "reconciliation_links_applied_check": {
           "name": "reconciliation_links_applied_check",
           "value": "\"reconciliation_links\".\"applied\" >= 0"
-        },
-        "reconciliation_links_over_check": {
-          "name": "reconciliation_links_over_check",
-          "value": "\"reconciliation_links\".\"over\" >= 0\n       and (\"reconciliation_links\".\"over\" = 0 or (\"reconciliation_links\".\"reverses_id\" is null and \"reconciliation_links\".\"part_of_id\" is null))\n       and (\"reconciliation_links\".\"part_of_id\" is null or (\"reconciliation_links\".\"reverses_id\" is null and \"reconciliation_links\".\"applied\" > 0))"
         },
         "reconciliation_links_alter_id_check": {
           "name": "reconciliation_links_alter_id_check",
@@ -35144,6 +34906,28 @@
           ],
           "isUnique": false,
           "where": "\"sales_orders\".\"state\" in ('confirmed', 'partially_dispatched', 'dispatched', 'invoiced')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sales_orders_open_waiting_idx": {
+          "name": "sales_orders_open_waiting_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(coalesce(\"credit_held_at\", \"state_changed_at\"))",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"sales_orders\".\"state\" in ('draft', 'confirmed', 'partially_dispatched')",
           "concurrently": false,
           "method": "btree",
           "with": {}

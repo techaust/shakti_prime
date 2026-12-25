@@ -1,6 +1,7 @@
 'use client';
 
-import { Button, toast } from '@shakti/ui';
+import { toast } from '@shakti/ui';
+import { Switch } from '@shakti/ui/switch';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState, useTransition } from 'react';
 import { pushBrowser, subscribePush, unsubscribePush } from '../../actions/notifications';
@@ -68,8 +69,8 @@ export async function releaseOthersSubscription(
 }
 
 /**
- * Alerts on this browser (docs/03-roadmap-appendix/phase1.md §8.1): whether this browser receives the person's
- * pushes, and the button that turns them on or off. Nothing is asked of the browser until the
+ * Alerts on this device (docs/03-roadmap-appendix/phase1.md §8.1): whether this browser receives the person's
+ * pushes, as a switch that turns them on or off at once. Nothing is asked of the browser until the
  * person taps: the service worker is registered and permission requested only then, never when a
  * page loads. Without the app's VAPID key, alerts are not set up and the section says so.
  */
@@ -188,32 +189,26 @@ export function PushToggle({ publicKey }: { publicKey: string | null }) {
     });
   }
 
-  const message =
+  const cannot =
     state === 'unavailable'
       ? t('pushUnavailable')
       : state === 'unsupported'
         ? t('browserUnsupported')
-        : state === 'blocked'
-          ? t('browserBlocked')
-          : state === 'on'
-            ? t('browserOn')
-            : state === 'off'
-              ? t('browserOff')
-              : null;
+        : undefined;
+  if (cannot !== undefined) return <p>{cannot}</p>;
   return (
-    <div className="flex flex-col gap-3">
-      <p role="status" className="text-text text-sm">
-        {message}
-      </p>
-      {state === 'on' ? (
-        <Button variant="secondary" className="self-start" pending={pending} onClick={turnOff}>
-          {t('turnOffPush')}
-        </Button>
-      ) : state === 'off' || state === 'blocked' ? (
-        <Button className="self-start" pending={pending} onClick={turnOn}>
-          {t('turnOnPush')}
-        </Button>
-      ) : null}
+    <div className="flex flex-col gap-2">
+      <Switch
+        label={t('deviceSwitch')}
+        detail={t('deviceDetail')}
+        checked={state === 'on'}
+        pending={pending || state === 'checking'}
+        onCheckedChange={(on) => {
+          if (on) turnOn();
+          else turnOff();
+        }}
+      />
+      <p role="status">{state === 'blocked' ? t('browserBlocked') : null}</p>
       <FailureMessage failure={failure} />
     </div>
   );

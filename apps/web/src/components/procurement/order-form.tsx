@@ -242,6 +242,7 @@ export function OrderForm({
       description={description}
       back={back}
       changes={saved ? 0 : changes}
+      failure={<FailureMessage failure={formFailure} />}
       save={
         <Button type="submit" form={FORM} pending={command.pending}>
           {t(draft === undefined ? 'createSubmit' : 'saveSubmit')}
@@ -356,7 +357,6 @@ export function OrderForm({
             }}
           />
         </Field>
-        <FailureMessage failure={formFailure} />
       </form>
       {guard.question}
     </FormPage>

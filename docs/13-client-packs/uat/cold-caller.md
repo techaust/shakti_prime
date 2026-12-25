@@ -11,7 +11,7 @@ The Cold Caller works a queue of leads by phone: calls, outcomes, callbacks, and
 | 3 | Open the first lead, call the number from your phone, then log the outcome **Call back later** with a time tomorrow. | The call is saved, the lead leaves today's queue, and a callback appears for tomorrow. | ☐ Pass ☐ Fail |
 | 4 | Open the next lead and log the outcome **Not reachable**. | The call is saved and the lead comes back for its next attempt as the calling rules say. | ☐ Pass ☐ Fail |
 | 5 | Open a lead and log the outcome **Qualified**. | The lead moves to Qualified and, when a Lead Converter is present, is passed to them; it leaves your queue. | ☐ Pass ☐ Fail |
-| 6 | Open **New lead**, enter a customer's name, mobile, village and PIN, choose the pipeline and save. | The PIN fills the tehsil and district; the lead is saved and owned by you. | ☐ Pass ☐ Fail |
+| 6 | Open **Leads** and press **New lead**. Enter a customer's name and mobile number, choose what they want, add the village, and the PIN code under More about the customer and the place, then save. | The PIN fills the tehsil and district; the lead is saved as yours and opens, ready for its call. | ☐ Pass ☐ Fail |
 | 7 | Enter the same mobile number again on New lead. | You are told the customer already exists, and the new enquiry is added to them instead of a second customer. | ☐ Pass ☐ Fail |
 | 8 | Open **Leads**. | Only your own leads. | ☐ Pass ☐ Fail |
 | 9 | Look for **Converting** in the menu. | There is none: a Cold Caller makes no quotes; qualified leads go to a Lead Converter. | ☐ Pass ☐ Fail |

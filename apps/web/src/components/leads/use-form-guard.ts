@@ -1,4 +1,7 @@
 import {
+  createElement,
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useEffectEvent,
@@ -8,7 +11,13 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { useLeaveGuard } from '../screens/use-leave-guard';
+import { whenHere } from '../calling/when-here';
+
+const loadGuard = whenHere(() => import('./leave-guard'));
+// It comes beside the form's own code and is on no page's first load; a form that was opened may be
+// changed and left with no signal, so nobody waits for the first change to ask for it.
+if (typeof window !== 'undefined') loadGuard().catch(() => undefined);
+const LeaveGuard = lazy(() => loadGuard().then((m) => ({ default: m.LeaveGuard })));
 
 type Box = HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
 
@@ -78,7 +87,9 @@ export function useFormGuard<T extends HTMLElement>(
 } {
   const before = useRef<string>(undefined);
   const [unsaved, setUnsaved] = useState(false);
-  const guard = useLeaveGuard(unsaved);
+  // From the first change on it stays, so that its question can be taken back.
+  const [changed, setChanged] = useState(false);
+  if (unsaved && !changed) setChanged(true);
   const timers = useRef(new Set<number>());
   useTypedEarly(form, (box) => {
     before.current ??= boxesAsSent(box);
@@ -121,6 +132,8 @@ export function useFormGuard<T extends HTMLElement>(
         setUnsaved(false);
       });
     },
-    question: guard.question,
+    question: changed
+      ? createElement(Suspense, { fallback: null }, createElement(LeaveGuard, { unsaved }))
+      : null,
   };
 }

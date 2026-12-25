@@ -375,6 +375,15 @@ export function VisitForm({
           </Button>
         ) : undefined
       }
+      failure={
+        <>
+          <ActFailure failure={check.failure} />
+          <ActFailure
+            // The time that was refused is no longer the one chosen.
+            failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
+          />
+        </>
+      }
       save={
         <Button
           pending={busy && ending === 'book'}
@@ -536,11 +545,6 @@ export function VisitForm({
               <BookedToldLine entityId={target.entityId} projectId={target.projectId} />
             ) : null}
           </div>
-          <ActFailure failure={check.failure} />
-          <ActFailure
-            // The time that was refused is no longer the one chosen.
-            failure={formFailure?.conflicts !== undefined && !clashing ? undefined : formFailure}
-          />
           {/* Enter in a box of the form saves it, as the button in the header does. */}
           <button type="submit" hidden />
         </form>

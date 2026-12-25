@@ -149,5 +149,10 @@ export const opportunities = pgTable(
     index('opportunities_open_created_idx')
       .on(t.entityId, t.createdAt)
       .where(sql`${t.state} = 'open' and ${t.archivedAt} is null`),
+    // The leads that are worked on or put off, the one longest unchanged first: the customers with
+    // open work start from it (`workFrontSql()`).
+    index('opportunities_live_updated_idx')
+      .on(t.entityId, t.updatedAt)
+      .where(sql`${t.state} in ('open', 'nurture') and ${t.archivedAt} is null`),
   ],
 );
