@@ -149,9 +149,10 @@ AGENTS §5, SECURITY and the design system say so in one clause each.
 - typecheck of the domain and of web, and lint of the folders of prices and projects: green;
 - `subsidy`, `discom-packs` and `project-handover` on a database of their own: 59 passed; the domain's `src/command`: 336 passed; web's folders of prices, projects, pipelines, catalogue, screens and `after-lost.test.tsx` passed; 15 rules taken out one at a time, and each fails a test;
 - the build passes; `js-budget` finds `/inbox` (193.1 of 193 kB) and `/targets` (189.6 of 189) over, the same figures `fix/fu-web-types` found on `join/two`, where it has since brought them down;
+- `pnpm test:security`, whole, on the new database `postgres`: db 4,092, domain 5,448, web 1,285 passed, 3 skipped, none failed;
 - in the browser, on the production build: two Enters 0 to 600 ms apart and an Enter held for 3.5 s write nothing over a colleague's price, and one Enter later does; a lost press of Set a price on a draft, with a colleague and with nobody else, whether it had reached the server or not, and on a list in use with a colleague; a return and an approval of papers sent again. The look at 1280, 400 and 320 px, light and dark: sound, and axe finds nothing.
 
-Missing, and queued behind the other builder: the last three cases of a list in use in the browser (the script made two lists of one day, which is its own fault), the journeys `price-master` and `subsidy` in three projects, the whole `pnpm test:security` on `postgres` (still empty), and the whole typecheck, `format:check`, `copy-lint`, `db:docs`, lint and unit tests. **Next step:** those. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
+Missing, and queued behind the other builder: the last three cases of a list in use in the browser (the script made two lists of one day, which is its own fault), the journeys `price-master` and `subsidy` in three projects, and the whole typecheck, `format:check`, `copy-lint`, `db:docs`, lint and unit tests. **Next step:** those. `look1`, `jour1`, `mend1` and `trialtpl` on 54331 are this lane's and can go.
 
 ## Review
 
