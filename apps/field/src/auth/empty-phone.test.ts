@@ -207,9 +207,11 @@ describe('a phone the office ordered emptied', () => {
   it('never says that nothing went when what is unsent cannot be counted', async () => {
     const { row, api } = office();
     const { database, session } = await fullPhone(api);
-    const count = jest.spyOn(countingOf(database), 'count').mockImplementation((_query, answer) => {
-      answer({ error: new Error('database disk image is malformed') });
-    });
+    const count = jest
+      .spyOn(countingOf(database), 'count')
+      .mockImplementation((_query: unknown, answer: Counted) => {
+        answer({ error: new Error('database disk image is malformed') });
+      });
     stuckFiles.add(`${PHOTOS}/site.jpg`);
     expect(await session.checkWithOffice()).toEqual({ kind: 'offline' });
     count.mockRestore();
@@ -740,14 +742,16 @@ describe('work under way as the phone empties itself', () => {
     const counting = held();
     const store = countingOf(database);
     const count = store.count.bind(store);
-    const slow = jest.spyOn(store, 'count').mockImplementation((query, answer) => {
-      count(query, (rows) => {
-        counting.go();
-        void until.then(() => {
-          answer(rows);
+    const slow = jest
+      .spyOn(store, 'count')
+      .mockImplementation((query: unknown, answer: Counted) => {
+        count(query, (rows) => {
+          counting.go();
+          void until.then(() => {
+            answer(rows);
+          });
         });
       });
-    });
     const emptying = empty();
     await counting.until;
     const saved = engine.enqueue(change).then(
