@@ -52,6 +52,7 @@ import {
   searchOrderItems,
 } from '../../src/queries/sales/order-facts';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
+import { asShown } from '../as-shown';
 import { heldCommand, meets } from '../held-command';
 
 // Orders are made in company 4 (RCREF): no other command suite numbers orders there, and company 3
@@ -205,8 +206,8 @@ afterAll(async () => {
 });
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   ) as Promise<T>;
 }
 
@@ -766,7 +767,11 @@ describe('sales.order.confirm (SAL-06, SAL-07)', () => {
     expect(lowered).toMatchObject({ waited: true, held: { outcome: 'confirmed' } });
 
     // The new terms are first: the order waits for them and passes by them.
-    const raising = await heldCommand(accounts, setDealerTerms, terms('30000.00'));
+    const raising = await heldCommand(
+      accounts,
+      setDealerTerms,
+      await asShown(accounts, setDealerTerms, terms('30000.00')),
+    );
     expect(await meets(raising, () => confirm(second.id))).toMatchObject({
       waited: true,
       other: { outcome: 'confirmed' },

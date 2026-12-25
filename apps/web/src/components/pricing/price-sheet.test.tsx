@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import type { PriceSheetDto, PriceSheetRowDto } from '@shakti/contracts';
+import type {
+  AsReadChange,
+  PriceSheetDto,
+  PriceSheetRowDto,
+  SetPriceInput,
+} from '@shakti/contracts';
 import { useEffect, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
@@ -127,7 +132,12 @@ it('saves a price on Enter, goes to the box under it, and shows the server’s c
   await press('Enter');
   expect(document.activeElement).toBe(box(2));
   expect(save.action).toHaveBeenCalledExactlyOnceWith(
-    { priceListId: LIST, itemId: rows[0].id, price: '1250.00', draftOnly: true },
+    {
+      priceListId: LIST,
+      itemId: rows[0].id,
+      price: '1250.00',
+      seen: { state: 'draft', price: null },
+    },
     expect.any(String),
   );
   await save.answer(0, saved('1250.00'));
@@ -289,6 +299,8 @@ describe('against what the database holds', () => {
   let answered: Map<string, string>;
   let loses: 'nothing' | 'the answer' | 'the way';
   let readsLost: boolean;
+  /** Whom a refusal names. */
+  let by: AsReadChange['by'];
 
   beforeEach(() => {
     stored = Object.fromEntries(rows.map((r) => [r.id, r.price]));
@@ -296,15 +308,21 @@ describe('against what the database holds', () => {
     answered = new Map();
     loses = 'nothing';
     readsLost = false;
+    by = { kind: 'person', name: 'Asha Rao' };
     actions.setPrice = vi.fn((input: unknown, key: unknown) => {
-      const { itemId, price, draftOnly } = input as Record<string, string>;
+      const { itemId = '', price, seen } = input as SetPriceInput;
       if (loses === 'the way') return Promise.reject(new TypeError('no signal'));
       if (!answered.has(String(key))) {
-        if (list.state !== 'draft' && draftOnly) {
+        if (list.state !== seen.state) {
           return Promise.resolve({ ok: false, error: 'price_list_not_draft' });
         }
-        stored[itemId ?? ''] = price ?? null;
-        answered.set(String(key), price ?? '');
+        const now = { state: list.state, price: stored[itemId] ?? null };
+        if (now.price !== seen.price) {
+          const asRead = { changed: ['price'], by, at: '2026-12-24T05:30:00.000Z', now };
+          return Promise.resolve({ ok: false, error: 'changed_since_read', asRead });
+        }
+        stored[itemId] = price;
+        answered.set(String(key), price);
       }
       return loses === 'the answer'
         ? Promise.reject(new TypeError('no signal'))
@@ -409,11 +427,49 @@ describe('against what the database holds', () => {
     await click(button(words.tryAgain, table()));
     await settled();
     expect(rowOf(1)).not.toContain(words.saved);
+    expect(rowOf(1)).toContain('It was changed from ₹901 to ₹950 while you had it open.');
     expect(failed(1)).toBe(true);
     await click(button(words.tryAgain, table()));
     await settled();
     expect(rowOf(1)).toContain(words.saved);
     expect(inDatabase(1)).toBe('901.00');
+  });
+
+  it('says who set another price meanwhile, keeps what was typed, and saves it when tried again', async () => {
+    await type(2, '777');
+    stored[rows[1].id] = '950.00';
+    await press('Enter');
+    await settled();
+    expect(inDatabase(2)).toBe('950.00');
+    expect([box(2).value, failed(2), asksBeforeLeaving()]).toEqual(['777', true, true]);
+    expect(rowOf(2)).toContain(
+      'Asha Rao changed it from ₹200 to ₹950 while you had it open. Yours is not saved.',
+    );
+    await click(button(words.tryAgain, table()));
+    await settled();
+    expect(inDatabase(2)).toBe('777.00');
+    expect(rowOf(2)).toContain(words.saved);
+  });
+
+  it('says it of a first price, of one’s own on another page, and shows it on Escape', async () => {
+    stored[rows[0].id] = '50.00';
+    await enter(1, '10');
+    expect(rowOf(1)).toContain('Asha Rao set it to ₹50 while you had it open.');
+    by = { kind: 'self' };
+    stored[rows[0].id] = '60.00';
+    await enter(1, '11');
+    expect(rowOf(1)).toContain('You changed it from ₹50 to ₹60 on another page.');
+    await acted(() => {
+      box(1).focus();
+    });
+    await press('Escape');
+    expect([box(1).value, failed(1), inDatabase(1)]).toEqual(['60', false, '60.00']);
+  });
+
+  it('is content where the price set meanwhile is the one typed', async () => {
+    stored[rows[0].id] = '10.00';
+    await enter(1, '10');
+    expect(rowOf(1)).toContain(words.saved);
   });
 
   it('asks before leaving while a price is being saved, and after it failed', async () => {

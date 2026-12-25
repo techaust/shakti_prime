@@ -1189,7 +1189,8 @@ describe('command and query actions answer a result, never a thrown error (revie
       const saveAll = async () => {
         const answers = [];
         for (const { itemId, price, key } of typed) {
-          answers.push(await setPrice({ priceListId: list, itemId, price }, key));
+          const seen = { state: 'draft', price: null } as const;
+          answers.push(await setPrice({ priceListId: list, itemId, price, seen }, key));
         }
         return answers;
       };
@@ -1251,7 +1252,12 @@ describe('command and query actions answer a result, never a thrown error (revie
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.id, price: '100.00' }),
+          setPrice({
+            priceListId: list.id,
+            itemId: item.id,
+            price: '100.00',
+            seen: { state: page.list.state, price: item.price },
+          }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }

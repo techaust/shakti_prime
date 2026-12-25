@@ -3369,6 +3369,7 @@
       "priceHelper": "The selling price for one {unit}. It has no price on this list yet.",
       "priceNow": "The selling price for one {unit}. It is {price} on this list now.",
       "priceWrong": "Enter the price in rupees, such as 24750 or 24750.50.",
+      "listNow": "The price list",
       "reason": "Reason for the change",
       "reasonHelper": "Optional. It is kept with the price changes.",
       "submit": "Save the price",
@@ -3409,6 +3410,12 @@
       "emptied": "A price cannot be taken away. Type the new one.",
       "tryAgain": "Try again",
       "tryAgainFor": "Try the price of {name} again",
+      "meanwhile": {
+        "by": "{was, select, none {{who} set it to {now} while you had it open.} other {{who} changed it from {was} to {now} while you had it open.}}",
+        "self": "{was, select, none {You set it to {now} on another page.} other {You changed it from {was} to {now} on another page.}}",
+        "someone": "{was, select, none {It was set to {now} while you had it open.} other {It was changed from {was} to {now} while you had it open.}}",
+        "yours": "Yours is not saved."
+      },
       "lost": "The price of {name} was not saved. {why}",
       "unsure": "It is not known whether the price of {name} was saved. Open the price list and look.",
       "how": "Type a price and press Enter: it is saved, and the next box is ready. Escape puts back what was there.",

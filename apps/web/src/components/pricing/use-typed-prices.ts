@@ -1,6 +1,8 @@
 'use client';
 
 import type {
+  AsReadChange,
+  PriceAsRead,
   PriceSheetCountsDto,
   PriceSheetDto,
   PriceSheetRowDto,
@@ -11,6 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { readPriceSheet, setPrice } from '../../actions/pricing';
 import { useSayError } from '../../i18n/use-error-words';
+import { formatRupees } from '../../screens/format';
 import { readTypedPrice } from '../../screens/typed-price';
 import { mayBeSaved, settle } from '../screens/settle';
 import { leaveIfSignedOut } from '../screens/use-command';
@@ -50,6 +53,9 @@ const isUnsaved = (box: TypedBox) => box.state !== 'saved' && box.state !== 'emp
  *
  * An answer that never came leaves it open whether the price was saved. Until the row has been read
  * again nothing is said of it, whatever is typed next is sent, and Escape puts back what was read.
+ *
+ * Each price goes with the one that stood beside its box as the typing began, or as the person was
+ * told since: one that a colleague set meanwhile is said, and written over only by the next press.
  */
 export function useTypedPrices({
   priceListId,
@@ -83,7 +89,9 @@ export function useTypedPrices({
   });
   // For a row, the last price sent whose answer never came, and the key it went with. The same
   // price again goes with that key, so that it is saved once; another price drops it.
-  const unknown = useRef(new Map<string, { price: string; key: string }>());
+  const unknown = useRef(new Map<string, { price: string; key: string; seen: PriceAsRead }>());
+  /** For a row with a box, the price of it that the person last read here; null for none. */
+  const known = useRef(new Map<string, string | null>());
   /** The saves on their way, a row's one after another, so that the last typed is the last saved. */
   const onTheWay = useRef(new Map<string, Promise<void>>());
   /** The boxes as they are now, which an answer that comes later asks; only `change()` writes it. */
@@ -105,12 +113,15 @@ export function useTypedPrices({
   const change = useCallback((id: string, next: TypedBox | undefined) => {
     const others = Object.entries(latest.current).filter(([other]) => other !== id);
     latest.current = Object.fromEntries(next === undefined ? others : [...others, [id, next]]);
+    // The box shows the row's price again, which is read there.
+    if (next === undefined) known.current.delete(id);
     setBoxes(latest.current);
   }, []);
 
   const type = useCallback(
     (row: PriceSheetRowDto, typed: string) => {
       setRows((all) => (all[row.id] === undefined ? { ...all, [row.id]: row } : all));
+      if (!known.current.has(row.id)) known.current.set(row.id, row.price);
       change(row.id, { typed, state: 'typing' });
     },
     [change],
@@ -137,7 +148,7 @@ export function useTypedPrices({
         within = search.current;
         answer = await read(within);
       }
-      if (!answer.ok) return answer;
+      if (!answer.ok) return { ...answer, price: undefined };
       const { list, approvedByName, counts: now, items }: PriceSheetDto = answer.data;
       const [fresh] = items;
       if (fresh !== undefined) setRows((all) => ({ ...all, [id]: fresh }));
@@ -150,6 +161,16 @@ export function useTypedPrices({
       return { ok: true as const, price: fresh?.price };
     },
     [onNoLongerDraft, priceListId],
+  );
+
+  /** What became of the price read here: who set another, where that is told, and which. */
+  const meanwhile = useCallback(
+    (was: string | null, now: string, by: AsReadChange['by'] = null) => {
+      const prices = { was: was === null ? 'none' : formatRupees(was), now: formatRupees(now) };
+      if (by?.kind === 'person') return t('meanwhile.by', { ...prices, who: by.name });
+      return t(by?.kind === 'self' ? 'meanwhile.self' : 'meanwhile.someone', prices);
+    },
+    [t],
   );
 
   /** Sends one price and says what came of it, once that is known. */
@@ -170,18 +191,35 @@ export function useTypedPrices({
         if (state === 'saved') announce();
       };
 
+      const notSaved = (why: string) => {
+        if (here.current) say('failed', why);
+        else toast.error(t('lost', { name: row.name, why }));
+      };
+      /** Another price stands there: it is said, and the next press is held to it. */
+      const another = (was: string | null, now: string, by?: AsReadChange['by']) => {
+        known.current.set(row.id, now);
+        const words = meanwhile(was, now, by);
+        notSaved(here.current ? `${words} ${t('meanwhile.yours')}` : words);
+      };
+
       const before = unknown.current.get(row.id);
       const again = before?.price === price;
+      // Whether the lost price is the one there now has to be known before another goes over it.
+      if (before !== undefined && !again && (await readRow(row.id)).price === before.price) {
+        known.current.set(row.id, before.price);
+      }
+      const seen: PriceAsRead = again
+        ? before.seen
+        : { state: 'draft', price: known.current.get(row.id) ?? null };
       const key = again ? before.key : crypto.randomUUID();
       // Unknown from the moment it leaves until its answer is here.
-      unknown.current.set(row.id, { price, key });
+      unknown.current.set(row.id, { price, key, seen });
       const target = row.kind === 'item' ? { itemId: row.id } : { kitId: row.id };
-      const answer = await settle(() =>
-        setPrice({ priceListId, ...target, price, draftOnly: true }, key),
-      );
+      const answer = await settle(() => setPrice({ priceListId, ...target, price, seen }, key));
       if (!answer.ok) leaveIfSignedOut(answer.error);
       const lost = !answer.ok && mayBeSaved(answer);
       if (!lost) unknown.current.delete(row.id);
+      if (answer.ok) known.current.set(row.id, price);
 
       // A first answer says itself what stands there now; a repeated one only what did.
       if (answer.ok && !again) {
@@ -193,26 +231,32 @@ export function useTypedPrices({
         await readRow(row.id);
         return;
       }
-      const why = answer.ok ? undefined : sayError(answer.error, answer.reference);
       if (!answer.ok && !lost) {
-        if (here.current) say('failed', why);
-        else toast.error(t('lost', { name: row.name, why: why ?? '' }));
+        const { asRead } = answer;
+        const told = asRead?.changed.includes('price') ? asRead.now.price : undefined;
+        if (typeof told !== 'string') notSaved(sayError(answer.error, answer.reference));
+        else if (told === price) {
+          known.current.set(row.id, price);
+          say('saved');
+        } else another(seen.price, told, asRead?.by);
         await readRow(row.id);
         return;
       }
       const now = await readRow(row.id);
-      if (now.ok && now.price === price) {
+      if (now.price === price) {
         unknown.current.delete(row.id);
+        known.current.set(row.id, price);
         say('saved');
-      } else if (here.current) {
-        say('failed', why ?? sayError(now.ok ? 'conflict' : now.error));
-      } else if (now.ok) {
-        toast.error(t('lost', { name: row.name, why: why ?? sayError('conflict') }));
+      } else if (answer.ok && typeof now.price === 'string') {
+        another(price, now.price);
+      } else if (now.ok || here.current) {
+        const failed = answer.ok ? now : answer;
+        notSaved(failed.ok ? sayError('conflict') : sayError(failed.error, failed.reference));
       } else {
         toast.error(t('unsure', { name: row.name }));
       }
     },
-    [announce, change, priceListId, readRow, sayError, t],
+    [announce, change, meanwhile, priceListId, readRow, sayError, t],
   );
 
   /** Runs one thing after another on a row, and keeps it in `onTheWay` until it is done. */

@@ -21,22 +21,15 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 const ASKS = `
     projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase`;
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
+    pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
+    catalogue.item.update catalogue.pump_curve.set`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
  * branch named builds that screen; it sends `seen`, makes it required and moves the line to ASKS.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-prices': {
-    'pricing.list.approve': 'A price list: Approve',
-    'pricing.list.archive': 'A price list: Set aside',
-    'pricing.price.set': 'A price list: a price typed',
-    'sales.dealer_terms.set': 'Dealer credit: Credit terms',
-    'catalogue.kit.update': 'A kit: Edit',
-    'catalogue.item.update': 'An item: Edit',
-    'catalogue.pump_curve.set': 'A pump: its curve',
-  },
   'feat/vs-sales': {
     'sales.credit.release': 'A sales order: Release the hold',
     'sales.order.cancel': 'A sales order: Cancel',

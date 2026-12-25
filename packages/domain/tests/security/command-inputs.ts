@@ -215,9 +215,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     sku: 'REFUSED-KIT',
     name: 'Refused kit',
     components: [{ itemId: newId(), qty: '1' }],
+    seen: { sku: 'REFUSED-KIT', name: 'Refused kit', components: [] },
   },
   'catalogue.pump_curve.set': {
     itemId: newId(),
+    seen: { curve: [] },
     points: [
       { flowLph: '0', headM: '50' },
       { flowLph: '1000', headM: '20' },
@@ -282,14 +284,15 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
   },
   'crm.ingest_key.revoke': { entityId: 1, keyId: newId() },
   'print.proof.request': { entityId: 1 },
-  'pricing.list.approve': { priceListId: newId() },
-  'pricing.list.archive': { priceListId: newId() },
+  'pricing.list.approve': { priceListId: newId(), seen: { notPriced: 0, setByOthers: [] } },
+  'pricing.list.archive': { priceListId: newId(), seen: { state: 'draft' } },
   'pricing.list.create': { tierCode: 'retail', effectiveFrom: '2031-04-01' },
   'pricing.price.set': {
     priceListId: newId(),
     itemId: newId(),
     price: '1500.00',
     reason: 'Refused price edit',
+    seen: { state: 'draft', price: null },
   },
   'tax.composite.set': {
     segment: 'residential_rooftop',
@@ -308,6 +311,7 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     accountId: newId(),
     creditLimit: '100000.00',
     creditDays: 30,
+    seen: { creditLimit: null, creditDays: null },
   },
   'sales.dealer_outstanding.record': {
     entityId: 1,

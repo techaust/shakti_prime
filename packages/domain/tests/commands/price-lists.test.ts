@@ -20,6 +20,7 @@ import { setPrice } from '../../src/commands/pricing/set-price';
 import { istCalendarDate } from '../../src/numbering/financial-year';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { listPriceLists } from '../../src/queries/pricing/list-prices';
+import { asShown } from '../as-shown';
 
 // Approved lists are never cleaned and one live list per tier and company is allowed on any day,
 // so this file works on a tier of its own, made for the run and archived afterwards.
@@ -69,8 +70,10 @@ function run<T = ListOut>(
   input: unknown,
   now?: Date,
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now ? { now } : {}) }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) =>
+      runCommand(command, { context, audit, outbox, ...(now ? { now } : {}) }, shown),
+    ),
   ) as Promise<T>;
 }
 
@@ -195,11 +198,11 @@ describe('a tier from its first list to a scheduled second one', () => {
 
     // 5. Approving the second ends the first where it starts; it is scheduled until then.
     const approvals = memoryOutboxSink();
-    const scheduled = await asPrincipal(exec, (context) =>
+    const scheduled = await asPrincipal(exec, async (context) =>
       runCommand(
         approvePriceList,
         { context, audit, outbox: approvals },
-        { priceListId: second.id },
+        await asShown(exec, approvePriceList, { priceListId: second.id }),
       ),
     );
     expect(scheduled).toMatchObject({ state: 'scheduled', effectiveTo: null });
@@ -332,7 +335,11 @@ describe('a tier from its first list to a scheduled second one', () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     const recorded = memoryAuditSink();
     const withdrawn = await asPrincipal(exec, (context) =>
-      runCommand(archivePriceList, { context, audit: recorded, outbox }, { priceListId: draft.id }),
+      runCommand(
+        archivePriceList,
+        { context, audit: recorded, outbox },
+        { priceListId: draft.id, seen: { state: 'draft' } },
+      ),
     );
     expect(withdrawn).toMatchObject({ state: 'ended', open: false });
     expect(recorded.records).toEqual([
@@ -352,7 +359,7 @@ describe('a tier from its first list to a scheduled second one', () => {
       runCommand(
         archivePriceList,
         { context, audit, outbox: emitted },
-        { priceListId: scheduled.id },
+        { priceListId: scheduled.id, seen: { state: 'scheduled' } },
       ),
     );
     expect((await listRow(live.id))?.effective_to).toBeNull();
@@ -406,15 +413,16 @@ describe('a tier from its first list to a scheduled second one', () => {
   });
 });
 
-describe('a price typed on a draft (`draftOnly`)', () => {
+describe('a price typed on a draft', () => {
   /** A draft for a day of its own, so no two of these are ever in force together. */
   const draftOf = (entityId: number, from: number) =>
     run(exec, createPriceList, { tierCode: tier.code, entityId, effectiveFrom: day(from) });
-  const typed = (priceListId: string, price: string) => ({
+  /** Typed on a page that showed a draft, and the price that stands on it now. */
+  const typed = async (priceListId: string, price: string) => ({
     priceListId,
     itemId: ids.item,
     price,
-    draftOnly: true,
+    seen: { state: 'draft', price: (await priceOf(priceListId)) ?? null },
   });
   const notDraft = { code: 'conflict', details: { reason: 'price_list_not_draft' } };
   const priceOf = async (listId: string) =>
@@ -452,28 +460,32 @@ describe('a price typed on a draft (`draftOnly`)', () => {
   it('is denied without pricing.write, and on another company’s list', async () => {
     const list = await draftOf(2, 60);
     await expect(
-      run(await createTestPrincipal('general_manager', [2]), setPrice, typed(list.id, '100.00')),
+      run(
+        await createTestPrincipal('general_manager', [2]),
+        setPrice,
+        await typed(list.id, '100.00'),
+      ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await expect(
-      run(await createTestPrincipal('executive', [1]), setPrice, typed(list.id, '100.00')),
+      run(await createTestPrincipal('executive', [1]), setPrice, await typed(list.id, '100.00')),
     ).rejects.toMatchObject({ code: 'not_found', details: { reason: 'price_list_missing' } });
     expect(await priceOf(list.id)).toBeUndefined();
   });
 
   it('is saved on a draft, and refused once the list is approved or withdrawn', async () => {
     const list = await draftOf(2, 61);
-    await run(exec, setPrice, typed(list.id, '100.00'));
+    await run(exec, setPrice, await typed(list.id, '100.00'));
     expect(await priceOf(list.id)).toBe('100.00');
     await run(exec, approvePriceList, { priceListId: list.id });
-    await expect(run(exec, setPrice, typed(list.id, '5.00'))).rejects.toMatchObject(notDraft);
+    await expect(run(exec, setPrice, await typed(list.id, '5.00'))).rejects.toMatchObject(notDraft);
     expect(await priceOf(list.id)).toBe('100.00');
-    // Set a price, which asks about a list in use, says nothing of a draft and still changes it.
+    // Set a price, on a page that shows the list as approved, still changes it.
     await run(exec, setPrice, { priceListId: list.id, itemId: ids.item, price: '110.00' });
     expect(await priceOf(list.id)).toBe('110.00');
 
     const withdrawn = await draftOf(2, 62);
     await run(exec, archivePriceList, { priceListId: withdrawn.id });
-    await expect(run(exec, setPrice, typed(withdrawn.id, '5.00'))).rejects.toMatchObject({
+    await expect(run(exec, setPrice, await typed(withdrawn.id, '5.00'))).rejects.toMatchObject({
       details: { reason: 'price_list_closed' },
     });
   });
@@ -481,18 +493,21 @@ describe('a price typed on a draft (`draftOnly`)', () => {
   it('on a list for all companies still asks for a request for all of them', async () => {
     const list = await run(exec, createPriceList, { tierCode: tier.code, effectiveFrom: day(63) });
     await expect(
-      run(await createTestPrincipal('executive', [1]), setPrice, typed(list.id, '100.00')),
+      run(await createTestPrincipal('executive', [1]), setPrice, await typed(list.id, '100.00')),
     ).rejects.toMatchObject({ details: { reason: 'price_list_group_scope' } });
-    await run(exec, setPrice, typed(list.id, '100.00'));
+    await run(exec, setPrice, await typed(list.id, '100.00'));
     await run(exec, archivePriceList, { priceListId: list.id });
   });
 
   it('waits for an approval on its way, and is refused when it goes through', async () => {
     const list = await draftOf(2, 64);
-    await run(exec, setPrice, typed(list.id, '100.00'));
-    const approval = held(approvePriceList, { priceListId: list.id });
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    const approval = held(
+      approvePriceList,
+      await asShown(exec, approvePriceList, { priceListId: list.id }),
+    );
     await approval.done;
-    const late = run(exec, setPrice, typed(list.id, '5.00'));
+    const late = run(exec, setPrice, await typed(list.id, '5.00'));
     const refused = expect(late).rejects.toMatchObject(notDraft);
     await waitsForARow();
     await approval.finish();
@@ -502,8 +517,8 @@ describe('a price typed on a draft (`draftOnly`)', () => {
 
   it('holds an approval back until it is saved, so the list approved has the price', async () => {
     const list = await draftOf(2, 65);
-    await run(exec, setPrice, typed(list.id, '100.00'));
-    const saving = held(setPrice, typed(list.id, '120.00'));
+    await run(exec, setPrice, await typed(list.id, '100.00'));
+    const saving = held(setPrice, await typed(list.id, '120.00'));
     await saving.done;
     const approved = run(exec, approvePriceList, { priceListId: list.id });
     await waitsForARow();

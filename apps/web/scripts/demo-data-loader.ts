@@ -33,6 +33,7 @@ import {
   listPipelines,
   listPriceLists,
   listPrices,
+  readPriceSheet,
   listPriceTierOptions,
   listTeamOptions,
   listUsers,
@@ -612,7 +613,11 @@ async function tierLists(
     const draft =
       left ??
       ((await r.run(createPriceList, { tierCode: tier, effectiveFrom: today })) as { id: string });
-    await r.run(approvePriceList, { priceListId: draft.id });
+    const sheet = await r.read('demoData.draft', (ctx) =>
+      readPriceSheet(ctx, { priceListId: draft.id, limit: 1 }),
+    );
+    const seen = { notPriced: sheet.counts?.not_priced ?? 0, setByOthers: sheet.setByOthers ?? [] };
+    await r.run(approvePriceList, { priceListId: draft.id, seen });
     log(
       `made the shared ${tier} price list ${draft.id}, live from ${today}; it stays after remove`,
     );
@@ -713,7 +718,13 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     let changed = 0;
     for (const { id, price, ...target } of wanted) {
       if (held.get(id) === price) continue;
-      await r.run(setPrice, { priceListId, ...target, price, reason: `Demo price ${DEMO_MARK}` });
+      await r.run(setPrice, {
+        priceListId,
+        ...target,
+        price,
+        reason: `Demo price ${DEMO_MARK}`,
+        seen: { state: 'live', price: held.get(id) ?? null },
+      });
       changed += 1;
     }
     if (changed > 0) deps.log(`${String(changed)} prices on the ${tier} list`);

@@ -52,7 +52,13 @@ export async function ensureDealer(
     principalFor('executive', [1, 2, 3, 4], { id: executiveId }),
     { entityIds: [COMPANY] },
     setDealerTerms,
-    { entityId: COMPANY, accountId, creditLimit: '500000.00', creditDays: 30 },
+    {
+      entityId: COMPANY,
+      accountId,
+      creditLimit: '500000.00',
+      creditDays: 30,
+      seen: { creditLimit: null, creditDays: null },
+    },
   );
   return accountId;
 }
