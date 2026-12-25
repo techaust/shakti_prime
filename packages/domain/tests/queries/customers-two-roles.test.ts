@@ -277,7 +277,9 @@ describe.each<[StaffRoleKey, StaffRoleKey]>([
       if (!eachPair.has(candidateId)) {
         await expect(
           loadDuplicatePairAcross(who.all, reader(who.all), { entityId, candidateId }),
-        ).rejects.toMatchObject({ code: expect.stringMatching(/^(not_found|forbidden)$/) as unknown });
+        ).rejects.toMatchObject({
+          code: expect.stringMatching(/^(not_found|forbidden)$/) as unknown,
+        });
       }
     }
   });
