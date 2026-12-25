@@ -66,6 +66,7 @@ import {
   readMilestoneSubject,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
+import { listNotices } from '../../src/queries/notifications/notices';
 import { readWhatsAppThread } from '../../src/queries/messaging/whatsapp';
 import { getSalesOrder } from '../../src/queries/sales/list-orders';
 import { executeCommand } from '../../src/command/execute';
@@ -1392,6 +1393,43 @@ describe('the notices of a quote (§7.1)', () => {
     expect(
       (await notify({ ...accepted, acceptedBy: SYSTEM_WORKERS_PRINCIPAL_ID })).notices,
     ).toEqual([]);
+  });
+
+  it('says that the accepted quote’s order waits for Confirm, and is over with that press', async () => {
+    const { quote, threadId } = await whatsappQuote();
+    const { orderId } = await acceptRemote(quote.id, threadId);
+    const accepted = {
+      event: 'sales.quote.accepted',
+      quoteId: quote.id,
+      acceptedBy: SYSTEM_WORKERS_PRINCIPAL_ID,
+    };
+    await notify(accepted);
+    const seen = async (who: Principal) =>
+      (await asPrincipal(who, (c) => listNotices(c, { limit: 50 }))).items.find(
+        (n) => n.subjectId === quote.id && n.type === 'quote_accepted',
+      );
+    expect(await seen(lc)).toMatchObject({ orderWaits: 'confirm', endedAt: null });
+    // The same person without the right to confirm reads that it waits for somebody else.
+    const without = {
+      ...lc,
+      permissions: lc.permissions.filter((g) => g.key !== 'sales.order.confirm'),
+    };
+    expect(await seen(without)).toMatchObject({ orderWaits: 'others' });
+    // Held for credit, Confirm is not what is missing: the hold has a notice of its own.
+    const hold = (held: boolean) =>
+      asMigrator(
+        (m) => m`update sales_orders set credit_held_at = ${held ? m`now()` : null},
+                   credit_hold_reason = ${held ? 'credit_overdue' : null},
+                   credit_hold_json = ${held ? m`'{}'::jsonb` : null} where id = ${orderId}`,
+      );
+    await hold(true);
+    expect(await seen(lc)).toMatchObject({ orderWaits: null, endedAt: null });
+    await hold(false);
+    await executeCommand(lc, { entityIds: [E] }, confirmSalesOrder, { entityId: E, orderId });
+    const over = await seen(lc);
+    expect(over?.orderWaits).toBeNull();
+    expect(over?.endedAt).not.toBeNull();
+    expect((await notify({ ...accepted, eventId: newId() })).notices).toEqual([]);
   });
 
   it('tells the person who sent a quote on WhatsApp, once, when it did not go (review 8)', async () => {

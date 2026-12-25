@@ -8,6 +8,7 @@ import {
   type IngestSourceDto,
   type LeadIngestResultDto,
   type LeadQualificationDto,
+  type NoticeBatchDto,
   type Principal,
 } from '@shakti/contracts';
 import {
@@ -41,9 +42,12 @@ import { setLeadQualification } from '../../src/commands/crm/lead-qualification'
 import { listUnownedIngestLeads } from '../../src/queries/crm/ingest-sources';
 import { moveOpportunityStage } from '../../src/commands/crm/move-opportunity-stage';
 import { updateStage } from '../../src/commands/crm/pipeline-settings';
+import { notifyEvent } from '../../src/commands/notifications/notify';
 import { newIngestKey } from '../../src/crm/ingest-key';
+import { databaseNoticeEnder } from '../../src/notifications/notice-ends';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { envelopeCipher, localKeyProvider } from '../../src/privacy/field-cipher';
+import { listNotices } from '../../src/queries/notifications/notices';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2, PRD CRM-01
 // and CRM-02): the platform makes or attaches a lead from an integration through the
@@ -398,6 +402,53 @@ describe('crm.lead.ingest', () => {
         payload_json: { v: 1, assigneeId: out.ownerId, accountId: out.accountId },
       },
     ]);
+
+    // The Sales Team Lead is told what it is: a lead nobody has called, then one that is qualified.
+    const givesOut = principalFor('sales_team_lead', [ENTITY], { id: out.ownerId ?? '' });
+    const [item] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from inbox_items where subject_id = ${out.leadId}`,
+    );
+    const { notices } = await run<NoticeBatchDto>(workers(), notifyEvent, {
+      event: 'crm.enquiry.routed',
+      entityId: ENTITY,
+      eventId: newId(),
+      itemId: item?.id,
+      assigneeId: out.ownerId,
+      accountId: out.accountId,
+    });
+    expect(notices[0]?.payload).toEqual({ accountId: out.accountId, opportunityId: out.leadId });
+    const seen = async (who: Principal) =>
+      (await asPrincipal(who, (c) => listNotices(c, { limit: 50 }))).items.find(
+        (n) => n.id === notices[0]?.id,
+      );
+    expect(await seen(givesOut)).toMatchObject({ enquiry: 'uncalled', endedAt: null });
+    // Whoever gives no leads out reads the sentence of the kind alone.
+    const keeps = {
+      ...givesOut,
+      permissions: givesOut.permissions.filter((g) => g.key !== 'crm.lead.assign'),
+    };
+    expect(await seen(keeps)).toMatchObject({ enquiry: null });
+    await asMigrator(
+      (m) => m`update opportunities o set stage_id = q.id from pipeline_stages q
+                where o.id = ${out.leadId} and q.pipeline_id = o.pipeline_id and q.key = 'qualified'`,
+    );
+    expect(await seen(givesOut)).toMatchObject({ enquiry: 'qualified' });
+    // Done pressed by anybody on the item does not end it; giving the lead to a caller does.
+    await asMigrator(
+      (m) => m`update inbox_items set state = 'done', done_at = now(), done_by = ${out.ownerId}
+                where id = ${item?.id ?? ''}`,
+    );
+    const settle = () =>
+      asPrincipal(givesOut, (c) =>
+        databaseNoticeEnder.end(c.tx, [{ type: 'opportunity', id: out.leadId }]),
+      );
+    await settle();
+    expect((await seen(givesOut))?.endedAt).toBeNull();
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${callerA.id} where id = ${out.leadId}`,
+    );
+    await settle();
+    expect((await seen(givesOut))?.endedAt).not.toBeNull();
   });
 
   it('leaves the lead unassigned with no caller and no Sales Team Lead, and Integration health lists it', async () => {
