@@ -11,7 +11,7 @@ import { QuoteLinesTable } from '../quotes/quote-tables';
 it('the columns the inbox leaves out are the number, the HSN, the taxable value and the GST', () => {
   const html = renderToStaticMarkup(
     <NextIntlClientProvider locale="en" messages={en}>
-      <QuoteLinesTable lines={[] as QuoteLineDto[]} caption="Lines" availability={[]} />
+      <QuoteLinesTable lines={[] as QuoteLineDto[]} caption="Lines" availability={{ withCounts: false, lines: [] }} />
     </NextIntlClientProvider>,
   );
   const columns = [...html.matchAll(/<th[^>]*>(.*?)<\/th>/gs)].map((m) => m[1]);
