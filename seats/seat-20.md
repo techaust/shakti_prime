@@ -1,15 +1,15 @@
 seat: 20
 max_agents: 2
-updated: 25-12-2026 08:08 UTC
+updated: 25-12-2026 08:35 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1094
-role: fix
-branch: fix/fu-field-server
-run_file: docs/runs/phase7/fu-field-server.md
+lane: 1146
+role: build
+branch: fix/fu-next-person
+run_file: docs/runs/phase7/fu-next-person.md
 wait_for: none
-done_when: report: fu-field-server ready
-note: Start now. Moved here from seat 12, whose account waits for its limit; go on from what is pushed (93b35cfd6). Your slice, its fix round: M1 to M4 and L1 to L3, then made ready for main. The review and the lead's word stand at the end of the run file.
+done_when: report: fu-next-person early check
+note: You built the homes of the six work roles. First only the table of every handover, by the run file; then stop: the lead reads it and opens the build as a lane of its own.
 
 lane: 1009
 role: review
