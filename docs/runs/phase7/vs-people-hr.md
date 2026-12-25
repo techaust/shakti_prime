@@ -341,3 +341,74 @@ By point: 1 shared parts, 2 layout, 4 the way back and 7 budgets hold. 3 actions
 - The full security suite was not run by me, and by the builder's own report it never passed as a whole; it must, in CI or here.
 - No journey was run: `hr`, `incentives`, `salary-sheet` and `who-sees-pay`; their specs were read. The builder did not run dark and phone again on the last code, and the Linux pictures are not made.
 - Lighthouse; a screen reader; larger text alone without zoom; the lists' speed at 2,000 people (the design's figures were read, not measured again); `/api/v1` beyond reading that it has no route for staff, pay or sheets; notices and search beyond reading; referral partners' statements with real rows; the rounding in the incentive rules themselves, which this slice does not touch.
+
+### Check of the fixes (seat 16, lane 1086)
+
+**Verdict: it may merge, once the whole suites and the journeys are green on GitHub for this code and the pictures are made.** Fifteen of the sixteen findings are mended, each seen again the way it was found. Finding 2 is mended as far as this branch promised: the page refuses a day still to come. The rest stays with `fix/fu-person-leaves`. Nothing critical, high or medium is new; four low points are below.
+
+Tried on 25-12-2026 on the production build of `a4b74573f`'s code (head `78e074007`) and a fresh Postgres, with made-up people of every role signed in through the app. As last time, past check-ins, leave, accruals and claims were written into the test database directly.
+
+**Not checked**
+- The whole security suite and all journeys, which are GitHub's. I read the journeys' changes and ran none. No Linux picture was compared.
+- Lighthouse, a screen reader, larger text without zoom, and speed at 2,000 people.
+- Finding 6 for an incentive settled by a credit note, and referral partners with real rows.
+- For finding 2, what leaving does afterwards, which is the other branch's.
+
+#### The sixteen findings
+
+| # | Mended | What I ran | What I saw |
+|---|---|---|---|
+| 1 | Yes | Company 4, one thing waiting at a time, 16 cases, on the month and the list; company 3 with all of them at once | "Nothing waits." with nothing waiting, and with things of December or a check-in before the person joined. One thing to look at for each of: a check-out on a counted day, a check-in on a Sunday, a holiday and a day of leave, a correction, leave asked for inside the month and over either edge, and a check-out at 01:30 on 01-12 that belongs to 30-11. A correction or leave dated before the person joined is said to wait too, which errs on the safe side |
+| 2 | As far as promised here | More › Has left with 31-01-2027 and with the next day | "Enter this on or after the last day.", the record unchanged. The command itself still takes such a day (low point 4), and the question still does not say that it cannot be undone |
+| 3 | Yes | Two HR Admins on one form, one after the other and at the same instant; the command with no `seen`, a part of it and an old one | The second is refused and reads what changed, was and now, by whom and when. Their own two entries stay, the untouched boxes take the new values, and the next press saves both people's changes. At the same instant one saved and the other was refused. HR of another company gets "not found" and is told nothing |
+| 4 | Yes | A person on the staff without a linked sign-in; one with no record; two records of one name | *Link the sign-in* opens the right record with the sign-in chosen, and one record remains. *Add them* opens the form with name and sign-in filled in. Of two records with one name none is guessed. One sentence was left behind (low point 3) |
+| 5 | Yes | The sheet, Staff and the person's page | "Days they do not come are not counted as absent until a shift is set." in all three |
+| 6 | Yes | October and November in the list, October's statement | Taken back: Waiting "Nothing" and waits for "Nothing"; the statement agrees |
+| 7 | Yes | The question for versions 1 and 2; the list after making | "30 people, ₹1,521.88 of incentives released and ₹2,000.55 of paid claims. 15 things are still open." The list keeps "15 things to look at first" beside *Made* |
+| 8 | Yes | December | "Nothing waits." alone |
+| 9 | Yes | The bar at 320, 360 and 400 px, measured | Both buttons 44 px high, no text over its border; Download file under More, and it downloads |
+| 10 | Yes | An HR Admin's own check-in, and a correction she asked for | "Somebody else in HR decides it.", no button; the other HR Admin has the button. Leave is not covered (low point 1) |
+| 11 | Yes | The sheet | "with September 2026" under the claim; "Incentives released" as the column |
+| 12 | Yes | A person joining on 20-01-2027 | "Joins on 20-01-2027" |
+| 13 | Yes | All companies and each of the four | Counts equal to my own query and to the rows |
+| 14 | Yes | July and December | "Nothing is worked out for July 2026 … This is November 2026." |
+| 15 | Yes | 64 changes to one person's leave | 64 as the count, "The newest 50 of 64." |
+| 16 | Yes | The right on the month's definer taken away and given back in the test database | "It could not be checked whether anything has changed since."; the month's page offers Try again |
+
+#### The sheet against my own count
+My SQL reads the raw tables and none of the slice's functions. Company 3, November 2026, 30 people: working days, present, absent, paid leave, not decided, holidays, days off and days off worked are the same for all 30 in the Excel file. Among them: joined and left in the month, on two companies' staff, no shift, a refused check-in, a check-in on a holiday, a Sunday and a day of leave, a check-out after midnight on the month's last day, and a new shift with another day off. Leave cut short afterwards, through the real command, marked the person "Changed since version 1" and turned three days of leave into three absent, as my count did.
+
+What waits, by my query: 8 people with a check-in or check-out, 2 with a correction, 1 with leave asked for, 4 without a shift, and 1 released incentive with no linked record. The page said 16 and named the same people. The money agrees to the paisa.
+
+#### What the fixes brought
+- **`app.salary_sheet_attendance()`:** `search_path` empty, execute for `app_user` and `app_reader` alone, its caller check as before. For leave asked for it gives the request's id and the person, every other column empty. HR, Accounts and the Executive of the company get it; HR of another company, the General Manager, a team lead and a tele-caller are refused. Beside `main`'s only earlier version the body has that one kind more and nothing less. No reason of leave is in Accounts' page or its data.
+- **Who sees pay:** 18 sign-ins on 19 addresses, page data included. Pay is read only by the Executive, HR and Accounts of the company, and by the person their own; a phone number only by HR and the Executive; a leave's reason by those who decide it and the person.
+- **The trail, the outbox, notices and the server's log:** searched for the phone numbers, sums and reasons used here: none, after refused saves too.
+- **Two companies:** the line about another company's staff shows only to somebody who makes sheets for both; HR of one company does not see it.
+- **The merge:** nothing of `feat/vs-people` or `main` is missing at this hour, and the merge is clean. The change to `record-place.test.ts` is right and weakens nothing.
+- **Run through the lock:** `db` `salary-sheets` and `grants`, 441 passed; `domain`, seven files, 162 passed; `who-sees-pay.test.ts`, 14 passed; the unit tests of the HR pages, components and `src/screens`, 824 passed; `js-budget`, 155 pages within their limits.
+
+#### New, all low
+
+| # | Where | The case | Smallest mend |
+|---|---|---|---|
+| 1 | `packages/domain/src/queries/hr/salary-sheets.ts`, `leaveAsked` | HR asks for leave in the name of somebody without a sign-in. The sheet shows her **Answer**, and Leave to decide then says "You asked for them, so somebody else approves it." Corrections are told apart, leave is not. Tried | Look up who asked for the leave as is done for corrections; then "Somebody else in HR decides it." |
+| 2 | `salarySheet.elsewhere`, `apps/web/src/actions/salary-sheets.ts` | Somebody who moved from one company to the other on 15/16-11 is named with "a day worked there counts as absent here". They were never on both staffs on one day, and no day counts so. Tried | Name only people whose days on the two staffs overlap |
+| 3 | `errors.salary_sheet_payee_not_on_staff`, `en.json:998` | Pressing Make the sheet with such a payee still says "Someone **paid** an incentive this month is **not on the staff list**. Ask HR to add them", against the page's own new words. Tried | "An incentive was released to somebody whose sign-in no staff record is linked to. Settle it under To look at first." |
+| 4 | `packages/domain/src/commands/hr/employees.ts`, `hr.employee.deactivate` | A last day still to come is refused by the page alone, by the clock of the reader's computer; the command took 31-01-2027. Tried | Leave it to `fix/fu-person-leaves`. If that branch does not follow soon, one sentence in the question: "This cannot be undone." |
+
+**For `fix/fu-person-leaves`, if it merges second:** it has a migration 0477 of its own, so its three must be renumbered; it changes `people-screen.tsx` and `person-screen.tsx`, which this branch deletes; and once a person on notice stays active with a last day set, `recordOf()` in `salary-sheets.ts` does not find their record to link, since it takes only records with no last day.
+
+#### The screens
+Eleven screens at 1280, 400 and 320 px, light and dark, and at twice the size in light: axe clean, nothing wider than the screen, no text over its button, every button on a phone at least 44 px high. By keyboard: the order follows the page, the question opens on *Not now*, Escape gives the focus back, and the notice of a change takes the focus. With no signal the form keeps what was typed and says so.
+
+| Screen | Last time | Now | What keeps it from 10 |
+|---|---|---|---|
+| Staff | 8.5 | 9 | on a phone the company stands off the edge behind the first filter |
+| A person | 7 | 8.5 | "See the days" opens the team's month; leaving does not say that it is final |
+| Add and change a person | 8 | 9.5 | the phone number stands without its spaces in the box |
+| Incentives and a statement | 8 | 9 | on a phone the figures fill the first screen before the list |
+| Salary sheets, the list | 8.5 | 9 | months from before the system was in use stand as "Not made yet" |
+| A month's sheet | 7 | 9 | low points 1 and 2; many lines to scroll on a phone |
+
+By the ten points: 1 shared parts, 2 layout, 3 actions, 4 the way back, 6 access and 7 the budget hold (Lighthouse not run). 5 words: low points 2 and 3. 8 journeys: GitHub's, with the pictures. 9 beside the drawing: the differences are named now. 10: 9 or more everywhere but a person's page, which waits for the other branch.
