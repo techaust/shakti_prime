@@ -60,14 +60,22 @@ const workers = (): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
-/** A dealer of company 4 whose relationship `owner` holds, and its confirmed order with one line. */
-async function confirmedOrder(owner: Principal = lc, state = 'confirmed'): Promise<string> {
+/**
+ * A customer of company 4 whose relationship `owner` holds, and its confirmed order with one line. It
+ * has no lead, so it follows the standard terms; a dealer's follows the terms of dealers, or none
+ * published, the dealer's own days.
+ */
+async function confirmedOrder(
+  owner: Principal = lc,
+  state = 'confirmed',
+  type: 'farm' | 'dealer' = 'farm',
+): Promise<string> {
   const account = newId();
   const id = newId();
   await asMigrator((m) =>
     m.begin(async (tx) => {
       await tx`insert into accounts (id, type, name, created_by)
-        values (${account}, 'dealer', 'Finance policy dealer', ${owner.id})`;
+        values (${account}, ${type}, 'Finance policy customer', ${owner.id})`;
       await tx`insert into account_entities (id, account_id, entity_id, owner_id, team_id, created_by)
         values (${newId()}, ${account}, ${E}, ${owner.id}, ${owner.teamId ?? null}, ${owner.id})`;
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, tier_id, price_list_id,
@@ -482,6 +490,43 @@ describe('payment_milestones and app.record_order_milestones()', () => {
     await record(accounts, other, rows(other, ['1180.00'], ['whole']));
   });
 
+  it('takes one payment, their own days after the invoice, for a dealer with no published terms', async () => {
+    const orderId = await confirmedOrder(lc, 'confirmed', 'dealer');
+    const plan = (change: object) =>
+      JSON.stringify([
+        {
+          id: newId(),
+          key: 'on_credit',
+          label: 'On credit',
+          percent: '100.00',
+          amount: QUOTE_TOTAL,
+          dueRule: 'days_after_invoice',
+          dueDays: 30,
+          loanGate: 'none',
+          state: 'pending',
+          dueOn: null,
+          ...change,
+        },
+      ]);
+    const own = /a dealer on credit pays by their own days/;
+    // Nobody set their days yet: no plan is taken for them.
+    expect(await failure(record(accounts, orderId, plan({})))).toMatch(own);
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
+               select ${newId()}, entity_id, account_id, 100000.00, 30, ${exec.id}
+                 from sales_orders where id = ${orderId}`,
+    );
+    for (const change of [{ dueDays: 45 }, { dueRule: 'on_confirmation', dueDays: null }]) {
+      expect(await failure(record(accounts, orderId, plan(change)))).toMatch(own);
+    }
+    expect(await failure(record(accounts, orderId, rows(orderId, ['590.00', '590.00'])))).toMatch(
+      own,
+    );
+    await record(accounts, orderId, plan({}));
+  });
+
   it('refuses a caller without the grants, an order outside the request, a draft order and steps the terms do not have', async () => {
     const orderId = await confirmedOrder();
     expect(await failure(record(lc, orderId, rows(orderId, ['590.00', '590.00'])))).toMatch(
@@ -498,6 +543,7 @@ describe('payment_milestones and app.record_order_milestones()', () => {
     );
     // Terms of the order's segment exist: a plan from the named default, or from steps the terms
     // do not have, is refused.
+    const ofDealer = await confirmedOrder(lc, 'confirmed', 'dealer');
     const template = newId();
     await asMigrator(
       (
@@ -524,11 +570,11 @@ describe('payment_milestones and app.record_order_milestones()', () => {
                  },
                ])}, ${exec.id})`,
     );
-    expect(await failure(record(accounts, orderId, rows(orderId, ['590.00', '590.00'])))).toMatch(
+    expect(await failure(record(accounts, ofDealer, rows(ofDealer, ['590.00', '590.00'])))).toMatch(
       /from the current terms/,
     );
     expect(
-      await failure(record(accounts, orderId, rows(orderId, ['590.00', '590.00']), template)),
+      await failure(record(accounts, ofDealer, rows(ofDealer, ['590.00', '590.00']), template)),
     ).toMatch(/from the current terms/);
     await asMigrator((m) =>
       m.begin(async (tx) => {
@@ -647,7 +693,7 @@ describe('finance.read and the gates', () => {
   });
 
   it('app.order_milestone_facts() names a lead order’s segment by its pipeline, and answers only its callers', async () => {
-    const orderId = await confirmedOrder();
+    const orderId = await confirmedOrder(lc, 'confirmed', 'dealer');
     const facts = (by: Principal, order: string) =>
       one<{ facts: Record<string, unknown> | null }>(
         by,

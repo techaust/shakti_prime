@@ -57,6 +57,7 @@ const CandidateRow = z.object({
   state: z.string(),
   accountId: z.string(),
   owed: z.string(),
+  noteRoom: z.string(),
 });
 type CandidateRow = z.infer<typeof CandidateRow>;
 
@@ -98,6 +99,7 @@ function candidateDto(c: CandidateRow, names: Map<string, string>): ReconCandida
     method: c.method,
     orderState: c.state,
     owed: c.owed,
+    noteRoom: c.noteRoom,
     customerName: names.get(c.accountId) ?? null,
   });
 }
@@ -336,7 +338,7 @@ export const linkableOrder = (entityId: number): SQL =>
  * The orders named, in that order, as a person choosing one sees them: the customer and the
  * village as they read customers, what the order still owes in all (as `app.recon_order_balance()`
  * works it out for the candidates: its open payments, or its whole total while none is planned),
- * what is due of it now and the payment a receipt pays first.
+ * the largest credit note it takes, what is due of it now and the payment a receipt pays first.
  */
 export async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconOrderDto[]> {
   if (found.length === 0) return [];
@@ -344,6 +346,7 @@ export async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise
     select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
            a.name as "customerName", s.village,
            (case when p.planned > 0 then p.owed else so.grand_total end)::numeric(14, 2)::text as owed,
+           coalesce(app.recon_order(so.id, false) ->> 'noteRoom', '0.00') as "noteRoom",
            p.due_now::numeric(14, 2)::text as "dueNow", p.payment
       from sales_orders so
       left join accounts a on a.id = so.account_id

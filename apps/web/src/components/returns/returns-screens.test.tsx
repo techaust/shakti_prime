@@ -12,6 +12,7 @@ import en from '../../../messages/en.json';
 import { returnActions } from '../../screens/returns';
 import { LeftoverList } from './leftover-list';
 import {
+  ReturnAnswers,
   ReturnBadge,
   ReturnBand,
   ReturnDecided,
@@ -31,6 +32,9 @@ vi.mock('./return-tasks', () => ({
   ReturnTaskButton: ({ task, children }: { task: string; children: ReactNode }) => (
     <button data-task={task}>{children}</button>
   ),
+}));
+vi.mock('./change-answer', () => ({
+  ChangeAnswer: ({ item }: { item: string }) => <button data-item={item}>Change</button>,
 }));
 vi.mock('./leftover-more', () => ({
   LeftoverMore: ({ canWriteOff, source }: { canWriteOff: boolean; source?: string }) => (
@@ -147,6 +151,7 @@ const line = (over: Partial<ReturnLineDto> = {}): ReturnLineDto => ({
   qtyToStorage: '0.000',
   qtyToSurplus: '0.000',
   qtyScrapped: '0.000',
+  answer: null,
   ...over,
 });
 
@@ -254,6 +259,34 @@ describe('a return’s page', () => {
     expect(html(await ReturnItems({ title: 'What comes back', lines: [decided] }))).toContain(
       '1 of 3',
     );
+  });
+});
+
+describe('what the customer gets', () => {
+  const answered = sheet({
+    state: 'closed',
+    lines: [
+      line({ answer: 'again' }),
+      line({ id: 'l2', itemName: 'Pump 5 HP', answer: 'credited' }),
+    ],
+  });
+
+  it('stands with every item once the goods are in, and is put right by who takes returns in', async () => {
+    const mine = html(await ReturnAnswers({ ret: answered, changes: true }));
+    expect(mine).toContain('What the customer gets');
+    expect(mine).toContain('The order waits for it');
+    expect(mine).toContain('Accounts write the credit note in Tally');
+    expect(mine).toContain('data-item="Pump controller"');
+    const theirs = html(await ReturnAnswers({ ret: answered, changes: false }));
+    expect(theirs).toContain('It is credited');
+    expect(theirs).not.toContain('data-item');
+  });
+
+  it('is not there before the goods are in, nor for a vendor’s', async () => {
+    expect(await ReturnAnswers({ ret: sheet(), changes: true })).toBeNull();
+    expect(
+      await ReturnAnswers({ ret: sheet({ kind: 'supplier', state: 'sent' }), changes: true }),
+    ).toBeNull();
   });
 });
 

@@ -19,24 +19,35 @@ describe('returnActions', () => {
       receive: true,
       send: false,
       dispose: false,
+      answer: false,
       cancel: true,
     });
     expect(returnActions({ kind: 'customer', state: 'received' }, MANAGER)).toEqual({
       receive: false,
       send: false,
       dispose: true,
+      answer: true,
       cancel: false,
     });
     expect(returnActions({ kind: 'supplier', state: 'draft' }, MANAGER)).toEqual({
       receive: false,
       send: true,
       dispose: false,
+      answer: false,
       cancel: true,
     });
-    for (const state of ['closed', 'sent', 'cancelled'] as const) {
-      expect(Object.values(returnActions({ kind: 'customer', state }, MANAGER))).not.toContain(
-        true,
-      );
+    // Every item decided, only what the customer gets can still be put right.
+    expect(returnActions({ kind: 'customer', state: 'closed' }, MANAGER)).toEqual({
+      receive: false,
+      send: false,
+      dispose: false,
+      answer: true,
+      cancel: false,
+    });
+    for (const state of ['sent', 'cancelled'] as const) {
+      for (const kind of ['customer', 'supplier'] as const) {
+        expect(Object.values(returnActions({ kind, state }, MANAGER))).not.toContain(true);
+      }
     }
   });
 

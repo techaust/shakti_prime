@@ -217,6 +217,7 @@ const ACTIONS = {
   'inventory.return.create': 'returnCreate',
   'inventory.return.update': 'returnUpdate',
   'inventory.return.receive': 'returnReceive',
+  'inventory.return.answer': 'returnAnswer',
   'inventory.return.dispose': 'returnDispose',
   'inventory.return.send': 'returnSend',
   'inventory.return.cancel': 'returnCancel',
@@ -486,6 +487,7 @@ const ACTIONS = {
   'finance.recon.link_rest': 'reconLinkRest',
   'finance.order.money.settle': 'moneySettle',
   'finance.order.money.unsettle': 'moneyUnsettle',
+  'finance.order.never_invoiced': 'neverInvoiced',
   'finance.terms.publish': 'paymentTermsPublish',
   'finance.proforma.pdf.attach': 'proformaPdfAttach',
   'finance.order.settle_cancelled': 'orderFinanceSettled',
@@ -765,6 +767,7 @@ const EVENT_NAMES = {
   'inventory.dispatch.cancelled': 'dispatchCancelled',
   // R2 returns and the surplus pool
   'inventory.return.received': 'returnReceived',
+  'inventory.return.answered': 'returnAnswered',
   'inventory.return.closed': 'returnClosed',
   'inventory.return.sent': 'returnSent',
   'inventory.return.cancelled': 'returnCancelled',
@@ -1024,6 +1027,7 @@ const CODE_GROUPS = [
   'returnState',
   'returnKind',
   'returnDecision',
+  'returnAnswer',
   'surplusState',
   // J2 customer loans
   'loanState',
@@ -1275,6 +1279,7 @@ const FIELD_KINDS = [
   ['returnNo', 'number'],
   ['returnReason', 'text'],
   ['returnDecision', 'returnDecision'],
+  ['returnAnswer', 'returnAnswer'],
   ['surplusState', 'surplusState'],
   ['scrapReason', 'text'],
   // QR labels printed (Q1)
@@ -1675,6 +1680,8 @@ const FIELD_KINDS = [
   ['leftOver', 'money'],
   ['settledAmount', 'money'],
   ['settlementNote', 'text'],
+  ['creditedAmount', 'money'],
+  ['neverInvoicedNote', 'text'],
   ['paidAmount', 'money'],
   ['undoReason', 'reconUndo'],
   ['matchRefused', 'errorCode'],

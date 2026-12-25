@@ -56,11 +56,16 @@ export default async function FindOrderPage({
   const { entityId } = company;
   const text = oneParam(query.q);
   const q = text !== undefined && text.length >= SEARCH_LEAST ? text : undefined;
-  const [t, record, found] = await Promise.all([
+  const [t, record] = await Promise.all([
     getTranslations('tallyWork'),
     readReconVoucher({ entityId, voucherId }),
-    q === undefined ? undefined : searchReconOrders({ entityId, q }),
   ]);
+  // A credit note may be of an order closed or cancelled since, where one is still to be written.
+  const creditNote = record.ok && record.data.voucher.type === 'credit_note';
+  const found =
+    q === undefined || !record.ok
+      ? undefined
+      : await searchReconOrders({ entityId, q, creditNote });
   const list = recordsHref(company.param);
   const back = { href: list, label: t('title') };
   if (!record.ok) {
@@ -121,7 +126,9 @@ export default async function FindOrderPage({
             ) : found?.ok !== true ? null : found.data.items.length === 0 ? (
               <EmptyState
                 title={t('find.nothing', { text: q })}
-                message={t('find.nothingNote', { company: company.name })}
+                message={t(creditNote ? 'find.nothingNoteCredit' : 'find.nothingNote', {
+                  company: company.name,
+                })}
                 action={
                   <Button asChild variant="secondary">
                     <Link href={findOrderHref(company.param, voucherId)}>

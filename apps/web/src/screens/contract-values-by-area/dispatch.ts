@@ -3,6 +3,7 @@ import type {
   DispatchKind,
   DispatchState,
   ReservationState,
+  ReturnAnswer,
   ReturnDecision,
   ReturnKind,
   ReturnState,
@@ -49,6 +50,9 @@ export const RETURN_STATES = [
   'sent',
   'cancelled',
 ] as const satisfies readonly ReturnState[];
+
+/** What the customer gets for goods that came back. */
+export const RETURN_ANSWERS = ['again', 'credited'] as const satisfies readonly ReturnAnswer[];
 
 /** What is decided of a customer return's goods. */
 export const RETURN_DECISIONS = [

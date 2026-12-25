@@ -374,7 +374,7 @@ export const PRIVACY_SHARED: readonly PrivacySharedEntry[] = [
     unclear: ORDER,
     links: ['sales_order_id'],
     holds: [],
-    codes: ['key', 'label', 'waive_reason'],
+    codes: ['key', 'label', 'waive_reason', 'let_go_reason'],
   },
   {
     table: 'payment_reminders',

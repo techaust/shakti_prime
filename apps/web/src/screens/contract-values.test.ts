@@ -246,6 +246,7 @@ import {
   DispatchKindSchema,
   DispatchStateSchema,
   // R2 returns and the surplus pool
+  ReturnAnswerSchema,
   ReturnDecisionSchema,
   ReturnKindSchema,
   ReturnStateSchema,
@@ -548,6 +549,7 @@ import {
   DISPATCH_KINDS as DISPATCH_KINDS_WEB,
   DISPATCH_STATES as DISPATCH_STATES_WEB,
   // R2 returns and the surplus pool
+  RETURN_ANSWERS as RETURN_ANSWERS_WEB,
   RETURN_DECISIONS as RETURN_DECISIONS_WEB,
   RETURN_KINDS as RETURN_KINDS_WEB,
   RETURN_STATES as RETURN_STATES_WEB,
@@ -834,6 +836,7 @@ describe('the contract values copied for the browser', () => {
     // R2 returns and the surplus pool
     expect(RETURN_KINDS_WEB).toEqual(ReturnKindSchema.options);
     expect(RETURN_STATES_WEB).toEqual(ReturnStateSchema.options);
+    expect(RETURN_ANSWERS_WEB).toEqual(ReturnAnswerSchema.options);
     expect(RETURN_DECISIONS_WEB).toEqual(ReturnDecisionSchema.options);
     expect(SURPLUS_STATES_WEB).toEqual(SurplusStateSchema.options);
     // J8 DCR gates

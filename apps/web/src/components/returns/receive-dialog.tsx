@@ -63,7 +63,9 @@ export function ReceiveDialog({ ret, returnFocusTo, onClose, onDone }: ReturnAsk
           {
             // The items a colleague put on it meanwhile are asked about too.
             onFailed: (failure) => {
-              if (failure.asRead !== undefined) router.refresh();
+              if (failure.asRead === undefined) return;
+              setTried(false);
+              router.refresh();
             },
           },
         );

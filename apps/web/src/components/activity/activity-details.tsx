@@ -135,6 +135,7 @@ import {
   DISPATCH_KINDS,
   DISPATCH_STATES,
   // R2 returns and the surplus pool
+  RETURN_ANSWERS,
   RETURN_DECISIONS,
   RETURN_KINDS,
   RETURN_STATES,
@@ -813,6 +814,8 @@ function useCodeText(
         return oneOf(RETURN_STATES, value) ? t(`values.returnState.${value}`) : wordsOf(value);
       case 'returnKind':
         return oneOf(RETURN_KINDS, value) ? t(`values.returnKind.${value}`) : wordsOf(value);
+      case 'returnAnswer':
+        return oneOf(RETURN_ANSWERS, value) ? t(`values.returnAnswer.${value}`) : wordsOf(value);
       case 'returnDecision':
         return oneOf(RETURN_DECISIONS, value)
           ? t(`values.returnDecision.${value}`)

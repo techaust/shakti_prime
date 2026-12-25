@@ -121,7 +121,20 @@ const CHANGES: Record<Exclude<keyof typeof returns | keyof typeof claims, ReadNa
       seen: { reason, lines: [] },
     }),
   receiveReturn: (entityId) =>
-    returns.receiveReturn({ entityId, returnId: record, seen: { lines: [] } }),
+    returns.receiveReturn({
+      entityId,
+      returnId: record,
+      answers: [{ lineId: line, answer: 'again' }],
+      seen: { lines: [] },
+    }),
+  answerReturn: (entityId) =>
+    returns.answerReturn({
+      entityId,
+      returnId: record,
+      lineId: line,
+      answer: 'credited',
+      seen: { answer: 'again' },
+    }),
   disposeReturn: (entityId) =>
     returns.disposeReturn({
       entityId,

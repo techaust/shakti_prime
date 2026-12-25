@@ -64,7 +64,7 @@ export async function RecordsToMatch({
         cell: (v) => {
           if (v.restricted || v.state === 'tombstoned') return null;
           const order = onlyOrder(v);
-          return order === undefined || v.version === null || isTooMuch(v, order.owed) ? (
+          return order === undefined || v.version === null || isTooMuch(v, order) ? (
             <Button asChild size="sm" variant="secondary">
               <Link
                 href={findOrderHref(company, v.voucherId)}
@@ -141,14 +141,14 @@ async function BelongsTo({
           />
           {note(
             only !== undefined
-              ? follows(v, order.owed)
+              ? follows(v, order)
               : Number(order.owed) === 0
                 ? t('toMatch.owesNothing')
                 : t('toMatch.owes', { owed: formatRupees(order.owed) }),
           )}
         </span>
       ))}
-      {only === undefined || isTooMuch(v, only.owed) ? null : (
+      {only === undefined || isTooMuch(v, only) ? null : (
         <Link
           href={findOrderHref(company, v.voucherId)}
           prefetch={false}

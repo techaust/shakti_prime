@@ -1,5 +1,6 @@
 import {
   newId,
+  type CreditNoteDueRowDto,
   type LinkedVoucherDto,
   type MoneyToGiveBackRowDto,
   type PermissionGrant,
@@ -22,6 +23,8 @@ const tally = vi.hoisted(() => ({
   readTallyLastRead: vi.fn(),
   readReconVoucher: vi.fn(),
   searchReconOrders: vi.fn(),
+  listCreditNotesDue: vi.fn(),
+  neverInvoicedGoods: vi.fn(),
   listMoneyToGiveBack: vi.fn(),
   readReceiptRest: vi.fn(),
   linkRest: vi.fn(),
@@ -71,7 +74,11 @@ function as(permissions: PermissionGrant[]): void {
 
 const ok = <T,>(data: T) => Promise.resolve({ ok: true, data });
 const order = newId();
-const candidate = (owed: string, soNo = 'SO-1179'): ReconQueueItemDto['candidates'][number] => ({
+const candidate = (
+  owed: string,
+  soNo = 'SO-1179',
+  over: Partial<ReconQueueItemDto['candidates'][number]> = {},
+): ReconQueueItemDto['candidates'][number] => ({
   orderId: order,
   soNo,
   refType: 'sales_order',
@@ -80,7 +87,9 @@ const candidate = (owed: string, soNo = 'SO-1179'): ReconQueueItemDto['candidate
   method: 'buyer_order_no',
   orderState: 'confirmed',
   owed,
+  noteRoom: owed,
   customerName: 'Asha Verma',
+  ...over,
 });
 const record: ReconQueueItemDto = {
   voucherId: newId(),
@@ -116,6 +125,7 @@ beforeEach(() => {
       heldChecks: 1,
       monthsToRecord: { months: 1, oldest: '2026-11' },
       matched: 1204,
+      creditNotes: 2,
       toGiveBack: 3,
     }),
   );
@@ -153,11 +163,43 @@ describe('the records to match', () => {
     expect(page).toContain('aria-label="Find the order for Credit note RCT-0412"');
   });
 
+  it('matches a credit note for goods that came back, though less is owed, and says what follows', async () => {
+    const note = (over: Partial<ReconQueueItemDto['candidates'][number]>, owed = '36500.00') => {
+      queue({
+        ...record,
+        type: 'credit_note',
+        amount: '40000.00',
+        candidates: [candidate(owed, 'SO-1179', over)],
+      });
+      return records();
+    };
+    const match = 'aria-label="Match Credit note RCT-0412 to order SO-1179"';
+    const part = await note({ noteRoom: '50000.00' });
+    expect(part).toContain(
+      'It owes ₹36,500.00. What was paid of the ₹3,500.00 beyond that then waits under To give back.',
+    );
+    expect(part).toContain(match);
+    const paid = await note({ noteRoom: '40000.00', orderState: 'closed' }, '0.00');
+    expect(paid).toContain(
+      'Nothing is owed on it any more. What was paid of the ₹40,000.00 then waits under To give back.',
+    );
+    expect(paid).toContain(match);
+    const cancelled = await note({ noteRoom: '40000.00', orderState: 'cancelled' }, '0.00');
+    expect(cancelled).toContain('This only records the credit note.');
+    expect(cancelled).toContain(match);
+    // Beyond what the order has room for it is refused, so there is no button.
+    const larger = await note({ noteRoom: '39999.99' });
+    expect(larger).toContain(
+      'A credit note of ₹39,999.99 at most can stand on it, less than this record.',
+    );
+    expect(larger).not.toContain('aria-label="Match ');
+    expect(await note({}, '0.00')).toContain('Nothing is owed on it any more.');
+  });
+
   it('says in the question what the row says is then paid', async () => {
     const words = await recordWords();
     const asked = (owed: string, over: Partial<ReconQueueItemDto> = {}) =>
-      words.match({ ...record, ...over }, { soNo: 'SO-1179', customerName: 'Asha Verma', owed })
-        .words.detail;
+      words.match({ ...record, ...over }, candidate(owed)).words.detail;
     expect(asked('36500.00')).toBe(
       'Receipt RCT-0412 of ₹36,000.00 from Asha Verma Bassi is then matched to order SO-1179 of Asha Verma. It owes ₹36,500.00, so ₹500.00 stays to be paid.',
     );
@@ -415,6 +457,51 @@ describe('the money to give back', () => {
     );
   });
 
+  it('has the credit notes to write as a tab of their own, for the same people', async () => {
+    const due: CreditNoteDueRowDto = {
+      orderId: order,
+      soNo: 'SO-1120',
+      orderState: 'dispatched',
+      accountId: newId(),
+      customerName: 'Geeta Sharma',
+      creditedId: newId(),
+      amount: '20000.00',
+      since: '2026-12-03T20:00:00.000Z',
+      invoiced: false,
+    };
+    const notes = (...items: CreditNoteDueRowDto[]) => {
+      tally.listCreditNotesDue.mockReturnValue(ok({ items, nextCursor: null }));
+    };
+    expect(await records()).not.toContain('Credit notes');
+    await expect(records({ view: 'credit-notes' })).rejects.toThrow('not found');
+    expect(tally.listCreditNotesDue).not.toHaveBeenCalled();
+    as(SETTLES);
+    notes(due, {
+      ...due,
+      orderId: newId(),
+      soNo: 'SO-1121',
+      orderState: 'cancelled',
+      creditedId: null,
+      amount: '40000.00',
+      invoiced: true,
+    });
+    const page = await records({ view: 'credit-notes' });
+    expect(page).toContain('Credit notes to write in Tally');
+    expect(page).toContain('Goods came back and are credited');
+    expect(page).toContain('No invoice of this order has come from Tally yet.');
+    expect(page).toContain('04-12-2026');
+    expect(page).toContain('₹20,000.00');
+    expect(page).toContain('aria-label="The goods of order SO-1120 were never invoiced"');
+    // The sale of a cancelled order stands in Tally, so its credit note has to come.
+    expect(page).toContain('The order was cancelled after its invoice');
+    expect(page).not.toContain('aria-label="The goods of order SO-1121 were never invoiced"');
+    notes();
+    expect(await records({ view: 'credit-notes' })).toContain('No credit note waits to be written');
+    expect(await records({ view: 'credit-notes', q: 'zzz' })).toContain(
+      'No customer or order found for “zzz”',
+    );
+  });
+
   const leftOver = async () =>
     pageMarkup(
       await LeftOverPage({
@@ -435,6 +522,7 @@ describe('the money to give back', () => {
         customerName: 'Geeta Sharma',
         village: null,
         owed: '9000.00',
+        noteRoom: '9000.00',
         dueNow: '0.00',
         payment: null,
       },
@@ -465,6 +553,7 @@ describe('finding the order of one record', () => {
     customerName: 'Ravi Kumar',
     village: 'Phagi',
     owed: '61000.00',
+    noteRoom: '61000.00',
     dueNow: '36000.00',
     payment: { label: 'First payment', owed: '36000.00' },
     difference: '0.00',
@@ -507,7 +596,7 @@ describe('finding the order of one record', () => {
   });
 
   it('has no button on an order that owes less than a credit note, and says why', async () => {
-    const small = { ...near, owed: '500.00', dueNow: '500.00', payment: null };
+    const small = { ...near, owed: '500.00', noteRoom: '500.00', dueNow: '500.00', payment: null };
     tally.readReconVoucher.mockReturnValue(
       ok({ voucher: { ...data.voucher, type: 'credit_note' }, near: [small] }),
     );
@@ -519,10 +608,28 @@ describe('finding the order of one record', () => {
     expect(await find()).toContain('aria-label="Match Receipt RCT-0412 to order SO-1163"');
   });
 
+  it('looks for a credit note’s order among those closed or cancelled since, too', async () => {
+    tally.readReconVoucher.mockReturnValue(
+      ok({ voucher: { ...data.voucher, type: 'credit_note' }, near: [] }),
+    );
+    tally.searchReconOrders.mockReturnValue(ok({ items: [], more: false }));
+    const page = await find({ q: 'ravi' });
+    expect(tally.searchReconOrders).toHaveBeenCalledWith({
+      entityId: 1,
+      q: 'ravi',
+      creditNote: true,
+    });
+    expect(page).toContain('those a credit note is still to be written for');
+  });
+
   it('searches the open orders, and says when more match or none does', async () => {
     tally.searchReconOrders.mockReturnValue(ok({ items: [near], more: true }));
     const page = await find({ q: 'ravi' });
-    expect(tally.searchReconOrders).toHaveBeenCalledWith({ entityId: 1, q: 'ravi' });
+    expect(tally.searchReconOrders).toHaveBeenCalledWith({
+      entityId: 1,
+      q: 'ravi',
+      creditNote: false,
+    });
     expect(page).toContain('Orders found');
     expect(page).toContain('More orders match.');
     tally.searchReconOrders.mockReturnValue(ok({ items: [], more: false }));

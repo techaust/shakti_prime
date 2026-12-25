@@ -4,12 +4,14 @@ import en from '../../../messages/en.json';
 import type { ActionResult } from '../../actions/result';
 import { button, click, heldAction, mount, settled, type, unmount } from '../../testing/mount';
 import { SettleMoney, TakeSettlementBack, UseLeftOver } from './money-questions';
+import { NeverInvoiced } from './never-invoiced';
 
 // The questions about money to give back: what each sends, what it refuses before it is sent, and a
 // sum that moved while the question stood open, which is shown before it is agreed to again.
 
 const actions = vi.hoisted(() => ({
   linkRest: vi.fn(),
+  neverInvoicedGoods: vi.fn(),
   settleOrderMoney: vi.fn(),
   unsettleOrderMoney: vi.fn(),
 }));
@@ -160,5 +162,26 @@ describe('using what a receipt left over', () => {
     expect(held.action.mock.calls[0]?.[0]).toEqual({ ...input, seen: { left: '5000.00', owed } });
     await held.answer(0, { ok: true, data: {} });
     expect(router.push).toHaveBeenCalledWith('/finance/reconciliation');
+  });
+});
+
+describe('goods that were never invoiced', () => {
+  it('sends why and the sum it showed, and asks again of a sum that moved', async () => {
+    const never = en.creditNotes.never;
+    await mount(<NeverInvoiced entityId={1} creditedId={id} soNo="SO-1120" amount="20000.00" />);
+    await click(button(never.open));
+    await settled();
+    expect(asked()?.textContent).toContain('The ₹20,000.00 for them comes off what order SO-1120');
+    await click(confirm());
+    expect(asked()?.textContent).toContain(never.whyMissing);
+    expect(held.action).not.toHaveBeenCalled();
+    await type(how(), 'Came back the same evening');
+    await click(confirm());
+    expect(held.action.mock.calls[0]?.[0]).toEqual({
+      entityId: 1,
+      creditedId: id,
+      note: 'Came back the same evening',
+      seen: { amount: '20000.00' },
+    });
   });
 });

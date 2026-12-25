@@ -142,6 +142,8 @@ export const ReconCandidateDto = z
     method: ReconciliationMethodSchema,
     orderState: z.string(),
     owed: MoneySchema,
+    /** The largest credit note it takes: what it owes, or more where goods of it were credited. */
+    noteRoom: MoneySchema,
     /** The customer, as the caller reads customers; null when they may not. */
     customerName: z.string().nullable(),
   })
@@ -246,7 +248,10 @@ export type SearchReconOrdersInput = z.input<typeof SearchReconOrdersInput>;
 export const RECON_ORDERS_MAX = 20;
 export const RECON_NEAR_ORDERS_MAX = 5;
 
-/** An order a record can be matched to: confirmed, and neither closed nor cancelled. */
+/**
+ * An order a record can be matched to: confirmed, and neither closed nor cancelled unless a credit note
+ * is still to be written for it.
+ */
 export const ReconOrderDto = z
   .object({
     orderId: IdSchema,
@@ -257,6 +262,8 @@ export const ReconOrderDto = z
     village: z.string().nullable(),
     /** All that is still to pay on the order, due or not. */
     owed: MoneySchema,
+    /** The largest credit note it takes: what it owes, or more where goods of it were credited. */
+    noteRoom: MoneySchema,
     /** What is due of it now. */
     dueNow: MoneySchema,
     /** The payment a receipt pays first; null when none is planned or nothing is left to pay. */

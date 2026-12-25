@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { button, click, mount, press, settled, unmount } from '../../testing/mount';
+import { ChangeAnswer } from './change-answer';
 import { LeftoverStock } from './leftover-stock';
 import { ReturnTasks, ReturnTaskButton, type ReturnFacts } from './return-tasks';
 
@@ -10,6 +11,7 @@ import { ReturnTasks, ReturnTaskButton, type ReturnFacts } from './return-tasks'
 
 const writes = vi.hoisted(() => ({
   receiveReturn: vi.fn(),
+  answerReturn: vi.fn(),
   sendReturn: vi.fn(),
   cancelReturn: vi.fn(),
   unholdSurplus: vi.fn(),
@@ -33,6 +35,14 @@ vi.stubGlobal(
 
 const ask = en.returns.ask;
 const told = en.common.changed;
+/** An item's answer, by the item's place in the question. */
+const choice = (item: number, answer: 'again' | 'credited') => {
+  const found = document
+    .querySelectorAll('fieldset')
+    [item]?.querySelector<HTMLElement>(`input[value="${answer}"]`);
+  if (found === null || found === undefined) throw new Error(`no answer ${answer} to choose`);
+  return found;
+};
 const page = () => document.body.textContent;
 /** What the command answers of a page that is no longer true. */
 const changedSince = (now: Record<string, unknown>) => ({
@@ -59,13 +69,14 @@ const ret = (over: Partial<ReturnFacts> = {}): ReturnFacts => ({
   state: 'draft',
   lines: [
     {
+      id: 'l1',
       itemId: 'i1',
       itemName: 'Pump 5 HP',
       qty: '2.000',
       binCode: null,
       serials: ['P-1', 'P-2'].map((serialNo) => ({ serialNo, decision: null })),
     },
-    { itemId: 'i2', itemName: 'Cable 4 mm', qty: '40.500', binCode: 'A-01', serials: [] },
+    { id: 'l2', itemId: 'i2', itemName: 'Cable 4 mm', qty: '40.500', binCode: 'A-01', serials: [] },
   ],
   ...over,
 });
@@ -88,10 +99,18 @@ describe.each([
   ['take in', 'receive', ask.receive, writes.receiveReturn, 'customer'],
   ['send', 'send', ask.send, writes.sendReturn, 'supplier'],
 ] as const)('to %s the goods of a return', (_name, task, confirm, write, kind) => {
+  /** Taken in, each item is first sent again or credited; sent to the vendor, nothing is asked. */
+  const answered = async () => {
+    if (task === 'send') return;
+    await click(choice(0, 'again'));
+    await click(choice(1, 'credited'));
+  };
+
   it('sends the goods the page showed', async () => {
     await mount(drawn(task, ret({ kind })));
     await click(button('Start'));
     await settled();
+    await answered();
     await click(button(confirm));
     await settled();
     expect(seenBy(write, 0)).toEqual({ lines: [pump, wire] });
@@ -103,6 +122,7 @@ describe.each([
     await mount(drawn(task, ret({ kind })));
     await click(button('Start'));
     await settled();
+    await answered();
     await click(button(confirm));
     await settled();
     for (const words of [
@@ -116,7 +136,8 @@ describe.each([
     }
     const now = [...document.querySelectorAll('li')].map((each) => each.textContent);
     expect(now).toContain('Pump 5 HP, P-2');
-    expect(refresh).not.toHaveBeenCalled();
+    // The items to answer for are read again; what was sent to a vendor is not.
+    if (task === 'send') expect(refresh).not.toHaveBeenCalled();
     await click(button(confirm));
     await settled();
     expect(seenBy(write, 1)).toEqual({ lines });
@@ -129,6 +150,7 @@ describe.each([
     await mount(drawn(task, ret({ kind })));
     await click(button('Start'));
     await settled();
+    await answered();
     await click(button(confirm));
     await settled();
     expect(page()).toContain(told.nextOpenAgain);
@@ -137,6 +159,54 @@ describe.each([
     await settled();
     expect(seenBy(write, 1)).toEqual({ lines: [pump, wire] });
     await press('Escape');
+  });
+});
+
+describe('what the customer gets for goods taken in', () => {
+  it('is asked of every item, none chosen beforehand, and sent with the goods', async () => {
+    await mount(drawn('receive', ret()));
+    await click(button('Start'));
+    await settled();
+    expect(document.querySelectorAll('input[type="radio"]:checked')).toHaveLength(0);
+    await click(choice(0, 'credited'));
+    await click(button(ask.receive));
+    await settled();
+    expect(writes.receiveReturn).not.toHaveBeenCalled();
+    expect(page().split(ask.answerMissing)).toHaveLength(2);
+    await click(choice(1, 'again'));
+    await click(button(ask.receive));
+    await settled();
+    expect(writes.receiveReturn.mock.calls[0]?.[0]).toMatchObject({
+      answers: [
+        { lineId: 'l1', answer: 'credited' },
+        { lineId: 'l2', answer: 'again' },
+      ],
+    });
+  });
+
+  it('is put right with the answer the page showed, or the one it says now', async () => {
+    writes.answerReturn.mockResolvedValueOnce(changedSince({ answer: 'credited' }));
+    await mount(
+      <ChangeAnswer entityId={1} returnId="r1" lineId="l1" item="Pump 5 HP" answer="again" />,
+    );
+    const { credited } = en.returns.answer.change;
+    await click(button(credited.open));
+    await settled();
+    await click(button(credited.confirmButton));
+    await settled();
+    expect(writes.answerReturn.mock.calls[0]?.[0]).toEqual({
+      entityId: 1,
+      returnId: 'r1',
+      lineId: 'l1',
+      answer: 'credited',
+      seen: { answer: 'again' },
+    });
+    // A colleague credited it meanwhile: pressed again, there is nothing left to change.
+    expect(page()).toContain(told.heading);
+    await click(button(credited.confirmButton));
+    await settled();
+    expect(writes.answerReturn).toHaveBeenCalledTimes(1);
+    expect(refresh).toHaveBeenCalled();
   });
 });
 

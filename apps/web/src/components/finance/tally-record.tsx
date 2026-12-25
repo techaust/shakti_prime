@@ -11,15 +11,26 @@ interface Named {
   voucherNo: string;
 }
 
+/** What an order says of itself for the match of a record. */
+export interface TakingOrder {
+  orderState: string;
+  owed: string;
+  /** The largest credit note it takes. */
+  noteRoom: string;
+}
+
 /**
- * A record the command refuses for the order: a credit note of more than it still owes, or a
- * receipt for one that owes nothing. A receipt of more than it owes is matched, and what it leaves
- * over waits to be given back.
+ * A record the command refuses for the order: a credit note larger than it has room for, or a receipt
+ * for one that owes nothing. A receipt of more than it owes is matched, and what it leaves over waits
+ * to be given back; so is a credit note for goods that came back, and what of them was paid.
  */
-export const isTooMuch = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, owed: string): boolean =>
+export const isTooMuch = (
+  v: Pick<ReconQueueItemDto, 'type' | 'amount'>,
+  { owed, noteRoom }: TakingOrder,
+): boolean =>
   v.type === 'receipt'
     ? toPaise(owed) === 0n
-    : v.type !== 'sales' && toPaise(v.amount) > toPaise(owed);
+    : v.type !== 'sales' && toPaise(v.amount) > toPaise(noteRoom);
 
 /** The names of Tally's records as the money screens write them. */
 export async function recordWords() {
@@ -32,17 +43,24 @@ export async function recordWords() {
     hasParty: v.partyName === null ? 'no' : 'yes',
     party: v.partyName ?? '',
   });
-  /** What stands on an order that owes `owed` once the record is matched to it, or why it cannot be. */
-  const follows = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, owed: string): string => {
+  /** What stands on an order once the record is matched to it, or why it cannot be. */
+  const follows = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, order: TakingOrder): string => {
     if (v.type === 'sales') return t('toMatch.sale');
-    if (toPaise(owed) === 0n) return t('toMatch.owesNothing');
-    if (isTooMuch(v, owed)) return t('toMatch.tooMuch', { owed: formatRupees(owed) });
+    const { owed } = order;
+    const note = v.type === 'credit_note';
+    if (isTooMuch(v, order)) {
+      const { noteRoom } = order;
+      if (!note || toPaise(noteRoom) === 0n) return t('toMatch.owesNothing');
+      return toPaise(noteRoom) > toPaise(owed)
+        ? t('toMatch.noteTooMuch', { room: formatRupees(noteRoom) })
+        : t('toMatch.tooMuch', { owed: formatRupees(owed) });
+    }
+    if (note && order.orderState === 'cancelled') return t('toMatch.noteOfCancelled');
     const rest = toPaise(owed) - toPaise(v.amount);
     if (rest < 0n) {
-      return t('toMatch.leavesOver', {
-        owed: formatRupees(owed),
-        over: formatRupees(fromPaise(-rest)),
-      });
+      const sums = { owed: formatRupees(owed), over: formatRupees(fromPaise(-rest)) };
+      if (!note) return t('toMatch.leavesOver', sums);
+      return t(toPaise(owed) === 0n ? 'toMatch.noteAllPaid' : 'toMatch.noteLeavesOver', sums);
     }
     return rest === 0n
       ? t('toMatch.paysAll')
@@ -54,7 +72,7 @@ export async function recordWords() {
     /** What the question before a match says of this record and this order. */
     match(
       v: ReconQueueItemDto,
-      order: { soNo: string; customerName: string | null; owed: string },
+      order: TakingOrder & { soNo: string; customerName: string | null },
     ): { open: string; label: string; words: AskedWords } {
       return {
         open: t('match.open'),
@@ -65,7 +83,7 @@ export async function recordWords() {
             ...whole(v),
             order: order.soNo,
             customer: order.customerName ?? t('customerHidden'),
-          })} ${follows(v, order.owed)}`,
+          })} ${follows(v, order)}`,
           confirm: t('match.confirmButton'),
           done: t('match.done', { order: order.soNo }),
         },

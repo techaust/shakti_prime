@@ -1138,9 +1138,14 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
     p_id: () => uuid(newId()),
     p_note: () => sql`'taken back by the sweep'::text`,
   },
+  'app.order_payments_lock(uuid)': { p_order: () => uuid(matrixId(1, 0x31)) },
+  'app.payment_let_go(uuid,text)': {
+    p_payment: () => uuid(PHASE5_RECORDS.milestone),
+    p_reason: () => sql`'let go by the sweep'::text`,
+  },
   // The entity matrix's credited goods, whose order has no plan to take anything off.
   'app.order_goods_never_invoiced(uuid,text,jsonb,numeric)': {
-    p_credited: () => uuid(matrixId(1, 0xf6)),
+    p_id: () => uuid(matrixId(1, 0xf6)),
     p_note: () => sql`'said by the sweep'::text`,
     p_rows: () => json([]),
     p_over: () => sql`0::numeric`,

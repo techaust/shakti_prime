@@ -859,6 +859,19 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: grant('messaging.process', 'entity'),
   },
+  // fu-goods-and-money: a payment held while it is decided on, and the goods let go before it.
+  'app.order_payments_lock(uuid)': {
+    slice: 'FN1',
+    kind: 'definer',
+    pools: APP,
+    callers: grant('finance.payment.write', 'entity'),
+  },
+  'app.payment_let_go(uuid,text)': {
+    slice: 'FN1',
+    kind: 'definer',
+    pools: APP,
+    callers: allOf(PERSON, grant('finance.payment.write', 'all')),
+  },
   'app.payment_milestone_loan_held(uuid,text)': { slice: 'FN1', kind: 'helper', pools: APP },
   'app.guard_payment_milestone()': { slice: 'FN1', kind: 'trigger' },
   'app.guard_proforma()': { slice: 'FN1', kind: 'trigger' },

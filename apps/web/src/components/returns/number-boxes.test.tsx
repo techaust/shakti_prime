@@ -109,6 +109,7 @@ const line: ReturnLineDto = {
   qtyToStorage: '0.000',
   qtyToSurplus: '0.000',
   qtyScrapped: '0.000',
+  answer: null,
 };
 
 /** The one call an action got, or undefined for none. */

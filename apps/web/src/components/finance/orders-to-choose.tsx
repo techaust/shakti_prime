@@ -15,7 +15,10 @@ export interface OrderToChoose {
   order: { id: string; soNo: string };
   customerName: string | null;
   village: string | null;
+  orderState: string;
   owed: string;
+  /** The largest credit note it takes. */
+  noteRoom: string;
   /** The payment a receipt pays first. */
   payment: ReconOrderDto['payment'];
   /** It owes exactly the record's sum. */
@@ -31,7 +34,9 @@ export const orderToChoose = (order: ReconOrderDto & { difference?: string }): O
   order: { id: order.orderId, soNo: order.soNo },
   customerName: order.customerName,
   village: order.village,
+  orderState: order.orderState,
   owed: order.owed,
+  noteRoom: order.noteRoom,
   payment: order.payment,
   exact: order.difference === '0.00',
   method: undefined,
@@ -44,7 +49,9 @@ export const candidateToChoose = (candidate: ReconCandidateDto): OrderToChoose =
   order: { id: candidate.orderId, soNo: candidate.soNo },
   customerName: candidate.customerName,
   village: null,
+  orderState: candidate.orderState,
   owed: candidate.owed,
+  noteRoom: candidate.noteRoom,
   payment: null,
   exact: false,
   method: candidate.method,
@@ -127,10 +134,8 @@ export async function OrdersToChoose({
         label: t('match.open'),
         // One that owes less than the record says so in the button's place: the match is refused.
         cell: (o) =>
-          voucher.version === null || isTooMuch(voucher, o.owed) ? (
-            <span className="text-text-muted text-body-dense">
-              {words.follows(voucher, o.owed)}
-            </span>
+          voucher.version === null || isTooMuch(voucher, o) ? (
+            <span className="text-text-muted text-body-dense">{words.follows(voucher, o)}</span>
           ) : (
             <MatchRecord
               input={{
@@ -144,7 +149,9 @@ export async function OrdersToChoose({
               {...words.match(voucher, {
                 soNo: o.order.soNo,
                 customerName: o.customerName,
+                orderState: o.orderState,
                 owed: o.owed,
+                noteRoom: o.noteRoom,
               })}
             />
           ),
