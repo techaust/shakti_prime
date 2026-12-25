@@ -535,3 +535,35 @@ describe('a visit nobody was told of beside a cancellation that did not arrive',
     expect(await notTold(project)).toEqual([]);
   });
 });
+
+describe('a relative who was erased since', () => {
+  /** The customer and a relative were told of the visit; the relative's chat keeps no number. */
+  async function relativeErased() {
+    const c = await customer();
+    const project = await projectOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    const son = await relativeOf(c);
+    await moveVisit(visit, daysLater(visit.startsAt, 1));
+    await toldTo(project, visit, son.threadId);
+    await asMigrator((m) => m`update whatsapp_threads set wa_id = null where id = ${son.threadId}`);
+    return { c, project, visit };
+  }
+
+  it('is not counted among those to call', async () => {
+    const { c, project, visit } = await relativeErased();
+    await stops(c.threadId);
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]), 2);
+    expect((await noticeRows(project, 'visit_cancel_not_told')).map((n) => n.payload_json)).toEqual(
+      [{ visitIds: [visit.id] }],
+    );
+  });
+
+  it('nor asks for a call when everybody else hears', async () => {
+    const { c, project, visit } = await relativeErased();
+    await cancelByHand(visit);
+    await deliver(await eventsOf([visit]), 2);
+    expect((await cancellations(project)).map((m) => m.thread_id)).toEqual([c.threadId]);
+    expect(await notTold(project)).toEqual([]);
+  });
+});
