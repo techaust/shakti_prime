@@ -176,7 +176,13 @@ export { releaseCredit } from './commands/sales/release-credit';
 export { cancelSalesOrder } from './commands/sales/cancel-order';
 export { recordDealerOutstanding, setDealerTerms } from './commands/sales/dealer-credit';
 export { setTarget } from './commands/sales/set-target';
-export { myProgress, targetsScreen, teamProgress, currentStarts } from './queries/sales/targets';
+export {
+  myProgress,
+  targetsGrid,
+  targetsScreen,
+  teamProgress,
+  currentStarts,
+} from './queries/sales/targets';
 export {
   homeCaller,
   homeCredit,
@@ -1915,7 +1921,17 @@ export {
   readIncentiveStatements,
   readJobCostVariance,
   readsEveryStatement,
+  // The report pages and the one library (docs/runs/phase7/vs-insight.md).
+  readJobCostsAgainstBudget,
+  readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
+  readOrdersConfirmed,
+  readReportBefore,
+  readReportPage,
+  reportLibrary,
 } from './queries/reports/index';
+// The days a choice of period names, for a page to say before it has read them.
+export { chosenPeriod } from './queries/reports/shared';
 // RP1b: the Executive home's margin on jobs and project margins.
 export { homeMargins, homeMarginsGroup, marginsPeriod, readsMargins } from './queries/home/margins';
 // J9 visit booking (docs/03-roadmap-appendix/phase4.md §8.2).

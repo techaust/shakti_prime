@@ -17,7 +17,6 @@ const STILL_IN_ONE_LUMP = [
   'admin/agents/runs/[id]/page.tsx',
   'admin/agents/runs/page.tsx',
   'admin/agents/shadow/page.tsx',
-  'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',
   'inventory/surplus/page.tsx',
   'leads/board/page.tsx',
@@ -26,9 +25,6 @@ const STILL_IN_ONE_LUMP = [
   'orders/new/page.tsx',
   'quotes/[entityId]/[quoteId]/page.tsx',
   'quotes/new/page.tsx',
-  'reports/[report]/page.tsx',
-  'reports/job-cost-variance/page.tsx',
-  'targets/page.tsx',
 ];
 
 const pages = (dir: string): string[] =>

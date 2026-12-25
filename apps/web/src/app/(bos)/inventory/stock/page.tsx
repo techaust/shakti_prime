@@ -194,15 +194,15 @@ async function moreItems(view: View, entityId: number | undefined): Promise<More
     label: t('download'),
   };
   return [
-    { id: 'reports', label: t('reports'), href: '/inventory/reports' },
+    { id: 'reports', label: t('reports'), href: '/reports' },
     entityId === undefined
       ? {
           ...download,
-          href: '/inventory/reports/stock-on-hand',
+          href: '/reports/stock-on-hand',
         }
       : {
           ...download,
-          href: withQuery('/inventory/reports/stock-on-hand', {
+          href: withQuery('/reports/stock-on-hand', {
             company: String(entityId),
             belowReorder: view === 'low' ? '1' : undefined,
           }),

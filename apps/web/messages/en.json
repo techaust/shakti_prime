@@ -10523,9 +10523,6 @@
   },
   "targets": {
     "title": "Targets",
-    "intro": "Set what each caller and each team is aiming for: calls, leads qualified, orders confirmed and kW sold. Progress shows on their home page as they work.",
-    "introCompany": "Set what each caller and each team of {company} is aiming for. Progress shows on their home page as they work.",
-    "companyLabel": "Company",
     "metric": {
       "calls": "Calls",
       "qualified": "Leads qualified",
@@ -10541,63 +10538,106 @@
       "caller": "Caller",
       "team": "Team"
     },
-    "form": {
-      "heading": "Set a target",
-      "noSubjects": "There are no callers or teams to set a target for yet. Ask an Executive to make a team and add the callers to it.",
-      "subject": "For",
-      "subjectChoose": "Choose a caller or a team",
-      "subjectMissing": "Choose who the target is for.",
-      "teams": "Teams",
-      "callers": "Callers",
-      "metric": "What to count",
-      "period": "Every",
-      "from": "Starting",
-      "fromHelper": "The target holds for this period and every one after it, until you set a new one.",
-      "thisPeriod": {
-        "day": "Today ({date})",
-        "week": "This week, from {date}",
-        "month": "This month, from {date}"
+    "about": "{company}, {days}. A target holds from then on, until you change it. Clear a box to take it away.",
+    "weekOf": "the week from {date}",
+    "lengths": {
+      "label": "How long a target runs",
+      "day": "Each day",
+      "week": "Each week",
+      "month": "Each month"
+    },
+    "choices": {
+      "label": "Whose targets, and when",
+      "company": "Company",
+      "when": "When",
+      "current": {
+        "day": "Today",
+        "week": "This week",
+        "month": "This month"
       },
-      "nextPeriod": {
-        "day": "Tomorrow ({date})",
-        "week": "Next week, from {date}",
-        "month": "Next month, from {date}"
+      "next": {
+        "day": "Tomorrow",
+        "week": "Next week",
+        "month": "Next month"
       },
-      "value": "Target",
-      "valueHelper": "A number, such as 40 calls or 12.5 kW. Enter 0 to take a target away.",
-      "valueInvalid": "Enter a number with at most two decimals, such as 40 or 12.5.",
-      "save": "Save target",
-      "saved": "The target is saved.",
-      "removed": "The target is taken away.",
-      "noSubjectsMake": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in People.",
+      "offline": "There is no internet connection, so the targets stay as they are. Choose again once you are back online."
+    },
+    "mark": {
+      "working_days": "The mark shows where each should be today, by the working days gone.",
+      "calendar_days": "The mark shows where each should be today, by the days gone."
+    },
+    "grid": "Targets for each person and team",
+    "for": "For",
+    "people": "{count, plural, =0 {Nobody in it yet} one {1 person} other {{shown} people}}",
+    "caller": "Caller",
+    "box": "{name}, {metric}: target",
+    "soFar": "{count} so far",
+    "noTarget": "No target",
+    "met": "Met",
+    "behind": "Behind",
+    "was": "Was {value}",
+    "add": "Add a target",
+    "addFor": "Add a target for {name}",
+    "wrong": "Enter a number with at most two decimals, such as 40 or 12.5.",
+    "save": "{count, plural, one {Save 1 change} other {Save {shown} changes}}",
+    "saved": "{count, plural, one {The target is saved.} other {{shown} targets are saved.}}",
+    "someLeft": "{saved, plural, =0 {Nothing is saved.} one {1 target is saved.} other {{saved} targets are saved.}} {left, plural, one {1 box is not, and says why.} other {{left} boxes are not, and say why.}}",
+    "remove": {
+      "ask": "{count, plural, one {Take away this target?} other {Take away {shown} targets?}}",
+      "detail": "{names}. From {date} on, there is no target. What was done still counts.",
+      "confirm": "Take away",
+      "keep": "Keep them",
+      "failed": "The question did not open. Try again."
+    },
+    "copy": {
+      "button": {
+        "current": {
+          "day": "Copy yesterday",
+          "week": "Copy last week",
+          "month": "Copy last month"
+        },
+        "next": {
+          "day": "Copy today",
+          "week": "Copy this week",
+          "month": "Copy this month"
+        }
+      },
+      "ask": {
+        "day": "Copy the targets of {when}?",
+        "week": "Copy the targets of {when}?",
+        "month": "Copy {when}'s targets?"
+      },
+      "detail": "Targets carry over by themselves, so this only brings back {filled, plural, one {the one} other {the {filledText}}} that changed since {date}. {filled, plural, one {It fills its box} other {They fill their boxes}} below. Nothing changes for the team until you save.",
+      "confirm": "Fill the boxes",
+      "keep": "Keep these",
+      "nothing": "Every target of {date} still stands, so there is nothing to copy.",
+      "none": "No target stood on {date}, so there is nothing to copy.",
+      "filled": "{count, plural, one {1 box is filled.} other {{shown} boxes are filled.}} Save to put them in place."
+    },
+    "nobody": {
+      "askExecutive": "There are no callers or teams to set a target for yet. Ask an Executive to make a team and add the callers to it.",
+      "makeTeam": "There are no callers or teams to set a target for yet. Make a team first, then add each caller to it in People.",
       "openTeams": "Open Teams"
     },
-    "current": {
-      "heading": "Targets now",
-      "caption": "Targets in force today",
-      "empty": "No targets are set yet. Choose who it is for and what to count above.",
-      "emptyNobody": "No targets are set yet."
-    },
-    "history": {
-      "heading": "Recently set",
-      "intro": "The 30 targets set most recently, newest first. A newer target replaces an older one from its starting date.",
-      "caption": "Targets set, newest first",
-      "empty": "Nothing has been set yet."
-    },
-    "table": {
-      "subject": "For",
-      "metric": "Counts",
-      "period": "Every",
-      "from": "Starting",
-      "value": "Target",
-      "setByHeading": "Set by",
-      "setBy": "{name}, {time}",
-      "removedValue": "Taken away",
-      "unknownPerson": "Someone no longer here",
-      "scope": {
-        "caller": "Caller",
-        "team": "Team"
-      }
+    "truncated": "Only the first {count} callers are listed. A team's own figures count everybody.",
+    "failed": "The targets did not open",
+    "changed": {
+      "title": "Changed lately",
+      "caption": "Targets changed lately, newest first",
+      "empty": "No target has been set yet.",
+      "columns": {
+        "target": "Target",
+        "length": "For",
+        "from": "From",
+        "was": "Was",
+        "now": "Now",
+        "by": "Changed by"
+      },
+      "target": "{name}, {metric}",
+      "noName": "Someone no longer here",
+      "none": "No target",
+      "takenAway": "Taken away",
+      "by": "{name}, <day>{date}</day>"
     }
   },
   "converters": {
@@ -15600,86 +15640,12 @@
   },
   "reports": {
     "title": "Reports",
-    "intro": "Figures for one company over a period, counted from the records you can see.",
-    "library": "Reports you can open",
-    "libraryEmpty": "None of the reports covers the work your role sees. Ask an Executive if you need one.",
-    "entries": {
-      "funnel": {
-        "title": "Leads by source, campaign and caller",
-        "line": "Leads that came in during the period, and how many were qualified, quoted, won and lost."
-      },
-      "ad_roi": {
-        "title": "Results by source and campaign",
-        "line": "Leads from each source and campaign, those won, and the orders confirmed from them."
-      },
-      "quote_to_order": {
-        "title": "Quotes to orders",
-        "line": "Quotes sent to customers in the period (replaced quotes left out), those accepted, and the orders confirmed from them."
-      },
-      "fulfilment": {
-        "title": "Time to deliver orders",
-        "line": "Orders confirmed in the period, the days from confirming each to its last delivery, and how long the open ones have waited."
-      },
-      "project_cycle": {
-        "title": "Days per project step",
-        "line": "For projects started in the period, how many days each step took after the step before it, and how long each subsidy approval took to be answered."
-      },
-      "loan_status": {
-        "title": "Customer loans by status",
-        "line": "Loans applied for in the period, where each stands now, and how long the oldest has waited there."
-      },
-      "subsidy_status": {
-        "title": "Subsidy applications by stage",
-        "line": "PM Surya Ghar applications opened in the period, the stage each is at now, and how long the oldest has waited there."
-      },
-      "stock_valuation": {
-        "title": "Stock value",
-        "line": "What one company's stock is worth at the close of a date, per hub and category."
-      },
-      "ageing": {
-        "title": "Payments due by age",
-        "line": "What each customer still owes, by how long ago it fell due."
-      },
-      "job_cost_variance": {
-        "title": "Job costs against budget",
-        "line": "Each job's material against its budget, its other costs, what was invoiced in Tally without GST, and the margin, for orders confirmed in the period."
-      },
-      "incentive_statements": {
-        "title": "Incentive statements",
-        "line": "What each person and referral partner earned in a closed month, and how much is released, waiting or taken back."
-      }
-    },
-    "noSpend": "Spending on adverts is not kept here, so this report shows where leads and orders came from, not what they cost.",
-    "filters": "Choose the company, dates and grouping",
-    "company": "Company",
-    "from": "From",
-    "to": "To",
-    "groupBy": "Group by",
-    "segment": "Business line",
-    "allSegments": "All business lines",
-    "apply": "Show report",
     "download": "Download file",
     "downloaded": "The file is saved in your downloads.",
     "fileName": "{report} {from} to {to}.csv",
-    "dateMissing": "Enter the date as DD-MM-YYYY.",
-    "periodBackwards": "The end date is before the start date.",
-    "periodTooLong": "A report covers at most one year. Choose a shorter period.",
     "truncated": "Only the largest {count} rows are shown. Choose a shorter period to see every row.",
-    "empty": "Nothing to show for this period.",
-    "projectsStarted": "Projects started in the period: {count}",
     "quotesWithoutSentTime": "{count, plural, one {At least {shown} quote made in the period was sent before sending dates were kept, so it is not counted here.} other {At least {shown} quotes made in the period were sent before sending dates were kept, so they are not counted here.}} Quotes from that time that have since expired or been withdrawn may have been sent too, and are not in this number.",
     "totals": "All",
-    "totalOf": "{column}, all",
-    "caption": {
-      "funnel": "Leads by group",
-      "ad_roi": "Leads and orders by source and campaign",
-      "quote_to_order": "Quotes and orders by group",
-      "fulfilment": "Orders and days to deliver by business line",
-      "project_cycle": "Days per project step",
-      "subsidyGates": "Days for each subsidy approval",
-      "loan_status": "Customer loans by status",
-      "subsidy_status": "Subsidy applications by stage"
-    },
     "groups": {
       "source": "Source",
       "campaign": "Campaign",
@@ -15701,7 +15667,7 @@
       "leads": "Leads",
       "qualified": "Qualified",
       "quoted": "Quoted",
-      "won": "Won",
+      "won": "Leads that ordered",
       "lost": "Lost",
       "source": "Source",
       "campaign": "Campaign",
@@ -15715,8 +15681,8 @@
       "done": "Done",
       "skipped": "Skipped",
       "open": "Still open",
-      "medianDays": "Usual days (median)",
-      "p90Days": "Days for 9 in 10 orders",
+      "medianDays": "Usual days",
+      "p90Days": "Days 9 in 10 orders took up to",
       "state": "Status",
       "loans": "Loans",
       "oldestDays": "Days the oldest has waited",
@@ -15729,26 +15695,13 @@
       "returned": "Returned",
       "waiting": "Waiting for approval",
       "notSent": "Not sent yet",
-      "answerDays": "Usual days from sending to answer (median)"
+      "answerDays": "Usual days from sending to an answer",
+      "slowDays": "Days 9 in 10 projects took up to",
+      "waitingNow": "Waiting there now"
     },
     "jobCostVariance": {
-      "filters": "Choose the company, dates and what to show",
-      "view": "Show",
-      "views": {
-        "job": "Each job",
-        "segment": "Totals by business line",
-        "engineer": "Totals by engineer"
-      },
-      "allSegments": "All business lines",
       "noSegment": "No business line",
       "noEngineer": "No engineer visited",
-      "revenueNote": "Revenue is what was invoiced in Tally, without GST, less credit notes. The margin is revenue less the job's costs. In the totals, the budget and the material against it count only jobs with a full budget, and the revenue and the margin only jobs with revenue.",
-      "engineerNote": "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
-      "caption": {
-        "job": "Jobs confirmed in the period, newest first",
-        "segment": "Jobs added up by business line",
-        "engineer": "Jobs added up by engineer"
-      },
       "totalsTitle": "Every job in the period",
       "hidden": "Not shown to you",
       "columns": {
@@ -17744,37 +17697,6 @@
     "nothing": "Nothing waits here now."
   },
   "inventoryReports": {
-    "title": "Stock reports",
-    "intro": "Stock, movements, ageing, backorders and purchase orders, one company at a time.",
-    "library": "Reports",
-    "entries": {
-      "stock_on_hand": {
-        "title": "Stock on hand",
-        "line": "What each hub holds of each item, by category, with what is free and in quarantine."
-      },
-      "movements": {
-        "title": "Stock movements",
-        "line": "How much moved for each reason in a period, and each movement of one reason."
-      },
-      "ageing": {
-        "title": "Stock ageing",
-        "line": "Each item held, with its last movement and the days since, oldest first."
-      },
-      "backorders": {
-        "title": "Backorders",
-        "line": "What confirmed orders still wait for, oldest first, with the date stock is expected."
-      },
-      "purchase_orders": {
-        "title": "Purchase orders and receipts",
-        "line": "Orders made in a period against what was received, for each vendor, and the orders and receipts the overview counts."
-      },
-      "valuation": {
-        "title": "Stock value",
-        "line": "What the stock was worth at the end of a day, at its own costs."
-      }
-    },
-    "filters": "Filters",
-    "company": "Company",
     "hub": "Hub",
     "allHubs": "All hubs",
     "category": "Category",
@@ -17785,8 +17707,6 @@
     "allItems": "All items",
     "belowReorderOnly": "Below reorder level only",
     "noMovementOnly": "No movement in {days} days only",
-    "from": "From",
-    "to": "To",
     "reason": "Kind of movement",
     "allReasons": "Each kind, counted",
     "view": "Show",
@@ -17797,7 +17717,6 @@
       "awaiting_approval": "Waiting for approval",
       "received_today": "Goods received today"
     },
-    "apply": "Show report",
     "columns": {
       "code": "Code",
       "item": "Item",
@@ -17847,8 +17766,18 @@
       "posted": "In stock",
       "reversed": "Reversed"
     },
-    "period": "From {from} to {to}",
     "empty": "Nothing matches these filters.",
+    "emptyOf": {
+      "stock_on_hand": "No stock is recorded here yet.",
+      "ageing": "No stock is recorded here yet.",
+      "backorders": "No order waits for stock.",
+      "movements": "No stock moved in these days.",
+      "vendors": "No purchase orders in these days.",
+      "overdue": "No purchase order is overdue.",
+      "reorder_alerts": "No reorder alert is open.",
+      "awaiting_approval": "Besides the reorder alerts, no purchase order waits for approval.",
+      "received_today": "No goods were received today."
+    },
     "firstPage": "First page",
     "nextPage": "Next page",
     "pages": "Pages of the report",
@@ -17964,6 +17893,391 @@
         "name": "Assistants",
         "about": "What each assistant may do, and its cost"
       }
+    }
+  },
+  "reportPages": {
+    "back": "Reports",
+    "library": {
+      "find": "Find a report",
+      "nothingFound": "No report matches these letters.",
+      "empty": "Reports are for managers. Your own figures are on Home.",
+      "home": "Go to Home",
+      "groups": {
+        "sales": "Sales",
+        "stock": "Stock",
+        "projects": "Projects",
+        "money": "Money",
+        "people": "People"
+      },
+      "dates": {
+        "period": "Over a period",
+        "now": "As of now",
+        "day": "On a day",
+        "month": "By month"
+      },
+      "reports": {
+        "leads_and_orders": {
+          "name": "Where leads and orders come from",
+          "line": "By source, campaign, caller or business line."
+        },
+        "quote_to_order": {
+          "name": "Quotes to orders",
+          "line": "How many quotes were accepted, and how many became orders."
+        },
+        "fulfilment": {
+          "name": "Time to deliver orders",
+          "line": "Days from confirming an order to its last delivery, and what is still open."
+        },
+        "stock_on_hand": {
+          "name": "Stock on hand",
+          "line": "What each hub holds of each item, and what is free to sell."
+        },
+        "backorders": {
+          "name": "Orders waiting for stock",
+          "line": "What confirmed orders still wait for, and when it is due in."
+        },
+        "stock_ageing": {
+          "name": "Stock that has not moved",
+          "line": "Each item with the days since it last moved."
+        },
+        "movements": {
+          "name": "Stock movements",
+          "line": "What came in, went out and changed place, and why."
+        },
+        "stock_valuation": {
+          "name": "Stock value",
+          "line": "What the stock was worth at the end of a day."
+        },
+        "purchase_orders": {
+          "name": "Purchase orders and receipts",
+          "line": "What was ordered from each vendor against what arrived."
+        },
+        "job_cost_variance": {
+          "name": "Job costs against budget",
+          "line": "Which jobs used more material than planned, and their margin."
+        },
+        "project_cycle": {
+          "name": "Days for each project step",
+          "line": "Where projects wait longest, in the order the work is done."
+        },
+        "subsidy_status": {
+          "name": "Subsidy applications",
+          "line": "How many are at each stage, and how long the oldest has waited."
+        },
+        "payments_due": {
+          "name": "Payments due by age",
+          "line": "What each customer owes, by how long ago it fell due."
+        },
+        "loan_status": {
+          "name": "Customer loans",
+          "line": "Where each loan stands with the lender."
+        },
+        "incentive_statements": {
+          "name": "Incentive statements",
+          "line": "What each person and partner earned in a closed month."
+        }
+      }
+    },
+    "choices": {
+      "label": "What this report shows",
+      "company": "Company",
+      "period": "Dates",
+      "periods": {
+        "this_month": "This month",
+        "last_month": "Last month",
+        "last_3_months": "Last 3 months",
+        "dates": "Choose dates"
+      },
+      "dates": "{from} to {to}",
+      "from": "From",
+      "to": "To",
+      "datesHelper": "The figures change as soon as a date is complete.",
+      "dateMissing": "Enter the date as DD-MM-YYYY.",
+      "backwards": "The last date is before the first. Choose a date from {from}.",
+      "tooLong": "A report covers one year at most. Choose a start date from {earliest}.",
+      "segment": "Business line",
+      "allSegments": "All business lines",
+      "kind": "Kind of project",
+      "kinds": {
+        "farmer_pumps": "Farmer pumps",
+        "residential_rooftop": "Home rooftop solar",
+        "commercial_epc": "Commercial solar projects",
+        "surya_ghar": "PM Surya Ghar"
+      },
+      "done": "Show the figures",
+      "close": "Close",
+      "failed": "The choices did not open. Try again.",
+      "offline": "There is no internet connection, so the figures stay as they are. Choose again once you are back online."
+    },
+    "about": "{company}, <day>{from}</day> to <day>{to}</day>",
+    "aboutJobs": "{company}, orders confirmed <day>{from}</day> to <day>{to}</day>",
+    "aboutNow": "{company}, as of now",
+    "waitingDates": "The figures appear here as soon as the dates are right.",
+    "reading": "Reading the report",
+    "failed": {
+      "title": "This report did not open",
+      "detail": "Your choices are kept. Try again in a minute.",
+      "reference": "If it happens again, tell your manager this reference: {reference}",
+      "retry": "Try again"
+    },
+    "tabs": {
+      "label": "Ways to see this report",
+      "source": "Source",
+      "campaign": "Campaign",
+      "caller": "Caller",
+      "segment": "Business line",
+      "over": "Over budget",
+      "job": "All jobs",
+      "bySegment": "By business line",
+      "engineer": "By engineer",
+      "ofFirst": "{count} of the first {read}",
+      "first": "the first {read}",
+      "overSpoken": "{n, plural, one {job over its budget} other {jobs over their budget}}"
+    },
+    "than": {
+      "this_month": "by this day last month",
+      "last_month": "in the month before",
+      "last_3_months": "in the 3 months before",
+      "dates": "{days, plural, one {the day before} other {in the {days} days before}}"
+    },
+    "compare": {
+      "reading": "Reading the days before",
+      "failed": "The days before did not open",
+      "nothing": "Nothing in the days before",
+      "noFigure": "Nothing to compare",
+      "up": {
+        "count": "{by} more",
+        "money": "{by} more",
+        "days": "{n, plural, one {{by} day longer} other {{by} days longer}}"
+      },
+      "down": {
+        "count": "{by} fewer",
+        "money": "{by} less",
+        "days": "{n, plural, one {{by} day quicker} other {{by} days quicker}}"
+      },
+      "same": "The same",
+      "first": "{moved} than {than}",
+      "firstSame": "The same as {than}",
+      "named": "Set beside {from} to {to}.",
+      "longer": {
+        "leads": "Those leads have had longer to become orders.",
+        "quotes": "Those quotes have had longer to become orders.",
+        "orders": "Those orders have had longer to be delivered.",
+        "projects": "Those projects have had longer to finish their steps."
+      },
+      "nothingShort": "Nothing before"
+    },
+    "say": {
+      "noLeads": "No leads came in during these days.",
+      "mostOrders": "{name} brought the most orders, <b>{ordersText} from {leads, plural, one {{leadsText} lead} other {{leadsText} leads}}</b>.",
+      "mostOrdered": "{name} had the most leads that ordered, <b>{ordersText} of {leadsText}</b>.",
+      "ordersFromLeads": "<b>{orders, plural, one {{ordersText} order} other {{ordersText} orders}}</b> came from {leads, plural, one {{leadsText} lead} other {{leadsText} leads}}.",
+      "leadsThatOrdered": "<b>{wonText} of {leads, plural, one {{leadsText} lead} other {{leadsText} leads}}</b> ordered.",
+      "noOrdersYet": "{leads, plural, one {{leadsText} lead came in, and it has not brought an order yet.} other {{leadsText} leads came in, and none has brought an order yet.}}",
+      "noneOrderedYet": "{leads, plural, one {{leadsText} lead came in, and it has not ordered yet.} other {{leadsText} leads came in, and none has ordered yet.}}",
+      "mostLeads": "{name} brought the most leads, {leadsText}.",
+      "hadMostLeads": "{name} had the most leads, {leadsText}.",
+      "alsoMostLeads": "It also brought the most leads.",
+      "alsoHadMostLeads": "{name} also had the most leads.",
+      "noSource": "{leadsText} of {allText} leads have no source.",
+      "noCampaign": "{leadsText} of {allText} leads have no campaign.",
+      "noCaller": "{leadsText} of {allText} leads have nobody assigned.",
+      "noQuotes": "No quotes were sent in these days.",
+      "noQuoteOrdered": "{quotes, plural, one {{quotesText} quote was sent, and it is not an order yet.} other {{quotesText} quotes were sent, and none is an order yet.}}",
+      "quotesOrdered": "<b>{ordersText} of {quotes, plural, one {{quotesText} quote} other {{quotesText} quotes}}</b> became orders.",
+      "noOrders": "No orders were confirmed in these days.",
+      "noneDelivered": "{orders, plural, one {{ordersText} order was confirmed, and it is not delivered in full yet.} other {{ordersText} orders were confirmed, and none is delivered in full yet.}}",
+      "usualDelivery": "Orders usually took <b>{usual, plural, =0 {less than a day} one {{usualText} day} other {{usualText} days}}</b>, and 9 in 10 took no longer than {slow, plural, =0 {a day} one {{slowText} day} other {{slowText} days}}.",
+      "ordersOpen": "{open, plural, one {{openText} order is still open, for } other {{openText} orders are still open, the oldest for }}{oldest, plural, =0 {less than a day} one {{oldestText} day} other {{oldestText} days}}.",
+      "noProjects": "No projects of this kind started in these days.",
+      "projectsStarted": "{projects, plural, one {{projectsText} project started in these days.} other {{projectsText} projects started in these days.}}",
+      "noStepDone": "{projects, plural, one {{projectsText} project started, and no step of it is done yet.} other {{projectsText} projects started, and no step is done yet.}}",
+      "slowestStep": "Projects wait longest for <b>{name}</b>: usually {usual, plural, =0 {less than a day} one {{usualText} day} other {{usualText} days}}, and {slowText} for the slow ones.",
+      "slowestApproval": "<b>{name}</b> takes the longest to be answered: usually {usual, plural, =0 {less than a day} one {{usualText} day} other {{usualText} days}}.",
+      "waitFromBefore": "{projects, plural, one {{projectsText} project that started on another day waits at a step now.} other {{projectsText} projects that started on other days wait at a step now.}}",
+      "nobodyWaits": "No project waits there now.",
+      "waitThere": "{projects, plural, one {{projectsText} project waits there now.} other {{projectsText} projects wait there now.}}",
+      "noLoans": "No loans were applied for in these days.",
+      "noLoanWaits": "{all, plural, one {{allText} loan was applied for, and it no longer waits for the lender.} other {{allText} loans were applied for, and none waits for the lender now.}}",
+      "loansWait": "<b>{waitingText} of {all, plural, one {{allText} loan} other {{allText} loans}}</b> {waiting, plural, one {waits} other {wait}} for the lender, the oldest for {oldest, plural, =0 {less than a day} one {{oldestText} day} other {{oldestText} days}}.",
+      "noApplications": "No applications were opened in these days.",
+      "noApplicationWaits": "{all, plural, one {{allText} application was opened, and it is completed or cancelled.} other {{allText} applications were opened, and all are completed or cancelled.}}",
+      "applicationsWait": "<b>{waitingText} of {all, plural, one {{allText} application} other {{allText} applications}}</b> {waiting, plural, one {is} other {are}} not completed, the oldest at its stage for {oldest, plural, =0 {less than a day} one {{oldestText} day} other {{oldestText} days}}.",
+      "noJobs": "No orders were confirmed in these days.",
+      "noFullBudgets": "{jobs, plural, one {The one job has no full budget, so it cannot be compared.} other {None of the {jobsText} jobs has a full budget, so they cannot be compared.}}",
+      "jobsWithin": "{jobs, plural, one {The one job with a full budget kept to it.} other {All {jobsText} jobs with a full budget kept to it.}}",
+      "jobsOver": "{overText} of {jobs, plural, one {{jobsText} job} other {{jobsText} jobs}} used more material than {jobs, plural, one {its} other {their}} budget, <b>{overBy} together</b>.",
+      "firstJobsWithin": "Of the first {readText} jobs, all {jobsText} with a full budget kept to it.",
+      "firstJobsOver": "Of the first {readText} jobs, {overText} used more material than {over, plural, one {its} other {their}} budget, <b>{overBy} together</b>.",
+      "jobsConfirmed": "{jobs, plural, one {<b>{jobsText} job</b> was} other {<b>{jobsText} jobs</b> were}} confirmed in these days.",
+      "jobsNotInvoiced": "{jobs, plural, one {{jobsText} is not invoiced yet, so its costs are left out of the margin.} other {{jobsText} are not invoiced yet, so their costs are left out of the margin.}}",
+      "jobsCredited": "{jobs, plural, one {{jobsText} was credited in full, so it is left out of the margin.} other {{jobsText} were credited in full, so they are left out of the margin.}}",
+      "stepsQuick": "Every step done so far usually took less than a day."
+    },
+    "figures": {
+      "leads": "Leads",
+      "orders": "Orders from these leads",
+      "ordersValue": "Value of orders from these leads",
+      "per100Leads": "Orders from 100 leads",
+      "noLeads": "No leads yet",
+      "quotes": "Quotes sent",
+      "accepted": "Accepted",
+      "quoteOrders": "Orders",
+      "per100Quotes": "Orders from 100 quotes",
+      "noQuotes": "No quotes yet",
+      "confirmed": "Orders confirmed",
+      "delivered": "Delivered in full",
+      "usual": "Usual days",
+      "slow": "9 in 10 orders took up to",
+      "days": "{n, plural, =0 {Under a day} one {{nText} day} other {{nText} days}}",
+      "noneYet": "None yet",
+      "projects": "Projects started",
+      "loans": "Loans applied for",
+      "waiting": "Waiting now",
+      "applications": "Applications opened",
+      "shareOf": "{part} of {all}",
+      "every": "{n, plural, one {The only one} other {All of them}}",
+      "loansEnded": "Paid out or turned down",
+      "applicationsEnded": "Completed or cancelled",
+      "inThese": "In these days"
+    },
+    "chart": {
+      "name": "Step",
+      "number": "How many",
+      "leadsTitle": "How far the leads went",
+      "leads": "Leads",
+      "qualified": "Qualified",
+      "quoted": "Quoted",
+      "won": "Leads that ordered",
+      "quotesTitle": "How far the quotes went",
+      "quotes": "Quotes sent",
+      "accepted": "Accepted",
+      "quoteOrders": "Became orders",
+      "before": "{n} before",
+      "daysTitle": "Days, step by step",
+      "deliveryTitle": "Days to deliver, by business line",
+      "approvalsTitle": "Days for each approval",
+      "daysSummary": "The thick line is the usual days: half take less. The thin one is the slow ones: 1 in 10 takes longer.",
+      "days": "{n, plural, =0 {Under a day} one {{nText} day} other {{nText} days}}",
+      "slow": "slow ones {n, plural, =0 {under a day} one {{nText} day} other {{nText} days}}",
+      "daysHeading": "Usual days",
+      "standsTitle": "Where they stand now",
+      "standsSummary": "Each counts once, where it stands today.",
+      "jobsTitle": "Material used for each ₹100 of budget",
+      "jobsSummary": "₹100 is exactly the budget. The furthest over stands first.",
+      "job": "Job",
+      "used": "Material used",
+      "usedText": "₹{n}",
+      "jobsLeft": "{n, plural, one {1 more job is in the table below.} other {{shown} more jobs are in the table below.}}",
+      "empty": "Nothing to show for these days.",
+      "besideSummary": "The thick line is these days, the thin one the days before.",
+      "leadsAlone": "Each line counts the leads that got that far.",
+      "quotesAlone": "Each line counts the quotes that got that far."
+    },
+    "table": {
+      "leadsOf": "{n, plural, one {{shown} lead} other {{shown} leads}}",
+      "ordersOf": "{n, plural, =0 {No orders} one {{shown} order worth {value}} other {{shown} orders worth {value}}}",
+      "ordersConfirmed": "{n, plural, one {{shown} order confirmed} other {{shown} orders confirmed}}",
+      "usuallyTook": "usually {n, plural, =0 {under a day} one {{nText} day} other {{nText} days}}",
+      "noneDelivered": "none delivered in full yet",
+      "title": "The same, in figures",
+      "caption": "{report}, in figures",
+      "all": "All",
+      "columns": {
+        "leads": "Leads",
+        "qualified": "Qualified",
+        "quoted": "Quoted",
+        "won": "Leads that ordered",
+        "orders": "Orders from these leads",
+        "lost": "Lost",
+        "per100Leads": "Orders from 100 leads",
+        "ordersValue": "Value of orders from these leads",
+        "quotes": "Quotes sent",
+        "accepted": "Accepted",
+        "per100Quotes": "Orders from 100 quotes",
+        "confirmed": "Orders confirmed",
+        "delivered": "Delivered in full",
+        "usual": "Usual days",
+        "slow": "9 in 10 took up to",
+        "open": "Still open",
+        "oldestOpen": "Oldest open, days",
+        "step": "Step",
+        "slowOnes": "Slow ones",
+        "usualBefore": "Usual days before",
+        "waitingNow": "Waiting there now",
+        "approval": "Approval",
+        "approved": "Approved",
+        "returned": "Returned",
+        "waitingAnswer": "Waiting for an answer",
+        "notSent": "Not sent yet",
+        "answerDays": "Usual days to an answer",
+        "state": "Status",
+        "loans": "Loans",
+        "stage": "Stage",
+        "applications": "Applications",
+        "oldest": "The oldest has waited"
+      },
+      "projects": "{n, plural, one {{nText} project} other {{nText} projects}}",
+      "nobody": "None",
+      "none": "None yet",
+      "showAll": "Show all {count}",
+      "firstOnly": "The first {count} are shown."
+    },
+    "notes": {
+      "ordersOfLeads": "These are the orders of the leads that came in during these days, whenever the order was confirmed.",
+      "confirmed": "<b>{orders, plural, one {{ordersText} order} other {{ordersText} orders}} worth {value}</b> {orders, plural, one {was} other {were}} confirmed in these days.",
+      "confirmedLine": "For {line}, <b>{orders, plural, one {{ordersText} order} other {{ordersText} orders}} worth {value}</b> {orders, plural, one {was} other {were}} confirmed in these days.",
+      "noneConfirmed": "No order was confirmed in these days.",
+      "noneConfirmedLine": "For {line}, no order was confirmed in these days.",
+      "seeConfirmed": "See the orders confirmed in these days",
+      "noSpend": "Spending on adverts is not kept here, so this shows where leads and orders came from, not what they cost.",
+      "leadsThatOrdered": "A lead with two orders counts once under Leads that ordered and twice under Orders from these leads.",
+      "approvals": "These projects follow stages and approvals in place of steps, so no steps are listed."
+    },
+    "jobs": {
+      "overTitle": "Jobs over budget",
+      "allTitle": "All jobs",
+      "segmentTitle": "Jobs added up by business line",
+      "engineerTitle": "Jobs added up by engineer",
+      "order": "order {number}",
+      "project": "project {number}",
+      "columns": {
+        "job": "Job",
+        "segment": "Business line",
+        "engineer": "Engineer",
+        "jobs": "Jobs",
+        "budget": "Budget",
+        "material": "Material used",
+        "over": "Over by",
+        "other": "Other costs",
+        "invoiced": "Invoiced",
+        "margin": "Margin",
+        "against": "Material against budget",
+        "project": "Project"
+      },
+      "withinBudget": "Within budget",
+      "noFullBudget": "No full budget",
+      "notInvoiced": "Not yet",
+      "afterInvoice": "After the invoice",
+      "credited": "Credited in full",
+      "noMargin": "no margin without an invoice",
+      "totals": "Every job in these days",
+      "noneOver": "No job in these days went over its budget.",
+      "noFull": "{n, plural, one {1 more job has no full budget, so it is not counted here.} other {{shown} more jobs have no full budget, so they are not counted here.}}",
+      "seeAll": "See all jobs",
+      "firstOnly": "These are the first {count} jobs of these days, the newest first. Choose fewer days to see every one.",
+      "revenue": "Invoiced is what was invoiced in Tally, without GST, less credit notes. The margin is that less the job's costs.",
+      "sums": "The budget and the material count only jobs with a full budget. The invoiced sum and the margin count only jobs that are invoiced.",
+      "engineers": "A job counts in full under each engineer who visited it, so these may add up to more than the company's total.",
+      "nameHidden": "Name not shown",
+      "open": "Open this job",
+      "overOf": "<b>{over} over</b> its budget of {budget}",
+      "count": "{n, plural, one {{shown} job} other {{shown} jobs}}",
+      "marginOf": "margin {margin}"
+    },
+    "more": {
+      "label": "More for this report",
+      "adRoi": "Download orders by campaign"
     }
   },
   "formPage": {

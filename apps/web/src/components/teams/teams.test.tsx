@@ -12,7 +12,7 @@ import en from '../../../messages/en.json';
 import { peopleHref } from '../../screens/people';
 import type { RoleChoices } from '../../screens/user-roles';
 import { CallersTable } from '../calling/team-queues';
-import { TargetsScreen } from '../targets/targets-screen';
+import { NobodyHere, type NobodyToTarget } from '../targets/nobody-here';
 import { RolesField } from '../users/roles-field';
 import { moveLeadsCompanies } from '../users/move-leads';
 import { LeadsLeft } from './team-people-sheet';
@@ -264,27 +264,11 @@ describe('an empty screen that needs a team', () => {
   });
 
   it('says on Targets what the viewer can do about it', () => {
-    const starts = { day: '2026-12-23', week: '2026-12-21', month: '2026-12-01' };
-    const targets = (nobody: 'make_team' | 'ask_executive' | 'not_in_team') =>
-      render(
-        <TargetsScreen
-          data={{
-            entityId: 1,
-            subjects: [],
-            current: [],
-            history: [],
-            periodStarts: starts,
-            nextStarts: starts,
-          }}
-          nobody={nobody}
-        />,
-      );
+    const targets = (why: NobodyToTarget) => render(<NobodyHere why={why} />);
     expect(targets('make_team')).toContain('href="/admin/teams"');
     expect(targets('ask_executive')).toContain('Ask an Executive to make a team');
     expect(targets('ask_executive')).not.toContain('/admin/teams');
     expect(targets('not_in_team')).toContain('You are not in a team yet.');
-    // There is no form above to choose in.
-    expect(targets('not_in_team')).not.toContain('count above');
   });
 });
 

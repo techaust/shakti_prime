@@ -4,6 +4,7 @@ import {
   hasGrant,
   type HomeLaneDto,
   type HomeWaitingKind,
+  type LibraryReport,
   type PermissionGrant,
   type PermissionKey,
   type Scope,
@@ -25,7 +26,8 @@ import {
   LINE_ONLY_KINDS,
 } from '../../../screens/home-waiting';
 import { homeReach, visibleNav } from '../../../screens/menu-access';
-import { REPORT_LIBRARY } from '../../../screens/reports';
+import { movedReportAddress } from '../../../screens/report-addresses';
+import { opensReport, REPORT_PATHS } from '../../../screens/report-library';
 
 // Every address on Home leads to a page that opens (docs/runs/phase7/vs-home.md, finding N1). The
 // page is drawn whole, with something in every line, lane and figure, for a person of each two
@@ -514,8 +516,12 @@ function answers(href: string): boolean {
     return list === undefined || list.entityIds.length > 0;
   }
   if (!visibleNav(permissions).some((item) => item.id === screen)) return false;
-  const report = REPORT_LIBRARY.find((r) => r.href === pathname);
-  if (report?.requires.some((g) => !hasGrant(permissions, g.key, g.scope))) return false;
+  // An old address of a report sends its reader on, so the report it leads to is the one asked for.
+  const place = movedReportAddress(pathname)?.split('?')[0] ?? pathname;
+  const report = (Object.keys(REPORT_PATHS) as LibraryReport[]).find(
+    (key) => REPORT_PATHS[key] === place,
+  );
+  if (report !== undefined && !opensReport(permissions, report)) return false;
   const key = RECORD_KEY[screen];
   const record = /0000-7000-8000-0*(\d+)/.exec(pathname);
   if (key === undefined || record === null) return true;

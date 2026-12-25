@@ -19,8 +19,8 @@ import { JOB_COST_JOURNEY as J, seededUsers, storageStatePath } from './support/
 // the other journeys, which confirm orders in company 1 as the run goes on: every figure is read
 // from FN6's own pages and compared, never assumed. The Executive's home shows margin on jobs by
 // company and business line and the project budgets, the figures FN6's totals show for the same
-// period; the Executive opens job costs against budget from the library, switches to the totals by
-// engineer, downloads them and finds the download on the Activity log with no amount; HR downloads
+// period; the Executive opens job costs against budget from the library on the jobs over budget, adds
+// them up by engineer, downloads them and finds the download on the Activity log with no amount; HR downloads
 // a closed month's incentive statements from the library's entry, and the Executive finds that
 // download on the Activity log (HR reads no Activity log); Accounts is offered the variance
 // and not the statements; the General Manager and the Sales Team Lead are offered neither, see no
@@ -31,6 +31,10 @@ const VARIANCE = 'Job costs against budget';
 const STATEMENTS = 'Incentive statements';
 const MONEY = /-?₹[\d,]+\.\d{2}/g;
 const COMPANY_1 = 'Shakti Supreme';
+
+/** A report's row in the library, by its name. */
+const listed = (page: Page, name: string) =>
+  page.getByRole('main').getByRole('link', { name: new RegExp(`^${name}`) });
 
 /** Every amount and share a row or card shows, in its order. */
 async function figuresOf(row: Locator): Promise<string[]> {
@@ -130,46 +134,54 @@ test.describe('as the Executive, margins and job costs against budget', () => {
       .click();
     await expect(page.getByRole('heading', { name: VARIANCE, level: 1 })).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`company=1&from=${String(from)}&to=${String(to)}`));
+    await expect(page.locator('[data-report-answer]')).toBeVisible();
+    await page.getByRole('link', { name: /^All jobs/ }).click();
     await expect(
-      rowOf(dataGrid(page, 'Jobs confirmed in the period, newest first'), J.soNo),
+      page.getByRole('main').getByText(J.soNo, { exact: false }).filter({ visible: true }).first(),
     ).toBeVisible();
   });
 
-  test('opens the variance, switches to engineers, downloads it and finds the download', async ({
+  test('opens on the jobs over budget, adds the jobs up by engineer, and finds the download', async ({
     page,
   }) => {
     await page.goto('/reports');
-    const library = page.getByRole('list', { name: 'Reports you can open' });
-    await expect(library.getByRole('link', { name: new RegExp(STATEMENTS) })).toBeVisible();
-    await library.getByRole('link', { name: new RegExp(VARIANCE) }).click();
+    await expect(listed(page, STATEMENTS)).toBeVisible();
+    await (await hydrated(listed(page, VARIANCE))).click();
     await expect(page.getByRole('heading', { name: VARIANCE, level: 1 })).toBeVisible();
+    // The page opens on what needs a person: the jobs over their budget, said in a sentence.
+    await page.goto(`/reports/job-cost-variance?company=${String(J.entityId)}`);
+    await expect(page.locator('[data-report-answer]')).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Over budget \d/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     await expect(
-      page.getByText('Revenue is what was invoiced in Tally, without GST, less credit notes.', {
+      page.getByText('Invoiced is what was invoiced in Tally, without GST, less credit notes.', {
         exact: false,
       }),
     ).toBeVisible();
-    // This month's jobs of the Executive's first company; the seed's job is company 1's.
-    await (
-      await hydrated(page.getByLabel('Company', { exact: true }))
-    ).selectOption({ value: String(J.entityId) });
-    await page.getByLabel('Show', { exact: true }).selectOption({ label: 'Totals by engineer' });
-    await page.getByRole('button', { name: 'Show report', exact: true }).click();
+    await expectNoAxeViolations(page);
+
+    // Every job, the seed's among them: this month's jobs, over budget first.
+    await page.getByRole('link', { name: /^All jobs \d/ }).click();
+    await expect(page).toHaveURL(/view=job/);
+    await expect(page.getByRole('heading', { name: 'All jobs', level: 2 })).toBeVisible();
+    await expectNoAxeViolations(page);
+
+    await page.getByRole('link', { name: 'By engineer', exact: true }).click();
     await expect(page).toHaveURL(/view=engineer/);
-    await expect(page).toHaveURL(/company=1/);
     await expect(
       page.getByText(
-        "A job counts in full under each engineer who visited it, so these rows may not add up to the company's total.",
+        "A job counts in full under each engineer who visited it, so these may add up to more than the company's total.",
       ),
     ).toBeVisible();
     const grid = dataGrid(page, 'Jobs added up by engineer');
     await expect(rowOf(grid, 'Ravi Meena')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Every job in the period' })).toBeVisible();
+    await expect(rowOf(grid, 'Every job in these days')).toBeVisible();
     await expectNoAxeViolations(page);
-    // The filters only: the rows and totals grow as other journeys confirm orders, and the dates
-    // move with the clock.
+    // The choices only: the rows and totals grow as other journeys confirm orders.
     await snap(page, 'job-cost-variance', {
-      element: page.getByRole('form', { name: 'Choose the company, dates and what to show' }),
-      mask: [page.getByLabel('From', { exact: true }), page.getByLabel('To', { exact: true })],
+      element: page.getByRole('group', { name: 'What this report shows' }),
     });
 
     const download = page.waitForEvent('download');
@@ -211,9 +223,8 @@ test.describe('as HR, the incentive statements', () => {
   }) => {
     const { entityId, months } = seededUsers().incentives;
     await page.goto('/reports');
-    const library = page.getByRole('list', { name: 'Reports you can open' });
-    await expect(library.getByRole('link', { name: new RegExp(VARIANCE) })).toHaveCount(0);
-    await library.getByRole('link', { name: new RegExp(STATEMENTS) }).click();
+    await expect(listed(page, VARIANCE)).toHaveCount(0);
+    await listed(page, STATEMENTS).click();
     await expect(page.getByRole('heading', { name: 'Incentives', level: 1 })).toBeVisible();
     // A month of the seed that waits for HR's confirmation, which no journey gives.
     const { month } = months[projectName()];
@@ -267,9 +278,8 @@ test.describe('as Accounts, the library', () => {
 
   test('offers the variance and not the statements', async ({ page }) => {
     await page.goto('/reports');
-    const library = page.getByRole('list', { name: 'Reports you can open' });
-    await expect(library.getByRole('link', { name: new RegExp(VARIANCE) })).toBeVisible();
-    await expect(library.getByRole('link', { name: new RegExp(STATEMENTS) })).toHaveCount(0);
+    await expect(listed(page, VARIANCE)).toBeVisible();
+    await expect(listed(page, STATEMENTS)).toHaveCount(0);
     await expectNoAxeViolations(page);
   });
 });
@@ -287,10 +297,9 @@ for (const [role, label] of [
       await expect(page.getByRole('region', { name: /Margin on jobs/ })).toHaveCount(0);
       await expect(page.getByRole('region', { name: /Project budgets/ })).toHaveCount(0);
       await page.goto('/reports');
-      const library = page.getByRole('list', { name: 'Reports you can open' });
-      await expect(library).toBeVisible();
-      await expect(library.getByRole('link', { name: new RegExp(VARIANCE) })).toHaveCount(0);
-      await expect(library.getByRole('link', { name: new RegExp(STATEMENTS) })).toHaveCount(0);
+      await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+      await expect(listed(page, VARIANCE)).toHaveCount(0);
+      await expect(listed(page, STATEMENTS)).toHaveCount(0);
       await page.goto('/reports/job-cost-variance');
       await expect(page.getByRole('heading', { name: NOT_FOUND })).toBeVisible();
     });

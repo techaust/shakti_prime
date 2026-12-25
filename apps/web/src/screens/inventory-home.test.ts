@@ -62,16 +62,14 @@ describe('the Inventory home (H4)', () => {
       '/inventory/dispatch?company=2&view=on_the_road&kind=bill_ends',
     );
     expect(figureHref('reorderAlerts', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=reorder_alerts',
+      '/reports/purchase-orders?company=1&view=reorder_alerts',
     );
     expect(figureHref('awaitingApproval', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=awaiting_approval',
+      '/reports/purchase-orders?company=1&view=awaiting_approval',
     );
-    expect(figureHref('overdueOrders', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=overdue',
-    );
+    expect(figureHref('overdueOrders', 1)).toBe('/reports/purchase-orders?company=1&view=overdue');
     expect(figureHref('receiptsToday', 1)).toBe(
-      '/inventory/reports/purchase-orders?company=1&view=received_today',
+      '/reports/purchase-orders?company=1&view=received_today',
     );
     expect(figureHref('countsOpen', 1)).toBe('/inventory/counts?company=1&state=open');
     expect(figureHref('countsCounting', 1)).toBe('/inventory/counts?company=1&state=counting');

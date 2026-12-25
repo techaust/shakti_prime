@@ -158,6 +158,7 @@ export * from './commands/print/print';
 export * from './commands/sales/quotes';
 export * from './commands/sales/orders';
 export * from './commands/sales/targets';
+export * from './commands/sales/targets-grid';
 export * from './imports/enums';
 export * from './commands/imports/jobs';
 export * from './commands/imports/rows';

@@ -305,7 +305,8 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'whatsappTemplates',
   ],
-  '/targets': ['common', 'targets'],
+  // The question before targets typed and not saved are left.
+  '/targets': ['common', 'formPage', 'targets', 'unsaved'],
   // TC2 Tally checks.
   '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
 } as const satisfies Record<string, readonly GroupOrPart[]>;
