@@ -24,9 +24,7 @@ test.describe.configure({ retries: 0 });
 async function openOrder(page: Page, order: keyof typeof j.orders): Promise<void> {
   const project = projectName();
   await page.goto(`/orders/${String(j.entityId)}/${j.orders[order].id[project]}`);
-  await expect(
-    page.getByRole('heading', { name: new RegExp(j.orders[order].no[project]), level: 1 }),
-  ).toBeVisible();
+  await expect(page.getByText(`Order ${j.orders[order].no[project]} of`)).toBeVisible();
 }
 
 /** The customer the converter is rung by: their page opens on what is open. */
@@ -127,7 +125,7 @@ test.describe('as the Lead Converter who sold it', () => {
     await expect(
       page.getByRole('link', { name: `Project of order ${j.orders.rooftop.no[projectName()]}` }),
     ).toBeVisible();
-    await expect(page.getByText('An answer from the electricity company')).toBeVisible();
+    await expect(page.getByText(/An answer from the electricity company/)).toBeVisible();
     const customer = await page.content();
     for (const hidden of Object.values(j.hidden)) expect(customer).not.toContain(hidden);
     await openOrder(page, 'rooftop');

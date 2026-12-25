@@ -35,10 +35,10 @@ async function sale(
   const e = j.entityId;
   const [lead, dispatchId, projectId] = [newId(), newId(), newId()];
   const rooftop = project.flow === 'surya_ghar';
-  await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, owner_id,
-             created_by, created_at)
-    select ${lead}, ${e}, ${s.account}, ${s.site}, st.pipeline_id, st.id, ${people.converter},
-           ${people.converter}, ${MADE}
+  await tx`insert into opportunities (id, entity_id, account_id, site_id, pipeline_id, stage_id, state,
+             owner_id, created_by, created_at)
+    select ${lead}, ${e}, ${s.account}, ${s.site}, st.pipeline_id, st.id, 'won',
+           ${people.converter}, ${people.converter}, ${MADE}
       from pipeline_stages st join pipelines p on p.id = st.pipeline_id
      where p.key = ${s.pipeline} and p.entity_id is null and st.kind = 'won'
      order by st.position limit 1`;
@@ -155,6 +155,11 @@ export async function ensureSoldOrderJourneys(
           values (${application}, ${e}, ${rooftop}, 'feasibility', ${`${j.hidden.portalNo}-${String(i)}`},
                   ${`${j.hidden.consumerNo}-${String(i)}`}, 'Journey electricity company', 5, '2025-01-21',
                   ${executive}, ${MADE})`;
+        // The paper its papers go with, so that nothing of ours stands before the company's answer.
+        await tx`insert into documents (id, entity_id, account_id, project_id, requirement_key, kind,
+                   file_id, sensitive, filed_by_kind, filed_by, filed_at)
+          values (${newId()}, ${e}, ${j.home.account[project]}, ${rooftop}, 'sanctioned_load_letter',
+                  'sanctioned_load_letter', ${newId()}, false, 'person', ${executive}, ${MADE})`;
         for (const [position, gate] of [
           'portal_registration',
           'feasibility',
