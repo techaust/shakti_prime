@@ -28,7 +28,8 @@ const Count = z.number().int().min(0);
  * - `quote_expiring`: a quote on your lead lapses within a day;
  * - `first_call_late`: a new lead of your company was not called within its first-contact limit
  *   (to the company's General Manager, criterion 2);
- * - `enquiry_routed`: an enquiry for a customer you look after was passed to you;
+ * - `enquiry_routed`: an enquiry was passed to you: one of a customer you look after, or a new one
+ *   with no caller present, so its sentence claims no customer of yours;
  * - `order_credit_held`: a dealer's order was held by the credit check, for the Executive who may
  *   release it and the person who made the order (SAL-07);
  * - `whatsapp_reply_waiting`: a WhatsApp chat handed to people has waited 10 minutes in calling
