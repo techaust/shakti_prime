@@ -16,14 +16,14 @@ export function StandingSection({
   standing,
   companies,
   links,
-  actions = {},
+  buttons = {},
 }: {
   name: string;
   standing: PersonStandingDto;
   companies: Readonly<Record<number, string>>;
   links: StandingLinks;
   /** What is done on the page itself, in place of a link. */
-  actions?: Partial<Record<StandingKind, ReactNode>>;
+  buttons?: Partial<Record<StandingKind, ReactNode>>;
 }) {
   const t = useTranslations('leaving.standing');
   const { lines, unread } = standingLines(standing, companies);
@@ -39,7 +39,7 @@ export function StandingSection({
               title={t(`line.${line.kind}`, { count: line.count })}
               detail={line.where}
               action={
-                actions[line.kind] ??
+                buttons[line.kind] ??
                 (href === undefined ? undefined : (
                   <Link
                     href={href}

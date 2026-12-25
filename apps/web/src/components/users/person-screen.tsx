@@ -372,7 +372,7 @@ export function PersonScreen({
           standing={inTheirName}
           companies={companyNames}
           links={links}
-          actions={{
+          buttons={{
             openLeads: (
               <Button
                 variant="secondary"
