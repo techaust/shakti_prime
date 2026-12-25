@@ -915,3 +915,7 @@ Eight, one at a time, each taken out again; without one, 117 of 117 passed in th
 
 #### Verdict
 **Not ready to merge as reviewed.** P1 first, in this slice or by merging it only together with the screens that say whom to ask for; P2 before any real request for a copy, by whoever owns the page. P3 and P6 go with seat 11's 2 and 4, in the same lines. P4, P5, P7 and P8 are small and belong in the round; P9 needs a home; P10 and P11 can follow. Who is stored on a lead, and the number beside it, were right in every household I tried.
+
+### Check of the fixes, people (seat 4, lane 1003)
+
+25-12-2026, Opus 5.6 at high. The code judged is the fix round's at `08c7e3ed7`. Under way: the round's diff is read; the build waits for the machine's lock.
