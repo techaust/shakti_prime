@@ -311,3 +311,45 @@ Caught, among others: the lock taken out, the time not marked, the site not comp
 #### Run, and not run
 Each through the lock on 54332: `attendance-expenses.test.ts` (domain) 52 passed, `field-day.test.ts` 34, the three suites of `packages/db` 231, the app's whole suite 683. In one run a test of `field-day.test.ts` failed on an order number that my own probe had left; with that gone its tests pass. The code is the one the builder's full suites ran on, so I did not repeat them.
 **Not checked:** the build, lint, typecheck and journeys; any picture, so the layout of Team attendance and of the app's check-in page on a phone; the `EXPLAIN` figures; the three pictures of the notification settings; the app on Android; a trial merge beyond the list of conflicts.
+
+### Check of the fixes (seat 15, lane 1042)
+
+**May it merge: yes.** M1 to M4, L1 to L3 and the helper's M5 are mended, each found again by the way it was found, on a new database on 54333 through the real push and pull as `app_user`. The migration keeps everything of `main`. No critical, high or medium finding is left or new. Judged at `bdc16dbd9`, level with `main` at `f89d5d880`.
+
+#### M1 to M4, before and after
+
+| | Before | Now |
+|---|---|---|
+| **M1** in and out made offline, the site entered since | both refused, nothing kept | both taken with the job's own site, for review; sent again after a lost answer, still two rows. With a map point the distance is measured (0 m) and it is for review all the same |
+| in sent, then the site entered, the out still knows of none | taken | taken, out of where they came in |
+| the site entered, then taken off the job; out from the phone that heard of the site, or from the one that did not | refused | taken |
+| somebody not on the job; a site that is not the job's | refused | refused, in the same words |
+| **M2** a closed visit before, the out dated ten minutes before its in | refused | taken, for review; a second one is refused |
+| yesterday's left open | ends yesterday's, the true one today's | the same, and a third is refused |
+| **M3** phone's change and *Send*, a form without `seen` between (seed 90918, 12 rounds) | 10 of 12: phone told yes twice, the website's spends submitted | 0 of 12. 10: the change taken, the sending `field_newer_on_server`; 2: told at the change. The claim stays a draft |
+| ₹2,440.00 on the phone, ₹640.00 at the office | submitted as ₹640.00, `applied` | refused with `lines` and the ₹640.00 beside it; a draft still |
+| **M4** the form open since the morning, *Save* | the phone's spend gone, `ok` | `changed_since_read`, ₹2,440.00 stands |
+| form and phone in the same second (12 rounds) | 8 of 12: both yes, one lost | one yes and one told, 12 of 12 |
+| **From the other side:** the form's *Save and Send* over the phone's change (12), and against the phone's own *Send* (12) | not run | one of the two is submitted whole and the other told, 24 of 24; the form's *Send* alone, of what it shows, is refused too |
+
+In all 60 rounds the lines were never mixed, the total was my own sum to the paisa, and a claim submitted was the one its sender saw.
+
+**M2 with chance:** 40 jobs with two to four visits each and 93 check-outs, true, late or dated before their check-in (seed 1042). None was refused, and no job took more check-outs than check-ins however often they were sent again.
+
+#### L1 to L3, M5
+- **L1:** the same check-out sent twice at once without a key: both told yes, one row, 25 of 25; on the job too, where it was `record_id_taken`.
+- **L2:** the check-out nine days late no longer makes a half day whole: the day stays `half_day`, 180 minutes, until HR decides. One over midnight, and one of the same day sent five days later, count as before.
+- **L3:** "100.5" for "100.50" is refused on a claim made again and as `seen`.
+- **M5:** the same change under a new key is answered as made, by the runner of today's `main`.
+
+#### What the mends brought with them
+- **Nothing true is refused that was taken before,** in what I tried: day by day, off the job, two phones, the matrix of a colleague, HR, a General Manager and another company (73 answers, the same word for word as in the first review). More is *for review* than before: a check-out more than a day after its check-in, also of somebody on the job who forgot one. That is the ruling.
+- **An older app that sends no `seen` at *Send*** is taken as before, is told nothing and is not stuck: it sends what stands at the office. Known and told to the lead; it ends when the phone updates.
+- **What the engineer reads:** at a claim changed elsewhere, "This claim was also changed on the website or another phone. Choose the one to keep. If you sent it for approval, the one you keep is sent." It is true for the sending as well, since that now waits behind the choice. At an out with no visit: "… or you had already checked out of it", which M2 made true.
+- **Two people yes at once:** none seen, above.
+
+#### The migration beside `main`
+Compared on the migrated database with `origin/main`'s files by script:
+- both checks of notices hold the 34 kinds of `0477`, `visit_cancel_not_told` among them, and `project_site_missing`: none lost, one added;
+- `app.privacy_export_records()` is the text of `0478` but for the `withinSite` line; `approvedToDate`, `cancelledAt` and `cancelReason` are there;
+- `0479` follows `0478` in number and journal time, and the 480 migrations of the folder are the 480 applied. What else it writes anew (`attendance_events_place_check`, `attendance_events_insert`) no other migration of `main` has touched.
