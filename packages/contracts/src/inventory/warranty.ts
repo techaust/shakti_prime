@@ -163,7 +163,7 @@ export const WarrantyClaimDto = z
     state: WarrantyClaimStateSchema,
     stateChangedAt: z.string(),
     createdAt: z.string(),
-    /** The customer's name is null for a viewer who may not read that customer. */
+    /** The customer's name is null for an agent that may not read that customer; a person is told. */
     account: z.object({ id: IdSchema, name: z.string().nullable() }).strict(),
     site: z
       .object({ id: IdSchema, village: z.string().nullable(), type: z.string().nullable() })

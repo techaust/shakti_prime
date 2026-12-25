@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestVoicePrincipal,
+  inLetters,
   principalFor,
   SWEEP_POOLS,
 } from '@shakti/db/testing';
@@ -35,12 +36,13 @@ const claim = (e: number) => claims[e] ?? '';
 const named = (e: number) => ({ customerName: farm(e), village: VILLAGE });
 
 beforeAll(async () => {
-  tag = `Dhani ${newId().slice(-10)}`;
+  // No digit in it: another suite looks for a claim by its number, among the names too.
+  tag = `Dhani ${inLetters(newId().slice(-10))}`;
   for (const e of [ONE, TWO, THREE]) {
     const manager = await createTestPrincipal('inventory_manager', [e]);
     const lc = await createTestPrincipal('tele_caller_lc', [e]);
     const f = await reservationFixture(e, lc.id, `30220${String(e)}`);
-    farms[e] = `${tag} ${String(e)}`;
+    farms[e] = `${tag} ${inLetters(String(e))}`;
     await asMigrator(async (m) => {
       await m`update accounts set name = ${farm(e)} where id = ${f.account}`;
       await m`update customer_sites set village = ${VILLAGE} where id = ${f.site}`;

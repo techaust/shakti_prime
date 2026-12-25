@@ -203,7 +203,7 @@ describe('the Inventory home', () => {
   it('counts each list by its own predicate, as the Inventory Manager, the GM and the Executive', async () => {
     for (const who of [
       manager,
-      principalFor('general_manager', [E]),
+      await createTestPrincipal('general_manager', [E]),
       { ...exec, entityIds: [E] },
     ]) {
       for (const now of [new Date(), LATER]) {
@@ -305,7 +305,7 @@ describe('the Inventory home', () => {
   });
 
   it('agrees with the lists for the Store Manager during a live count, counted shelf left out', async () => {
-    const store = principalFor('store_manager', [E]);
+    const store = await createTestPrincipal('store_manager', [E]);
     const { home, lists } = await asPrincipal(store, async (ctx) => ({
       home: await readInventoryHome(
         ctx,

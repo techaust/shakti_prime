@@ -62,7 +62,7 @@ export const ClaimWorkRowDto = z
     entityId: EntityIdSchema,
     claimNo: z.string(),
     state: WarrantyClaimStateSchema,
-    /** Null for a reader who may not read that customer. */
+    /** Whose claim it is: every person who reads the claims is told. */
     customerName: z.string().nullable(),
     village: z.string().nullable(),
     itemName: z.string().nullable(),

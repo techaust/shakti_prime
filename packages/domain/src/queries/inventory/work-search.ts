@@ -3,9 +3,9 @@ import { containsPattern } from '../search-text';
 
 /**
  * What the search of the lists of returns, leftover stock and warranty claims looks for
- * (vs-returns). A list is narrowed by it and keeps its order; the rows, the customers' names and the
- * serials are read under the policies, so a search finds nothing by a name or a serial number that
- * is not the reader's to read, or that a live count hides from them.
+ * (vs-returns). A list is narrowed by it and keeps its order; the rows and the serials are read under
+ * the policies and a customer's name as the rows name it to the reader, so a search finds nothing by
+ * a name or a serial number that is not the reader's to read, or that a live count hides from them.
  */
 export interface WorkSearch {
   /** The text anywhere in a name. */
