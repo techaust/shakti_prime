@@ -318,4 +318,9 @@ This is the plan the walk was missing. The tables of §1 to §5 are the measure,
 4. The rupee of rounding: no tolerance, as you say. It joins the CA's questions.
 5. Lane B works on `fix/fu-goods-parts`; this branch is lane A's. `commands/inventory/dispatch.ts`: B's point 5 before A's point 2 adds its event.
 
+### 25-12-2026, 16:44, the lead: the owner has answered questions 3 and 4
+
+- **3, yes:** the release asks the Executive for the credit days and keeps them as that dealer's.
+- **4, yes, and it comes into this slice:** a receipt that is more than the order owes is taken up to what is owed; the rest goes on Accounts' line of point 4 as money to give back, and the goods do not wait for it. One receipt then stands in two places whose sums are the receipt, always: a test holds it, also when the match is undone, when a second receipt comes at the same moment, and when the order is cancelled afterwards. The rest can be settled, or taken by another open order of the same customer if Accounts match it there; it is never moved by itself.
+
 ## Review
