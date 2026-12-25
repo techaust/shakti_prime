@@ -11,9 +11,15 @@ interface Named {
   voucherNo: string;
 }
 
-/** A receipt or a credit note of more than the order still owes, which the command refuses. */
+/**
+ * A record the command refuses for the order: a credit note of more than it still owes, or a
+ * receipt for one that owes nothing. A receipt of more than it owes is matched, and what it leaves
+ * over waits to be given back.
+ */
 export const isTooMuch = (v: Pick<ReconQueueItemDto, 'type' | 'amount'>, owed: string): boolean =>
-  v.type !== 'sales' && toPaise(v.amount) > toPaise(owed);
+  v.type === 'receipt'
+    ? toPaise(owed) === 0n
+    : v.type !== 'sales' && toPaise(v.amount) > toPaise(owed);
 
 /** The names of Tally's records as the money screens write them. */
 export async function recordWords() {
@@ -32,6 +38,12 @@ export async function recordWords() {
     if (toPaise(owed) === 0n) return t('toMatch.owesNothing');
     if (isTooMuch(v, owed)) return t('toMatch.tooMuch', { owed: formatRupees(owed) });
     const rest = toPaise(owed) - toPaise(v.amount);
+    if (rest < 0n) {
+      return t('toMatch.leavesOver', {
+        owed: formatRupees(owed),
+        over: formatRupees(fromPaise(-rest)),
+      });
+    }
     return rest === 0n
       ? t('toMatch.paysAll')
       : t('toMatch.leaves', { owed: formatRupees(owed), rest: formatRupees(fromPaise(rest)) });
@@ -70,9 +82,13 @@ export async function recordWords() {
             ...whole(v),
             hasOrder: v.soNo === null ? 'no' : 'yes',
             order: v.soNo ?? '',
-          })} ${t('undo.effect', { type: v.type, applied: formatRupees(v.applied) })}`,
+          })} ${t(v.rest ? 'undo.effectRest' : 'undo.effect', {
+            type: v.type,
+            applied: formatRupees(v.applied),
+            left: toPaise(v.over) === 0n ? 'no' : 'yes',
+          })}`,
           confirm: t('undo.confirmButton'),
-          done: t('undo.done'),
+          done: t(v.rest ? 'undo.doneRest' : 'undo.done'),
         },
       };
     },

@@ -1,5 +1,6 @@
 import type {
   CreditHomeDto,
+  MoneyToGiveBackCountDto,
   PipelineStagesDto,
   ResponseTimeDto,
   SalesOverviewDto,
@@ -11,6 +12,7 @@ import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
 import type { HomeReach } from '../../screens/home-waiting';
 import { ordersHref } from '../../screens/order-filter';
+import { recordsHref } from '../../screens/tally-work';
 import { ScrollTable } from './scroll-table';
 import { HomeBlock, Stat } from './progress';
 
@@ -113,6 +115,51 @@ export async function ManagerSection({
         <PipelineBlocks pipelines={pipelines} companies={companies} showCompany={showCompany} />
       </HomeBlock>
     </>
+  );
+}
+
+/** Accounts: the money to give back in each company that has any, with a way to its list. */
+export async function MoneyBackSection({
+  waiting,
+  companies,
+  reach,
+}: {
+  waiting: readonly MoneyToGiveBackCountDto[];
+  companies: Record<number, string>;
+  reach: HomeReach;
+}) {
+  if (waiting.length === 0) return null;
+  const [t, words] = await Promise.all([
+    getTranslations('home.accounts'),
+    getTranslations('moneyBack'),
+  ]);
+  return (
+    <HomeBlock id="home-accounts-money-back" title={words('caption')}>
+      {waiting.map((m) => (
+        <div key={m.entityId} className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-col gap-1">
+            <Company show={Object.keys(companies).length > 1} name={companies[m.entityId]} />
+            <p>
+              {t('moneyBack', {
+                count: m.orders,
+                shown: formatCount(m.orders),
+                owed: formatRupees(m.owed),
+              })}
+            </p>
+          </div>
+          {reach.opens(m.entityId, 'reconciliation') ? (
+            <Button asChild variant="secondary" size="sm">
+              <Link
+                href={recordsHref(String(m.entityId), 'give-back')}
+                aria-label={t('openMoneyBackOf', { company: companies[m.entityId] ?? '' })}
+              >
+                {t('openMoneyBack')}
+              </Link>
+            </Button>
+          ) : null}
+        </div>
+      ))}
+    </HomeBlock>
   );
 }
 

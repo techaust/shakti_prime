@@ -4,6 +4,7 @@ import {
   homeCash,
   homeCredit,
   homeMargins,
+  homeMoneyBack,
   homePipeline,
   homeResponseTimes,
   homeSales,
@@ -15,7 +16,7 @@ import { firstFailure } from '../../screens/result';
 import { FailureMessage } from '../screens/failure';
 import { MarginsBlock } from './margins';
 import { AgentsBlock, CashBlock, SalesBySegmentBlock, ServiceBlock } from './report-sections';
-import { AccountsSection, ExecutiveSection, ManagerSection } from './sections';
+import { AccountsSection, ExecutiveSection, ManagerSection, MoneyBackSection } from './sections';
 
 // The figures Home held before it opened on the day (docs/runs/phase7/vs-home.md point 8): the
 // General Manager's and the Executive's stand on their tab "Figures", read only when it is opened,
@@ -50,7 +51,7 @@ export async function ManagerPart({ companies }: { companies: Companies }) {
   );
 }
 
-/** Accounts' dealer credit. */
+/** Accounts' dealer credit, after the money to give back where there is any. */
 export async function AccountsPart({
   companies,
   reach,
@@ -58,9 +59,25 @@ export async function AccountsPart({
   companies: Companies;
   reach: HomeReach;
 }) {
-  const credit = await homeCredit();
-  if (!credit.ok) return <FailureMessage failure={firstFailure(credit)} />;
-  return <AccountsSection credit={credit.data} companies={companies} reach={reach} />;
+  const [credit, money] = await Promise.all([homeCredit(), homeMoneyBack()]);
+  return (
+    <>
+      {money.ok ? (
+        <MoneyBackSection
+          waiting={money.data.filter((m) => m.orders > 0)}
+          companies={companies}
+          reach={reach}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(money)} />
+      )}
+      {credit.ok ? (
+        <AccountsSection credit={credit.data} companies={companies} reach={reach} />
+      ) : (
+        <FailureMessage failure={firstFailure(credit)} />
+      )}
+    </>
+  );
 }
 
 /**

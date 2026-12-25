@@ -942,6 +942,12 @@
     "reconciliation_voucher_missing": "We couldn't find this Tally record. It may belong to another company.",
     "reconciliation_voucher_unusable": "This Tally record is cancelled or marked optional in Tally, so it can't be matched.",
     "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally record can't be matched to it.",
+    "order_money_over_owed": "That is more than is to be given back. Type a smaller amount.",
+    "order_money_taken_back": "This settlement was already taken back. Open the order again to see it.",
+    "order_money_missing": "This settlement can't be found any more. Open the order again to see what is recorded.",
+    "reconciliation_money_settled": "Part of what this receipt left over is already settled. Take that settlement back on the order first, then undo the match.",
+    "reconciliation_other_customer": "This order belongs to another customer. What a receipt left over can only be used for an order of the same customer.",
+    "receipt_rest_missing": "Nothing of this receipt is left over any more. Open the list again to see what waits.",
     "reconciliation_over_balance": "This amount is more than the order still owes. Check the amount in Tally, or choose another order.",
     "reconciliation_not_planned": "This order has no payments planned yet. Plan its payments first, then match the record.",
     "order_voucher_linked": "This order still has its Tally invoice linked.",
@@ -1613,7 +1619,10 @@
       "held": "Orders held for credit",
       "overLimit": "Dealers over their limit",
       "overdue": "Dealers with an overdue invoice",
-      "openHeld": "{count} held for credit, open the list"
+      "openHeld": "{count} held for credit, open the list",
+      "moneyBack": "{count, plural, one {{shown} order has money to give back, {owed}.} other {{shown} orders have money to give back, {owed} in all.}}",
+      "openMoneyBack": "Open the list",
+      "openMoneyBackOf": "Open the money to give back of {company}"
     },
     "executive": {
       "salesHeading": "Quotes and orders",
@@ -14329,6 +14338,7 @@
       "waiveNamed": "Waive {payment}",
       "fixed": "Fixed amount",
       "percent": "{percent} %",
+      "afterInvoiceOf": "{days, plural, one {# day} other {# days}} after the invoice of {date}",
       "waitsForLoan": "{rule}, once the loan is {state, select, sanctioned {sanctioned} other {paid out}}",
       "waivedBy": "Waived by {name}: {reason}",
       "planFailed": {
@@ -19639,7 +19649,8 @@
       "toMatch": "To match",
       "dailyCheck": "Daily check",
       "monthEndStock": "Month-end stock",
-      "matched": "Matched"
+      "matched": "Matched",
+      "toGiveBack": "To give back"
     },
     "waiting": "waiting for you",
     "chooseCompany": "Choose the company",
@@ -19675,6 +19686,7 @@
       "leaves": "It owes {owed}, so {rest} stays to be paid.",
       "paysAll": "This settles all that is still owed on it.",
       "tooMuch": "It owes only {owed}, less than this record.",
+      "leavesOver": "It owes {owed}. The {over} beyond that then waits under To give back.",
       "sale": "It is marked invoiced once it is dispatched.",
       "removed": "Removed in Tally",
       "removedNote": "What it changed here is being taken back. There is nothing to do.",
@@ -19691,9 +19703,17 @@
       "how": "How it was matched",
       "on": "On <time>{day}</time>",
       "more": "More about the record",
+      "used": "{applied} of it used here",
       "empty": "No record is matched yet",
       "emptyNote": "Records from Tally come here once they are matched to their order.",
       "nothingNote": "Only records already matched are looked through. It may be under To match."
+    },
+    "toGiveBack": {
+      "caption": "Orders with money to give back",
+      "empty": "No money waits to be given back",
+      "emptyNote": "What a customer paid on an order that was cancelled, or beyond what an order owed, waits here until it is settled.",
+      "nothing": "No customer or order found for “{text}”",
+      "nothingNote": "Only orders with money to give back are looked through."
     },
     "match": {
       "open": "Match",
@@ -19709,7 +19729,9 @@
       "more": "More about {record}",
       "question": "Undo this match?",
       "detail": "{record} of {amount}{hasParty, select, yes { from {party}} other {}} is matched to {hasOrder, select, yes {order {order}} other {an order you can't see}}.",
-      "effect": "{type, select, receipt {Undoing it takes the {applied} it paid back off the order, so that is owed again.} credit_note {Undoing it takes back the {applied} it lowered, so that is owed again.} sales {Undoing it takes this invoice off the order.} other {}} The record then waits to be matched again.",
+      "effect": "{type, select, receipt {Undoing it takes the {applied} it paid back off the order, so that is owed again.} credit_note {Undoing it takes back the {applied} it lowered, so that is owed again.} sales {Undoing it takes this invoice off the order.} other {}} {left, select, yes {What it left over goes from To give back, and from any other order it was used for. } other {}}The record then waits to be matched again.",
+      "effectRest": "Undoing it takes the {applied} it paid back off this order, so that is owed again. The {applied} then waits under To give back. The record stays matched to its first order.",
+      "doneRest": "The match is undone. The money waits under To give back.",
       "confirmButton": "Undo the match",
       "done": "The match is undone. The record waits to be matched again."
     },
@@ -19749,6 +19771,79 @@
     "readTodayBook": "{company} keeps several books in Tally. The one furthest behind, {book}, was read today at <time>{when}</time>.",
     "readOnBook": "{company} keeps several books in Tally. The one furthest behind, {book}, was read on <time>{when}</time>.",
     "neverReadBook": "{company} keeps several books in Tally. The book {book} has not been read yet."
+  },
+  "moneyBack": {
+    "caption": "Money to give back",
+    "columns": {
+      "customer": "Customer",
+      "why": "Why",
+      "since": "Since",
+      "owed": "To give back",
+      "action": "What to do with the money"
+    },
+    "why": {
+      "cancelled": "The order was cancelled",
+      "paidMore": "More was paid than the order owed",
+      "settledTooMuch": "More is recorded as settled than was paid. Open the order and take a settlement back."
+    },
+    "useOther": "Use for another order",
+    "useFor": "Use what {record} left over for another order",
+    "settle": {
+      "open": "Settle",
+      "label": "Settle the money of order {order}",
+      "question": "Settle the money of order {order}?",
+      "detail": "{owed} is to be given back to {customer}. This only records what was done. It moves no money and changes nothing in Tally.",
+      "owed": "To give back",
+      "amount": "Amount settled",
+      "amountHelper": "In rupees, up to {owed}",
+      "amountWrong": "Type an amount above zero and up to {owed}.",
+      "how": "How it was settled",
+      "howHelper": "In your own words: what was done, and on which day",
+      "howMissing": "Say how it was settled.",
+      "confirmButton": "Settle",
+      "done": "The settlement is recorded."
+    },
+    "takeBack": {
+      "open": "Take back",
+      "label": "Take back the settlement of {amount}",
+      "question": "Take this settlement back?",
+      "detail": "{amount} then waits to be given back again. The settlement stays on the order, marked as taken back.",
+      "why": "Why it is taken back",
+      "whyMissing": "Say why it is taken back.",
+      "confirmButton": "Take back",
+      "done": "The settlement is taken back."
+    },
+    "use": {
+      "title": "Use it for another order",
+      "about": "{record} of {day} is matched to order {order} of {customer} and left {left} over.",
+      "orders": "Other orders of the customer that still owe something",
+      "more": "Only the oldest orders are shown.",
+      "none": "No other order of this customer owes anything",
+      "noneNote": "The money stays under To give back until it is settled.",
+      "gone": "Nothing of this receipt is left over",
+      "goneNote": "It may have been settled or used meanwhile, or its match was undone.",
+      "open": "Use here",
+      "label": "Use what {record} left over for order {order}",
+      "question": "Use it for order {order}?",
+      "paysAll": "Order {order} owes {owed}. That is paid out of the {left} left over, and the rest stays to be given back.",
+      "paysJust": "The {left} left over pays all that order {order} still owes.",
+      "paysPart": "Order {order} owes {owed}. The {left} left over is paid off it.",
+      "stays": "{record} stays matched to order {from} as well.",
+      "left": "Left over",
+      "owes": "Order {order} owes",
+      "confirmButton": "Use here",
+      "done": "Used for order {order}."
+    },
+    "order": {
+      "owed": "{owed} is to be given back to the customer.",
+      "owedSince": "{owed} is to be given back to the customer, since <time>{day}</time>.",
+      "nothing": "Nothing is left to give back.",
+      "tooMuch": "{sum} more is recorded as settled than was paid. Take a settlement back.",
+      "settlements": "Settlements recorded",
+      "by": "{name}, {when}",
+      "takenBack": "Taken back by {name}, {when}: {why}",
+      "someone": "A colleague"
+    }
   },
   "dailyCheck": {
     "caption": "Daily checks waiting for you",

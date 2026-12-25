@@ -4,7 +4,17 @@
 // wrappers (docs/06-api.md §4): parse → request context → command or query → DTO.
 
 import {
+  LinkRestInput,
   LinkVoucherInput,
+  ListMoneyToGiveBackInput,
+  ReadOrderMoneyInput,
+  ReadReceiptRestInput,
+  SettleOrderMoneyInput,
+  UnsettleOrderMoneyInput,
+  type MoneyToGiveBackPageDto,
+  type OrderMoneyDto,
+  type OrderMoneyLeftDto,
+  type ReceiptRestDto,
   ReconQueueInput,
   UnlinkVoucherInput,
   type LinkedVoucherPageDto,
@@ -22,7 +32,13 @@ import {
 import {
   executeCommand,
   executeQuery,
+  linkRest as linkRestCommand,
   linkVoucher as linkVoucherCommand,
+  listMoneyToGiveBack as listMoneyToGiveBackQuery,
+  readOrderMoney as readOrderMoneyQuery,
+  readReceiptRest as readReceiptRestQuery,
+  settleOrderMoney as settleOrderMoneyCommand,
+  unsettleOrderMoney as unsettleOrderMoneyCommand,
   listLinkedVouchers as listLinkedVouchersQuery,
   listReconQueue as listReconQueueQuery,
   unlinkVoucher as unlinkVoucherCommand,
@@ -166,6 +182,110 @@ export async function searchReconOrders(
       { entityIds: [input.entityId], requestId },
       (context) => searchReconOrdersQuery(context, input),
       { name: 'searchReconOrders' },
+    );
+  });
+}
+
+/** The orders of one company with money to give back, the longest waiting first. */
+export async function listMoneyToGiveBack(
+  rawInput: unknown,
+): Promise<ActionResult<MoneyToGiveBackPageDto>> {
+  return toResult('listMoneyToGiveBack', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ListMoneyToGiveBackInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => listMoneyToGiveBackQuery(ctx, input),
+      { name: 'listMoneyToGiveBack' },
+    );
+  });
+}
+
+/** What is to be given back of one order, and what was settled of it. */
+export async function readOrderMoney(rawInput: unknown): Promise<ActionResult<OrderMoneyDto>> {
+  return toResult('readOrderMoney', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadOrderMoneyInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => readOrderMoneyQuery(ctx, input),
+      { name: 'readOrderMoney' },
+    );
+  });
+}
+
+/** What one receipt left over, and the orders of its customer that could take it. */
+export async function readReceiptRest(rawInput: unknown): Promise<ActionResult<ReceiptRestDto>> {
+  return toResult('readReceiptRest', async () => {
+    const principal = await signedIn();
+    const input = parseInput(ReadReceiptRestInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (ctx) => readReceiptRestQuery(ctx, input),
+      { name: 'readReceiptRest' },
+    );
+  });
+}
+
+/** Accounts record that money to give back is settled, and how. */
+export async function settleOrderMoney(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<OrderMoneyLeftDto>> {
+  return toResult('settleOrderMoney', async () => {
+    const principal = await signedIn();
+    const input = parseInput(SettleOrderMoneyInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      settleOrderMoneyCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Accounts take a settlement back that was recorded by mistake. */
+export async function unsettleOrderMoney(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<OrderMoneyLeftDto>> {
+  return toResult('unsettleOrderMoney', async () => {
+    const principal = await signedIn();
+    const input = parseInput(UnsettleOrderMoneyInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      unsettleOrderMoneyCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
+    );
+  });
+}
+
+/** Accounts use what a receipt left over for another order of the customer. */
+export async function linkRest(
+  rawInput: unknown,
+  idempotencyKey?: unknown,
+): Promise<ActionResult<VoucherLinkDto>> {
+  return toResult('linkRest', async () => {
+    const principal = await signedIn();
+    const input = parseInput(LinkRestInput, rawInput);
+    const meta = await requestMeta();
+    return executeCommand(
+      principal,
+      { entityIds: [input.entityId], requestId: meta.requestId },
+      linkRestCommand,
+      input,
+      commandOptions(meta, idempotencyKey),
     );
   });
 }

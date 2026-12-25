@@ -205,6 +205,8 @@ export const LinkedVoucherDto = z
     applied: MoneySchema,
     /** What it left over of the record's sum. */
     over: MoneySchema,
+    /** It is what the receipt's own match left over, which another order took. */
+    rest: z.boolean(),
     linkedAt: z.string(),
   })
   .strict();

@@ -65,3 +65,7 @@ export const MILESTONE_LABEL_MIN = 2;
 export const MILESTONE_LABEL_MAX = 60;
 
 export const MILESTONE_REASON_MAX = 300;
+
+/** The fewest and most letters that say how money to give back was settled. */
+export const MONEY_NOTE_MIN = 3;
+export const MONEY_NOTE_MAX = 300;

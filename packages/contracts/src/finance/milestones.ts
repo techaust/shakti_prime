@@ -212,6 +212,8 @@ export const PaymentMilestoneDto = z
     state: PaymentMilestoneStateSchema,
     /** The day it fell due, in IST; null while it waits. */
     dueOn: CalendarDateSchema.nullable(),
+    /** The day of the invoice it is due after, once that is matched; null for any other payment. */
+    invoicedOn: CalendarDateSchema.nullable(),
     waivedAt: z.iso.datetime().nullable(),
     waivedByName: z.string().nullable(),
     waiveReason: z.string().nullable(),

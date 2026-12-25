@@ -234,7 +234,12 @@ function ProformaActions({
 
 /** When a payment is due, in words: its rule, and the loan state it waits for. */
 function dueText(milestone: PaymentMilestoneDto, t: FinanceT): string {
-  const rule = t(`dueRule.${milestone.dueRule}`, { days: milestone.dueDays ?? 0 });
+  const days = milestone.dueDays ?? 0;
+  // Each invoice is a payment of its own, with the day it is due after.
+  const rule =
+    milestone.invoicedOn === null
+      ? t(`dueRule.${milestone.dueRule}`, { days })
+      : t('tab.afterInvoiceOf', { days, date: formatDate(milestone.invoicedOn) });
   return milestone.loanGate === 'none'
     ? rule
     : t('tab.waitsForLoan', { rule, state: milestone.loanGate });

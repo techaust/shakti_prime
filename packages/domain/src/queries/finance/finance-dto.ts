@@ -155,6 +155,7 @@ export function milestoneDto(row: MilestoneRow, waivedByName: string | null): Pa
     loanGate: row.loanGate,
     state: row.state,
     dueOn: row.dueOn,
+    invoicedOn: row.invoicedOn,
     waivedAt: iso(row.waivedAt),
     waivedByName,
     waiveReason: row.waiveReason,

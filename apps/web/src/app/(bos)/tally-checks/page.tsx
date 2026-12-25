@@ -47,6 +47,7 @@ export default async function TallyChecksPage({
       company={company}
       tab="dailyCheck"
       months={hasGrant(screen.principal.permissions, 'finance.cost.read', 'entity')}
+      settles={hasGrant(screen.principal.permissions, 'finance.payment.write', 'entity')}
     >
       {failure === undefined ? null : <ReadFailed title={t('failed')} failure={failure} />}
       {checks === undefined ? null : (

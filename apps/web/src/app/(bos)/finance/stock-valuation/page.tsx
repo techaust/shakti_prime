@@ -75,7 +75,13 @@ export default async function StockValuationPage({
   const oldest = toRecord?.oldest ?? undefined;
   const others = Math.max(0, (toRecord?.months ?? 0) - 1);
   return (
-    <TallyWorkPage company={company} tab="monthEndStock" months counts={counts}>
+    <TallyWorkPage
+      company={company}
+      tab="monthEndStock"
+      months
+      settles={screen.can('finance.payment.write', 'entity')}
+      counts={counts}
+    >
       {oldest === undefined ? null : (
         <WaitBand
           tone={canRecord ? 'you' : 'others'}

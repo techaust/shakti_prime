@@ -320,6 +320,8 @@ export {
   MILESTONE_LABEL_MAX,
   MILESTONE_LABEL_MIN,
   MILESTONE_REASON_MAX,
+  MONEY_NOTE_MIN,
+  MONEY_NOTE_MAX,
 } from './contract-values-by-area/payments';
 
 // The help panel.

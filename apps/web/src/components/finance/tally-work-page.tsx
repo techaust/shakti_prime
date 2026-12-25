@@ -15,10 +15,10 @@ import { momentValues } from '../date-time';
 import { ListFilters } from '../shell/list-filters';
 import { Page } from '../shell/page';
 
-export type TallyWorkTab = 'toMatch' | 'dailyCheck' | 'monthEndStock' | 'matched';
+export type TallyWorkTab = 'toMatch' | 'toGiveBack' | 'dailyCheck' | 'monthEndStock' | 'matched';
 
 /**
- * Tally work (docs/runs/phase7/vs-money.md point 8): the four screens on Tally's records under one
+ * Tally work (docs/runs/phase7/vs-money.md point 8): the screens on Tally's records under one
  * title, as tabs with what waits on each, and when Tally was last read. A tab a person may not open
  * is not there (`readTallyWorkCounts` holds the stock's months back). Counts that cannot be read
  * leave the tabs without them.
@@ -27,6 +27,7 @@ export async function TallyWorkPage({
   company,
   tab,
   months,
+  settles,
   counts: given,
   search,
   children,
@@ -35,6 +36,8 @@ export async function TallyWorkPage({
   tab: TallyWorkTab;
   /** The reader may see the month-end stock (`finance.cost.read`). */
   months: boolean;
+  /** The reader sees to money to give back (`finance.payment.write`). */
+  settles: boolean;
   /** The counts, for a page that has read them for itself. */
   counts?: ActionResult<TallyWorkCountsDto>;
   /**
@@ -60,6 +63,16 @@ export async function TallyWorkPage({
       count: data?.toMatch,
       urgent: true,
     },
+    ...(settles
+      ? [
+          {
+            id: 'toGiveBack' as const,
+            href: recordsHref(param, 'give-back', { q }),
+            count: data?.toGiveBack,
+            urgent: true,
+          },
+        ]
+      : []),
     { id: 'dailyCheck', href: dailyChecksHref(param), count: data?.heldChecks, urgent: true },
     ...(months
       ? [

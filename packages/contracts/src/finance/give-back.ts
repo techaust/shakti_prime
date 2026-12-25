@@ -4,6 +4,7 @@ import { SalesOrderStateSchema } from '../dto/sales-order';
 import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
+import { RECON_ORDERS_MAX, ReconOrderDto } from './reconciliation';
 
 /**
  * Money to give back (docs/runs/phase7/fu-goods-and-money.md): what a customer paid on an order that
@@ -109,6 +110,29 @@ export const MoneyToGiveBackPageDto = z
   .object({ items: z.array(MoneyToGiveBackRowDto), nextCursor: z.string().nullable() })
   .strict();
 export type MoneyToGiveBackPageDto = z.infer<typeof MoneyToGiveBackPageDto>;
+
+/** How many orders of one company have money to give back, and how much in all, for Accounts' Home. */
+export const MoneyToGiveBackCountDto = z
+  .object({ entityId: EntityIdSchema, orders: z.number().int().min(0), owed: OwedBackSchema })
+  .strict();
+export type MoneyToGiveBackCountDto = z.infer<typeof MoneyToGiveBackCountDto>;
+
+/** What a receipt left over, and the orders that could take it: the page of `finance.recon.link_rest`. */
+export const ReadReceiptRestInput = z
+  .object({ entityId: EntityIdSchema, voucherId: IdSchema })
+  .strict();
+export type ReadReceiptRestInput = z.input<typeof ReadReceiptRestInput>;
+
+export const ReceiptRestDto = RestOfReceiptDto.extend({
+  /** The order the receipt is matched to, which had no use for it. */
+  orderId: IdSchema,
+  soNo: z.string(),
+  customerName: z.string().nullable(),
+  /** The customer's other open orders that still owe something, the oldest first. */
+  orders: z.array(ReconOrderDto).max(RECON_ORDERS_MAX),
+  more: z.boolean(),
+}).strict();
+export type ReceiptRestDto = z.infer<typeof ReceiptRestDto>;
 
 /** One order's money to give back, and what was settled of it, for the order's own page. */
 export const ReadOrderMoneyInput = z

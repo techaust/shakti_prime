@@ -2,9 +2,13 @@ import {
   DomainError,
   hasGrant,
   ListMoneyToGiveBackInput,
+  MoneyToGiveBackCountDto,
   MoneyToGiveBackPageDto,
   OrderMoneyDto,
   ReadOrderMoneyInput,
+  ReadReceiptRestInput,
+  ReceiptRestDto,
+  RECON_ORDERS_MAX,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
@@ -13,6 +17,7 @@ import { checkPermission } from '../../command/run-command';
 import { cursorTime, CursorTimeSchema, microsecondText } from '../cursor-time';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
+import { linkableOrder, OWING, reconOrders } from './reconciliation';
 
 // Money to give back (docs/runs/phase7/fu-goods-and-money.md, point 4): what is owed back of each
 // order is worked out in one place, the view `order_money_back`, which reads as its caller does.
@@ -24,6 +29,14 @@ const Cursor = z.object({ at: CursorTimeSchema, id: z.uuid() }).strict();
 /** A match of a receipt that left something over, over the alias `l`, still standing. */
 const STANDING = (alias: string): SQL =>
   sql`not exists (select 1 from reconciliation_links u where u.reverses_id = ${sql.raw(alias)}.id)`;
+
+/** What other orders took of the receipt matched by `l`, as `t.taken`. */
+const TAKEN = sql`cross join lateral (
+                 select coalesce(sum(r.applied), 0) as taken from reconciliation_links r
+                  where r.part_of_id = l.id and ${STANDING('r')}) t`;
+
+/** What is left of it for another, never more than is owed back of its order (`b`). */
+const LEFT = sql`least(b.owed, l.over - t.taken)::numeric(14, 2)::text`;
 
 function requireSettler(ctx: Ctx, entityId: number): void {
   checkPermission(ctx.principal, 'finance.payment.write', 'entity');
@@ -56,13 +69,11 @@ export function moneyToGiveBackQuery(input: z.output<typeof ListMoneyToGiveBackI
              select jsonb_agg(jsonb_build_object(
                       'voucherId', v.id, 'linkId', l.id, 'voucherNo', v.voucher_no,
                       'voucherDate', v.voucher_date::text,
-                      'left', least(b.owed, l.over - t.taken)::numeric(14, 2)::text)
+                      'left', ${LEFT})
                       order by l.created_at, l.id)
                from reconciliation_links l
                join tally_vouchers v on v.id = l.tally_voucher_id
-               cross join lateral (
-                 select coalesce(sum(r.applied), 0) as taken from reconciliation_links r
-                  where r.part_of_id = l.id and ${STANDING('r')}) t
+               ${TAKEN}
               where l.sales_order_id = so.id and l.over > t.taken and b.owed > 0
                 and ${STANDING('l')}), '[]'::jsonb) as rests
       ${moneyToGiveBack(input.entityId, input.q)}
@@ -95,6 +106,62 @@ export async function listMoneyToGiveBack(ctx: Ctx, raw: unknown): Promise<Money
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ at: last.at, id: last.orderId })
         : null,
+  });
+}
+
+/** How many of one company's orders have money to give back, and how much, for Accounts' Home. */
+export async function countMoneyToGiveBack(
+  ctx: Ctx,
+  entityId: number,
+): Promise<MoneyToGiveBackCountDto> {
+  requireSettler(ctx, entityId);
+  const [row] = (await ctx.tx.execute(sql`
+    select count(*)::int as orders, coalesce(sum(b.owed), 0)::numeric(14, 2)::text as owed
+      ${moneyToGiveBack(entityId, undefined)}`)) as unknown as { orders: number; owed: string }[];
+  return MoneyToGiveBackCountDto.parse({ entityId, ...row });
+}
+
+/**
+ * What a receipt left over, and the customer's other open orders that still owe something, for a
+ * person to use it on one of them (`finance.recon.link_rest`, whose two rights it asks for).
+ */
+export async function readReceiptRest(ctx: Ctx, raw: unknown): Promise<ReceiptRestDto> {
+  const input = parseQueryInput(ReadReceiptRestInput, raw, 'finance.recon.rest.read');
+  checkPermission(ctx.principal, 'finance.recon.write', 'entity');
+  requireSettler(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(sql`
+    select v.id as "voucherId", l.id as "linkId", v.voucher_no as "voucherNo",
+           v.voucher_date::text as "voucherDate", ${LEFT} as left, so.id as "orderId",
+           so.so_no as "soNo", so.account_id as "accountId", a.name as "customerName"
+      from reconciliation_links l
+      join tally_vouchers v on v.id = l.tally_voucher_id
+      join sales_orders so on so.id = l.sales_order_id
+      join order_money_back b on b.sales_order_id = so.id and b.entity_id = so.entity_id
+      left join accounts a on a.id = so.account_id
+      ${TAKEN}
+     where l.tally_voucher_id = ${input.voucherId} and l.entity_id = ${input.entityId}
+       and l.over > t.taken and b.owed > 0 and ${STANDING('l')}`)) as unknown as (Omit<
+    ReceiptRestDto,
+    'orders' | 'more'
+  > & { accountId: string })[];
+  if (row === undefined) {
+    throw new DomainError('not_found', `receipt ${input.voucherId} left nothing over`, {
+      reason: 'receipt_rest_missing',
+    });
+  }
+  const { accountId, ...rest } = row;
+  const found = (await ctx.tx.execute(sql`
+    select so.id as "orderId" from sales_orders so
+     where ${linkableOrder(input.entityId)} and so.account_id = ${accountId}
+       and so.id <> ${rest.orderId}
+       and exists (select 1 from payment_milestones m
+                    where m.sales_order_id = so.id and ${OWING} and m.amount > m.paid_amount)
+     order by so.confirmed_at, so.id
+     limit ${RECON_ORDERS_MAX + 1}`)) as unknown as { orderId: string }[];
+  return ReceiptRestDto.parse({
+    ...rest,
+    orders: await reconOrders(ctx, found.slice(0, RECON_ORDERS_MAX)),
+    more: found.length > RECON_ORDERS_MAX,
   });
 }
 

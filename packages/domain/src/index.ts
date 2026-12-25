@@ -1686,7 +1686,12 @@ export { upiIntentLink, type UpiPayment } from './finance/upi';
 export { upiPayeeLink } from './finance/upi-payee';
 export { listOrderReminders, readDueReminders } from './queries/finance/reminders';
 export { readOrdersToFollow } from './queries/finance/orders-to-follow';
-export { listMoneyToGiveBack, readOrderMoney } from './queries/finance/give-back';
+export {
+  countMoneyToGiveBack,
+  listMoneyToGiveBack,
+  readOrderMoney,
+  readReceiptRest,
+} from './queries/finance/give-back';
 // J1 projects and the standard flow (docs/03-roadmap-appendix/phase4.md §6.1).
 export { createProject, draftProject } from './commands/projects/create-project';
 export {

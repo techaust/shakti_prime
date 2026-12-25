@@ -42,7 +42,10 @@ export function requireQueue(ctx: Ctx, entityId: number): void {
 }
 
 const QueueCursor = z.object({ date: z.iso.date(), id: z.uuid() }).strict();
-const LinkedCursor = z.object({ at: z.string().min(1).max(40), id: z.uuid() }).strict();
+// A receipt stands twice where another order took what it left over, so its match is in the key.
+const LinkedCursor = z
+  .object({ at: z.string().min(1).max(40), id: z.uuid(), link: z.uuid() })
+  .strict();
 
 const CandidateRow = z.object({
   orderId: z.string(),
@@ -228,7 +231,11 @@ interface LinkedRow {
   method: string;
   applied: string;
   over: string;
+  rest: boolean;
+  /** When this match was made. */
   linked_at: string;
+  /** What the list is ordered by: when the record last moved. */
+  at: string;
 }
 
 /**
@@ -243,8 +250,11 @@ export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
            v.party_name, v.amount::numeric(14, 2)::text as amount, l.id as link_id,
            l.sales_order_id as order_id, so.so_no, l.ref_type, l.method,
            l.applied::numeric(14, 2)::text as applied, l.over::numeric(14, 2)::text as over,
+           l.part_of_id is not null as rest,
+           to_char((case when l.part_of_id is null then v.state_changed_at else l.created_at end)
+                     at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as linked_at,
            to_char(v.state_changed_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
-             as linked_at
+             as at
       from tally_vouchers v
       join reconciliation_links l
         on l.tally_voucher_id = v.id and l.reverses_id is null
@@ -255,9 +265,10 @@ export function linkedVouchersQuery(ctx: Ctx, input: RecordsAsked) {
        ${
          after === undefined
            ? sql``
-           : sql`and (v.state_changed_at, v.id) < (${after.at}::timestamptz, ${after.id}::uuid)`
+           : sql`and (v.state_changed_at, v.id, l.id)
+                 < (${after.at}::timestamptz, ${after.id}::uuid, ${after.link}::uuid)`
        }
-     order by v.state_changed_at desc, v.id desc
+     order by v.state_changed_at desc, v.id desc, l.id desc
      limit ${input.limit + 1}`;
 }
 
@@ -284,12 +295,13 @@ export async function listLinkedVouchers(ctx: Ctx, raw: unknown): Promise<Linked
         method: r.method,
         applied: r.applied,
         over: r.over,
+        rest: r.rest,
         linkedAt: r.linked_at,
       }),
     ),
     nextCursor:
       rows.length > input.limit && last !== undefined
-        ? encodeCursor({ at: last.linked_at, id: last.id })
+        ? encodeCursor({ at: last.at, id: last.id, link: last.link_id })
         : null,
   });
 }
@@ -317,7 +329,7 @@ interface OrderRow {
 const textArray = (values: readonly string[]) => sql`${`{${values.join(',')}}`}::text[]`;
 
 /** An order a voucher may be linked in (`OPEN_ORDER_STATES`) of one company, over the alias `so`. */
-const linkableOrder = (entityId: number): SQL =>
+export const linkableOrder = (entityId: number): SQL =>
   sql`so.entity_id = ${entityId} and so.state = any (${textArray(OPEN_ORDER_STATES)})`;
 
 /**
@@ -326,7 +338,7 @@ const linkableOrder = (entityId: number): SQL =>
  * works it out for the candidates: its open payments, or its whole total while none is planned),
  * what is due of it now and the payment a receipt pays first.
  */
-async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconOrderDto[]> {
+export async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconOrderDto[]> {
   if (found.length === 0) return [];
   const rows = (await ctx.tx.execute(sql`
     select so.id as "orderId", so.so_no as "soNo", so.state as "orderState",
@@ -361,7 +373,7 @@ async function reconOrders(ctx: Ctx, found: readonly OrderRow[]): Promise<ReconO
 }
 
 /** A payment not yet met in full, due or not (`OPEN_MILESTONE_STATES`), over the alias `m`. */
-const OWING: SQL = sql`m.state = any (${textArray(OPEN_MILESTONE_STATES)})`;
+export const OWING: SQL = sql`m.state = any (${textArray(OPEN_MILESTONE_STATES)})`;
 
 /**
  * Find the order: the company's orders a voucher may be linked to, of a customer whose name holds

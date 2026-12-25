@@ -35,7 +35,16 @@ export async function MatchedRecords({
           header: t('columns.amount'),
           align: 'end',
           numeric: true,
-          cell: (v) => formatRupees(v.amount),
+          cell: (v) => (
+            <span className="flex flex-col">
+              {formatRupees(v.amount)}
+              {v.type === 'receipt' && v.applied !== v.amount ? (
+                <span className="text-text-muted text-body-dense">
+                  {t('matched.used', { applied: formatRupees(v.applied) })}
+                </span>
+              ) : null}
+            </span>
+          ),
         },
         {
           id: 'order',

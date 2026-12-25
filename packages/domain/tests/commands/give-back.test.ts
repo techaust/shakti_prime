@@ -17,7 +17,13 @@ import {
   unlinkVoucher,
 } from '../../src/commands/finance/reconciliation';
 import { cancelSalesOrder } from '../../src/commands/sales/cancel-order';
-import { listMoneyToGiveBack, readOrderMoney } from '../../src/queries/finance/give-back';
+import {
+  countMoneyToGiveBack,
+  listMoneyToGiveBack,
+  readOrderMoney,
+  readReceiptRest,
+} from '../../src/queries/finance/give-back';
+import { listLinkedVouchers } from '../../src/queries/finance/reconciliation';
 import { readTallyWorkCounts } from '../../src/queries/finance/tally-work';
 import { heldCommand, meets } from '../held-command';
 import {
@@ -154,7 +160,12 @@ describe('paid, then cancelled', () => {
     // A part, then the rest.
     expect(await settle(o, '10000.00', '30000.00')).toEqual({ orderId: o.id, owed: '20000.00' });
     expect((await line(o))?.owed).toBe('20000.00');
+    const count = () => asPrincipal(w.accounts, (ctx) => countMoneyToGiveBack(ctx, E));
+    const before = await count();
     expect(await settle(o, '20000.00', '20000.00')).toEqual({ orderId: o.id, owed: '0.00' });
+    const after = await count();
+    expect(before.orders - after.orders).toBe(1);
+    expect((Number(before.owed) - Number(after.owed)).toFixed(2)).toBe('20000.00');
     expect(await line(o)).toBeUndefined();
     const money = await asPrincipal(w.accounts, (ctx) =>
       readOrderMoney(ctx, { entityId: E, orderId: o.id }),
@@ -383,6 +394,50 @@ describe('what is left over pays another open order of the same customer', () =>
     expect((await planOf(small))[0]).toContain('due 0.00/500.00');
     expect(await line(one)).toBeUndefined();
     expect(await placesOf(r.id)).toMatchObject({ paid: '0.00', left: '0.00' });
+  });
+
+  it('stands under Matched twice, each to be undone by itself, however small the page', async () => {
+    const one = await confirmed(w, '20000.00', { steps: HALVES });
+    const two = await confirmed(w, '20000.00', { steps: HALVES });
+    const r = await tally(w, 'receipt', '26000.00', one);
+    const read = () =>
+      asPrincipal(w.accounts, (ctx) => readReceiptRest(ctx, { entityId: E, voucherId: r.id }));
+    const rest = await read();
+    expect(rest).toMatchObject({ left: '6000.00', orderId: one.id, soNo: one.soNo, more: false });
+    expect(rest.orders.find((o) => o.orderId === two.id)).toMatchObject({ owed: '20000.00' });
+    expect(rest.orders.some((o) => o.orderId === one.id)).toBe(false);
+    await press(w.accounts, linkRest, {
+      entityId: E,
+      voucherId: r.id,
+      linkId: rest.linkId,
+      orderId: two.id,
+      seen: { left: '6000.00', owed: '20000.00' },
+    });
+    expect(await refusal(read())).toBe('receipt_rest_missing');
+    await expect(
+      asPrincipal(w.gm, (ctx) => readReceiptRest(ctx, { entityId: E, voucherId: r.id })),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+
+    const matched = [];
+    for (let cursor: string | undefined, turns = 0; turns < 2; turns += 1) {
+      const page = await asPrincipal(w.accounts, (ctx) =>
+        listLinkedVouchers(ctx, {
+          entityId: E,
+          limit: 1,
+          ...(cursor === undefined ? {} : { cursor }),
+        }),
+      );
+      matched.push(...page.items);
+      cursor = page.nextCursor ?? undefined;
+    }
+    expect(
+      matched
+        .map((m) => ({ order: m.orderId, applied: m.applied, over: m.over, rest: m.rest }))
+        .sort((a, b) => Number(a.rest) - Number(b.rest)),
+    ).toEqual([
+      { order: one.id, applied: '20000.00', over: '6000.00', rest: false },
+      { order: two.id, applied: '6000.00', over: '0.00', rest: true },
+    ]);
   });
 
   it('never an order of another customer, a closed match, or without the rights', async () => {

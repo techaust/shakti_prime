@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getOrderReminders } from '../../../../../actions/collections';
 import { getOrderPayments } from '../../../../../actions/finance';
+import { readOrderMoney } from '../../../../../actions/reconciliation';
 import type { ReactNode } from 'react';
 import { listOrderDispatches } from '../../../../../actions/dispatch';
 import { readOrderDispatchGates } from '../../../../../actions/dispatch-gates';
@@ -18,6 +19,7 @@ import { OrderDispatchChecks } from '../../../../../components/dispatch/dispatch
 import { OrderDispatches } from '../../../../../components/dispatch/order-dispatches';
 import { listSurplusSuggestions } from '../../../../../actions/returns';
 import { OrderReturns } from '../../../../../components/returns/order-returns';
+import { OrderMoneyBack } from '../../../../../components/finance/order-money-back';
 import { OrderPaymentsPanel } from '../../../../../components/finance/order-payments-panel';
 import { OrderRemindersPanel } from '../../../../../components/finance/order-reminders-panel';
 import { OrderLoanPanel } from '../../../../../components/loans/order-loan-panel';
@@ -83,6 +85,7 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     reservations,
     hubs,
     payments,
+    money,
     reminders,
     dispatches,
     gates,
@@ -95,6 +98,8 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
     readsStock ? listReservations({ entityId, orderId }) : undefined,
     canAdjust ? listHubs({}) : undefined,
     getOrderPayments({ entityId, orderId }),
+    // What the customer is to be given back, for whoever reads the order's payments.
+    readOrderMoney({ entityId, orderId }),
     // FN3: the payment reminders sent on WhatsApp, for whoever reads the order's payments.
     getOrderReminders({ entityId, orderId }),
     readsStock || canDispatch
@@ -216,6 +221,16 @@ export default async function OrderPage({ params }: { params: Promise<Params> })
       ) : payments.error === 'forbidden' ? null : (
         // A reader without finance.read sees no tab; any other failure says so (review finding 11).
         <FailureMessage failure={firstFailure(payments)} />
+      )}
+      {!payments.ok ? null : money.ok ? (
+        <OrderMoneyBack
+          money={money.data}
+          entityId={entityId}
+          soNo={order.data.soNo}
+          customer={order.data.customerName}
+        />
+      ) : (
+        <FailureMessage failure={firstFailure(money)} />
       )}
       {!payments.ok ? null : reminders.ok ? (
         <OrderRemindersPanel reminders={reminders.data} />
