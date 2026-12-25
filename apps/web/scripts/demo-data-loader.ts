@@ -26,6 +26,7 @@ import {
   executeQuery,
   istCalendarDate,
   inviteUser,
+  listCallerProfiles,
   listCustomers,
   listItems,
   listKitPrices,
@@ -42,6 +43,7 @@ import {
   reactivateUser,
   recordConsent,
   setAccountTier,
+  setCallerProfile,
   setPrice,
   setUserRoles,
   suspendUser,
@@ -52,6 +54,7 @@ import {
 } from '@shakti/domain';
 import { createAuth, type CreateAuthOptions } from '../src/auth/create-auth';
 import type { AuthDeps } from '../src/auth/deps';
+import { loadDemoGoods, loadDemoStaff, removeDemoSetup, type DemoSetup } from './demo-data-setup';
 
 /** The request context a domain query reads in. */
 type QueryContext = Parameters<Parameters<typeof executeQuery>[2]>[0];
@@ -73,6 +76,8 @@ interface DemoItem {
   unit: ItemUnit;
   specs: Record<string, number | string>;
   prices: Prices;
+  /** Each piece has a serial number, and this warranty from its delivery. */
+  serialWarrantyMonths?: number;
 }
 
 interface DemoKit {
@@ -117,6 +122,8 @@ export interface DemoSet {
   people: DemoPerson[];
   /** The one sales team: its team lead and callers, so the team lead's screens show their work. */
   team: { entityId: number; name: string; roleKeys: StaffRoleKey[] };
+  /** What its first quote, purchase and day at work need beside these. */
+  setup: DemoSetup;
   /** Every code starts with this (`DEMO-`, and a run's own mark in the tests). */
   codePrefix: string;
 }
@@ -167,6 +174,7 @@ export function demoSet(
         hsn: '84137010',
         unit: 'nos',
         specs: pump(5, 3.7, 65, 90),
+        serialWarrantyMonths: 12,
         prices: { retail: '42000.00', dealer: '37500.00', commercial: '39500.00' },
       },
       {
@@ -384,6 +392,59 @@ export function demoSet(
       name: named('Sales team reviewer'),
       roleKeys: ['sales_team_lead', 'tele_caller_cc', 'tele_caller_lc'],
     },
+    setup: {
+      entityId: 1,
+      taxRatePct: '10.00',
+      taxSource: `Made-up rate ${DEMO_MARK}`,
+      curves: {
+        pump3: [
+          { flowLph: '0', headM: '70' },
+          { flowLph: '8000', headM: '52' },
+          { flowLph: '14000', headM: '30' },
+          { flowLph: '18000', headM: '10' },
+        ],
+        pump5: [
+          { flowLph: '0', headM: '90' },
+          { flowLph: '12000', headM: '66' },
+          { flowLph: '20000', headM: '40' },
+          { flowLph: '26000', headM: '12' },
+        ],
+        pump7: [
+          { flowLph: '0', headM: '110' },
+          { flowLph: '14000', headM: '82' },
+          { flowLph: '24000', headM: '50' },
+          { flowLph: '32000', headM: '15' },
+        ],
+      },
+      hub: {
+        code: `${DEMO_CODE}${tag}HUB`,
+        name: named('Demo hub'),
+        address: 'Demo hub, Sikar Road, Jaipur',
+        stateCode: '08',
+        pinCode: '302013',
+      },
+      bin: 'A-01',
+      vendors: [
+        {
+          name: named('Pump supplier'),
+          items: ['pump3', 'pump5', 'pump7', 'ctrl3', 'ctrl5', 'ctrl7'],
+        },
+        { name: named('Solar supplier'), items: ['module', 'structure', 'cable'] },
+      ],
+      stock: [
+        { item: 'pump3', qty: '3' },
+        { item: 'ctrl3', qty: '3' },
+        { item: 'module', qty: '24' },
+        { item: 'structure', qty: '4' },
+        { item: 'cable', qty: '200' },
+        {
+          item: 'pump5',
+          serials: ['0001', '0002'].map((no) => `${DEMO_CODE}${tag}P5-${no}`),
+        },
+      ],
+      shift: named('Day shift'),
+      leave: { name: named('Casual leave'), days: 6 },
+    },
   };
 }
 
@@ -519,7 +580,7 @@ function runner(deps: DemoDeps) {
     },
   };
 }
-type Runner = ReturnType<typeof runner>;
+export type Runner = ReturnType<typeof runner>;
 
 /** The set's own items, by their codes, archived ones included. */
 async function demoItems(r: Runner, set: DemoSet) {
@@ -674,6 +735,13 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
       hsn: item.hsn,
       unit: item.unit,
       specs: item.specs,
+      ...(item.serialWarrantyMonths === undefined
+        ? {}
+        : {
+            isSerialTracked: true,
+            warrantyMonths: item.serialWarrantyMonths,
+            warrantyBasis: 'dispatch',
+          }),
     };
     const made = (await r.run(createItem, input)) as { id: string };
     itemIds.set(item.key, made.id);
@@ -718,6 +786,9 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
     if (changed > 0) deps.log(`${String(changed)} prices on the ${tier} list`);
   }
+
+  // What makes them ready to quote, buy and send: tax, curves, vendors, the hub and its stock.
+  await loadDemoGoods(r, set.setup, itemIds, today, deps.log);
 
   // Customers, their leads, the site, the note, the consent and the price tier.
   const pipelines = await r.read('demoData.pipelines', (ctx) => listPipelines(ctx));
@@ -882,6 +953,16 @@ export async function loadDemoData(deps: DemoDeps): Promise<DemoSummary> {
     accounts.push({ roleKey: person.roleKey, email, link: await deps.issueLink(email) });
   }
 
+  // The people of the company that keeps the staff, on its list with a shift and their leave.
+  const invited = await everyone(r);
+  const staff = set.people.flatMap((person) => {
+    const match = demoAccountOf(invited, person, demoEmail(person.roleKey, deps.emailDomain));
+    return match.kind === 'demo' && person.entityIds.includes(set.setup.entityId)
+      ? [{ userId: match.user.id, name: person.name, roleKey: person.roleKey }]
+      : [];
+  });
+  await loadDemoStaff(r, set.setup, staff, today, deps.log);
+
   const waiting = deps.assign === true ? await assignLeads(r, deps) : [];
   return {
     writes: r.writes,
@@ -932,7 +1013,33 @@ async function assignLeads(r: Runner, deps: DemoDeps): Promise<string[]> {
       }
     }
   }
+  await setConverter(r, deps, people);
   return [...waiting];
+}
+
+/**
+ * The demo Lead Converter takes qualified leads, once they have a password. Whether they take new
+ * leads now is their own switch, which their Home asks them to turn on.
+ */
+async function setConverter(r: Runner, deps: DemoDeps, people: readonly UserDto[]): Promise<void> {
+  const { entityId } = deps.set.team;
+  const person = deps.set.people.find((p) => p.roleKey === 'tele_caller_lc');
+  if (person === undefined) return;
+  const match = demoAccountOf(people, person, demoEmail(person.roleKey, deps.emailDomain));
+  if (match.kind !== 'demo' || match.user.status !== 'active') return;
+  const { id } = match.user;
+  const profiles = await r.read(
+    'demoData.converters',
+    (ctx) => listCallerProfiles(ctx, { entityId }),
+    [entityId],
+  );
+  if (profiles.some((p) => p.userId === id && p.isConverter)) return;
+  await r.run(
+    setCallerProfile,
+    { entityId, userId: id, isConverter: true, maxOpen: null, languages: [], segments: [] },
+    [entityId],
+  );
+  deps.log(`${person.name} takes qualified leads`);
 }
 
 /**
@@ -999,6 +1106,14 @@ export async function removeDemoData(deps: DemoDeps): Promise<DemoSummary> {
     }
     if (r.writes > before) deps.log(`closed the leads of ${customer.name}`);
   }
+
+  await removeDemoSetup(
+    r,
+    set.setup,
+    found.map((f) => f.person.name),
+    istCalendarDate(new Date()),
+    deps.log,
+  );
 
   for (const kit of await demoKits(r, set)) {
     if (!kit.isActive) continue;
