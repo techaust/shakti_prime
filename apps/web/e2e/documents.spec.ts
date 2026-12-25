@@ -5,7 +5,6 @@ import {
   projectName,
   signedInAs,
   snap,
-  tableOrCards,
   test,
   rowOf,
   tableOrCards,

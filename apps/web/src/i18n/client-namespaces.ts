@@ -187,7 +187,7 @@ export const CLIENT_SCOPES = {
     'projects.goBack',
     'projects.lost',
     'projects.papers',
-    'projects.waiting.button',
+    'projects.waiting',
     // The price list of a customer (PRICE-1).
     'quotes.tier',
     'sizing',

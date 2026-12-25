@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -24,11 +23,6 @@ import {
 // a sized lead per project whose customer writes on WhatsApp and agreed to it, and one quote the
 // platform accepted on WhatsApp with a one-time code (`e2e/setup/whatsapp-quotes.ts`). Nothing
 // reaches WhatsApp: no number has a send key here, so a queued message waits.
-
-/** A titled part of a page (`<section aria-labelledby>`), by its heading. */
-function section(page: Page, name: string) {
-  return page.getByRole('region', { name });
-}
 
 test.describe('as an Executive, Settings › Message templates', () => {
   test.use(signedInAs('executive'));

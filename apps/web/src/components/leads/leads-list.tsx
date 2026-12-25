@@ -22,7 +22,7 @@ import { useSizeWords } from './size-words';
 import { WaitBadge } from './wait-badge';
 
 // The question who takes the lead comes when it is first asked.
-const loadQuestion = () => import('./answered-question').then((m) => m.AnsweredQuestion);
+const loadQuestion = () => import('./give-question').then((m) => m.GiveQuestion);
 
 /** Where a lead is and what it wants: "Bagru, 3 HP", with its company where several are viewed. */
 function usePlace(companies: Readonly<Record<number, string>> | undefined) {
@@ -68,7 +68,7 @@ export function LeadsList({
   const pages = usePages(initial, (cursor) => listLeadRows({ view, ...filters, cursor }));
   const [giving, setGiving] = useState<LeadRowDto>();
   const buttons = useFocusTargets<string>();
-  const { Part: AnsweredQuestion, ...question } = usePart(loadQuestion);
+  const { Part: GiveQuestion, ...question } = usePart(loadQuestion);
 
   const waits = (lead: LeadRowDto) =>
     lead.state === 'won' || lead.state === 'lost' ? (
@@ -207,12 +207,10 @@ export function LeadsList({
             pending={pages.pending}
           />
         )}
-        {giving === undefined || AnsweredQuestion === undefined ? null : (
-          <AnsweredQuestion
+        {giving === undefined || GiveQuestion === undefined ? null : (
+          <GiveQuestion
             key={giving.id}
-            question="give"
-            lead={{ ...giving, opportunityId: giving.id, stageId: '' }}
-            stages={[]}
+            lead={giving}
             // The row goes once the lead is given out; the page is where the keyboard then stands.
             returnFocusTo={() => [
               buttons.get(giving.id),
@@ -221,7 +219,7 @@ export function LeadsList({
             onCancel={() => {
               setGiving(undefined);
             }}
-            onAnswered={() => {
+            onGiven={() => {
               setGiving(undefined);
               router.refresh();
             }}
