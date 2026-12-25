@@ -262,7 +262,8 @@ const NOBODY: Readonly<Record<string, string>> = {
     imports.purge.record_failure imports.file.record_deleted files.file.mark_scanned
     files.file.mark_ready files.file.reject files.file.continue_check files.upload.sweep
     files.document.record files.document.retire files.document.record_deleted
-    files.package_label.expire files.selfie.expire sales.quote.expire sales.quote.pdf.attach
+    files.package_label.expire files.selfie.expire files.unused.retire
+    files.unused.record_deleted sales.quote.expire sales.quote.pdf.attach
     sales.quote.accept_remote webhooks.event.claim webhooks.event.mark webhooks.inbox.sweep
     notifications.event.notify notifications.due.scan notifications.push.record
     documents.request.deliver tally.batch.ingest tally.snapshot.record tally.heartbeat.record
