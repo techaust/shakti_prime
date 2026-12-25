@@ -33,6 +33,8 @@ const FAILED_BEFORE: readonly [seed: number, order: string][] = [
   [256, 'someone signed in on a phone that was not empty yet'],
   [9818, 'a late word that the sign-in had ended signed out the person who came next'],
   [19915, 'a PIN typed as the office signed a locked phone out left its count of tries there'],
+  [13908, 'a full phone closed after a wrong PIN gave more of them than the rule'],
+  [4074, 'a full phone forgot the wrong PINs typed while the app was open'],
   [6592, 'what was on its way to the store as the phone emptied itself was kept'],
 ];
 
