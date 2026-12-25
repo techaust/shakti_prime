@@ -681,6 +681,10 @@ The slot's database was still empty at the merge, so it was migrated once, with 
 
 All of it stands; the whole product's comma is worth more than the area. **1** is written in the merge line's list. **2 and 3** (the field app's numbers, import files) become a slice of their own once this is on `main`: the same rule, `packages/ui/src/commas.ts`, copied for the app as its other shared rules are. **4** goes to `feat/vs-returns`. **5, now:** no limit is raised, and a page 35 bytes under its limit stops the next slice that touches anything shared (Home adds a line to the kit's table of classes). Counting gets at least **1 kB** of room: load later what nobody sees before the first item is counted (a dialog, *Finish*, the scanner, the review), each by `useDeferredPart()` so that no signal is said and what is typed stays. Then the unit tests, the journey `stock-counts` in three projects, the build and `js-budget`, and `report: vs-stock room`. GitHub draws the pictures meanwhile; blanks for the new ones are in.
 
+### 25-12-2026, the lead: one point from the pictures
+
+On a phone each row of *All items* reads "Where it is", then "300 on hand, 0 held, 300 free", and only then "Snapshot godown 300": the label stands over the wrong words. The figures come first with no label, then "Where it is Snapshot godown 300" on a line of its own; with several hubs each is there. With the room on the counting page, in the same push. The pictures of the area are drawn by GitHub's run 51704229412 meanwhile, and only `stock-list` is made again after this.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
