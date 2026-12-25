@@ -1772,6 +1772,12 @@ export {
 } from './projects/schedule';
 export { personLeaveCompanies } from './queries/projects/leave-companies';
 export {
+  readLastDayVisits,
+  readLeaveVisits,
+  readProjectLeaversVisits,
+} from './queries/projects/visits-in-the-way';
+export { readRoleChange } from './queries/admin/role-change';
+export {
   boardSlotsQuery,
   checkScheduleVisit,
   listCrews,

@@ -122,8 +122,12 @@ const CompanyCount = z
 export const PersonStandingDto = z
   .object({
     openLeads: z.array(CompanyCount).nullable(),
+    /** Projects in progress they run or are on. */
+    projects: z.array(CompanyCount).nullable(),
     /** Visits still to come that they are booked on. */
     visits: z.array(CompanyCount).nullable(),
+    /** WhatsApp chats given to them where the customer waits for a reply. */
+    chats: z.array(CompanyCount).nullable(),
     /** What the people who work under them asked and nobody has decided yet. */
     leaveToDecide: z.array(CompanyCount).nullable(),
     correctionsToDecide: z.array(CompanyCount).nullable(),

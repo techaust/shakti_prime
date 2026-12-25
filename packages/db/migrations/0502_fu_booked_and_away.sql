@@ -198,15 +198,16 @@ grant execute on function app.visits_in_leave(uuid) to app_user, app_reader;
 -- 5. app.visits_after_last_day(staff record, day): the visits the person of a staff record could go
 --    on no more were the day their last there, for HR: those of its company, and, where no other
 --    company has them on its staff list after it, those of every company that keeps no record of
---    theirs, as app.who_cannot_come() will say it. Ids alone.
-create function app.visits_after_last_day(p_employee uuid, p_day date) returns table (slot_id uuid)
+--    theirs, as app.who_cannot_come() will say it. The visits' ids and companies alone.
+create function app.visits_after_last_day(p_employee uuid, p_day date)
+  returns table (slot_id uuid, entity_id smallint)
   language plpgsql stable security definer set search_path = '' as $$
 begin
   if app.user_id() is null or not app.has_perm('hr.employee.write:all') then
     raise exception 'hr.employee.write:all is required' using errcode = '42501';
   end if;
   return query
-    select v.slot_id
+    select v.slot_id, v.entity_id
       from public.employees e
      cross join lateral app.visits_to_come_of(
              e.user_id, (p_day + 1)::timestamp at time zone 'Asia/Kolkata',

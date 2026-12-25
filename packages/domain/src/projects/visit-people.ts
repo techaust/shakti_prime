@@ -22,6 +22,26 @@ export function emitVisitPeopleChanged(
 }
 
 /**
+ * Tells each company of the request with a visit to come after `lastDay` in the name of the person of
+ * a staff record, whose last day was given, moved or taken back.
+ */
+export async function lastDayVisitsChanged(
+  ctx: CommandContext,
+  employee: { id: string; userId: string | null },
+  lastDay: string,
+): Promise<void> {
+  const { id, userId } = employee;
+  if (userId === null) return;
+  const rows = (await ctx.tx.execute(
+    sql`select distinct entity_id from app.visits_after_last_day(${id}::uuid, ${lastDay}::date)
+         order by entity_id`,
+  )) as unknown as { entity_id: number }[];
+  for (const { entity_id: entityId } of rows) {
+    if (ctx.entityIds.includes(entityId)) emitVisitPeopleChanged(ctx, entityId, [userId]);
+  }
+}
+
+/**
  * The people on these visits, by name or in their crew, who go on visits for no other reason
  * (`app.visit_only_people()`), so that the visit alone puts their leave on the board and takes it
  * off. The leave of a Field Engineer, or of a member of a crew on the board, is there either way,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { SubsidySchemeSchema } from '../crm/sizing';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { VisitsAsRead } from './schedule';
 import {
   DraftSkipReasonSchema,
   MilestoneStateSchema,
@@ -186,6 +187,8 @@ export const AssignProjectInput = z
         assigneeIds: z.array(IdSchema).max(PROJECT_ASSIGNEES_MAX),
       })
       .strict(),
+    /** The visits the question named of whoever is taken off; not sent, it named none. */
+    seen: VisitsAsRead.strict().optional(),
   })
   .strict();
 export type AssignProjectInput = z.input<typeof AssignProjectInput>;

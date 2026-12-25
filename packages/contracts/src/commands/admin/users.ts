@@ -1,8 +1,9 @@
 import { z } from 'zod';
 import { EmailSchema } from '../../auth/enums';
 import { E164Schema } from '../../crm/phone';
-import { LeftSignInFacts } from '../../hr/leaving';
+import { LeftSignInFacts, PersonStandingDto } from '../../hr/leaving';
 import { EntityIdSchema, IdSchema } from '../../ids';
+import { VisitsAsRead, VisitsInTheWayDto } from '../../projects/schedule';
 import { StaffRoleKeySchema } from '../../roles';
 
 /** One role per entity. A user without a row for an entity cannot see it at all. */
@@ -50,9 +51,26 @@ export const SetUserRolesInput = z
   .object({
     userId: IdSchema,
     entityRoles: EntityRolesInput,
+    /** The visits the question named that the new roles cannot open; not sent, it named none. */
+    seen: VisitsAsRead.strict().optional(),
   })
   .strict();
 export type SetUserRolesInput = z.infer<typeof SetUserRolesInput>;
+
+/** The roles chosen for a person, before they are saved: what their question asks about. */
+export const RoleChangeInput = z
+  .object({ userId: IdSchema, entityRoles: EntityRolesInput })
+  .strict();
+export type RoleChangeInput = z.input<typeof RoleChangeInput>;
+
+/**
+ * What stands in a person's name that they could open or decide no more with the roles chosen, in
+ * the companies where a role changes: their visits to come, and the rest by how much.
+ */
+export const RoleChangeDto = z
+  .object({ visits: VisitsInTheWayDto, standing: PersonStandingDto })
+  .strict();
+export type RoleChangeDto = z.infer<typeof RoleChangeDto>;
 
 /**
  * `admin.user.suspend`: blocks sign-in and revokes every session. Reversible with reactivate. Sent

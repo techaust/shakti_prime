@@ -629,6 +629,54 @@ export const VisitsWithoutPersonDto = z
   .strict();
 export type VisitsWithoutPersonDto = z.infer<typeof VisitsWithoutPersonDto>;
 
+/** The most visits a question names; the rest are counted with those its reader may not read. */
+export const VISITS_IN_THE_WAY_MAX = 50;
+
+/**
+ * The visits to come of a person that leave, a last day, another role or a project taken away would
+ * leave without them, as the question before it says them (docs/runs/phase7/fu-booked-and-away.md):
+ * each its reader may read by its customer, village and hour, the others counted alone.
+ */
+export const VisitInTheWayDto = z
+  .object({
+    id: IdSchema,
+    entityId: EntityIdSchema,
+    startsAt: z.iso.datetime(),
+    endsAt: z.iso.datetime(),
+    state: ScheduleSlotStateSchema,
+    customerName: z.string().nullable(),
+    village: z.string().nullable(),
+  })
+  .strict();
+export type VisitInTheWayDto = z.infer<typeof VisitInTheWayDto>;
+
+export const VisitsInTheWayDto = z
+  .object({
+    visits: z.array(VisitInTheWayDto).max(VISITS_IN_THE_WAY_MAX),
+    others: z.number().int().min(0),
+  })
+  .strict();
+export type VisitsInTheWayDto = z.infer<typeof VisitsInTheWayDto>;
+
+/** The people chosen to be taken off a project, before they are. */
+export const ProjectLeaversVisitsInput = z
+  .object({
+    entityId: EntityIdSchema,
+    projectId: IdSchema,
+    personIds: z.array(IdSchema).min(1).max(50),
+  })
+  .strict();
+export type ProjectLeaversVisitsInput = z.input<typeof ProjectLeaversVisitsInput>;
+
+/** What such a question showed, sent back with its answer; not sent, it showed no visit. */
+export const VisitsAsRead = z.object({
+  visits: z
+    .array(z.object({ id: IdSchema, startsAt: z.iso.datetime() }))
+    .max(VISITS_IN_THE_WAY_MAX),
+  others: z.number().int().min(0),
+});
+export type VisitsAsRead = z.infer<typeof VisitsAsRead>;
+
 /** Whom a visit is for: a project going on, looked for by its customer, village or number. */
 export const FindVisitProjectsInput = z
   .object({ entityId: EntityIdSchema, q: z.string().trim().min(2).max(100) })

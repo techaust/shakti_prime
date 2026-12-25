@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { VisitsAsRead } from '../projects/schedule';
 import { CalendarDateSchema } from '../tax/engine';
 import { LeaveAdjustKindSchema, LeaveMovementKindSchema, LeaveRequestStateSchema } from './enums';
 import { isHalfDayStep, LEAVE_DAYS_PER_YEAR_MAX } from './people';
@@ -36,6 +37,19 @@ export const DecideLeaveInput = z
   .object({ id: IdSchema, note: Note.nullable().default(null) })
   .strict();
 export type DecideLeaveInput = z.input<typeof DecideLeaveInput>;
+
+/**
+ * `hr.leave.approve`: with the visits the question named that stand in those days (`seen`); not
+ * sent, it named none, and an approval with a visit in it is refused with the visits.
+ */
+export const ApproveLeaveInput = DecideLeaveInput.extend({
+  seen: VisitsAsRead.strict().optional(),
+}).strict();
+export type ApproveLeaveInput = z.input<typeof ApproveLeaveInput>;
+
+/** The visits that stand in the days of a leave, for the question before it is approved. */
+export const LeaveVisitsInput = z.object({ id: IdSchema }).strict();
+export type LeaveVisitsInput = z.input<typeof LeaveVisitsInput>;
 
 /**
  * `hr.leave.cancel`: a waiting request is taken back, by the person who asked or whose leave it is,

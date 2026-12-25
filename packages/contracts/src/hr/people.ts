@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { ExpectedUpdatedAtSchema } from '../as-read';
 import { E164Schema, PhoneInputSchema } from '../crm/phone';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { VisitsAsRead } from '../projects/schedule';
 import { CalendarDateSchema } from '../tax/engine';
 import { IsoWeekdaySchema } from './enums';
 
@@ -88,9 +89,18 @@ export type UpdateEmployeeInput = z.input<typeof UpdateEmployeeInput>;
 
 /** `hr.employee.deactivate`: the person left on that day; their record and history stay. */
 export const DeactivateEmployeeInput = z
-  .object({ id: IdSchema, leftOn: CalendarDateSchema })
+  .object({
+    id: IdSchema,
+    leftOn: CalendarDateSchema,
+    /** The visits after that day that the question named; not sent, it named none. */
+    seen: VisitsAsRead.strict().optional(),
+  })
   .strict();
 export type DeactivateEmployeeInput = z.input<typeof DeactivateEmployeeInput>;
+
+/** The visits after a last day not saved yet, for the question before it is. */
+export const LastDayVisitsInput = z.object({ id: IdSchema, leftOn: CalendarDateSchema }).strict();
+export type LastDayVisitsInput = z.input<typeof LastDayVisitsInput>;
 
 /** `hr.employee.leaving.cancel`: a last day that is not over yet is taken back. */
 export const CancelLeavingInput = z.object({ id: IdSchema }).strict();

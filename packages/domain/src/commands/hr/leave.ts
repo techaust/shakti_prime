@@ -1,5 +1,6 @@
 import {
   AdjustLeaveInput,
+  ApproveLeaveInput,
   CancelLeaveInput,
   DecideLeaveInput,
   DomainError,
@@ -18,6 +19,7 @@ import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { assertManagesEmployee } from '../../hr/approver-scope';
 import { assertLeaveSpan, assertLeaveTypeOffered, personAskedFor } from '../../hr/leave-asking';
+import { assertVisitsAsRead } from '../../projects/visits-in-the-way';
 import { mayTakeBackLeave } from '../../hr/leave-rights';
 import { planLeaveWithdrawal, workingDaysOf } from '../../hr/leave-withdrawal';
 import {
@@ -31,6 +33,7 @@ import {
   leaveRequestMachine,
   type LeaveRequestEvent,
 } from '../../state-machines/machines/leave-request';
+import { lockPeople } from '../projects/schedule-shared';
 
 /**
  * Leave (docs/03-roadmap-appendix/phase5.md §5, PRD HR-02). A person asks for their own leave, HR
@@ -109,6 +112,9 @@ export const requestLeave = defineCommand({
       })
       .returning();
     if (!row) throw new DomainError('internal', 'leave request insert returned no row');
+    // Whoever books them a visit at this moment waits, and is then told of it. After the row, whose
+    // staff record a last day holds before the person's schedule.
+    if (employee.userId !== null) await lockPeople(ctx.tx, [employee.userId]);
     ctx.audit({
       aggregateType: 'leave_request',
       aggregateId: row.id,
@@ -242,7 +248,9 @@ const decidedAnswer = (row: LeaveRequestRow): LeaveDecidedDto =>
 
 /**
  * `hr.leave.approve`: approves a waiting request and takes its days off the balance, once. Whoever
- * typed a request for someone else does not approve it: a second person does. The
+ * typed a request for someone else does not approve it: a second person does. The visits that stand
+ * in those days are named in the question first and sent back with it (`seen`); none is moved, and
+ * each waits on the schedule for somebody else to go. The
  * `hr.leave.approved` event puts the approved days on the visit schedule as the person's time away
  * (`projects.unavailability.record_leave`).
  */
@@ -251,7 +259,7 @@ export const approveLeave = defineCommand({
   permission: 'hr.leave.approve',
   minScope: 'team',
   peopleOnly: true,
-  input: DecideLeaveInput,
+  input: ApproveLeaveInput,
   output: LeaveDecidedDto,
   auditFields: [...DECISION_AUDIT_FIELDS, 'movementKind', 'onlyApprover'],
   auditInput: withoutDecisionNote,
@@ -274,6 +282,16 @@ export const approveLeave = defineCommand({
       })
       .returning();
     if (!movement) throw new DomainError('internal', 'leave movement insert returned no row');
+    if (locked.employeeUserId !== null) {
+      // Taken after the movement, which points at the staff record, as a last day takes them.
+      await lockPeople(ctx.tx, [locked.employeeUserId]);
+      await assertVisitsAsRead(
+        ctx,
+        { by: 'leave', requestId: row.id },
+        input.seen,
+        'visits_in_the_leave',
+      );
+    }
     ctx.audit({
       aggregateType: 'leave_balance',
       aggregateId: movement.id,

@@ -17,7 +17,10 @@ import { defineCommand } from '../../command/define-command';
 import { isOnStaff, onStaffSql } from '../../hr/on-staff';
 import { type EmployeeRow, toEmployeeDto } from '../../hr/rows';
 import { istCalendarDate } from '../../numbering/financial-year';
+import { lastDayVisitsChanged } from '../../projects/visit-people';
+import { assertVisitsAsRead } from '../../projects/visits-in-the-way';
 import { lockSignInChanges } from '../admin/shared';
+import { lockPeople } from '../projects/schedule-shared';
 
 /**
  * The employee directory (docs/03-roadmap-appendix/phase5.md §5, PRD HR-01): HR (and the
@@ -343,7 +346,9 @@ export const updateEmployee = defineCommand({
  * day is over in India they are on the staff list and work as before, and it may be given another
  * day, never by themselves; from the day after, by the date alone, they are not. Their sign-in stays
  * open, which HR does not close: `hr.employee.left` has the Executives of the company told once the
- * last day has come, while the person can still sign in.
+ * last day has come, while the person can still sign in. The visits after that day are named in the
+ * question first and sent back with it (`seen`); they stay, and wait on the schedule for somebody
+ * else to go.
  */
 export const deactivateEmployee = defineCommand({
   name: 'hr.employee.deactivate',
@@ -366,6 +371,16 @@ export const deactivateEmployee = defineCommand({
         reason: 'employee_left_before_joining',
       });
     }
+    if (before.userId !== null) {
+      // Whoever books them a visit at this moment waits, and is then told of the last day.
+      await lockPeople(ctx.tx, [before.userId]);
+      await assertVisitsAsRead(
+        ctx,
+        { by: 'last_day', employeeId: before.id, day: input.leftOn },
+        input.seen,
+        'visits_after_last_day',
+      );
+    }
     const [row] = await ctx.tx
       .update(schema.employees)
       .set({ active: false, leftOn: input.leftOn, updatedBy: ctx.principal.id })
@@ -386,6 +401,9 @@ export const deactivateEmployee = defineCommand({
       aggregateId: row.id,
       payload: { employeeId: row.id },
     });
+    // The earlier of the two days: a later one gives visits back.
+    const earlier = [before.leftOn, input.leftOn].flatMap((day) => day ?? []).sort()[0];
+    await lastDayVisitsChanged(ctx, row, earlier ?? input.leftOn);
     return toEmployeeDto(row, ctx.now);
   },
 });
@@ -448,6 +466,7 @@ export const reinstateEmployee = defineCommand({
       aggregateId: row.id,
       payload: { employeeId: row.id },
     });
+    await lastDayVisitsChanged(ctx, row, before.leftOn);
     return toEmployeeDto(row, ctx.now);
   },
 });
@@ -500,6 +519,7 @@ export const cancelLeaving = defineCommand({
       aggregateId: row.id,
       payload: { employeeId: row.id },
     });
+    await lastDayVisitsChanged(ctx, row, before.leftOn);
     return toEmployeeDto(row, ctx.now);
   },
 });

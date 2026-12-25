@@ -167,6 +167,9 @@ export async function readPersonStanding(
   const l = schema.leaveRequests;
   const g = schema.regularisations;
   const c = schema.expenseClaims;
+  const p = schema.projects;
+  const pa = schema.projectAssignments;
+  const w = schema.whatsappThreads;
 
   return PersonStandingDto.parse({
     openLeads: may('crm.lead.read', 'entity')
@@ -199,6 +202,32 @@ export async function readPersonStanding(
           ),
         )
       : null,
+    projects: may('projects.read', 'entity')
+      ? await count(
+          p,
+          sql`${p.entityId}`,
+          and(
+            inArray(p.entityId, entities),
+            eq(p.state, 'active'),
+            or(
+              eq(p.ownerId, userId),
+              inArray(
+                p.id,
+                ctx.tx.select({ id: pa.projectId }).from(pa).where(eq(pa.personId, userId)),
+              ),
+            ),
+          ),
+        )
+      : null,
+    // A chat is read with its customer, so both rights are needed.
+    chats:
+      may('messaging.send', 'entity') && may('crm.account.read', 'entity')
+        ? await count(
+            w,
+            sql`${w.entityId}`,
+            and(inArray(w.entityId, entities), eq(w.assigneeId, userId), eq(w.needsReply, true)),
+          )
+        : null,
     leaveToDecide:
       may('hr.employee.write', 'all') || may('hr.leave.approve', 'entity')
         ? await count(

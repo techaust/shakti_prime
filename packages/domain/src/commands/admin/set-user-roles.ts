@@ -2,7 +2,10 @@ import { DomainError, SetUserRolesInput, UserDto } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { defineCommand } from '../../command/define-command';
+import { assertVisitsAsRead } from '../../projects/visits-in-the-way';
 import { loadUserDto } from '../../queries/admin/user-dto';
+import { companiesClosedTo } from '../../queries/admin/role-change';
+import { lockPeople } from '../projects/schedule-shared';
 import {
   assertAnExecutiveRemains,
   assertUserInScope,
@@ -28,7 +31,9 @@ import {
  * then take the team the new row names (`moveWorkToTeam()`), while a company whose role is taken
  * away keeps the work on its team, for the team lead to give to somebody else. The roles of a
  * closed sign-in change too, so somebody who comes back in another role never opens with the old
- * one first; the sign-in stays closed.
+ * one first; the sign-in stays closed. Visits to come in the person's name where the new role opens
+ * no project are named in the question first and sent back with it (`seen`): they stay, and wait on
+ * the schedule for somebody else to go.
  */
 export const setUserRoles = defineCommand({
   name: 'admin.user.role.set',
@@ -69,6 +74,17 @@ export const setUserRoles = defineCommand({
     const inRequest = and(eq(uer.userId, input.userId), inArray(uer.entityId, [...ctx.entityIds]));
     const before = await readEntityRoles(ctx, input.userId);
     const rows = await resolveEntityRoles(ctx, input.entityRoles, before);
+    // Whoever books them a visit at this moment waits, and then finds the new role.
+    await lockPeople(ctx.tx, [input.userId]);
+    const closed = await companiesClosedTo(ctx, before, rows);
+    if (closed.length > 0) {
+      await assertVisitsAsRead(
+        ctx,
+        { by: 'role', userId: input.userId, entityIds: closed },
+        input.seen,
+        'visits_without_role',
+      );
+    }
     await ctx.tx.delete(uer).where(inRequest);
     await insertEntityRoles(ctx, input.userId, rows);
     const moved = await moveWorkToTeam(
