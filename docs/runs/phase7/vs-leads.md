@@ -639,6 +639,10 @@ A hundred calls in a row, none lost, none twice, none on the wrong customer: the
 
 Seat 11's account waits for its usage limit. If its agent comes back, it stops here: seat 9 has the branch.
 
+### 25-12-2026, the lead: room on Calling
+
+GitHub's run 51689633256 passed but for pictures. *Calling* stands at 198.9 of 199 kB, and Home and the stock area, which merge first, both add a little to what every page loads. No limit is raised: Calling, and Converting and a customer's page beside it (201.3 of 202, 192.5 of 193), get at least **1 kB** of room each, by loading later what nobody sees before the first press (the questions under More, the key help, the call bar's end, Everything so far), each by `useDeferredPart()`. Nothing a caller needs for the first call may come late: the outcomes, Call, the rule whether one may call. Then the unit tests, the journeys `calling`, `converting`, `lead-page` in three projects, the build and `js-budget`, and `report: vs-leads room`. The lead changed `All` to `All leads` on Converting; take that in first.
+
 ## Review 2, data and rights (seat 15, lane 919)
 
 Tested 24-12-2026 on the code of `d3947c34b`, and each finding looked at again on `6e31b4c81`, seat 11's fixes (`b935011d9` after it changes tests only). Queries and commands were called on real Postgres as each person and compared with the tables. **No finding is high; no reader was shown or could change anything they have no right to.**
