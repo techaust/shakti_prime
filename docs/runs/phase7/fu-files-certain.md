@@ -157,7 +157,25 @@ A challan, a proforma, a purchase order, a DISCOM pack and a handover kit are at
 
 **1. High, ran it: after an erasure a quote's paper still names the erased customer, `ready` and on the quote** (`packages/domain/src/files/row-first.ts`, `storedAs()`; `apps/web/src/workers/pdf/render-job.ts`, `recordedWith`). The first try stores its bytes and the process dies (or its record fails and the store refuses the deletion). The customer is erased: the row is `pending` and no quote names it, so the erasure does not take it. The queue delivers the job again: it reads the erasure's mark as it is now, prints a paper with no name, and `put` keeps the bytes that lie there; `storedAs()` hands those to the record, with the new mark. Seen with the real worker, a real quote and a real erasure, both ways: row `ready`, `quotes.pdf_file_id` set, the bytes hold the old name. Smallest fix: keep the mark of the first reservation in the `pending` row, refuse the record when it is not the mark of now, and take the mark away with the bytes in `files.file.drop_bytes`.
 
-*Back at work after the usage limit, 25-12-2026. Killed at every step so far (before and after each call of the store or the database, then delivered again, swept, erased and delivered, or listed by the round): a quote (90 deaths), a recording (70), a WhatsApp photo (90), an export (70), a checked photo (54). No row was left `ready` with no bytes and no bytes with no row; what is wrong is finding 1, at the six deaths between the bytes and the record.*
+**2. Medium, ran it: an export delivered again records bytes it did not make, with the counts of those it did** (`storedAs()` again; `apps/web/src/workers/privacy/export-event.ts`, `record`). The first try stores its archive and dies, the person is erased, the second try builds a smaller archive (their name masked, one lead, no phone) and records the first one's 1,172 bytes, customer records and phone numbers in it, with `export_counts` of the second (749 bytes, two parts). The request says two parts and the archive holds four; after an erasure it is also what the erasure took. Smallest fix, one for 1 and 2: when the bytes that lie there are not the ones just made, a paper whose content may have changed drops them under its row and stores its own.
+
+**The deaths at every step, ran.** The real worker is stopped before and after each call of the store or the database, the calls inside a command's transaction among them, each on a customer, a record and a store of its own; then it is delivered again, or only swept a day and two later, or erased and delivered, or erased and swept, or listed by the round.
+
+| Place of the builder's table | Steps | Deaths tried | What was wrong |
+|---|---|---|---|
+| 1, a quote | 9 | 90 | finding 1, at the six deaths between the bytes and the end of the record |
+| 2, an export | 7 | 70 | finding 2 |
+| 3, a recording | 7 | 70 | nothing |
+| 4, a WhatsApp photo | 9 | 90 | nothing |
+| 5, a paper's masked copy | 15 | 90 | nothing (no erasure tried here; the builder's test has it) |
+| 6, a transcript | 23 | 138 | nothing (no erasure tried) |
+| 7, a salary sheet | 5 | 30 | nothing |
+| 8, a checked photo | 9 | 54 | nothing |
+| 9, the masked pages of a PDF of two pages | 21 | 126 | nothing |
+
+In none of them was a row left `ready` with no bytes or with others than it names, nor bytes with no row; what lay under a `pending` or refused row was gone after the sweeps. Two things the builder's table does not say: a file whose checks never come again (its event is a dead letter) stays `scanning` or `not_scanned` for good with its upload, and its checked copy beside it, and no sweep or round ever takes it (as on `main`; its row holds it, so an erasure finds it); and an export already recorded stays open for its days after the person is erased, as on `main`.
+
+*Running now: the same places over a store that refuses, loses its answer or does the work late, at each of its calls.*
 
 ### 25-12-2026, seat 1 (lane 1154)
 *Under way; the verdict comes first here when it is done. What is proved so far:*
