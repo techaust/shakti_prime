@@ -12,6 +12,7 @@ import {
   type LoanJourneySeed,
 } from '../support/users';
 import { QUOTE_JOURNEY_IDS } from './quotes';
+import { shownOrder } from './shown-total';
 
 /** A dealer of the journeys' company on the journeys' tier, made once and found again by name. */
 async function ensureLoanDealer(executiveId: string, name: string): Promise<string> {
@@ -44,11 +45,16 @@ export async function ensureLoanJourneys(executiveId: string): Promise<LoanJourn
   for (const project of PROJECTS) {
     const dealer = LOAN_DEALERS[project];
     const accountId = await ensureLoanDealer(executiveId, dealer);
-    const made = await executeCommand(executive, scope, createSalesOrder, {
-      entityId: QUOTE_JOURNEY_COMPANY.entityId,
-      accountId,
-      lines: [{ itemId: QUOTE_JOURNEY_IDS.module, qty: '4' }],
-    });
+    const made = await executeCommand(
+      executive,
+      scope,
+      createSalesOrder,
+      await shownOrder(executive, {
+        entityId: QUOTE_JOURNEY_COMPANY.entityId,
+        accountId,
+        lines: [{ itemId: QUOTE_JOURNEY_IDS.module, qty: '4' }],
+      }),
+    );
     orders[project] = { accountId, orderId: made.id, dealer };
   }
   return { orders };

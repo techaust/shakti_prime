@@ -4,13 +4,14 @@ import { paiseFromRupees } from './agents';
 import { curveNumber, kitQuantity, purchaseFactor, specNumber } from './catalogue';
 import { creditDaysFromTyped } from './dealer-credit';
 import { twoDecimals } from './finance';
+import { typedTarget } from './target-edits';
 import { moneyFromTyped } from './typed-money';
-import { parseTargetValue } from './home';
 import { readLevels } from './incentive-rules';
 import { quantityFromTyped } from './inventory';
 import { boundFromTyped, numberAnswer, quantityFromTyped as costQuantity } from './project-qc';
 import { measurement } from './sizing';
 import { countedQtyFromTyped } from './stock-counts';
+import { lineQty } from './returns';
 import { loadFromTyped } from './subsidy';
 import { rateFromTyped } from './typed-rate';
 import { readTypedPrice } from './typed-price';
@@ -26,7 +27,7 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   "a vendor's rate": rateFromTyped,
   'the figure of a payment': twoDecimals,
   'a spending limit': paiseFromRupees,
-  'a target': parseTargetValue,
+  'a target': typedTarget,
   'stock adjusted or moved, a reorder level': quantityFromTyped,
   'stock counted': countedQtyFromTyped,
   'the quantity of a charge': costQuantity,
@@ -44,6 +45,10 @@ const READERS: Readonly<Record<string, (typed: string) => unknown>> = {
   'how many a kit holds': kitQuantity,
   'how much a bought unit holds': purchaseFactor,
   'the load of a connection': loadFromTyped,
+  'what comes back, goes back or is left over': (typed) => {
+    const read = lineQty(typed, '999999.000');
+    return read.kind === 'qty' ? read.qty : undefined;
+  },
 };
 
 describe.each(Object.entries(READERS))('%s', (_name, read) => {
@@ -70,7 +75,6 @@ describe('the days a dealer has to pay', () => {
 
 describe('what a box says of a number it cannot take', () => {
   it.each([
-    en.agents.admin.capInvalid,
     en.catalogue.curveForm.pointWrong,
     en.catalogue.itemForm.factorWrong,
     en.catalogue.itemForm.numberWrong,
@@ -92,8 +96,13 @@ describe('what a box says of a number it cannot take', () => {
     en.projects.qc.numberWrong,
     en.stockValuation.form.valueInvalid,
     en.subsidy.details.loadWrong,
-    en.targets.form.valueInvalid,
-    en.warranty.dialogs.creditInvalid,
+    en.returns.decide.noNumber,
+    en.returns.form.noNumber,
+    en.returns.leftoverList.noNumber,
+    en.returns.leftovers.noNumber,
+    en.systems.assistant.limitInvalid,
+    en.targets.wrong,
+    en.warranty.ask.amountWrong,
   ])('shows where the point goes: %s', (sentence) => {
     expect(sentence).toMatch(/\d\.\d|(?:after|with) (?:a|the) point/);
   });

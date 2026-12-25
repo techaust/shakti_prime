@@ -308,7 +308,7 @@ const SOURCES: Record<string, Source> = {
         runCommand(
           dialCall,
           { context, audit, outbox, now },
-          { entityId: 1, opportunityId: c.lead },
+          { entityId: 1, opportunityId: c.lead, seen: { phoneLast4: c.phone.slice(-4) } },
         ),
       );
     },

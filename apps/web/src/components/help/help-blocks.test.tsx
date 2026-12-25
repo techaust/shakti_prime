@@ -22,7 +22,7 @@ describe('HelpBlocks', () => {
         'Words.',
       ].join('\n'),
     );
-    expect(out).toContain('<h3 class="pt-1 text-base font-semibold">What you can do</h3>');
+    expect(out).toContain('<h3 class="pt-1 text-h3">What you can do</h3>');
     expect(out).toContain('<li>Open a <strong>lead</strong>.</li>');
     expect(out).toContain('<ol');
     expect(out).toMatch(/<a [^>]*href="\/calling"[^>]*>Calling<\/a>/);

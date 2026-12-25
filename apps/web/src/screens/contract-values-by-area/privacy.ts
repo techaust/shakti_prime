@@ -181,4 +181,5 @@ export const PRIVACY_ERASED_RECORDS = [
   'intakes',
   'visit_offers',
   'notices',
+  'assistant_drafts',
 ] as const satisfies readonly PrivacyErasedRecord[];

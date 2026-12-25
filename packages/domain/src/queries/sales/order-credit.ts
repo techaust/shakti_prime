@@ -11,6 +11,7 @@ import { and, eq, sql } from 'drizzle-orm';
 import { checkPermission, checkPerson, isPerson } from '../../command/run-command';
 import { fromPaise, toPaise } from '../../money/paise';
 import { creditCheck, creditStanding, type CreditFacts } from '../../sales/credit-check';
+import { creditFactsOf } from '../../sales/credit-facts';
 import { parseQueryInput } from '../parse-input';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -76,10 +77,42 @@ export async function dealerCreditWith(
 }
 
 /**
+ * The same of an order held for credit, for whoever decides its release: `sales.credit.release` over
+ * the order, from the figures the confirmation reads. The question, and the command that holds the
+ * press to it, both take them here.
+ */
+export async function heldOrderCredit(
+  ctx: Pick<RequestContext, 'tx'> & { now: Date },
+  order: { id: string; entityId: number; accountId: string; grandTotal: string },
+): Promise<DealerOrderCreditDto> {
+  return orderCredit(await creditFactsOf(ctx.tx, order, 'dealer'), ctx.now);
+}
+
+/** Whether the caller decides credit releases, in person. */
+export const decidesRelease = (principal: Ctx['principal']) =>
+  isPerson(principal) && hasGrant(principal.permissions, 'sales.credit.release', 'all');
+
+/**
+ * How a held order stands with the dealer's credit of today, for whoever may read why it waits:
+ * whoever reads the dealer's credit box, by the box's own rule, and whoever decides a release. Null
+ * for everybody else (docs/07-security.md §4).
+ */
+export async function holdToday(
+  ctx: Ctx & { now: Date },
+  order: { id: string; entityId: number; accountId: string; grandTotal: string },
+): Promise<DealerOrderCreditDto | null> {
+  return decidesRelease(ctx.principal)
+    ? heldOrderCredit(ctx, order)
+    : dealerCreditWith(ctx, order, order.grandTotal);
+}
+
+/**
  * A dealer's credit for the order form before a line is typed, and for the page of an order still a
  * draft, whose value is then counted; the form's own total comes with its credit from
- * `previewSalesOrder()`. Null for a dealer the caller may not order for, and for an order that is no
- * longer a draft, whose figures the confirmation has settled. People only.
+ * `previewSalesOrder()`. For whoever decides a release, the figures of a held order are the ones the
+ * release is held to (`heldOrderCredit()`), whether or not they make orders themselves. Null for a
+ * dealer the caller may not order for, and for an order that is no longer a draft, whose figures the
+ * confirmation has settled. People only.
  */
 export async function readDealerOrderCredit(
   ctx: Ctx,
@@ -89,8 +122,12 @@ export async function readDealerOrderCredit(
   const query = 'sales.order.credit';
   const input = parseQueryInput(DealerOrderCreditInput, rawInput, query);
   checkPerson(ctx.principal, query);
-  checkPermission(ctx.principal, 'sales.order.create', 'own');
-  checkPermission(ctx.principal, 'crm.account.read', 'own');
+  const mayOrder = () => {
+    checkPermission(ctx.principal, 'sales.order.create', 'own');
+    checkPermission(ctx.principal, 'crm.account.read', 'own');
+  };
+  const decides = input.orderId !== undefined && decidesRelease(ctx.principal);
+  if (!decides) mayOrder();
   if (!ctx.entityIds.includes(input.entityId)) {
     throw new DomainError('forbidden', 'entity outside the request scope', {
       entityId: input.entityId,
@@ -100,7 +137,7 @@ export async function readDealerOrderCredit(
   if (input.orderId !== undefined) {
     const so = schema.salesOrders;
     const [order] = await ctx.tx
-      .select({ state: so.state, grandTotal: so.grandTotal })
+      .select({ state: so.state, grandTotal: so.grandTotal, heldAt: so.creditHeldAt })
       .from(so)
       .where(
         and(
@@ -116,6 +153,11 @@ export async function readDealerOrderCredit(
       });
     }
     if (order.state !== 'draft') return null;
+    if (order.heldAt !== null && decides) {
+      const { orderId: id, entityId, accountId } = input;
+      return heldOrderCredit({ ...ctx, now }, { ...order, id, entityId, accountId });
+    }
+    if (decides) mayOrder();
     value = order.grandTotal;
   }
   return dealerCreditWith({ ...ctx, now }, input, value);

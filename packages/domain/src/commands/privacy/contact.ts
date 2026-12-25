@@ -34,14 +34,12 @@ export const setPrivacyContact = defineCommand({
       .where(eq(c.entityId, input.entityId))
       .for('update')
       .limit(1);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: before ?? { name: null, email: null, phone: null },
-        dto: PrivacyContactAsRead,
-        by: before === undefined ? {} : lastChangeOf([before]),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: before ?? { name: null, email: null, phone: null },
+      dto: PrivacyContactAsRead,
+      by: before === undefined ? {} : lastChangeOf([before]),
+    });
     const values = { name: input.name, email: input.email, phone: input.phone };
     if (before === undefined) {
       await ctx.tx

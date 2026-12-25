@@ -12,6 +12,7 @@ import {
 } from './support/fixtures';
 import { solidPng } from './support/png';
 import { pdfPages } from './support/quote-pdf';
+import { lookAgain, lostPress } from './support/sales';
 import { DISPATCH_IDS, DISPATCH_JOURNEY } from './support/users';
 
 // D2 dispatch, challans and the e-way bill gate (docs/03-roadmap-appendix/phase3.md §8.1). The
@@ -154,7 +155,7 @@ test.describe('a dispatch above the e-way bill threshold', () => {
     test('makes it from the order, picks by scan, prints the challan and is told what it waits for', async ({
       page,
     }) => {
-      await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}`);
+      await page.goto(`/orders/1/${DISPATCH_IDS.orders[projectName()]}?view=dispatch`);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       await expect(tab.getByText('No dispatch is made for this order yet.')).toBeVisible();
       await (await hydrated(tab.getByRole('button', { name: 'Deliver from here' }))).click();
@@ -386,12 +387,21 @@ test.describe('a split order across two godowns', () => {
   test.use(signedInAs('inventoryManager'));
 
   test('reaches Delivered only when both dispatches are delivered', async ({ page }) => {
-    const order = `/orders/1/${DISPATCH_IDS.splits[projectName()]}`;
+    const order = `/orders/1/${DISPATCH_IDS.splits[projectName()]}?view=dispatch`;
     for (const [index, hub] of ['Journey godown', DISPATCH_JOURNEY.secondHub.name].entries()) {
       await page.goto(order);
       const tab = page.getByRole('region', { name: 'Dispatch' });
       const row = tab.getByRole('listitem').filter({ hasText: `${hub}:` });
-      await (await hydrated(row.getByRole('button', { name: 'Deliver from here' }))).click();
+      const deliver = await hydrated(row.getByRole('button', { name: 'Deliver from here' }));
+      if (index === 1) {
+        // Its answer is lost: the page looks for the dispatch and opens it, and makes no second one.
+        const pressed = lostPress(page, '**/orders/1/*');
+        await deliver.click();
+        await pressed;
+        await lookAgain(page, '**/orders/1/*', /so we don't know yet if this was saved/);
+      } else {
+        await deliver.click();
+      }
       await pickAndReady(page, null);
       if (index === 0) {
         // The first is cancelled once its challan is printed; its stock stays held for the order,

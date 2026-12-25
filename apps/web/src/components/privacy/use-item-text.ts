@@ -1,4 +1,4 @@
-import type { PrivacyItemChoice, PrivacyItemKind } from '@shakti/contracts';
+import type { PrivacyCopyChoice, PrivacyItemChoice, PrivacyItemKind } from '@shakti/contracts';
 import { useTranslations } from 'next-intl';
 import { OPPORTUNITY_STATES, SITE_TYPES, TASK_KINDS } from '../../screens/contract-values';
 import { DOCUMENT_KINDS } from '../../screens/document-values';
@@ -13,7 +13,7 @@ export function useItemText() {
   const leads = useTranslations('leads.state');
   const choices = useTranslations('activity.values.privacyItemChoice');
   return {
-    choice: (c: PrivacyItemChoice) => choices(c),
+    choice: (c: PrivacyItemChoice | PrivacyCopyChoice) => choices(c),
     /** What kind of paper, task, site or call a record to choose about is, when it says so. */
     itemDetail: (kind: PrivacyItemKind, detail: string | null): string | undefined => {
       if (detail === null) return undefined;

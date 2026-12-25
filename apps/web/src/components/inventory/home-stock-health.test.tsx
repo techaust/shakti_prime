@@ -15,7 +15,7 @@ const show = async () => {
       entityId={2}
       figures={['noMovement', 'inQuarantine']}
       labels={{ noMovement: 'No movement', inQuarantine: 'Held in quarantine' }}
-      hrefs={{ noMovement: '/inventory/stock', inQuarantine: '/inventory/reports' }}
+      hrefs={{ noMovement: '/inventory/stock', inQuarantine: '/reports' }}
       loading="Loading"
       hiddenByCount="Hidden"
       title="Stock health"

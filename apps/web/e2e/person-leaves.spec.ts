@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from '@playwright/test';
+import { setClocks } from './support/clock';
 import {
   dataGrid,
   expect,
@@ -7,34 +8,39 @@ import {
   projectName,
   rowOf,
   savedMessagesGone,
+  showCompany,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
 import { runLetters } from './support/run-letters';
 import { chooseFromMore } from './support/settings';
-import { storageStatePath, type SignedInRole } from './support/users';
+import { PERSON_LEAVES_JOURNEY, storageStatePath, type SignedInRole } from './support/users';
 
 // A person leaves (docs/03-roadmap-appendix/phase5.md §6.4). The person, their role and their staff
 // record are made through the screens alone, in RCREF, where no journey counts people and no
 // picture of Home is taken. HR gives a last day still to come, which leaves them at work, gives it
-// another day and takes it back with one press; then one that has passed. The Executive reads on
-// Home who can still sign in and closes it there, and HR puts the person back on the staff list. On
-// the way each question is asked with no signal once, and Home is read before HR changes its mind.
+// another day and takes it back with one press; then one that has passed. The night closes a
+// person's sign-in by itself but an Executive's, which this person is: the day after, the other
+// Executive reads on Home who can still sign in and closes it there, and HR puts the person back on
+// the staff list. On the way each question is asked with no signal once, and Home is read before HR
+// changes its mind. Whom the night did close is the seed's (`e2e/setup/person-leaves.ts`).
 
 test.describe.configure({ mode: 'serial' });
 
-const COMPANY = 'RCREF';
+const COMPANY = PERSON_LEAVES_JOURNEY.company.name;
+const DAY_MS = 86_400_000;
 
 /** `DD-MM-YYYY` of the day `n` days from today in India. */
 function day(n: number): string {
-  const at = new Date(Date.now() + 330 * 60_000 + n * 86_400_000);
+  const at = new Date(Date.now() + 330 * 60_000 + n * DAY_MS);
   const [y = '', m = '', d = ''] = at.toISOString().slice(0, 10).split('-');
   return `${d}-${m}-${y}`;
 }
 
-async function asRole(browser: Browser, role: SignedInRole): Promise<Page> {
+async function asRole(browser: Browser, role: SignedInRole, aheadMs = 0): Promise<Page> {
   const context = await browser.newContext({ storageState: storageStatePath(role) });
+  if (aheadMs > 0) await setClocks(context, aheadMs);
   return context.newPage();
 }
 
@@ -75,6 +81,8 @@ async function pressedWithoutSignal(page: Page, button: Locator, opens: Locator)
 async function listed(page: Page, view: 'here' | 'left'): Promise<Locator> {
   await page.goto(`/hr/people?view=${view}`);
   await (await hydrated(page.getByRole('searchbox', { name: 'Find a person by name' }))).fill(name);
+  // The list is drawn again as the search takes the address: a press before that is lost.
+  await expect(page).toHaveURL((url) => url.searchParams.get('q') === name);
   const list = view === 'left' ? 'People who have left' : 'Everyone who works here';
   return rowOf(dataGrid(page, list), name);
 }
@@ -100,7 +108,7 @@ async function onTheStaff(page: Page): Promise<void> {
 test.describe('HR and an Executive', () => {
   test.use(signedInAs('hrAdmin'));
 
-  test('a last day still to come leaves the person at work, and one that passed leaves their sign-in to an Executive', async ({
+  test('a last day still to come leaves the person at work, and an Executive’s sign-in waits for another once it is over', async ({
     page,
     browser,
   }) => {
@@ -110,13 +118,14 @@ test.describe('HR and an Executive', () => {
     const email = `${name.toLowerCase().replaceAll(' ', '-')}@shakti.test`;
 
     // The Executive invites them.
-    const exec = await asRole(browser, 'executive');
-    await exec.goto('/admin/users?invite=1');
-    await (await hydrated(exec.getByLabel('Full name'))).fill(name);
-    await exec.getByLabel('Work email').fill(email);
-    await exec.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Store Manager' });
-    await exec.getByRole('button', { name: 'Send invitation' }).click();
-    await expect(exec.getByText(`Invitation sent to ${email}.`)).toBeVisible();
+    const inviting = await asRole(browser, 'executive');
+    await inviting.goto('/admin/users?invite=1');
+    await (await hydrated(inviting.getByLabel('Full name'))).fill(name);
+    await inviting.getByLabel('Work email').fill(email);
+    await inviting.getByLabel(COMPANY, { exact: true }).selectOption({ label: 'Executive' });
+    await inviting.getByRole('button', { name: 'Send invitation' }).click();
+    await expect(inviting.getByText(`Invitation sent to ${email}.`)).toBeVisible();
+    await inviting.context().close();
 
     // HR puts them on the staff list with that sign-in.
     await page.goto('/hr/people/new');
@@ -147,7 +156,10 @@ test.describe('HR and an Executive', () => {
     await (await inMore(page, 'Mark as left')).click();
     await expect(leave).toBeVisible();
     await expect(leave).toContainText('Until their last day is over they work as before.');
-    await expect(leave).toContainText('This does not close their sign-in.');
+    await expect(leave).toContainText(
+      'Their sign-in closes by itself in the night after their last day',
+    );
+    await expect(leave).toContainText('For an Executive, another Executive closes it.');
     await expectNoAxeViolations(page, QUESTION_ONLY);
     await snap(page, 'mark-as-left', { element: leave, mask: [leave.getByRole('heading')] });
     await leave.getByRole('button', { name: 'Mark as left' }).click();
@@ -190,7 +202,15 @@ test.describe('HR and an Executive', () => {
     // The pressed button is gone: the focus is on what undoes it.
     await expect(putBack).toBeFocused();
 
-    // Home names them to the Executive, who closes it from there.
+    // Until the night has had its turn, nobody is asked to close it by hand.
+    const today = await asRole(browser, 'executive');
+    await today.goto('/home');
+    await expect(today.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(today.getByRole('listitem').filter({ hasText: `${name} left on` })).toHaveCount(0);
+    await today.context().close();
+
+    // The day after, Home names them to the other Executive, who closes it from there.
+    const exec = await asRole(browser, 'executive', DAY_MS);
     await exec.goto('/home');
     const waiting = exec.getByRole('list', { name: 'Left, and can still sign in' });
     const line = waiting.getByRole('listitem').filter({ hasText: name });
@@ -261,7 +281,7 @@ test.describe('HR and an Executive', () => {
     const stands = (word: string) => exec.getByRole('main').getByText(word, { exact: true });
     await expect(stands('Left')).toBeVisible();
     await expect(exec.getByRole('link', { name: 'Change roles' })).toBeVisible();
-    const gone = 'If they are back at work, ask HR to put them back on the staff list too.';
+    const gone = 'Until then their sign-in closes again each night, unless they are an Executive.';
     const reactivate = async (says: boolean) => {
       await chooseFromMore(exec, 'Reactivate');
       const asked = question(exec, `Reactivate ${name}?`);
@@ -309,5 +329,40 @@ test.describe('HR and an Executive', () => {
     await expect(page.getByText(`${name} is back on the staff list.`)).toBeVisible();
     await onTheStaff(page);
     await expect(await inMore(page, 'Mark as left')).toBeVisible();
+  });
+});
+
+test.describe('whose sign-in the night closed', () => {
+  test.use(signedInAs('executive'));
+
+  test('from one of their two companies the way is All companies, on Home and in People, and from all it opens', async ({
+    page,
+  }) => {
+    const closed = PERSON_LEAVES_JOURNEY.closed[projectName()];
+    const line = page
+      .getByRole('list', { name: 'Sign-ins closed because they left' })
+      .getByRole('listitem')
+      .filter({ hasText: closed });
+    const reactivate = line.getByRole('button', { name: `Reactivate ${closed}` });
+    const inPeople = `/admin/users?view=needs_you&q=${encodeURIComponent(closed)}`;
+    await page.goto('/home');
+    await showCompany(page, COMPANY);
+    for (const address of ['/home', inPeople]) {
+      await page.goto(address);
+      await expect(line).toContainText('Back on the staff list. Their sign-in is still closed.');
+      await expect(line).toContainText('Choose All companies at the top of the screen first.');
+      await expect(line.getByRole('button')).toHaveCount(0);
+      // That they also work elsewhere is said; where is not.
+      await expect(line).not.toContainText(PERSON_LEAVES_JOURNEY.other.name);
+      await expectNoAxeViolations(page);
+    }
+
+    await showCompany(page, 'All companies');
+    await expect(line).not.toContainText('Choose All companies');
+    await (await hydrated(reactivate)).click();
+    const asked = question(page, `Reactivate ${closed}?`);
+    await asked.getByRole('button', { name: 'Reactivate', exact: true }).click();
+    await expect(page.getByText(`${closed} is invited again.`)).toBeVisible();
+    await expect(line).toHaveCount(0);
   });
 });

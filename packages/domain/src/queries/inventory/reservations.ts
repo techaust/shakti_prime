@@ -8,11 +8,18 @@ import {
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
 
 /** At most this many rows a list shows; `more` says there are others. */
 export const RESERVATION_LIST_LIMIT = 100;
+
+/** Whether a hold ends within the days its reminder is sent. */
+export function holdEndsSoon(expiresAt: Date, now: Date): boolean {
+  const days = WORKSHOP_DEFAULTS.stock.reservationReminderDays;
+  return expiresAt.getTime() <= now.getTime() + days * 86_400_000;
+}
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -47,7 +54,11 @@ interface ReservationRow {
  * company). The order's number and line come only when the reader may read the order, in full or
  * without its prices.
  */
-export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<ReservationListDto> {
+export async function listReservations(
+  ctx: Ctx,
+  rawInput: unknown,
+  now = new Date(),
+): Promise<ReservationListDto> {
   const input = parseQueryInput(ListReservationsInput, rawInput, 'inventory.reservation.list');
   checkPermission(ctx.principal, 'inventory.stock.read', 'entity');
   requireCompany(ctx, input.entityId);
@@ -71,10 +82,10 @@ export async function listReservations(ctx: Ctx, rawInput: unknown): Promise<Res
      limit ${RESERVATION_LIST_LIMIT + 1}`)) as unknown as ReservationRow[];
   const named = await withOrderNames(ctx, rows.slice(0, RESERVATION_LIST_LIMIT));
   return ReservationListDto.parse({
-    items: named.map((r) => ({
-      ...r,
-      expiresAt: new Date(r.expiresAt).toISOString(),
-    })),
+    items: named.map((r) => {
+      const expiresAt = new Date(r.expiresAt);
+      return { ...r, expiresAt: expiresAt.toISOString(), endsSoon: holdEndsSoon(expiresAt, now) };
+    }),
     more: rows.length > RESERVATION_LIST_LIMIT,
   });
 }

@@ -142,7 +142,7 @@ export function BoardList({
             label: t('columns.action'),
             cell: (row) => (
               <span className="inline-block min-w-38">
-                <RowAction row={row} name={nameOf(row)} from={view} words={words} />
+                <RowAction row={row} name={nameOf(row)} from={view} />
               </span>
             ),
           }}
@@ -177,7 +177,7 @@ export function BoardList({
               value: <Waited row={row} />,
             },
           ],
-          actions: <RowAction row={row} name={nameOf(row)} from={view} words={words} />,
+          actions: <RowAction row={row} name={nameOf(row)} from={view} />,
         }))}
       />
       <LoadMore list={list} />

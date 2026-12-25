@@ -1,6 +1,12 @@
-import { RecordPlaceInput, type RecordKind } from '@shakti/contracts';
+import {
+  LookedAfterInput,
+  RecordPlaceInput,
+  type LookedAfterKind,
+  type NoticeType,
+  type RecordKind,
+} from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, eq, inArray, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, inArray, isNull, notExists, sql, type SQL } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import { checkPerson } from '../../command/run-command';
 import { parseQueryInput } from '../parse-input';
@@ -79,6 +85,60 @@ export async function recordIsHere(
     .select({ id: place.id })
     .from(place.table)
     .where(and(eq(place.id, id), inArray(place.entityId, [...ctx.entityIds]), place.shown))
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** What a person is told of because a lead was theirs, or stood in the company they manage. */
+const OF_A_LEAD: readonly NoticeType[] = [
+  'lead_assigned',
+  'duplicate_found',
+  'call_due',
+  'first_call_late',
+  'missed_call',
+  'enquiry_attached',
+  'quote_expiring',
+  'quote_accepted',
+  'whatsapp_quote_expired',
+  'whatsapp_quote_not_sent',
+];
+/** The field of a notice's details that names each kind. */
+const NAMED_BY: Readonly<Record<LookedAfterKind, string>> = {
+  customer: 'accountId',
+  quote: 'quoteId',
+};
+
+/**
+ * Whether a customer, or a quote, was the caller's and is a colleague's now: a notice of their own
+ * about its lead names it, and they no longer read it. It says nothing the notice did not tell
+ * them; of a record they were told nothing about, and of one they still read (such as a customer
+ * merged into another, whose page is gone), the answer is false.
+ */
+export async function wentToColleague(
+  ctx: Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>,
+  rawInput: unknown,
+): Promise<boolean> {
+  const { kind, id } = parseQueryInput(LookedAfterInput, rawInput, 'shell.wentToColleague');
+  checkPerson(ctx.principal, 'shell.wentToColleague');
+  const n = schema.notifications;
+  const place = PLACES[kind];
+  const companies = [...ctx.entityIds];
+  const read = ctx.tx
+    .select({ one: sql`1` })
+    .from(place.table)
+    .where(and(eq(place.id, id), inArray(place.entityId, companies)));
+  const rows = await ctx.tx
+    .select({ id: n.id })
+    .from(n)
+    .where(
+      and(
+        eq(n.userId, ctx.principal.id),
+        inArray(n.entityId, companies),
+        inArray(n.type, [...OF_A_LEAD]),
+        sql`${n.payloadJson} ->> ${NAMED_BY[kind]} = ${id}`,
+        notExists(read),
+      ),
+    )
     .limit(1);
   return rows.length > 0;
 }

@@ -46,6 +46,7 @@ import {
   PLAYBOOK_STATE_VALUES,
   PLAYBOOK_TYPE_VALUES,
   CONSENT_CHANNELS,
+  CONTACT_ROLES,
   ENTITY_CHANNEL_KINDS,
   INGEST_ASSIGNEES,
   INGEST_CHANNELS,
@@ -474,6 +475,7 @@ function useCodeText(
 ): (group: CodeGroup, value: string) => string {
   const t = useTranslations('activity');
   const leads = useTranslations('leads');
+  const leadBoard = useTranslations('leadBoard');
   const imports = useTranslations('imports');
   const errorWords = useErrorWords(true);
   const settings = useTranslations('pipelineSettings');
@@ -536,11 +538,11 @@ function useCodeText(
           : wordsOf(value);
       case 'lostReason':
         return oneOf(OPPORTUNITY_LOST_REASONS, value)
-          ? leads(`board.lostReason.${value}`)
+          ? leadBoard(`lostReason.${value}`)
           : wordsOf(value);
       case 'nurtureReason':
         return oneOf(OPPORTUNITY_NURTURE_REASONS, value)
-          ? leads(`board.nurtureReason.${value}`)
+          ? leadBoard(`nurtureReason.${value}`)
           : wordsOf(value);
       case 'importKind':
         return oneOf(IMPLEMENTED_IMPORT_KINDS, value) ? imports(`kinds.${value}`) : wordsOf(value);
@@ -561,6 +563,8 @@ function useCodeText(
       }
       case 'accountType':
         return oneOf(ACCOUNT_TYPES, value) ? leads(`accountType.${value}`) : wordsOf(value);
+      case 'contactRole':
+        return oneOf(CONTACT_ROLES, value) ? customers(`contacts.role.${value}`) : wordsOf(value);
       case 'language':
         return oneOf(CUSTOMER_LANGUAGES, value) ? leads(`language.${value}`) : wordsOf(value);
       case 'siteType':

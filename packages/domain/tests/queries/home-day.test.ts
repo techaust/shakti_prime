@@ -10,7 +10,7 @@ import { withRequestContext } from '@shakti/db';
 import { asMigrator, closeDb, principalFor } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { unassignedLeadsSql } from '../../src/ai/chief/checks';
-import { listWaitingThreads } from '../../src/queries/messaging/whatsapp';
+import { listChatsAcross } from '../../src/queries/messaging/chats';
 import { listExpenseClaims } from '../../src/queries/finance/expense-approval';
 import { getLeaveScreen } from '../../src/queries/hr/hr';
 import { listCallQueue, listTeamQueues } from '../../src/queries/calls/call-queue';
@@ -572,9 +572,12 @@ describe('homeChatsWaiting', () => {
       const waiting = await read(who, (c) => homeChatsWaiting(c));
       expect(waiting.count).toBe(ids.length);
       expect(waiting.rows.map((r) => r.id).sort()).toEqual([...ids].sort());
-      const list = await read(who, (c) => listWaitingThreads(c, { limit: 50 }));
+      const list = await read(who, (c) =>
+        listChatsAcross(c.principal, (_, part) => part(c), { view: 'waiting', limit: 50 }),
+      );
       expect(list.items.map((i) => i.id).sort()).toEqual([...ids].sort());
-      expect(waiting.at).toBe(list.items.at(-1)?.lastInboundAt);
+      // The list of those that wait begins with the one that has waited longest.
+      expect(waiting.at).toBe(list.items[0]?.lastInboundAt);
     }
     const gm = await lists(
       d.people.general_manager,
@@ -733,7 +736,7 @@ describe('the Lead Converter’s lines', () => {
 
 describe('homeHeldOrders', () => {
   const query = (c: HomeCtx, input: unknown) => homeHeldOrders(c, input, NOW);
-  it('names the held drafts, and how far each is over the limit only to who decides on credit', async () => {
+  it('names the held drafts, and why and by how much each is over the limit as of today', async () => {
     const exec = await lists(
       d.people.executive,
       query,
@@ -757,7 +760,51 @@ describe('homeHeldOrders', () => {
       ['held', 'heldNoLimit'],
       ['cancelledHeld'],
     );
-    expect(gm.rows.every((r) => r.overBy === null)).toBe(true);
+    // The General Manager makes orders, and so reads the dealer's credit box.
+    expect(gm.row('held')).toMatchObject({ reason: 'credit_limit_exceeded', overBy: '74000.00' });
+  });
+
+  it('tells everybody else that an order waits, and neither why nor by how much', async () => {
+    const less = (...keys: string[]) => ({
+      ...d.people.general_manager,
+      permissions: d.people.general_manager.permissions.filter((p) => !keys.includes(p.key)),
+    });
+    for (const who of [
+      less('sales.order.create'),
+      less('sales.order.create', 'sales.order.confirm'),
+    ]) {
+      const held = await lists(who, query, 'orders', ['held', 'heldNoLimit'], ['cancelledHeld']);
+      for (const row of held.rows) {
+        expect(row).toMatchObject({ reason: null, overBy: null, ready: false });
+      }
+    }
+  });
+
+  it('says of one the dues or the limit have brought in order that it can be confirmed', async () => {
+    const id = newId();
+    await asMigrator(
+      (
+        m,
+      ) => m`insert into dealer_terms (id, entity_id, account_id, credit_limit, credit_days, created_by)
+               select ${id}, so.entity_id, so.account_id, 124000.00, 30, so.created_by
+                 from sales_orders so where so.id = ${d.orders.held}`,
+    );
+    try {
+      const read = (who: Principal) =>
+        lists(who, query, 'orders', ['held', 'heldNoLimit'], ['cancelledHeld']);
+      const ready = { reason: null, overBy: null, ready: true };
+      const exec = await read(d.people.executive);
+      expect(exec.row('held')).toMatchObject(ready);
+      expect(exec.row('heldNoLimit')).toMatchObject({ ready: false });
+      expect((await read(d.people.general_manager)).row('held')).toMatchObject(ready);
+    } finally {
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`delete from dealer_terms where id = ${id}`;
+        }),
+      );
+    }
   });
 });
 
@@ -912,9 +959,38 @@ describe('visits', () => {
     expect(mine.next.map((m) => m.id)).toEqual([d.visits.crewTomorrow]);
     expect(mine.next[0]).toMatchObject({ who: `Home crew ${d.tag}`, name: `Home farmer ${d.tag}` });
     // A General Manager with no visit of their own has none here, though they read the company's.
+    expect(mine.moreNext).toBe(0);
     const gm = await read(d.people.general_manager, (c) => homeOwnVisits(c, NOW));
     expect(gm.lane.marks).toEqual([]);
     expect(gm.next).toEqual([]);
+  });
+});
+
+describe('an engineer’s visits beyond the ten next', () => {
+  it('are counted, so that the page can say how many more there are', async () => {
+    const ids = Array.from({ length: 12 }, () => newId());
+    const me = d.people.field_engineer.id;
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        for (const [i, id] of ids.entries()) {
+          await tx`insert into schedule_slots (id, entity_id, project_id, milestone_id, engineer_id, starts_at, ends_at, state,
+                                               proposed_by, confirmed_at, confirmed_by, created_by)
+            values (${id}, ${E}, ${d.projects.fresh},
+                    (select id from project_milestones where project_id = ${d.projects.fresh}
+                      order by position limit 1), ${me}, ${at((i + 3) * DAY)}, ${at((i + 3) * DAY + HOUR)},
+                    'confirmed', ${me}, ${at(0)}, ${me}, ${me})`;
+        }
+      }),
+    );
+    try {
+      const mine = await read(d.people.field_engineer, (c) => homeOwnVisits(c, NOW));
+      expect(mine.next).toHaveLength(10);
+      // The twelve, and the crew's of tomorrow.
+      expect(mine.moreNext).toBe(3);
+    } finally {
+      await asMigrator((m) => m`delete from schedule_slots where id = any(${ids}::uuid[])`);
+    }
   });
 });
 
@@ -983,10 +1059,15 @@ describe('homePurchaseOrdersToApprove', () => {
     }
     // Accounts reads the rates and approves nothing.
     const accounts = await lists(d.people.accounts, query, 'purchaseOrders', want, never);
-    expect(accounts.row('large')).toMatchObject({ amount: '1062000.00', mayDecide: false });
+    expect(accounts.row('large')).toMatchObject({
+      amount: '1062000.00',
+      mayDecide: false,
+      reason: null,
+    });
     // The Inventory Manager drafted both, and the large one is over their limit.
     const manager = await lists(d.people.inventory_manager, query, 'purchaseOrders', want, never);
-    expect(manager.row('large').mayDecide).toBe(false);
+    expect(manager.row('large')).toMatchObject({ mayDecide: false, reason: 'po_approval_limit' });
+    expect(manager.row('small')).toMatchObject({ mayDecide: false, reason: 'po_self_approval' });
   });
 
   it('offers nobody the approval of an order to a vendor who was archived since', async () => {

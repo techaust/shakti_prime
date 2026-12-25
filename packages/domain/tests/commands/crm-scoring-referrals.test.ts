@@ -37,6 +37,7 @@ import {
   listReferralPartners,
 } from '../../src/queries/crm/pipeline-settings';
 import { withOpened } from '../fixtures/opened';
+import { asShown } from '../as-shown';
 import { expectHeldToPage } from '../held-to-page';
 
 // Score rules are matched to a district of this run only, so rescoring never changes another
@@ -82,8 +83,8 @@ afterAll(async () => {
 });
 
 function run(principal: Principal, command: AnyCommand, input: unknown): Promise<unknown> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, shown)),
   );
 }
 
@@ -1087,6 +1088,9 @@ describe('crm.commission_rule.set', () => {
       amount,
       effectiveFrom,
     });
+    const going = (amount: string, effectiveFrom: string) => ({
+      openRule: { basis: 'percent', amount, effectiveFrom },
+    });
     await run(exec, setCommissionRule, rule('2.00', '2091-04-01'));
     const { told, answer } = await expectHeldToPage({
       reader: exec,
@@ -1097,8 +1101,16 @@ describe('crm.commission_rule.set', () => {
         const { basis, amount, effectiveFrom } = open;
         return { openRule: { basis, amount, effectiveFrom } };
       },
-      first: { by: other, command: setCommissionRule, input: rule('3.00', '2092-04-01') },
-      second: { by: other, command: setCommissionRule, input: rule('4.00', '2093-04-01') },
+      first: {
+        by: other,
+        command: setCommissionRule,
+        input: { ...rule('3.00', '2092-04-01'), seen: going('2.00', '2091-04-01') },
+      },
+      second: {
+        by: other,
+        command: setCommissionRule,
+        input: { ...rule('4.00', '2093-04-01'), seen: going('3.00', '2092-04-01') },
+      },
       press: (seen) =>
         executeCommand(exec, {}, setCommissionRule, { ...rule('5.00', '2094-04-01'), seen }),
       record: () =>

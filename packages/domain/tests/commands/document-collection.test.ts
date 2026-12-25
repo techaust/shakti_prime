@@ -52,8 +52,8 @@ import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { readApprovalsQueue, readPaperToCheck } from '../../src/queries/projects/approvals-queue';
 import { readProjectPapers } from '../../src/queries/projects/project-papers';
-import { stageMissingDocuments } from '../../src/queries/projects/subsidy';
 import { readBefore, toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
 
 const E = 3;
 const OTHER = 4;
@@ -401,10 +401,18 @@ describe('documents.request.create', () => {
     const customer = await customerProject();
     await filePaper(customer, 'electricity_bill');
     await filePaper(customer, 'site_photo', 'site_photos');
-    // What the page names as needed for the step, by the read it takes it from.
-    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => ({
-      requirementKeys: await stageMissingDocuments(ctx.tx, customer.projectId, 'survey'),
-    });
+    // The step the project's Papers tab stands at.
+    await asMigrator(
+      (m) => m`insert into project_milestones (id, entity_id, project_id, position, key)
+               values (${newId()}, ${E}, ${customer.projectId}, 1, 'survey')`,
+    );
+    const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => {
+      const papers = await readProjectPapers(ctx, {
+        entityId: E,
+        projectId: customer.projectId,
+      });
+      return { requirementKeys: papers.missingOf.survey ?? [] };
+    };
     const [bill] = await asMigrator(
       (m) => m<{ id: string }[]>`select id from documents
                 where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
@@ -436,6 +444,33 @@ describe('documents.request.create', () => {
     expect(
       (await press({ requirementKeys: ['identity_proof', 'electricity_bill'] })).requirementKeys,
     ).toEqual(['electricity_bill', 'identity_proof']);
+  });
+
+  it('meets a paper being taken off: asks for those the page showed, as if it came first', async () => {
+    const customer = await customerProject();
+    await filePaper(customer, 'electricity_bill');
+    const [bill] = await asMigrator(
+      (m) => m<{ id: string }[]>`select id from documents
+                where account_id = ${customer.accountId} and requirement_key = 'electricity_bill'`,
+    );
+    const held = await heldCommand(executive, unfileDocument, {
+      entityId: E,
+      documentId: bill?.id,
+      reason: 'Another customer’s bill',
+    });
+    const met = await meets(held, () =>
+      executeCommand(manager, { entityIds: [E] }, requestDocuments, {
+        entityId: E,
+        projectId: customer.projectId,
+        stepKey: 'survey',
+        seen: { requirementKeys: ['identity_proof', 'site_photos'] },
+      }),
+    );
+    expect(met).toMatchObject({
+      waited: false,
+      refused: undefined,
+      other: { requirementKeys: ['identity_proof'], leftOut: ['site_photos'] },
+    });
   });
 
   it('refuses a customer it cannot reach on WhatsApp, before recording anything', async () => {

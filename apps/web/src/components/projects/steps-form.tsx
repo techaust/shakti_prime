@@ -130,6 +130,7 @@ export function StepsForm({
           <PageLink href={back}>{shared('cancel')}</PageLink>
         </Button>
       }
+      failure={<FormFailure failure={save.failure} setting="steps" />}
       save={
         <Button type="submit" form={FORM} pending={save.pending}>
           {t('publish')}
@@ -137,7 +138,6 @@ export function StepsForm({
       }
     >
       <form id={FORM} onSubmit={submit} noValidate className="flex flex-col gap-4">
-        <FormFailure failure={save.failure} setting="steps" />
         {tooFew ? (
           <p role="alert" className="text-danger">
             {t('tooFew')}

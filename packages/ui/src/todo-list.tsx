@@ -64,7 +64,15 @@ export function TodoItem({
         </div>
       </div>
       {action === undefined ? null : (
-        <div className={join('max-w-full shrink-0', roomForButtons)}>{action}</div>
+        // On a phone always under the words, whatever their length, so that every row's is in one place.
+        <div
+          className={join(
+            'max-w-full shrink-0 max-md:phone-actions max-md:basis-full',
+            roomForButtons,
+          )}
+        >
+          {action}
+        </div>
       )}
     </li>
   );

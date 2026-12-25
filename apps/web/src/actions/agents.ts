@@ -3,11 +3,13 @@
 // The Agent Inbox and Admin › Agents (docs/03-roadmap-appendix/phase1.md §7.1).
 
 import {
+  ApproveInboxItemInput,
   EditInboxItemInput,
   InboxItemRefInput,
   ListInboxDecidedInput,
   ListInboxInput,
-  SetAgentConfigInput,
+  AgentWeeksInput,
+  SaveAgentSettingsInput,
   SetKillSwitchInput,
   QuoteSuggestionInput,
   ShadowReportInput,
@@ -17,6 +19,8 @@ import {
   type PromotionSignoffDto,
   type AgentConfigDto,
   type AgentSettingsDto,
+  type AgentSpendSummaryDto,
+  type AgentWeeksDto,
   type InboxCountDto,
   type InboxDecidedPageDto,
   type InboxDecisionDto,
@@ -25,6 +29,7 @@ import {
   type InboxPageDto,
   type InboxWaitingDto,
   type QuoteSuggestionDto,
+  type SavedAgentSettingsDto,
   type ShadowReportDto,
 } from '@shakti/contracts';
 import {
@@ -39,9 +44,11 @@ import {
   listInboxAcross,
   listInboxDecidedAcross,
   loadAgentSettings as loadAgentSettingsQuery,
+  loadAgentSpendSummary as loadAgentSpendSummaryQuery,
+  loadAgentWeeks as loadAgentWeeksQuery,
   loadQuoteSuggestion as loadQuoteSuggestionQuery,
   rejectInboxItem as rejectCommand,
-  setAgentConfig as setAgentConfigCommand,
+  saveAgentSettings as saveAgentSettingsCommand,
   setKillSwitch as setKillSwitchCommand,
   loadShadowReport as shadowReportQuery,
   signOffPromotion as signOffPromotionCommand,
@@ -185,7 +192,13 @@ export async function approveSuggestion(
   rawInput: unknown,
   idempotencyKey?: unknown,
 ): Promise<ActionResult<InboxDecisionDto>> {
-  return decide('approveSuggestion', InboxItemRefInput, approveCommand, rawInput, idempotencyKey);
+  return decide(
+    'approveSuggestion',
+    ApproveInboxItemInput,
+    approveCommand,
+    rawInput,
+    idempotencyKey,
+  );
 }
 
 /** Edit and approve: the suggestion runs with the fields the person changed. */
@@ -248,14 +261,49 @@ export async function shadowReport(rawInput: unknown): Promise<ActionResult<Shad
   });
 }
 
+/**
+ * What the assistants spent at the level being viewed, or in the one company named: today beside
+ * the daily limit, and this month beside last month to the same day.
+ */
+export async function agentSpendSummary(
+  rawInput?: unknown,
+): Promise<ActionResult<AgentSpendSummaryDto>> {
+  return toResult('agentSpendSummary', async () => {
+    const principal = await signedIn();
+    const input = parseInput(AgentSettingsInput, rawInput ?? {});
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      input.entityId === undefined ? { requestId } : { entityIds: [input.entityId], requestId },
+      (context) => loadAgentSpendSummaryQuery(context),
+      { name: 'agentSpendSummary' },
+    );
+  });
+}
+
+/** One assistant's record in one company week by week, in a request for that company. */
+export async function agentWeeks(rawInput: unknown): Promise<ActionResult<AgentWeeksDto>> {
+  return toResult('agentWeeks', async () => {
+    const principal = await signedIn();
+    const input = parseInput(AgentWeeksInput, rawInput);
+    const { requestId } = await requestMeta();
+    return executeQuery(
+      principal,
+      { entityIds: [input.entityId], requestId },
+      (context) => loadAgentWeeksQuery(context, input),
+      { name: 'agentWeeks' },
+    );
+  });
+}
+
 /** A setting for one company runs in a request for it; one for the group in one for every company. */
-async function setting(
+async function setting<T = AgentConfigDto>(
   action: string,
   schema: Schema<{ entityId: number | null }>,
   command: AnyCommand,
   rawInput: unknown,
   idempotencyKey: unknown,
-): Promise<ActionResult<AgentConfigDto>> {
+): Promise<ActionResult<T>> {
   return toResult(action, async () => {
     const principal = await signedIn();
     const input = parseInput(schema, rawInput);
@@ -268,19 +316,22 @@ async function setting(
       command,
       input,
       commandOptions(meta, idempotencyKey),
-    )) as AgentConfigDto;
+    )) as T;
   });
 }
 
-/** An agent's autonomy, for every action type or one, and its daily spend cap. */
-export async function setAgentConfig(
+/**
+ * One assistant's page saved with one press: its daily limit and its kinds of work together, or
+ * nothing when a setting is no longer what the person saw.
+ */
+export async function saveAgentSettings(
   rawInput: unknown,
   idempotencyKey?: unknown,
-): Promise<ActionResult<AgentConfigDto>> {
-  return setting(
-    'setAgentConfig',
-    SetAgentConfigInput,
-    setAgentConfigCommand,
+): Promise<ActionResult<SavedAgentSettingsDto>> {
+  return setting<SavedAgentSettingsDto>(
+    'saveAgentSettings',
+    SaveAgentSettingsInput,
+    saveAgentSettingsCommand,
     rawInput,
     idempotencyKey,
   );

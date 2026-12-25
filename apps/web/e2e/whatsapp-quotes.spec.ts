@@ -1,4 +1,3 @@
-import type { Page } from '@playwright/test';
 import {
   dataGrid,
   expect,
@@ -12,6 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { addItem, numberOnPage, quotationReady } from './support/sales';
 import {
   QUOTE_JOURNEY_COMPANY,
   SNAPSHOT_COMPANY,
@@ -24,11 +24,6 @@ import {
 // a sized lead per project whose customer writes on WhatsApp and agreed to it, and one quote the
 // platform accepted on WhatsApp with a one-time code (`e2e/setup/whatsapp-quotes.ts`). Nothing
 // reaches WhatsApp: no number has a send key here, so a queued message waits.
-
-/** A titled part of a page (`<section aria-labelledby>`), by its heading. */
-function section(page: Page, name: string) {
-  return page.getByRole('region', { name });
-}
 
 test.describe('as an Executive, Settings › Message templates', () => {
   test.use(signedInAs('executive'));
@@ -152,27 +147,29 @@ test.describe('as an Executive, a quote sent on WhatsApp', () => {
       `/customers/${lead.accountId}?company=${String(QUOTE_JOURNEY_COMPANY.entityId)}`,
     );
     await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
-    await section(page, 'Leads').getByRole('link', { name: 'Make a quote' }).click();
-    await page
-      .getByLabel('Item or kit')
-      .selectOption({ label: 'Solar module 540 Wp (JRN-MOD-540), ₹12,000.00' });
-    await page.getByLabel('Quantity').fill('5');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
+    await page.getByRole('link', { name: 'Make a quote' }).click();
+    await addItem(page, { find: 'mod', name: 'Solar module 540 Wp', quantity: '5' });
     await page.getByRole('button', { name: 'Make the quote' }).click();
-    await expect(page.getByText('The quote document is ready.')).toBeVisible({ timeout: 90_000 });
+    const quoteNo = await numberOnPage(page, 'quote');
+    await quotationReady(page);
 
     await savedMessagesGone(page);
-    await page.getByRole('button', { name: 'Send the quote' }).click();
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('heading', { name: 'Send this quote' })).toBeVisible();
+    await expect(
+      dialog.getByRole('heading', { name: `Send quote ${quoteNo} to ${lead.name}?` }),
+    ).toBeVisible();
     const whatsapp = dialog.getByRole('radio', { name: "On WhatsApp, from the company's number" });
     await expect(whatsapp).toBeEnabled({ timeout: 30_000 });
     await expect(dialog.getByText(/gets the quote document with an Accept button/)).toBeVisible();
     await whatsapp.check();
     await expectNoAxeViolations(page);
-    // The dialog alone: the page behind it shows the new quote's number, which depends on how many
-    // quotes the other journeys made first.
-    await snap(page, 'quote-send-dialog', { element: dialog });
+    // The question alone, its number and its last day masked: the number depends on how many quotes
+    // the other journeys made first.
+    await snap(page, 'quote-send-dialog', {
+      element: dialog,
+      mask: [dialog.getByRole('heading'), dialog.getByText(/valid until/)],
+    });
     await dialog.getByRole('button', { name: 'Send on WhatsApp' }).click();
     await expect(
       page.getByText('Quote sent. It goes to the customer on WhatsApp in a moment.'),
@@ -191,14 +188,12 @@ test.describe('as an Executive, a quote accepted on WhatsApp', () => {
     await page.goto(
       `/quotes/${String(SNAPSHOT_COMPANY.entityId)}/${whatsappQuotes.acceptedQuoteId}`,
     );
+    expect(await numberOnPage(page, 'quote')).toBe(whatsappQuotes.acceptedQuoteNo);
+    await expect(page.getByText('The customer accepted this quote')).toBeVisible();
     await expect(
-      page.getByRole('heading', { name: whatsappQuotes.acceptedQuoteNo, level: 1 }),
-    ).toBeVisible({ timeout: 30_000 });
-    await expect(page.getByText('How it was accepted')).toBeVisible();
-    await expect(
-      page.getByText('On WhatsApp, with the Accept button and a one-time code'),
+      page.getByText(/^On WhatsApp, with the Accept button and a one-time code\. It became order /),
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: /\/SO\// })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open the order' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });

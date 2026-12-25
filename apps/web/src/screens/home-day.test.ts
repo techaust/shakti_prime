@@ -18,12 +18,14 @@ import {
   callerLanes,
   dayFrame,
   hoursBeside,
-  inThreeRows,
+  inRows,
   mergeLanes,
   minutesToday,
   shortRupees,
   stepsOf,
   weekdayName,
+  rowsOfStore,
+  visitTone,
 } from './home-day';
 import type { WaitingPerson } from './home-waiting';
 
@@ -386,9 +388,9 @@ describe('stepsOf', () => {
   });
 });
 
-describe('inThreeRows', () => {
+describe('inRows', () => {
   const day = { from: 9 * 60, to: 19 * 60 };
-  type Mark = Parameters<typeof inThreeRows>[0][number];
+  type Mark = Parameters<typeof inRows>[0][number];
   const at = (from: number, state: Mark['state'], to?: number): Mark => ({
     from,
     state,
@@ -397,22 +399,61 @@ describe('inThreeRows', () => {
 
   it('keeps every mark that fits, side by side or in up to three rows', () => {
     const marks = [at(540, 'done'), at(700, 'next'), at(705, 'next'), at(710, 'next')];
-    expect(inThreeRows(marks, day)).toEqual({ shown: marks, left: 0 });
+    expect(inRows(marks, day)).toEqual({ shown: marks, left: 0 });
   });
 
   it('gives late ones their place first, then what is to come, in the lane’s own order', () => {
     const done = at(600, 'done');
     const next = [at(602, 'next'), at(604, 'next')];
     const late = at(606, 'late');
-    expect(inThreeRows([done, ...next, late], day)).toEqual({ shown: [...next, late], left: 1 });
+    expect(inRows([done, ...next, late], day)).toEqual({ shown: [...next, late], left: 1 });
   });
 
   it('counts what holds for the whole day as one row of three at most', () => {
     const whole = Array.from({ length: 5 }, (): Mark => ({ state: 'next' }));
     const timed = [at(600, 'next'), at(601, 'next'), at(602, 'next')];
-    const { shown, left } = inThreeRows([...whole, ...timed], day);
+    const { shown, left } = inRows([...whole, ...timed], day);
     expect(shown.filter((m) => m.from === undefined)).toHaveLength(3);
     expect(shown.filter((m) => m.from !== undefined)).toHaveLength(2);
     expect(left).toBe(3);
+  });
+});
+
+describe('rowsOfStore', () => {
+  const day = { from: 9 * 60, to: 19 * 60 };
+  const lane = (count: number, state: 'done' | 'next' | 'late', cuts = true) => ({
+    items: Array.from({ length: count }, (_, i) => ({ from: 600 + i, state })),
+    cuts,
+  });
+
+  it('leaves a day alone whose lanes have room together', () => {
+    expect(
+      rowsOfStore([lane(1, 'late'), lane(1, 'done'), lane(9, 'next'), lane(1, 'late', false)], day),
+    ).toEqual([1, 1, 3, 1]);
+  });
+
+  it('keeps a full day to seven rows, what is done first to give way, one row for each', () => {
+    const full = [lane(6, 'next'), lane(8, 'done'), lane(9, 'next'), lane(5, 'next')];
+    expect(rowsOfStore(full, day)).toEqual([2, 1, 2, 2]);
+    // A lane with no way to say that there is more keeps what it has.
+    expect(rowsOfStore([lane(8, 'next', false), lane(3, 'next')], day)).toEqual([8, 1]);
+  });
+});
+
+describe('visitTone', () => {
+  const now = new Date('2026-12-23T05:30:00.000Z');
+  const visit = (from: string, to: string | null) => ({
+    startsAt: `2026-12-23T${from}:00.000Z`,
+    endsAt: to === null ? null : `2026-12-23T${to}:00.000Z`,
+  });
+
+  it('says that a visit of this hour is on, and never that it is to come', () => {
+    expect(visitTone(visit('06:00', '07:00'), now)).toBe('to_come');
+    expect(visitTone(visit('05:00', '07:00'), now)).toBe('on_now');
+    expect(visitTone(visit('05:30', null), now)).toBe('on_now');
+  });
+
+  it('says of one whose hours are over that nobody has marked it done', () => {
+    expect(visitTone(visit('03:00', '05:30'), now)).toBe('not_done');
   });
 });

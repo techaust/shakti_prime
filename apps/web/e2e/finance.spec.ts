@@ -4,10 +4,12 @@ import {
   expectNoAxeViolations,
   hydrated,
   projectName,
+  savedMessagesGone,
   signedInAs,
   snap,
   test,
 } from './support/fixtures';
+import { lookAgain, lostPress, numberOnPage } from './support/sales';
 import { seededUsers } from './support/users';
 
 // FN1 proformas and payment milestones (docs/03-roadmap-appendix/phase5.md §6.1). The seed gives
@@ -36,8 +38,8 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     test.setTimeout(180_000);
     const { entityId, orders } = seededUsers().finance;
     const order = orders[projectName()].accounts;
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     await expect(tab).toBeVisible();
     // Planned from the standard terms when the order was confirmed: half now, half before dispatch.
@@ -58,7 +60,9 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
     // The render worker prints it on the company's letterhead; the tab shows it once attached.
     await expect(async () => {
       await page.reload();
-      await expect(paymentsTab(page).getByRole('button', { name: 'Open PDF' })).toBeVisible({
+      await expect(
+        paymentsTab(page).getByRole('button', { name: 'Open the proforma' }),
+      ).toBeVisible({
         timeout: 2_000,
       });
     }).toPass({ timeout: 90_000 });
@@ -73,6 +77,52 @@ test.describe('as Accounts, an order’s payments and its proforma', () => {
       ],
     });
   });
+
+  test('looks again for a proforma whose answer was lost, and issues the next one anew', async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    const { entityId, orders } = seededUsers().finance;
+    const address = `/orders/${String(entityId)}/${orders[projectName()].accounts.orderId}`;
+    await page.goto(`${address}?view=payments`);
+    const tab = paymentsTab(page);
+    const proformas = rows(page, 'Proformas of this order');
+    const issue = tab.getByRole('button', { name: 'Issue proforma' });
+    const standing = proformas.getByText('Issued', { exact: true });
+    const cancelIt = async () => {
+      await tab.getByRole('button', { name: /^More for proforma / }).click();
+      await page.getByRole('menuitem', { name: 'Cancel proforma' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('textbox').fill('Issued with the wrong terms');
+      await dialog.getByRole('button', { name: 'Cancel proforma' }).click();
+      await expect(page.getByText('Proforma cancelled').first()).toBeVisible();
+      await expect(standing).toHaveCount(0);
+      await savedMessagesGone(page);
+    };
+    // The one of the journey before, if it ran.
+    await expect(tab).toBeVisible();
+    if ((await standing.count()) > 0) await cancelIt();
+
+    void lostPress(page, `**${address}*`);
+    await issue.click();
+    const unsure = page.getByText("We don't know yet if that was saved");
+    await expect(unsure).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/so we don't know yet if this was saved/)).toHaveCount(0);
+    await expectNoAxeViolations(page);
+    await lookAgain(page, `**${address}*`, /^We don't know yet if that was saved$/);
+    await expect(page.getByText('Proforma issued')).toBeVisible();
+    await expect(unsure).toHaveCount(0);
+    await expect(standing).toHaveCount(1);
+    await expect(tab.getByRole('alert')).toHaveCount(0);
+    await savedMessagesGone(page);
+
+    // The doubt is settled for the button too: the next press issues one, and says so of that one.
+    await cancelIt();
+    await issue.click();
+    await expect(page.getByText('Proforma issued')).toBeVisible();
+    await expect(standing).toHaveCount(1);
+    await expect(tab.getByRole('alert')).toHaveCount(0);
+  });
 });
 
 test.describe('as the Lead Converter, her own order’s payments', () => {
@@ -83,8 +133,8 @@ test.describe('as the Lead Converter, her own order’s payments', () => {
   }) => {
     const { entityId, orders } = seededUsers().finance;
     const order = orders[projectName()].converter;
-    await page.goto(`/orders/${String(entityId)}/${order.orderId}`);
-    await expect(page.getByRole('heading', { level: 1, name: order.soNo })).toBeVisible();
+    await page.goto(`/orders/${String(entityId)}/${order.orderId}?view=payments`);
+    expect(await numberOnPage(page, 'order')).toBe(order.soNo);
     const tab = paymentsTab(page);
     const payments = rows(page, 'Payments of this order');
     await expect(payments.getByText('Advance')).toBeVisible();

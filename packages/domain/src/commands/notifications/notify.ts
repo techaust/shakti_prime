@@ -571,7 +571,7 @@ async function draftsFor(ctx: CommandContext, input: NotifyEventInput): Promise<
       }));
     }
     case 'hr.employee.left':
-      // A last day still to come tells nobody yet: the scan does on the day.
+      // Before the night has had its turn it tells nobody yet: the scan does on the day after.
       return leftSignInDrafts(ctx, input.entityId, input.employeeId);
     case 'agents.autonomy.demoted': {
       // AU1: an action type went back to asking for approval: every Executive of the company,

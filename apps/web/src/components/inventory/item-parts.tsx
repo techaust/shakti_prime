@@ -1,5 +1,4 @@
 import type {
-  ItemHoldDto,
   ItemOrdersDto,
   ItemSuppliersDto,
   ItemValueDto,
@@ -32,7 +31,7 @@ import {
 import { orderHref } from '../../screens/orders';
 import { STOCK_REASONS } from '../../screens/contract-values';
 import { oneOf, wordsOf } from '../../screens/words';
-import { HoldActions, ReverseButton, type ItemRights } from './item-tasks';
+import { ItemHoldsTable, ReverseButton, type ItemRights } from './item-tasks';
 import { ROW_NAME } from './row-name';
 import { supplyWords } from './supply-words';
 
@@ -196,9 +195,6 @@ async function forWhom(
   );
 }
 
-const daysTo = (from: string, to: string) =>
-  Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);
-
 /**
  * The stock held for orders, soonest to end first, each with what may be done with it. While a
  * count hides some of it, none to show does not mean that none is held.
@@ -227,67 +223,20 @@ export async function ItemHolds({
     );
   }
   const names = await Promise.all(holds.map((hold) => forWhom(entityId, hold)));
-  const today = istDate(now);
-  const until = (hold: ItemHoldDto) => {
-    const day = istDate(new Date(hold.expiresAt));
-    const left = daysTo(today, day);
-    return (
-      <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-        <time dateTime={hold.expiresAt} className="tabular-nums">
-          {formatDate(hold.expiresAt)}
-        </time>
-        {hold.endsSoon ? (
-          <StatusBadge tone="warning">{t('ends', { days: Math.max(left, 0) })}</StatusBadge>
-        ) : null}
-        {hold.extended ? <StatusBadge tone="neutral">{t('extended')}</StatusBadge> : null}
-      </span>
-    );
-  };
-  const may = rights.adjust || (rights.extend !== null && holds.some((hold) => !hold.extended));
   return (
     <Section
       title={t('title')}
       {...(hidden ? {} : { note: plain(sum(holds.map((hold) => hold.qty))) })}
     >
-      <PlainTable
-        caption={t('title')}
-        rows={holds}
-        rowKey={(hold) => hold.id}
-        columns={[
-          {
-            id: 'customer',
-            header: t('customer'),
-            primary: true,
-            cell: (hold) => names[holds.indexOf(hold)],
-          },
-          {
-            id: 'where',
-            header: t('where'),
-            cell: (hold) => t('place', { hub: hold.hubName, bin: hold.binCode }),
-          },
-          { id: 'until', header: t('until'), cell: until },
-          {
-            id: 'qty',
-            header: t('qty'),
-            align: 'end',
-            numeric: true,
-            cell: (hold) => formatQty(hold.qty),
-          },
-        ]}
-        {...(may
-          ? {
-              actions: {
-                label: t('actions'),
-                cell: (hold: ItemHoldDto) => (
-                  <HoldActions
-                    hold={hold}
-                    who={hold.customerName ?? hold.soNo ?? other('otherOrder')}
-                    rights={rights}
-                  />
-                ),
-              },
-            }
-          : {})}
+      <ItemHoldsTable
+        header={t('customer')}
+        rows={holds.map((hold, i) => ({
+          hold,
+          first: names[i],
+          who: hold.customerName ?? hold.soNo ?? other('otherOrder'),
+        }))}
+        today={istDate(now)}
+        rights={rights}
       />
       {orders.moreHolds ? <p className={muted}>{t('more', { count: holds.length })}</p> : null}
     </Section>

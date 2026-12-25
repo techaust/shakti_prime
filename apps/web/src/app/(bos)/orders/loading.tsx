@@ -1,5 +1,6 @@
-import { ScreenSkeleton } from '../../../components/screens/screen';
+import { ListSkeleton } from '@shakti/ui/skeletons';
+import { getTranslations } from 'next-intl/server';
 
-export default function Loading() {
-  return <ScreenSkeleton />;
+export default async function Loading() {
+  return <ListSkeleton label={(await getTranslations('salesLists'))('loading')} />;
 }

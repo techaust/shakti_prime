@@ -22,41 +22,37 @@ const ASKS = `
     projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
     projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
-    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
-    projects.project.assign projects.subsidy.application.update projects.template.publish
+    projects.subsidy.cancel hr.leave.withdraw privacy.request.erase pricing.list.approve
+    pricing.list.archive pricing.price.set sales.dealer_terms.set catalogue.kit.update
+    catalogue.item.update catalogue.pump_curve.set
+    privacy.request.copy_chat.choose projects.project.assign projects.subsidy.application.update
+    projects.template.publish
     projects.checklist.publish crm.pipeline.save crm.disposition.set crm.score_rule.set
     crm.source.set crm.referral_partner.set documents.requirement.set finance.recon.link
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    sales.quote.create sales.order.create sales.order.cancel sales.credit.release crm.loan.reject
+    agents.inbox.approve agents.inbox.edit
     hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
     knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
     knowledge.playbook.resolve_conflict knowledge.transcript.correct
-    finance.expense.claim.update finance.expense.claim.submit`;
+    finance.expense.claim.update finance.expense.claim.submit
+    projects.subsidy.gate.approve documents.request.create crm.commission_rule.set
+    crm.opportunity.assign crm.opportunity.stage.move messaging.message.send calls.call.dial
+    agents.config.set agents.settings.save tally.connector.rotate privacy.contact.set
+
+    inventory.return.update inventory.return.receive inventory.return.send inventory.surplus.unhold
+
+    crm.account.update crm.account.tier.set crm.contact.update crm.site.upsert
+
+    notifications.notice.read_all`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
  * branch named builds that screen; it sends `seen`, makes it required and moves the line to ASKS.
  */
 const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'feat/vs-prices': {
-    'pricing.list.approve': 'A price list: Approve',
-    'pricing.list.archive': 'A price list: Set aside',
-    'pricing.price.set': 'A price list: a price typed',
-    'sales.dealer_terms.set': 'Dealer credit: Credit terms',
-    'catalogue.kit.update': 'A kit: Edit',
-    'catalogue.item.update': 'An item: Edit',
-    'catalogue.pump_curve.set': 'A pump: its curve',
-  },
-  'feat/vs-sales': {
-    'sales.credit.release': 'A sales order: Release the hold',
-    'sales.order.cancel': 'A sales order: Cancel',
-    'sales.quote.accept': 'A quote: Accept',
-    'sales.quote.withdraw': 'A quote: Withdraw',
-    'sales.quote.send': 'A quote: Send',
-    'crm.loan.reject': "An order's loan: Turned down",
-    'crm.account.tier.set': 'A customer: Price tier',
-  },
   'feat/vs-buying': {
     'procurement.po.update': 'A purchase order: Edit',
     'procurement.po.cancel': 'A purchase order: Cancel',
@@ -77,12 +73,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'inventory.stock.adjust': "An item's stock: Adjust",
     'inventory.hub.update': 'A hub: Edit',
     'inventory.bin.update': 'A bin: Edit',
-  },
-  'feat/vs-returns': {
-    'inventory.return.update': 'A return: Edit',
-    'inventory.return.receive': 'A return: Receive',
-    'inventory.return.send': 'A return: Send to the vendor',
-    'inventory.surplus.unhold': 'Leftovers: Free the hold',
   },
   'feat/vs-money': {
     'finance.milestone.waive': 'A payment: Waive',
@@ -106,32 +96,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
   },
-  'fix/fu-seen-areas': {
-    'crm.commission_rule.set': 'Settings, work: Commission',
-  },
-  'feat/vs-settings-systems': {
-    'agents.config.set': 'Settings, systems: An assistant',
-    'tally.connector.rotate': "Settings, systems: Tally's key",
-    'privacy.contact.set': 'Settings, systems: The privacy contact',
-  },
-  'feat/vs-customers': {
-    'crm.account.update': 'A customer: Edit',
-    'crm.contact.update': "A customer's person: Edit",
-    'crm.site.upsert': "A customer's site: Edit",
-  },
-  'feat/vs-leads': {
-    'crm.opportunity.assign': 'A lead: Give to',
-    'crm.opportunity.stage.move': 'A lead: Move to a stage',
-    'messaging.message.send': 'A chat: Send',
-    'calls.call.dial': 'A lead: Call',
-  },
-  'feat/vs-projects': {
-    'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
-    'documents.request.create': "A customer's papers: Ask for",
-  },
-  'feat/vs-shell': {
-    'notifications.notice.read_all': 'Notices: Mark all as read',
-  },
 };
 
 /**
@@ -149,6 +113,10 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
     crm.site.upsert finance.expense.claim.update`,
+  'an assistant, which shows nobody a total: a quote a person makes is refused without one': `
+    sales.quote.create`,
+  'the Inbox, where only a suggested quote has a total to show: its command asks for it': `
+    agents.inbox.approve agents.inbox.edit`,
   'the field app of before this release, which sends a claim without what it showed': `
     finance.expense.claim.submit`,
 };
@@ -157,13 +125,12 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
 const SAFE: Readonly<Record<string, string>> = {
   'it adds something of its own': `
     crm.ingest_key.create crm.lead.create crm.stage.create crm.referral_partner.create
-    crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
+    crm.contact.add crm.sizing.record crm.task.create crm.tag.create crm.note.add calls.call.log
     voice.session.start pricing.list.create catalogue.item.create inventory.hub.create
     inventory.bin.create inventory.count.start inventory.warranty.raise inventory.return.create
     inventory.surplus.log inventory.report.export catalogue.kit.create admin.team.create
     profile.view.save imports.job.create files.upload.begin files.upload.complete
-    files.file.recheck print.proof.request sales.quote.create sales.quote.requote
-    sales.order.create sales.dealer_outstanding.record agents.brief.request
+    files.file.recheck print.proof.request sales.quote.requote sales.dealer_outstanding.record agents.brief.request
     calls.transcript.retry knowledge.file.add knowledge.file.reindex knowledge.playbook.draft
     knowledge.playbook.draft_from_file crm.enquiry.take procurement.vendor.create
     procurement.quote.record documents.document.file tally.connector.register
@@ -209,8 +176,8 @@ const SAFE: Readonly<Record<string, string>> = {
     inventory.dispatch.pick inventory.dispatch.eway_record inventory.dispatch.depart
     inventory.dispatch.deliver inventory.return.dispose inventory.return.cancel
     inventory.surplus.reuse inventory.surplus.scrap integrations.dlq.replay
-    webhooks.event.replay sales.order.confirm agents.inbox.approve agents.inbox.edit
-    agents.inbox.reject agents.inbox.dismiss
+    webhooks.event.replay sales.order.confirm sales.quote.send sales.quote.accept
+    sales.quote.withdraw agents.inbox.reject agents.inbox.dismiss
     agents.inbox.complete procurement.quote.withdraw documents.intake.file
     documents.intake.reject procurement.po.close procurement.grn.reverse
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue

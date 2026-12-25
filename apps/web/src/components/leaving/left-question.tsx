@@ -22,7 +22,7 @@ export interface LeavingFacts {
 
 /**
  * Marks a person as left (`hr.employee.deactivate`): their last day, and in plain words what it
- * does not do by itself. It says how long their sign-in goes on and who closes it, that nobody
+ * does not do at once. It says how long their sign-in goes on and what closes it, that nobody
  * would hear where no sign-in is linked or no other Executive works there, and what of the open
  * work is theirs (docs/03-roadmap-appendix/phase5.md §6.4). Drawn for one opening.
  */
@@ -72,7 +72,7 @@ export function LeftQuestion({
           <span className="mt-2 block">{t('after')}</span>
           <span className="mt-2 block">
             {signIn === undefined
-              ? t('signInUnread')
+              ? t(closesItself ? 'signInUnreadClosesItself' : 'signInUnread')
               : signIn === 'open'
                 ? t(closesItself ? 'signInClosesItself' : 'signInOpen')
                 : t(signIn === 'none' ? 'signInNone' : 'signInClosed')}
@@ -90,7 +90,9 @@ export function LeftQuestion({
             </Button>
           ) : null}
           {leaving?.signIn === 'open' && !leaving.someoneTold ? (
-            <strong className="text-text mt-2 block">{t('nobodyTold')}</strong>
+            <strong className="text-text mt-2 block">
+              {t(closesItself ? 'nobodyCloses' : 'nobodyTold')}
+            </strong>
           ) : null}
           {stands.lines.length === 0 ? null : (
             <span className="mt-2 block">

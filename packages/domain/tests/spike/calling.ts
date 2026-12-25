@@ -6,12 +6,12 @@
 // a working queue has it: a third called once without an answer with the retry set for tomorrow, a
 // tenth with a callback due now, a twentieth nurtured with its day-7 call due, a twentieth moved to
 // Qualified. It then times, through `executeQuery` as the web actions call it, the caller's queue
-// (first and second page), the workspace's lead and the team view, for the tele-caller, the team
+// (first and second page, and later today), the workspace's lead, the lead's own page and the team view, for the tele-caller, the team
 // lead of the team and the General Manager of the company (the team lead and the GM read the
 // caller's queue through `callerId`). The time is the `durationMs` of executeQuery's
 // `query.completed` line. Prints the plan of the queue's own statement (`callQueuePageSql`) under
 // RLS for the tele-caller and the team lead, and of the team view's counts (`teamQueueCountsSql`)
-// for the team lead, and writes docs/04-architecture-appendix/results/calling.json. The
+// and the leads nobody has (`unownedCountsQuery`) for the team lead, and writes docs/04-architecture-appendix/results/calling.json. The
 // seeded rows are removed at the end unless `--keep` is given; their timeline rows stay, since the
 // timeline is append-only. Local database only (prepareDatabase refuses any other host). Not CI.
 import { newId, type Principal } from '@shakti/contracts';
@@ -38,6 +38,8 @@ import { SLOW_CALL_MS } from '../../src/command/timing';
 import { commitLeadBatch } from '../../src/imports/commit-leads';
 import { memoryOutboxSink } from '../../src/outbox/sink';
 import type { Logger } from '../../src/ports/logger';
+import { loadCallingTeamAcross, unownedCountsQuery } from '../../src/queries/calls/calling-team';
+import { loadLeadPage } from '../../src/queries/crm/lead-page';
 import {
   callQueuePageSql,
   listCallQueue,
@@ -166,6 +168,21 @@ async function explainTeam(
   );
 }
 
+/** The plan of the count of leads nobody has, for the reader's companies. */
+async function explainUnowned(principal: Principal): Promise<string[]> {
+  return withRequestContext(
+    principal,
+    {},
+    async (ctx) => {
+      const rows = (await ctx.tx.execute(
+        sql`explain (analyze, buffers, costs off) ${unownedCountsQuery(ctx, ctx.entityIds).getSQL()}`,
+      )) as unknown as { 'QUERY PLAN': string }[];
+      return rows.map((r) => r['QUERY PLAN']);
+    },
+    { readOnly: true },
+  );
+}
+
 async function main(): Promise<void> {
   await prepareDatabase();
   const salt = Math.floor(Math.random() * 1e8);
@@ -263,6 +280,13 @@ async function main(): Promise<void> {
               from pipeline_stages q
              where q.pipeline_id = o.pipeline_id and q.key = 'qualified'
                and o.id in (select id from spike_leads where n % 20 = 7)`;
+    // One in fifty of the last caller's leads is nobody's.
+    await m`update opportunities set owner_id = null
+             where owner_id = ${callers.at(-1)?.id ?? caller.id} and abs(hashtext(id::text)) % 50 = 0`;
+    // One in thirty of the first caller's has a call set for later today.
+    await m`update tasks set due_at = now() + interval '20 minutes'
+             where assignee_id = ${caller.id} and due_at > now()
+               and opportunity_id in (select id from spike_leads where n % 30 = 0)`;
     await m`analyze opportunities`;
     await m`analyze calls`;
     await m`analyze tasks`;
@@ -313,6 +337,18 @@ async function main(): Promise<void> {
           ),
         (p) => p.items.length,
       ),
+      queueLater: await timeCase(
+        principal,
+        'listCallQueue (later)',
+        (ctx) => listCallQueue(ctx, { limit: 50, view: 'later', ...own }, asOf),
+        (p) => p.items.length,
+      ),
+      leadPage: await timeCase(
+        principal,
+        'loadLeadPage',
+        (ctx) => loadLeadPage(ctx, { entityId: 1, opportunityId: focus.opportunityId }, new Date()),
+        (l) => l.stages.length,
+      ),
       lead: await timeCase(
         principal,
         'loadCallLead',
@@ -327,6 +363,12 @@ async function main(): Promise<void> {
               'listTeamQueues',
               (ctx) => listTeamQueues(ctx, {}, asOf),
               (rows) => rows.length,
+            ),
+            callingTeam: await timeCase(
+              principal,
+              'loadCallingTeamAcross',
+              (ctx) => loadCallingTeamAcross(principal, (_, fn) => fn(ctx), { entityId: 1 }, asOf),
+              (team) => team.people.length,
             ),
           }),
     };
@@ -346,6 +388,10 @@ async function main(): Promise<void> {
   log('team view counts plan for the team lead:');
   for (const line of teamPlan) log(`  ${line}`);
 
+  const unownedPlan = await explainUnowned(teamLead);
+  log('leads nobody has, plan for the team lead:');
+  for (const line of unownedPlan) log(`  ${line}`);
+
   writeFileSync(
     resultFile,
     `${JSON.stringify(
@@ -363,13 +409,20 @@ async function main(): Promise<void> {
         queuePlanTeleCaller: callerPlan,
         queuePlanTeamLead: teamLeadPlan,
         teamCountsPlanTeamLead: teamPlan,
+        unownedPlanTeamLead: unownedPlan,
       },
       null,
       2,
     )}\n`,
   );
   log(`wrote ${resultFile}`);
-  if (!KEEP) await removeSeeded(callers.map((p) => p.id));
+  if (!KEEP) {
+    await asMigrator(
+      (m) => m`update opportunities set owner_id = ${caller.id}
+                where team_id = ${team} and owner_id is null`,
+    );
+    await removeSeeded(callers.map((p) => p.id));
+  }
 }
 
 /** Removes the leads, customers, calls and tasks the run seeded; the timeline rows stay. */

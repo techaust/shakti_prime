@@ -160,6 +160,10 @@ export function useCommand<T, I = unknown>(
           onDone(result.data);
           return;
         }
+        // It was looked for and is not there (`usePress()`): the next send is another press.
+        if (result.error === 'answer_not_saved' && sent.current === current) {
+          sent.current = undefined;
+        }
         leaveIfSignedOut(result.error);
         const failure: CommandFailure = { ...result, attempt: (attempts.current += 1) };
         setFailed({ form, failure });
@@ -169,7 +173,13 @@ export function useCommand<T, I = unknown>(
     [action, form],
   );
 
-  return { run, pending, failure: failed?.form === form ? failed?.failure : undefined };
+  /** The last send is settled elsewhere: its failure goes, and the next one is another press. */
+  const forget = useCallback(() => {
+    sent.current = undefined;
+    setFailed(undefined);
+  }, []);
+
+  return { run, forget, pending, failure: failed?.form === form ? failed?.failure : undefined };
 }
 
 /**
@@ -199,6 +209,7 @@ export function useQuery<T>(form?: string) {
             field: result.field,
             count: result.count,
             name: result.name,
+            asRead: result.asRead,
             serialNo: result.serialNo,
             attempt: (previous?.failure.attempt ?? 0) + 1,
           },

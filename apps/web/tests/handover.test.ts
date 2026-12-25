@@ -22,6 +22,7 @@ import {
   executeCommand,
   memoryKeyValue,
   moveOpportunityStage,
+  nextCallingWindowStart,
   setCallerProfile,
   setPresence,
 } from '@shakti/domain';
@@ -148,7 +149,8 @@ describe('the handover worker', () => {
     });
     await run(converter, setPresence as never, { entityId: CO, presence: 'present' });
     const lead = await newLead();
-    const due = new Date(Date.now() + 6 * 3_600_000).toISOString();
+    // A call back is set inside the calling hours alone.
+    const due = nextCallingWindowStart(new Date(Date.now() + 6 * 3_600_000)).toISOString();
     await run(caller, createTask as never, {
       entityId: CO,
       opportunityId: lead.id,

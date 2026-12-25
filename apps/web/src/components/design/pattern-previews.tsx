@@ -87,7 +87,7 @@ export interface BoardPreviewCard {
  * with a card, with its colour bar, count, age, owner and SLA dot, and an empty stage.
  */
 export function BoardPreview({ copy, card }: { copy: DesignCopy; card: BoardPreviewCard }) {
-  const t = useTranslations('leads.board');
+  const t = useTranslations('leadBoard');
   const [boardBox, boardScrolls] = useScrolls();
   const days = 2;
   return (

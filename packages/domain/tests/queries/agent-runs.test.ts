@@ -5,6 +5,7 @@ import {
   closeDb,
   createTestPrincipal,
   principalFor,
+  whatsappCustomer,
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -30,7 +31,10 @@ let accounts: Principal;
 const sizing = () => agentPrincipal('agent:sizing', E);
 
 /** The Sizing agent records one run its filter refused, with the trace given, in company 4. */
-function recordRefused(trace?: { prompt: string; answer: string }): Promise<AgentRunDto> {
+function recordRefused(
+  trace?: { prompt: string; answer: string },
+  subject?: { type: 'opportunity' | 'account'; id: string },
+): Promise<AgentRunDto> {
   return asPrincipal<AgentRunDto>(sizing(), (context) =>
     runCommand(
       recordAgentRun,
@@ -47,6 +51,7 @@ function recordRefused(trace?: { prompt: string; answer: string }): Promise<Agen
         durationMs: 500,
         ended: 'completed',
         filterReason: 'quantity_out_of_bounds',
+        ...(subject === undefined ? {} : { subject }),
         ...(trace === undefined
           ? {}
           : { trace: [{ model: 'claude-haiku-5-5', system: 'The fixed instructions', ...trace }] }),
@@ -94,6 +99,7 @@ describe('agents.runs.list', () => {
       model: 'claude-haiku-5-5',
       createdAt: expect.any(String) as string,
       traced: true,
+      subject: null,
     });
     // No text of a call is on the list.
     expect(JSON.stringify(page)).not.toContain('pump');
@@ -123,6 +129,71 @@ describe('agents.runs.list', () => {
     expect(other.items.map((r) => r.runId)).not.toContain(traced.runId);
     const acted = await read(executive, listAgentRuns, { entityId: E, outcome: 'acted' });
     expect(acted.items.map((r) => r.runId)).not.toContain(traced.runId);
+  });
+
+  it('names the lead, the customer or the project a run was about, under the reader’s policies', async () => {
+    const text = { prompt: 'About a customer', answer: '{}' };
+    const here = await whatsappCustomer(E);
+    const elsewhere = await whatsappCustomer(OTHER);
+    const names = { lead: `Runs lead ${newId()}`, other: `Runs elsewhere ${newId()}` };
+    const projectId = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update accounts set name = ${names.lead} where id = ${here.accountId}`;
+        await tx`update accounts set name = ${names.other} where id = ${elsewhere.accountId}`;
+        await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment,
+                   scheme, flow, state, owner_id, created_by)
+          values (${projectId}, ${E}, ${`RUNS/PRJ/${projectId.slice(-8)}`}, '2026-27', ${newId()},
+                  ${here.accountId}, 'farmer_pumps', 'none', 'standard', 'active', ${executive.id},
+                  ${executive.id})`;
+      }),
+    );
+    const aboutLead = await recordRefused(text, { type: 'opportunity', id: here.opportunityId });
+    const aboutCustomer = await recordRefused(text, { type: 'account', id: here.accountId });
+    const aboutProject = await recordRefused(text);
+    const aboutOther = await recordRefused(text);
+    // The Sizing agent names no project and no other company's customer: those traces are set.
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`set local session_replication_role = replica`;
+        await tx`update agent_run_traces set subject_type = 'project', subject_id = ${projectId}
+                  where run_id = ${aboutProject.runId}`;
+        await tx`update agent_run_traces set subject_type = 'account', subject_id = ${elsewhere.accountId}
+                  where run_id = ${aboutOther.runId}`;
+      }),
+    );
+    const inCompany = principalFor('executive', [E], { id: executive.id });
+    const page = await read(inCompany, listAgentRuns, { entityId: E, agent: 'agent:sizing' });
+    const subject = (run: AgentRunDto) => page.items.find((r) => r.runId === run.runId)?.subject;
+    expect(subject(aboutLead)).toEqual({
+      type: 'opportunity',
+      id: here.opportunityId,
+      accountId: here.accountId,
+      name: names.lead,
+      projectNo: null,
+    });
+    expect(subject(aboutCustomer)).toEqual({
+      type: 'account',
+      id: here.accountId,
+      accountId: here.accountId,
+      name: names.lead,
+      projectNo: null,
+    });
+    expect(subject(aboutProject)).toEqual({
+      type: 'project',
+      id: projectId,
+      accountId: here.accountId,
+      name: names.lead,
+      projectNo: `RUNS/PRJ/${projectId.slice(-8)}`,
+    });
+    // A customer of another company only: the reader's policies keep the name back.
+    expect(subject(aboutOther)).toBeNull();
+    expect(JSON.stringify(page)).not.toContain(names.other);
+    expect(subject(untraced)).toBeNull();
+    // A run's own page names it as the list does.
+    const own = await read(inCompany, readAgentRunTrace, { entityId: E, runId: aboutLead.runId });
+    expect(own.run.subject).toEqual(subject(aboutLead));
   });
 
   it('reaches back 30 days only', async () => {

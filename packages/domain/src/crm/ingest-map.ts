@@ -1,6 +1,7 @@
 import {
   LeadQualificationFactsSchema,
   PhoneInputSchema,
+  withoutCommas,
   type IngestConsent,
   type IngestFieldTarget,
   type LeadQualificationFact,
@@ -73,11 +74,15 @@ const FACT_TARGETS: readonly LeadQualificationFact[] = [
   'discomConsumerNo',
 ];
 
-/** A number as a form writes it ("1,200 ft", "7.5 HP"): its first number, or undefined. */
+/**
+ * A number as a form writes it ("1,200 ft", "7.5 HP"): its first number, or undefined. A customer
+ * types these, so one with a comma that groups no thousands ("7,5 HP") is left out too, not guessed.
+ */
 function numberIn(value: string): number | undefined {
-  const match = /\d[\d,]*(?:\.\d+)?/.exec(value);
-  if (match === null) return undefined;
-  const n = Number(match[0].replaceAll(',', ''));
+  const match = /\d+(?:[.,]\d+)*/.exec(value);
+  const digits = match === null ? undefined : withoutCommas(match[0]);
+  if (digits === undefined) return undefined;
+  const n = Number(digits);
   return Number.isFinite(n) ? n : undefined;
 }
 

@@ -495,12 +495,12 @@ describe('before one is chosen', () => {
     await mount(screen([BINA, CHETAN]));
     await pass(100);
     await type('My own words');
-    await showAgain(screen([ASHA, BINA, CHETAN]));
+    await again(screen([ASHA, BINA, CHETAN]));
     expect(listed()).toEqual(['Asha', 'Bina', 'Chetan']);
     expect(openItem()).toBe('Bina');
     expect(box()?.value).toBe('My own words');
     // Once somebody else has answered it, the next first one takes its place.
-    await showAgain(screen([ASHA, CHETAN]));
+    await again(screen([ASHA, CHETAN]));
     expect(openItem()).toBe('Asha');
   });
 

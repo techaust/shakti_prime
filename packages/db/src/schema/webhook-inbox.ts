@@ -78,6 +78,10 @@ export const webhookInbox = pgTable(
     index('webhook_inbox_failed_idx')
       .on(t.failedAt.desc(), t.id.desc())
       .where(sql`${t.failedAt} is not null`),
+    // The WhatsApp messages to a number no company has here, newest first.
+    index('webhook_inbox_unknown_number_idx')
+      .on(t.receivedAt.desc())
+      .where(sql`${t.errorCode} = 'whatsapp_number_unknown'`),
     // The last day's processed counts per provider.
     index('webhook_inbox_provider_processed_idx')
       .on(t.provider, t.processedAt)

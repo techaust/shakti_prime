@@ -1,39 +1,21 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { PHASE6_REPORTS } from './phase6-reports-fixtures';
-import {
-  expect,
-  expectNoAxeViolations,
-  showCompany,
-  signedInAs,
-  snap,
-  test,
-} from './support/fixtures';
+import { expect, expectNoAxeViolations, signedInAs, snap, test } from './support/fixtures';
+import { kindOfWork, openRecord } from './support/assistants';
 
 // G6 the Sizing & Quote agent's and the Project Orchestrator's shadow reports
-// (docs/runs/phase6/g6-phase6-exit.md point 11). The Executive opens each report from Admin ›
-// Agents at one week of July 2025 in RCREF, where the seed keeps the journey's own customers,
+// (docs/runs/phase6/g6-phase6-exit.md point 11). The Executive opens each record from Settings ›
+// Assistants at one week of July 2025 in RCREF, where the seed keeps the journey's own customers,
 // project and the agents' suggestions on them (`setup/phase6-reports.ts`), which no other journey
 // reads or writes: the figures per kind and the spending per lead are the seed's alone, so they are
 // read and pictured whole. Then the suggestions to review of that week, each beside what the team
 // did.
 
-/** Opens an agent's report from Admin › Agents, at the journey's week of RCREF. */
-async function openReport(page: Page, link: 'Sizing report' | 'Orchestrator report') {
-  await page.goto('/admin/agents');
-  await showCompany(page, PHASE6_REPORTS.company.name);
-  await page.getByRole('link', { name: link, exact: true }).click();
-  await page.getByLabel('From', { exact: true }).fill(PHASE6_REPORTS.from);
-  await page.getByLabel('To', { exact: true }).fill(PHASE6_REPORTS.to);
-  await page.getByRole('button', { name: 'Show', exact: true }).click();
-  await expect(page.getByRole('heading', { name: period, level: 2 })).toBeVisible();
-}
+/** Opens an assistant's record at the journey's week of RCREF. */
+const openReport = (page: Page, name: 'Draft quotes' | 'Project follow-up') =>
+  openRecord(page, PHASE6_REPORTS.company.name, name, PHASE6_REPORTS);
 
 const period = `${PHASE6_REPORTS.company.name}, ${PHASE6_REPORTS.from} to ${PHASE6_REPORTS.to}`;
-
-/** The figures of one kind of suggestion in the report's list of kinds. */
-function kind(kinds: Locator, name: string): Locator {
-  return kinds.locator('dl > div').filter({ has: kinds.page().getByText(name, { exact: true }) });
-}
 
 test.describe('the Phase 6 agents’ reports, as an Executive', () => {
   test.use(signedInAs('executive'));
@@ -41,30 +23,29 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
   test('shows the Sizing and Quote agent’s figures and its draft quotes to review', async ({
     page,
   }) => {
-    await openReport(page, 'Sizing report');
-    await expect(
-      page.getByRole('heading', { name: 'Sizing and Quote report', level: 1 }),
-    ).toBeVisible();
-    const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
+    await openReport(page, 'Draft quotes');
+    const kinds = page.getByRole('region', { name: 'By kind of work' });
     // Two draft quotes in Shadow: one the team made with the same lines, one not quoted yet; one
     // the checks refused.
-    const quotes = kind(kinds, 'Make a draft quote from a sizing');
-    await expect(quotes).toContainText('2 recorded in shadow, 0 waiting, 0 approved, 0 rejected');
-    await expect(quotes).toContainText(
-      '1 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
-    );
-    await expect(quotes).toContainText('1 refused by the checks');
-    const spend = page.getByRole('region', { name: 'Spending per lead' });
-    await expect(spend).toContainText('₹5.00 a lead, over 2 leads');
-    await expect(spend).toContainText('₹10.00 on 3 runs');
+    const quotes = kindOfWork(page, 'Make a draft quote from a sizing');
+    for (const part of ['1 the same', '1 not known yet', ': 1']) {
+      await expect(quotes).toContainText(part);
+    }
+    await expect(kinds).toContainText('₹10.00 on 3 pieces of work in this period.');
+    const lead = page.getByText('Cost of one lead', { exact: true }).locator('..');
+    await expect(lead).toContainText('₹5.00');
+    await expect(lead).toContainText('₹10.00 for 2 leads');
+    // One of the two could be compared, and it was the same as the team's own work.
+    await expect(
+      page.getByText('Same as the team, practising', { exact: true }).locator('..'),
+    ).toContainText('1 of 1 compared');
     await expectNoAxeViolations(page);
     await snap(page, 'sizing-report-kinds', { element: kinds });
-    await snap(page, 'sizing-report-spend', { element: spend });
 
-    await page.getByRole('link', { name: 'Suggestions to review' }).click();
+    await page.getByRole('link', { name: 'Look at a few' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "The Sizing and Quote agent's suggestions to review",
+        name: 'Draft quotes to review',
         level: 1,
       }),
     ).toBeVisible();
@@ -90,38 +71,31 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
   test('shows the Project Orchestrator’s figures and its suggestions to review', async ({
     page,
   }) => {
-    await openReport(page, 'Orchestrator report');
-    await expect(
-      page.getByRole('heading', { name: 'Project Orchestrator report', level: 1 }),
-    ).toBeVisible();
-    const kinds = page.getByRole('region', { name: 'Suggestions by kind' });
+    await openReport(page, 'Project follow-up');
+    const kinds = page.getByRole('region', { name: 'By kind of work' });
     // A survey visit the crew was booked for the same day (agreed); papers nobody asked for yet and
     // a late-step alert, both not known.
-    const visits = kind(kinds, 'Propose a site visit for a project step');
-    await expect(visits).toContainText('1 recorded in shadow, 0 waiting, 0 approved, 0 rejected');
-    await expect(visits).toContainText(
-      '1 agreed, 0 approved after an edit, 0 differed, 0 not known yet',
+    await expect(kindOfWork(page, 'Propose a site visit for a project step')).toContainText(
+      '1 the same',
     );
     for (const name of [
       'Ask the customer for missing documents',
       'Tell a project manager a step is late',
     ]) {
-      await expect(kind(kinds, name)).toContainText(
-        '0 agreed, 0 approved after an edit, 0 differed, 1 not known yet',
-      );
+      await expect(kindOfWork(page, name)).toContainText('1 not known yet');
     }
     await expect(
       page.getByText('A late-step alert stays not known yet: there is nothing the team does'),
     ).toBeVisible();
-    // The Orchestrator works on projects, so it has no spending per lead.
-    await expect(page.getByRole('region', { name: 'Spending per lead' })).toHaveCount(0);
+    // The Orchestrator works on projects, so it has no cost of one lead.
+    await expect(page.getByText('Cost of one lead', { exact: true })).toHaveCount(0);
     await expectNoAxeViolations(page);
     await snap(page, 'orchestrator-report-kinds', { element: kinds });
 
-    await page.getByRole('link', { name: 'Suggestions to review' }).click();
+    await page.getByRole('link', { name: 'Look at a few' }).click();
     await expect(
       page.getByRole('heading', {
-        name: "The Project Orchestrator's suggestions to review",
+        name: 'Project follow-up: suggestions to review',
         level: 1,
       }),
     ).toBeVisible();
@@ -145,9 +119,10 @@ test.describe('the Phase 6 agents’ reports, as an Executive', () => {
 
   test('says what is wrong with a period it cannot show', async ({ page }) => {
     await page.goto(
+      // The old address of the report: it opens the assistant's record with the same choices.
       `/admin/agents/sizing?company=${String(PHASE6_REPORTS.company.entityId)}&from=${PHASE6_REPORTS.toIso}&to=${PHASE6_REPORTS.fromIso}`,
     );
     await expect(page.getByText('The end date is before the start date.')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Suggestions by kind' })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: 'By kind of work' })).toHaveCount(0);
   });
 });
