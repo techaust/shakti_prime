@@ -459,7 +459,8 @@ describe('a check-in at a job, straight through the table', () => {
     expect(await open(both, [1])).toEqual([]);
     await asMigrator(
       (m) =>
-        m`update employees set active = false, left_on = '2031-01-01' where id = ${engineerEmployee}`,
+        m`update employees set active = false, joined_on = '2020-01-01', left_on = '2025-01-01'
+           where id = ${engineerEmployee}`,
     );
     expect(await open(engineer)).toEqual([]);
     await asMigrator(
