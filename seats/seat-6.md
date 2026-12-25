@@ -1,15 +1,15 @@
 seat: 6
 max_agents: 2
-updated: 24-12-2026 23:54 UTC
+updated: 25-12-2026 00:34 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1063
+lane: 1084
 role: fix
-branch: feat/vs-home
-run_file: docs/runs/phase7/vs-home.md
+branch: fix/fu-early-press
+run_file: docs/runs/phase7/fu-early-press.md
 wait_for: none
-done_when: report: vs-home ready
-note: URGENT, first in line, by the agent of HR's fixes, which waits for GitHub (it stops there and does this first): four points before Home merges, some twenty links in eight files. The lead's word at the end of the run file says exactly how.
+done_when: report: fu-early-press fixes
+note: Start now. Moved here from seat 4, whose account waits for its limit; go on from what is pushed. Start now. A small script holds early presses; two ways are left in which it does what the person no longer wants or saves what they did not type. The review and the lead's word stand at the end of the run file.
 
 lane: 1033
 role: review
