@@ -1,7 +1,15 @@
 seat: 16
 max_agents: 2
-updated: 24-12-2026 23:59 UTC
+updated: 25-12-2026 00:43 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1086
+role: review
+branch: feat/vs-people-hr
+run_file: docs/runs/phase7/vs-people-hr.md
+wait_for: none
+done_when: review: vs-people-hr check
+note: First in line once a place is free: My people is what the people's settings and the merge line wait for. Your findings by the ways you found them, your scores, and the sheet once more against your own count.
 
 lane: 1076
 role: fix
@@ -26,14 +34,6 @@ run_file: docs/runs/phase7/vs-shell-panels.md
 wait_for: report: vs-shell-panels fixes
 done_when: review: vs-shell-panels people check
 note: Your points by the ways you found them, thirty new words typed by five roles, and the scores.
-
-lane: 1035
-role: review
-branch: feat/vs-people-hr
-run_file: docs/runs/phase7/vs-people-hr.md
-wait_for: report: vs-people-hr fixes
-done_when: review: vs-people-hr check
-note: Your findings by the ways you found them, your scores, and the sheet once more against your own count.
 
 lane: 1082
 role: fix
