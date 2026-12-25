@@ -1,9 +1,10 @@
-import type { HomeMarkDto, HomeScheduledVisitDto } from '@shakti/contracts';
+import { LOW_STOCK_NEEDS, type HomeMarkDto, type HomeScheduledVisitDto } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   addLanes,
   addSummed,
   atWorkToday,
+  byNeed,
   clashesOf,
   comingVisit,
   currentVisit,
@@ -304,6 +305,15 @@ it('counts the days to the end of the month', () => {
   expect(daysToMonthEnd('2026-12-23')).toBe(8);
   expect(daysToMonthEnd('2027-02-28')).toBe(0);
   expect(daysToMonthEnd('2028-02-28')).toBe(1);
+});
+
+it('puts what runs low in the order of Stock’s own list', () => {
+  const items = [...LOW_STOCK_NEEDS]
+    .reverse()
+    .flatMap((need) => ['Valve', 'Cable'].map((itemName) => ({ need, itemName })));
+  expect([...items].sort(byNeed)).toEqual(
+    LOW_STOCK_NEEDS.flatMap((need) => ['Cable', 'Valve'].map((itemName) => ({ need, itemName }))),
+  );
 });
 
 describe('alike', () => {

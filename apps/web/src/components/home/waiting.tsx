@@ -1,4 +1,4 @@
-import { DispatchHoldSchema } from '@shakti/contracts';
+import type { DispatchHold } from '@shakti/contracts';
 import { Button } from '@shakti/ui';
 import { TodoItem } from '@shakti/ui/todo-list';
 import { getTranslations } from 'next-intl/server';
@@ -56,11 +56,10 @@ function cannotKey(kind: WaitingLine['kind'], row: WaitingRow | undefined): stri
 
 /** What keeps goods from being collected, as the row says it; whom to ask where that is not told. */
 async function heldBy(kind: WaitingLine['kind'], row: WaitingRow): Promise<string | undefined> {
-  const hold =
-    kind === 'dispatches_to_collect' ? DispatchHoldSchema.safeParse(row.reason).data : undefined;
-  if (hold === undefined) return undefined;
+  if (kind !== 'dispatches_to_collect' || row.reason === null) return undefined;
   const t = await getTranslations('home.waiting.kind.dispatches_to_collect');
   const holds = await getTranslations('dispatch.work.holds');
+  const hold = row.reason as DispatchHold;
   return hold === 'accounts_to_clear' ? t('askAccounts') : t('heldBy', { hold: holds(hold) });
 }
 

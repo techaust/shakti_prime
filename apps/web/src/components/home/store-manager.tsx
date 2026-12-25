@@ -1,10 +1,4 @@
-import {
-  LOW_STOCK_NEEDS,
-  TAB_COUNT_LIMIT,
-  type DispatchWorkRowDto,
-  type HomeGoodsInRowDto,
-  type RunningLowRowDto,
-} from '@shakti/contracts';
+import type { DispatchWorkRowDto, HomeGoodsInRowDto, RunningLowRowDto } from '@shakti/contracts';
 import { StatusBadge } from '@shakti/ui';
 import { StockCountsIcon } from '@shakti/ui/icons';
 import { LimitBar } from '@shakti/ui/limit-bar';
@@ -15,10 +9,11 @@ import { getTranslations } from 'next-intl/server';
 import { homeGoodsOut, homeOpenCounts } from '../../actions/home-work';
 import { purchaseHref, PURCHASES_PATH } from '../../screens/buying-links';
 import { dispatchHref } from '../../screens/dispatch';
+import { TAB_COUNT_LIMIT } from '../../screens/contract-values';
 import { formatCount, formatDate } from '../../screens/format';
 import { withQuery } from '../../screens/grown-list';
 import type { HomeReach } from '../../screens/home-waiting';
-import { listCompany } from '../../screens/home-work';
+import { byNeed, listCompany } from '../../screens/home-work';
 import { formatQty } from '../../screens/inventory';
 import { istDay } from '../../screens/ist';
 import { quantityWords } from '../../screens/quantity-words';
@@ -233,11 +228,6 @@ export async function GoodsIn({ reach }: { reach: HomeReach }) {
 }
 
 const LOW_SHOWN = 3;
-
-/** The order of Stock's own list: the most pressing need first, and within one need by name. */
-const byNeed = (a: RunningLowRowDto, b: RunningLowRowDto) =>
-  LOW_STOCK_NEEDS.indexOf(a.need) - LOW_STOCK_NEEDS.indexOf(b.need) ||
-  a.itemName.localeCompare(b.itemName, 'en-IN');
 
 /**
  * The items at or under the level to buy more at, or short for orders, the most pressing of every

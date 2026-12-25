@@ -1,4 +1,9 @@
-import type { HomeMarkDto, HomePersonDto, HomeScheduledVisitDto } from '@shakti/contracts';
+import type {
+  HomeMarkDto,
+  HomePersonDto,
+  HomeScheduledVisitDto,
+  LowStockNeed,
+} from '@shakti/contracts';
 import { addMoney, MARK_MINUTES, minutesToday, TEAM_ROWS } from './home-day';
 import type { HomeReach } from './home-waiting';
 
@@ -254,6 +259,22 @@ export function alike<
     return [{ first, companies: [first, ...others].map((s) => s.company) }];
   });
 }
+
+/** The needs of Stock's list of what runs low, the most pressing first (`LOW_STOCK_NEEDS`). */
+const NEED_PLACE: Record<LowStockNeed, number> = {
+  order_waiting: 0,
+  nothing_ordered: 1,
+  order_late: 2,
+  order_drafted: 3,
+  due_in: 4,
+};
+
+/** The order of that list, for the items of several companies: by need, and then by name. */
+export const byNeed = (
+  a: { need: LowStockNeed; itemName: string },
+  b: { need: LowStockNeed; itemName: string },
+): number =>
+  NEED_PLACE[a.need] - NEED_PLACE[b.need] || a.itemName.localeCompare(b.itemName, 'en-IN');
 
 /** How many days the month of `today` (`YYYY-MM-DD`) still has after it. */
 export function daysToMonthEnd(today: string): number {

@@ -126,7 +126,7 @@ describe('the day line', () => {
   it('underlines the way to the rest, which stands among other words', async () => {
     answers.by.homeDayLanes = lanes([visit('a')], 4);
     const shown = await html(<HomeDay sections={['manager']} reach={reach} />);
-    const [rest] = shown.match(/<a [^>]*>and 4 more<\/a>/) ?? [];
+    const [rest] = /<a [^>]*>and 4 more<\/a>/.exec(shown) ?? [];
     expect(rest).toMatch(/class="[^"]*(?<!:)\bunderline\b(?!-)/);
   });
 
