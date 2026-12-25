@@ -11,6 +11,7 @@ import {
   type Editing,
 } from '../../../../../components/expenses/claim-lines';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -85,12 +86,14 @@ export default async function NewClaimPage({
   }
   const names = companyNames(screen.access);
   return (
-    <ClaimEditor
-      editing={editing}
-      {...(copyOf === undefined ? {} : { copyOf })}
-      screen={{ projects, claimedProjects }}
-      companies={companies.map((id) => ({ id, name: names[id] ?? '' }))}
-      receiptLimit={receiptLimit()}
-    />
+    <DrawnFor>
+      <ClaimEditor
+        editing={editing}
+        {...(copyOf === undefined ? {} : { copyOf })}
+        screen={{ projects, claimedProjects }}
+        companies={companies.map((id) => ({ id, name: names[id] ?? '' }))}
+        receiptLimit={receiptLimit()}
+      />
+    </DrawnFor>
   );
 }

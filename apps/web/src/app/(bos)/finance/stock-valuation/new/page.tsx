@@ -8,6 +8,7 @@ import {
 } from '../../../../../actions/stock-valuation';
 import { MonthStockForm } from '../../../../../components/finance/month-stock-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { screenAccess, screenTitle } from '../../../../../screens/access';
@@ -77,35 +78,37 @@ export default async function RecordMonthPage({
   }
   const months = [...new Set([month, ...offeredMonths(current)])].sort().reverse();
   return (
-    <MonthStockForm
-      // Another month is another form, with nothing of the last one in it.
-      key={`${String(entityId)}/${month}/${String(recorded?.version ?? 0)}`}
-      entityId={entityId}
-      company={company.name}
-      month={{ key: month, name: nameOf(month), end: lastDayOf(month) }}
-      months={months.map((key) => ({
-        key,
-        name: nameOf(key),
-        href: recordStockHref(company.param, key),
-      }))}
-      // Our own value is added up over the whole stock ledger: the page does not wait for it, and a
-      // month that is recorded has it already.
-      value={recorded?.bosValue ?? readMonthStockValue({ entityId, month })}
-      recorded={
-        recorded === undefined
-          ? undefined
-          : {
-              version: recorded.version,
-              tallyValue: recorded.tallyValue,
-              note: recorded.note ?? '',
-            }
-      }
-      // A correction came from its month, and goes back there.
-      back={
-        recorded === undefined
-          ? back
-          : { href: monthStockHref(company.param, { month }), label: nameOf(month) }
-      }
-    />
+    <DrawnFor>
+      <MonthStockForm
+        // Another month is another form, with nothing of the last one in it.
+        key={`${String(entityId)}/${month}/${String(recorded?.version ?? 0)}`}
+        entityId={entityId}
+        company={company.name}
+        month={{ key: month, name: nameOf(month), end: lastDayOf(month) }}
+        months={months.map((key) => ({
+          key,
+          name: nameOf(key),
+          href: recordStockHref(company.param, key),
+        }))}
+        // Our own value is added up over the whole stock ledger: the page does not wait for it, and a
+        // month that is recorded has it already.
+        value={recorded?.bosValue ?? readMonthStockValue({ entityId, month })}
+        recorded={
+          recorded === undefined
+            ? undefined
+            : {
+                version: recorded.version,
+                tallyValue: recorded.tallyValue,
+                note: recorded.note ?? '',
+              }
+        }
+        // A correction came from its month, and goes back there.
+        back={
+          recorded === undefined
+            ? back
+            : { href: monthStockHref(company.param, { month }), label: nameOf(month) }
+        }
+      />
+    </DrawnFor>
   );
 }

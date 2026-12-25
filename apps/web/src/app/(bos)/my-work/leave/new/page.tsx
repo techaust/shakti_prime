@@ -4,6 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { getLeaveScreen, readDaysOff } from '../../../../../actions/hr';
 import { AskLeaveForm, type LeaveRecord } from '../../../../../components/my-work/ask-leave-form';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -68,5 +69,9 @@ export default async function AskLeavePage() {
       </Page>
     );
   }
-  return <AskLeaveForm records={[record, ...others]} today={today} first={first} last={last} />;
+  return (
+    <DrawnFor>
+      <AskLeaveForm records={[record, ...others]} today={today} first={first} last={last} />
+    </DrawnFor>
+  );
 }

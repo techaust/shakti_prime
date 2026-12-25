@@ -16,6 +16,7 @@ import { claimHolding, editLine } from '../../../../../components/expenses/claim
 import { ClaimSpends } from '../../../../../components/finance/claim-spends';
 import { dayValues } from '../../../../../components/finance/day';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -61,19 +62,21 @@ export default async function MyClaimPage({ params }: { params: Promise<{ id: st
   const names = companyNames(screen.access);
   if (mine.state === 'draft') {
     return (
-      <ClaimEditor
-        key={mine.id}
-        editing={{
-          id: mine.id,
-          entityId: mine.entityId,
-          known: true,
-          lines: mine.lines.map((l) => editLine(l, l.id)),
-        }}
-        savedAt={mine.updatedAt}
-        screen={{ projects, claimedProjects }}
-        companies={companies.map((c) => ({ id: c, name: names[c] ?? '' }))}
-        receiptLimit={receiptLimit()}
-      />
+      <DrawnFor>
+        <ClaimEditor
+          key={mine.id}
+          editing={{
+            id: mine.id,
+            entityId: mine.entityId,
+            known: true,
+            lines: mine.lines.map((l) => editLine(l, l.id)),
+          }}
+          savedAt={mine.updatedAt}
+          screen={{ projects, claimedProjects }}
+          companies={companies.map((c) => ({ id: c, name: names[c] ?? '' }))}
+          receiptLimit={receiptLimit()}
+        />
+      </DrawnFor>
     );
   }
   const read = await readExpenseClaim({ id, entityId: mine.entityId });

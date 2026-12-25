@@ -115,7 +115,7 @@ export const CLIENT_SCOPES = {
     'unsaved',
   ],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
-  '/converters': ['common', 'converters', 'roles', 'users'],
+  '/converters': ['common', 'converters', 'users'],
   '/converting': [
     'agents',
     'calling',
