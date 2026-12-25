@@ -1163,6 +1163,8 @@ describe('command and query actions answer a result, never a thrown error (revie
       ifsc: 'SBIN0011528',
       branch: 'Vaishali Nagar',
     };
+    // As its form shows it where no account is recorded yet.
+    const seen = { bankName: null, accountNumber: null, ifsc: null, branch: null };
     const wrong: [Record<string, unknown>, string, string][] = [
       [{ brandName: 'S' }, 'brandName', 'brand_name_invalid'],
       [{ gstin: '08ABCDE1234F1Z5' }, 'gstin', 'gstin_invalid'],
@@ -1173,14 +1175,22 @@ describe('command and query actions answer a result, never a thrown error (revie
       [{ phone: '12345' }, 'phone', 'phone_invalid'],
       [{ email: 'office at shakti' }, 'email', 'email_invalid'],
       [{ website: 'shakti supreme' }, 'website', 'website_invalid'],
-      [{ bankDetails: { ...bank, bankName: 'S' } }, 'bankDetails.bankName', 'bank_name_invalid'],
       [
-        { bankDetails: { ...bank, accountNumber: '3018x' } },
+        { seen, bankDetails: { ...bank, bankName: 'S' } },
+        'bankDetails.bankName',
+        'bank_name_invalid',
+      ],
+      [
+        { seen, bankDetails: { ...bank, accountNumber: '3018x' } },
         'bankDetails.accountNumber',
         'account_number_invalid',
       ],
-      [{ bankDetails: { ...bank, ifsc: 'SBIN1' } }, 'bankDetails.ifsc', 'ifsc_invalid'],
-      [{ bankDetails: { ...bank, branch: 'V' } }, 'bankDetails.branch', 'bank_branch_invalid'],
+      [{ seen, bankDetails: { ...bank, ifsc: 'SBIN1' } }, 'bankDetails.ifsc', 'ifsc_invalid'],
+      [
+        { seen, bankDetails: { ...bank, branch: 'V' } },
+        'bankDetails.branch',
+        'bank_branch_invalid',
+      ],
     ];
     for (const [value, field, error] of wrong) {
       await expect(updateEntity({ entityId: 1, ...value }), field).resolves.toEqual({
@@ -1189,6 +1199,14 @@ describe('command and query actions answer a result, never a thrown error (revie
         field,
       });
     }
+    // Two at once: the first, and the other beside it (N3).
+    const both = { seen, bankDetails: { ...bank, accountNumber: '3018x', ifsc: 'SBIN1' } };
+    await expect(updateEntity({ entityId: 1, ...both })).resolves.toEqual({
+      ok: false,
+      error: 'account_number_invalid',
+      field: 'bankDetails.accountNumber',
+      others: [{ field: 'bankDetails.ifsc', error: 'ifsc_invalid' }],
+    });
     const invitation = {
       email: 'new.person@shakti.test',
       displayName: 'New Person',
