@@ -237,6 +237,10 @@ The walk's file is not in the branch.
 
 Skills loaded: none.
 
+### 25-12-2026, 13:20, the lead: the suites run on GitHub
+
+Every suite, each on an empty database of its own, the build, the page weights and the journeys run now on GitHub for `a7448ba43`. This lane goes on with what needs no database here; the lead writes what failed into this file. The seat session makes its own database fresh only for what is changed after that commit.
+
 ## Review
 
 ### 24-12-2026, seat 20 (lane 1010), Opus 5.6 at high
