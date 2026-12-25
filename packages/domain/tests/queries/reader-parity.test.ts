@@ -299,6 +299,7 @@ import {
 // H2 reservations and availability
 import { readLineAvailability } from '../../src/queries/inventory/availability';
 // DP1 privacy rights
+import { listPrivacyItems } from '../../src/queries/privacy/items';
 import {
   getPrivacyContact,
   getPrivacyIncident,
@@ -413,6 +414,15 @@ import {
   homeSalesBySegment,
   homeSlas,
 } from '../../src/queries/home/home';
+import * as homeAnswers from '../../src/queries/home/answers';
+import * as homeCalls from '../../src/queries/home/calls';
+import * as homeConverter from '../../src/queries/home/converter';
+import * as homeGoods from '../../src/queries/home/goods';
+import * as homeOrders from '../../src/queries/home/orders';
+import { homePastDue } from '../../src/queries/home/past-due';
+import { homePeople } from '../../src/queries/home/people';
+import * as homeProjects from '../../src/queries/home/projects';
+import { homeWeek } from '../../src/queries/home/week';
 // RP1a the report library.
 import {
   readAdRoi,
@@ -441,6 +451,7 @@ import { readInboundFacts, readSendExtras } from '../../src/queries/messaging/an
 import {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitsTold,
   readStatusSummary,
 } from '../../src/queries/messaging/milestones';
 import { readQuoteWhatsAppReadiness } from '../../src/sales/quote-whatsapp';
@@ -459,6 +470,7 @@ import {
 import { getProjectCosts, listContractors } from '../../src/queries/projects/cost-queries';
 import { getProjectQc, listChecklists } from '../../src/queries/projects/qc-queries';
 // J5 scheduling board
+import { visitCancelCheck } from '../../src/queries/projects/project-visits';
 import {
   checkScheduleVisit,
   listCrews,
@@ -904,6 +916,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       subjectId: newId(),
       threadId: null,
     }),
+  readVisitsTold: (ctx) =>
+    readVisitsTold(ctx, { entityId: 1, projectId: newId(), slotIds: [newId()] }),
   readStatusSummary: (ctx) => readStatusSummary(ctx, newId()),
   readInboundFacts: (ctx) => readInboundFacts(ctx, newId()),
   readSendExtras: (ctx) => readSendExtras(ctx, newId()),
@@ -1042,10 +1056,17 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // that do not exist.
   listPrivacyRequests: (ctx) => listPrivacyRequests(ctx, { entityId: 1, view: 'all', limit: 20 }),
   getPrivacyRequest: (ctx) => getPrivacyRequest(ctx, { entityId: 1, requestId: newId() }),
+  listPrivacyItems: (ctx) => listPrivacyItems(ctx, { entityId: 1, requestId: newId() }),
   listPrivacyIncidents: (ctx) => listPrivacyIncidents(ctx, { entityId: 1, limit: 20 }),
   getPrivacyIncident: (ctx) => getPrivacyIncident(ctx, { entityId: 1, incidentId: newId() }),
   getPrivacyContact: (ctx) => getPrivacyContact(ctx, { entityId: 1 }),
 };
+
+/** The request narrowed to its first company, as Home asks company by company. */
+const firstCompany = (ctx: RequestContext): RequestContext => ({
+  ...ctx,
+  entityIds: ctx.entityIds.slice(0, 1),
+});
 
 /**
  * Reads the app runs whose names the export check below does not match; each still runs on both
@@ -1142,6 +1163,40 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   homeMargins: (ctx) => homeMargins(ctx, new Date(NOW)),
   homeMarginsGroup: (ctx) => homeMarginsGroup(ctx, new Date(NOW)),
   homeSlas: (ctx) => homeSlas(ctx, new Date(NOW)),
+  // Home's day: each read answers one company, so the request's first is asked.
+  homeCallbacks: (ctx) => homeCalls.homeCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeLateCallbacks: (ctx) => homeCalls.homeLateCallbacks(firstCompany(ctx), {}, new Date(NOW)),
+  homeNewLeads: (ctx) => homeCalls.homeNewLeads(firstCompany(ctx), {}, new Date(NOW)),
+  homePurchaseOrdersLate: (ctx) =>
+    homeGoods.homePurchaseOrdersLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeaveToDecide: (ctx) => homeAnswers.homeLeaveToDecide(firstCompany(ctx)),
+  homeClaimsToCheck: (ctx) => homeAnswers.homeClaimsToCheck(firstCompany(ctx)),
+  homeTeamCallbacks: (ctx) => homeCalls.homeTeamCallbacks(firstCompany(ctx), new Date(NOW)),
+  homeTeamCallsLate: (ctx) => homeCalls.homeTeamCallsLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeChatsWaiting: (ctx) => homeCalls.homeChatsWaiting(firstCompany(ctx)),
+  homeLateFirstCalls: (ctx) => homeCalls.homeLateFirstCalls(firstCompany(ctx), {}, new Date(NOW)),
+  homeLeadsWithoutOwner: (ctx) => homeCalls.homeLeadsWithoutOwner(firstCompany(ctx)),
+  homeLeadsHandedOver: (ctx) =>
+    homeConverter.homeLeadsHandedOver(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesToday: (ctx) => homeConverter.homeQuotesToday(firstCompany(ctx), {}, new Date(NOW)),
+  homeQuotesUnanswered: (ctx) =>
+    homeConverter.homeQuotesUnanswered(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersPaymentLate: (ctx) =>
+    homeConverter.homeOrdersPaymentLate(firstCompany(ctx), {}, new Date(NOW)),
+  homeHeldOrders: (ctx) => homeOrders.homeHeldOrders(firstCompany(ctx), {}, new Date(NOW)),
+  homeOrdersByDay: (ctx) => homeOrders.homeOrdersByDay(firstCompany(ctx), new Date(NOW)),
+  homeUnpricedLists: (ctx) => homeOrders.homeUnpricedLists(firstCompany(ctx), {}, new Date(NOW)),
+  homePastDue: (ctx) => homePastDue(firstCompany(ctx), {}, new Date(NOW)),
+  homeLateProjects: (ctx) => homeProjects.homeLateProjects(firstCompany(ctx), {}, new Date(NOW)),
+  homeVisits: (ctx) => homeProjects.homeVisits(firstCompany(ctx), new Date(NOW)),
+  homeOwnVisits: (ctx) => homeProjects.homeOwnVisits(firstCompany(ctx), new Date(NOW)),
+  homeDispatches: (ctx) => homeGoods.homeDispatches(firstCompany(ctx), new Date(NOW)),
+  homeDispatchesWithoutEway: (ctx) => homeGoods.homeDispatchesWithoutEway(firstCompany(ctx)),
+  homeDispatchesToCollect: (ctx) => homeGoods.homeDispatchesToCollect(firstCompany(ctx)),
+  homePurchaseOrdersToApprove: (ctx) =>
+    homeGoods.homePurchaseOrdersToApprove(firstCompany(ctx), {}, new Date(NOW)),
+  homeWeek: (ctx) => homeWeek(firstCompany(ctx), new Date(NOW)),
+  homePeople: (ctx) => homePeople(firstCompany(ctx), {}, new Date(NOW)),
   accountQuotes: (ctx) => accountQuotes(ctx, newId(), 1, QUOTES_AT),
   accountSalesOrders: (ctx) => accountSalesOrders(ctx, newId(), 1),
   // J1: Account 360's projects and the order page's link.
@@ -1168,6 +1223,8 @@ const OTHER_READS: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
       startsAt: '2099-01-05T04:00:00.000Z',
       endsAt: '2099-01-05T05:00:00.000Z',
     }),
+  // Asked by people alone; its answers to them are compared in visit-cancelled.test.ts.
+  visitCancelCheck: (ctx) => visitCancelCheck(ctx, { entityId: 1, projectId: newId() }),
   suggestScheduleSlots: (ctx) =>
     suggestScheduleSlots(
       ctx,

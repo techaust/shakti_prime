@@ -1,57 +1,36 @@
-// A4 handover kit (J11, docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06): the selling
-// company's letterhead strip, logo and block (never the bank account), then the cover (the
-// customer and site, the project's and the order's numbers, the handover day, what the kit holds
-// and, for PM Surya Ghar, the maintenance contract's dates), a warranty card per installed serial,
-// the other items delivered by name and quantity, and the commissioning report and net meter
-// certificate drawn from their masked copies. Records only: no price, rate, cost or value, no
-// phone number and no identity digit reach it. Light theme, 15 mm side margins, Inter embedded.
-// Only the render worker prints it (ADR 0009).
+// A4 handover kit (J11, docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06), made of the parts every
+// paper shares (`paper.ts`), on the selling company's letterhead without its bank account: whose site
+// it is, the handover day and, for PM Surya Ghar, the maintenance contract stand first; then what the
+// kit holds, the warranty of each product with its serial numbers, whom to call, the other items
+// delivered, and the commissioning report and net meter certificate drawn from their masked copies.
+// Records only: no price, rate, cost or value, no customer's phone number and no identity digit
+// reach it. Only the render worker prints it (ADR 0009).
 import type { HandoverKitForPrint } from '@shakti/contracts';
-import {
-  companyBlock,
-  companyCss,
-  imageSource,
-  letterheadStrip,
-  type CompanyPrint,
-} from './company';
-import type { PrintImage } from './company';
-import { printCopy } from './copy';
+import { imageSource, type CompanyPrint, type PrintImage } from './company';
+import { printCopy, type PrintCopy } from './copy';
 import { formatDate } from './format';
-import { html, trusted } from './html';
-import type { PrintDocument } from './quote-template';
-import { baseCss, interFontFaces, lightColor } from './styles';
-
-const MARGIN = { top: '15mm', right: '15mm', bottom: '18mm', left: '15mm' };
+import { html, type Html } from './html';
+import {
+  answer,
+  answerBand,
+  datesUnbroken,
+  footWords,
+  linesTable,
+  paperDocument,
+  paperHead,
+  phoneInWords,
+  unbroken,
+  type PrintDocument,
+} from './paper';
 
 const css = `
-.letterhead{display:flex;justify-content:space-between;gap:24px;padding-bottom:12px;border-bottom:2px solid var(--accent);}
-.meta{text-align:right;}
-.meta h2{font-size:16px;line-height:24px;color:var(--accent-text);}
-.meta dl{margin:4px 0 0;display:grid;grid-template-columns:auto auto;gap:0 12px;justify-content:end;}
-.meta dt{color:var(--text-muted);}
-.meta dd{margin:0;font-weight:510;font-variant-numeric:tabular-nums;}
-.party{margin:14px 0 12px;padding:10px 12px;background:var(--surface-2);border-radius:6px;}
-.party p{margin:0;}
-.label{color:var(--text-muted);font-size:12px;line-height:16px;}
-.party strong{font-weight:590;}
-h3{font-size:14px;line-height:20px;font-weight:590;margin:16px 0 6px;}
 ul.holds{margin:0;padding-left:18px;}
-.cmc{margin-top:12px;padding:10px 12px;border:1px solid var(--border);border-radius:6px;break-inside:avoid;}
-.cmc p{margin:0;}
-section.cards{break-before:page;}
-.card{border:1px solid var(--border-strong);border-radius:6px;padding:10px 12px;margin:0 0 8px;break-inside:avoid;}
-.card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:2px 12px;}
-.card dt{color:var(--text-muted);}
-.card dd{margin:0;font-variant-numeric:tabular-nums;}
-.card .product{font-weight:590;}
-table.items{width:100%;border-collapse:collapse;margin-top:4px;}
-table.items th{font-weight:510;font-size:12px;line-height:16px;color:var(--text-muted);text-align:left;padding:6px;border-bottom:1px solid var(--border-strong);background:var(--surface-2);}
-table.items th.num,table.items td.num{text-align:right;font-variant-numeric:tabular-nums;}
-table.items td{padding:6px;border-bottom:1px solid var(--border);}
-table.items tr{break-inside:avoid;}
+table.lines>tbody>tr>td.serials{width:46%;}
+table.lines>tbody>tr.long{break-inside:auto;}
+.product{font-weight:590;}
+.call{margin-top:10px;}
 section.certificate{break-before:page;}
 section.certificate img{display:block;max-width:100%;max-height:245mm;margin:0 auto 8px;object-fit:contain;break-inside:avoid;}
-.missing{color:var(--text-muted);}
 `;
 
 /** A certificate as the kit prints it: its requirement and its masked copy's pages as images. */
@@ -69,6 +48,43 @@ export interface HandoverKitPrint {
 
 /** A stored quantity as printed: `5.000` becomes `5`. */
 const plainQty = (qty: string) => (qty.includes('.') ? qty.replace(/\.?0+$/, '') : qty);
+
+/** A row with more serials than about half a page holds may run over to the next page. */
+const ROW_BREAKS_OVER = 40;
+
+interface WarrantyRow {
+  itemName: string;
+  startsOn: string | null;
+  endsOn: string | null;
+  serials: string[];
+}
+
+/** The installed serials, those of one product with the same dates in one row. */
+export function warrantyRows(serials: HandoverKitForPrint['serials']): WarrantyRow[] {
+  const rows = new Map<string, WarrantyRow>();
+  for (const { itemName, serialNo, startsOn, endsOn } of serials) {
+    const key = JSON.stringify([itemName, startsOn, endsOn]);
+    const row = rows.get(key) ?? { itemName, startsOn, endsOn, serials: [] };
+    row.serials.push(serialNo);
+    rows.set(key, row);
+  }
+  return [...rows.values()];
+}
+
+/** Whom to call about a product, by what the company's record holds; nothing when it holds neither. */
+function whomToCall(company: CompanyPrint, t: PrintCopy): Html | '' {
+  const { brandName, email } = company;
+  const phone = company.phone === null ? null : phoneInWords(company.phone);
+  const line =
+    phone !== null && email !== null
+      ? t('handoverKit.callOrWrite', { company: brandName, phone, email })
+      : phone !== null
+        ? t('handoverKit.call', { company: brandName, phone })
+        : email !== null
+          ? t('handoverKit.write', { company: brandName, email })
+          : null;
+  return line === null ? '' : html`<p class="call">${line}</p>`;
+}
 
 /** The PDF of a handover kit, on the company's letterhead without the bank account. */
 export function renderHandoverKit(
@@ -92,144 +108,116 @@ export function renderHandoverKit(
           state(kit.site.stateCode),
         ].filter((line): line is string => line !== null && line !== '');
   // What the records lack is the office's to see before the kit is made (`handoverKitPaperGaps()`), never
-  // the customer's: a date not recorded and a certificate not filed leave no line and no page.
-  const dated = (label: string, value: string | null) =>
-    value === null
-      ? ''
-      : html`<dt>${label}</dt>
-          <dd>${formatDate(value)}</dd>`;
+  // the customer's: a date not recorded stays blank, and a certificate not filed leaves no page.
+  const warranties = warrantyRows(kit.serials);
+  const dated = warranties.some((row) => row.startsOn !== null || row.endsOn !== null);
+  const day = (value: string | null) => (value === null ? '' : formatDate(value));
   const certificates = print.certificates.filter((c) => c.pages !== null && c.pages.length > 0);
   const certificateName = (key: HandoverKitCertificate['requirementKey']) =>
     t(`handoverKit.certificates.${key}`);
-  const page = html`<!doctype html>
-    <html lang="en">
-      <head>
-        <meta charset="utf-8" />
-        <meta
-          http-equiv="Content-Security-Policy"
-          content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"
-        />
-        <title>${t('handoverKit.title')} ${kit.projectNo}</title>
-        <style>
-          ${trusted(baseCss())}${trusted(companyCss)}${trusted(css)}
-        </style>
-      </head>
-      <body>
-        ${letterheadStrip(company)}
-        <header class="letterhead">
-          ${companyBlock(company, t)}
-          <div class="meta">
-            <h2>${t('handoverKit.title')}</h2>
-            <dl>
-              <dt>${t('handoverKit.project')}</dt>
-              <dd>${kit.projectNo}</dd>
-              <dt>${t('handoverKit.order')}</dt>
-              <dd>${kit.soNo}</dd>
-              <dt>${t('handoverKit.handedOver')}</dt>
-              <dd>${formatDate(kit.handedOverAt)}</dd>
-            </dl>
-          </div>
-        </header>
-        <section class="party">
-          <p class="label">${t('handoverKit.customer')}</p>
-          <p><strong>${kit.customerName}</strong></p>
-          ${site.map((line) => html`<p>${line}</p>`)}
-        </section>
-        <h3>${t('handoverKit.holdsTitle')}</h3>
-        <ul class="holds">
-          <li>${t('handoverKit.holds.cards')}</li>
-          ${kit.items.length === 0 ? '' : html`<li>${t('handoverKit.holds.items')}</li>`}
-          ${certificates.map((c) => html`<li>${certificateName(c.requirementKey)}</li>`)}
-        </ul>
-        ${
-          kit.cmc === null
-            ? ''
-            : html`<section class="cmc">
-                <p class="label">${t('handoverKit.cmcTitle')}</p>
-                <p>
-                  ${t('handoverKit.cmc', {
+  const holds = [
+    ...(warranties.length === 0 ? [] : [t('handoverKit.holds.warranty')]),
+    ...(kit.items.length === 0 ? [] : [t('handoverKit.holds.items')]),
+    ...certificates.map((c) => certificateName(c.requirementKey)),
+  ];
+  const title = t('handoverKit.title');
+  const body = html`${paperHead(
+      {
+        company,
+        title,
+        facts: [
+          [t('handoverKit.project'), kit.projectNo],
+          [t('paper.order'), kit.soNo],
+        ],
+      },
+      t,
+    )}
+    ${answerBand([
+      answer(t('handoverKit.customer'), kit.customerName, site),
+      answer(t('handoverKit.handedOver'), formatDate(kit.handedOverAt)),
+      ...(kit.cmc === null
+        ? []
+        : [
+            answer(
+              t('handoverKit.cmcTitle'),
+              t('handoverKit.cmcUntil', { end: formatDate(kit.cmc.endsOn) }),
+              [
+                datesUnbroken(
+                  t('handoverKit.cmc', {
                     company: company.brandName,
                     start: formatDate(kit.cmc.startsOn),
                     end: formatDate(kit.cmc.endsOn),
-                  })}
-                </p>
-              </section>`
-        }
-        <section class="cards">
-          <h3>${t('handoverKit.cardsTitle')}</h3>
-          ${
-            kit.serials.length === 0
-              ? html`<p class="missing">${t('handoverKit.noCards')}</p>`
-              : kit.serials.map(
-                  (s) =>
-                    html`<div class="card">
-                      <dl>
-                        <dt>${t('handoverKit.card.product')}</dt>
-                        <dd class="product">${s.itemName}</dd>
-                        <dt>${t('handoverKit.card.serial')}</dt>
-                        <dd>${s.serialNo}</dd>
-                        ${dated(t('handoverKit.card.starts'), s.startsOn)}
-                        ${dated(t('handoverKit.card.ends'), s.endsOn)}
-                      </dl>
-                    </div>`,
-                )
-          }
-          ${
-            kit.items.length === 0
-              ? ''
-              : html`<h3>${t('handoverKit.itemsTitle')}</h3>
-                  <table class="items">
-                    <thead>
-                      <tr>
-                        <th>${t('handoverKit.columns.item')}</th>
-                        <th class="num">${t('handoverKit.columns.quantity')}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${kit.items.map(
-                        (item) =>
-                          html`<tr>
-                            <td>${item.name}</td>
-                            <td class="num">${plainQty(item.qty)}</td>
-                          </tr>`,
-                      )}
-                    </tbody>
-                  </table>`
-          }
-        </section>
-        ${certificates.map(
-          (c) =>
-            html`<section class="certificate">
-              <h3>${certificateName(c.requirementKey)}</h3>
-              ${(c.pages ?? []).map(
-                (image) =>
-                  html`<img
-                    src="${imageSource(image)}"
-                    alt="${certificateName(c.requirementKey)}"
-                  />`,
-              )}
-            </section>`,
-        )}
-      </body>
-    </html>`;
-  const footer = html`<div
-    style="width:100%;margin:0 15mm;display:flex;justify-content:space-between;font-family:Inter,system-ui,sans-serif;font-size:8pt;color:${lightColor('text-muted')};"
-  >
-    <style>
-      ${trusted(interFontFaces().split('\n')[0] ?? '')}
-    </style>
-    <span
-      >${company.brandName} · ${kit.projectNo} ·
-      ${t('handoverKit.printed', { date: formatDate(printedOn) })}</span
-    >
-  </div>`.value;
-  return {
-    html: page.value,
-    options: {
-      format: 'A4',
-      margin: MARGIN,
-      headerTemplate: '<span></span>',
-      footerTemplate: footer,
-    },
-  };
+                  }),
+                ),
+              ],
+            ),
+          ]),
+    ])}
+    ${
+      holds.length === 0
+        ? ''
+        : html`<h3>${t('handoverKit.holdsTitle')}</h3>
+            <ul class="holds">
+              ${holds.map((what) => html`<li>${what}</li>`)}
+            </ul>`
+    }
+    <h3>${t('handoverKit.warrantyTitle')}</h3>
+    ${
+      warranties.length === 0
+        ? html`<p>${t('handoverKit.noSerials')}</p>`
+        : linesTable(
+            [
+              t('handoverKit.columns.product'),
+              t('handoverKit.columns.serials'),
+              ...(dated
+                ? [{ num: t('handoverKit.columns.from') }, { num: t('handoverKit.columns.until') }]
+                : []),
+            ],
+            warranties.map(
+              (row) =>
+                html`<tr class="${row.serials.length > ROW_BREAKS_OVER ? 'long' : ''}">
+                  <td class="product">${row.itemName}</td>
+                  <td class="serials">${unbroken(row.serials)}</td>
+                  ${
+                    dated
+                      ? html`<td class="num">${day(row.startsOn)}</td>
+                          <td class="num">${day(row.endsOn)}</td>`
+                      : ''
+                  }
+                </tr>`,
+            ),
+          )
+    }
+    ${warranties.length === 0 ? '' : whomToCall(company, t)}
+    ${
+      kit.items.length === 0
+        ? ''
+        : html`<h3>${t('handoverKit.itemsTitle')}</h3>
+            ${linesTable(
+              [t('paper.columns.item'), { num: t('paper.columns.quantity') }],
+              kit.items.map(
+                (item) =>
+                  html`<tr>
+                    <td>${item.name}</td>
+                    <td class="num">${plainQty(item.qty)} ${t(`quote.units.${item.unit}`)}</td>
+                  </tr>`,
+              ),
+            )}`
+    }
+    ${certificates.map(
+      (c) =>
+        html`<section class="certificate">
+          <h3>${certificateName(c.requirementKey)}</h3>
+          ${(c.pages ?? []).map(
+            (image) =>
+              html`<img src="${imageSource(image)}" alt="${certificateName(c.requirementKey)}" />`,
+          )}
+        </section>`,
+    )}`;
+  return paperDocument({
+    title: `${title} ${kit.projectNo}`,
+    css,
+    body,
+    foot: footWords({ company, paper: title, number: kit.projectNo, printedOn }, t),
+  });
 }

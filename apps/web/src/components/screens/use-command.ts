@@ -1,8 +1,7 @@
 'use client';
 
-import type { ScheduleConflictDto } from '@shakti/contracts';
+import type { AsReadChange, ScheduleConflictDto, SentWith } from '@shakti/contracts';
 import { useCallback, useRef, useState, useTransition } from 'react';
-import type { SentWith } from '@shakti/contracts';
 import type { ActionResult } from '../../actions/result';
 import { lookAgain } from './company-look';
 import { useOpenedFor } from './opened-for';
@@ -19,6 +18,8 @@ export interface CommandFailure {
   count?: number | undefined;
   /** The clashes a visit's or a crew's save was refused for. */
   conflicts?: ScheduleConflictDto[] | undefined;
+  /** What changed since the page was read, when the press was refused for it (`useAsRead()`). */
+  asRead?: AsReadChange | undefined;
   /** Counts failures, so the alert is announced again after another failed try (AUDIT M50). */
   attempt: number;
 }
@@ -161,6 +162,7 @@ export function useCommand<T, I = unknown>(
           field: result.field,
           count: result.count,
           conflicts: result.conflicts,
+          asRead: result.asRead,
           attempt: (attempts.current += 1),
         };
         setFailed({ form, failure });

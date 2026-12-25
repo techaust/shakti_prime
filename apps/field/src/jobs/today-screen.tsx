@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { FormLost } from '../capture/not-kept';
 import {
@@ -19,6 +18,7 @@ import { dayKey, dayOf, hourOf, namedDay } from '../dates';
 import { t } from '../i18n';
 import { hasDirections, openDirections } from '../navigation/maps';
 import { useSyncEngine, useSyncStatus } from '../sync/sync-context';
+import { useNow } from '../use-now';
 import { todaysVisits, useJobRecords, type JobRecords } from './job-records';
 import type { JobSection } from './job-screen';
 import { jobName, visitName } from './names';
@@ -26,22 +26,6 @@ import { nextWork, onTheWay, passedVisits, sentBack } from './next-work';
 
 type Project = JobRecords['projects'][number];
 type Visit = ReturnType<typeof todaysVisits>[number];
-
-const MINUTE_MS = 60_000;
-
-/** The hour now, looked at again each minute, so that the sun does not stand still. */
-function useNow(now: () => Date): Date {
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => {
-      tick((n) => n + 1);
-    }, MINUTE_MS);
-    return () => {
-      clearInterval(timer);
-    };
-  }, []);
-  return now();
-}
 
 /** What a visit's job still asks for, in a line, or nothing when the phone sees nothing to do. */
 function workLine(records: JobRecords, slot: Visit['slot'], now: Date): string | undefined {

@@ -5,7 +5,7 @@ import type { Api } from '../auth/api';
 import { createSession, endsSession, REFRESH_BEFORE_EXPIRY_MS } from '../auth/session';
 import { SessionProvider } from '../auth/session-context';
 import { tokenStore } from '../auth/token-store';
-import { recordCheckIn } from '../capture/capture';
+import { recordCheckIn } from '../capture/check-in';
 import { fakeApi, no, ok, tokenPair } from '../test/fake-api';
 import { ENTITY, fakeOffice } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
@@ -79,8 +79,8 @@ async function openApp() {
     act(async () => {
       await jest.advanceTimersByTimeAsync(ms);
     });
-  const takePhoto = () =>
-    recordCheckIn(engine, {
+  const takePhoto = async () => {
+    const kept = recordCheckIn(engine, {
       type: 'site_in',
       entityId: ENTITY,
       photo: {
@@ -92,6 +92,10 @@ async function openApp() {
       position: { lat: 26.91, lng: 75.79, accuracyM: 20 },
       at: new Date().toISOString(),
     });
+    // The store hands its next write on with a timer: the check-in's draft, then its command.
+    await pass(1);
+    return kept;
+  };
   return { api, clock, session, engine, uploader, pass, takePhoto };
 }
 

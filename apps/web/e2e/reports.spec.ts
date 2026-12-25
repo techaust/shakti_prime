@@ -108,7 +108,7 @@ test.describe('as a Sales Team Lead, the funnel', () => {
     // Every caller of the rows is one of the team; nobody else's leads are counted.
     const callers = await grid
       .locator('tbody tr td:first-child')
-      .or(grid.locator('li > div:first-child'))
+      .or(grid.locator('li .phone-name'))
       .allInnerTexts();
     expect(callers.length).toBeGreaterThan(0);
     for (const caller of callers) expect(caller.trim()).toMatch(TEAM);
@@ -182,7 +182,7 @@ test.describe('as the General Manager', () => {
   });
 
   test('sees what waits on the team on the home page', async ({ page }) => {
-    await page.goto('/home');
+    await page.goto('/home?view=figures');
     const service = page.getByRole('region', { name: 'Waiting on the team' });
     await expect(service).toBeVisible();
     await expect(service.getByText('Callbacks due now')).toBeVisible();

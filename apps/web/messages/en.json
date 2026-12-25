@@ -147,6 +147,7 @@
     "code_attempts_exhausted": "Too many wrong codes. Sign in again and try with a fresh code.",
     "code_session_expired": "This sign-in took too long. Please sign in again.",
     "request_refused": "We couldn't do that just now. Refresh the page and try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
     "concurrent_change": "Someone else changed this at the same moment. Refresh the page and try again.",
     "idempotency_mismatch": "This form was already sent with different details. Refresh the page and try again.",
     "database_rejected": "Some details don't fit together. Please check them and try again.",
@@ -842,6 +843,7 @@
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
     "expense_receipt_used": "A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
@@ -919,6 +921,14 @@
     "privacy_incident_already_told": "This is already recorded. Refresh the page to see when.",
     "privacy_erasure_not_erasure": "Only a case where the person asks to be erased erases their records.",
     "privacy_already_erased": "This person's records are already erased. Refresh the page to see what was kept.",
+    "privacy_lead_several_people": "This lead's customer has more than one person. Log the erasure for the person who asked, not for the lead.",
+    "privacy_erasure_choices_missing": "Choose Erase or Keep for each record on this case, then erase the person's records.",
+    "privacy_erasure_changed": "Something on this case changed while the question was open, so nothing was erased. Close the question, read the case again, then ask to erase once more.",
+    "privacy_item_missing": "This case no longer asks about that record. The list shows what is left to choose.",
+    "privacy_item_hidden": "You can't open this record, so you can't choose what happens to it. Ask someone who can open it.",
+    "privacy_orders_under_way": "The order these records are needed for is still open. Try again once it is cancelled, dispatched, invoiced or paid.",
+    "privacy_erased_not_refused": "This person's records are erased, so this case can't be refused. Mark it answered instead.",
+    "privacy_erasure_waiting": "Some of this person's records are needed for an open order. Erase what is left once that order is closed, then close this case.",
     "regularisation_for_someone_else": "You can ask to correct only your own days. HR can ask for someone else.",
     "regularisation_future_day": "This day has not come yet, so there is nothing to correct.",
     "regularisation_outside_staff_days": "This person was not on the staff that day. Choose a day after they joined.",
@@ -1485,30 +1495,9 @@
       },
       "range": "{from} to {to}",
       "of": "{actual} of {target}",
-      "ofShort": "of {target} ({percent}%)",
       "met": "Target met"
     },
-    "caller": {
-      "queueHeading": "Your calls",
-      "callsToday": "Calls today",
-      "due": "Calls due now",
-      "late": "First calls late",
-      "waiting": "Leads waiting",
-      "openQueue": "Open your calls",
-      "targetsHeading": "Your targets",
-      "targetsEmpty": "No target is set for you yet. Your team lead sets your targets, and they show here with your progress.",
-      "targetsNoTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one."
-    },
     "lead": {
-      "teamHeading": "Your team",
-      "periodLabel": "Period",
-      "setTargets": "Set targets",
-      "teamTargets": "Targets of {team}",
-      "teamNoTarget": "No target is set for the team. Set one on the Targets page.",
-      "noCallers": "No callers in this team yet.",
-      "leaderboardCaption": "Work done in your team, ranked by {metric} for {period}, with the targets of those who call for it now",
-      "rank": "Rank",
-      "caller": "Caller",
       "stayNote": "Each person's figures here are for the time they were in this team.",
       "stay": {
         "joined": "Joined on {date}",
@@ -1521,9 +1510,7 @@
         "not_set": "No target set",
         "cannot_sign_in": "Can't sign in now, so no target is shown",
         "logs_no_calls": "Doesn't log calls now, so no target is shown"
-      },
-      "queuesHeading": "Queues of your team",
-      "rankBy": "Rank by"
+      }
     },
     "manager": {
       "responseHeading": "First calls",
@@ -1645,6 +1632,426 @@
       "cashNoFloor": "No lowest amount is set",
       "cashBelow": "Below the lowest amount of {floor}",
       "cashAbove": "At or above the lowest amount of {floor}"
+    },
+    "views": {
+      "label": "Views of Home",
+      "day": "Today",
+      "figures": "Figures",
+      "inventory": "Stock"
+    },
+    "day": {
+      "title": "Today",
+      "titles": {
+        "caller": "{count, plural, one {# call to make now} other {# calls to make now}}",
+        "converter": "{count, plural, one {# next step for your customers} other {# next steps for your customers}}",
+        "converterMore": "More than {count} next steps for your customers",
+        "lead": "{count, plural, one {# late call in your team} other {# late calls in your team}}"
+      },
+      "when": "{weekday} {date}, {company}",
+      "whenAll": "{weekday} {date}, {count} companies",
+      "oneAtATime": "Some pages open for one company at a time. Choose the company at the top to open them.",
+      "line": "Today, hour by hour",
+      "now": "Now {time}",
+      "empty": "Nothing is set for an hour of today.",
+      "lanes": {
+        "callbacks": "Callbacks",
+        "quotes": "Quotes",
+        "visits": "Visits",
+        "left": "Left",
+        "to_leave": "To leave",
+        "new_leads": "New leads",
+        "late": "Late"
+      },
+      "tone": {
+        "done": "Done",
+        "to_come": "To come",
+        "proposed": "Not confirmed yet",
+        "stopped": "Cannot leave",
+        "late": "Late"
+      },
+      "times": {
+        "span": "{from} to {to}",
+        "at": "At {from}",
+        "since": "Since {from}",
+        "allDay": "All day"
+      },
+      "visit": "{place}, {step}",
+      "visitStep": "Visit, {place}",
+      "more": "and {count} more",
+      "moreCallers": "{count, plural, one {and # more caller with calls today} other {and # more callers with calls today}}",
+      "newLeads": "{count} waiting",
+      "dispatch": "Dispatch {number}",
+      "handedOver": "{count} handed over",
+      "firstCalls": "{count, plural, one {# first call} other {# first calls}}",
+      "lateCalls": "{count, plural, one {# late call} other {# late calls}}",
+      "noCustomer": "A customer"
+    },
+    "actions": {
+      "startCalling": "Start calling",
+      "openConverting": "Open Converting",
+      "setTargets": "Set targets",
+      "openTeam": "Open team queues",
+      "openQueue": "Open {name}’s queue",
+      "openCalls": "Open {name}’s calls"
+    },
+    "sections": {
+      "nextUp": "Next up",
+      "needsYou": "Needs you",
+      "pastLimit": "Past its limit",
+      "alsoWaiting": "Also waiting",
+      "waits": "Waits for you",
+      "allSteps": "All {count} in Converting",
+      "allStepsMore": "All of them in Converting",
+      "allCalls": "All {count} late calls"
+    },
+    "quiet": {
+      "plain": "Nothing waits for you right now.",
+      "callback": "Your next callback is with {who}, {when}.",
+      "visit": "The next visit today is at {time}.",
+      "seeQuotes": "{count, plural, one {See the # quote with no answer} other {See the # quotes with no answer}}",
+      "reports": "Open reports",
+      "nothing": "New leads and callbacks show here as they come in.",
+      "nothingTeam": "What needs you shows here as soon as it comes up."
+    },
+    "waiting": {
+      "label": "What waits for you",
+      "customer": "A customer",
+      "somebody": "Somebody",
+      "vendor": "a supplier",
+      "whoPlace": "{name}, {place}",
+      "when": {
+        "time": "at {time}",
+        "day": "on {date}"
+      },
+      "button": {
+        "open": "Open",
+        "decide": "Decide",
+        "review": "Review",
+        "check": "Check",
+        "openChats": "Open chats",
+        "inbox": "Open Inbox",
+        "queue": "Open queue"
+      },
+      "buttonFor": "{button}: {what}",
+      "days": "{count, plural, one {# day late} other {# days late}}",
+      "oldestDays": "{count, plural, one {The oldest is # day late} other {The oldest is # days late}}",
+      "late": "Late",
+      "past": "{count, plural, one {# past the time limit} other {# past the time limit}}",
+      "over": "{amount} over the limit.",
+      "cannotLeave": "Cannot leave",
+      "owner": "{name} looks after it.",
+      "has": "{name} has it.",
+      "people": "{name} has {count}",
+      "nobody": "{count, plural, one {# has no owner} other {# have no owner}}",
+      "step": "a step",
+      "nextCallback": "{who}: call back {when}",
+      "names": "{names}.",
+      "namesMore": "{names} and {count} more.",
+      "nextCallbackDetail": "Your next callback.",
+      "toCall": "{count, plural, one {# lead to call} other {# leads to call}}",
+      "toCallDetail": "Your queue has them in the order to call.",
+      "suggestions": "{count, plural, one {# suggestion from the assistants} other {# suggestions from the assistants}}",
+      "suggestionsMany": "More than {count} suggestions from the assistants",
+      "suggestionsDetail": "Approve, change or reject them in the Inbox.",
+      "firstCalls": "{count, plural, one {{name} has # late first call} other {{name} has # late first calls}}",
+      "callbacks": "{count, plural, one {{name} has # late call} other {{name} has # late calls}}",
+      "both": "{name} has {calls} late calls, {first} of them first calls",
+      "callerDetail": "{count, plural, =0 {No call made today.} one {# call made today.} other {# calls made today.}}",
+      "kind": {
+        "callbacks_late": {
+          "one": "{who}: callback is late",
+          "many": "{count, plural, one {# callback is late} other {# callbacks are late}}",
+          "detail": "The callback was due {when}.",
+          "details": "The first was due {when}."
+        },
+        "team_calls_late": {
+          "one": "{who}: a call is late",
+          "many": "{count, plural, one {# late call in your team} other {# late calls in your team}}",
+          "detail": "The callback was due {when}.",
+          "details": "The first has waited since {time}.",
+          "firstCall": "No first call yet. The lead came in {when}."
+        },
+        "first_calls_late": {
+          "one": "{who} has had no first call",
+          "many": "{count, plural, one {# new lead has had no first call} other {# new leads have had no first call}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}.",
+          "short": "{count, plural, one {# first call} other {# first calls}}"
+        },
+        "leads_new": {
+          "one": "{who} is a new lead",
+          "many": "{count, plural, one {# new lead has had no call} other {# new leads have had no call}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}."
+        },
+        "leads_without_owner": {
+          "one": "{who} has no owner",
+          "many": "{count, plural, one {# lead has no owner} other {# leads have no owner}}",
+          "detail": "Came in {when}.",
+          "details": "The oldest came in {when}."
+        },
+        "leads_handed_over": {
+          "one": "{who} was handed to you",
+          "many": "{count, plural, one {# lead was handed to you} other {# leads were handed to you}}",
+          "detail": "Call before {time}, or the lead can go to somebody else.",
+          "details": "Call the first before {time}, or the lead can go to somebody else."
+        },
+        "quotes_lapsing_today": {
+          "one": "The quote of {who} ends today",
+          "many": "{count, plural, one {# quote ends today} other {# quotes end today}}",
+          "detail": "Quote {number}, {amount}.",
+          "details": "The first ends {when}."
+        },
+        "quotes_unanswered": {
+          "one": "{who} has not answered the quote",
+          "many": "{count, plural, one {# quote has no answer yet} other {# quotes have no answer yet}}",
+          "detail": "Quote {number}, {amount}, sent {when}.",
+          "details": "The oldest was sent {when}."
+        },
+        "orders_payment_late": {
+          "one": "{who}: a payment is late",
+          "many": "{count, plural, one {# order has a late payment} other {# orders have a late payment}}",
+          "detail": "Order {number}. {amount} is past its date.",
+          "details": "The oldest has been late since {time}."
+        },
+        "orders_held": {
+          "one": "{who} is held for credit",
+          "many": "{count, plural, one {# order is held for credit} other {# orders are held for credit}}",
+          "detail": "Order {number} for {amount}, held since {time}.",
+          "details": "The oldest has been held since {time}.",
+          "cannot": "An Executive or Accounts decides."
+        },
+        "customers_past_due": {
+          "one": "{who} is past due",
+          "many": "{count, plural, one {# customer is past due} other {# customers are past due}}",
+          "detail": "{amount} is past its date.",
+          "details": "The oldest has been late since {time}."
+        },
+        "projects_late": {
+          "one": "{who}: {step} is late",
+          "many": "{count, plural, one {# project is late} other {# projects are late}}",
+          "detail": "Project {number}.",
+          "details": "The oldest has waited since {time}."
+        },
+        "dispatches_without_eway": {
+          "one": "Goods for {who} have no e-way bill number",
+          "many": "{count, plural, one {# dispatch has no e-way bill number} other {# dispatches have no e-way bill number}}",
+          "detail": "Packed {when}. The goods cannot leave without it.",
+          "details": "The first was packed {when}. The goods cannot leave without it.",
+          "cannot": "Accounts or the Inventory Manager enters the number."
+        },
+        "dispatches_to_collect": {
+          "one": "Goods for {who} wait to be collected",
+          "many": "{count, plural, one {# order waits to be collected} other {# orders wait to be collected}}",
+          "detail": "Packed {when}.",
+          "details": "The first was packed {when}."
+        },
+        "purchase_orders_to_approve": {
+          "one": "A purchase order to {who} needs approval",
+          "many": "{count, plural, one {# purchase order needs approval} other {# purchase orders need approval}}",
+          "detail": "Purchase order {number}, drafted {when}.",
+          "details": "The oldest was drafted {when}.",
+          "amount": "Purchase order {number} for {amount}, drafted {when}.",
+          "cannot": "An Executive or the Inventory Manager approves."
+        },
+        "purchase_orders_late": {
+          "one": "Goods from {who} are late",
+          "many": "{count, plural, one {# purchase order is late} other {# purchase orders are late}}",
+          "detail": "Purchase order {number}, late since {time}.",
+          "details": "The oldest has been late since {time}."
+        },
+        "price_lists_unpriced": {
+          "one": "New price list for {who} is not complete",
+          "many": "{count, plural, one {# new price list is not complete} other {# new price lists are not complete}}",
+          "detail": "{missing, plural, one {# item has no price yet.} other {# items have no price yet.}}",
+          "details": "Some of their items have no price yet.",
+          "cannot": "An Executive sets the prices."
+        },
+        "people_not_in": {
+          "one": "{who} is not in yet",
+          "many": "{count, plural, one {# person is not in yet} other {# people are not in yet}}",
+          "detail": "The shift began {when}.",
+          "details": "The first shift began {when}."
+        },
+        "leave_to_decide": {
+          "one": "{who} asked for leave",
+          "many": "{count, plural, one {# application for leave waits} other {# applications for leave wait}}",
+          "detail": "From {from} to {to}.",
+          "details": "The oldest was sent {when}.",
+          "day": "For {from}."
+        },
+        "claims_to_check": {
+          "one": "{who} sent an expense claim",
+          "many": "{count, plural, one {# expense claim waits for a check} other {# expense claims wait for a check}}",
+          "detail": "{amount}, sent {when}.",
+          "details": "The oldest was sent {when}."
+        },
+        "chats_waiting": {
+          "one": "{who} waits for a reply",
+          "many": "{count, plural, one {# chat waits for a reply} other {# chats wait for a reply}}",
+          "detail": "The message came {when}.",
+          "details": "The oldest message came {when}."
+        }
+      }
+    },
+    "steps": {
+      "callback_due": "The call back was due {when}.",
+      "quote_expiring": "Quote {number}, {amount}, ends {when}.",
+      "order_held": "The order is held for credit since {time}.",
+      "sizing_missing": "Needs a sizing before a quote."
+    },
+    "targets": {
+      "day": "Your target today",
+      "week": "Your target this week",
+      "month": "Your target this month",
+      "teamDay": "Team target today",
+      "teamWeek": "Team target this week",
+      "teamMonth": "Team target this month",
+      "none": "No target is set for you yet. An Executive, the General Manager or your team lead sets it.",
+      "noTeam": "No target can be set for you until you are in a team. Ask an Executive to add you to one.",
+      "teamNone": "No target is set for the team yet.",
+      "left": "{count, plural, =0 {Today is the last day.} one {# day left after today.} other {# days left after today.}}"
+    },
+    "callers": {
+      "title": "Callers",
+      "caption": "Work done in your team, {period}",
+      "caller": "Caller",
+      "due": "Late calls",
+      "dueList": "{count, plural, one {# late call of {name}} other {# late calls of {name}}}",
+      "waiting": "Waiting",
+      "sort": "Sort by",
+      "most": "most first",
+      "period": "Period",
+      "empty": "No callers in this team yet."
+    },
+    "week": {
+      "title": "This week so far",
+      "link": "Open reports",
+      "ordersConfirmed": "Orders confirmed",
+      "firstCallsInTime": "First calls in time",
+      "visitsDone": "Visits done",
+      "dispatchesDelivered": "Dispatches delivered",
+      "inTime": "{inTime} of {of}",
+      "more": "{count} more than by last {weekday}",
+      "fewer": "{count} fewer than by last {weekday}",
+      "same": "The same as by last {weekday}",
+      "noLimit": "No time limit for the first call is set. An Executive sets one for each pipeline."
+    },
+    "open": {
+      "title": "Open leads",
+      "link": "Open all leads",
+      "caption": "By stage",
+      "summary": "{count, plural, one {# open lead in all.} other {# open leads in all.}}",
+      "stage": "Stage",
+      "leads": "Open leads",
+      "empty": "There are no open leads yet."
+    },
+    "people": {
+      "title": "People today",
+      "link": "See who",
+      "atWork": "At work",
+      "ofTotal": "{count} of {total}",
+      "notIn": "Not in yet",
+      "notInList": "{count, plural, one {# person not in yet: see who} other {# people not in yet: see who}}",
+      "goneHome": "Gone home",
+      "onLeave": "On leave",
+      "dayOff": "Day off",
+      "startsLater": "Shift starts later",
+      "noShift": "No shift set",
+      "empty": "No one is on the staff list yet."
+    },
+    "orders": {
+      "title": "Orders confirmed",
+      "link": "Open orders",
+      "value": "This month",
+      "count": "Orders",
+      "moreValue": "{amount} more than by this day last month",
+      "lessValue": "{amount} less than by this day last month",
+      "more": "{count} more than by this day last month",
+      "fewer": "{count} fewer than by this day last month",
+      "same": "The same as by this day last month",
+      "caption": "Orders confirmed, added up day by day",
+      "summary": "{now} by day {day} of this month. Last month it was {before} by the same day.",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "day": "Day",
+      "table": "See the figures",
+      "empty": "No order has been confirmed this month or last.",
+      "lakh": "₹{value} lakh",
+      "rupees": "₹{value}"
+    },
+    "companies": {
+      "title": "Companies this month",
+      "caption": "Orders, money past due and late projects by company",
+      "company": "Company",
+      "orders": "Orders",
+      "pastDue": "Past due",
+      "late": "Late projects",
+      "total": "All companies",
+      "notShown": "Not shown"
+    },
+    "money": {
+      "title": "Money to come in",
+      "pastDue": "Past due",
+      "customers": "{count, plural, one {From # customer} other {From # customers}}",
+      "who": "See who owes",
+      "caption": "How late it is",
+      "summary": "{amount} of it is more than {days} days late.",
+      "summaryNone": "None of it is more than {days} days late.",
+      "age": "Days late",
+      "amount": "Past due",
+      "bucket": "{from} to {to} days",
+      "beyond": "Over {days} days",
+      "empty": "Nothing is past its date."
+    },
+    "stuck": {
+      "title": "Projects that are late",
+      "link": "All {count}",
+      "empty": "No project is late."
+    },
+    "list": {
+      "title": "What waits",
+      "back": "Home",
+      "next": "Show the next {count}",
+      "first": "Back to the first",
+      "notYours": "This list is not part of your work. Home shows what is.",
+      "group": "For all companies",
+      "none": "Nothing waits here any more.",
+      "company": "{company}: {count}"
+    },
+    "part": {
+      "loading": "Loading {part}",
+      "failed": "We couldn’t load {part}.",
+      "rest": "What you can see on this page is up to date.",
+      "again": "Try again",
+      "names": {
+        "day": "your day",
+        "waiting": "what waits for you",
+        "suggestions": "the assistants’ suggestions",
+        "calls": "your queue",
+        "queues": "the queues of your team",
+        "steps": "the next steps for your customers",
+        "targets": "the targets",
+        "callers": "your callers",
+        "week": "the figures of this week",
+        "open": "the open leads",
+        "people": "the people at work today",
+        "orders": "the orders",
+        "companies": "the companies",
+        "money": "the money to come in",
+        "stuck": "the late projects",
+        "briefing": "this morning’s summary",
+        "list": "this list"
+      }
+    },
+    "roles": {
+      "caller": "Your calls",
+      "converter": "Your converting",
+      "lead": "Your team",
+      "manager": "The companies you manage",
+      "accounts": "Accounts",
+      "executive": "The business",
+      "inventory": "Stock"
     }
   },
   "profile": {
@@ -1738,7 +2145,7 @@
       "changePassword": "Change my password",
       "note": "Once you are signed in, this opens the page where you change it. If you cannot sign in, press \"{forgot}\" on the sign-in page and type this email address.",
       "ifYouHow": "If you know your password, you can keep it. If you are asked to wait when you sign in, try again in an hour.",
-      "ifNotHow": "Change your password now, and tell your manager today.",
+      "ifNotHow": "Change your password now, and tell your manager today. If the wrong passwords were typed at a place you use too, such as your office, you may have to wait up to an hour before you can sign in there, with the new password too. If very many were typed within an hour, you may have to wait as long wherever you sign in.",
       "find": "To find the box yourself",
       "findHow": "Open {site}, press \"{signIn}\" and sign in. Then press your name at the foot of the menu and choose \"{change}\"."
     },
@@ -2389,6 +2796,21 @@
       "weight": "Weight of the packages",
       "weightHint": "In kg, with the packing.",
       "weightMissing": "Write the weight first.",
+      "changedSince": "A question about something that changed since",
+      "pump": "Send the pumps",
+      "pumpAsk": "Send the pumps of SO-1184?",
+      "pumpDetail": "The store is told to load {count} pumps today.",
+      "pumpNo": "Not yet",
+      "pumpCount": "Pumps",
+      "pumpPlace": "Goes to",
+      "pumpPlaceWas": "Chomu",
+      "pumpPlaceNow": "Shri Ramdev Ji Ki Dhani, Khatu Shyamji, near the old well on the Ringas road",
+      "pumpBy": "Meera Shekhawat",
+      "pumpSent": "The store has the order for {count} pumps.",
+      "prices": "Start the new prices",
+      "pricesAsk": "Start the new prices for dealers?",
+      "pricesDetail": "Quotes use them from tomorrow.",
+      "pricesFact": "Prices",
       "swap": "Send another item",
       "swapAsk": "Which item goes in its place?",
       "swapDetail": "The order keeps its price.",
@@ -2420,9 +2842,102 @@
       "closes": "Closes at",
       "cancel": "Undo changes",
       "save": "Save changes",
-      "saved": "Your changes are saved until you leave this page."
+      "saved": "Your changes are saved until you leave this page.",
+      "note": "Everyone sees the new hours at once"
     },
-    "viewMore": "More shared parts"
+    "viewMore": "More shared parts",
+    "viewRows": "Lists and boxes",
+    "rows": {
+      "intro": "What a list looks like on a phone, a box with its unit, and a choice drawn as a switch or as cards.",
+      "openForm": "Open a form",
+      "moreName": "More on the shared parts",
+      "phone": "A list on a phone",
+      "chosen": "Each column with its place",
+      "orders": "Orders and what they wait for",
+      "returns": "Returns, oldest first",
+      "all": "Every column in the line",
+      "dealers": "What each village owes",
+      "waiting": "A list on its way, and an empty one",
+      "empty": "No order waits for you. New ones appear here as they come in.",
+      "waitingList": "Orders on their way",
+      "col": {
+        "village": "Village",
+        "number": "Order",
+        "waits": "Waits for",
+        "since": "Since",
+        "sinceShort": "Waits since",
+        "total": "Total",
+        "open": "Open",
+        "why": "Why it comes back",
+        "kind": "Kind",
+        "orders": "Orders",
+        "visits": "Visits this month",
+        "visitsShort": "Visits",
+        "late": "Past 30 days",
+        "last": "Last payment",
+        "state": "State",
+        "due": "Due in all"
+      },
+      "a": {
+        "village": "Chomu",
+        "number": "SO-1184",
+        "waits": "Credit decision",
+        "since": "21-12-2026",
+        "total": "₹2,40,000"
+      },
+      "b": {
+        "village": "Bagru",
+        "number": "SO-1179",
+        "waits": "Second payment",
+        "since": "18-12-2026",
+        "total": "₹3,85,000"
+      },
+      "c": {
+        "village": "Thiruvananthapuram Kazhakkoottam",
+        "number": "SO-1172",
+        "waits": "E-way bill number from the accounts team",
+        "since": "15-12-2026",
+        "total": "₹12,45,67,890"
+      },
+      "glass": "The glass was cracked when the boxes were opened",
+      "bent": "One of the two frames came bent",
+      "size": "They ordered more than they need",
+      "decide": "Decide",
+      "takeIn": "Take in",
+      "send": "Send it back to vendor",
+      "call": "Call",
+      "dealer": "Dealer",
+      "late": "Late",
+      "onTime": "On time",
+      "choice": "Which one to use",
+      "period": "What the figures show",
+      "today": "Today",
+      "week": "This week",
+      "month": "This month",
+      "leads": "Which leads",
+      "mine": "Mine",
+      "team": "My team",
+      "goes": "Where does this item go?",
+      "shelf": "Back on the shelf",
+      "shelfDetail": "It is whole and can be sold again",
+      "vendor": "Back to the vendor",
+      "vendorDetail": "The vendor takes it back or repairs it",
+      "writeOff": "Written off",
+      "writeOffDetail": "Only an Executive can choose this",
+      "units": "A box with its unit",
+      "price": "Price",
+      "rupee": "₹",
+      "depth": "Depth of the borewell",
+      "metre": "metre",
+      "depthMissing": "Write the depth first",
+      "share": "Part paid first",
+      "percent": "%",
+      "water": "Water needed",
+      "litres": "litre an hour",
+      "fixed": "Working hours",
+      "hours": "hours",
+      "fixedHint": "An Executive changes this in the settings"
+    }
   },
   "errorPage": {
     "title": "Something went wrong on our side",
@@ -2503,6 +3018,20 @@
     "no": "No",
     "allCompanies": "All companies",
     "rowActions": "Actions for {name}",
+    "changed": {
+      "heading": "This changed while it was open on your screen",
+      "lastAtBy": "Last changed {when} by {who}.",
+      "lastAt": "Last changed {when}.",
+      "lastBy": "Last changed by {who}.",
+      "self": "you",
+      "assistant": "an assistant",
+      "system": "Shakti Prime",
+      "next": "Nothing was saved. Read what is new, then press the button again if it is still right.",
+      "nextOpenAgain": "Nothing was saved. Open this page again to read what is new, then decide.",
+      "openAgain": "Open this page again",
+      "was": "What you read",
+      "now": "Now"
+    },
     "notNow": "Not now",
     "device": "{browser} on {system}",
     "browser": {
@@ -3113,13 +3642,15 @@
       "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
       "leftUnnamed": "Someone no longer here",
       "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
+      "leftNotSeen": "You don't see every lead, so open leads that people left behind on this team are not listed. Ask a General Manager of the company to give them to someone on Leads.",
       "openLeads": "Open Leads",
       "moveLeads": "Move all leads",
       "moveLeadsOf": "Move all leads of {name}",
       "retry": "Try again"
     },
     "leadInvited": "{name} (invited)",
-    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}"
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
+    "leadsNotSeen": "You don't see every lead, so this page can't say if open leads were left behind on a team. If any are in the way when you archive a team, you are told how many."
   },
   "users": {
     "title": "Team members",
@@ -3179,6 +3710,7 @@
         "joins": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads.}}",
         "moves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads go along.} one {Their 1 open lead goes along, with their customers, their orders, and the tasks and chats about their own leads. If it should stay with the old team, use Move all leads first.} other {Their # open leads go along, with their customers, their orders, and the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.}}",
         "leaves": "{count, plural, =0 {Their customers, their orders, and the tasks and chats about their own leads leave the team with them. No team lead will see this work.} one {Their 1 open lead leaves the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.} other {Their # open leads leave the team with them, and so do their customers, their orders, and the tasks and chats about their own leads. No team lead will see this work.}}",
+        "leadsNotSeen": "You don't see every lead, so we can't say if they still have open leads in this company. If they do, the leads change team with them.",
         "uncounted": {
           "joins": "Their leads, customers and orders go along, with the tasks and chats about their own leads.",
           "moves": "Their leads, customers and orders go along, with the tasks and chats about their own leads. If the leads should stay with the old team, use Move all leads first.",
@@ -3271,7 +3803,8 @@
       "nobody": "No one else works on leads in this company.",
       "submit": "Move leads",
       "done": "{count, plural, =0 {{name} had no leads to move.} one {# lead moved from {name}.} other {# leads moved from {name}.}}{remaining, plural, =0 {} one { One lead is still with {name}. Run Move all leads again to move it.} other { # leads are still with {name}. Run Move all leads again to move them.}}",
-      "doneTeamOnly": "Leads outside your team stay with {name}."
+      "doneSeenOnly": "Leads you cannot see may still be with {name}.",
+      "noneSeen": "You can see no leads to move from {name}. Leads you cannot see may still be with them."
     },
     "phones": {
       "title": "Phones of {name}",
@@ -3755,6 +4288,7 @@
       "privacyIncidentClose": "Privacy incident closed",
       "privacyContactSet": "Grievance contact changed",
       "privacyRequestErase": "Person's records erased",
+      "privacyItemChoose": "Choice made about one of the person's records",
       "privacyExportExpire": "Expired copy of records removed",
       "privacyFilesPurge": "Erased person's file removed from storage",
       "regularisationRequest": "Correction of a day asked for",
@@ -4371,6 +4905,7 @@
       "toDate": "Last day",
       "leaveDays": "Days",
       "decisionNote": "Note on the decision",
+      "decisionNoteGiven": "The approver gave a note",
       "onlyApprover": "Approved by the only person who could",
       "cancelReasonGiven": "A reason was given",
       "movementKind": "Change to the balance",
@@ -4535,6 +5070,10 @@
       "contactName": "Grievance officer",
       "erasedRows": "Records erased",
       "keptRecords": "Kinds of record kept",
+      "waitingRecords": "Kinds of record waiting for an order",
+      "itemKind": "Record",
+      "itemChoice": "Choice",
+      "itemCount": "How many records",
       "stepsRecorded": "Steps recorded",
       "bytesPending": "Still to be removed from storage",
       "onDate": "Day",
@@ -4743,6 +5282,7 @@
         "dispatched": "Dispatched",
         "visit_booked": "Site visit booked",
         "visit_reminder": "Site visit reminder",
+        "visit_cancelled": "Site visit cancelled",
         "installed": "Installed",
         "payment_due": "Payment due",
         "handover_kit": "Handover documents"
@@ -5036,6 +5576,22 @@
         "answered": "Answered",
         "refused": "Refused"
       },
+      "privacyItemKind": {
+        "customer": "Customer's name",
+        "lead": "Enquiry",
+        "site": "Site address",
+        "note": "Note",
+        "task": "Task",
+        "document": "Paper",
+        "upload": "Uploaded file",
+        "chat": "WhatsApp chat",
+        "call": "Call recording",
+        "enquiry_note": "Note on a passed enquiry"
+      },
+      "privacyItemChoice": {
+        "erase": "Erase",
+        "keep": "Keep"
+      },
       "regularisationState": {
         "requested": "Waiting for a decision",
         "approved": "Approved",
@@ -5107,37 +5663,52 @@
     }
   },
   "print": {
-    "quote": {
-      "title": "Quotation",
-      "number": "Quotation number",
+    "paper": {
+      "number": "Number",
       "date": "Date",
-      "validUntil": "Valid until",
-      "for": "Quotation for",
+      "order": "Order",
+      "for": "For",
       "placeOfSupply": "Place of supply",
-      "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
       "columns": {
         "position": "No.",
         "item": "Item",
         "hsn": "HSN",
-        "quantity": "Qty",
+        "quantity": "Quantity",
         "rate": "Rate (₹)",
         "gst": "GST",
-        "amount": "Amount (₹)"
+        "beforeGst": "Before GST (₹)"
       },
-      "taxable": "Taxable value",
-      "tax": "{tax} at {rate}",
+      "beforeGst": "Before GST",
       "rounding": "Rounding",
       "total": "Total",
-      "inWords": "Amount in words",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
+    },
+    "quote": {
+      "title": "Quotation",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask",
       "terms": "Terms",
-      "signatory": "For {entity}",
-      "preparedBy": "Prepared by {name}",
       "scan": "Scan to open this quotation",
-      "page": "Page {page} of {total}",
       "placeOfSupplyState": "{state} ({code})",
-      "taxHead": "{tax}",
       "gstRate": "{rate}%",
       "gstComposite": "{goods}% and {services}%",
       "fileName": "Quotation {number}.pdf",
@@ -5165,6 +5736,7 @@
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
+      "bankAndBranch": "{bank}, {branch}",
       "accountName": "Account name",
       "accountNumber": "Account number",
       "ifsc": "IFSC",
@@ -5185,8 +5757,8 @@
       "legalName": "Legal name",
       "brandName": "Brand name",
       "address": "Registered address",
-      "printedOn": "Printed on {date}",
-      "fileName": "Proof page of {name}.pdf"
+      "fileName": "Proof page of {name}.pdf",
+      "scan": "Scan this code with a UPI app, and check that the name it shows is the company's."
     },
     "states": {
       "01": "Jammu and Kashmir",
@@ -5268,13 +5840,9 @@
     },
     "proforma": {
       "title": "Proforma invoice",
-      "number": "Proforma number",
-      "date": "Date",
-      "order": "Order number",
-      "for": "Proforma for",
-      "cancelled": "Cancelled",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",
@@ -5282,47 +5850,51 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
-      "noteReference": "Please quote the proforma number {number} with your payment.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
+      "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
         "on_confirmation": "On confirmation",
         "before_dispatch": "Before dispatch",
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
-      }
+      },
+      "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
+      "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
+      "pay": {
+        "now": "{of, plural, =1 {Pay now} other {Pay now, payment {position} of {of}}}",
+        "several": "Pay now, {count} of the {of} payments",
+        "total": "Total to pay",
+        "asOn": "As on {date}",
+        "received": "Already received: {amount}",
+        "nothing": "Nothing to pay now",
+        "next": "{of, plural, =1 {The payment:} other {Next, payment {position} of {of}:}}",
+        "loan": "{of, plural, =1 {The payment waits until your loan is} other {Payment {position} of {of} waits until your loan is}} {loan, select, sanctioned {sanctioned} other {paid out}}.",
+        "settled": "Every payment of this order is settled."
+      },
+      "scan": "Scan to pay by UPI",
+      "scanOr": "Or scan to pay by UPI",
+      "payment": "{position}. {label}"
     },
     "purchaseOrder": {
       "title": "Purchase order",
-      "number": "Order number",
-      "date": "Date",
-      "expected": "Expected on",
+      "expected": "Deliver by",
+      "ask": "To ask about this order",
       "to": "To",
-      "gstin": "GSTIN",
       "deliverTo": "Deliver to",
-      "placeOfSupply": "Place of supply",
       "state": "{state} ({code})",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "gst": "GST",
-        "rate": "Rate",
-        "amount": "Amount"
-      },
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
-      "cancelled": "Cancelled",
-      "printed": "Printed on {date}",
+      "cancelledNote": "Please do not send goods against this order.",
       "fileName": "Purchase order {number}.pdf",
       "note": "Note"
     },
     "stockCount": {
       "title": "Stock count sheet",
       "fileTitle": "Stock count sheet, {hub}",
-      "company": "Company",
       "hub": "Hub",
-      "scope": "What was counted",
       "started": "Started",
       "startedBy": "Started by",
       "state": "Status",
@@ -5331,58 +5903,63 @@
       "columns": {
         "bin": "Bin",
         "item": "Item",
-        "serial": "Serial number",
         "atStart": "At the start",
         "moved": "Moved",
         "expected": "Records",
         "counted": "Counted",
         "variance": "Difference",
-        "value": "Value"
+        "value": "Value (₹)"
       },
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
-      "printedOn": "Printed on {date}",
+      "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
-      "print": "Print",
       "empty": "The records held no stock here when this count started.",
+      "scopeOf": "Counted: {scope}",
+      "differ": "Lines that differ from the records",
+      "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
+      "notCountedLines": "{count, plural, one {# line was not counted} other {# lines were not counted}}",
+      "groups": {
+        "differ": "Lines with a difference",
+        "notCounted": "Lines not counted",
+        "agree": "Lines that agree with the records"
+      },
+      "serial": "Serial number:",
       "foundFrom": "The records had it in bin {bin}, {hub}.",
       "foundElsewhere": "Some items were found here but recorded in another bin. Moving them does not change the company's total stock."
     },
     "challan": {
       "title": "Delivery challan",
-      "titleTransfer": "Delivery challan for stock transfer",
-      "number": "Challan number",
-      "date": "Date",
-      "order": "Order number",
+      "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
+      "from": "Leaves from",
       "to": "Deliver to",
-      "collect": "Collected at",
-      "from": "Sent from",
-      "transferTo": "Sent to",
-      "gstin": "GSTIN",
-      "placeOfSupply": "Place of supply",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
       "ewayBill": "E-way bill",
       "packages": "Packages",
       "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "value": "Value with GST"
+        "value": "Value with GST (₹)"
       },
-      "kitPart": "Part of this kit",
-      "serials": "Serial numbers: {serials}",
+      "serials": "Serial numbers:",
       "total": "Total value with GST",
-      "transferNote": "Stock moved between the company's own hubs. Not a sale.",
-      "received": "Received in good condition",
-      "printed": "Printed on {date}",
+      "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
       "fileName": "Delivery challan {number}.pdf",
-      "collectedBy": "Collected by"
+      "collectedBy": "Collected by",
+      "kitParts": "In this kit:",
+      "cancelledNote": "Please do not send or hand over goods against this challan.",
+      "sign": {
+        "handedOver": "Handed over by",
+        "received": "Received by",
+        "receivedNote": "All came in good condition, except what is written below.",
+        "missing": "Missing or damaged"
+      }
     },
     "discomPack": {
       "title": "Pack for the electricity company",
@@ -5392,7 +5969,6 @@
       "project": "Project number",
       "gate": "Approval",
       "prepared": "Prepared on",
-      "printed": "Printed on {date}",
       "gates": {
         "portal_registration": "Portal registration",
         "feasibility": "Feasibility",
@@ -5423,9 +5999,7 @@
       "suppliedHeading": "System supplied",
       "noLines": "The order holds no solar panels, inverters, structures, cables or batteries.",
       "columns": {
-        "item": "Item",
         "details": "Details",
-        "quantity": "Quantity",
         "document": "Document",
         "needed": "Needed",
         "filed": "Filed"
@@ -5524,44 +6098,38 @@
       "structureCapacity": "Capacity of the structure",
       "arrayCarried": "Solar array it carries",
       "structuralDeclaration": "We declare that the mounting structure installed at this site is fixed to the roof and able to carry the solar array described above.",
-      "signFor": "For {company}",
-      "signatory": "Authorised signatory",
-      "signature": "Signature",
-      "signName": "Name",
-      "signDate": "Date"
+      "signatory": "Authorised signatory"
     },
     "handoverKit": {
       "title": "Handover kit",
       "project": "Project number",
-      "order": "Order number",
       "handedOver": "Handed over on",
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "cards": "A warranty card for each product with a serial number",
+        "warranty": "The warranty dates of each product with a serial number",
         "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
-      "cardsTitle": "Warranty cards",
-      "noCards": "No product with a serial number was delivered.",
-      "card": {
-        "product": "Product",
-        "serial": "Serial number",
-        "starts": "Warranty starts",
-        "ends": "Warranty ends"
-      },
       "itemsTitle": "Other items delivered",
       "columns": {
-        "item": "Item",
-        "quantity": "Quantity"
+        "product": "Product",
+        "serials": "Serial numbers",
+        "from": "Warranty from",
+        "until": "Warranty until"
       },
       "certificates": {
         "commissioning_report": "Commissioning report",
         "net_meter_certificate": "Net meter certificate"
       },
-      "printed": "Printed on {date}",
-      "fileName": "Handover kit {number}.pdf"
+      "fileName": "Handover kit {number}.pdf",
+      "cmcUntil": "Until {end}",
+      "warrantyTitle": "Warranty",
+      "noSerials": "No product with a serial number was delivered.",
+      "callOrWrite": "If a product does not work, call {company} on {phone} or write to {email}. Keep its serial number at hand.",
+      "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
+      "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
     "guide": {
       "brand": "Shakti Prime, one-page guide",
@@ -8592,9 +9160,11 @@
       "feedback_received": "Feedback sent about a screen",
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
+      "visit_cancel_not_told": "Call a customer about a cancelled visit",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
-      "chief_briefing": "Your morning briefing is ready"
+      "chief_briefing": "Your morning briefing is ready",
+      "erasure_ready": "An erasure can be finished now"
     },
     "settings": {
       "title": "Notification settings",
@@ -8702,7 +9272,9 @@
         "window_closed": "The customer last wrote more than 24 hours ago.",
         "template_not_approved": "The template is not approved.",
         "tier_budget_reached": "Today's WhatsApp limit was reached.",
-        "output_filter": "It had a link, a phone number or an ID number that cannot be sent."
+        "output_filter": "It had a link, a phone number or an ID number that cannot be sent.",
+        "visit_changed": "The visit had changed before this was sent.",
+        "visit_time_passed": "The time of the visit had come before this was sent."
       },
       "readOnly": "You can read this chat but cannot reply to it.",
       "optedOutNote": "This customer stopped WhatsApp messages, so nothing more can be sent.",
@@ -8887,6 +9459,10 @@
       "title": "Visit cancelled",
       "body": "A visit you were on was cancelled. Tap to open the project."
     },
+    "visit_cancel_not_told": {
+      "title": "Call a customer about a cancelled visit",
+      "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
+    },
     "qc_rejected": {
       "title": "Quality check turned down",
       "body": "A quality check you sent was turned down. Tap to open the project and see what to put right."
@@ -8898,6 +9474,10 @@
     "chief_briefing": {
       "title": "Your morning briefing is ready",
       "body": "What is waiting on your team this morning. Tap to open your home page."
+    },
+    "erasure_ready": {
+      "title": "An erasure can be finished now",
+      "body": "An order that some of a person's records waited for is closed. Tap to open the case and erase what is left."
     }
   },
   "orders": {
@@ -8983,7 +9563,7 @@
     },
     "cancel": {
       "title": "Cancel this order",
-      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. A confirmed order's referral commission is cancelled with it; the lead stays won.",
+      "intro": "A cancelled order can't be confirmed again. If the order has a PM Surya Ghar project, or a project with a step done, that is kept, and its Project Manager is told to close it if it is still open. Any other project is cancelled too, with its visits still to come, and the engineers and crews of the confirmed ones are told. The customer of a confirmed visit is told on WhatsApp. If they can't be, the people who look after the project are told to call them. A confirmed order's referral commission is cancelled with it; the lead stays won.",
       "reason": "Why it is cancelled",
       "submit": "Cancel the order"
     },
@@ -9681,12 +10261,12 @@
       "dispatched": "Sent once for each delivery when it leaves the godown. Its blanks: the order number and the delivery challan number.",
       "visit_booked": "Sent when a person confirms a site visit, and again if it moves to another time. Its blanks: who is coming and the date and time.",
       "visit_reminder": "Sent the day before a confirmed site visit. Its blanks: who is coming and the date and time.",
+      "visit_cancelled": "Sent when a confirmed site visit still to come is cancelled, by a person or with its project. Its blank: the date and time, or several when more visits are cancelled together.",
       "installed": "Sent once for each project when its installation is done. Its blanks: the order number and the date of the installation.",
       "handover_kit": "Sent once for each project with its handover kit as the document: the warranty cards, the commissioning report and the certificates. Its blank: the order number."
     },
     "noFit": "No template of this company fits this update. Register one that does under Registered templates.",
     "choose": "Choose a template",
-    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save.",
     "notApprovedOption": "{template} ({status})",
     "active": "Send this update to customers",
     "save": "Save",
@@ -9751,7 +10331,8 @@
       "blanksNone": "None",
       "changeBack": "Go back to the form",
       "changeIt": "Change it"
-    }
+    },
+    "noTemplate": "No template is chosen, so this update is not sent. Choose one, then save."
   },
   "whatsappAnswers": {
     "accepted": "Thank you. Quote {quoteNo} is accepted and your order number is {soNo}.",
@@ -11272,6 +11853,16 @@
       "someTold": "The {count} visits still to come are cancelled. {told, plural, one {One is confirmed, and the people of that visit who can sign in are told.} other {# are confirmed, and the people of those visits who can sign in are told.}}",
       "noneTold": "{count, plural, one {The one visit still to come is cancelled. It is not confirmed, so nobody is told.} other {The # visits still to come are cancelled. None is confirmed, so nobody is told.}}",
       "unknown": "Visits still to come are cancelled, and the people of the confirmed ones who can sign in are told."
+    },
+    "customerTold": {
+      "reading": "Checking whether the customer can be told on WhatsApp.",
+      "queued": "The customer is told on WhatsApp.",
+      "not_due": "The customer is not told: the time we gave them has passed. Please call them.",
+      "no_chat": "The customer is not told: they have no WhatsApp chat with this company. Please call them.",
+      "opted_out": "The customer is not told: they asked not to get WhatsApp messages. Please call them.",
+      "no_consent": "The customer is not told: they have not agreed to get WhatsApp messages. Please call them.",
+      "not_mapped": "The customer is not told: this company has no approved WhatsApp template for a cancelled visit yet. Please call them.",
+      "unknown": "We could not check whether the customer can be told on WhatsApp. If they are not, you get a notification."
     },
     "account": {
       "sectionTitle": "Projects",
@@ -12903,11 +13494,6 @@
       "who": "Who goes",
       "customer": "Customer",
       "noCustomer": "Customer not shown",
-      "project": "Project",
-      "phone": "Phone",
-      "noPhone": "No number saved",
-      "noCalls": "{phone} (asked not to be called)",
-      "phoneLoading": "Getting the number",
       "village": "Village",
       "noVillage": "Not known",
       "status": "Status",
@@ -12929,7 +13515,13 @@
       "confirmVisit": "Confirm visit",
       "proposedBy": "Proposed from",
       "byAssistant": "The customer's pick on WhatsApp, offered by the assistant. Confirm it to book it.",
-      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it."
+      "byOrchestrator": "Proposed by the Project Orchestrator on its own. Confirm it to book it.",
+      "project": "Project",
+      "phone": "Phone",
+      "noPhone": "No number saved",
+      "noCalls": "{phone} (asked not to be called)",
+      "noCallsButVisit": "{phone} (asked not to be called; you may call once, about this visit only)",
+      "phoneLoading": "Getting the number"
     },
     "queue": {
       "empty": "No step is waiting for a visit. Projects in progress show here when their current step has no visit booked.",
@@ -13899,6 +14491,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",
@@ -14258,6 +14852,7 @@
       "intro": "This is a copy of the records we hold about you, made on {date}. Each file below opens in a spreadsheet.",
       "part": "{file}: {rows, plural, one {# record} other {# records}}",
       "none": "We hold no other records about you.",
+      "leftOut": "Some records are not in this copy, because they may be about another person: someone on the same customer record as you, or someone who has the same phone number. Ask us if you need to know about them.",
       "masked": "To keep your details safe in this copy, phone numbers and identity numbers show only their last four digits, and Aadhaar numbers are never shown. Prices are the ones you were quoted.",
       "questions": "If anything here is wrong, tell us and we will correct it."
     },
@@ -14560,6 +15155,10 @@
     "title": "Privacy",
     "intro": "What people ask about their own records, privacy incidents, and who people can complain to.",
     "caption": "Privacy cases",
+    "customerWaits": {
+      "title": "Someone here asked us to erase their records",
+      "detail": "We can finish once an open order is closed. Until then, write nothing new about them here, only what the order needs."
+    },
     "companiesLabel": "Company",
     "viewsLabel": "Which cases",
     "views": {
@@ -14571,6 +15170,10 @@
     "empty": "No cases yet. Log one when someone asks about their records.",
     "back": "All cases",
     "overdue": "Overdue",
+    "waits": {
+      "order": "Waits for an order",
+      "ready": "Can be finished now"
+    },
     "receivedOn": "Received {date}",
     "personHidden": "Not shown to you",
     "personErased": "Details erased",
@@ -14624,7 +15227,7 @@
       "site_photos": "Photos taken at the customer's site",
       "signatures": "Signatures given when the work was handed over",
       "handover": "The handover of the work and its maintenance contract",
-      "documents": "Papers filed for the customer's projects",
+      "documents": "Papers filed for the customer and their projects",
       "visits": "Visits booked for the customer's projects",
       "subsidy": "Subsidy applications, their steps and the papers sent to the electricity company",
       "inspections": "Quality checks of the work",
@@ -14639,7 +15242,19 @@
       "attendance": "Attendance records",
       "expenses": "Expense claims",
       "incentives": "Incentive records",
-      "shared_customer": "The customer this person was on, with its sites, leads, papers and notes"
+      "shared_customer": "The customer this person was on, with the sites, leads, papers and notes of its other people",
+      "leads": "Enquiries",
+      "notes": "Notes",
+      "tasks": "Tasks",
+      "uploads": "Files uploaded for the customer",
+      "chats": "WhatsApp chats",
+      "calls": "Call recordings",
+      "enquiry_notes": "Notes on enquiries passed to a colleague"
+    },
+    "keptOthers": {
+      "customer": "The customer's name and GSTIN",
+      "sites": "Site addresses",
+      "documents": "Papers filed for the customer"
     },
     "why": {
       "tax_records": "tax and accounting records the law requires us to keep",
@@ -14654,7 +15269,8 @@
       "job_costs": "needed to show what the work cost",
       "reconciliation": "needed to match payments with the accounts",
       "handover_proof": "proof that the work was handed over",
-      "other_people": "other people are on the same customer, so it stays for them"
+      "other_people": "other people are on the same customer, so it stays for them",
+      "may_be_others": "we could not tell whether they are this person's or belong to someone else on the same customer"
     },
     "parts": {
       "people": "People",
@@ -14699,7 +15315,12 @@
       "people": "{count, plural, one {# person's name and email} other {# people's names and emails}}",
       "sites": "{count, plural, one {# site address} other {# site addresses}}",
       "customers": "{count, plural, one {# customer record} other {# customer records}}",
+      "customer_names": "{count, plural, one {Their name and GSTIN on # customer, which stays for its other people} other {Their name and GSTIN on # customers, which stay for their other people}}",
       "leads": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "tasks": "{count, plural, one {# task's words} other {# tasks' words}}",
+      "chats": "{count, plural, one {# WhatsApp chat's number} other {# WhatsApp chats' numbers}}",
+      "calls": "{count, plural, one {# call's recording and notes} other {# calls' recordings and notes}}",
+      "enquiry_notes": "{count, plural, one {# note on an enquiry passed to a colleague} other {# notes on enquiries passed to a colleague}}",
       "files": "{count, plural, one {# file: a paper, a quote not kept, a WhatsApp file or a call recording} other {# files: papers, quotes not kept, WhatsApp files and call recordings}}",
       "qualifications": "{count, plural, one {# set of enquiry details (consumer number and bill)} other {# sets of enquiry details (consumer numbers and bills)}}",
       "sizings": "{count, plural, one {# sizing's entered details} other {# sizings' entered details}}",
@@ -14712,6 +15333,7 @@
       "title": "{kind}",
       "receivedBy": "Received {date} by {company}",
       "started": "Work on this case has started.",
+      "onCustomer": "On the customer {name}",
       "person": "About",
       "due": "Due by",
       "details": "What they asked",
@@ -14748,7 +15370,30 @@
       "nothingErased": "Nothing could be erased: every record is one we need to keep.",
       "keptTitle": "What was kept, and why",
       "keptLine": "{record}: {why}",
-      "eraseRecords": "Erase their records"
+      "eraseRecords": "Erase their records",
+      "nameOneTitle": "This case must name the person who asked",
+      "nameOne": "It is about a lead, and the lead's customer has more than one person, so we can't tell whose records to erase. Log a new case for the person who asked, then refuse this one and say why.",
+      "answerAfter": "You can mark this case answered once their records are erased.",
+      "choicesFailed": "We couldn't load the records you need to choose about. Refresh the page, and erase only once you can see them.",
+      "waitTitle": "Some records wait for an open order",
+      "waitDetail": "An open order still needs them. Once it is cancelled, dispatched, invoiced or paid, erase what is left, and anything written about this person since. Then you can close this case.",
+      "readyTitle": "You can finish this case now",
+      "readyDetail": "An order that some records waited for is closed. Erase what is left, and anything written about this person since. If another open order still needs a record, that record waits for it.",
+      "waitLine": "{record}: kept until order <order></order> is closed",
+      "waitListLabel": "Records that wait for an order",
+      "eraseLeft": "Erase what is left",
+      "staffKept": "This person is on our staff. We need to keep every staff record, so nothing is erased. The case then lists each record with its reason.",
+      "openOrders": "{count, plural, one {They have an open order} other {They have # open orders}}",
+      "openOrdersDetail": "Open now: <orders></orders>. What an order needs of theirs stays until it is closed. Their phone number goes at once, so nobody can call them about the order after that.",
+      "others": "Other people on the same customer: {names}.",
+      "othersMore": "{count, plural, one {# more} other {# more}}",
+      "typedTwice": "This person's name and phone number were typed in {count} times, and all of them are erased. If these are different people, change the name of the other one first.",
+      "theirs": "We can tell that these are theirs: {list}. They are erased without a question, unless the law or an open order needs one.",
+      "theirsSince": "Written since then, and theirs as well: {list}. They are erased without a question, unless the law or an open order needs one.",
+      "theirsShow": "Show them",
+      "theirsHide": "Hide them",
+      "theirsLabel": "Records we can tell are theirs",
+      "theirsMore": "Showing {shown, number} of {total, number}."
     },
     "dialogs": {
       "logTitle": "Log a privacy case",
@@ -14770,7 +15415,7 @@
       "receivedOnHelper": "The day it arrived. The due date follows from it.",
       "receivedOnMissing": "Enter the day it reached us.",
       "details": "What they asked",
-      "detailsHelper": "In your own words. Leave out identity numbers.",
+      "detailsHelper": "In your own words. These words stay on the case after an erasure, so leave out the person's name, phone number and identity numbers.",
       "detailsInvalid": "Write between 3 and 2,000 characters.",
       "logSubmit": "Log case",
       "logged": "Case logged.",
@@ -14788,7 +15433,14 @@
       "refused": "Case refused.",
       "eraseTitle": "Erase this person's records",
       "eraseIntro": "This erases the records we hold about {person}.",
-      "eraseRemoves": "Their name, email, phone numbers, notes, WhatsApp messages and files, call recordings, enquiry details and addresses are erased in every company, with the papers they sent that were never filed and the visit times they did not choose.",
+      "onCustomer": "on the customer {name}",
+      "eraseIntroKnown": "This erases the records we hold about {person} ({known}).",
+      "eraseRemoves": "Their name, email and phone numbers are erased in every company.",
+      "eraseTypedTwice": "They were typed in {count} times, and all of them are erased.",
+      "eraseOwn": "These are theirs, so they are erased too: {list}. Whatever the law or an open order needs of them stays.",
+      "eraseOrders": "{count, plural, one {Order {orders} is open. What it needs stays until it is closed, but their phone number goes now.} other {Orders {orders} are open. What they need stays until they are closed, but their phone number goes now.}}",
+      "eraseWriteFirst": "Write down where to send the answer first. Their phone number, email and address are gone after this.",
+      "eraseStaff": "We need to keep every staff record, so nothing is erased. The case then lists each record with its reason.",
       "eraseKeeps": "Records we need to keep stay, such as orders that were dispatched or invoiced, payments, subsidy applications, site photos, handover signatures and the record of consent. The case lists each with the reason. A quote that never became an order is erased.",
       "eraseFinal": "This can't be undone.",
       "eraseJoined": "{count, plural, one {Another customer was merged into this person's customer. That customer's details are erased too.} other {# other customers were merged into this person's customer. Their details are erased too.}}",
@@ -14837,7 +15489,15 @@
       "stepSubmit": "Add step",
       "closeSubmit": "Close incident",
       "stepSaved": "Step added.",
-      "closed": "Incident closed."
+      "closed": "Incident closed.",
+      "eraseChosen": "You chose to erase: {list}.",
+      "eraseChosenKept": "You chose to keep: {list}. The answer to this person says so.",
+      "erasedNothing": "Nothing was erased. We need to keep every record.",
+      "erasedWaiting": "Their records are erased, except those that wait for an order.",
+      "eraseLeftTitle": "Erase what is left",
+      "eraseLeftIntro": "This erases what waited for an order, and anything of theirs written since, except what the law asks us to keep.",
+      "eraseOwnSince": "Written since then, and theirs, so erased too: {list}.",
+      "answerKept": "This starts with what was erased and what we keep. Change it as you need."
     },
     "incidents": {
       "title": "Privacy incidents",
@@ -14877,7 +15537,107 @@
       "noSteps": "No steps recorded yet.",
       "stepBy": "{at}, {name}"
     },
-    "logCase": "Log a case"
+    "logCase": "Log a case",
+    "waiting": {
+      "customer": "{count, plural, one {The customer's name} other {# customers' names}}",
+      "sites": "{count, plural, one {# site address} other {# site addresses}}",
+      "quotes": "{count, plural, one {# quote} other {# quotes}}",
+      "documents": "{count, plural, one {# paper} other {# papers}}"
+    },
+    "choices": {
+      "title": "Choose what happens to these records",
+      "intro": "Other people are on the same customer, and we can't tell whether these records belong to this person. Read each one, then choose. Nothing is erased until you press Erase their records, and you can change a choice until then.",
+      "introLeft": "These were written after this person's records were erased, while an order was open. Other people are on the same customer, and we can't tell whether these are about this person. Read each one, then choose. Nothing is erased until you press Erase what is left, and you can change a choice until then.",
+      "left": "{left, plural, =0 {You have chosen for every record.} one {# of {shown} records still needs a choice.} other {# of {shown} records still need a choice.}}",
+      "saving": "Saving your choices. Stay on this page until they are saved.",
+      "kinds": {
+        "customer": "Customer's name and GSTIN",
+        "lead": "Enquiries",
+        "site": "Site addresses",
+        "note": "Notes",
+        "task": "Tasks",
+        "document": "Papers",
+        "upload": "Uploaded files",
+        "chat": "WhatsApp chats",
+        "call": "Call recordings",
+        "enquiry_note": "Notes on enquiries passed to a colleague"
+      },
+      "one": {
+        "customer": "Customer's name",
+        "lead": "Enquiry",
+        "site": "Site address",
+        "note": "Note",
+        "task": "Task",
+        "document": "Paper",
+        "upload": "File",
+        "chat": "WhatsApp chat",
+        "call": "Call recording",
+        "enquiry_note": "Note on an enquiry"
+      },
+      "takes": {
+        "customer": "Erase takes the name and the GSTIN. The customer is then named after its other people.",
+        "lead": "Erase takes what was entered for it: the consumer number, the electricity bill, the sizing, and any quote that never became an order.",
+        "site": "Erase takes the address, its place on the map and the site's details.",
+        "note": "Erase takes the note.",
+        "task": "Erase takes the words of the task.",
+        "document": "Erase takes the paper and, for an identity paper, its last four digits.",
+        "upload": "Erase takes the file.",
+        "chat": "Erase takes the number, the customer's messages, and the files and papers sent in the chat.",
+        "call": "Erase takes the recording, its written copy and the notes made from it. The time and the length of the call stay.",
+        "enquiry_note": "Erase takes the note."
+      },
+      "keepSays": "Keep leaves a record where it is. The answer to this person then says that it was kept, and why.",
+      "choose": "Choose for: {what}",
+      "named": "Mentions this person",
+      "hasGstin": "Has a GSTIN, which may be this person's",
+      "keepNamed": "If you keep this, the other people on this customer can get it when they ask for a copy of their records.",
+      "hidden": "You can't open this record. An Executive who can open it needs to choose.",
+      "hiddenIn": "You can't open this record. An Executive who also works in {company} needs to choose.",
+      "onlyUploader": "Only the person who uploaded this file can see it. Ask them whose it is, then choose.",
+      "onlyUploaderNamed": "Only {name}, who uploaded this file, can see it. Ask them whose it is, then choose.",
+      "joinedAway": "This is the name of a customer that was joined into the one above, so it can't be opened any more. Choose whether that old name goes too.",
+      "noWords": "There are no words to show.",
+      "readAll": "Read all of it",
+      "openPaper": "Open paper",
+      "showMore": "{count, plural, one {Show # more} other {Show # more}}",
+      "firstChoose": "Choose Erase or Keep for each record first.",
+      "firstOthers": "The records still to choose are ones you can't open. Ask an Executive who can open them.",
+      "callIn": "Call from the customer",
+      "callOut": "Call to the customer",
+      "onCustomer": "On the customer <link>{name}</link>",
+      "owner": "Worked by {name}",
+      "waitsFor": "Order {order} is open. If you choose Erase, what the order needs stays until it is closed.",
+      "keepOthers": "Keep the other {count}",
+      "theirsHidden": "You can't open this record."
+    },
+    "items": {
+      "customer": "{count, plural, one {the customer's name} other {# customers' names}}",
+      "lead": "{count, plural, one {# enquiry} other {# enquiries}}",
+      "site": "{count, plural, one {# site address} other {# site addresses}}",
+      "note": "{count, plural, one {# note} other {# notes}}",
+      "task": "{count, plural, one {# task} other {# tasks}}",
+      "document": "{count, plural, one {# paper} other {# papers}}",
+      "upload": "{count, plural, one {# file} other {# files}}",
+      "chat": "{count, plural, one {# WhatsApp chat} other {# WhatsApp chats}}",
+      "call": "{count, plural, one {# call recording} other {# call recordings}}",
+      "enquiry_note": "{count, plural, one {# note on an enquiry} other {# notes on enquiries}}"
+    },
+    "answerDraft": {
+      "erased": "We have erased your records.",
+      "nothing": "We could not erase your records, because we need to keep each of them.",
+      "kept": "We keep these, and this is why:",
+      "line": "- {record}: {why}",
+      "more": "We also keep other records. Ask us for the full list, with the reason for each.",
+      "records": {
+        "shared_customer": "The customer you were on, with what belongs to its other people",
+        "privacy_requests": "Your other cases with us about your records",
+        "consents": "The record of what you agreed to"
+      },
+      "why": {
+        "may_be_others": "we could not tell whether they are yours or belong to someone else on the same customer",
+        "consent_proof": "proof of what you agreed to and when you withdrew"
+      }
+    }
   },
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",
@@ -15385,9 +16145,7 @@
     "hiddenByCount": "Some shelves are being counted. Their stock is left out until the count ends.",
     "loading": "Reading stock health",
     "reportsLink": "Stock reports",
-    "views": "Home views",
-    "ownView": "Overview",
-    "inventoryView": "Inventory"
+    "views": "Home views"
   },
   "inventoryReports": {
     "title": "Stock reports",

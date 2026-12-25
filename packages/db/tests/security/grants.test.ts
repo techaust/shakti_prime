@@ -235,6 +235,8 @@ describe('app_user role (docs/05-database.md §3)', () => {
     privacy_requests: { i: true, u: false },
     privacy_incidents: { i: true, u: false },
     privacy_contacts: { i: true, u: false },
+    // fu-erase-own: written only by the erasure's definers (privacy-items.test.ts).
+    privacy_request_items: { i: false, u: false },
     // TC2: the Tally mirror and the connectors' mappings and cursors are written only by their
     // definers (tally.test.ts).
     tally_connector_companies: { i: false, u: false },
@@ -693,6 +695,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.challan_for_print(uuid)',
       // When a lead's Co-pilot brief was last asked for or started, for its panel (A2, 0194).
       'app.copilot_brief_started_at(smallint,uuid,timestamp with time zone,interval)',
+      // Yes or no: whether an erasure of one of a customer's people waits for an open order.
+      'app.customer_erasure_waits(uuid)',
       // R2: what of an item stays with a customer of an order or dispatch, the one bound of a
       // return and a leftover, read by the return source's screen.
       'app.customer_item_left(uuid,uuid,uuid)',
@@ -811,9 +815,13 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The quote builder's lines' availability before the quote is made (H2).
       'app.preview_availability(smallint,jsonb)',
       // DP1: a person's records for their export, the worker principal's only.
+      // What an erasure asks about, by kind, id, company and day.
+      'app.privacy_erasure_items(smallint,uuid)',
       // What the question before an erasure says of the customers joined into the person's.
       'app.privacy_erasure_joined(smallint,uuid)',
       'app.privacy_export_records(smallint,uuid,uuid)',
+      // Yes or no: whether an erasure about a lead must name the person instead.
+      'app.privacy_lead_has_several(smallint,uuid)',
       // FN1: the proforma print loader of the render worker.
       'app.proforma_for_print(uuid)',
       // J1: the customer and village of the projects a caller reads, the `own` predicate the
@@ -904,6 +912,10 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       'app.user_roles_outside_request(uuid)',
       // A vault upload is read with a vault file the reader may read (files_knowledge_read, 0123).
       'app.vault_upload_readable(uuid)',
+      // Whether a customer would hear of a cancelled visit, asked before a person cancels one.
+      'app.visit_cancel_check(smallint,uuid,uuid)',
+      // What the customer was told of cancelled visits, read before the visit worker writes to them.
+      'app.visit_messages_told(smallint,uuid,uuid[])',
       // J9: the Concierge's own customer's projects waiting for a visit, read with its run's facts.
       'app.visit_projects()',
       // Which of the assistant's replies about a visit can no longer be sent (the Agent Inbox).

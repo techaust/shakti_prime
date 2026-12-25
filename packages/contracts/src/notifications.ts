@@ -39,6 +39,10 @@ const Count = z.number().int().min(0);
  * - `whatsapp_quote_not_sent`: a quote you marked sent on WhatsApp did not go to the customer (no
  *   chat, no consent, the number stopped messages, or the company's template not approved), so
  *   it is for you to share another way (§7.1).
+ * - `visit_cancel_not_told`: a confirmed visit was cancelled and its customer was not told on
+ *   WhatsApp (no chat, no consent, a STOP, the company's template not approved, the message not
+ *   taken or not delivered by WhatsApp, or too late), so whoever cancelled it calls them; the
+ *   project's people when the platform did, or whoever did may get no notice.
  * - `missed_call`: a customer gave your lead a missed call, and a callback is due for you
  *   (docs/03-roadmap-appendix/phase2.md §7.4).
  * - `enquiry_attached`: a customer of your lead in nurture asked again, and the enquiry joined
@@ -76,6 +80,9 @@ const Count = z.number().int().min(0);
  *   was confirmed or moved to you or to another time, or a confirmed one was cancelled (F5);
  * - `qc_rejected`: a quality check you submitted was turned down, while you are on its project (F5);
  * - `material_dispatched`: the material of a project you are on left its hub (F5).
+ * - `erasure_ready`: an order that some of a person's records waited for has closed, so the rest of
+ *   an erasure can be done, for whoever may do it in the company (`privacy.write`), once each time
+ *   there is something to finish (fu-erase-own).
  */
 export const NOTICE_TYPES = [
   'lead_assigned',
@@ -124,6 +131,10 @@ export const NOTICE_TYPES = [
   'visit_cancelled',
   'qc_rejected',
   'material_dispatched',
+  // A visit cancelled whose customer WhatsApp could not tell.
+  'visit_cancel_not_told',
+  // fu-erase-own: an erasure that waited for an order can be finished.
+  'erasure_ready',
 ] as const;
 export const NoticeTypeSchema = z.enum(NOTICE_TYPES);
 export type NoticeType = z.infer<typeof NoticeTypeSchema>;
@@ -167,6 +178,8 @@ export const NOTICE_SUBJECT_TYPES = [
   'chief_briefing',
   // AG2: the alert of a late step, which Not needed dismisses.
   'project_sla_alert',
+  // fu-erase-own: a privacy case.
+  'privacy_request',
 ] as const;
 export const NoticeSubjectTypeSchema = z.enum(NOTICE_SUBJECT_TYPES);
 export type NoticeSubjectType = z.infer<typeof NoticeSubjectTypeSchema>;
@@ -670,6 +683,20 @@ export const NotifyEventInput = z.discriminatedUnion('event', [
       eventId: IdSchema,
       slotId: IdSchema,
       projectId: IdSchema,
+    })
+    .strict(),
+  // A visit cancelled whose customer was not told on WhatsApp: whoever cancelled it is told, or
+  // the project's people when the platform did or that person may get no notice, once for the act's
+  // visits (`slotId` is the last of them); nobody once the customer was erased. The milestone,
+  // messaging and webhook workers ask for it themselves, naming their event or the message.
+  z
+    .object({
+      event: z.literal('projects.visit.cancel_not_told'),
+      entityId: EntityIdSchema,
+      eventId: IdSchema,
+      projectId: IdSchema,
+      slotId: IdSchema,
+      cancelledBy: IdSchema.nullable(),
     })
     .strict(),
   // F5: a quality check turned down: the person who submitted it, while on its project.

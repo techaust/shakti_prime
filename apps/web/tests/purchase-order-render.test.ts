@@ -338,7 +338,7 @@ describe('a purchase order’s PDF through the render route', () => {
     expect(page).toContain(`PO print vendor ${tag}`);
     expect(page).toContain('100.00');
     expect(page).toContain('1,000.00');
-    expect(page).not.toContain('class="cancelled"');
+    expect(page).not.toContain(en.print.purchaseOrder.cancelledNote);
 
     expect(PdfRenderResult.parse(await (await call(job)).json())).toEqual({
       eventId: job.eventId,
@@ -360,8 +360,8 @@ describe('a purchase order’s PDF through the render route', () => {
       outcome: 'done',
       fileId: purchaseOrderPdfFileId(po.id, 2),
     });
-    expect(state.pages[0]).not.toContain('class="cancelled"');
-    expect(state.pages[1]).toContain('class="cancelled"');
+    expect(state.pages[0]).not.toContain(en.print.purchaseOrder.cancelledNote);
+    expect(state.pages[1]).toContain(en.print.purchaseOrder.cancelledNote);
   });
 
   it('refuses, for good, a draft’s PDF and a version the order does not print', async () => {
