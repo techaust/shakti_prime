@@ -1,15 +1,15 @@
 seat: 16
 max_agents: 2
-updated: 25-12-2026 14:19 UTC
+updated: 25-12-2026 15:48 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1187
+lane: 1208
 role: fix
 branch: feat/vs-shell-panels
 run_file: docs/runs/phase7/vs-shell-panels.md
 wait_for: none
-done_when: report: vs-shell-panels joined
-note: The last take of join/two: the lead's word at the end of the report. Before lane 1172, since every form after it follows the frame.
+done_when: report: vs-shell-panels after the join
+note: It is in join/two: look once at the six places the lead decided (last word at the end of the report). Before lane 1172 goes on with its pages.
 
 lane: 1172
 role: build
