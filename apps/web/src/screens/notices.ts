@@ -10,7 +10,7 @@ import { privacyCaseHref } from './privacy';
 import { projectHref } from './projects';
 import { quoteHref } from './quotes';
 import { personHref } from './user-roles';
-import { warrantyClaimHref } from './warranty';
+import { warrantyClaimHref } from './warranty-claim-href';
 
 /** What a notice's link is made from. */
 export interface NoticeLinkFacts {

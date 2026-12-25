@@ -24,7 +24,10 @@ type Words = Awaited<ReturnType<typeof getTranslations<'warranty.work'>>>;
 function standingOf(t: Words, row: ClaimWorkRowDto): Standing {
   switch (row.waitsFor) {
     case 'product':
-      return { tone: 'warning', badge: t('product'), detail: t('storeFinds') };
+      // Whoever sold the goods named the product; which piece failed is still to be found.
+      return row.itemName === null
+        ? { tone: 'warning', badge: t('product'), detail: t('storeFinds') }
+        : { tone: 'warning', badge: t('piece'), detail: row.itemName };
     case 'replacement':
       return { tone: 'warning', badge: t('replacement'), detail: row.itemName };
     case 'send_to_vendor':

@@ -141,6 +141,16 @@ describe('ClaimWorkList', () => {
     expect(down).not.toContain('act=');
   });
 
+  it('names the product whoever sold the goods named, with its piece still to be found', async () => {
+    const known = await listed(row({ itemName: 'Pump controller' }), ALL);
+    expect(known).toContain('Which one is it?');
+    expect(known).toContain('Pump controller');
+    expect(known).toContain('act=find');
+    const unknown = await listed(row(), ALL);
+    expect(unknown).toContain('Which product is it?');
+    expect(unknown).toContain('The store finds its serial number');
+  });
+
   it('says that a customer is not shown, and names the company', async () => {
     const text = await listed(row({ customerName: null, village: null }), NONE);
     expect(text).toContain('Name not shown to you');
@@ -169,6 +179,7 @@ const claim = (over: Partial<WarrantyClaimDto> = {}): WarrantyClaimDto => ({
   reportedFault: 'The motor does not start.',
   replacementSerial: null,
   vendor: null,
+  raisedBy: null,
   supplierRmaRef: null,
   settlement: null,
   supplierSerial: null,
@@ -257,6 +268,23 @@ describe('a claim’s page', () => {
       const steps = await ClaimSteps({ claim: claim({ state }), log: undefined });
       expect(steps === null).toBe(state === 'rejected');
     }
+  });
+
+  it('says who raised it, and the product of a claim by whoever sold the goods', async () => {
+    const it_ = claim({ item: found.item ?? null, raisedBy: 'Neha Sharma' });
+    const log: ClaimLogDto = {
+      claimId: ID,
+      steps: [{ kind: 'raised', at: '2030-03-01T10:00:00.000Z' }],
+      delivery: null,
+    };
+    expect(html(await ClaimLog({ claim: it_, log, now: NOW }))).toContain('By Neha Sharma.');
+    expect(html(await ClaimLog({ claim: claim(), log, now: NOW }))).not.toContain('By ');
+    expect(html(await ClaimBadge({ claim: it_ }))).toContain('Which one is it?');
+    const aside = async (its: WarrantyClaimDto) =>
+      html(await ClaimAside({ claim: its, log, costs: undefined, opensOrder: false }));
+    expect(await aside(it_)).toContain('Pump controller');
+    expect(await aside(it_)).toContain('Not known yet');
+    expect(await aside(claim())).toContain('Not known yet.');
   });
 
   it('tells what happened, the last first, and how the vendor answered', async () => {

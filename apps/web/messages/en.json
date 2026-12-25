@@ -13438,6 +13438,7 @@
       "customerHidden": "Name not shown to you",
       "claim": "{first, select, yes {Claim} other {claim}} {claim}",
       "product": "Which product is it?",
+      "piece": "Which one is it?",
       "storeFinds": "The store finds its serial number",
       "replacement": "Replacement to give",
       "toSend": "Faulty one to send",
@@ -13585,6 +13586,7 @@
       "fault": "What is wrong",
       "badge": {
         "raised": "Which product is it?",
+        "piece": "Which one is it?",
         "serial_identified": "Replacement to give",
         "replacement_issued": "Faulty one to send",
         "rma_raised": "With {vendor}",
@@ -13642,6 +13644,7 @@
         "title": "What happened so far",
         "serial": "Serial number {serial}",
         "theirNumber": "Their number {reference}",
+        "by": "By {name}.",
         "credit": "They gave a credit note.",
         "newOne": "They sent a new one, serial number {serial}.",
         "kinds": {
@@ -13660,6 +13663,7 @@
         "neverFound": "It was never found.",
         "item": "Item",
         "serial": "Serial number",
+        "serialUnknown": "Not known yet",
         "until": "Warranty until",
         "noWarranty": "No date recorded",
         "delivered": "Delivered",

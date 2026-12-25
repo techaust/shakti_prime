@@ -35,12 +35,18 @@ const BADGE: Record<WarrantyClaimDto['state'], StatusTone> = {
   rejected: 'neutral',
 };
 
+/** Which word a claim's badge says; whoever sold the goods named the product, so only the piece is open. */
+function badgeOf(claim: WarrantyClaimDto) {
+  if (claim.vendorWait?.ask === true) return 'ask';
+  return claim.state === 'raised' && claim.item !== null ? 'piece' : claim.state;
+}
+
 /** The badge beside a claim's title: what it waits for, or how it ended. */
 export async function ClaimBadge({ claim }: { claim: WarrantyClaimDto }) {
   const t = await getTranslations('warranty.record.badge');
   return (
     <StatusBadge tone={claim.vendorWait?.ask === true ? 'warning' : BADGE[claim.state]}>
-      {t(claim.vendorWait?.ask === true ? 'ask' : claim.state, {
+      {t(badgeOf(claim), {
         vendor: claim.vendor?.name ?? '',
       })}
     </StatusBadge>
@@ -166,7 +172,7 @@ export async function ClaimSteps({
   );
 }
 
-/** What is recorded of a claim, the last first. Who took a step is not recorded with it. */
+/** What is recorded of a claim, the last first; who raised it, and of no later step who took it. */
 export async function ClaimLog({
   claim,
   log,
@@ -181,7 +187,7 @@ export async function ClaimLog({
   const detailOf = (kind: ClaimLogDto['steps'][number]['kind']): string | null => {
     switch (kind) {
       case 'raised':
-        return null;
+        return claim.raisedBy === null ? null : t('by', { name: claim.raisedBy });
       case 'replacement_given':
         return claim.replacementSerial === null
           ? null
@@ -258,7 +264,7 @@ export async function ClaimAside({
   return (
     <aside aria-label={t('label')} className="flex min-w-0 flex-col gap-8">
       <Section title={t('title')}>
-        {claim.item === null || claim.serial === null ? (
+        {claim.item === null ? (
           <p className="text-text-muted">
             {claim.state === 'rejected' ? t('neverFound') : t('unknown')}
           </p>
@@ -266,7 +272,9 @@ export async function ClaimAside({
           <Facts
             items={[
               fact('item', t('item'), claim.item.name),
-              ...serialFacts(claim.serial),
+              ...(claim.serial === null
+                ? [fact('serial', t('serial'), t('serialUnknown'))]
+                : serialFacts(claim.serial)),
               ...(delivery === null
                 ? []
                 : [
