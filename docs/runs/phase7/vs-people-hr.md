@@ -264,6 +264,35 @@ Stands on `feat/vs-people` at `344b9ccf1` (it brings no migration; `pnpm db:gene
 
 Then lint, types, the unit tests and the suites touched, and `report: vs-people-hr ready`. The pictures are the lead's.
 
+### 25-12-2026, seat 6 (lane 1101): the last mends
+Points 1, 2 and 3 of the check are mended. 4 is not touched: it comes with `fix/fu-person-leaves` and the merge of `main`, a step of its own. Nothing was merged; the branch still stands on `feat/vs-people` at `344b9ccf1`. No migration changed: `app.salary_sheet_attendance()` already gives the id of the leave asked for, so who asked is looked up in the query.
+
+| # | The mend | The test, seen to fail without it |
+|---|---|---|
+| 1 | Leave HR asked for in somebody's name says "Somebody else in HR decides it.", without a button, to whoever asked for it. The rule is the one *Leave to decide* has, moved into one place for both (`needSecondApprover()`, `packages/domain/src/hr/leave-second-approver.ts`). So an Executive who alone may answer leave keeps the button, and somebody with a request of their own waiting beside it does too. Accounts, who reads no leave, is told as before | `salary-sheets.test.ts`: HR, the Executive and Accounts on the same two people. `leave-withdrawal.test.ts`: the Executive with another approver there, and alone |
+| 2 | The line about another company's staff names only who was on both staffs on one day of the month at least (`onBothStaffs()`). The read of a company's people gives each person's first and last day there in the month; the browser gets the names alone, as before | `screens/salary-sheets.test.ts`: moved from one day to the next, one shared day, the month's first and last day, left and came back. `who-sees-pay.test.ts`: moved on 15/16, then one shared day, on Postgres, and no date in the answer. `salary-sheets.test.ts`: the two days the read gives (new with the read, so not run against the old code) |
+| 3 | "An incentive was released to somebody whose sign-in no staff record is linked to. Settle it under To look at first." | `salary-pages.test.tsx`: the refusal says what the page says, and names its section by its title |
+
+The help page on Salary sheets says of what somebody asked for in another's name that somebody else in HR decides it.
+
+**Checks,** on this commit's code unless said
+
+| Check | Result |
+|---|---|
+| Whole lint; typecheck of `web`, `@shakti/domain`, `@shakti/db`; `format:check`; `copy-lint` | passed |
+| Unit tests | still running when this was pushed |
+| On Postgres, `domain`: `salary-sheets`, `leave-withdrawal` | 73 passed |
+| On Postgres, `domain`: `reader-parity`, `hr`, `leave-reads`, `several-company-reads`, `people-reads-roles` | 76 passed |
+| On Postgres, `domain`: `phase5-isolation` | failed once: the two new fields of the read were not on its list of fields (`packages/db/src/testing/phase5.ts`). Added; 64 passed |
+| On Postgres, `db`: `salary-sheets` | 19 passed |
+| On Postgres, `web`: `who-sees-pay` | 15 passed |
+| `pnpm build`, `js-budget` | 155 pages within their limits, none raised |
+| `db:generate`, `db:docs`, `machines:docs` | nothing changed |
+
+**Not run:** the whole suites and the journeys, which are GitHub's.
+
+**Pictures:** none of the list above changes by these three, since none holds leave HR asked for in a name, the line about another company, or the refusal. No journey was run to see it.
+
 ## Review
 
 ### Review, 24-12-2026, seat 16 (lane 1025)
