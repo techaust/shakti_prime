@@ -46,7 +46,7 @@ import {
 export interface Task {
   person: Person;
   job: Job;
-  told?: 'done' | 'failed' | 'closed';
+  told?: 'done' | 'failed' | 'closed' | undefined;
   claimId?: string;
   /** The spends the phone said it had written down. */
   typed: Set<string>;
@@ -360,8 +360,10 @@ const survey: Scene = {
     const fields = Object.keys(ANSWERS);
     // Where one is not kept the screen stops, and says so.
     const step = async (work: () => Promise<unknown>) => {
-      task.told = (await during(app, work)).how;
-      return task.told === 'done';
+      const { how } = await during(app, work);
+      // The survey is done with its last step, whatever was kept before.
+      task.told = how === 'done' ? undefined : how;
+      return how === 'done';
     };
     if (!(await step(() => save(fields.slice(0, 4))))) return;
     const photos =
@@ -378,7 +380,7 @@ const survey: Scene = {
       });
     if (photos === 0 && !(await step(added))) return;
     if (!(await step(() => save(fields)))) return;
-    await step(() => submitSurvey(app.engine, { ...ids, surveyId }));
+    if (await step(() => submitSurvey(app.engine, { ...ids, surveyId }))) task.told = 'done';
   },
   made: (at) => at.surveys.filter((s) => s.state === 'submitted').length,
   whole: ({ surveys: [first], surveyPhotos }) =>

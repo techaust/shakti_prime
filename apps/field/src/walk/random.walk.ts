@@ -30,6 +30,10 @@ const folder = storeFolder();
 const FIRST = Number(setting('WALK_SEED') ?? 1);
 const DAYS = Number(setting('WALK_COUNT') ?? 20);
 const ACTS = 14;
+/** Far longer than a day takes. */
+const DAY_MS = 5 * 60_000;
+/** What each day has come to, for one that never ends. */
+const going = new Map<number, string>();
 
 /** Numbers that come again in the same order for the same `seed` (mulberry32). */
 function dice(seed: number) {
@@ -156,7 +160,8 @@ async function playDay(seed: number): Promise<string[]> {
     const from = app.count();
     app.plan((n, kind, step) => plan(n - from, kind, step));
     words.push(`${whose} ${what}${befalls === '' ? '' : ` (${befalls})`}`);
-    await act();
+    going.set(seed, words.join('; '));
+    await during(app, act);
     if (roll(3) === 0) await sync(app);
     await sleep(4);
     if (!app.open()) await open();
@@ -164,6 +169,7 @@ async function playDay(seed: number): Promise<string[]> {
     app.plan(() => undefined);
   }
 
+  going.set(seed, `${words.join('; ')}; the end`);
   // The end of the day: each signs in once more, and nothing is done but what the app does alone.
   for (const next of [person, person === people[0] ? people[1] : people[0]]) {
     await signInAs(next);
@@ -211,6 +217,13 @@ async function playDay(seed: number): Promise<string[]> {
   return wrong.map((what) => `day ${String(seed)}: ${what} (${words.join('; ')})`);
 }
 
+/** A day that never ends is a fault too: something waits for what nobody will do. */
+const withinTime = (seed: number, day: Promise<string[]>): Promise<string[]> =>
+  Promise.race([
+    day,
+    sleep(DAY_MS).then(() => [`day ${String(seed)}: never ended (${going.get(seed) ?? ''})`]),
+  ]);
+
 it(
   'two people on one phone, in any order and any trouble',
   async () => {
@@ -220,7 +233,7 @@ it(
       while (next < FIRST + DAYS) {
         const seed = next;
         next += 1;
-        const found = await playDay(seed);
+        const found = await withinTime(seed, playDay(seed));
         for (const line of found) say(line);
         wrong.push(...found);
       }

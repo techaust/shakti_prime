@@ -94,7 +94,8 @@ const sceneWork = (name: SceneName): Work => {
       return [
         twice(at),
         !made && task.told === 'done' && 'told that it is kept, and not at the office',
-        made && task.told === 'failed' && name !== 'survey' && 'told that it is not, and it went',
+        // A claim is kept in two parts: not sent for approval, it is a draft at the office.
+        task.told === 'failed' && made && scene.whole?.(at) !== false && 'told not, and it went',
         !made && task.told === 'closed' && phone.kept.length > 0 && !scene.open(phone) && 'gone',
         made && scene.shown?.(phone, task) === false && 'at the office, and the job asks for it',
         ...[...task.typed].map((what) => !words.includes(what) && `a spend is lost: ${what}`),
