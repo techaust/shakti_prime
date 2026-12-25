@@ -327,3 +327,11 @@ No test was skipped or weakened by this slice.
 - The lead's: a slice that gives the four commands above `seen`; the four things named for the kit and the shell; the plain names from `vs-settings-systems`; and room on `/inbox`, which has 0.4 kB left.
 
 ## Review
+### 25-12-2026, seat 3 (lane 1114): under way
+Notes while the review runs; the verdict and the full list replace them.
+- **High, tried:** `/voice`: with the signal really gone, a talk that breaks off (or a start) ends in "Something went wrong on our side" in place of the page: `TypedQuestion` is loaded only then (`voice-screen.tsx`), and its load fails. What was asked, and a drafted rule with the words typed in it, are gone. `main` loads it with the page.
+- **Medium, tried:** an answer held at Sign out never goes and nothing says so; at a change of company it is refused.
+- **Medium, tried:** words typed in the inbox are lost without a question by "Open customer" of the same item, Decided, Back or a reload.
+- **Medium, tried:** an answer refused after the page was left says "It is still in the Agent Inbox" also when somebody else has decided it.
+- **Low, tried:** the chosen row is brought to the foot of the list, 154 px under the window's edge.
+- Held so far: Decided and the counts for eleven roles and people of two companies; 21 files and 72 rules by twelve people; foreign ids sent straight to the actions; the ten seconds, Undo, one press one send, forty in a row; page code as text on six screens.
