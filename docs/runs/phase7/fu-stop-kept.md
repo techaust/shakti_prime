@@ -31,4 +31,65 @@ The builder's own list is in [fu-erase-assistants.md](fu-erase-assistants.md) un
 
 ## Report
 
+### 25-12-2026, seat 20 (lane 1210): early check
+
+Cloud, slot 54332, Opus 5.6 at high; skills loaded: none yet. Found by what is written: every function of the migrated database and every statement of `packages/domain/src`, `apps/web/src`, the workers and the seeds that inserts, changes or deletes a row of `contact_phones` or `whatsapp_threads`.
+
+**One finding first, which changes the shape:** a chat is made by one statement alone, that of a message the customer sends (`app.whatsapp_record_inbound()`), and every message we send needs a chat. So a number that comes in by a form, an import or a person has no chat to mark. It is marked on its phone, in a table no request role may read, and `app.whatsapp_number_opted_out()`, the one function every check before a send already asks, reads that mark as well.
+
+**Ways a number leaves,** each in `0523_fu_erase_assistants_rls.sql`:
+
+| Way | Statement | Who runs it | Where the sign is made |
+|---|---|---|---|
+| An erasure on request | `app.erase_privacy_subject()`: the phones at line 1676, the chats at 1685 | a person with `privacy.write`, `privacy.request.erase` | the command, just before, of the numbers `app.privacy_subject_stops()` names |
+| The clean-up of old leads, with the customers, people and chats of all who are joined | `app.anonymise_stale_leads()`: 2183 and 2188 | the night, `crm.lead.anonymise` | the command, for the batch's leads (`app.stale_lead_stops()`) |
+| The clean-up of old chats of no customer | `app.anonymise_stale_chats()`: 1053 | the night, with a company's last batch | the command (`app.stale_chat_stops()`) |
+| A direct change or delete of a phone | none in the code; `app_user` holds the right to both on `contact_phones` | nobody today | nowhere, so it is refused: a trigger on both tables lets a stopped number go only through the function that keeps its sign |
+
+There is no other: no statement changes a number, undoing an import and joining customers archive and move, and no seed writes one. "The clean-up of old contacts" is that of old leads: contacts go with their customers.
+
+**Ways a number comes in:**
+
+| Way | Statement | Sign made in |
+|---|---|---|
+| A typed lead; the field app; an enquiry taken over or sorted by triage; an import's rows one at a time | `commands/crm/create-lead.ts:275` | `crm.lead.create` |
+| A person added to a customer | `commands/crm/add-contact.ts:49` | `crm.contact.add` |
+| An import of customers; a new referral partner | `imports/commit-accounts.ts:171` | `commitAccountBatch()` |
+| An import of leads | `imports/commit-leads.ts:256` | `commitLeadBatch()` |
+| The enquiry form, Meta and Google lead forms, a website, a call from an unknown number, the lead made from a WhatsApp message | `app.ingest_lead_write()`, `0457:459` | `crm.lead.ingest` |
+| A WhatsApp message (the chat itself) | `app.whatsapp_record_inbound()`, `0523:499` | `messaging.inbound.record` |
+
+A consent is recorded in five places (`create-lead.ts:288`, `repeat-enquiry.ts:230`, `consent.ts:133`, `0457:483`, `0156:71`), always for somebody whose number is here by then, so none of them needs a sign.
+
+**The rule that holds it together:** the list holds a sign only while no phone and no chat holds the number. As the number comes in, its STOP moves from the list to the phone or chat; as the last row of it goes, it moves back. So START and a consent work on rows the database can see, and no old sign is left to stop somebody who said yes.
+
+**The rounds' portions.** A batch of the night looks at 75 leads, and at most 100 chats end a company. The command first asks which numbers of just those are stopped, makes their signs, and hands them with the batch, in one transaction. What was stopped since, or is held by somebody at that moment, is passed by for that customer alone and waits for the next night; a run that is stopped goes on at the next batch as today.
+
+**The cost of the lookup, measured** in the database alone, with the function as drafted, on 60,000 phones, 30,000 consents (10,000 withdrawn) and a list of 100,000 signs: 20,000 numbers in 40 portions of 500, 800 of them on the list, take **1.3 seconds in all**, 34 ms a portion and 70 ms the longest. One call a portion, none a row. Not in it: making the signs in the app, and the import around it. Only a stopped number is held under a lock.
+
+**The key.** `WHATSAPP_STOP_KEYS`, `<id>:<phrase>` one after another with a comma between; the first signs, all look up. The lookup refuses when the list holds signs of an id it was not handed: a lost key stops the intake loudly and is never read as "did not stop".
+
+**No number beside its sign in any statement:** signs are handed by the id of the phone or chat they belong to.
+
+### Where it stands
+
+**Done:** the early check above. The schema of the two tables (`packages/db/src/schema/whatsapp.ts`, migration 0526).
+
+**Begun:** `0527_fu_stop_kept_rls.sql`. It holds the rights on the tables, `app.whatsapp_number_opted_out()` with the marks, `app.keep_whatsapp_stops()` (ways out), `app.whatsapp_stops_arrived()` (ways in), the trigger `whatsapp_stop_leaves`, START and the late words. It applies to a migrated database. Of its functions **only `app.whatsapp_stops_arrived()` has been run**, once, by the measurement; the trigger, START, the late words and `keep_whatsapp_stops()` have never run, and nothing has a test. **Until the three bodies below are redefined this migration must not be joined:** the trigger then refuses to erase anybody who said STOP.
+
+**Not begun:** the last part of 0527 (`app.privacy_subject_stops()`, `app.stale_lead_stops()`, `app.stale_chat_stops()`, and `erase_privacy_subject()`, `anonymise_stale_leads()`, `anonymise_stale_chats()` with `p_signs`, from their text in 0523); the key and the sign in the app; every command; the sentence; the testing lists, the register, the notice, DEPLOY, `turbo.json`, `infra/aws/app.yaml`; all tests.
+
+**Point 3, as I answer it (not yet tested):** the database can hold it without seeing the key. It decides itself which numbers are stopped, under its locks, and refuses to let one go without a sign for that row. What it cannot check is that the sign is of that number: that is trusted to the app's process, which alone has the key. It does refuse one sign for two numbers and a sign of a wrong shape.
+
+**What the code does not tell:**
+- A STOP withdraws every WhatsApp consent of every holder, and a withdrawn consent stops the number by itself. So START must give a consent again (service only, source `whatsapp_opt_in`), or it changes nothing.
+- An erasure deletes the phones first and empties the chats after. A consent that had lifted a STOP is found by the phone, so between the two the number looks stopped again: the numbers are judged before either, and the trigger goes by that.
+- `ci-journeys.test.ts` holds the journeys' settings to `ci.yml`, which I may not touch. So the key is to have a published local phrase that a runtime which is not hosted falls back to, and a hosted one refuses.
+- A list of the stopped numbers in an import's result would let anybody ask about 20,000 numbers at once: only a typed number is to be told.
+- The size of the list can be guessed from the catalogue (`pg_class`) by whoever has the app's own database login. No person of the app can reach it.
+
+**The slot's database** holds 0000 to 0525 by the migrator and 0526 and 0527 by hand, outside the journal, with the seed: it must be made new before `pnpm db:migrate` or a suite.
+
+**Next step:** the last part of 0527, then `packages/domain/src/messaging/stop-signs.ts`, then the three ways out with their tests.
+
 ## Review
