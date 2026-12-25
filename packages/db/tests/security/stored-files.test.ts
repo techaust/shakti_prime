@@ -113,9 +113,18 @@ describe.each([
     }
     expect(await refusal(asPrincipal(worker([1]), ({ tx }) => tx.execute(ask)))).toBe('42501');
     expect(await refusal(withoutContext(ask))).toBe('42501');
+    const every = await asMigrator(
+      (m) => m<{ id: number }[]>`select id from entities where archived_at is null order by id`,
+    );
+    const whole = principalFor(
+      'executive',
+      every.map((e) => e.id),
+    );
+    expect(await refusal(asPrincipal(whole, ({ tx }) => tx.execute(ask)))).toBeUndefined();
+    // The word is for every company's files; the page reads what stands from any of them.
     expect(
       await refusal(asPrincipal(principalFor('executive', [1]), ({ tx }) => tx.execute(ask))),
-    ).toBeUndefined();
+    ).toBe(name.startsWith('app.release') ? '42501' : undefined);
     const [may] = await asMigrator(
       (m) => m<{ reporter: boolean; public: boolean }[]>`
         select has_function_privilege('readonly_reporter', ${name}, 'EXECUTE') as reporter,

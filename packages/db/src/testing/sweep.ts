@@ -377,6 +377,8 @@ export function argumentFor(
       return sql`1::smallint`;
     case 'integer':
       return sql`1`;
+    case 'bigint':
+      return sql`1::bigint`;
     case 'numeric':
       return sql`1::numeric`;
     case 'boolean':

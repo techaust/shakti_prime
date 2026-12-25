@@ -1200,6 +1200,10 @@ begin
   if app.user_id() is null or not app.has_perm('admin.integrations.write:all') then
     raise exception 'admin.integrations.write is required' using errcode = '42501';
   end if;
+  -- The round goes through every company's files, so the word is for every company.
+  if app.request_covers_group() is not true then
+    raise exception 'a request for every company is required' using errcode = '42501';
+  end if;
   update public.retention_runs s set finished_at = pg_catalog.clock_timestamp()
    where s.id = p_stop and s.job = 'stored-files-stop' and s.finished_at is null
      and (s.counts_json ->> 'files')::bigint = p_files;

@@ -100,8 +100,8 @@ const ENTRIES = {
   },
   files: {
     counts: ['created_at'],
-    ignores: ['captured_at', 'deleted_at', 'updated_at'],
-    why: 'A paper uploaded for the customer, filed or not. The checks and the hourly sweep change the row later. A field photo names no customer.',
+    ignores: ['captured_at', 'delete_refused_since', 'deleted_at', 'updated_at'],
+    why: 'A paper uploaded for the customer, filed or not. The checks and the hourly sweep change the row later, and mark one whose bytes the store does not let go. A field photo names no customer.',
   },
   inbox_items: {
     counts: ['updated_at'],

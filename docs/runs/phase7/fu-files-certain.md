@@ -173,7 +173,7 @@ Two reviewers, apart from each other, found the same high fault: that settles it
 5. **11:** `file_unused` is left alone in both places, with a test, whichever of the branches comes first.
 
 ### 25-12-2026, seat 15: the fix round (lane 1183)
-**Where it stands:** the first whole `pnpm test:security` on the empty database (`8049c3a03`) stopped in the db suite: `right-deciders`, `retention-contact` (2 cases) and `shared-writes` failed, 131 files passed; the domain and web suites did not start. Being looked at. everything of the two rulings is built and pushed, with `origin/join/two` as it stood at the close of 25-12-2026 (`b80598ef2`) merged in (`8f3c6a717`). What is left is `pnpm test:security` whole on an empty database, its counts here, and the commit `report: fu-files-certain fixes`.
+**Where it stands:** the first whole `pnpm test:security` on the empty database (`8049c3a03`) stopped in the db suite: `right-deciders`, `retention-contact` (2 cases) and `shared-writes` failed, 131 files passed; the domain and web suites did not start. Three were lists of that suite; the fourth was a gap: `app.release_stored_round()` asked for the right and not for every company, which only the command did. It asks now. The mend changes `0527`, so the whole suite must run once more on an empty database. The domain and web suites run meanwhile on the used one. everything of the two rulings is built and pushed, with `origin/join/two` as it stood at the close of 25-12-2026 (`b80598ef2`) merged in (`8f3c6a717`). What is left is `pnpm test:security` whole on an empty database, its counts here, and the commit `report: fu-files-certain fixes`.
 
 Each mend had a test that failed before it, unless said otherwise.
 
