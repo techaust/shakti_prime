@@ -572,6 +572,11 @@ The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, an
 | Part | On | Result |
 |---|---|---|
 | `@shakti/db` | `322e2f046` | 4,058 passed (128 files) |
+| `@shakti/domain` | `850337d3f` | 4,687 passed, 2 failed (242 files) |
+
+The two of the domain part are the joined tree's; the tests and the code under them are byte for byte those of `5e436eaa1`. Both explained from the rows they left:
+- **`document-collection.test.ts:419`**, "asks for the papers the page showed": it fails every time. The test writes its project straight into the table, with no steps (0 rows in `project_milestones` for it). It is of `53525fbe5`. Since vs-projects (`82fc9b72a`) a project's page names the papers of the step it stands at, so one with no step needs none, and the page answers an empty list. The test's project needs its steps.
+- **`joined-retention.test.ts:329`**, "one alone after an undo": it compares a customer's rows before and after, and `rowsOf()` (`erasure-support.ts:300`) reads them in no order. The three rows of `audit_logs` are the same three. Read by the table they come oldest first, as received; read by `audit_logs_aggregate_created_idx` newest first, as expected; both tried on these rows. The database went from the one plan to the other between the two reads. It needs an `order by`.
 
 `EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
@@ -584,7 +589,7 @@ The two that fail in each are `design.spec.ts:104` and `:187`, on both tries, an
 
 **For the lead**
 - **`origin/join/two` holds a line that keeps the web typecheck from ending.** In `apps/web/src/components/agents/shadow-review-sheet.tsx`, line 285, `const shadow: Translate = await getTranslations('agents.shadow');` compares a translator of a few words with one over all 18,000 messages (`Translate`, line 57). On the merged tree the check had not ended after 9 minutes with 9 GB. The change: drop `: Translate` there and the type on line 57, which nothing else uses. The check then takes under two minutes. It is made on this branch.
-- `design.spec.ts:104` and `:187` fail on the joined tree (above): vs-buying's to settle.
+- Tests of the joined tree that fail there too, none of this slice, left as they are: `design.spec.ts:104` and `:187` (vs-buying's), `document-collection.test.ts:419` (the join of vs-projects and what a page showed), and `joined-retention.test.ts:329` whenever the plan changes between two reads.
 - No screen starts `agents.config.set` any more: it can go, or stay for a later one.
 - `js-budget.json` still needs the owner's `checks-ok`; this round raised no limit.
 
