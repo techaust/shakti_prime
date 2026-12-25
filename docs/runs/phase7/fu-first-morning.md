@@ -53,4 +53,10 @@ The pump's curve stands before the hub, since it stops the first quote; otherwis
 - A converter nobody has set: "Qualified leads do not come to you" with "You are not set to take them in Agro Solar Hub. Ask your Sales Team Lead." When both are off, both are said in one line.
 - Everybody but an Executive, on no staff list of the companies in view: "You are not on the staff list", "So you can't check in, ask for leave or claim what you spent. Ask HR."
 
+### 25-12-2026, the lead: the early check is approved as it stands
+
+The order, the words and the rule "a line stands while its command would refuse" are right, and so is the vendor. Two things on the way:
+- A line that several companies share is one line with their names, never one for each; more than three names are "and 1 more".
+- On the first morning after the clean start the Executive meets this list with eleven lines: the first one or two stand open with their button, the rest is one line each. It must read in ten seconds.
+
 ## Review
