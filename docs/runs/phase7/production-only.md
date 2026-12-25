@@ -7,7 +7,7 @@
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the release, the migrations and who may start them |
 | Usage | outlined by the lead on the PC, Opus 5.6 at high, 24-12-2026; brief drafted by seat 14 (lane 788), Opus 5.6 at high, 23-12-2026 UTC |
 | State | part one is built (seat 12, lanes 962 and 991), reviewed by seats 18, 1 and 14; the first round of mends (E1, E2, E6 to E11, E14, E16) is built and reported (seat 12, lane 1130, Opus 5.6 at high, 25-12-2026 UTC); the second round (N1 to N9, R1 to R9, the legal hold, the scope pack) is built by seat 12 (lane 1137, Opus 5.6 at high, 25-12-2026 UTC); part two is still to come |
-| Next step | the full security suite on the tip; seats 18 and 14 look once more, each at its own findings; the owner reads the checks files; part two after the last area has merged |
+| Next step | seats 18 and 14 look once more, each at its own findings; the owner reads the checks files; part two after the last area has merged |
 
 **Contents:** [Brief](#brief) · [How this slice runs](#how-this-slice-runs) · [Built beside you](#built-beside-you) · [Report](#report) · [Review](#review)
 
@@ -803,7 +803,7 @@ The clean start refuses while a legal hold is on for any company or the group (t
 Opus 5.6 at high, in the cloud. No hosted service was called, and no checks file is changed. The code is that of `ea3557ee6`. **All of N1 to N9 and R1 to R9 is mended,** with the legal hold and the scope pack for the outside security test.
 
 #### For the lead first
-1. **SUITE PLEASE** on `ea3557ee6`. The clean start's own files are run (below), the full suite is not.
+1. **The full security suite passed** on `04bc46ab2`, each part on a fresh database, side by side, by the seat session: db 129 files, 4,159 passed, 2 skipped (they need the PostgreSQL 17 tools); domain 214 files, 3,635 passed; web 80 files, 918 passed, 3 skipped; all exit 0. `ea3557ee6` differs from it by one unit test file as Prettier writes it.
 2. **A project restored from a copy lacks the live screens' rules** ([DATABASE §10](../../05-database.md#10-backups-and-recovery), *A restored project becomes production*). The copy does not hold the schema `bos_realtime`, and its record of migrations says that the one that makes it has run. Readiness does not notice. That section is part two's: it needs a step that runs the text of `…_sr1_realtime_policies.sql` again. The test of the backup's schemas could not see it and now names it.
 3. **The way back may end before the first Executive.** The runbook closes it with step 13. I read the list of the schedules but did not run them on an empty database: one of the night's jobs may write a record itself, and then `back` refuses. So the runbook says to do steps 12 and 13 one after the other.
 4. **One point stands otherwise than the ruling's words.** The migrations are looked at with the tables already held, right before the emptying, and not as its last statement: by then their own table is emptied. Nobody can change it in between. The strangers are looked at last, as ruled.
@@ -867,7 +867,7 @@ Windows itself, PowerShell and the AWS command line: a stand-in writes as Postgr
 #### Where it stands
 - **Done and pushed:** all code, tests, the runbook and the scope pack of the round, on `ea3557ee6`. Every commit after it changes this file alone.
 - **On which commit the checks ran:** all of the table on `79779a576`; `ea3557ee6` differs from it, in code, by one test file as Prettier writes it, and nothing else.
-- **Left, in this order:** (1) the full suite on `ea3557ee6`, by the seat session; (2) seats 18 and 14 look once more, each at its own; (3) part two, with point 2 of "For the lead first".
+- **Left, in this order:** (1) seats 18 and 14 look once more, each at its own; (2) part two, with point 2 of "For the lead first".
 - **Seen and not mended:** points 2 and 3 of "For the lead first".
 - **How to go on:** nothing is missing from the branch. `packages/db/tests/security/clean-start*` runs on any throwaway database; the rehearsal's two tests with a real copy need the folder of the PostgreSQL 17 tools in `PG_TOOLS`.
 
