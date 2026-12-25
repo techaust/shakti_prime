@@ -11,6 +11,7 @@ import { listHubs } from '../../../../../actions/inventory';
 import { listVendors } from '../../../../../actions/procurement';
 import { WarrantyClaimScreen } from '../../../../../components/inventory/warranty-claim-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -78,14 +79,16 @@ export default async function WarrantyClaimPage({
     can.rma && state === 'replacement_issued' ? listVendors({ limit: 200 }) : undefined,
   ]);
   return (
-    <WarrantyClaimScreen
-      claim={claim.data}
-      company={companyNames(access)[entityId] ?? ''}
-      serials={serials?.ok === true ? serials.data.serials : undefined}
-      costs={costs?.ok === true ? costs.data : undefined}
-      hubs={hubs?.ok === true ? hubs.data.hubs : []}
-      vendors={vendors?.ok === true ? vendors.data.items.filter((v) => v.isActive) : []}
-      can={can}
-    />
+    <DrawnFor>
+      <WarrantyClaimScreen
+        claim={claim.data}
+        company={companyNames(access)[entityId] ?? ''}
+        serials={serials?.ok === true ? serials.data.serials : undefined}
+        costs={costs?.ok === true ? costs.data : undefined}
+        hubs={hubs?.ok === true ? hubs.data.hubs : []}
+        vendors={vendors?.ok === true ? vendors.data.items.filter((v) => v.isActive) : []}
+        can={can}
+      />
+    </DrawnFor>
   );
 }

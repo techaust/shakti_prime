@@ -6,8 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { playRecording } from '../../actions/dialling';
 import { FailureMessage } from '../screens/failure';
-import { sentNow } from '../screens/this-page';
-import { useQuery } from '../screens/use-command';
+import { useQuery, useSentWith } from '../screens/use-command';
 
 /**
  * Play recording on a call's timeline row (docs/03-roadmap-appendix/phase2.md §6.3): shown only
@@ -22,6 +21,7 @@ export function PlayRecording({
   providerCallId: string;
 }) {
   const t = useTranslations('customers.timeline');
+  const sentWith = useSentWith();
   const { load, pending, failure } = useQuery<RecordingAddressDto>();
   const [address, setAddress] = useState<string>();
   if (address !== undefined) {
@@ -44,7 +44,7 @@ export function PlayRecording({
         pending={pending}
         onClick={() => {
           load(
-            () => playRecording({ entityId, providerCallId }, sentNow()),
+            () => playRecording({ entityId, providerCallId }, sentWith()),
             (dto) => {
               setAddress(dto.url);
             },

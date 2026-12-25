@@ -11,6 +11,7 @@ import { AccountScreen } from '../../../../components/customers/account-screen';
 import { ErasureWaitsLine } from '../../../../components/privacy/erasure-waits-line';
 import { AccountProjects } from '../../../../components/projects/account-projects';
 import { FailureMessage } from '../../../../components/screens/failure';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 import { Page } from '../../../../components/shell/page';
 import { navRequires } from '../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
@@ -74,17 +75,19 @@ export default async function AccountPage({
       : undefined;
   const t = await getTranslations('customers');
   return view.ok ? (
-    <AccountScreen
-      initial={view.data}
-      notice={view.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
-      companies={companyNames(access)}
-      {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
-      {...(can('documents.read', 'own') ? { documentLimit: documentLimit() } : {})}
-      duplicates={duplicates?.ok === true ? duplicates.data : undefined}
-      canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
-      projects={projects?.ok === true ? <AccountProjects projects={projects.data} /> : undefined}
-      loans={loans?.ok === true ? loans.data : undefined}
-    />
+    <DrawnFor>
+      <AccountScreen
+        initial={view.data}
+        notice={view.data.erasureWaits ? <ErasureWaitsLine /> : undefined}
+        companies={companyNames(access)}
+        {...(view.data.canEdit ? { proofLimit: proofLimit() } : {})}
+        {...(can('documents.read', 'own') ? { documentLimit: documentLimit() } : {})}
+        duplicates={duplicates?.ok === true ? duplicates.data : undefined}
+        canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
+        projects={projects?.ok === true ? <AccountProjects projects={projects.data} /> : undefined}
+        loans={loans?.ok === true ? loans.data : undefined}
+      />
+    </DrawnFor>
   ) : (
     <Page title={t('title')}>
       <FailureMessage failure={firstFailure(view)} />

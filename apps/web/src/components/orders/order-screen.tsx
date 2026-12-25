@@ -37,7 +37,7 @@ import { QuoteLinesTable, QuoteTotals } from '../quotes/quote-tables';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 
 // H2: the held stock and its dialogs load only for a reader of stock, after the page.
 const ReservationsPanel = dynamic(() =>
@@ -134,7 +134,7 @@ export function OrderScreen({
     );
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={order.soNo}
       description={
@@ -277,7 +277,7 @@ export function OrderScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

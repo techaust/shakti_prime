@@ -41,6 +41,14 @@ h3 {
   }
 }
 
+/* Somebody else has signed in on this browser (docs/07-security.md §3.1): nothing of the page under
+   the cover is seen, reached, found or printed. What is typed in it stays for the person whose page
+   it is. */
+html[data-covered] body > :not([data-cover]),
+html[data-covered] body > :not([data-cover]) * {
+  visibility: hidden !important;
+}
+
 /* A message can be answered while a sheet or a dialog is open under it, which takes the presses off
    the rest of the page. */
 [data-sonner-toaster] {

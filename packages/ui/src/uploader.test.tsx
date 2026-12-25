@@ -56,6 +56,23 @@ describe('the uploader’s checks before sending', () => {
 });
 
 describe('UploaderView', () => {
+  it('says while a file is on its way or uploaded that it holds one', () => {
+    const file = { fileName: 'leads.csv', message: 'Checking' };
+    const holds: UploaderPhase[] = [
+      { kind: 'uploading', fileName: 'leads.csv', percent: 40 },
+      { kind: 'waiting', ...file },
+      { kind: 'done', ...file },
+    ];
+    const none: UploaderPhase[] = [
+      { kind: 'idle' },
+      { kind: 'refused', message: 'Too large' },
+      { kind: 'cancelled', message: 'Cancelled' },
+      { kind: 'failed', ...file, canRetry: true },
+    ];
+    for (const phase of holds) expect(view(phase)).toContain('data-holds-file="true"');
+    for (const phase of none) expect(view(phase)).not.toContain('data-holds-file');
+  });
+
   it('labels the file control, lists the kinds it takes and ties the hint and status to it', () => {
     const html = view({ kind: 'idle' }, { hint: 'PNG or JPEG, up to 2 MB' });
     expect(html).toContain('<label id="logo-label" for="logo"');

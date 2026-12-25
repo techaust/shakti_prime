@@ -196,15 +196,44 @@ function isDigest(node: ts.Expression): boolean {
 
 /** The request's companies, or the one of them, however the code reaches them. */
 const REQUEST_COMPANIES = /^(ctx|context|principal|ctx\.principal)$/;
+/** The same, of a parameter: how the code writes the type of what it is handed. */
+const REQUEST_TYPES = /(Context|Principal)$/;
 /** Checks that only ask whether a company is among the request's, and refuse when it is not. */
 const COMPANY_CHECKS = ['assertEntityInScope', 'assertJobCompaniesCovered'];
 
 /**
+ * Whether a pattern takes the request apart: `const { entityIds } = ctx`, a handler's own
+ * `({ entityIds }, input)`, or either from inside (`const { principal: { entityIds } } = ctx`).
+ */
+function ofRequest(pattern: ts.BindingPattern): boolean {
+  const { parent } = pattern;
+  if (ts.isBindingElement(parent)) {
+    const from = (parent.propertyName ?? parent.name).getText();
+    return REQUEST_COMPANIES.test(from) || ofRequest(parent.parent);
+  }
+  if (ts.isVariableDeclaration(parent)) {
+    return parent.initializer !== undefined && REQUEST_COMPANIES.test(parent.initializer.getText());
+  }
+  return parent.type !== undefined
+    ? REQUEST_TYPES.test(parent.type.getText())
+    : ts.isMethodDeclaration(parent.parent) &&
+        parent.parent.name.getText() === 'handler' &&
+        parent.parent.parameters[0] === parent;
+}
+
+/**
  * The text of a place that takes a company from the request: `ctx.activeEntityId`, or
- * `ctx.entityIds` used for anything but asking whether a company is among them; and an audit or
- * timeline row that names no company, which the runner files under the request's one.
+ * `ctx.entityIds` used for anything but asking whether a company is among them; either taken apart
+ * from the request (`ofRequest()`), whatever is then done with it; and an audit or timeline row that
+ * names no company, which the runner files under the request's one.
  */
 function companyFromRequest(n: ts.Node): string | undefined {
+  if (ts.isBindingElement(n)) {
+    const taken = (n.propertyName ?? n.name).getText();
+    return ['activeEntityId', 'entityIds'].includes(taken) && ofRequest(n.parent)
+      ? `{ ${taken} } taken apart`
+      : undefined;
+  }
   if (
     ts.isCallExpression(n) &&
     ts.isPropertyAccessExpression(n.expression) &&
@@ -233,6 +262,18 @@ function companyFromRequest(n: ts.Node): string | undefined {
   return (ts.isCallExpression(parent) || ts.isElementAccessExpression(parent) ? parent : n)
     .getText()
     .replaceAll(/\s+/g, ' ');
+}
+
+/** Every such place in a piece of source, for the test of what the scan sees. */
+export function companiesFromRequest(source: string): string[] {
+  const found: string[] = [];
+  const visit = (n: ts.Node) => {
+    const taken = companyFromRequest(n);
+    if (taken !== undefined) found.push(taken);
+    ts.forEachChild(n, visit);
+  };
+  visit(ts.createSourceFile('source.ts', source, ts.ScriptTarget.Latest, true));
+  return found;
 }
 
 export interface CommandWrites {

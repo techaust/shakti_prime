@@ -11,6 +11,7 @@ import {
 } from '../../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../../components/privacy/privacy-case-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -69,20 +70,22 @@ export default async function PrivacyCasePage({
   const before = read?.ok === true ? read.data : undefined;
   const companies = companyNames(access);
   return (
-    <PrivacyCaseScreen
-      request={data}
-      facts={<CaseFacts request={data} />}
-      before={before}
-      waits={<ErasureWaits request={data} before={before} companies={companies} />}
-      told={
-        data.erasure !== null ? (
-          <ErasureAfter request={data} />
-        ) : before !== undefined ? (
-          <ErasureBefore request={data} before={before} companies={companies} />
-        ) : null
-      }
-      companies={companies}
-      canWrite={canWrite}
-    />
+    <DrawnFor>
+      <PrivacyCaseScreen
+        request={data}
+        facts={<CaseFacts request={data} />}
+        before={before}
+        waits={<ErasureWaits request={data} before={before} companies={companies} />}
+        told={
+          data.erasure !== null ? (
+            <ErasureAfter request={data} />
+          ) : before !== undefined ? (
+            <ErasureBefore request={data} before={before} companies={companies} />
+          ) : null
+        }
+        companies={companies}
+        canWrite={canWrite}
+      />
+    </DrawnFor>
   );
 }

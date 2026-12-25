@@ -21,7 +21,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { listPrivacyIncidents } from '../../actions/privacy';
 import { formatCount, formatDateTime } from '../../screens/format';
 import { privacyIncidentHref, privacyIncidentsHref, privacyListHref } from '../../screens/privacy';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 
@@ -289,7 +289,7 @@ export function PrivacyIncidentScreen({
   );
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={t('pageTitle')}
       description={
@@ -362,6 +362,6 @@ export function PrivacyIncidentScreen({
           onSaved={saved}
         />
       ) : null}
-    </Page>
+    </PageLayout>
   );
 }

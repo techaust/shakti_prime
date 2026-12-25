@@ -84,7 +84,9 @@ vi.mock('../../../screens/access', async (original) => ({
       access: { name: 'A person', entities: held() },
     }),
 }));
-vi.mock('../../../auth/current-principal', () => ({}));
+vi.mock('../../../auth/current-principal', () => ({
+  currentSession: () => Promise.resolve(undefined),
+}));
 
 const id = (n: number) => `01990000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ok = (data: unknown) => () => Promise.resolve({ ok: true, data });

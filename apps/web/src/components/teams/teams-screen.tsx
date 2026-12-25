@@ -23,7 +23,7 @@ import { loadTeams } from '../../actions/teams';
 import { personHref } from '../../screens/user-roles';
 import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import { MoveLeadsForm, useMoveLeadsNotice } from '../users/user-dialogs';
 import { ArchiveTeamForm, NewTeamForm, RenameTeamForm } from './team-dialogs';
 import { TeamPeopleSheet } from './team-people-sheet';
@@ -197,7 +197,7 @@ export function TeamsScreen({
   const dialog = open === undefined || open.kind === 'people' ? undefined : open;
   const live = new Set(data.teams.filter((x) => x.archivedAt === null).map((x) => x.entityId));
   return (
-    <Page
+    <PageLayout
       title={t('title')}
       description={t('intro')}
       primary={
@@ -294,7 +294,7 @@ export function TeamsScreen({
           </SheetContent>
         ) : null}
       </Sheet>
-    </Page>
+    </PageLayout>
   );
 }
 

@@ -16,7 +16,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { fileTypeKey, sizeParts } from '../../screens/files';
 import { useSayError } from '../../i18n/use-error-words';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 
@@ -101,6 +101,7 @@ function BrandingUpload({
 }) {
   const t = useTranslations('companies');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const { open, opening, failure } = useOpenFile();
 

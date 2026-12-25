@@ -43,7 +43,7 @@ Opus 5.6 at high. The server's side is built and tested; the frame's part follow
    - What no page sends (the field app, the Tally connector, webhooks, workers, the voice worker) passes `callerOptions()` and is not asked.
 4. **Reads: an answer says whom it was given for** (`ActionResult.person`), and `settle()`, through which the screens call the actions, hands on none that is for somebody else. So the second person's lists, search and counts are never put into the first one's page, not even under a cover, where the first would find them on coming back.
    - **An answer on its way** when the person changes: one given to the first person is theirs and is kept; one given to the second is dropped.
-   - Refusing reads at the server was weighed too. It would need every one of the 330 reads to take another argument, or a change to the browser's own `fetch`; the answer that names its person needs neither.
+   - Refusing reads at the server was weighed too. It would need every one of the 299 reads to take another argument, or a change to the browser's own `fetch`; the answer that names its person needs neither.
 
 #### Tests, seen to fail first
 | Test | What it holds |

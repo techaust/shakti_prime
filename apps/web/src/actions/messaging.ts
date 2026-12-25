@@ -30,7 +30,15 @@ import { defaultAuthDeps } from '../auth/deps';
 import { fileStore } from '../files/store';
 import { readThreadView } from '../screens/messaging/thread-view';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, companyRead, everyTimeOptions, parseInput, requestMeta, signedIn, signedInQuietly } from './support';
+import {
+  commandOptions,
+  companyRead,
+  parseInput,
+  requestMeta,
+  signedIn,
+  signedInQuietly,
+  unkeyedOptions,
+} from './support';
 
 /*
  * WhatsApp chats (docs/03-roadmap-appendix/phase2.md §6.1): thin wrappers (docs/06-api.md §4). Each
@@ -89,7 +97,7 @@ export async function openVoiceNote(
       { ...customerScope(principal, input.entityId), requestId: meta.requestId },
       playVoiceNote,
       input,
-      everyTimeOptions(meta, sentWith),
+      unkeyedOptions(meta, sentWith),
     );
     // Signed by the store that holds the note's bucket; one kept elsewhere is not played here.
     if (stored.bucket !== store.bucket) {

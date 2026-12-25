@@ -71,7 +71,7 @@ const inOneLump = (dir: string) =>
   pages(dir)
     .filter((path) => {
       const text = readFileSync(path, 'utf8');
-      return text.includes("/shell/page'") && /\bactions(?:=|:)/.test(text);
+      return /\/shell\/page(?:-layout)?'/.test(text) && /\bactions(?:=|:)/.test(text);
     })
     .map((path) => relative(dir, path).replaceAll('\\', '/'))
     .sort();

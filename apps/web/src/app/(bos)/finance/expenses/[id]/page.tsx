@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { readExpenseClaim } from '../../../../../actions/expense-approval';
 import { ExpenseClaimScreen } from '../../../../../components/finance/expense-claim-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navAnyOf, navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -52,5 +53,9 @@ export default async function ExpenseClaimPage({
       </Page>
     );
   }
-  return <ExpenseClaimScreen claim={claim.data} company={companyNames(access)[entityId] ?? ''} />;
+  return (
+    <DrawnFor>
+      <ExpenseClaimScreen claim={claim.data} company={companyNames(access)[entityId] ?? ''} />
+    </DrawnFor>
+  );
 }

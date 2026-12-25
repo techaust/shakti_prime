@@ -20,7 +20,7 @@ import {
   type VoiceToday,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
-import { commandOptions, parseInput, requestMeta, signedIn } from './support';
+import { commandOptions, parseInput, requestMeta, signedIn, unkeyedOptions } from './support';
 
 /**
  * `/voice`: the person's minutes left today, and whether an Executive has stopped every new talk,
@@ -106,7 +106,8 @@ export async function confirmVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       confirmCommand,
       { commandId: input.id },
-      { ...commandOptions(meta, sentWith), idempotencyKey: input.id },
+      // The proposal's own id is the key, whatever the page sent.
+      { ...unkeyedOptions(meta, sentWith), idempotencyKey: input.id },
     );
   });
 }
@@ -125,7 +126,8 @@ export async function discardVoiceCommand(
       { entityIds: [...new Set(input.entityIds)], requestId: meta.requestId },
       discardCommand,
       { groupId: input.id },
-      { ...commandOptions(meta, sentWith), idempotencyKey: input.id },
+      // The proposal's own id is the key, whatever the page sent.
+      { ...unkeyedOptions(meta, sentWith), idempotencyKey: input.id },
     );
   });
 }

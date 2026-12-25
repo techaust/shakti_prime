@@ -17,7 +17,7 @@ import {
   type UploadLimits,
 } from '../../screens/import-wizard';
 import { useSayError } from '../../i18n/use-error-words';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { FailureMessage } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 
@@ -41,6 +41,7 @@ export function UploadForm({
 }) {
   const t = useTranslations('imports.upload');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   // These two stand on the page itself, which brings their sentences.
   const sayError = useSayError();
   const router = useRouter();

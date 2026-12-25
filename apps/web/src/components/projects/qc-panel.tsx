@@ -31,7 +31,7 @@ import { formatDateTime } from '../../screens/format';
 import { liveInspection, mayDecide, numberAnswer, withoutProblem } from '../../screens/project-qc';
 import { useSayError } from '../../i18n/use-error-words';
 import { PhotoPlace } from '../files/photo-place';
-import { sendFile } from '../files/send-file';
+import { useSendFile } from '../files/send-file';
 import { useOpenFile } from '../files/use-open-file';
 import { FailureMessage } from '../screens/failure';
 import { formText } from '../screens/form-data';
@@ -418,6 +418,7 @@ function QcForm({
 }) {
   const t = useTranslations('projects.qc');
   const files = useTranslations('files');
+  const sendFile = useSendFile();
   const sayError = useSayError();
   const common = useTranslations('common');
   const router = useRouter();

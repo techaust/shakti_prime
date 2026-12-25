@@ -16,8 +16,7 @@ import { settle } from './screens/settle';
 import type { ErrorKey } from '../i18n/types';
 import { THEMES } from '../screens/theme-values';
 import { FailureMessage } from './screens/failure';
-import { sentNow } from './screens/this-page';
-import { useCommand } from './screens/use-command';
+import { useCommand, useSentWith } from './screens/use-command';
 import { applyContrast, chosenOnThisPage, rememberOnThisDevice } from './theme-sync';
 
 /**
@@ -39,6 +38,7 @@ export function useThemeChoice(
   reference: string | undefined;
 } {
   const { setTheme } = useTheme();
+  const sentWith = useSentWith();
   const [chosen, setChosen] = useState<Theme>(saved);
   const [error, setError] = useState<ErrorKey | undefined>();
   const [reference, setReference] = useState<string | undefined>();
@@ -53,9 +53,9 @@ export function useThemeChoice(
     setReference(undefined);
     // One idempotency key per change: a repeated delivery of this change is kept once, and the
     // next change is a new one.
-    const idempotencyKey = crypto.randomUUID();
+    const beside = sentWith();
     startTransition(async () => {
-      const result = await settle(() => saveTheme({ theme }, sentNow(idempotencyKey)));
+      const result = await settle(() => saveTheme({ theme }, beside));
       if (result.ok) return;
       setChosen(before);
       setTheme(before);

@@ -1293,6 +1293,16 @@
       "change": "Change this tab",
       "failed": "Your tabs stay with {company}, so what you have here is kept."
     },
+    "otherPerson": {
+      "title": "{name} is signed in now",
+      "detail": "Someone else opened this page before, and what they typed was not saved. They can go on with it here once they sign in again in another tab, as long as this tab stays open. If you go on, this page opens afresh and what they typed is gone.",
+      "goOn": "Go on as {name}",
+      "nobodyTitle": "Nobody is signed in now",
+      "nobodyDetail": "This page is kept as it was for the person who opened it. Once they sign in again in another tab, they can go on with it here.",
+      "signIn": "Sign in",
+      "askingTitle": "Checking who is signed in",
+      "noAnswer": "There is no answer yet. Please check your internet connection. This page tries again by itself."
+    },
     "incomingCall": {
       "title": "Incoming call",
       "company": "For {company}",

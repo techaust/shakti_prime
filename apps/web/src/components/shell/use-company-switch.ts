@@ -9,9 +9,10 @@ import type { FormState } from '../../actions/auth';
 import { errorWords } from '../../i18n/error-words';
 import { useSayError } from '../../i18n/use-error-words';
 import { DRAWN_FOR_FIELD } from '../../opened-for';
+import { lookIfChanged } from '../screens/company-look';
 import { chooseHere } from '../screens/company-tabs';
 import { connectionDropped } from '../screens/settle';
-import { noteRefusal, personOfPage } from '../screens/this-page';
+import { personOfPage } from '../screens/this-page';
 import { noteSwitch } from './focus-after-switch';
 import { leavePage } from './leave-page';
 
@@ -48,7 +49,7 @@ export function useCompanySwitch(
       start(async () => {
         const result = await answered(switchEntity(form));
         if (result.error === undefined) return;
-        noteRefusal(result.error);
+        lookIfChanged(result.error);
         await errorWords.ready(result.error);
         noteSwitch(undefined);
         chooseHere(undefined);

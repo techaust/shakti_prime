@@ -1,9 +1,8 @@
-import type { SentWith } from '@shakti/contracts';
-import { openedForHeader, sentWith, type OpenedFor } from '../../opened-for';
+import { openedForHeader, type OpenedFor } from '../../opened-for';
 
 /**
- * Whose page this tab shows and for which companies, for the code that is in no component: what is
- * sent outside a form, and `settle()`, which hands an answer on only when it is this person's. The
+ * Whose page this tab shows and for which companies, for the code that is in no component: the live
+ * updates, the company switch, and `settle()`, which hands an answer on only when it is this person's. The
  * person is the one the tab was opened for, and stays so when the server draws another's page into
  * it (docs/07-security.md §3.1). Undefined outside the BOS's own screens.
  */
@@ -13,10 +12,7 @@ export function showPage(of: OpenedFor | undefined): void {
   page = of;
 }
 
-/** What a press outside a form sends beside its input: the page as it stands now, and a key. */
-export const sentNow = (key?: string): SentWith | string | undefined => sentWith(key, page);
-
-/** The same for a call by `fetch`, in its header. */
+/** What a call by `fetch` outside a component says of its page, in its header. */
 export const headerNow = (): Record<string, string> => openedForHeader(page);
 
 /** The person alone, for a plain form; empty outside the BOS's own screens. */
@@ -26,15 +22,22 @@ export const personOfPage = (): string => page?.person ?? '';
 export const isForAnother = (person: string | undefined): boolean =>
   person !== undefined && page !== undefined && person !== page.person;
 
-/** What an answer for another person says to the frame (`shell/other-person.tsx`). */
+/** What says to the frame that somebody else has signed in (`shell/use-other-person.ts`). */
 export const PERSON_LOOK = 'shakti:person-look';
 
-/** Tells the frame that somebody else has signed in on this browser. */
-export function personChanged(): void {
-  window.dispatchEvent(new Event(PERSON_LOOK));
+/** On the root while the page is covered: `globals.css` then shows nothing of it, on paper too. */
+const COVERED = 'data-covered';
+export const isCovered = (): boolean => document.documentElement.hasAttribute(COVERED);
+export function coverPage(covered: boolean): void {
+  document.documentElement.toggleAttribute(COVERED, covered);
 }
 
-/** The same for a call by `fetch`, whose refusal says why: `error` is its reason. */
-export function noteRefusal(error: string): void {
-  if (error === 'person_changed') personChanged();
+/**
+ * Somebody else has signed in on this browser: the page is covered at once, before anything is
+ * asked or fetched, and the frame is told, which says who it is (`shell/other-person.tsx`). Where
+ * its code is still on the way it finds the page covered.
+ */
+export function personChanged(): void {
+  coverPage(true);
+  window.dispatchEvent(new Event(PERSON_LOOK));
 }

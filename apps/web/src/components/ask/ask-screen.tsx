@@ -20,10 +20,15 @@ import { askedConversation, askHref } from '../../screens/ask';
 import { formatDateTime } from '../../screens/format';
 import { askQuestion, QUESTION_MAX, type AskAnswer } from './ask-question';
 import { AskTurn } from './ask-turn';
-import { signInAfter } from '../screens/sign-in-after';
+import { lookIfChanged } from '../screens/company-look';
 import { FailureMessage } from '../screens/failure';
 import { useOpenedFor } from '../screens/opened-for';
-import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
+import {
+  leaveIfSignedOut,
+  useCommand,
+  useQuery,
+  type CommandFailure,
+} from '../screens/use-command';
 
 interface Open {
   conversation: AskConversationDto;
@@ -147,8 +152,8 @@ export function AskScreen({
   }, [asked, load]);
 
   function fail(error: string) {
-    const to = signInAfter(error, window.location.pathname);
-    if (to !== undefined) window.location.assign(to);
+    leaveIfSignedOut(error);
+    lookIfChanged(error);
     setFailure((previous) => ({ error, attempt: (previous?.attempt ?? 0) + 1 }));
   }
 

@@ -8,6 +8,7 @@ import { unsavedParts } from './unsaved';
  *
  *  - what a screen says is unsaved (`useLeaveGuard()`);
  *  - an open dialog or side sheet, whatever was chosen in it so far;
+ *  - a file on its way, or uploaded and still shown by its uploader, wherever that stands;
  *  - a field that holds something else than when the person came to it, also where the form no
  *    longer shows it (an earlier step), but not a search or a filter the page's address holds, as
  *    the page opens with it again;
@@ -17,7 +18,7 @@ export function workInHand(): boolean {
   return (
     [...unsavedParts].some((part) => !part.givenUp) ||
     kept.size > 0 ||
-    document.querySelector(DIALOG) !== null ||
+    document.querySelector(`${DIALOG}, [data-holds-file]`) !== null ||
     [...fields].some(([field, before]) => field instanceof Element && changed(field, before))
   );
 }

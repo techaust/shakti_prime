@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { getSerial } from '../../../../../actions/inventory';
 import { SerialScreen } from '../../../../../components/inventory/serial-screen';
 import { FailureMessage } from '../../../../../components/screens/failure';
+import { DrawnFor } from '../../../../../components/shell/drawn-for';
 import { Page } from '../../../../../components/shell/page';
 import { navRequires } from '../../../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../../../screens/access';
@@ -45,13 +46,15 @@ export default async function SerialPage({
   if (!serial.ok && serial.error === 'stock_serial_unknown') notFound();
   const t = await getTranslations('inventory.serial');
   return serial.ok ? (
-    <SerialScreen
-      serial={serial.data}
-      company={companyNames(access)[entityId] ?? ''}
-      canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
-      canPrint={hasGrant(principal.permissions, 'inventory.stock.move', 'entity')}
-      canChangeCertificate={hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')}
-    />
+    <DrawnFor>
+      <SerialScreen
+        serial={serial.data}
+        company={companyNames(access)[entityId] ?? ''}
+        canRaiseClaim={hasGrant(principal.permissions, 'inventory.warranty.write', 'entity')}
+        canPrint={hasGrant(principal.permissions, 'inventory.stock.move', 'entity')}
+        canChangeCertificate={hasGrant(principal.permissions, 'inventory.stock.adjust', 'entity')}
+      />
+    </DrawnFor>
   ) : (
     <Page title={t('title')} width="detail">
       <FailureMessage failure={firstFailure(serial)} />

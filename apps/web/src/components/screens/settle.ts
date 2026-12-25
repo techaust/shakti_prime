@@ -1,7 +1,7 @@
 import type { ActionResult } from '../../actions/result';
 import { errorWords } from '../../i18n/error-words';
 import type { ErrorKey } from '../../i18n/types';
-import { isForAnother, personChanged } from './this-page';
+import { isCovered, isForAnother, personChanged } from './this-page';
 
 /**
  * Whether a call was rejected because the connection dropped: `fetch` rejects with a `TypeError`
@@ -57,6 +57,9 @@ export async function settle<T>(call: () => Promise<ActionResult<T>>): Promise<A
   }
   if (isForAnother(result.person)) {
     personChanged();
+    result = { ok: false, error: 'person_changed' };
+  } else if (!result.ok && result.error === 'unauthorized' && isCovered()) {
+    // The second person has signed out. The page waits for the first, and does not go to sign-in.
     result = { ok: false, error: 'person_changed' };
   }
   if (!result.ok) await errorWords.ready(result.error);

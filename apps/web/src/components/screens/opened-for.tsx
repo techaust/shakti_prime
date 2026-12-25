@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import type { OpenedFor } from '../../opened-for';
-import { showPage } from './this-page';
+import { coverPage, personChanged, showPage } from './this-page';
 
 const PageOf = createContext<OpenedFor | undefined>(undefined);
 
@@ -33,14 +33,22 @@ export function PageOfProvider({
   useLayoutEffect(() => {
     showPage({ person: mine, companies });
   }, [mine, companies]);
+  // The server drew the frame for somebody else, around what the first person has here.
+  useLayoutEffect(() => {
+    if (person !== mine) personChanged();
+  }, [person, mine]);
   useLayoutEffect(
     () => () => {
       showPage(undefined);
+      coverPage(false);
     },
     [],
   );
   return <PageOf value={page}>{children}</PageOf>;
 }
+
+/** For whom and for which companies the server last drew the frame. */
+export const usePageOf = (): OpenedFor | undefined => useContext(PageOf);
 
 /**
  * Whose page this form stands on, and the companies in view when it was opened. They stay the
@@ -50,6 +58,6 @@ export function PageOfProvider({
  * screens.
  */
 export function useOpenedFor(): OpenedFor | undefined {
-  const page = useContext(PageOf);
+  const page = usePageOf();
   return useState(page)[0];
 }

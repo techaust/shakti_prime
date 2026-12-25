@@ -35,7 +35,7 @@ import { customerHref, isOneOf as oneOf } from '../../screens/customers';
 import { formatDate, formatDateTime, formatPhone, formatRupees } from '../../screens/format';
 import { dealerOrderHref, ORDER_STATE_TONE, orderHref } from '../../screens/orders';
 import { QUOTE_STATE_TONE, quoteBuilderHref, quoteHref } from '../../screens/quotes';
-import { Page } from '../shell/page';
+import { PageLayout } from '../shell/page-layout';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { FailureMessage } from '../screens/failure';
 import { settle } from '../screens/settle';
@@ -156,7 +156,7 @@ export function AccountScreen({
     : view.account.type;
 
   return (
-    <Page
+    <PageLayout
       width="detail"
       title={view.account.name}
       description={
@@ -328,7 +328,7 @@ export function AccountScreen({
           }}
         />
       )}
-    </Page>
+    </PageLayout>
   );
 }
 

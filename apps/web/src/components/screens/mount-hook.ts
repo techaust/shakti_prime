@@ -14,15 +14,23 @@ export function stubBrowser() {
     nodeType: 9,
     visibilityState: 'visible',
     activeElement: null,
+    querySelector: () => null,
   });
   const visited: string[] = [];
+  const visit = (address: string) => {
+    visited.push(address);
+  };
   const window = Object.assign(new EventTarget(), {
     event: undefined,
     HTMLIFrameElement: EventTarget,
+    navigator: { onLine: true },
     location: {
       pathname: '/calling',
-      assign: (address: string) => {
-        visited.push(address);
+      search: '',
+      assign: visit,
+      replace: visit,
+      reload: () => {
+        visit('again');
       },
     },
   });
@@ -39,7 +47,7 @@ export function stubBrowser() {
  * React does in development.
  */
 export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) {
-  const { document } = stubBrowser();
+  const { document, visited } = stubBrowser();
   const container = Object.assign(new EventTarget(), {
     nodeType: 1,
     tagName: 'DIV',
@@ -60,6 +68,8 @@ export async function mountHook<P, R>(hook: (props: P) => R, first: NoInfer<P>) 
     });
   await render(first);
   return {
+    /** The addresses the page went to; "again" for the one it was on. */
+    visited,
     /** What the hook answered at the last render. */
     current: (): R => {
       if (latest === undefined) throw new Error('the hook was never drawn');

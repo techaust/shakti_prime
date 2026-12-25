@@ -122,9 +122,7 @@ describe('an action that runs a command', () => {
             }
           });
         }
-        if (
-          !/\b(command|everyTime)Options\([^()]*(\(\))?, (idempotencyKey|sentWith)\)/.test(given)
-        ) {
+        if (!/\b(command|unkeyed)Options\([^()]*(\(\))?, (idempotencyKey|sentWith)\)/.test(given)) {
           otherwise.add(`${file}: ${within(node)}`);
         }
       });
@@ -143,13 +141,16 @@ describe('an action that runs a command', () => {
         const place = action === undefined ? -1 : (BESIDE.get(action) ?? -1);
         if (place < 0) return;
         const beside = node.arguments[place];
-        // `key` and `idempotencyKey` are what `useCommand()` handed on: `sentWith()` made it.
-        if (beside === undefined || !/^(sentNow\(|key$|idempotencyKey$)/.test(beside.getText())) {
+        // `sentWith()` of `useSentWith()`, or what `useCommand()` handed on under one of these names.
+        if (
+          beside === undefined ||
+          !/^(sentWith\(\)|beside|key|idempotencyKey)$/.test(beside.getText())
+        ) {
           without.push(`${file}: ${oneLine(node)}`);
         }
       });
     }
-    expect(without, 'send it by useCommand(), or with sentNow()').toEqual([]);
+    expect(without, 'send it by useCommand(), or with useSentWith()').toEqual([]);
   });
 });
 
@@ -166,13 +167,12 @@ describe('what a screen reads by an action', () => {
     'components/auth/home-forms.tsx: changePassword': 'its answer is a word, and tells the frame',
     'components/auth/set-password-form.tsx: setPassword': 'signing in',
     'components/auth/sign-in-form.tsx: signIn': 'signing in',
-    'components/knowledge/knowledge-file-screen.tsx: openKnowledgeFile':
-      'handed to useOpenFile(), which settles it',
     'components/procurement/compare-screen.tsx: compareQuotes':
       'read by useQuery() in the two places that call query()',
     'components/shell/profile-menu.tsx: signOut': 'signing out',
     'components/shell/use-company-switch.ts: switchEntity':
       'its answer is a word, and tells the frame',
+    'components/shell/use-other-person.ts: signedInNow': 'asks who it is, to say it on the cover',
     'components/tally/tally-connectors-screen.tsx: retireTallyConnectorKey':
       "sent by the question's useCommand()",
     'components/tally/tally-connectors-screen.tsx: revokeTallyConnector':
@@ -222,6 +222,7 @@ describe('what a screen reads by an action', () => {
 describe('what goes by the browser’s sign-in without an action', () => {
   /** Every place that asks who is signed in on the browser, and how it holds a page to its person. */
   const ASKS: Record<string, string> = {
+    'actions/signed-in.ts': 'the name of whoever is signed in, for the cover',
     'actions/support.ts': 'signedIn(): the actions, above',
     'actions/admin.ts': 'the id of the sign-in in use, beside signedIn()',
     'actions/auth.ts': 'signing in; a new password and the company switch call assertOwnForm()',
@@ -241,6 +242,7 @@ describe('what goes by the browser’s sign-in without an action', () => {
     'ask/route-deps.ts': 'asOpenedFor()',
     'auth/download-caller.ts':
       'the files by address: the salary sheet says whose page it is on, an order is not in the trail',
+    'components/shell/drawn-for.tsx': 'says for whom a page was drawn',
     'field-capture/route-deps.ts': 'the field app’s; no page calls it',
     'files/route-deps.ts': 'the field app’s; the pages upload by startUpload()',
     'screens/access.ts': 'a page, drawn for whoever is signed in',

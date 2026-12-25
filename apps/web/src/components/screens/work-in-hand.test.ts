@@ -25,8 +25,10 @@ class FakeField extends EventTarget {
 /** The page hears what happens to a field, as a listener that captures does. */
 class FakePage extends EventTarget {
   dialog = false;
-  querySelector() {
-    return this.dialog ? {} : null;
+  file = false;
+  querySelector(selector: string) {
+    const here = [this.dialog && '[role="dialog"]', this.file && '[data-holds-file]'];
+    return selector.split(', ').some((s) => here.includes(s)) ? {} : null;
   }
   tell(type: string, target: EventTarget) {
     const event = new Event(type);
@@ -115,6 +117,13 @@ describe('what a tab holds that would be lost', () => {
     type(new FakeField('input', 'text', '', '[role="dialog"]'), 'Asked for a call back');
     expect(workInHand()).toBe(true);
     page.dialog = false;
+    expect(workInHand()).toBe(false);
+  });
+
+  it('is a file on its way, whose uploader has emptied its own field', () => {
+    page.file = true;
+    expect(workInHand()).toBe(true);
+    page.file = false;
     expect(workInHand()).toBe(false);
   });
 

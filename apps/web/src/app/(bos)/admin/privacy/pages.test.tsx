@@ -1,7 +1,9 @@
 import { newId, type PermissionGrant, type PrivacyRequestDto } from '@shakti/contracts';
+import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErasureAfter, ErasureBefore } from '../../../../components/privacy/erasure-told';
 import { PrivacyCaseScreen } from '../../../../components/privacy/privacy-case-screen';
+import { DrawnFor } from '../../../../components/shell/drawn-for';
 
 // What a case's page hands to its screen when the records of an erasure can, and cannot, be read.
 // The answers are stand-ins; the read itself is proved on the database.
@@ -44,10 +46,12 @@ const request: Partial<PrivacyRequestDto> = {
 const read = { items: [], theirs: null };
 
 async function page(query: Record<string, string> = {}) {
-  const shown = await PrivacyCasePage({
+  const drawn = await PrivacyCasePage({
     params: Promise.resolve({ id }),
     searchParams: Promise.resolve({ company: '1', ...query }),
   });
+  expect(drawn.type).toBe(DrawnFor);
+  const shown = (drawn.props as { children: ReactElement }).children;
   expect(shown.type).toBe(PrivacyCaseScreen);
   return shown.props as Parameters<typeof PrivacyCaseScreen>[0];
 }
