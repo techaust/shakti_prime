@@ -295,7 +295,7 @@ export const recordWhatsAppTemplateStatus = defineCommand({
 });
 
 /** The audit row of a STOP or a START names the chat, never the number the word came from. */
-const withoutNumber = <I extends { waId?: string | undefined }>({ waId: _, ...rest }: I) => rest;
+const withoutNumber = <I extends { waId?: unknown }>(input: I) => ({ ...input, waId: undefined });
 
 /**
  * A STOP or a START whose chat was erased between the message and its handling. The word is put on

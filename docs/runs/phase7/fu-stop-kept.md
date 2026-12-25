@@ -152,12 +152,26 @@ Whoever writes `erase_privacy_subject()` again: keep `p_signs` and the call afte
 - A START that is a new customer's first word is greeted like any other.
 
 #### Checks
-On the way; the table comes with the last commit. So far, on this slot's used database: the whole db suite once (4,128 passed, 5 failed; those five files pass since), `stop-kept.test.ts` 32, `erased-chats`, `ready` and `lead-anonymise` 35. **The domain and web suites have not run whole, and the journey has not run at all.**
+Each through the lock.
+
+| Check | On | Result |
+|---|---|---|
+| Typecheck, every workspace; `format:check`; `copy-lint` | `7fa667e6d` | clean |
+| Unit tests | `7fa667e6d` | domain 4,964, web 6,679 (1 skipped), contracts 408, db 259, ui 313, the others green |
+| Whole lint | the commit of this table | clean; it found one unused name on `7fa667e6d`, mended here |
+| `pnpm build` with no `.env` | `29ea4b317` | passed |
+| `js-budget` | `29ea4b317` | **fails on eleven pages, and fails on the same eleven on `df0cac485`,** which I built to compare: `/converting`, `/calling`, `/leads/board`, `/inbox`, `/admin/privacy/[id]`, `/targets`, `/leads/new`, `/leads/walk-in`, `/settings/notifications`, `/inventory/returns`, `/admin/agents/runs`. Mine adds 0.1 kB to `/leads/new`, `/leads/walk-in` and `/admin/activity`. No limit raised. For the lead: they come from `join/two` |
+| `db:generate`, `db:docs`, `machines:docs` | `7fa667e6d` | nothing to migrate, no change |
+| By file, on this slot's used database | `89c9a99b0` | `stop-kept` 32; `erased-chats`, `ready`, `lead-anonymise` 35; the whole db suite once at `5a5b8cf30`: 4,128 passed, 5 failed, all five mended and green by file |
+| The secret scan | the diff at `9e539b04d` | gitleaks itself did not run here; I tried its general rule over the diff with a script of my own: nothing found |
+
+**Not run:** `pnpm test:security` whole, and any journey.
+
+**Pictures that change:** those of the public privacy notice, if there are any (one more entry under "How long we keep it"). The journey takes none.
 
 ### Where it stands
-**Built whole;** nothing is half changed. Under way on this machine: typecheck, format, lint, unit tests, build with no `.env`, page weights.
-**Not done:** `pnpm test:security` on an empty database; then, on another new one, the journey (`leads.spec.ts`, "a number that asked for no WhatsApp messages", with `customers`, `privacy` and `public`).
-**The slot's database** holds 0526 and 0527 as I applied them by hand: it must be made new for either.
-**Next step:** those two runs, then the table of checks and `report: fu-stop-kept done`.
+**Built whole;** nothing is half changed.
+**Not done, and why:** `pnpm test:security` needs an empty database, and the journeys another one after it: `leads` ("a number that asked for no WhatsApp messages"), `customers`, `privacy`, `public`, in light, dark and phone. The slot's database holds 0526 and 0527 as I applied them by hand, so it serves for neither.
+**Next step:** those two runs, what they find, then `report: fu-stop-kept done`.
 
 ## Review
