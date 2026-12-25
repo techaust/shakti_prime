@@ -1,6 +1,7 @@
 import { BarChart } from '@shakti/ui/bar-chart';
 import { Facts } from '@shakti/ui/facts';
 import { VisitScheduleIcon } from '@shakti/ui/icons';
+import { join } from '@shakti/ui/join';
 import { PlainTable } from '@shakti/ui/plain-table';
 import { Section } from '@shakti/ui/section';
 import { TodoItem } from '@shakti/ui/todo-list';
@@ -17,7 +18,7 @@ import { laneHref, projectsHref } from '../../screens/project-list';
 import { firstFailure } from '../../screens/result';
 import { scheduleHref, visitDayHref, visitHref } from '../../screens/visit-links';
 import { FailedPart } from './home-part';
-import { LINK } from './link';
+import { LINK, PRESS } from './link';
 import { readNow, readScheduleToday } from './reads';
 import { ScreenLink } from './screen-link';
 import { LineButton } from './waiting';
@@ -210,7 +211,7 @@ export async function Stages({ reach }: { reach: HomeReach }) {
             <ScreenLink
               opens={list !== undefined}
               href={laneHref({ flow: 'surya_ghar', key: lane.key }, query)}
-              className={LINK}
+              className={join(PRESS, 'text-accent-text')}
             >
               {names.has(lane.key as 'survey') ? names(lane.key as 'survey') : lane.title}
             </ScreenLink>
