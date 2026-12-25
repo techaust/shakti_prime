@@ -184,6 +184,10 @@ export const SHARED_WRITE_DEFINERS: Record<string, SharedWrite> = {
   import_vendors_undo: { rule: 'supplier', reason: SUPPLIERS },
   // Jobs and connectors.
   agent_demotion_check: { rule: 'platform', reason: "Demotes one company's own agent settings." },
+  anonymise_stale_chats: {
+    rule: 'platform',
+    reason: 'The words, files and number of chats of the company named, matched to no customer.',
+  },
   anonymise_stale_leads: { rule: 'platform', reason: ERASED },
   forget_phone_push_tokens: { rule: 'platform', reason: 'Phones of people of the company named.' },
   ingest_lead_write: { rule: 'platform', reason: CUSTOMER },

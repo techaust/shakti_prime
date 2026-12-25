@@ -571,7 +571,7 @@ describe('what the record says of the ones joined', () => {
     const mine = byId(kept.lead, joined.lead, plain.lead);
     const before = await everyRow(kept, joined, plain);
     const dry = await asPrincipal(workers, (context) => countStaleLeads(context, input));
-    expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, next: null });
+    expect(dry).toEqual({ entityId: 1, examined: 3, stale: 3, chats: 0, next: null });
     expect(await everyRow(kept, joined, plain)).toEqual(before);
 
     let requestId = '';

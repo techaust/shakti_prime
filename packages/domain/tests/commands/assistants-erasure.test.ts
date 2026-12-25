@@ -859,7 +859,7 @@ describe('only what is the person’s own', () => {
         recordId: talk.thread,
         closed: null,
         customer: null,
-        text: 'This is Anybody',
+        text: c.name,
       });
       expect(done.kept).toContainEqual({ record: 'chats', count: 1, reason: 'may_be_others' });
       expect(await everything(talk, made)).toEqual(before);
@@ -907,6 +907,9 @@ describe('only what is the person’s own', () => {
       const gone = await unmatched(c, 'Somebody Gone');
       const recent = await unmatched(busy);
       const matched = await unmatched(known);
+      const due = async () =>
+        (await asPrincipal(workers, (ctx) => countStaleLeads(ctx, lastBatch))).chats;
+      const others = await due();
       await old(c, gone.talk, true);
       await old(busy, recent.talk, true);
       await old(known, matched.talk, false);
@@ -922,11 +925,10 @@ describe('only what is the person’s own', () => {
         await everything(recent.talk, recent.made),
         await everything(matched.talk, matched.made),
       ];
-      const counted = await asPrincipal(workers, (ctx) => countStaleLeads(ctx, lastBatch));
-      expect(counted).toMatchObject({ examined: 0, chats: 1 });
+      expect(await due()).toBe(others + 1);
       expect((await placesOf(['Somebody Gone'])).length).toBeGreaterThan(0);
 
-      expect(await night()).toMatchObject({ examined: 0, chats: 1, failedChats: 0 });
+      expect(await night()).toMatchObject({ examined: 0, chats: others + 1, failedChats: 0 });
       expect(await placesOf(['Somebody Gone', c.phone.slice(1)])).toEqual([]);
       expect(await rowOf('whatsapp_threads', gone.talk.thread)).toMatchObject({ wa_id: null });
       expect(await rowOf('files', gone.talk.file)).toMatchObject({ bytes_pending: true });
