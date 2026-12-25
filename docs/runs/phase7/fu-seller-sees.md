@@ -155,9 +155,9 @@ Built in the cloud VM, Opus 5.6 at high. Skills loaded: `add-command`, `add-tabl
 
 - **Done:** joined with `join/two` twice (`cf86c7920`, then its state of 25-12-2026, evening, which the lead had `fix/fu-panels-after` in). The parts of the seller stand on the order's page (under the items) and on the customer's page (*Orders*; *Open now* counts the project of an order they sold, and never says there is none to whoever does not read every project). The claim's form is a `FormDialog`, as the new forms are. Help lines and tests with them.
 - **Green on the first join:** the slice's own suites with the claims' and the notices' (132); the six files that failed before (122); domain `tests/security` with `shared-writes` and `agent-refusals` (314); the db suite (4,118, the 2 others mended and green in their file); the web security files (1,303); the plans, as before the join; typecheck, lint of what changed, `format:check`, `copy-lint`, the build. The pages this slice changes are under their limits.
-- **Failed last, on the first join:** `js-budget` for 11 pages this slice does not change, and `palette.test.ts` for "integration health"; `join/two` has mended both since, so they are to be read again on the second join.
-- **Not done:** the checks on the second join; the journeys (never run); the whole security suite.
-- **Next step:** typecheck, unit tests, lint, build and `js-budget`; then the journeys, on a new, empty database.
+- **Green on the second join** (`9f3de9c47`, with `join/two` at `b80598ef2`): typecheck of all 12 workspaces, the build, `js-budget` with no limit raised (order 186.4 of 208 kB, customer 183.1 of 193), `format:check`, `copy-lint`.
+- **Not done:** the unit tests and the whole lint on the second join (running); the journeys (never run); the whole security suite.
+- **Next step:** the journeys, on a new, empty database.
 - **Not on GitHub:** nothing of the worktree. The slot's database (54332) holds old test rows; nothing in it is needed.
 
 ## Review
