@@ -251,6 +251,11 @@ export type DuplicateSideFactsDto = z.infer<typeof DuplicateSideFactsDto>;
 export const DuplicatePairDto = z
   .object({
     pair: DuplicateRowDto,
+    /**
+     * A customer of the pair is with a company outside the reader's request, so that the join would
+     * be refused (`merge_other_company`); the page says so in the place of its button.
+     */
+    otherCompany: z.boolean(),
     facts: z.object({ first: DuplicateSideFactsDto, second: DuplicateSideFactsDto }).strict(),
     /** Its place among the open pairs the reader sees; null once the pair is answered. */
     place: z

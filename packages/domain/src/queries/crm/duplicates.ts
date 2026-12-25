@@ -602,7 +602,8 @@ const MERGE_ORDER: MergeOrder = {
   direction: 'desc',
 };
 
-const mayMerge = (principal: Principal): boolean =>
+/** Whether the reader may join customers at all: the pair decides whether they may join these two. */
+export const mayMerge = (principal: Principal): boolean =>
   hasGrant(principal.permissions, 'crm.lead.merge', 'team') &&
   hasGrant(principal.permissions, 'crm.account.write', 'own');
 

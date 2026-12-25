@@ -33,6 +33,7 @@ export const ContactPhoneDto = z
     e164: E164Schema,
     isPrimary: z.boolean(),
     isWhatsapp: z.boolean(),
+    /** The number is on the do-not-disturb list, by whichever record says so (`app.phone_on_dnd()`). */
     isDnd: z.boolean(),
   })
   .strict();
@@ -76,6 +77,9 @@ export const CustomerLeadDto = z
     state: OpportunityStateSchema,
     ownerId: IdSchema.nullable(),
     ownerName: z.string().nullable(),
+    /** Where the lead's place is and when it came, which tell two of one kind of work apart. */
+    village: z.string().nullable(),
+    createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
     tags: z.array(z.object({ id: IdSchema, name: z.string() }).strict()),
     /** The kinds whose newest sizing is outside its limits with nobody to review it, and why. */

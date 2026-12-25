@@ -3,17 +3,24 @@ import {
   DuplicatePairDto,
   hasGrant,
   LoadDuplicatePairInput,
+  type DuplicateRowDto,
   type DuplicateSideDto,
   type DuplicateSideFactsDto,
   type Principal,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, count, eq, inArray, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { checkPermission, checkPerson } from '../../command/run-command';
 import type { CompanyRead } from '../across-companies';
 import { parseQueryInput } from '../parse-input';
 import { lastContactsOf } from './customer-work';
-import { comesFirst, loadPairCard, openPairPlaces } from './duplicates';
+import {
+  comesFirst,
+  customerPairScope,
+  loadPairCard,
+  mayMerge,
+  openPairPlaces,
+} from './duplicates';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -39,18 +46,57 @@ export async function loadDuplicatePairAcross(
       reason: 'duplicate_missing',
     });
   }
-  const { card, place, scope } = found;
+  const { place, scope } = found;
+  const joining = await joinedByWhom(principal, read, found.card);
+  const { pair: card } = joining;
   const factsOf = await read(scope, (ctx) => sideFacts(ctx, entityId, [card.first, card.second]));
   const open = await openPairPlaces(principal, read);
   const others = open.filter((pair) => pair.place.id !== candidateId);
   const next = others.find((pair) => comesFirst(place, pair.place)) ?? others.at(0);
   const at = open.findIndex((pair) => pair.place.id === candidateId);
   return DuplicatePairDto.parse({
-    pair: card,
+    ...joining,
     facts: { first: factsOf(card.first), second: factsOf(card.second) },
     place: at === -1 ? null : { number: at + 1, of: open.length },
     next: next === undefined ? null : { entityId: next.entityId, candidateId: next.place.id },
   });
+}
+
+/**
+ * Whether the join of an open pair would be refused for a company the reader is not working in
+ * (`app.pair_needs_other_company()`), asked in the scope the join would run in, so that the page
+ * says it before the press. For a team lead of several companies it is then a manager's work, as
+ * their card says of a customer they see in two.
+ */
+async function joinedByWhom(
+  principal: Principal,
+  read: CompanyRead,
+  pair: DuplicateRowDto,
+): Promise<{ pair: DuplicateRowDto; otherCompany: boolean }> {
+  const asks =
+    pair.kind === 'customer' &&
+    pair.state === 'open' &&
+    !pair.mergeByManager &&
+    mayMerge(principal);
+  if (!asks) return { pair, otherCompany: false };
+  const accountIds = [pair.first.accountId, pair.second.accountId];
+  const { scope, apart } = await customerPairScope(principal, read, {
+    entityId: pair.entityId,
+    accountIds,
+  });
+  const [answer] = await read(
+    scope,
+    async (ctx) =>
+      (await ctx.tx.execute(sql`
+        select app.pair_needs_other_company(${pair.first.accountId}::uuid,
+                                            ${pair.second.accountId}::uuid) as needs`)) as unknown as {
+        needs: boolean;
+      }[],
+  );
+  const needs = answer?.needs === true;
+  return apart && needs
+    ? { pair: { ...pair, mergeByManager: true }, otherCompany: false }
+    : { pair, otherCompany: needs };
 }
 
 /**

@@ -16,6 +16,7 @@ import type { AnyCommand } from '../../src/command/define-command';
 import { runCommand } from '../../src/command/run-command';
 import { createLead } from '../../src/commands/crm/create-lead';
 import { dismissDuplicate } from '../../src/commands/crm/duplicates';
+import { mergeCustomers } from '../../src/commands/crm/merges';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import type { CompanyRead } from '../../src/queries/across-companies';
 import { countCustomerViewsAcross } from '../../src/queries/crm/customer-views';
@@ -185,6 +186,43 @@ describe('loadDuplicatePairAcross', () => {
     ]);
     const listed = await asPrincipal(lead1, (ctx) => listDuplicates(ctx, { limit: 50 }));
     expect(listed.items.map((row) => row.id)).toEqual([pairs.sure, pairs.leads]);
+  });
+
+  it('says before the press that a customer of the pair is with a company the reader is not in', async () => {
+    const [m, n] = [await leadOf(caller, 1, 'Pair m'), await leadOf(caller, 1, 'Pair n')];
+    await pair('shared', 1, 40, { kind: 'customer', first: m.account.id, second: n.account.id });
+    const gm = await createTestPrincipal('general_manager', [1]);
+    const both = await createTestPrincipal('general_manager', [1, 2]);
+    expect((await load(gm, 1, pairs.shared)).otherCompany).toBe(false);
+    await asMigrator(
+      (q) => q`insert into account_entities (id, account_id, entity_id, owner_id, created_by)
+               values (${newId()}, ${n.account.id}, 2, ${abroad.id}, ${abroad.id})`,
+    );
+    const join = (who: Principal) =>
+      run(who, mergeCustomers, {
+        entityId: 1,
+        keptAccountId: m.account.id,
+        mergedAccountId: n.account.id,
+        candidateId: pairs.shared,
+      });
+    for (const who of [gm, lead1]) {
+      expect(await load(who, 1, pairs.shared)).toMatchObject({
+        otherCompany: true,
+        pair: { mergeByManager: false },
+      });
+    }
+    // As the join answers, where it is pressed all the same.
+    await expect(join(gm)).rejects.toMatchObject({ details: { reason: 'merge_other_company' } });
+    // One who works for both joins them; a lead of both teams is told whose work it is.
+    expect((await load(both, 1, pairs.shared)).otherCompany).toBe(false);
+    expect(await load(leadOfTwo, 1, pairs.shared)).toMatchObject({
+      otherCompany: false,
+      pair: { mergeByManager: true },
+    });
+    // A pair of leads is one company's, and one that is answered asks nothing.
+    expect((await load(gm, 1, pairs.leads)).otherCompany).toBe(false);
+    await run(gm, dismissDuplicate, { entityId: 1, candidateId: pairs.shared });
+    expect((await load(gm, 1, pairs.shared)).otherCompany).toBe(false);
   });
 
   it('is missing where the reader sees none, and refused to a caller and an agent', async () => {

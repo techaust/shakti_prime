@@ -800,12 +800,17 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // A company's package label files past their 30 days, which the hourly files sweep deletes,
       // the worker's only.
       'app.package_labels_due(text,timestamp with time zone,integer)',
+      // Whether a pair of customers can be joined only with a company outside the request, for the
+      // pair's page.
+      'app.pair_needs_other_company(uuid,uuid)',
       // FN3: the milestones the daily reminder job reads on the read-only pool for the platform
       // (finance.reminders.process, checked inside).
       'app.payment_reminders_due(smallint,date,smallint[],uuid,integer)',
       // DP1: a company's files an erasure deleted whose bytes are due, the worker's only.
       'app.pending_erased_files(smallint,integer,uuid[])',
       'app.person_leave_companies(uuid)',
+      // Whether a number is on the do-not-disturb list by any record that holds it, for the lists.
+      'app.phone_on_dnd(uuid)',
       // Which recordings on a timeline page its reader may play (T3, 0171).
       'app.playable_recordings(uuid[])',
       // The quote builder's lines' availability before the quote is made (H2).

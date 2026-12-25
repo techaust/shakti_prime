@@ -96,8 +96,16 @@ export const CustomerPeopleDto = z
       tierId: true,
       tierName: true,
     }),
-    /** The leads that carry a tag, and the tags that may go on one. */
-    tagged: z.array(CustomerLeadDto.pick({ id: true, pipelineName: true, tags: true })),
+    /** Every lead of theirs here with its tags, the newest change first, and the tags that may go on one. */
+    leads: z.array(
+      CustomerLeadDto.pick({
+        id: true,
+        pipelineName: true,
+        village: true,
+        createdAt: true,
+        tags: true,
+      }),
+    ),
     tags: z.array(TagDto),
   })
   .strict();

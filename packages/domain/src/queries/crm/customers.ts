@@ -315,55 +315,30 @@ export async function customerRows(
       name: r.name,
       type: r.type,
       ownerId: r.ownerId,
-      ...details(r.accountId, r.entityId, r.ownerId),
+      ...details(r.accountId, r.ownerId),
       ...facts(r.accountId, r.entityId),
     }),
   );
 }
 
-/** The owner contact, main phone, first site's village, owner name and open leads of a page. */
+/** The first site's village and the owner's name of a page. */
 async function rowDetails(
   ctx: Ctx,
-  page: readonly { accountId: string; entityId: number; ownerId: string | null }[],
+  page: readonly { accountId: string; ownerId: string | null }[],
 ) {
   const accountIds = [...new Set(page.map((r) => r.accountId))];
   const ownerIds = [...new Set(page.flatMap((r) => (r.ownerId === null ? [] : [r.ownerId])))];
-  const ac = schema.accountContacts;
-  const c = schema.contacts;
-  const ph = schema.contactPhones;
   const cs = schema.customerSites;
-  const o = schema.opportunities;
   const p = schema.principals;
-  const [contacts, villages, leads, owners] =
+  const [villages, owners] =
     accountIds.length === 0
-      ? [[], [], [], []]
+      ? [[], []]
       : await Promise.all([
-          ctx.tx
-            .select({ accountId: ac.accountId, name: c.name, phone: ph.e164 })
-            .from(ac)
-            .innerJoin(c, eq(c.id, ac.contactId))
-            .leftJoin(ph, and(eq(ph.contactId, c.id), eq(ph.isPrimary, true)))
-            .where(and(inArray(ac.accountId, accountIds), eq(ac.role, 'owner'))),
           ctx.tx
             .selectDistinctOn([cs.accountId], { accountId: cs.accountId, village: cs.village })
             .from(cs)
             .where(and(inArray(cs.accountId, accountIds), isNull(cs.archivedAt)))
             .orderBy(cs.accountId, cs.createdAt, cs.id),
-          ctx.tx
-            .select({
-              accountId: o.accountId,
-              entityId: o.entityId,
-              n: sql<number>`count(*)::int`,
-            })
-            .from(o)
-            .where(
-              and(
-                inArray(o.accountId, accountIds),
-                inArray(o.state, ['open', 'nurture']),
-                isNull(o.archivedAt),
-              ),
-            )
-            .groupBy(o.accountId, o.entityId),
           ownerIds.length === 0
             ? []
             : ctx.tx
@@ -371,16 +346,10 @@ async function rowDetails(
                 .from(p)
                 .where(inArray(p.id, ownerIds)),
         ]);
-  return (accountId: string, entityId: number, ownerId: string | null) => {
-    const contact = contacts.find((x) => x.accountId === accountId);
-    return {
-      contactName: contact?.name ?? null,
-      phoneLast4: contact?.phone == null ? null : contact.phone.slice(-4),
-      village: villages.find((x) => x.accountId === accountId)?.village ?? null,
-      ownerName: owners.find((x) => x.id === ownerId)?.name ?? null,
-      openLeads: leads.find((x) => x.accountId === accountId && x.entityId === entityId)?.n ?? 0,
-    };
-  };
+  return (accountId: string, ownerId: string | null) => ({
+    village: villages.find((x) => x.accountId === accountId)?.village ?? null,
+    ownerName: owners.find((x) => x.id === ownerId)?.name ?? null,
+  });
 }
 
 /**

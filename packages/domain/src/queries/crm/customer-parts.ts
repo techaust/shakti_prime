@@ -16,6 +16,7 @@ import {
   seesOrdersWithoutPrices,
 } from '../sales/orders-without-prices';
 import { requestCoversAllCompanies } from '../tax/tax-settings';
+import { phoneOnDndSql } from '../calls/consent';
 import { unreviewedSizings } from './latest-sizing';
 
 /*
@@ -197,7 +198,7 @@ export async function contactsWith(ctx: Ctx, accountId: string) {
       e164: ph.e164,
       isPrimary: ph.isPrimary,
       isWhatsapp: ph.isWhatsapp,
-      isDnd: ph.isDnd,
+      isDnd: phoneOnDndSql(ph.id),
     })
     .from(ph)
     .innerJoin(ac, eq(ac.contactId, ph.contactId))
@@ -246,6 +247,7 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere) {
   const pl = schema.pipelines;
   const ps = schema.pipelineStages;
   const p = schema.principals;
+  const cs = schema.customerSites;
   const ot = schema.opportunityTags;
   const tg = schema.tags;
   const leads = await ctx.tx
@@ -256,12 +258,15 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere) {
       state: o.state,
       ownerId: o.ownerId,
       ownerName: p.displayName,
+      village: cs.village,
+      createdAt: o.createdAt,
       updatedAt: o.updatedAt,
     })
     .from(o)
     .innerJoin(pl, eq(pl.id, o.pipelineId))
     .innerJoin(ps, eq(ps.id, o.stageId))
     .leftJoin(p, eq(p.id, o.ownerId))
+    .leftJoin(cs, eq(cs.id, o.siteId))
     .where(
       and(eq(o.accountId, here.account.id), eq(o.entityId, here.entityId), isNull(o.archivedAt)),
     )
@@ -281,6 +286,7 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere) {
   );
   return leads.map((l) => ({
     ...l,
+    createdAt: l.createdAt.toISOString(),
     updatedAt: l.updatedAt.toISOString(),
     tags: tags.filter((x) => x.opportunityId === l.id).map(({ id, name }) => ({ id, name })),
     unreviewedSizings: unreviewed

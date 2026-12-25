@@ -3,6 +3,7 @@ import { CallerPresenceSchema } from '../commands/crm/handover';
 import { SizingKindSchema } from '../crm/sizing';
 import { OpportunityStateSchema, SegmentSchema } from '../crm/enums';
 import { EntityIdSchema, IdSchema } from '../ids';
+import { CallBlockSchema } from './lead-list';
 import { LeadWaitDto } from './lead-page';
 import { SearchTextSchema } from './search-text';
 
@@ -72,11 +73,10 @@ export const BoardLeadDto = z
     sold: z.boolean(),
     /** The one thing the lead waits for, as its own page says it; null when nothing is due or set. */
     waitsFor: LeadWaitDto.nullable(),
-    /**
-     * The reader's right to call covers the lead, and it is not closed. The card's Call opens the
-     * lead, whose page says why a number may not be called.
-     */
+    /** The reader's right to call covers the lead, and it is not closed. */
     mayCall: z.boolean(),
+    /** Why the customer cannot be called, as the list has it; the card then offers no Call. */
+    callBlock: CallBlockSchema.nullable(),
     updatedAt: z.iso.datetime(),
   })
   .strict();

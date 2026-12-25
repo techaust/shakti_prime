@@ -231,6 +231,8 @@ export interface CustomerFacts {
   open: CustomerWorkDto | null;
   openCount: number;
   lastContact: LastContactDto | null;
+  /** The main number's last four digits, which tell two customers of one name apart. */
+  phoneLast4: string | null;
   callBlock: CallBlock | null;
   callLeadId: string | null;
 }
@@ -265,6 +267,7 @@ export async function customerFacts(
       open: work === undefined ? null : (details.get(work.id) ?? null),
       openCount: work?.n ?? 0,
       lastContact: contacts.get(key(accountId, entityId)) ?? null,
+      phoneLast4: customer?.phone?.slice(-4) ?? null,
       callBlock: customer === undefined ? 'no_number' : callBlockOf(customer),
       callLeadId: callable.get(key(accountId, entityId)) ?? null,
     };
@@ -275,6 +278,7 @@ const NO_FACTS: CustomerFacts = {
   open: null,
   openCount: 0,
   lastContact: null,
+  phoneLast4: null,
   callBlock: 'no_number',
   callLeadId: null,
 };

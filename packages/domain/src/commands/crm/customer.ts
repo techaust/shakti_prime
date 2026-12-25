@@ -185,7 +185,7 @@ export const updateAccount = defineCommand({
  * Refuses a number that belongs to a colleague's customer: it is that customer, not a number of
  * this one, and is routed as the lead form routes it (AUDIT M25). The lead form's number lock is
  * held in each company of the request first, so a lead typed at the same moment with the number
- * waits for this change, or this change for it.
+ * waits for this change, or this change for it, and then the number's own lock on this customer.
  */
 export async function holdFreeNumber(
   ctx: CommandContext,
@@ -195,6 +195,10 @@ export async function holdFreeNumber(
   for (const entityId of [...ctx.entityIds].sort((a, b) => a - b)) {
     await lockNewNumber(ctx.tx, phone, entityId);
   }
+  // Two people may add it to one customer from two companies, each holding the locks of their own.
+  await ctx.tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`customer-phone:${accountId}:${phone}`}, 0))`,
+  );
   const rows = (await ctx.tx.execute(
     sql`select app.contact_phone_status(${phone}::text, ${accountId}::uuid) as status`,
   )) as unknown as { status: 'clear' | 'held_by_other' }[];
@@ -270,7 +274,8 @@ export const updateContact = defineCommand({
       });
     }
 
-    for (const p of added) {
+    // In one order, so that two edits with the same numbers cannot wait for each other.
+    for (const p of [...added].sort((a, b) => (a.phone < b.phone ? -1 : 1))) {
       if (phones.some((q) => q.e164 === p.phone)) continue;
       await holdFreeNumber(ctx, input.accountId, p.phone);
     }

@@ -34,7 +34,7 @@ import {
   type SortKeys,
 } from '../keyset-sort';
 import { parseQueryInput } from '../parse-input';
-import { scopeFilter } from './list-leads';
+import { callBlockOf, customersOf, scopeFilter } from './list-leads';
 import { openLeadsByStage } from './open-leads';
 
 type BoardContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
@@ -444,7 +444,10 @@ async function placed(
   }));
 }
 
-/** The cards of a bounded set of leads, with their customers, villages and owners' names. */
+/**
+ * The cards of a bounded set of leads, with their customers, villages and owners' names. A card says
+ * whether the customer may be called, as the list does, and carries no phone number.
+ */
 async function cardsOf(
   ctx: BoardContext,
   rows: readonly CardRow[],
@@ -452,7 +455,7 @@ async function cardsOf(
 ): Promise<ReadonlyMap<string, BoardLeadDto>> {
   if (rows.length === 0) return new Map();
   // One transaction answers one statement at a time, so these run in turn.
-  const customers = await namesOf(
+  const customers = await customersOf(
     ctx,
     rows.map((r) => r.accountId),
   );
@@ -473,8 +476,8 @@ async function cardsOf(
   // is left out rather than shown half-empty, as the leads list does.
   return new Map(
     rows.flatMap((r) => {
-      const customerName = customers.get(r.accountId);
-      if (customerName === undefined) return [];
+      const customer = customers.get(r.accountId);
+      if (customer === undefined) return [];
       const state = OpportunityStateSchema.parse(r.state);
       return [
         [
@@ -485,7 +488,7 @@ async function cardsOf(
             stageId: r.stageId,
             state,
             accountId: r.accountId,
-            customerName,
+            customerName: customer.account.name,
             village: r.siteId === null ? null : (villages.get(r.siteId) ?? null),
             ownerId: r.ownerId,
             ownerName: r.ownerId === null ? null : (owners.get(r.ownerId) ?? null),
@@ -497,6 +500,7 @@ async function cardsOf(
             sold: sold.has(r.id),
             waitsFor: waits.get(r.id) ?? null,
             mayCall: (state === 'open' || state === 'nurture') && coversLead(ctx, 'calls.log', r),
+            callBlock: callBlockOf(customer),
             updatedAt: r.updatedAt.toISOString(),
           }),
         ] as const,
@@ -514,16 +518,6 @@ async function soldOf(ctx: BoardContext, ids: readonly string[]): Promise<Set<st
     .from(o)
     .where(and(inArray(o.id, [...ids]), leadSoldSql(o.id)));
   return new Set(rows.map((r) => r.id));
-}
-
-async function namesOf(ctx: BoardContext, ids: readonly string[]): Promise<Map<string, string>> {
-  if (ids.length === 0) return new Map();
-  const a = schema.accounts;
-  const rows = await ctx.tx
-    .select({ id: a.id, name: a.name })
-    .from(a)
-    .where(inArray(a.id, [...new Set(ids)]));
-  return new Map(rows.map((r) => [r.id, r.name]));
 }
 
 async function villagesOf(

@@ -116,12 +116,10 @@ export const CustomerRowDto = z
     entityId: EntityIdSchema,
     name: z.string(),
     type: AccountTypeSchema,
-    contactName: z.string().nullable(),
     phoneLast4: z.string().length(4).nullable(),
     village: z.string().nullable(),
     ownerId: IdSchema.nullable(),
     ownerName: z.string().nullable(),
-    openLeads: z.number().int().min(0),
     /** The most pressing thing open, and how many are; null and 0 when nothing is. */
     open: CustomerWorkDto.nullable(),
     openCount: z.number().int().min(0),
