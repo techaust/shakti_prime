@@ -154,8 +154,8 @@ export function PersonForm({
   const [opened] = useState(() => (employee === undefined ? NO_FACTS : factsOf(employee)));
   const nameIn = (list: readonly { id: string; name: string }[], id: string) =>
     list.find((one) => one.id === id)?.name ?? t('addedSince');
-  const known = <T extends { id: string; name: string }>(
-    list: readonly T[],
+  const known = (
+    list: readonly { id: string; name: string }[],
     id: string | null | undefined,
     name: string | null | undefined,
   ): readonly { id: string; name: string }[] =>

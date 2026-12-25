@@ -82,7 +82,7 @@ test.describe('your claims', () => {
     await expect(page).toHaveURL(/\/my-work\/claims$/);
 
     const row = rowOf(dataGrid(page, CLAIMS), `₹${rupees.toLocaleString('en-IN')}.50`);
-    await expect(row).toContainText('Your manager has it since');
+    await expect(row).toContainText(/With .+ since/);
     await expectNoAxeViolations(page);
 
     // Sent, it still opens for its person: read, with its receipt, and nothing to change.

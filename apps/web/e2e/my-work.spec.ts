@@ -120,7 +120,7 @@ test.describe('a tele-caller', () => {
 
   test('leave begun is not lost by leaving it, with no signal too', async ({ page, context }) => {
     await page.goto('/my-work/leave/new');
-    const note = await hydrated(page.getByLabel('Note for your manager'));
+    const note = await hydrated(page.getByLabel('Note for whoever answers it'));
     // A day chosen on the calendar stands in the boxes; a second one ends the leave.
     const days = page.getByRole('table', { name: /^The days of / });
     const open = days.locator('button:enabled');

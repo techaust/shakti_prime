@@ -6,7 +6,6 @@ import {
   type LeaveScreenDto,
   type LeaveToDecideDto,
   type PermissionGrant,
-  VisitsInTheWayDto,
 } from '@shakti/contracts';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pageMarkup } from '../../../screens/render-page';
@@ -31,9 +30,7 @@ const actions = vi.hoisted(() => ({
     getLeaveScreen: vi.fn(),
     readLeaveRequest: vi.fn(),
     readLeaveAway: vi.fn(),
-    readLeaveVisits: vi.fn(() =>
-      Promise.resolve({ ok: true, data: { visits: [], others: 0 } as VisitsInTheWayDto }),
-    ),
+    readLeaveVisits: vi.fn(() => Promise.resolve({ ok: true, data: { visits: [], others: 0 } })),
     approveLeave: vi.fn(),
     rejectLeave: vi.fn(),
     cancelLeave: vi.fn(),

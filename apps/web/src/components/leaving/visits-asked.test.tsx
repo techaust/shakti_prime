@@ -6,7 +6,6 @@ import {
   type VisitInTheWayDto,
   type VisitsInTheWayDto,
 } from '@shakti/contracts';
-import type { Route } from 'next';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { button, choose, click, mount, select, settled, unmount } from '../../testing/mount';
@@ -286,7 +285,7 @@ describe('somebody taken off a project', () => {
         chosen={[{ id: RAVI, name: 'Ravi' }]}
         roles={{}}
         name="Kamla Devi, Sikar"
-        back={{ href: '/projects' as Route, label: 'Kamla Devi, Sikar' }}
+        back={{ href: '/projects', label: 'Kamla Devi, Sikar' }}
         plans
       />,
     );

@@ -194,7 +194,7 @@ test.describe('as a tele-caller and her team lead, leave', () => {
     await expect(
       page.getByText(`${daysText(before - 1)} of your ${daysText(before)} of ${type} then remain.`),
     ).toBeVisible();
-    await page.getByLabel('Note for your manager').fill(note);
+    await page.getByLabel('Note for whoever answers it').fill(note);
     await expectNoAxeViolations(page);
     await page.getByRole('button', { name: 'Ask for 1 day' }).click();
     await expect(page.getByText('You asked for 1 day of leave.')).toBeVisible();
