@@ -110,7 +110,7 @@ describe('recordIsHere', () => {
 
   it('a customer of two companies is found in both, and in no third', async () => {
     const shared = matrix.rows.accounts.find(
-      (row) => row.entities.includes(1) && row.entities.includes(2),
+      (row) => row.entities?.includes(1) === true && row.entities.includes(2),
     );
     if (shared === undefined) throw new Error('no customer of two companies');
     const found = (entityId: number) =>
