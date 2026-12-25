@@ -64,6 +64,9 @@ Not yours: points 1 to 4, the payment gate, returns.
 | `inventory-home`, `line-availability`, `reader-parity`, `several-company-reads` of the domain | `59e683183` | passed |
 | lint, folder by folder (27 folders and files), 6 GB of heap | `59e683183` | 22 clean; four errors of this branch's tests and of `put-away.ts`, mended since; one of `join/two` (`record-search-candidates.test.ts`, its `187def5d7`) |
 | the plan of the put-away list, 4,000 receipts of 5 lines in one bin | `9507bebcc` | 287 ms for the statement that counts; the statement timeout before the mend |
+| typecheck domain, web; format:check; build; js-budget (199 pages, all within) | `e55ac64b9` | passed |
+| units of `components/dispatch` and `components/inventory` | `e55ac64b9` | 111 passed |
+| the whole security suite of `packages/db` | `9507bebcc` | 4,065 passed, 1 failed: `attendance-expenses.test.ts`, `join/two`'s, mended there by `187def5d7` |
 
 **Red, and why: none of it this branch's**
 - Seven of `receive-screen.test.tsx`: `join/two`'s, mended there by `187def5d7`.
@@ -72,11 +75,11 @@ Not yours: points 1 to 4, the payment gate, returns.
 - `shared-writes.test.ts` of the domain: `agents.inbox.complete` stands in no list. **Still so on `join/two`**, for whoever owns it there.
 - `check-doc-links.py`: this file's link to `fu-goods-and-money.md`, which stands on its own branch only.
 
-**Not run:** the whole `pnpm test:security` (running); build; js-budget; every journey; the last three rules below.
+**Not run:** the whole suites of domain and web (turbo stops at the one failure of db, so they run by themselves: `pnpm --filter @shakti/domain test:security`, `pnpm --filter web test:security`; running); every journey; the last three rules below.
 
 **Next, in this order** (all through `bash tools/integration/heavy.sh`)
-1. `pnpm test:security`.
-2. Typecheck of domain and web again, lint of the four mended files, then `NODE_OPTIONS=--max-old-space-size=4608 pnpm build` and `pnpm --filter web js-budget`.
+1. The two suites named above.
+2. A build, which the journeys run on: `NODE_OPTIONS=--max-old-space-size=4608 pnpm build`.
 3. `pnpm --filter web e2e:seed && pnpm --filter web exec playwright test kit-in-parts purchase-orders inventory-home`.
 
 **A fresh database:** the journeys want one, as the suites leave rows behind. `0511` and `0512` have run on 54333: a correction to either needs a fresh one too.

@@ -349,7 +349,13 @@ describe('leaving the page', () => {
     await show(line({ tracked: true, unit: 'nos', qty: '2.000' }));
     // Nothing is scanned: the link is the browser's to follow.
     const free = new MouseEvent('click', { bubbles: true, cancelable: true });
-    document.body.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    document.body.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+      },
+      { once: true },
+    );
     await acted(() => {
       back().dispatchEvent(free);
     });
