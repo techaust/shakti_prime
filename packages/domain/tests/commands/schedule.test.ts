@@ -3734,10 +3734,7 @@ describe('two people at the schedule at once', () => {
 describe('people who no longer work for the company', () => {
   /** Stops a person signing in, as `admin.user.suspend` leaves them. */
   const suspend = (who: Principal) =>
-    asMigrator(
-      (m) =>
-        m`update users set status = 'suspended' where id = ${who.id}`,
-    );
+    asMigrator((m) => m`update users set status = 'suspended' where id = ${who.id}`);
   const leaves = (who: Principal) =>
     asMigrator(
       (m) => m`delete from user_entity_roles where user_id = ${who.id} and entity_id = ${E}`,

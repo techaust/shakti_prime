@@ -107,7 +107,7 @@ export const SWEEP_RECORDS = {
   /** The same leave as if under way since yesterday, for the schedulers' list of time away. */
   awayUnderWay: at(0x69),
   /** Leave of the person over their visit of tomorrow, for whoever looks after the project. */
-  awayOverVisit: at(0x6a),
+  awayOverVisit: at(0x7a),
 } as const;
 
 /** The number and tokens the records carry, which the calls name. */

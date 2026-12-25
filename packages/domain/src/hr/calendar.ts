@@ -9,15 +9,17 @@ export async function namedHolidaysBetween(
   toDate: string,
 ): Promise<{ day: string; name: string }[]> {
   const h = schema.holidays;
-  return tx
-    .selectDistinctOn([h.onDate], { day: h.onDate, name: h.name })
-    .from(h)
-    .where(
-      sql`${h.onDate} between ${fromDate} and ${toDate}
+  return (
+    tx
+      .selectDistinctOn([h.onDate], { day: h.onDate, name: h.name })
+      .from(h)
+      .where(
+        sql`${h.onDate} between ${fromDate} and ${toDate}
           and (${h.entityId} is null or ${h.entityId} = ${entityId})`,
-    )
-    // The company's own name for a day the group keeps too.
-    .orderBy(asc(h.onDate), sql`${h.entityId} nulls last`);
+      )
+      // The company's own name for a day the group keeps too.
+      .orderBy(asc(h.onDate), sql`${h.entityId} nulls last`)
+  );
 }
 
 /**

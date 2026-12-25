@@ -40,6 +40,7 @@ import {
   suggestScheduleSlots,
   visitProjectsQuery,
 } from '../../src/queries/projects/schedule-board';
+import { visitBookedCheck, visitsOfStep } from '../../src/queries/projects/project-visits';
 import { addDays, istDay } from '../../src/projects/schedule';
 
 const PREFIX = 'PBX/%';
@@ -196,8 +197,11 @@ async function main(): Promise<void> {
        order by i.created_at limit 1`,
   );
   const [busy] = await asMigrator(
-    (m) => m<{ visit: string; project: string; crew: string }[]>`
-      select s.id::text as visit, s.project_id::text as project, s.crew_id::text as crew
+    (m) => m<
+      { visit: string; project: string; crew: string; step: string | null; stage: string | null }[]
+    >`
+      select s.id::text as visit, s.project_id::text as project, s.crew_id::text as crew,
+             s.milestone_id::text as step, s.subsidy_stage as stage
         from schedule_slots s join crews c on c.id = s.crew_id
        where c.name = 'PBX crew 7' and s.entity_id = 1 and s.starts_at > now() order by s.starts_at limit 1`,
   );
@@ -290,6 +294,20 @@ async function main(): Promise<void> {
   await time('Time away', manager, (ctx) => listUnavailability(ctx, { entityId: 1 }));
   await time('the board of the day', manager, (ctx) =>
     scheduleBoard(ctx, { entityId: 1, firstDay: today, days: 1 }),
+  );
+  await time('the board of the week', manager, (ctx) =>
+    scheduleBoard(ctx, { entityId: 1, firstDay: today, days: 7 }),
+  );
+  await time('the visits of a step, before its booking', manager, (ctx) =>
+    visitsOfStep(ctx, {
+      entityId: 1,
+      projectId: busy.project,
+      milestoneId: busy.step,
+      subsidyStage: busy.stage,
+    }),
+  );
+  await time('whether the customer hears of a booking', manager, (ctx) =>
+    visitBookedCheck(ctx, { entityId: 1, projectId: busy.project }),
   );
   await closeDb();
 }

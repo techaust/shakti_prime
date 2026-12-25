@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-146 types, 67 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+148 types, 69 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -159,6 +159,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
 | [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
 | [`projects.visit.cancelled`](#projectsvisitcancelled) | A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others. | `projects.slot.cancel`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
+| [`projects.visit.people_changed`](#projectsvisitpeople_changed) | A confirmed visit was taken from people, by moving it to somebody else or by taking them off its crew, or people joined its crew; each of them is told on their phones and in Notifications. Ids and the time only. | `projects.slot.move`, `projects.crew.save` | `POST /api/v1/workers/outbox/projects.visit.people_changed` (QStash URL group `evt-projects.visit.people_changed`) |
+| [`projects.visit.person_away`](#projectsvisitperson_away) | Leave was approved for a person who is on a visit still to come in those days; whoever looks after the project is told in Notifications. Ids and the visit's start only. | `projects.unavailability.record_leave` | `POST /api/v1/workers/outbox/projects.visit.person_away` (QStash URL group `evt-projects.visit.person_away`) |
 | [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
 | [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | `POST /api/v1/workers/outbox/projects.subsidy.stage_moved` (QStash URL group `evt-projects.subsidy.stage_moved`) |
 | [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
@@ -1190,6 +1192,23 @@ No fields apart from `v`.
 | `projectId` | id |
 | `cancelledBy` | id or null |
 | `visits` | list of object with `slotId`, `startsAt` |
+
+### projects.visit.people_changed
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `startsAt` | date and time (ISO 8601, UTC) |
+| `left` | list of ids |
+| `joined` | list of ids |
+
+### projects.visit.person_away
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `awayId` | id |
+| `startsAt` | date and time (ISO 8601, UTC) |
 
 ### crm.loan.created
 
