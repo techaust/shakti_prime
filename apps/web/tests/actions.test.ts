@@ -5,6 +5,7 @@ import {
   asMigrator,
   asOutboxPublisher,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -113,7 +114,7 @@ const { listQuotes } = await import('../src/actions/quotes');
 const { readCatalogueWrite } = await import('../src/actions/catalogue');
 const { searchPalette } = await import('../src/actions/search');
 const { saveContrast } = await import('../src/actions/profile');
-const { listPriceLists, listPrices, setPrice } = await import('../src/actions/pricing');
+const { readPriceLists, readPriceSheet, setPrice } = await import('../src/actions/pricing');
 const {
   clearSignInLock,
   getRoleGrants,
@@ -205,7 +206,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('drop the cached principal of a user whose roles change', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }]);
     ok(
       await setUserRoles({
@@ -357,7 +358,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('reset a lost authenticator app, drop the cached principal and tell the user once', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
       name: 'Meena',
@@ -386,7 +387,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('keep a reset when the notice email fails', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
       twoFactorEnabled: true,
     });
@@ -406,7 +407,7 @@ describe('server actions (AUDIT M41)', () => {
   });
 
   it('tell the user once when two resets race, and once for a form sent twice', async () => {
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const enrolled = async () => {
       const target = await createTestUser([{ entityId: 1, roleKey: 'accounts' }], {
         twoFactorEnabled: true,
@@ -1001,9 +1002,11 @@ describe('command and query actions answer a result, never a thrown error (revie
   });
 
   it('suspend and reactivate a person, and lift a sign-in lock', async () => {
-    const exec = await createTestPrincipal('executive');
+    const exec = await createTestExecutive();
     request.principal = exec;
-    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }]);
+    const target = await createTestUser([{ entityId: 1, roleKey: 'store_manager' }], {
+      password: true,
+    });
     const suspended = ok(await suspendUser({ userId: target.id }, crypto.randomUUID()));
     expect(suspended.status).toBe('suspended');
     const back = ok(await reactivateUser({ userId: target.id }, crypto.randomUUID()));
@@ -1088,7 +1091,7 @@ describe('command and query actions answer a result, never a thrown error (revie
     await expect(listTeamPeople({ teamId: newId() })).resolves.toEqual(refused);
     await expect(countOpenLeads({ userId: newId() })).resolves.toEqual(refused);
 
-    request.principal = await createTestPrincipal('executive');
+    request.principal = await createTestExecutive();
     const team = ok(await createTeam(wanted, crypto.randomUUID()));
     await expect(
       createTeam({ ...wanted, name: wanted.name.toUpperCase() }, crypto.randomUUID()),
@@ -1158,27 +1161,101 @@ describe('command and query actions answer a result, never a thrown error (revie
     });
   });
 
+  // A list typed down sends each changed price on its own, by the one command that sets a price.
+  it('save twenty prices one by one: a refused one saves none of itself and stops no other', async () => {
+    const executive = await createTestPrincipal('executive');
+    const tag = testTag(8).toLowerCase();
+    const tier = newId();
+    const list = newId();
+    const typed = Array.from({ length: 20 }, (_, n) => ({
+      itemId: newId(),
+      price: `${String(100 + n)}.50`,
+      key: crypto.randomUUID(),
+    }));
+    const refused = typed[9]?.itemId;
+    await asMigrator(async (m) => {
+      await m`insert into price_tiers (id, code, name) values (${tier}, ${`twenty_${tag}`}, ${`Twenty ${tag}`})`;
+      await m`insert into price_lists (id, tier_id, entity_id, version, effective_from)
+              values (${list}, ${tier}, 1, 1, '2090-01-01')`;
+      for (const [n, { itemId }] of typed.entries()) {
+        // The tenth stopped being sold while the page was open.
+        await m`insert into items (id, sku, name, category, hsn, unit, is_dcr, specs_json, is_active)
+                values (${itemId}, ${`TW-${tag}-${String(n)}`}, ${`Twenty ${tag} ${String(n)}`}, 'other', '8413', 'nos',
+                        false, '{}'::jsonb, ${itemId !== refused})`;
+      }
+    });
+    try {
+      request.principal = executive;
+      const saveAll = async () => {
+        const answers = [];
+        for (const { itemId, price, key } of typed) {
+          answers.push(await setPrice({ priceListId: list, itemId, price }, key));
+        }
+        return answers;
+      };
+      const stored = () =>
+        asMigrator(async (m) => ({
+          prices: await m<{ item_id: string; price: string }[]>`
+            select item_id, price from price_list_items where price_list_id = ${list} order by price`,
+          changes: await m<{ n: number }[]>`
+            select count(*)::int as n from price_change_log c join price_list_items p on p.id = c.price_list_item_id
+             where p.price_list_id = ${list}`,
+        }));
+      const saved = typed
+        .filter((t) => t.itemId !== refused)
+        .map(({ itemId, price }) => ({ item_id: itemId, price }));
+      // Sent again with the same keys, as after a lost answer: the same answers, and no second change.
+      for (const answers of [await saveAll(), await saveAll()]) {
+        for (const [n, answer] of answers.entries()) {
+          if (typed[n]?.itemId === refused) {
+            expect(answer).toEqual({ ok: false, error: 'price_item_missing' });
+          } else {
+            expect(ok(answer)).toMatchObject({ itemId: typed[n]?.itemId, price: typed[n]?.price });
+          }
+        }
+        const { prices, changes } = await stored();
+        expect(prices).toEqual(saved);
+        expect(changes[0]?.n).toBe(19);
+      }
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update price_lists set archived_at = now() where id = ${list}`;
+        await m`update price_tiers set is_active = false, archived_at = now() where id = ${tier}`;
+        await m`update items set is_active = false, archived_at = now() where sku like ${`TW-${tag}-%`}`;
+      });
+    }
+  });
+
   it('read price lists and prices, and keep price changes to an Executive', async () => {
     request.principal = await createTestPrincipal('tele_caller_cc', [1]);
-    const lists = ok(await listPriceLists());
+    const { lists } = ok(await readPriceLists({}));
     const list = lists[0];
     if (list !== undefined) {
-      const page = ok(await listPrices({ priceListId: list.id, limit: 2 }));
+      const page = ok(
+        await readPriceSheet({ priceListId: list.id, view: 'all', category: 'pump', limit: 2 }),
+      );
       expect(page.items.length).toBeLessThanOrEqual(2);
       for (const row of page.items) expect(row).not.toHaveProperty('cost');
       if (page.nextCursor !== null) {
-        const next = ok(await listPrices({ priceListId: list.id, cursor: page.nextCursor }));
-        const seen = new Set(page.items.map((r) => r.itemId));
-        for (const row of next.items) expect(seen.has(row.itemId)).toBe(false);
+        const next = ok(
+          await readPriceSheet({
+            priceListId: list.id,
+            view: 'all',
+            category: 'pump',
+            cursor: page.nextCursor,
+          }),
+        );
+        const seen = new Set(page.items.map((r) => r.id));
+        for (const row of next.items) expect(seen.has(row.id)).toBe(false);
       }
       const item = page.items[0];
       if (item !== undefined) {
         await expect(
-          setPrice({ priceListId: list.id, itemId: item.itemId, price: '100.00' }),
+          setPrice({ priceListId: list.id, itemId: item.id, price: '100.00' }),
         ).resolves.toEqual({ ok: false, error: 'forbidden' });
       }
     }
-    await expect(listPrices({ priceListId: 'nope' })).resolves.toMatchObject({
+    await expect(readPriceSheet({ priceListId: 'nope' })).resolves.toMatchObject({
       ok: false,
       error: 'validation_failed',
     });

@@ -136,13 +136,10 @@ async function ensureOrder(
 }
 
 /** The receipt paying the order in full, waiting unlinked in the review queue. */
-async function waitingReceipt(
-  project: ProjectName,
-  voucherNo: string,
-): Promise<{ id: string; version: number }> {
+async function waitingReceipt(project: ProjectName, voucherNo: string): Promise<string> {
   const guid = `5d2c9e10-3a4b-4c5d-8e6f-7a8b9c0d1e2f-${String(PROJECTS.indexOf(project) + 1)}`;
   return asMigrator(async (m) => {
-    const [row] = await m<{ id: string; version: number }[]>`
+    const [row] = await m<{ id: string }[]>`
       insert into tally_vouchers (id, entity_id, tally_company, connector_id, guid, alter_id, type, type_name,
                voucher_no, voucher_date, amount, is_cancelled, is_optional, payload_json, state,
                state_changed_at, received_at, updated_at)
@@ -151,9 +148,9 @@ async function waitingReceipt(
               false, false, '{}'::jsonb, 'unlinked', now(), now(), now())
       on conflict (guid) do update
          set state = 'unlinked', state_changed_at = now(), updated_at = now(), deleted_at = null
-      returning id, alter_id::int as version`;
+      returning id`;
     if (row === undefined) throw new Error('the journeys receipt was not written');
-    return row;
+    return row.id;
   });
 }
 
@@ -189,18 +186,12 @@ export async function ensureIncentiveJourneys(
     });
     // Accounts link the receipt that pays the second order in full; its part is released on the
     // order's payment.
-    const receipt = await waitingReceipt(project, seed.voucher);
+    const voucherId = await waitingReceipt(project, seed.voucher);
     await executeCommand(
       principalFor('accounts', [COMPANY], { id: accountsId }),
       { entityIds: [COMPANY] },
       linkVoucher,
-      {
-        entityId: COMPANY,
-        voucherId: receipt.id,
-        refType: 'sales_order',
-        refId: paidOrder,
-        shown: { version: receipt.version, amount: '10000.00', owed: '10000.00' },
-      },
+      { entityId: COMPANY, voucherId, refType: 'sales_order', refId: paidOrder },
     );
     const [paid] = await asOutboxPublisher(
       (p) => p<{ id: string }[]>`

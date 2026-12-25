@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { MoneySchema, SignedMoneySchema } from '../catalogue/enums';
 import { SegmentSchema } from '../crm/enums';
 import { SalesOrderStateSchema } from '../dto/sales-order';
-import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { CalendarDateSchema } from '../tax/engine';
 import { JobCostTypeSchema } from './expense-approval';
@@ -61,8 +60,6 @@ export const ListJobCostsInput = z
     segment: JobCostSegmentFilterSchema.optional(),
     engineerId: JobCostEngineerFilterSchema.optional(),
     state: SalesOrderStateSchema.optional(),
-    /** Part of the order's number, or of the customer's name as the caller reads customers. */
-    q: SearchTextSchema.optional(),
     cursor: z.string().max(200).optional(),
     limit: z.number().int().min(1).max(JOB_COST_PAGE_SIZE).default(JOB_COST_PAGE_SIZE),
   })
@@ -96,8 +93,6 @@ export const JobCostRollupDto = z
     /** The margin as a share of revenue in basis points (1 % is 100); null without revenue. */
     marginShareBp: z.number().int().nullable(),
     noRevenue: z.boolean(),
-    /** Without revenue because credit notes took back all that was billed, not for want of a bill. */
-    credited: z.boolean(),
     budgetIncomplete: z.boolean(),
   })
   .strict();
@@ -132,22 +127,6 @@ export const JobCostPageDto = z
   })
   .strict();
 export type JobCostPageDto = z.infer<typeof JobCostPageDto>;
-
-/**
- * The jobs that used more material than their budget, the furthest over first: the list's filters,
- * with a cursor of its own. A job without a full budget (none, or items that had no cost when it
- * was taken) is never over it.
- */
-export const ListJobsOverBudgetInput = ListJobCostsInput;
-export type ListJobsOverBudgetInput = z.input<typeof ListJobsOverBudgetInput>;
-
-export const JobsOverBudgetPageDto = JobCostPageDto.extend({
-  /** How many jobs of the period and filters are over: the rows of every page together. */
-  jobsOver: z.number().int().min(0),
-  /** How many jobs the period and filters hold in all. */
-  jobs: z.number().int().min(0),
-}).strict();
-export type JobsOverBudgetPageDto = z.infer<typeof JobsOverBudgetPageDto>;
 
 /** `/finance/job-costs/[orderId]`: one job's sheet. */
 export const GetJobCostInput = z
@@ -279,18 +258,12 @@ export const JobCostGroupDto = z
     jobs: z.number().int().min(0),
     costs: JobCostAmountsDto,
     totalCost: SignedMoneySchema,
-    /** Of the jobs with a full budget alone, as are the two beside it. */
     budget: MoneySchema,
-    budgetedMaterial: SignedMoneySchema,
     variance: SignedMoneySchema,
-    /** Of the jobs with revenue alone, as is the margin beside it: one credited in full is in neither. */
     revenue: SignedMoneySchema,
-    /** The revenue less the costs of the jobs it came from; `totalCost` counts every job's. */
     margin: SignedMoneySchema,
     marginShareBp: z.number().int().nullable(),
-    /** The jobs without revenue, and of those the ones credited in full. */
     noRevenueJobs: z.number().int().min(0),
-    creditedJobs: z.number().int().min(0),
     budgetIncompleteJobs: z.number().int().min(0),
   })
   .strict();

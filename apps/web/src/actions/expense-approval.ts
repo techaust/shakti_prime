@@ -3,7 +3,6 @@
 import {
   DecideExpenseClaimInput,
   ExportExpenseReimbursementInput,
-  ExportExpensesToPayInput,
   ListExpenseClaimsInput,
   ListExpenseReimbursementsInput,
   PreviewExpenseReimbursementInput,
@@ -17,16 +16,12 @@ import {
   type ExpenseReimbursementExportDto,
   type ExpenseReimbursementListDto,
   type ExpenseReimbursementPreviewDto,
-  CountExpenseClaimsInput,
-  type ExpenseClaimCountsDto,
-  type ExpensesToPayExportDto,
 } from '@shakti/contracts';
 import {
   accountsApproveExpenseClaim as accountsApproveCommand,
   executeCommand,
   executeQuery,
   exportExpenseReimbursement as exportCommand,
-  exportExpensesToPay as exportToPayCommand,
   listExpenseClaims as listClaimsQuery,
   listExpenseReimbursements as listRunsQuery,
   managerApproveExpenseClaim as managerApproveCommand,
@@ -35,7 +30,6 @@ import {
   reimburseExpenses as reimburseCommand,
   rejectExpenseClaim as rejectCommand,
   type AnyCommand,
-  countExpenseClaims as countExpenseClaimsQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
@@ -197,35 +191,4 @@ export async function exportExpenseReimbursement(
     rawInput,
     idempotencyKey,
   );
-}
-
-/** A month's list before it is paid: the claims the page shows, or a refusal when they changed. */
-export async function exportExpensesToPay(
-  rawInput: unknown,
-  idempotencyKey?: unknown,
-): Promise<ActionResult<ExpensesToPayExportDto>> {
-  return companyCommand(
-    'exportExpensesToPay',
-    ExportExpensesToPayInput,
-    exportToPayCommand,
-    rawInput,
-    idempotencyKey,
-  );
-}
-
-/** How many claims stand under each tab, and their sums. */
-export async function countExpenseClaims(
-  rawInput: unknown,
-): Promise<ActionResult<ExpenseClaimCountsDto>> {
-  return toResult('countExpenseClaims', async () => {
-    const principal = await signedIn();
-    const input = parseInput(CountExpenseClaimsInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => countExpenseClaimsQuery(context, input),
-      { name: 'countExpenseClaims' },
-    );
-  });
 }

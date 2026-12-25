@@ -1,6 +1,7 @@
 import { MY_EXPENSES_LIMIT, MyExpensesDto, type ExpenseCategory } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { onStaffSql } from '../../hr/on-staff';
 
 type QueryContext = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
@@ -20,7 +21,7 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
     .where(
       and(
         eq(e.userId, ctx.principal.id),
-        eq(e.active, true),
+        onStaffSql(e.leftOn),
         inArray(e.entityId, [...ctx.entityIds]),
       ),
     );
@@ -39,21 +40,6 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
           )
           .orderBy(desc(c.createdAt), desc(c.id))
           .limit(MY_EXPENSES_LIMIT);
-  const [toPay] = await ctx.tx
-    .select({
-      claims: sql<number>`count(*)::int`,
-      total: sql<string>`coalesce(sum(${c.total}), 0)::numeric(14,2)::text`,
-    })
-    .from(c)
-    .where(
-      and(
-        inArray(
-          c.employeeId,
-          own.map((o) => o.id),
-        ),
-        eq(c.state, 'approved'),
-      ),
-    );
   const l = schema.expenseLines;
   const lines =
     claims.length === 0
@@ -125,6 +111,5 @@ export async function getMyExpenses(ctx: QueryContext): Promise<MyExpensesDto> {
         rejectionReason: claim.rejectionReason,
         reimbursedAt: claim.reimbursedAt?.toISOString() ?? null,
       })),
-    toPay: toPay ?? { claims: 0, total: '0.00' },
   });
 }

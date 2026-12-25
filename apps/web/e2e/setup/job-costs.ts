@@ -6,8 +6,7 @@
 // R3's replacement cost and the supplier's credit on the delivered pump (warranty). FN5's writer
 // runs in Accounts' approval only, so its expense entry is written here as it writes it. A sales
 // invoice with GST and a credit note are linked to the order in Tally's mirror, and the seeded
-// field engineer has a visit on the project. A second order, whose pump was issued at more than its
-// budget, is the job over budget; it has no project and no bill. Fixed ids, so a run replaces the last. Every name and
+// field engineer has a visit on the project. Fixed ids, so a run replaces the last. Every name and
 // figure is a test value for these journeys alone.
 import { asMigrator, tierId } from '@shakti/db/testing';
 import { JOB_COST_JOURNEY as J } from '../support/users';
@@ -49,12 +48,6 @@ const INVOICE_LINK = id(0x0604);
 const CREDIT_LINK = id(0x0605);
 const SHA = 'f'.repeat(64);
 const PARTY = J.customer;
-// The second job, over its budget: an order of one pump whose issue cost more than planned.
-const OVER_LINE = id(0x0111);
-const OVER_SERIAL = id(0x0311);
-const OVER_PHOTO = id(0x0312);
-const OVER_DISPATCH = id(0x0314);
-const OVER_ISSUE = id(0x0317);
 
 /** Makes the job cost fixtures again. */
 export async function ensureJobCostJourneys(people: {
@@ -70,21 +63,21 @@ export async function ensureJobCostJourneys(people: {
       // The ledgers, costs, links and claims are never removed by a request; the seed's own go.
       await tx`set local session_replication_role = replica`;
       await tx`delete from job_cost_entries
-                where so_id in (${J.orderId}, ${J.over.orderId}) or project_id = ${J.projectId} or id::text like ${like}`;
-      await tx`delete from job_budgets where sales_order_id in (${J.orderId}, ${J.over.orderId})`;
+                where so_id = ${J.orderId} or project_id = ${J.projectId} or id::text like ${like}`;
+      await tx`delete from job_budgets where sales_order_id = ${J.orderId}`;
       await tx`delete from reconciliation_links where id::text like ${like}`;
       await tx`delete from tally_vouchers where id::text like ${like}`;
       await tx`delete from tally_connectors where id = ${CONNECTOR}`;
       await tx`delete from principals where id = ${CONNECTOR}`;
       await tx`delete from warranty_claim_costs where claim_id = ${CLAIM}`;
       await tx`delete from warranty_claims where id = ${CLAIM}`;
-      await tx`delete from stock_movement_costs where movement_id in (${ISSUE}, ${OVER_ISSUE})`;
-      await tx`delete from stock_movements where id in (${ISSUE}, ${OVER_ISSUE})`;
+      await tx`delete from stock_movement_costs where movement_id = ${ISSUE}`;
+      await tx`delete from stock_movements where id = ${ISSUE}`;
       await tx`delete from dispatch_serials where id = ${DISPATCH_SERIAL}`;
       await tx`delete from dispatch_lines where id = ${DISPATCH_LINE}`;
-      await tx`delete from dispatches where id in (${DISPATCH}, ${OVER_DISPATCH})`;
-      await tx`delete from serials where id in (${FAILED}, ${REPLACEMENT}, ${OVER_SERIAL})`;
-      await tx`delete from files where id in (${PHOTO}, ${RECEIPT}, ${OVER_PHOTO})`;
+      await tx`delete from dispatches where id = ${DISPATCH}`;
+      await tx`delete from serials where id in (${FAILED}, ${REPLACEMENT})`;
+      await tx`delete from files where id in (${PHOTO}, ${RECEIPT})`;
       await tx`delete from project_cost_lines where project_id = ${J.projectId}`;
       await tx`delete from expense_lines where id = ${EXPENSE_LINE}`;
       await tx`delete from expense_claims where id = ${EXPENSE_CLAIM}`;
@@ -92,8 +85,8 @@ export async function ensureJobCostJourneys(people: {
       await tx`delete from schedule_slots where id = ${SLOT}`;
       await tx`delete from project_milestones where project_id = ${J.projectId}`;
       await tx`delete from projects where id = ${J.projectId}`;
-      await tx`delete from sales_order_lines where sales_order_id in (${J.orderId}, ${J.over.orderId})`;
-      await tx`delete from sales_orders where id in (${J.orderId}, ${J.over.orderId})`;
+      await tx`delete from sales_order_lines where sales_order_id = ${J.orderId}`;
+      await tx`delete from sales_orders where id = ${J.orderId}`;
       await tx`set local session_replication_role = origin`;
 
       // The customer, the supplier, a hub of the seed's own and a costed pump.
@@ -263,45 +256,6 @@ export async function ensureJobCostJourneys(people: {
           values (${linkId}, ${e}, ${voucherId}, 1, ${J.orderId}, 'sales_order', ${J.orderId}, 'manual',
                   ${applied}, ${by})`;
       }
-
-      // The second job: the same pump, budgeted at ₹30,000, issued at ₹34,500. No project, no bill.
-      await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id,
-                 tier_id, place_of_supply_state, supply_kind, subtotal, cgst, sgst, igst, tax_total,
-                 round_off, grand_total, created_by)
-        values (${J.over.orderId}, ${e}, ${J.over.soNo}, '2098-99', ${ACCOUNT}, 'farm', ${SITE},
-                ${tierId('retail')}, '08', 'intra', 50000, 4500, 4500, 0, 9000, 0, 59000, ${by})`;
-      await tx`insert into sales_order_lines (id, entity_id, sales_order_id, position, item_id, sku,
-                 description, unit, qty, unit_price, hsn, tax_rate_id, tax_rate_pct, taxable_value,
-                 cgst, sgst, igst, line_total)
-        values (${OVER_LINE}, ${e}, ${J.over.orderId}, 1, ${ITEM}, 'JRN-JOB-PUMP',
-                'Journey job cost pump', 'nos', 1, 50000, '8413', ${RATE}, 18.00, 50000, 4500, 4500, 0,
-                59000)`;
-      await tx`update sales_orders set state = 'confirmed', state_changed_at = now(),
-                 confirmed_at = now(), confirmed_by = ${by}
-                where id = ${J.over.orderId}`;
-      await tx`set local session_replication_role = replica`;
-      await tx`insert into serials (id, entity_id, item_id, serial_no, state, account_id, site_id,
-                 delivered_at, warranty_until, created_by)
-        values (${OVER_SERIAL}, ${e}, ${ITEM}, 'JRN-JOB-0911', 'with_customer', ${ACCOUNT}, ${SITE},
-                now(), (now() + interval '24 months')::date, ${by})`;
-      await tx`insert into files (id, entity_id, purpose, bucket, key, name, content_type, size, sha256,
-                 status, created_by)
-        values (${OVER_PHOTO}, ${e}, 'arrival_photo', 'journeys', ${`journeys/${OVER_PHOTO}`},
-                'arrival.jpg', 'image/jpeg', 1, ${SHA}, 'ready', ${by})`;
-      await tx`insert into dispatches (id, entity_id, dispatch_no, kind, sales_order_id, from_warehouse_id,
-                 state, vehicle_no, consignment_value, departed_at, delivered_at, arrival_photo_file_id,
-                 created_by, updated_by)
-        values (${OVER_DISPATCH}, ${e}, ${J.over.dispatchNo}, 'delivery', ${J.over.orderId}, ${HUB},
-                'delivered', 'RJ14AB1234', 59000, now(), now(), ${OVER_PHOTO}, ${by}, ${by})`;
-      await tx`insert into stock_movements (id, entity_id, item_id, serial_id, from_bin_id, qty, reason,
-                 ref_type, ref_id, batch_id, moved_by)
-        values (${OVER_ISSUE}, ${e}, ${ITEM}, ${OVER_SERIAL}, ${DISPATCH_BIN}, 1, 'issue', 'dispatch',
-                ${OVER_DISPATCH}, ${OVER_ISSUE}, ${by})`;
-      await tx`update sales_orders set state = 'dispatched', state_changed_at = now()
-                where id = ${J.over.orderId}`;
-      await tx`set local session_replication_role = origin`;
-      await tx`insert into stock_movement_costs (movement_id, entity_id, unit_cost)
-        values (${OVER_ISSUE}, ${e}, 34500.0000)`;
     }),
   );
 }

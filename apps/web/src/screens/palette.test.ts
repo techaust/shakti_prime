@@ -393,7 +393,7 @@ const EVERYDAY: Record<string, Partial<Record<string, readonly StaffRoleKey[]>>>
   invoice: { orders: STAFF_ROLE_KEYS.filter((role) => role !== 'hr_admin') },
   salary: {
     'hr-salary-sheets': ['executive', 'accounts', 'hr_admin'],
-    'my-incentives': [
+    'hr-incentives': [
       'general_manager',
       'sales_team_lead',
       'tele_caller_cc',

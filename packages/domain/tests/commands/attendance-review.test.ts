@@ -28,7 +28,6 @@ import {
 import type { AttendanceDay } from '../../src/hr/attendance-day';
 import { attendancePerson, loadAttendanceDays } from '../../src/hr/attendance-load';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
-import { heldCommand, meets } from '../held-command';
 
 afterAll(closeDb);
 
@@ -291,45 +290,6 @@ describe('a day changes only once approved', () => {
       marks: ['regularised'],
       regularisationId: both.id,
     });
-  });
-
-  it('refuses an approval that turns the day round, the request asked while the last was accepted', async () => {
-    const date = '2026-11-25';
-    const at = (time: string) => `${date}T${time}:00+05:30`;
-    await checkIn(asker, `${date} 09:00:00`);
-    const first = await run<RegularisationDto>(
-      asker.principal,
-      requestRegularisation,
-      ask(asker, date, { checkInAt: at('15:00'), checkOutAt: at('19:00') }),
-    );
-    // On two connections: while the approval is not committed, the check-out is asked against 09:00.
-    const { waited, other: second } = await meets(
-      await heldCommand(lead.principal, approveRegularisation, { id: first.id }),
-      () =>
-        run<RegularisationDto>(
-          asker.principal,
-          requestRegularisation,
-          ask(asker, date, { checkInAt: null, checkOutAt: at('12:00') }),
-        ),
-    );
-    expect(waited).toBe(true);
-    const id = second?.id;
-    await expect(run(lead.principal, approveRegularisation, { id })).rejects.toMatchObject({
-      code: 'conflict',
-      details: {
-        reason: 'regularisation_times_backwards',
-        dayTimes: { checkInAt: '2026-11-25T09:30:00.000Z', checkOutAt: '2026-11-25T06:30:00.000Z' },
-      },
-    });
-    expect(await dayOf(asker.principal, asker, date)).toMatchObject({
-      status: 'late',
-      minutesWorked: 240,
-      regularisationId: first.id,
-    });
-    // It still waits, and is turned down like any other.
-    expect(
-      await run<RegularisationDto>(lead.principal, rejectRegularisation, { id, note: 'Ask again' }),
-    ).toMatchObject({ state: 'rejected' });
   });
 
   it('audits the person, the day, the times, the reason and the state', async () => {

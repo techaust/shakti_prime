@@ -188,17 +188,6 @@ export type SalarySheetDownloadDto = z.infer<typeof SalarySheetDownloadDto>;
 export const SalarySheetPayeeDto = z.object({ userId: IdSchema, name: z.string() }).strict();
 export type SalarySheetPayeeDto = z.infer<typeof SalarySheetPayeeDto>;
 
-/** The most people each warning names; its count covers everyone. */
-export const SALARY_SHEET_WARNING_NAMES = 50;
-
-/** A person a warning is about. */
-export const SalarySheetWarningPersonDto = z
-  .object({ employeeId: IdSchema, name: z.string() })
-  .strict();
-export type SalarySheetWarningPersonDto = z.infer<typeof SalarySheetWarningPersonDto>;
-
-const WarningPeople = z.array(SalarySheetWarningPersonDto).max(SALARY_SHEET_WARNING_NAMES);
-
 /** What to look at before making the sheet; only a payee not on the staff list refuses it. */
 export const SalarySheetWarningsDto = z
   .object({
@@ -209,10 +198,6 @@ export const SalarySheetWarningsDto = z
     /** Requests to correct a day of the month still waiting for a decision. */
     waitingRegularisations: z.number().int().min(0),
     payeesNotOnStaff: z.array(SalarySheetPayeeDto),
-    /** The people the three counts above are about, each once, by name. */
-    undecided: WarningPeople,
-    noShift: WarningPeople,
-    waiting: WarningPeople,
   })
   .strict();
 export type SalarySheetWarningsDto = z.infer<typeof SalarySheetWarningsDto>;

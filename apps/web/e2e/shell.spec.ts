@@ -936,8 +936,8 @@ test.describe("the person's menu", () => {
       await page.goto('/home');
       await (await accountButton(page)).click();
       await page.getByRole('menuitem', { name: 'My work' }).click();
-      await expect(page).toHaveURL(/\/my-work$/);
-      const tabs = page.getByRole('navigation', { name: 'Pages of your own work' });
+      await expect(page).toHaveURL(/\/hr\/leave$/);
+      const tabs = page.getByRole('navigation', { name: 'Pages of My work' });
       await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);
       // No line of this role's menu holds them, so the person's button is marked.
       if (!isPhone()) {
@@ -946,8 +946,8 @@ test.describe("the person's menu", () => {
           'true',
         );
       }
-      await (await hydrated(tabs.getByRole('link', { name: 'Claims' }))).click();
-      await expect(page).toHaveURL(/\/my-work\/claims$/);
+      await (await hydrated(tabs.getByRole('link', { name: 'Expenses' }))).click();
+      await expect(page).toHaveURL(/\/expenses/);
       await expectNoAxeViolations(page);
     });
   });

@@ -16,16 +16,11 @@ import {
 import {
   entrySourceKey,
   jobCostHref,
-  jobCostPlace,
+  jobCostParams,
   jobCostsHref,
-  jobPeriod,
   marginShareText,
-  namesDays,
-  periodDays,
-  periodMonths,
 } from './job-costs';
 
-const TODAY = '2026-12-24';
 const ENGINEER = '01990000-0000-7000-8000-0000000000aa';
 
 describe('the job costs page', () => {
@@ -39,86 +34,63 @@ describe('the job costs page', () => {
 
   it('reads what the address asks for, and leaves out what it cannot use', () => {
     expect(
-      jobCostPlace(
+      jobCostParams(
         {
           view: 'engineer',
-          period: '2026-11',
+          from: '2026-11-01',
+          to: '2026-11-30',
           segment: 'farmer_pumps',
           engineer: ENGINEER,
           state: 'dispatched',
+          cursor: 'abc',
         },
         false,
-        TODAY,
       ),
     ).toEqual({
       view: 'engineer',
-      period: { key: '2026-11', from: '2026-11-01', to: '2026-11-30' },
+      from: '2026-11-01',
+      to: '2026-11-30',
       segment: 'farmer_pumps',
       engineerId: ENGINEER,
       state: 'dispatched',
+      cursor: 'abc',
     });
-    // The jobs over their budget come first; totals by company are for a reader of every company.
-    expect(jobCostPlace({}, true, TODAY).view).toBe('over');
-    expect(jobCostPlace({ view: 'jobs' }, true, TODAY).view).toBe('jobs');
-    expect(jobCostPlace({ view: 'company' }, false, TODAY).view).toBe('over');
-    expect(jobCostPlace({ view: 'company' }, true, TODAY).view).toBe('company');
-    expect(jobCostPlace({ view: 'nonsense' }, true, TODAY).view).toBe('over');
-    expect(
-      jobCostPlace({ segment: 'shops', engineer: 'x', state: 'lost', period: 'ever' }, true, TODAY),
-    ).toMatchObject({
-      period: undefined,
-      segment: undefined,
-      engineerId: undefined,
-      state: undefined,
-    });
-    expect(jobCostPlace({ segment: 'none', engineer: 'none' }, true, TODAY)).toMatchObject({
-      segment: 'none',
-      engineerId: 'none',
-    });
-  });
-
-  it('answers an older link that names two days', () => {
+    // Totals by company are for a reader of every company only.
+    expect(jobCostParams({ view: 'company' }, false).view).toBe('jobs');
+    expect(jobCostParams({ view: 'company' }, true).view).toBe('company');
+    expect(jobCostParams({ view: 'nonsense' }, true).view).toBe('jobs');
     // A period longer than a year, reversed, or with one day only falls back to this month.
-    for (const days of [
+    for (const period of [
       { from: '2025-01-01', to: '2026-01-02' },
       { from: '2026-02-01', to: '2026-01-01' },
       { from: '2026-02-01' },
       { from: 'yesterday', to: '2026-01-01' },
     ]) {
-      expect(jobCostPlace(days, true, TODAY).period).toBeUndefined();
+      const read = jobCostParams(period, true);
+      expect(read.from).toBeUndefined();
+      expect(read.to).toBeUndefined();
     }
-    const old = { view: 'segment', from: '2025-01-01', to: '2026-01-01' };
-    expect(namesDays(old)).toBe(true);
-    const place = jobCostPlace(old, true, TODAY);
-    expect(place.period).toMatchObject({ from: '2025-01-01', to: '2026-01-01' });
-    // Its new address names the same days and is not an older one any more.
-    const href = jobCostsHref('2', place);
-    expect(href).toBe('/finance/job-costs?company=2&view=segment&period=2025-01-01_2026-01-01');
-    const query = Object.fromEntries(new URL(href, 'http://localhost').searchParams);
-    expect(namesDays(query)).toBe(false);
-    expect(jobCostPlace(query, true, TODAY)).toEqual(place);
-  });
-
-  it('offers periods the server takes', () => {
-    expect(periodMonths('2026-02-10').slice(0, 3)).toEqual(['2026-01', '2025-12', '2025-11']);
-    expect(jobPeriod('last3', TODAY)).toMatchObject({ from: '2026-10-01', to: TODAY });
-    expect(jobPeriod('last12', TODAY)).toMatchObject({ from: '2026-01-01', to: TODAY });
-    expect(jobPeriod('2026-02', TODAY)).toMatchObject({ from: '2026-02-01', to: '2026-02-28' });
-    expect(jobPeriod('2024-02', TODAY)).toBeUndefined();
-    // The last day of a month of a leap year, when the running year is at its longest.
-    const longest = jobPeriod('last12', '2028-02-29');
-    expect(periodDays(longest?.from ?? '', longest?.to ?? '')).toBeLessThanOrEqual(
-      JOB_COST_PERIOD_MAX_DAYS,
-    );
+    expect(jobCostParams({ from: '2025-01-01', to: '2026-01-01' }, true)).toMatchObject({
+      from: '2025-01-01',
+      to: '2026-01-01',
+    });
+    expect(jobCostParams({ segment: 'shops', engineer: 'x', state: 'lost' }, true)).toMatchObject({
+      segment: undefined,
+      engineerId: undefined,
+      state: undefined,
+    });
+    expect(jobCostParams({ segment: 'none', engineer: 'none' }, true)).toMatchObject({
+      segment: 'none',
+      engineerId: 'none',
+    });
   });
 
   it('writes the addresses back', () => {
-    expect(jobCostsHref('2', { view: 'jobs', segment: 'none' })).toBe(
-      '/finance/job-costs?company=2&view=jobs&segment=none',
+    expect(jobCostsHref(2, { view: 'jobs', segment: 'none' })).toBe(
+      '/finance/job-costs?company=2&segment=none',
     );
-    expect(jobCostsHref(undefined, { view: 'over' })).toBe('/finance/job-costs');
-    expect(jobCostsHref(undefined, { view: 'engineer', period: jobPeriod('2026-11', TODAY) })).toBe(
-      '/finance/job-costs?view=engineer&period=2026-11',
+    expect(jobCostsHref(1, { view: 'engineer', from: '2026-11-01', to: '2026-11-30' })).toBe(
+      '/finance/job-costs?company=1&view=engineer&from=2026-11-01&to=2026-11-30',
     );
     expect(jobCostHref(1, ENGINEER)).toBe(`/finance/job-costs/${ENGINEER}?company=1`);
   });

@@ -4,14 +4,11 @@ import {
   RecordStockValuationInput,
   ReviseStockValuationInput,
   StockValuationCheckDto,
-  type MoneyChangeDto,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, desc, eq } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { defineCommand, type Requirement } from '../../command/define-command';
-import { raced } from '../../command/raced';
-import { toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { readStockValuation } from '../../queries/inventory/stock';
 import { monthEndOf, readStockValuationHistory } from '../../queries/finance/stock-valuation';
@@ -72,39 +69,8 @@ async function readBack(
 }
 
 /**
- * The refusal of a month that a colleague recorded or corrected since the page was read: with what
- * is recorded now and by whom, as the month's own page says it, so the person can go on from there.
- */
-async function monthMoved(
-  ctx: CommandContext,
-  { entityId, month }: { entityId: number; month: string },
-  reason: 'stock_check_exists' | 'stock_check_corrected',
-): Promise<DomainError> {
-  const [now] = (await readStockValuationHistory(ctx, { entityId, month })).versions;
-  return new DomainError('conflict', `the check of ${month} is not as it was shown`, {
-    reason,
-    ...(now === undefined
-      ? {}
-      : {
-          changed: {
-            what: 'month_stock',
-            version: now.version,
-            bosValue: now.bosValue,
-            tallyValue: now.tallyValue,
-            note: now.note,
-            by: now.recordedByName,
-          } satisfies MoneyChangeDto,
-        }),
-  });
-}
-
-/** One version of a month is written once: the second of two at once is told of the first. */
-const VERSION_UNIQUE = 'stock_valuation_checks_version_unique';
-
-/**
  * `finance.stock_valuation.record`: the first check of a company's month, once the month is over.
- * The BOS value is read now, at the close of the month's last day, and kept as read; the person set
- * Tally's figure beside the one they were shown, so another one is refused, not kept.
+ * The BOS value is read now, at the close of the month's last day, and kept as read.
  */
 export const recordStockValuation = defineCommand({
   name: 'finance.stock_valuation.record',
@@ -116,21 +82,18 @@ export const recordStockValuation = defineCommand({
   output: StockValuationCheckDto,
   auditInput: ({ entityId, month }) => ({ entityId, month }),
   auditFields: ['monthEnd', 'version'],
-  constraintReasons: { [VERSION_UNIQUE]: 'stock_check_exists' },
+  constraintReasons: { stock_valuation_checks_version_unique: 'stock_check_exists' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const monthEnd = closedMonthEnd(ctx, input.month);
     if ((await currentVersion(ctx, input.entityId, monthEnd)) !== undefined) {
-      throw await monthMoved(ctx, input, 'stock_check_exists');
-    }
-    const valuation = await readStockValuation(ctx, { entityId: input.entityId, asOf: monthEnd });
-    if (toPaise(valuation.total) !== toPaise(input.shownValue)) {
-      throw new DomainError('conflict', `the stock of ${input.month} is not worth what was shown`, {
-        reason: 'stock_value_changed',
+      throw new DomainError('conflict', `month ${input.month} is already checked`, {
+        reason: 'stock_check_exists',
       });
     }
+    const valuation = await readStockValuation(ctx, { entityId: input.entityId, asOf: monthEnd });
     const id = newId();
-    const first = {
+    await ctx.tx.insert(t).values({
       id,
       entityId: input.entityId,
       monthEnd,
@@ -140,13 +103,7 @@ export const recordStockValuation = defineCommand({
       tallySource: 'entered',
       note: input.note ?? null,
       createdBy: ctx.principal.id,
-    };
-    await raced(
-      ctx,
-      VERSION_UNIQUE,
-      () => ctx.tx.insert(t).values(first),
-      () => monthMoved(ctx, input, 'stock_check_exists'),
-    );
+    });
     ctx.audit({
       aggregateType: 'stock_valuation_check',
       aggregateId: id,
@@ -160,7 +117,7 @@ export const recordStockValuation = defineCommand({
 /**
  * `finance.stock_valuation.revise`: a corrected Tally figure or note for a month already checked,
  * as the next version, with the reason. Refused when the version corrected is no longer the
- * current one, with what a colleague made of it. The BOS value is carried over as first recorded; every earlier version is kept.
+ * current one. The BOS value is carried over as first recorded; every earlier version is kept.
  */
 export const reviseStockValuation = defineCommand({
   name: 'finance.stock_valuation.revise',
@@ -172,7 +129,7 @@ export const reviseStockValuation = defineCommand({
   output: StockValuationCheckDto,
   auditInput: ({ entityId, month, version }) => ({ entityId, month, version }),
   auditFields: ['monthEnd', 'version'],
-  constraintReasons: { [VERSION_UNIQUE]: 'stock_check_corrected' },
+  constraintReasons: { stock_valuation_checks_version_unique: 'concurrent_change' },
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const monthEnd = monthEndOf(input.month);
@@ -183,11 +140,13 @@ export const reviseStockValuation = defineCommand({
       });
     }
     if (current.version !== input.version) {
-      throw await monthMoved(ctx, input, 'stock_check_corrected');
+      throw new DomainError('conflict', `check of ${input.month} moved past ${input.version}`, {
+        reason: 'concurrent_change',
+      });
     }
     const id = newId();
     const version = current.version + 1;
-    const next = {
+    await ctx.tx.insert(t).values({
       id,
       entityId: input.entityId,
       monthEnd,
@@ -198,13 +157,7 @@ export const reviseStockValuation = defineCommand({
       note: input.note ?? null,
       reviseReason: input.reason,
       createdBy: ctx.principal.id,
-    };
-    await raced(
-      ctx,
-      VERSION_UNIQUE,
-      () => ctx.tx.insert(t).values(next),
-      () => monthMoved(ctx, input, 'stock_check_corrected'),
-    );
+    });
     ctx.audit({
       aggregateType: 'stock_valuation_check',
       aggregateId: id,

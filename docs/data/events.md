@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-146 types, 67 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+148 types, 68 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -144,6 +144,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | `POST /api/v1/workers/outbox/hr.leave.approved` (QStash URL group `evt-hr.leave.approved`) |
 | [`hr.leave.changed`](#hrleavechanged) | HR cancelled approved leave, all of it or its last days: the request and the person on the staff. | `hr.leave.withdraw` | `POST /api/v1/workers/outbox/hr.leave.changed` (QStash URL group `evt-hr.leave.changed`) |
 | [`hr.employee.sign_in_changed`](#hremployeesign_in_changed) | The sign-in on a person's staff record was linked, changed or taken away. | `hr.employee.update` | `POST /api/v1/workers/outbox/hr.employee.sign_in_changed` (QStash URL group `evt-hr.employee.sign_in_changed`) |
+| [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
+| [`hr.employee.reinstated`](#hremployeereinstated) | HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed. | `hr.employee.leaving.cancel`, `hr.employee.reinstate` | none |
 
 ### projects
 
@@ -151,7 +153,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 |---|---|---|---|
 | [`projects.visit_people.changed`](#projectsvisit_peoplechanged) | A person's role in a company, a crew they are in, or the visits given to them changed, or a visit of theirs moved, so their leave may have to come on the schedule or go off it. | `admin.user.role.set`, `projects.crew.save`, `projects.slot.propose`, `projects.slot.move`, `projects.slot.cancel`, `projects.slot.done`, `projects.visit.book`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit_people.changed` (QStash URL group `evt-projects.visit_people.changed`) |
 | [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step. | `projects.project.draft`, `projects.project.create` | `POST /api/v1/workers/outbox/projects.project.drafted` (QStash URL group `evt-projects.project.drafted`) |
-| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step. | `projects.milestone.complete` | `POST /api/v1/workers/outbox/projects.project.milestone_completed` (QStash URL group `evt-projects.project.milestone_completed`) |
+| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step. | `projects.milestone.complete`, `projects.qc.signoff` | `POST /api/v1/workers/outbox/projects.project.milestone_completed` (QStash URL group `evt-projects.project.milestone_completed`) |
 | [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
@@ -182,9 +184,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`admin.user.invited`](#adminuserinvited) | A person was invited with a role; the server action then mails the link to set a password. | `admin.user.invite` | none |
-| [`admin.user.suspended`](#adminusersuspended) | A person was suspended and signed out everywhere. | `admin.user.suspend` | none |
+| [`admin.user.suspended`](#adminusersuspended) | The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere. | `admin.user.suspend`, `hr.sign_in.close_left` | none |
 | [`admin.user.two_factor_reset`](#adminusertwo_factor_reset) | A person's lost authenticator app was removed and they were signed out everywhere. | `admin.user.two_factor.reset` | none |
-| [`admin.user.reactivated`](#adminuserreactivated) | A suspended person may sign in again. | `admin.user.reactivate` | none |
+| [`admin.user.reactivated`](#adminuserreactivated) | A closed sign-in was opened again: the person may sign in, or use their invitation. | `admin.user.reactivate` | none |
 | [`admin.user.roles_changed`](#adminuserroles_changed) | A person's roles in the request's companies were replaced and they were signed out everywhere. | `admin.user.role.set` | none |
 | [`admin.team.created`](#adminteamcreated) | A team was made in a company, with nobody in it yet. | `admin.team.create` | none |
 | [`admin.team.renamed`](#adminteamrenamed) | A team was given another name, which everything that names it shows at once. | `admin.team.rename` | none |
@@ -494,6 +496,18 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | `employeeId` | id |
 
 ### hr.employee.sign_in_changed
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
+### hr.employee.left
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
+### hr.employee.reinstated
 
 | Field | Type |
 |---|---|

@@ -114,11 +114,7 @@ export async function PeopleToday({ reach }: { reach: HomeReach }) {
   const link =
     others.length > 0 || !reach.opens(company.entityId, 'hr-attendance-team') ? undefined : (
       <Link
-        href={teamAttendanceHref({
-          company: String(company.entityId),
-          date: day,
-          month: day.slice(0, 7),
-        })}
+        href={teamAttendanceHref({ company: company.entityId, date: day, month: day.slice(0, 7) })}
       >
         {t('link')}
       </Link>

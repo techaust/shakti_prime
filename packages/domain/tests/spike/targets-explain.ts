@@ -20,12 +20,12 @@ import {
 } from '@shakti/db/testing';
 import { sql } from 'drizzle-orm';
 import {
-  dealerPositionsSql,
   heldOrdersSql,
   pipelineByStageSql,
   responseTimeSql,
   salesThisMonthSql,
 } from '../../src/queries/home/home';
+import { dealerPositionsSql } from '../../src/queries/sales/dealer-credit';
 import { periodBounds, periodStartOn } from '../../src/sales/targets';
 import { teamQueueCountsSql } from '../../src/queries/calls/call-queue';
 import {
@@ -215,7 +215,11 @@ async function main() {
     salesThisMonthSql([1, 2, 3, 4], month.from, month.to),
   );
   await explain('orders held for credit, Accounts', accounts, heldOrdersSql([E]));
-  await explain('dealer credit positions, Accounts', accounts, dealerPositionsSql([E]));
+  await explain(
+    'dealer credit positions, Accounts',
+    accounts,
+    dealerPositionsSql({ entityIds: [E] }),
+  );
 
   await clean();
   await closeDb();

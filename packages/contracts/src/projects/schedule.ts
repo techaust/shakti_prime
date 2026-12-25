@@ -136,9 +136,23 @@ export const ProposeSlotInput = z
   });
 export type ProposeSlotInput = z.input<typeof ProposeSlotInput>;
 
+/** What the board showed of a visit whoever confirms it: when it is and who goes. */
+export const SlotAsRead = z.object({
+  startsAt: z.iso.datetime(),
+  endsAt: z.iso.datetime(),
+  engineerId: IdSchema.nullable(),
+  crewId: IdSchema.nullable(),
+});
+export type SlotAsRead = z.infer<typeof SlotAsRead>;
+
 /** `projects.slot.confirm`: a proposed visit, checked again for conflicts as it is confirmed. */
 export const ConfirmSlotInput = z
-  .object({ entityId: EntityIdSchema, slotId: IdSchema, ...override })
+  .object({
+    entityId: EntityIdSchema,
+    slotId: IdSchema,
+    ...override,
+    seen: SlotAsRead.strict().optional(),
+  })
   .strict();
 export type ConfirmSlotInput = z.input<typeof ConfirmSlotInput>;
 

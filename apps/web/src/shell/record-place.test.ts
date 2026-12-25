@@ -28,6 +28,10 @@ const NO_RECORD = [
   '/reports/[report]',
   // An item is the group's; its card opens in the company chosen (`addressAfterSwitch()`).
   '/inventory/stock/[entityId]/[itemId]',
+  // Items and kits are the group's: their pages open in every company.
+  ...['/catalogue', '/price-master'].flatMap((base) =>
+    ['items', 'kits'].flatMap((kind) => [`${base}/${kind}/[id]`, `${base}/${kind}/[id]/edit`]),
+  ),
 ];
 
 describe('the pages of one record', () => {
@@ -36,13 +40,8 @@ describe('the pages of one record', () => {
     expect(pages.length).toBeGreaterThan(20);
     const unknown = pages.filter(
       (page) =>
-        askedRecord(
-          page
-            .replace('[entityId]', '2')
-            .replace('[kind]', 'check-in')
-            .replaceAll(/\[[a-zA-Z]+\]/g, ID),
-          '',
-        )?.id !== ID,
+        askedRecord(page.replace('[entityId]', '2').replaceAll(/\[[a-zA-Z]+\]/g, ID), '')?.id !==
+        ID,
     );
     expect(unknown).toEqual([]);
   });

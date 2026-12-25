@@ -1,5 +1,3 @@
-import type { CheckInReviewCause } from '@shakti/contracts';
-
 /**
  * The geofence check of a check-in (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): pure, so
  * the command and its tests share it. A check-in is never refused for where it was; it is marked
@@ -68,25 +66,4 @@ export function measureCheckIn(
     withinGeofence,
     needsReview: !withinGeofence || point.accuracyM > nearest.place.radiusM,
   };
-}
-
-/** What a check-in marked for review carries of why. */
-export interface ReviewedCheckIn {
-  /** The phone sent where it was. */
-  placed: boolean;
-  distanceM: number | null;
-  withinGeofence: boolean;
-  /** Its time is later than the office's own clock allows. */
-  clockAhead: boolean;
-}
-
-/**
- * Why a check-in was marked for review, the first that applies: what `measureCheckIn()` found, or
- * the phone's clock. Inside the radius with the clock right, only the fix was not precise enough.
- */
-export function checkInReviewCause(c: ReviewedCheckIn): CheckInReviewCause {
-  if (!c.placed) return 'no_place';
-  if (c.distanceM === null) return 'nothing_to_measure';
-  if (!c.withinGeofence) return 'outside';
-  return c.clockAhead ? 'clock_ahead' : 'imprecise';
 }

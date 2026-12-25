@@ -38,7 +38,3 @@ export function incentivesHref(
   const cursor = extra.cursor === undefined ? '' : `&cursor=${extra.cursor}`;
   return `/hr/incentives?company=${String(entityId)}&month=${month}${payee}${cursor}`;
 }
-
-/** A number of units as people read it: `3`, `2.5`, `12.275`. */
-export const unitsText = (value: string): string =>
-  value.includes('.') ? value.replace(/\.?0+$/, '') : value;

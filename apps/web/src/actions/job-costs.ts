@@ -7,15 +7,12 @@ import {
   type JobCostPageDto,
   type JobCostSheetDto,
   type JobCostSummaryDto,
-  ListJobsOverBudgetInput,
-  type JobsOverBudgetPageDto,
 } from '@shakti/contracts';
 import {
   executeQuery,
   getJobCost as getJobCostQuery,
   listJobCosts as listJobCostsQuery,
   readJobCostSummary as readJobCostSummaryQuery,
-  listJobsOverBudget as listJobsOverBudgetQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { parseInput, requestMeta, signedIn } from './support';
@@ -70,23 +67,6 @@ export async function readJobCostSummary(
       },
       (context) => readJobCostSummaryQuery(context, input),
       { name: 'readJobCostSummary' },
-    );
-  });
-}
-
-/** One company's jobs of the period that used more material than their budget. */
-export async function listJobsOverBudget(
-  rawInput: unknown,
-): Promise<ActionResult<JobsOverBudgetPageDto>> {
-  return toResult('listJobsOverBudget', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ListJobsOverBudgetInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => listJobsOverBudgetQuery(context, input),
-      { name: 'listJobsOverBudget' },
     );
   });
 }

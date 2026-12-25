@@ -16,4 +16,4 @@ The staff of your companies, with their shift, manager and leave.
 - Only HR sees a person's phone number.
 - A cancelled day that is over, with no check-in, counts as Absent, on the salary sheet too.
 - When leave is cut short, the days that stay are counted again with today's holidays and shift. The rest go back to the balance.
-- Shifts, holidays and kinds of leave are set on their own screens.
+- Shifts, holidays and leave types are set on their own screens.

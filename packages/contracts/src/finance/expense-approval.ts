@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { DateOnlySchema } from '../api/common';
 import { ExpenseCategorySchema } from '../api/expenses';
 import { MoneySchema } from '../catalogue/enums';
-import { SearchTextSchema } from '../dto/search-text';
 import { EntityIdSchema, IdSchema } from '../ids';
 import { ExpenseClaimStateSchema } from './expenses';
 import { StockCheckMonthSchema } from './stock-valuation';
@@ -24,15 +23,7 @@ export type JobCostType = z.infer<typeof JobCostTypeSchema>;
 export const EXPENSE_REJECTION_REASON_MIN = 3;
 export const EXPENSE_REJECTION_REASON_MAX = 300;
 
-/** The two steps a claim waits at: its manager's, then Accounts'. */
-export const EXPENSE_CLAIM_STEPS = ['submitted', 'manager_approved'] as const;
-export const ExpenseClaimStepSchema = z.enum(EXPENSE_CLAIM_STEPS);
-export type ExpenseClaimStep = z.infer<typeof ExpenseClaimStepSchema>;
-
-/**
- * `finance.expense.claim.manager_approve` and `.accounts_approve`: one claim's next step. Each names
- * the step the person was asked about by itself.
- */
+/** `finance.expense.claim.manager_approve` and `.accounts_approve`: one claim's next step. */
 export const DecideExpenseClaimInput = z
   .object({
     id: IdSchema,
@@ -46,8 +37,6 @@ export const RejectExpenseClaimInput = z
   .object({
     id: IdSchema,
     entityId: EntityIdSchema,
-    /** The step the claim stood at when the person was asked; once it has moved on, nothing is done. */
-    step: z.enum(EXPENSE_CLAIM_STEPS, { error: 'page_opened_before' }),
     reason: z.string().trim().min(EXPENSE_REJECTION_REASON_MIN).max(EXPENSE_REJECTION_REASON_MAX),
   })
   .strict();
@@ -75,32 +64,13 @@ export type ExpenseClaimDecisionDto = z.infer<typeof ExpenseClaimDecisionDto>;
 export const ExpenseMonthSchema = StockCheckMonthSchema;
 
 /**
- * A plain digest of a list of claims, each with its sum (`claimsFingerprint()` in the domain): the
- * page, the file downloaded from it and the payment work it out alike, so two lists with the same
- * one are the same claims at the same sums. It is no secret and grants nothing.
- */
-export const ClaimsFingerprintSchema = z.string().regex(/^[a-p]{12}$/);
-
-/** The claims to be paid as the person was shown them. */
-export const ShownClaimsSchema = z
-  .object({
-    fingerprint: ClaimsFingerprintSchema,
-    claimCount: z.number().int().nonnegative(),
-    total: MoneySchema,
-  })
-  .strict();
-export type ShownClaims = z.infer<typeof ShownClaimsSchema>;
-
-/**
  * `finance.expense.reimburse`: pays a company's month, once it is over in India: every claim
- * approved before the next month began and not yet paid. `shown` only decides whether to go on:
- * when the claims found are not those, nothing is paid (`expense_month_changed`).
+ * approved before the next month began and not yet paid.
  */
 export const ReimburseExpensesInput = z
   .object({
     entityId: EntityIdSchema,
     month: ExpenseMonthSchema,
-    shown: ShownClaimsSchema,
   })
   .strict();
 export type ReimburseExpensesInput = z.infer<typeof ReimburseExpensesInput>;
@@ -145,32 +115,10 @@ export type ExpenseReimbursementExportRow = z.infer<typeof ExpenseReimbursementE
 export const ExpenseReimbursementExportDto = z
   .object({
     reimbursement: ExpenseReimbursementDto,
-    /** Of the claims the run paid: the one the list held when it was downloaded before. */
-    fingerprint: ClaimsFingerprintSchema,
     rows: z.array(ExpenseReimbursementExportRow),
   })
   .strict();
 export type ExpenseReimbursementExportDto = z.infer<typeof ExpenseReimbursementExportDto>;
-
-/**
- * `finance.expense.to_pay.export`: the list a month is paid from, before it is paid. The file holds
- * the claims the person was shown, or none (`expense_month_changed`).
- */
-export const ExportExpensesToPayInput = ReimburseExpensesInput;
-export type ExportExpensesToPayInput = z.infer<typeof ExportExpensesToPayInput>;
-
-export const ExpensesToPayExportDto = z
-  .object({
-    entityId: EntityIdSchema,
-    month: ExpenseMonthSchema,
-    monthEnd: DateOnlySchema,
-    claimCount: z.number().int().positive(),
-    total: MoneySchema,
-    fingerprint: ClaimsFingerprintSchema,
-    rows: z.array(ExpenseReimbursementExportRow),
-  })
-  .strict();
-export type ExpensesToPayExportDto = z.infer<typeof ExpensesToPayExportDto>;
 
 /**
  * Finance › Expense claims (`/finance/expenses`): a company's claims past their draft, by view.
@@ -188,33 +136,19 @@ export const EXPENSE_APPROVAL_VIEWS = [
 export const ExpenseApprovalViewSchema = z.enum(EXPENSE_APPROVAL_VIEWS);
 export type ExpenseApprovalView = z.infer<typeof ExpenseApprovalViewSchema>;
 
-/**
- * What `listExpenseClaims` lists: a view, or `others`, the claims that wait for someone other than
- * the caller (submitted or approved by the manager, and not in the caller's `waiting`), the
- * caller's own included, oldest first. The two together are every claim not yet decided that the
- * caller reads, each once.
- */
-export const ExpenseClaimListSchema = z.enum([...EXPENSE_APPROVAL_VIEWS, 'others']);
-export type ExpenseClaimList = z.infer<typeof ExpenseClaimListSchema>;
-
 export const EXPENSE_APPROVAL_PAGE_LIMIT = 50;
 
 export const ListExpenseClaimsInput = z
   .object({
     entityId: EntityIdSchema,
-    view: ExpenseClaimListSchema,
-    /** Part of the name of the person who sent the claim. */
-    q: SearchTextSchema.optional(),
+    view: ExpenseApprovalViewSchema,
     /** The last row of the page before, as `nextCursor` gave it. */
     cursor: z.string().max(80).nullable().default(null),
   })
   .strict();
 export type ListExpenseClaimsInput = z.input<typeof ListExpenseClaimsInput>;
 
-/**
- * One claim in the approvers' list: whose, what for, when sent, its total, how many lines are over
- * their limit and whether every line has a limit and is within it.
- */
+/** One claim in the approvers' list: whose, when sent, its total and how many lines are over. */
 export const ExpenseApprovalRowDto = z
   .object({
     id: IdSchema,
@@ -223,11 +157,7 @@ export const ExpenseApprovalRowDto = z
     state: ExpenseClaimStateSchema,
     submittedAt: z.iso.datetime(),
     total: MoneySchema,
-    /** The kinds of spend on the claim, each once, in the catalogue's order. */
-    categories: z.array(ExpenseCategorySchema),
     overLimitLines: z.number().int().nonnegative(),
-    /** Every spend has a limit and none is over it; false while a spend has none. */
-    withinLimits: z.boolean(),
     /** The caller's own claim: never theirs to decide. */
     mine: z.boolean(),
   })
@@ -241,28 +171,6 @@ export const ExpenseApprovalPageDto = z
   })
   .strict();
 export type ExpenseApprovalPageDto = z.infer<typeof ExpenseApprovalPageDto>;
-
-/** The three tabs of Expense claims: how many claims each lists for the caller, and their total. */
-export const CountExpenseClaimsInput = z
-  .object({ entityId: EntityIdSchema, q: SearchTextSchema.optional() })
-  .strict();
-export type CountExpenseClaimsInput = z.input<typeof CountExpenseClaimsInput>;
-
-export const ExpenseClaimSumDto = z
-  .object({ claims: z.number().int().nonnegative(), total: MoneySchema })
-  .strict();
-export type ExpenseClaimSumDto = z.infer<typeof ExpenseClaimSumDto>;
-
-export const ExpenseClaimCountsDto = z
-  .object({
-    entityId: EntityIdSchema,
-    waiting: ExpenseClaimSumDto,
-    others: ExpenseClaimSumDto,
-    /** Approved by Accounts and not yet paid (the view `approved`). */
-    toPay: ExpenseClaimSumDto,
-  })
-  .strict();
-export type ExpenseClaimCountsDto = z.infer<typeof ExpenseClaimCountsDto>;
 
 /** `/finance/expenses/[id]`: one claim as its approvers see it. */
 export const ReadExpenseClaimInput = z.object({ id: IdSchema, entityId: EntityIdSchema }).strict();
@@ -344,8 +252,6 @@ export const ExpenseReimbursementPreviewDto = z
     paid: z.boolean(),
     claimCount: z.number().int().nonnegative(),
     total: MoneySchema,
-    /** Of all the month's claims to be paid, not only those listed. */
-    fingerprint: ClaimsFingerprintSchema,
     claims: z.array(
       z
         .object({

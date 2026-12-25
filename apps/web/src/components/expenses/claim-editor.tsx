@@ -1,9 +1,10 @@
 'use client';
 
-import type { ExpenseClaimDto, MyExpensesDto } from '@shakti/contracts';
+import type { ExpenseCategory, ExpenseClaimDto, MyExpensesDto } from '@shakti/contracts';
 import {
   Button,
   DateInput,
+  EmptyState,
   Field,
   firstFocusable,
   Input,
@@ -14,97 +15,64 @@ import {
   type UploadControls,
   type UploadResult,
 } from '@shakti/ui';
-import { AddIcon } from '@shakti/ui/icons';
-import { RadioField } from '@shakti/ui/radio-field';
-import { CircleAlert, CircleCheck } from 'lucide-react';
+import { CircleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { createExpenseClaim, submitExpenseClaim, updateExpenseClaim } from '../../actions/expenses';
 import { EXPENSE_CATEGORIES, EXPENSE_CLAIM_MAX_LINES } from '../../screens/contract-values';
 import { fileTypeKey, sizeParts } from '../../screens/files';
-import { formatDate, formatRupees, formatTime, moneyFromTyped } from '../../screens/format';
-import { istDate } from '../../screens/attendance';
-import { istToday } from '../../screens/ist';
-import { MY_CLAIMS_HREF, myClaimHref } from '../../screens/my-work';
+import { moneyFromTyped } from '../../screens/format';
 import { useSayError } from '../../i18n/use-error-words';
 import type { UploadLimitView } from '../companies/branding-dialog';
 import { sendFile } from '../files/send-file';
-import { useFieldFailure } from '../screens/failure';
-import { FormFailure } from '../screens/form-failure';
+import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { useCommand } from '../screens/use-command';
 import { useLeaveGuard } from '../screens/use-leave-guard';
-import { useStillShown } from '../screens/use-still-shown';
-import { FormPage } from '../shell/form-page';
 import {
-  claimChanges,
+  claimChanged,
   namesSpend,
   newLine,
   partName,
   refusedSpend,
-  spendProblems,
-  typedTotal,
   type Editing,
   type EditLine,
   type ExpenseCompany,
-  type SpendProblem,
 } from './claim-lines';
 
-/** The end of the id of the box each problem is said at. */
-const BOX = {
-  amount: 'amount',
-  spentOn: 'spent-on',
-  description: 'description',
-  receipt: 'receipt',
-} as const satisfies Record<SpendProblem, string>;
-
-/** The button that chooses a spend's receipt: its box is a file input nobody sees. */
-const receiptButton = (lineId: string) =>
-  document.querySelector<HTMLElement>(`button[aria-controls="${lineId}-${BOX.receipt}"]`);
+type LineProblem = 'amount' | 'description' | 'spentOn';
 
 /** A claim as its commands take it. */
 type SentClaim = Omit<Editing, 'known'>;
 
 /**
- * The page of a claim not sent yet (docs/runs/phase7/vs-people.md point 15): a new one, a saved
- * draft or the copy of one turned down. A new claim is made on its first save, which also gives the
- * page the claim's own address, and is changed from then on. Leaving it with something unsaved asks
- * first. What is missing is said all at once, each at its own box; a claim can be saved without its
- * receipts and not be sent without them.
+ * The form of a claim not sent yet (My expenses): a new one, a saved draft or the copy of one
+ * turned down. A new claim or copy is made on its first save and changed from then on. Leaving it
+ * with something unsaved asks first, by its own button, a link of the app or the browser's Back.
+ * That question is fetched as the form opens, not when it is asked: with no signal it could not
+ * arrive then, and the claim would be lost to the error page.
  */
 export function ClaimEditor({
   editing,
-  savedAt,
-  copyOf,
   screen,
   companies,
   receiptLimit,
+  onSaved,
+  onClose,
 }: {
   editing: Editing;
-  /** When the draft was last saved; none for one not saved yet. */
-  savedAt?: string;
-  /** The day the claim it copies was turned down. */
-  copyOf?: string;
-  screen: Pick<MyExpensesDto, 'projects' | 'claimedProjects'>;
+  screen: MyExpensesDto;
   companies: readonly ExpenseCompany[];
   receiptLimit: UploadLimitView;
+  onSaved: (next: Editing | undefined) => void;
+  onClose: () => void;
 }) {
   const t = useTranslations('expenses');
   const files = useTranslations('files');
-  const words = useTranslations('myWork');
   const sayError = useSayError();
-  const router = useRouter();
-  const stillShown = useStillShown();
   const [draft, setDraft] = useState(editing);
   const [lastSaved, setLastSaved] = useState(editing);
-  const [saved, setSaved] = useState(savedAt);
-  /** What the last press found missing: of each spend, and of the claim when it has none. */
-  const [problems, setProblems] = useState<ReadonlyMap<string, readonly SpendProblem[]>>(new Map());
-  const [noSpends, setNoSpends] = useState(false);
+  const [problems, setProblems] = useState<ReadonlyMap<string, LineProblem>>(new Map());
   const [uploading, setUploading] = useState(0);
-  /** How often the claim went to another company, which lets go of every receipt. */
-  const [moved, setMoved] = useState(0);
-  const moves = useRef(0);
   /** The receipt each spend was last refused with, and how often one was. */
   const [refused, setRefused] = useState<
     ReadonlyMap<string, { receipt: string | null; times: number }>
@@ -154,27 +122,22 @@ export function ClaimEditor({
     draft.lines.flatMap((l) => [partName(l, 'receiptFileId'), partName(l, 'projectId')]),
   );
   const projects = screen.projects.filter((p) => p.entityId === draft.entityId);
-  const changes = claimChanges(lastSaved, draft) + (uploading > 0 ? 1 : 0);
-  const guard = useLeaveGuard(changes > 0);
-  const addButton = useRef<HTMLButtonElement>(null);
-  /** The spends whose receipt the person chose to replace, which show the uploader again. */
-  const [replacing, setReplacing] = useState<ReadonlySet<string>>(new Set());
-  const replaceLast = useRef<string>(undefined);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    // The button pressed has gone, so the keyboard goes to the one that chooses the photo.
-    if (replaceLast.current !== undefined) receiptButton(replaceLast.current)?.focus();
-    replaceLast.current = undefined;
-  }, [replacing]);
+    heading.current?.focus();
+  }, []);
+  const unsaved = uploading > 0 || claimChanged(lastSaved, draft);
+  const guard = useLeaveGuard(unsaved);
+  const addButton = useRef<HTMLButtonElement>(null);
   const removeButtons = useFocusTargets<string>();
 
   /** Takes a spend off; the keyboard goes to the next one's Remove, or to Add a spend. */
   function removeSpend(index: number) {
-    // The last spend left has no Remove of its own.
-    const next =
-      draft.lines.length > 2 ? (draft.lines[index + 1] ?? draft.lines[index - 1]) : undefined;
+    const next = draft.lines[index + 1] ?? draft.lines[index - 1];
     firstFocusable([
       next === undefined ? undefined : removeButtons.get(next.id),
       addButton.current,
+      heading.current,
     ])?.focus();
     const id = draft.lines[index]?.id;
     setDraft((d) => ({ ...d, lines: d.lines.filter((l) => l.id !== id) }));
@@ -208,84 +171,53 @@ export function ClaimEditor({
     setDraft((d) => ({ ...d, lines: d.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
   }
 
-  /** What the spend still lacks of what the last press found missing. */
-  const lacks = (line: EditLine, name: SpendProblem) =>
-    problems.get(line.id)?.includes(name) === true &&
-    spendProblems(line, name === 'receipt').includes(name);
-
   /** The claim as the commands take it, or undefined after marking what is missing. */
-  function checked(sending: boolean): SentClaim | undefined {
-    const found = new Map(
-      draft.lines.flatMap((l) => {
-        const missing = spendProblems(l, sending);
-        return missing.length === 0 ? [] : [[l.id, missing] as const];
-      }),
-    );
-    const none = sending && draft.lines.length === 0;
-    setProblems(found);
-    setNoSpends(none);
-    const [first] = found;
-    if (none) addButton.current?.focus();
-    if (first !== undefined) {
-      const box = BOX[first[1][0] ?? 'amount'];
-      const control =
-        box === BOX.receipt
-          ? receiptButton(first[0])
-          : document.getElementById(`${first[0]}-${box}`);
-      control?.focus();
-    }
-    if (none || first !== undefined) return undefined;
-    return {
-      id: draft.id,
-      entityId: draft.entityId,
-      lines: draft.lines.map((l) => ({
+  function checked(): SentClaim | undefined {
+    const found = new Map<string, LineProblem>();
+    const lines = draft.lines.map((l) => {
+      const amount = moneyFromTyped(l.amount);
+      if (amount === undefined || /^0+\.00$/.test(amount)) found.set(l.id, 'amount');
+      else if (l.description.trim().length < 2) found.set(l.id, 'description');
+      else if (l.spentOn === '') found.set(l.id, 'spentOn');
+      return {
         id: l.id,
         category: l.category,
         spentOn: l.spentOn,
-        amount: moneyFromTyped(l.amount) ?? '',
+        amount: amount ?? '',
         description: l.description.trim(),
         receiptFileId: l.receiptFileId,
         projectId: l.projectId,
-      })),
-    };
+      };
+    });
+    setProblems(found);
+    return found.size === 0 ? { id: draft.id, entityId: draft.entityId, lines } : undefined;
   }
 
   function save(andSubmit: boolean) {
     if (pending) return;
-    const input = checked(andSubmit);
+    const input = checked();
     if (input === undefined) return;
-    const done = (claim: ExpenseClaimDto) => {
+    const saved = (claim: ExpenseClaimDto) => {
       // Saved, so the next save changes the claim: sent again as new it would answer as it stands.
-      // The page takes the claim's address too, so that opened again it shows the claim.
       setDraft((d) => ({ ...d, known: true }));
       setLastSaved(draft);
-      setSaved(claim.updatedAt);
-      if (!stillShown()) {
-        // Where the person goes was read before the claim was saved.
-        router.refresh();
-      } else if (!draft.known) {
-        window.history.replaceState(null, '', myClaimHref(claim.id));
-      }
       if (!andSubmit) {
         toast.success(t('savedDraft'));
+        onSaved({ ...draft, known: true });
         return;
       }
       submit.run({ id: claim.id, entityId: claim.entityId }, () => {
         toast.success(t('sent'));
-        if (stillShown()) router.push(MY_CLAIMS_HREF);
-        router.refresh();
+        onSaved(undefined);
       });
     };
-    if (draft.known) update.run(input, done);
-    else create.run(input, done);
+    if (draft.known) update.run(input, saved);
+    else create.run(input, saved);
   }
 
   function uploadFor(lineId: string) {
-    const since = moved;
     return async (file: File, controls: UploadControls): Promise<UploadResult> => {
       change(lineId, { receiptFileId: null });
-      // The uploader says itself how this one stands, so it stays once the claim is saved.
-      setReplacing((all) => new Set(all).add(lineId));
       setUploading((n) => n + 1);
       let recorded: string | undefined;
       let result: UploadResult | undefined;
@@ -308,106 +240,91 @@ export function ClaimEditor({
         return result;
       } finally {
         const kept = !controls.signal.aborted && result !== undefined && result.status !== 'failed';
-        // One still on its way when the claim went to another company belongs to the first.
-        if (moves.current === since) {
-          if (kept && recorded !== undefined) change(lineId, { receiptFileId: recorded });
-          setUploading((n) => n - 1);
-        }
+        if (kept && recorded !== undefined) change(lineId, { receiptFileId: recorded });
+        setUploading((n) => n - 1);
       }
     };
   }
 
-  const missing = draft.lines.reduce(
-    (n, l) => n + (problems.get(l.id)?.filter((name) => lacks(l, name)).length ?? 0),
-    0,
-  );
-  const today = istToday(new Date());
+  const problemText: Record<LineProblem, string> = {
+    amount: t('problems.amount'),
+    description: t('problems.description'),
+    spentOn: t('problems.spentOn'),
+  };
 
   return (
-    <FormPage
-      title={draft.known ? t('draftTitle') : t(copyOf === undefined ? 'newTitle' : 'copyTitle')}
-      back={{ href: MY_CLAIMS_HREF, label: words('yourClaims') }}
-      description={
-        saved !== undefined
-          ? istDate(saved) === today
-            ? t('savedAt', { time: formatTime(saved) })
-            : t('savedOn', { day: formatDate(istDate(saved)) })
-          : copyOf === undefined
-            ? t('newIntro')
-            : t('copyIntro', { day: formatDate(copyOf) })
-      }
-      changes={changes}
-      cancel={
-        <Button
-          variant="secondary"
-          pending={pending}
-          disabled={uploading > 0}
-          onClick={() => {
-            save(false);
-          }}
-        >
-          {t('saveDraft')}
-        </Button>
-      }
-      save={
-        <Button
-          pending={pending}
-          disabled={uploading > 0}
-          onClick={() => {
-            save(true);
-          }}
-        >
-          {t('send')}
-        </Button>
-      }
-    >
-      {companies.length > 1 && !draft.known && copyOf === undefined ? (
-        <RadioField
-          legend={t('company')}
-          name="company"
-          look="chips"
-          value={String(draft.entityId)}
-          onValueChange={(value) => {
-            // A receipt and a job belong to one company, so they do not go along to another.
-            moves.current += 1;
-            setMoved(moves.current);
-            setUploading(0);
-            setDraft((d) => ({
-              ...d,
-              entityId: Number(value),
-              lines: d.lines.map((l) => ({ ...l, projectId: null, receiptFileId: null })),
-            }));
-          }}
-          options={companies.map((c) => ({ value: String(c.id), label: c.name }))}
-        />
+    <section className="flex max-w-3xl flex-col gap-6" aria-labelledby="expenses-claim">
+      <h2
+        id="expenses-claim"
+        ref={heading}
+        tabIndex={-1}
+        className="text-lg font-semibold outline-none"
+      >
+        {draft.known ? t('draftTitle') : t('newTitle')}
+      </h2>
+      {screen.companies.length > 1 && !draft.known ? (
+        <Field id="claim-company" label={t('company')}>
+          <Select
+            value={String(draft.entityId)}
+            onChange={(e) => {
+              const entityId = Number(e.currentTarget.value);
+              setDraft((d) => ({
+                ...d,
+                entityId,
+                lines: d.lines.map((l) => ({ ...l, projectId: null, receiptFileId: null })),
+              }));
+            }}
+          >
+            {screen.companies.map((id) => (
+              <option key={id} value={id}>
+                {companies.find((c) => c.id === id)?.name ?? ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
       ) : null}
-      {draft.lines.length === 0 ? <p className="text-text-muted">{t('noSpends')}</p> : null}
+      {draft.lines.length === 0 ? <EmptyState message={t('noSpends')} /> : null}
       {draft.lines.map((line, index) => {
-        const receiptError =
-          fieldError(partName(line, 'receiptFileId')) ??
-          (lacks(line, 'receipt') ? t('problems.receipt') : undefined);
+        const problem = problems.get(line.id);
+        const receiptError = fieldError(partName(line, 'receiptFileId'));
         return (
           <fieldset
             key={line.id}
-            className="border-border flex min-w-0 flex-col gap-4 rounded-xl border p-4"
+            className="border-border flex flex-col gap-4 rounded-lg border p-4"
           >
             <legend className="px-1 font-medium">{t('spendHeading', { number: index + 1 })}</legend>
-            <RadioField
-              legend={t('category')}
-              name={`${line.id}-category`}
-              look="chips"
-              value={line.category}
-              onValueChange={(category) => {
-                change(line.id, { category });
-              }}
-              options={EXPENSE_CATEGORIES.map((c) => ({ value: c, label: t(`categories.${c}`) }))}
-            />
             <div className="grid gap-4 sm:grid-cols-2">
+              <Field id={`${line.id}-category`} label={t('category')}>
+                <Select
+                  value={line.category}
+                  onChange={(e) => {
+                    change(line.id, { category: e.currentTarget.value as ExpenseCategory });
+                  }}
+                >
+                  {EXPENSE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {t(`categories.${c}`)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                id={`${line.id}-spent-on`}
+                label={t('spentOn')}
+                error={problem === 'spentOn' ? problemText.spentOn : undefined}
+              >
+                <DateInput
+                  defaultValue={line.spentOn}
+                  onValueChange={(iso) => {
+                    change(line.id, { spentOn: iso ?? '' });
+                  }}
+                />
+              </Field>
               <Field
                 id={`${line.id}-amount`}
                 label={t('amount')}
                 helper={t('amountHelper')}
-                error={lacks(line, 'amount') ? t('problems.amount') : undefined}
+                error={problem === 'amount' ? problemText.amount : undefined}
               >
                 <Input
                   inputMode="decimal"
@@ -418,23 +335,35 @@ export function ClaimEditor({
                 />
               </Field>
               <Field
-                id={`${line.id}-spent-on`}
-                label={t('spentOn')}
-                helper={t('spentOnHelper')}
-                error={lacks(line, 'spentOn') ? t('problems.spentOn') : undefined}
+                id={`${line.id}-for`}
+                label={t('for')}
+                error={fieldError(partName(line, 'projectId'))}
               >
-                <DateInput
-                  defaultValue={line.spentOn}
-                  onValueChange={(iso) => {
-                    change(line.id, { spentOn: iso ?? '' });
+                <Select
+                  value={line.projectId ?? ''}
+                  onChange={(e) => {
+                    const value = e.currentTarget.value;
+                    change(line.id, { projectId: value === '' ? null : value });
                   }}
-                />
+                >
+                  <option value="">{t('overhead')}</option>
+                  {projects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {t('job', { number: p.projectNo })}
+                    </option>
+                  ))}
+                  {/* A job no longer open to new spends still shows on the spend that names it. */}
+                  {line.projectId === null ||
+                  projects.some((p) => p.id === line.projectId) ? null : (
+                    <option value={line.projectId}>{jobName(line.projectId)}</option>
+                  )}
+                </Select>
               </Field>
             </div>
             <Field
               id={`${line.id}-description`}
               label={t('description')}
-              error={lacks(line, 'description') ? t('problems.description') : undefined}
+              error={problem === 'description' ? problemText.description : undefined}
             >
               <Input
                 maxLength={200}
@@ -444,88 +373,46 @@ export function ClaimEditor({
                 }}
               />
             </Field>
-            <Field
-              id={`${line.id}-for`}
-              label={t('for')}
-              error={fieldError(partName(line, 'projectId'))}
-            >
-              <Select
-                value={line.projectId ?? ''}
-                onChange={(e) => {
-                  const value = e.currentTarget.value;
-                  change(line.id, { projectId: value === '' ? null : value });
-                }}
-              >
-                <option value="">{t('overhead')}</option>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {t('job', { number: p.projectNo })}
-                  </option>
-                ))}
-                {/* A job no longer open to new spends still shows on the spend that names it. */}
-                {line.projectId === null || projects.some((p) => p.id === line.projectId) ? null : (
-                  <option value={line.projectId}>{jobName(line.projectId)}</option>
-                )}
-              </Select>
-            </Field>
-            {receiptOnFile(line) && !replacing.has(line.id) ? (
-              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-                <p className="text-success flex min-w-0 items-center gap-1.5 font-medium">
-                  <CircleCheck aria-hidden className="size-4 shrink-0" />
-                  {t('receiptOnFile')}
-                </p>
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  aria-label={t('replaceReceiptLabel', { number: index + 1 })}
-                  onClick={() => {
-                    replaceLast.current = line.id;
-                    setReplacing((all) => new Set(all).add(line.id));
-                  }}
-                >
-                  {t('replaceReceipt')}
-                </Button>
-              </div>
-            ) : (
-              <Uploader
-                // Afresh once its file is refused, or is let go as the claim goes to another
-                // company, so it no longer says that the receipt was added.
-                key={`${String(moved)}/${String(refused.get(line.id)?.times ?? 0)}`}
-                id={`${line.id}-receipt`}
-                label={t('receipt')}
-                hint={
-                  <>
-                    {receiptError === undefined ? null : (
-                      <span
-                        id={`${line.id}-receipt-error`}
-                        className="text-danger flex items-start gap-1.5"
-                      >
-                        <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                        {receiptError}
-                      </span>
-                    )}
-                    {`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
-                  </>
-                }
-                accept={receiptLimit.contentTypes}
-                maxBytes={receiptLimit.maxBytes}
-                text={{
-                  choose: files('uploader.choose'),
-                  drop: files('uploader.drop'),
-                  cancel: files('uploader.cancel'),
-                  retry: files('uploader.retry'),
-                  started: files('uploader.started'),
-                  halfway: files('uploader.halfway'),
-                  cancelled: files('uploader.cancelled'),
-                  failed: files('uploader.failed'),
-                  wrongType: files('uploader.wrongType', { types }),
-                  tooLarge: files('uploader.tooLarge', { size: sizeText }),
-                  empty: files('uploader.empty'),
-                }}
-                upload={uploadFor(line.id)}
-              />
-            )}
-            <div className={draft.lines.length > 1 ? undefined : 'hidden'}>
+            {receiptOnFile(line) ? (
+              <p className="text-text-muted text-sm">{t('receiptOnFile')}</p>
+            ) : null}
+            <Uploader
+              // Afresh once its file is refused, so it no longer says that the receipt was added.
+              key={refused.get(line.id)?.times ?? 0}
+              id={`${line.id}-receipt`}
+              label={t('receipt')}
+              hint={
+                <>
+                  {receiptError === undefined ? null : (
+                    <span
+                      id={`${line.id}-receipt-error`}
+                      className="text-danger flex items-start gap-1.5"
+                    >
+                      <CircleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
+                      {receiptError}
+                    </span>
+                  )}
+                  {`${t('receiptHelper')} ${files('uploader.limits', { types, size: sizeText })}`}
+                </>
+              }
+              accept={receiptLimit.contentTypes}
+              maxBytes={receiptLimit.maxBytes}
+              text={{
+                choose: files('uploader.choose'),
+                drop: files('uploader.drop'),
+                cancel: files('uploader.cancel'),
+                retry: files('uploader.retry'),
+                started: files('uploader.started'),
+                halfway: files('uploader.halfway'),
+                cancelled: files('uploader.cancelled'),
+                failed: files('uploader.failed'),
+                wrongType: files('uploader.wrongType', { types }),
+                tooLarge: files('uploader.tooLarge', { size: sizeText }),
+                empty: files('uploader.empty'),
+              }}
+              upload={uploadFor(line.id)}
+            />
+            <div>
               <Button
                 ref={removeButtons.ref(line.id)}
                 variant="ghost"
@@ -541,34 +428,50 @@ export function ClaimEditor({
           </fieldset>
         );
       })}
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div>
         <Button
           ref={addButton}
           variant="secondary"
           disabled={draft.lines.length >= EXPENSE_CLAIM_MAX_LINES}
           onClick={() => {
-            setNoSpends(false);
             setDraft((d) => ({ ...d, lines: [...d.lines, newLine()] }));
           }}
         >
-          <AddIcon aria-hidden />
           {t('addSpend')}
         </Button>
-        <p className="flex gap-4 font-semibold">
-          <span>{t('total', { count: draft.lines.length })}</span>
-          <span className="tabular-nums">{formatRupees(typedTotal(draft.lines))}</span>
-        </p>
       </div>
-      <p role="status" className="text-danger empty:hidden">
-        {noSpends
-          ? t('problems.spends')
-          : missing > 0
-            ? t('problems.count', { count: missing })
-            : null}
-      </p>
       {/* One about a spend stands at that spend, and goes with the receipt or job it is about. */}
-      <FormFailure failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
+      <FailureMessage failure={namesSpend(formFailure?.field) ? undefined : formFailure} />
+      <div className="flex flex-wrap gap-3">
+        <Button
+          pending={pending}
+          disabled={uploading > 0}
+          onClick={() => {
+            save(true);
+          }}
+        >
+          {t('send')}
+        </Button>
+        <Button
+          variant="secondary"
+          pending={pending}
+          disabled={uploading > 0}
+          onClick={() => {
+            save(false);
+          }}
+        >
+          {t('saveDraft')}
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            guard.ask(onClose);
+          }}
+        >
+          {t('backToList')}
+        </Button>
+      </div>
       {guard.question}
-    </FormPage>
+    </section>
   );
 }

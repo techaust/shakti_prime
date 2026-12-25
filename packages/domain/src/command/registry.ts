@@ -198,6 +198,7 @@ import { adjustStock, reverseStock, transferStock } from '../commands/inventory/
 // DP1 privacy rights requests, incidents and the grievance contact
 import {
   answerPrivacyRequest,
+  choosePrivacyItem,
   erasePrivacyRequest,
   exportPrivacyRequest,
   logPrivacyRequest,
@@ -377,7 +378,13 @@ import {
 import { postGoodsReceipt, reverseGoodsReceipt } from '../commands/procurement/receipts';
 import { draftReorders, removeReorderRule, setReorderRule } from '../commands/procurement/reorder';
 // HR1 people and leave.
-import { createEmployee, deactivateEmployee, updateEmployee } from '../commands/hr/employees';
+import {
+  createEmployee,
+  deactivateEmployee,
+  cancelLeaving,
+  reinstateEmployee,
+  updateEmployee,
+} from '../commands/hr/employees';
 import {
   adjustLeave,
   approveLeave,
@@ -437,7 +444,6 @@ import {
 } from '../commands/finance/expense-approval';
 import {
   exportExpenseReimbursement,
-  exportExpensesToPay,
   reimburseExpenses,
 } from '../commands/finance/expense-reimburse';
 // FN4 stock valuation reconciliation.
@@ -512,6 +518,7 @@ import { saveSurvey, submitSurvey } from '../commands/projects/survey';
 import { addSurveyPhoto, removeSurveyPhoto } from '../commands/projects/survey-photos';
 // HR3 incentives.
 import { cancelIncentive, confirmIncentiveMonth } from '../commands/hr/incentives';
+import { closeLeftSignIns } from '../commands/hr/close-left-sign-ins';
 import { closeIncentiveMonth } from '../commands/hr/incentives-close';
 import {
   cancelOrderIncentives,
@@ -866,6 +873,9 @@ export const commands = Object.freeze({
   [createEmployee.name]: createEmployee,
   [updateEmployee.name]: updateEmployee,
   [deactivateEmployee.name]: deactivateEmployee,
+  [cancelLeaving.name]: cancelLeaving,
+  [reinstateEmployee.name]: reinstateEmployee,
+  [closeLeftSignIns.name]: closeLeftSignIns,
   [setShift.name]: setShift,
   [setHoliday.name]: setHoliday,
   [setLeaveType.name]: setLeaveType,
@@ -940,7 +950,6 @@ export const commands = Object.freeze({
   [rejectExpenseClaim.name]: rejectExpenseClaim,
   [reimburseExpenses.name]: reimburseExpenses,
   [exportExpenseReimbursement.name]: exportExpenseReimbursement,
-  [exportExpensesToPay.name]: exportExpensesToPay,
   // FN4 stock valuation reconciliation (docs/03-roadmap-appendix/phase5.md §7.3).
   [recordStockValuation.name]: recordStockValuation,
   [reviseStockValuation.name]: reviseStockValuation,
@@ -966,6 +975,7 @@ export const commands = Object.freeze({
   [refusePrivacyRequest.name]: refusePrivacyRequest,
   [exportPrivacyRequest.name]: exportPrivacyRequest,
   [erasePrivacyRequest.name]: erasePrivacyRequest,
+  [choosePrivacyItem.name]: choosePrivacyItem,
   [recordPrivacyExport.name]: recordPrivacyExport,
   [expirePrivacyExports.name]: expirePrivacyExports,
   [purgeErasedFiles.name]: purgeErasedFiles,

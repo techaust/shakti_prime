@@ -8,8 +8,6 @@ import {
   type StockValuationCheckDto,
   type StockValuationCheckPageDto,
   type StockValuationHistoryDto,
-  ReadMonthStockValueInput,
-  type MonthStockValueDto,
 } from '@shakti/contracts';
 import {
   executeCommand,
@@ -19,7 +17,6 @@ import {
   recordStockValuation as recordCommand,
   reviseStockValuation as reviseCommand,
   type AnyCommand,
-  readMonthStockValue as readMonthStockValueQuery,
 } from '@shakti/domain';
 import { toResult, type ActionResult } from './result';
 import { commandOptions, parseInput, requestMeta, signedIn, type Schema } from './support';
@@ -107,21 +104,4 @@ export async function reviseStockValuation(
     rawInput,
     idempotencyKey,
   );
-}
-
-/** What the stock was worth here at the end of a month, before the month is recorded. */
-export async function readMonthStockValue(
-  rawInput: unknown,
-): Promise<ActionResult<MonthStockValueDto>> {
-  return toResult('readMonthStockValue', async () => {
-    const principal = await signedIn();
-    const input = parseInput(ReadMonthStockValueInput, rawInput);
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: [input.entityId], requestId },
-      (context) => readMonthStockValueQuery(context, input),
-      { name: 'readMonthStockValue' },
-    );
-  });
 }

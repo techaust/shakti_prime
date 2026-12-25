@@ -805,15 +805,7 @@ export interface ReconciliationJourneySeed {
   entityId: number;
   receipts: Record<
     ProjectName,
-    {
-      voucherId: string;
-      voucherNo: string;
-      /** A second receipt of the dealer, a part of the advance, which a colleague matches meanwhile. */
-      partNo: string;
-      orderId: string;
-      soNo: string;
-      dealer: string;
-    }
+    { voucherId: string; voucherNo: string; orderId: string; soNo: string; dealer: string }
   >;
 }
 /**
@@ -1364,8 +1356,9 @@ export const SCHEDULE_JOURNEY = {
  * DP1's privacy journeys (privacy.spec.ts), written by the seed (`e2e/setup/privacy.ts`): per
  * project, a customer of company 1 with one person and a phone, whose privacy cases the Executive
  * logs, a second whose records the Executive erases, and a third the Executive erases with the
- * customer merged into it, both made again once a run has erased them;
- * a case of company 1 the General Manager reads. RCREF's grievance officer is the one below, set by
+ * customer merged into it, both made again once a run has erased them; so are one of two people of
+ * a customer, with two notes nothing shows to be hers, and one with an order under way;
+ * a case of company 1 the General Manager reads, and one of a person on a shared customer to erase. RCREF's grievance officer is the one below, set by
  * the seed before any journey and saved again unchanged by the journey, so the landing page's
  * picture, which lists every company's officer, holds the same line whichever journey runs first;
  * Shakti Motor Pumps has none, so its register shows the missing-officer notice. Every name and
@@ -1379,6 +1372,10 @@ export const PRIVACY_JOURNEY = {
     email: 'grievance@rcref.example',
     phone: '+919876543210',
   },
+  /** On a customer with another person, with a case to erase in hand that no journey finishes. */
+  readFarm: 'Journey read-only farm',
+  readPerson: 'Journey read-only person',
+  readNote: 'Journey note about the well behind the house',
   noOfficerCompany: { entityId: 2, name: 'Shakti Motor Pumps' },
   projects: {
     'desktop-light': { tag: 'DL' },
@@ -1387,7 +1384,7 @@ export const PRIVACY_JOURNEY = {
   },
 } as const;
 
-/** The three people of one project's privacy journey. */
+/** The people of one project's privacy journey. */
 export function privacyJourneyOf(project: ProjectName) {
   const { tag } = PRIVACY_JOURNEY.projects[project];
   return {
@@ -1397,8 +1394,21 @@ export function privacyJourneyOf(project: ProjectName) {
     erasePerson: `Journey erase person ${tag}`,
     joinedFarm: `Journey joined farm ${tag}`,
     joinedPerson: `Journey joined person ${tag}`,
+    // fu-erase-own: one of two people of a customer, whose records nothing shows to be hers.
+    sharedFarm: `Journey shared farm ${tag}`,
+    sharedPerson: `Journey asking person ${tag}`,
+    sharedOther: `Journey staying person ${tag}`,
+    // One with an order under way, which her erasure waits for.
+    orderFarm: `Journey order farm ${tag}`,
+    orderPerson: `Journey order person ${tag}`,
+    // One whose order was cancelled since, so that the case can be finished.
+    readyFarm: `Journey ready farm ${tag}`,
   };
 }
+
+/** The notes of the customer two people share; the second names the one who asks. */
+export const privacySharedNotes = (person: string) =>
+  ['Journey note about the gate on the left', `Journey note: ${person} will call back`] as const;
 
 /**
  * J7's document journeys (`e2e/document-collection.spec.ts`), written by the seed (`e2e/setup/
@@ -1580,15 +1590,6 @@ export const JOB_COST_JOURNEY = {
     revenue: '₹45,000.00',
     margin: '₹9,950.00',
     share: '22.11%',
-  },
-  /** A second job of the same day, whose pump cost more than its budget; it is not billed. */
-  over: {
-    orderId: '01990000-0000-7000-8000-0000e2f60110',
-    soNo: 'JRN/SO/2098-99/0911',
-    dispatchNo: 9711,
-    material: '₹34,500.00',
-    budget: '₹30,000.00',
-    by: '₹4,500.00',
   },
 } as const;
 

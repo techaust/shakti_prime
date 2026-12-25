@@ -149,8 +149,8 @@ describe('the job-cost variance', () => {
     const report = await as(data.people.executive, (ctx) =>
       readJobCostVariance(ctx, { entityId: E, ...data.june }),
     );
-    const { j1, j2, j3, j4, j5, j6 } = data.jobs;
-    expect(report.rows.map((r) => r.orderId)).toEqual([j6, j5, j4, j3, j2, j1]);
+    const { j1, j2, j3, j4, j5 } = data.jobs;
+    expect(report.rows.map((r) => r.orderId)).toEqual([j5, j4, j3, j2, j1]);
     const job = (id: string) => report.rows.find((r) => r.orderId === id)?.rollup;
     expect(job(j1)).toMatchObject({
       budget: '8000.00',
@@ -161,17 +161,7 @@ describe('the job-cost variance', () => {
     });
     expect(job(j2)).toMatchObject({ budgetIncomplete: true, noRevenue: true });
     expect(job(j3)).toMatchObject({ budget: null, revenue: '1500.00', margin: '1000.00' });
-    expect(job(j6)).toMatchObject({ revenue: '-1000.00', noRevenue: true, credited: true });
-    // The revenue and the margin of J1, J3 and J5 alone: J6's credit is no part of what they were
-    // billed, and the costs of J2, J4 and J6 none of what those cost.
-    expect(report.totals).toMatchObject({
-      jobs: 6,
-      noRevenueJobs: 3,
-      creditedJobs: 1,
-      revenue: '14500.00',
-      margin: '2500.00',
-      totalCost: '16800.00',
-    });
+    expect(report.totals).toMatchObject({ jobs: 5, revenue: '14500.00', totalCost: '16100.00' });
   });
 
   it('narrows the jobs to a business line, with that line’s totals', async () => {
@@ -238,10 +228,10 @@ describe('the job-cost variance', () => {
     expect(group(one.id)?.jobs).toBe(2);
     expect(group(two.id)?.jobs).toBe(1);
     expect(group(two.id)?.revenue).toBe('10000.00');
-    expect(group('none')?.jobs).toBe(4);
+    expect(group('none')?.jobs).toBe(3);
     const jobs = byEngineer.groups.reduce((n, g) => n + g.jobs, 0);
     expect(jobs).toBeGreaterThan(byEngineer.totals.jobs);
-    expect(byEngineer.totals.jobs).toBe(6);
+    expect(byEngineer.totals.jobs).toBe(5);
   });
 
   it('is refused outside the request’s company, without its grants, and to every outsider', async () => {
@@ -413,17 +403,9 @@ describe('the Executive home’s margins', () => {
           readJobCostSummary(ctx, { entityId: E, ...period, by: 'segment' }),
         );
         expect(home, `${role} ${String(reader)}`).toEqual(summary);
-        // The project margins are the summary's total: the budget, the material and the variance
-        // of J1 and J5 alone. J2's budget lacks an item's cost; J3, J4 and J6 have none.
-        expect(home.total).toMatchObject({
-          jobs: 6,
-          creditedJobs: 1,
-          revenue: '14500.00',
-          margin: '2500.00',
-          budget: '9000.00',
-          budgetedMaterial: '10500.00',
-          budgetIncompleteJobs: 4,
-        });
+        // The project margins are the summary's total: budget, material used and variance.
+        // J2's budget lacks an item's cost; J3 and J4 have none.
+        expect(home.total).toMatchObject({ jobs: 5, budget: '14000.00', budgetIncompleteJobs: 3 });
         expect(home.total.costs.material).toBe('14500.00');
         expect(home.total.variance).toBe(summary.total.variance);
       }
@@ -435,7 +417,7 @@ describe('the Executive home’s margins', () => {
     expect(group.groups.map((g) => g.key)).toEqual(
       expect.arrayContaining([String(E), String(data.otherEntityId)]),
     );
-    expect(group.total).toMatchObject({ jobs: 7, creditedJobs: 1, revenue: '18500.00' });
+    expect(group.total.jobs).toBe(6);
   });
 
   it('are shown only to a holder of both of FN6’s grants, and refused to everyone else', async () => {

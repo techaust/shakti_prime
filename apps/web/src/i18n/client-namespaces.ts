@@ -34,6 +34,8 @@ export const CLIENT_SCOPES = {
     'integrations',
     'knowledge',
     'leads',
+    // Who left and can still sign in, above the team.
+    'leaving',
     // J2: a loan's status and what its dispatch waits for, in the Activity log's details.
     'loans',
     'messaging',
@@ -69,7 +71,7 @@ export const CLIENT_SCOPES = {
     'qualification',
     'sizing',
   ],
-  '/catalogue': ['catalogue', 'common'],
+  '/catalogue': ['catalogue', 'common', 'formPage', 'salesLists', 'unsaved'],
   // U1 vendors and supplier quotes; the question before an order is left unsaved.
   '/procurement': ['common', 'files', 'procurement', 'scan', 'unsaved'],
   // H1 stock ledger
@@ -91,30 +93,10 @@ export const CLIENT_SCOPES = {
   ],
   // HR1 people and leave
   // HR3: the incentive statements and rules.
-  // Their questions are asked by Money's hook, which holds the words for what changed meanwhile.
-  '/hr': [
-    'common',
-    'hr',
-    'incentives',
-    'leaveToDecide',
-    'moneyChanged',
-    'pictureViewer',
-    'teamAttendance',
-  ],
-  // My work: a person's own days, leave and claims. A claim's spends are shown as Money shows them
-  // (`finance.expenses`, the one part of the group its layout keeps).
-  '/my-work': [
-    'common',
-    'expenses',
-    'files',
-    'finance',
-    'formPage',
-    'moneyChanged',
-    'myWork',
-    'pictureViewer',
-    'unsaved',
-  ],
+  // What HR is asked before a person is marked as left, and when they are put back.
+  '/hr': ['common', 'hr', 'incentives', 'leaving'],
   // F4: My expenses, with the receipt uploader's words and the question before a claim is left unsaved.
+  '/expenses': ['common', 'expenses', 'files', 'unsaved'],
   '/converters': ['common', 'converters', 'roles', 'users'],
   '/converting': [
     'agents',
@@ -148,26 +130,14 @@ export const CLIENT_SCOPES = {
     // R3: Raise a warranty claim on Account 360.
     'warranty',
   ],
-  '/dealer-credit': ['common', 'dealerCredit'],
+  '/dealer-credit': ['common', 'dealerCredit', 'salesLists', 'unsaved'],
   // FN3: the ageing view; TC3: the reconciliation review queue; FN4: the month-end stock check.
   // FN5: the expense claims, their payments and the months' names.
-  // The month's stock form counts what is not saved and asks before it is left; a claim's receipts
-  // open larger.
-  // One page, which leads on to My work.
-  '/expenses': [],
-  '/finance': [
-    'collections',
-    'common',
-    'finance',
-    'formPage',
-    'moneyChanged',
-    'pictureViewer',
-    'stockValuation',
-    'unsaved',
-  ],
+  '/finance': ['collections', 'common', 'finance', 'reconciliation', 'stockValuation'],
   '/design': ['common', 'design', 'formPage', 'leads', 'unsaved'],
   '/duplicates': ['common', 'duplicates', 'leads'],
-  '/home': [],
+  // Who left and can still sign in, for the Executives; whose sign-in the night closed.
+  '/home': ['common', 'leaving'],
   '/imports': ['common', 'files', 'imports', 'leads'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
@@ -186,24 +156,25 @@ export const CLIENT_SCOPES = {
     'projects',
     'quotes',
   ],
-  '/price-master': ['catalogue', 'common', 'priceMaster'],
+  '/price-master': ['catalogue', 'common', 'formPage', 'priceMaster', 'salesLists', 'unsaved'],
   // J1 projects
-  // J6: the QC tab's photo uploader; J5: the scheduling board's words beside the project screens'.
-  // J4: the Subsidy tab's words, with the document requirements it names.
-  // J7: the Documents tab and the documents waiting for a person. F3: the Survey tab reads the
-  // sizing form's labels, and a photo's place and time. J10: the gate cards' packs for the
-  // electricity company.
+  // J6: the Checks tab's photo uploader; J5: the visit schedule's words beside the project
+  // screens'. J4: a rooftop's steps and approvals, with the papers they ask for. J7: the Papers tab
+  // and the papers waiting for a person. F3: a photo's place and time. J10: an approval's packs for the electricity company.
   '/projects': [
     'common',
     'discomPacks',
     'documents',
     'fieldPhotos',
     'files',
+    // The project's own forms: how much is not saved, and the question before it is lost.
+    'formPage',
     'paperGaps',
+    'pictureViewer',
     'projects',
     'schedule',
-    'sizing',
     'subsidy',
+    'unsaved',
   ],
   '/quotes': ['common', 'files', 'holds', 'orders', 'paperGaps', 'quotes'],
   // RP1a the report library: a loan's state, a project step, and (J4) a subsidy stage and gate by
@@ -235,7 +206,7 @@ export const CLIENT_SCOPES = {
   ],
   '/targets': ['common', 'targets'],
   // TC2 Tally checks.
-  '/tally-checks': ['common', 'moneyChanged', 'tallyChecks'],
+  '/tally-checks': ['common', 'tallyChecks'],
 } as const satisfies Record<string, readonly Namespace[]>;
 
 export type ClientScope = keyof typeof CLIENT_SCOPES;

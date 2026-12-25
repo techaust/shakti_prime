@@ -41,8 +41,6 @@ export const EXPENSE_APPROVAL_JOURNEY = {
   own: (p: ProjectName) => ({ total: rupees(320 + OFFSET[p]) }),
   /** The approved claim of last month that desktop-light pays, and the month paid before it. */
   lastMonth: { total: '2222.00' },
-  /** A claim left over from the month before those two: it is paid with last month, or on its own. */
-  leftOver: { total: '1333.50' },
   paidMonth: { total: '1111.00' },
 } as const;
 

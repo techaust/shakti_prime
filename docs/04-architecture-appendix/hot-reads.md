@@ -42,33 +42,5 @@ Each statement's time is in [results/hot-reads-2026-10-13.txt](results/hot-reads
 - **The orders list as an Executive** walks `sales_orders_created_idx` backwards and checks each order's customer against `account_entities` until it has 50 (56,892 buffer hits); a General Manager's and a tele-caller's narrower scopes read far fewer rows.
 - **The calling queue** reads the caller's open leads and their next tasks through the owner and task indexes in two statements, as [calling.md](calling.md) found at 2,000 leads a caller.
 
-## The people reads (vs-people)
-
-**Measured on 24-12-2026 in a cloud VM** shared with another builder, on the local Docker Postgres, as `app_user` with the request's settings, by `packages/domain/tests/spike/people-explain.ts`: the reads themselves, the middle of five runs after a first one, then each statement they sent under `EXPLAIN (ANALYZE, BUFFERS)`. Every statement is in [results/people-reads-2026-12-24.txt](results/people-reads-2026-12-24.txt).
-
-**The data:** four companies of 500 people beside what the suites had left (3,058 people in all), two years of it: 2,456,583 check-ins and check-outs, 2,568 of them waiting for a look; 645 corrections; 32,560 leave requests; 36,097 leave movements; 273,985 incentive lines.
-
-| Read | HR Admin, ms | Team lead, ms | Another, ms |
-|---|---|---|---|
-| Leave before it is sent | 5.6 | | the person 12.3 |
-| The requests that wait, with who else is away | 31.9 (four companies) | 25.8 | |
-| Who is away over a month | 7.8 | 9.8 | |
-| The queue of attendance to decide, first page | 96.8 | 19.2 | the General Manager 30.8 |
-| Its second page | 97.2 | | |
-| One check-in; one correction | 6.5; 19.4 | | |
-| A company's day in numbers | 39.3 | 9.1 | |
-| Staff with something missing | 29.8 (four companies) | | |
-| Staff working here | 27.9 (four companies) | 18.8 | the person 2.3 |
-| Staff, a name searched | 15.5 (four companies) | | |
-| One person's figures | 14.6 | | the person 11.3 |
-| A month's incentives in one line | 18.9 | | |
-| Its people by name, a page | 24.0 | | |
-| A person's own incentive line | | | the person 0.9 |
-| The salary sheet's check, with the names | 182.6 | | |
-
-- **No index was added.** Only small tables are read whole: employees, shifts, holidays, leave types, attendance sites, the leave balances of the staff list.
-- **The queue as HR** is the first thing to change if this is ever slow, and it stays as it is until then (the lead, 24-12-2026): it reads every check-in ever marked for a look in the company (about 12,000 here) against its decisions, so it grows with the years, by about 40 ms for each 12,000. An index cannot leave the decided ones out, because the decision stands in another append-only table. A team lead's queue asks first who they manage, once for each person, and reads only those people's rows.
-- **The salary sheet's check** sends the same six statements as before the names; they come out of the same pass.
-
 ## Still to measure
 The hosted stack (Supabase Mumbai and Amplify in Mumbai), a quote volume for ⌘K's quote part, and a run on a quiet machine.

@@ -363,12 +363,6 @@ describe('every Phase 5 page guards itself as the inventory says (point 4)', () 
     const page = PHASE5_PAGES[folder];
     if (page === undefined) throw new Error(folder);
     const source = readFileSync(join(BOS, folder, 'page.tsx'), 'utf8');
-    if (page.leadsOn === true) {
-      // An address of before reads nothing: the page it leads to has the guard.
-      expect(source).toMatch(/^ {2}redirect\(/m);
-      expect(source).not.toMatch(/actions\/|@shakti\/domain/);
-      return;
-    }
     // The guard: screenAccess() with the menu item's grants, before anything else is read.
     const named = /screenAccess\(\s*(?:\[\s*\.\.\.)?navRequires\('([a-z-]+)'\)/.exec(source)?.[1];
     expect({ folder, nav: named }).toEqual({ folder, nav: page.nav });
@@ -383,7 +377,7 @@ describe('every Phase 5 page guards itself as the inventory says (point 4)', () 
     if ((page.anyOf ?? []).length > 0) {
       expect(source).toMatch(
         new RegExp(
-          `if \\(!navAnyOf\\('${page.othersTo ?? page.nav}'\\)\\.some\\(\\(g\\) => can\\(g\\.key, g\\.scope\\)\\)\\) notFound\\(\\);`,
+          `if \\(!navAnyOf\\('${page.nav}'\\)\\.some\\(\\(g\\) => can\\(g\\.key, g\\.scope\\)\\)\\) notFound\\(\\);`,
         ),
       );
     }

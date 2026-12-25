@@ -8,6 +8,7 @@ import type {
   ShiftDto,
 } from '@shakti/contracts';
 import type { schema } from '@shakti/db';
+import { isOnStaff } from './on-staff';
 
 // HR1: the rows of the HR tables as the commands and queries answer them.
 
@@ -22,7 +23,8 @@ export function clockTime(value: string): string {
   return value.slice(0, 5);
 }
 
-export function toEmployeeDto(row: EmployeeRow): EmployeeDto {
+/** `active` is whether they are on the staff list now, a last day still to come or not. */
+export function toEmployeeDto(row: EmployeeRow, now?: Date): EmployeeDto {
   return {
     id: row.id,
     entityId: row.entityId,
@@ -33,7 +35,7 @@ export function toEmployeeDto(row: EmployeeRow): EmployeeDto {
     shiftId: row.shiftId,
     office: row.office,
     joinedOn: row.joinedOn,
-    active: row.active,
+    active: isOnStaff(row.leftOn, now),
     leftOn: row.leftOn,
   };
 }

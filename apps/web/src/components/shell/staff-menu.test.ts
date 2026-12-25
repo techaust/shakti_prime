@@ -112,7 +112,7 @@ describe("the tabs of a page's header", () => {
   });
 
   it("are the person's own screens under My work, by the name of their entry", () => {
-    const tabs = tabsAt('/my-work/leave', executive.menu, executive.settings);
+    const tabs = tabsAt('/hr/leave', executive.menu, executive.settings);
     expect(tabs?.of).toBe('myWork');
     expect(tabs?.screens.map((screen) => screen.id)).toContain('hr-attendance');
   });

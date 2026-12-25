@@ -10,6 +10,13 @@ const EffectiveDate = z.iso.date();
 const endsAfterStart = (v: { effectiveFrom: string; effectiveTo?: string | undefined }) =>
   v.effectiveTo === undefined || v.effectiveTo > v.effectiveFrom;
 
+/** The rate a new one takes the place of, as its page showed it; null where none applies then. */
+export const TaxRateAsRead = z.object({
+  ratePct: PercentSchema.nullable(),
+  effectiveFrom: z.iso.date().nullable(),
+});
+export type TaxRateAsRead = z.infer<typeof TaxRateAsRead>;
+
 /**
  * `tax.rate.set` (design §6, SAL-02): Accounts sets the GST rate of an HSN code or of one item
  * from a date. The rate that was open-ended until then ends where the new one starts; a period
@@ -24,6 +31,7 @@ export const SetTaxRateInput = z
     effectiveTo: EffectiveDate.optional(),
     /** The notification or circular the rate comes from. */
     sourceRef: z.string().trim().min(1).max(120).optional(),
+    seen: TaxRateAsRead.strict().optional(),
   })
   .strict()
   .refine((v) => (v.hsn === undefined) !== (v.itemId === undefined), {
@@ -35,6 +43,18 @@ export const SetTaxRateInput = z
     path: ['effectiveTo'],
   });
 export type SetTaxRateInput = z.infer<typeof SetTaxRateInput>;
+
+/**
+ * The split a new one takes the place of, as its page showed it; null where none applies then.
+ */
+export const CompositeRuleAsRead = z.object({
+  goodsSharePct: PercentSchema.nullable(),
+  servicesSharePct: PercentSchema.nullable(),
+  goodsRatePct: PercentSchema.nullable(),
+  servicesRatePct: PercentSchema.nullable(),
+  effectiveFrom: z.iso.date().nullable(),
+});
+export type CompositeRuleAsRead = z.infer<typeof CompositeRuleAsRead>;
 
 /**
  * `tax.composite.set` (design §6, ADR 0007): Accounts sets the goods and services split of a
@@ -49,6 +69,7 @@ export const SetCompositeRuleInput = z
     servicesRatePct: PercentSchema,
     effectiveFrom: EffectiveDate,
     effectiveTo: EffectiveDate.optional(),
+    seen: CompositeRuleAsRead.strict().optional(),
   })
   .strict()
   .refine(

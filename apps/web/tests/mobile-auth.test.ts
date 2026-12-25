@@ -11,9 +11,9 @@ import { loadUserGrants } from '@shakti/db/grants';
 import {
   asMigrator,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestUser,
-  principalFor,
   testTag,
 } from '@shakti/db/testing';
 import {
@@ -1171,12 +1171,13 @@ describe('a person’s phones are signed out with their website sessions', () =>
   }
 
   /** An Executive who manages people but does not hold `field.device.revoke`. */
-  const executiveWithoutPhoneRevoke = () =>
-    createTestPrincipal('executive', undefined, {
-      permissions: principalFor('executive').permissions.filter(
-        (g) => g.key !== 'field.device.revoke',
-      ),
-    });
+  const executiveWithoutPhoneRevoke = async () => {
+    const exec = await createTestExecutive();
+    return {
+      ...exec,
+      permissions: exec.permissions.filter((g) => g.key !== 'field.device.revoke'),
+    };
+  };
 
   it('when they change their password and end their other sessions', async () => {
     const signedIn = await engineerOnPhone();
