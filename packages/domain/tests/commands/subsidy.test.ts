@@ -908,7 +908,7 @@ describe('the day the papers went in, and the answer in one change', () => {
     const record = () =>
       asMigrator(
         (m) => m`select a.*, (select count(*)::int from outbox_events e
-                                where e.aggregate_id = a.project_id) as events
+                                where e.aggregate_id = a.project_id::text) as events
                    from subsidy_applications a where a.project_id = ${projectId}`,
       );
     const { seen, told, answer } = await expectHeldToPage({

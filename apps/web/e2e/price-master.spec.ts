@@ -11,7 +11,13 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { QUOTE_TIER, SIZING_AGENT, SNAPSHOT_COMPANY } from './support/users';
+import {
+  QUOTE_TIER,
+  SEND_AGAIN_COMPANY,
+  SIZING_AGENT,
+  SNAPSHOT_COMPANY,
+  storageStatePath,
+} from './support/users';
 
 // Prices and items (docs/01-blueprint.md §8.3): what each item sells for, one item, the price
 // lists and one typed down. The pictures come first and hold the rows of the snapshot company that
@@ -37,6 +43,10 @@ async function openItem(page: Page, base: '/price-master' | '/catalogue', name: 
   await page.getByRole('link', { name, exact: true }).filter({ visible: true }).click();
   await expect(heading(page, name)).toBeVisible();
 }
+
+/** How many pixels of the page lie past the right edge of the screen: none does. */
+const widerThanScreen = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 /** How far each name of two lines or more runs into the line under it, in pixels: none does. */
 const nameOverlaps = (page: Page) =>
@@ -306,5 +316,138 @@ test.describe('as an Executive with a new price list', () => {
     const overlaps = await nameOverlaps(page);
     expect(overlaps.length).toBeGreaterThan(0);
     expect(Math.max(...overlaps)).toBeLessThanOrEqual(2);
+  });
+});
+
+test.describe('as two Executives on one price list', () => {
+  test.use(signedInAs('executive'));
+
+  test('neither sets a price over one the other just set, unread', async ({ page, browser }) => {
+    test.slow();
+    const starts = {
+      'desktop-light': '01-01-2094',
+      'desktop-dark': '01-01-2095',
+      phone: '01-01-2096',
+    }[projectName()];
+    const list = `Commercial, ${SEND_AGAIN_COMPANY.name}`;
+    const panel = 'Solar module 540 Wp';
+    const size = page.viewportSize() ?? { width: 1280, height: 800 };
+    const box = (on: Page) =>
+      on.getByRole('textbox', { name: `New price of ${panel}` }).filter({ visible: true });
+    const savedOn = (on: Page) => on.getByText('Saved', { exact: true }).filter({ visible: true });
+
+    // A draft of the one company the two of them share, which this journey withdraws at its end.
+    await page.goto('/price-master/lists');
+    await showCompany(page, 'All companies');
+    await (await hydrated(page.getByRole('button', { name: 'Start a new price list' }))).click();
+    const start = page.getByRole('dialog');
+    await start.getByLabel('Price tier').selectOption({ label: 'Commercial' });
+    await start.getByLabel('Company').selectOption({ label: SEND_AGAIN_COMPANY.name });
+    await start.getByLabel('Start date').fill(starts);
+    await start.getByRole('button', { name: 'Start list' }).click();
+    await expect(heading(page, list)).toBeVisible({ timeout: 30_000 });
+    const [address = ''] = page.url().split('?');
+    const sheet = `${address}?view=all&q=${encodeURIComponent(panel)}`;
+
+    const theirs = await browser.newContext({
+      storageState: storageStatePath('homeExecutive'),
+      viewport: size,
+    });
+    const other = await theirs.newPage();
+    await other.goto(sheet);
+    await hydrated(box(other));
+    await page.goto(sheet);
+    await (await hydrated(box(page))).fill('12400');
+    await box(page).press('Enter');
+    await expect(savedOn(page)).toBeVisible();
+
+    // The other's page still shows no price: their own stays typed, and the next press saves it.
+    await box(other).fill('12900');
+    await box(other).press('Enter');
+    const told = other
+      .getByText('Arvind Mehta set it to ₹12,400.00 while you had it open.', { exact: false })
+      .filter({ visible: true });
+    await expect(told).toBeVisible();
+    await expect(box(other)).toHaveValue('12900');
+    await expectNoAxeViolations(other);
+    for (const width of [size.width, 400, 320]) {
+      await other.setViewportSize({ width, height: size.height });
+      await expect(told).toBeInViewport();
+      expect(await widerThanScreen(other)).toBeLessThanOrEqual(0);
+    }
+    await other.setViewportSize(size);
+    await box(other).press('Enter');
+    await expect(savedOn(other)).toBeVisible();
+    await expect(told).toBeHidden();
+
+    // The form of one price, opened by both on the same price.
+    const openForm = async (on: Page) => {
+      await openItem(on, '/price-master', panel);
+      await (await hydrated(on.getByRole('button', { name: 'Set a price' }))).click();
+      const form = on.getByRole('dialog', { name: `Set a price for ${panel}` });
+      const lists = form.getByLabel('On which price list');
+      const [option = ''] = await lists
+        .getByRole('option', { name: `${list}, Draft from ${starts}` })
+        .allTextContents();
+      await lists.selectOption({ label: option });
+      await expect(form.getByText('It is ₹12,900.00 on this list now.')).toBeVisible();
+      return form;
+    };
+    const mine = await openForm(page);
+    const their = await openForm(other);
+    await their.getByLabel('Price in rupees').fill('13100');
+    await their.getByRole('button', { name: 'Save the price' }).click();
+    await expect(other.getByText(`${panel} is now ₹13,100.00.`)).toBeVisible();
+
+    await mine.getByLabel('Price in rupees').fill('12700');
+    await mine.getByLabel('Reason for the change').fill('The maker’s new rate');
+    await mine.getByRole('button', { name: 'Save the price' }).click();
+    const changed = mine.getByRole('group', {
+      name: 'This changed while it was open on your screen',
+    });
+    await expect(changed).toBeFocused();
+    await expect(changed).toContainText('by Mohan Lal Gupta.');
+    await expect(changed).toContainText('₹12,900.00');
+    await expect(changed).toContainText('₹13,100.00');
+    await expect(mine.getByLabel('Price in rupees')).toHaveValue('12700');
+    await expect(mine.getByLabel('Reason for the change')).toHaveValue('The maker’s new rate');
+    await expectNoAxeViolations(page, { include: '[role="dialog"]' });
+    for (const width of [size.width, 400, 320]) {
+      await page.setViewportSize({ width, height: size.height });
+      expect(await widerThanScreen(page)).toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize(size);
+    await mine.getByRole('button', { name: 'Save the price' }).click();
+    await expect(page.getByText(`${panel} is now ₹12,700.00.`)).toBeVisible();
+
+    // Approved by one while the other still types on it as a draft: that price is not taken.
+    await other.goto(sheet);
+    await hydrated(box(other));
+    await page.goto(address);
+    await (await hydrated(page.getByRole('button', { name: 'Approve the list' }))).click();
+    await page
+      .getByRole('alertdialog', { name: `Approve ${list}?` })
+      .getByRole('button', { name: /^Approve with \d+ not priced$/ })
+      .click();
+    await expect(page.getByText(`${list} is approved.`)).toBeVisible();
+    await box(other).fill('12000');
+    await box(other).press('Enter');
+    await expect(
+      other
+        .getByText('the price list was approved meanwhile and is no longer a draft', {
+          exact: false,
+        })
+        .filter({ visible: true })
+        .first(),
+    ).toBeVisible();
+    await theirs.close();
+
+    await (await hydrated(page.getByRole('button', { name: /^More actions for/ }))).click();
+    await page.getByRole('menuitem', { name: 'Withdraw the list' }).click();
+    await page
+      .getByRole('alertdialog', { name: `Withdraw ${list}?` })
+      .getByRole('button', { name: 'Withdraw the list' })
+      .click();
+    await expect(page).toHaveURL(/\/price-master\/lists$/);
   });
 });
