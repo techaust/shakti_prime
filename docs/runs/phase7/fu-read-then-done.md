@@ -760,3 +760,98 @@ Each through the lock, on 25-12-2026. The code is that of `58bc54587`, with `mai
 - **Unchanged by it:** `pnpm db:generate` (no schema change), `pnpm db:docs`, `machines:docs`. No migration.
 - **Not run:** journeys, screenshots and Lighthouse, since no screen changes; `EXPLAIN`, since no list or search is new. `main` moved to 7044118d4 (#493, Home) after the suite and is not taken in: a trial merge has no conflict, and nothing was run on the two together.
 - `check-doc-links.py` names one path, in another slice's run file (`fu-label-files.md`), none here.
+
+### fu-as-read-b (seat 16, lane 1102)
+
+Judged at 7e4c2fdaa, 25-12-2026. *Confirmed* means run here on 54333, with the app's own roles and real second connections, or seen in the test run; *read* means followed in the code from end to end.
+
+#### Verdict
+
+**It may merge.** No critical and no high finding. Every command that takes `seen` refuses a page that has gone stale, also while the colleague's change stands open, and writes nothing but its one `failed` row in the trail. One medium finding (M1, the late WhatsApp message) is better mended before the Leads page sends `seen`; until then no screen meets it.
+
+#### What was not checked
+
+- **Faults:** 17 of 32 were run. The other 15 wait for the heavy-command lock, which a restart of the VM at 03:25 UTC left held until 04:54 UTC. They are listed under "The tests' strength".
+- **The helper's unit tests** (`as-read`, `as-read-waits`, `unmasked-fields`) wait for the same lock.
+- The whole security suite, the web suites, journeys, pictures, lint, typecheck and build: not run here. The builder's own runs are above, and the whole suites run on GitHub, whose state I did not look at.
+- No other branch was merged and run with this one; "At the join" was judged by reading and by trial merges.
+
+#### The six failing cases of the domain's suite
+
+**Not found, so none can be called mended or open.** I looked through the run file's whole history, the bodies of the commits, `ops/seats` and half a's run file; none names six failing cases. The two nearest are something else: seat 9's list for the helper (3d0ad48d4), 13 domain cases on a used database, judged there to be leftovers; and six cases of `visits.test.ts` on older slices, mended by #417. What can be said is that nothing fails here now: the 17 suites this branch touches, `visits.test.ts` among them, ran in one go on the new database, **556 passed, none failed**. Whoever gave the number should name its source.
+
+#### Each command
+
+Each row was met by two people on two connections, with the colleague's change first open and then committed. For all 21 in the first 15 rows: the refusal says what stands now; the refused press wrote one `failed` row, with nothing of `seen` in it, and no event, notice, activity or idempotency row; the same key again gave the same refusal; and a press that passed, sent again with its key, gave the same answer and wrote nothing more. "Names" is whom the refusal names.
+
+| Command | Waits for an open change | Names | Judged |
+|---|---|---|---|
+| `projects.slot.confirm`, `.move`, `.cancel` | yes, the visit | who changed it last | sound |
+| `projects.crew.save` | yes, the crew | who changed it last | sound; a new crew with `seen` is refused `conflict`; test gap L6 |
+| `crm.account.update` | yes, the customer | who changed it last | sound. A customer made a dealer meanwhile is not turned back by someone without the right: the database refuses it (tried) |
+| `crm.contact.update` | yes, the contact | who changed it last | sound; test gap L6 |
+| `crm.site.upsert` | yes, the site | who changed it last | sound; a new site with `seen` is refused `conflict` |
+| `crm.opportunity.assign` | yes, the lead | who gave it, from the timeline, also when a third person changed something else since | sound; test gap L6 |
+| `crm.opportunity.stage.move` | yes, the lead | who moved it, in the same way | sound |
+| `crm.commission_rule.set` | yes, by a turn a partner | who changed it last | sound |
+| `calls.call.dial` | no; it does what was read | who saved the contact last | the number is right, the name can be untrue (L1) |
+| `documents.request.create` | no; it does what was read | nobody | sound |
+| `messaging.message.send` | yes, the chat | the colleague who answered; nobody for the customer or a template | M1 |
+| `projects.subsidy.gate.approve` | yes, the gate | who sent it for approval | sound |
+| `hr.incentive.confirm_month` | yes; met while open it answers `concurrent_change`, then what changed | nobody | sound |
+| `hr.salary_sheet.issue` | no; it does what was read | nobody | sound; test gap L6 |
+| `knowledge.playbook.edit`, `.approve`, `.retire`; `knowledge.transcript.correct`; `tally.connector.rotate` | yes, the rule, the file, the connector's turn | the rule's last writer, without a time; the transcript's time only; nobody for a connector | sound; test gap L6 for the connector |
+| `privacy.contact.set` | yes, by a turn a company | who changed it last | sound, by its own case and by reading; it was not in the run that counted rows |
+| `notifications.notice.read_all` | not held; marks up to the newest one shown | nobody | L2 |
+
+- **A press without `seen`** goes through as on `main`. Every caller but a screen sends none, and none is refused: `visit.book`, `calls.call.log`, `crm.opportunity.reassign_all`, `template.request`, `knowledge.playbook.resolve_conflict`, the drafts of Triage and the Orchestrator, the voice command, the field app's sync (it has `editedAt`), and the scripts `demo-data-loader.ts`, `tools/load/seed/fixtures.ts` and `e2e/setup/seed.ts`.
+- **The presses that do not wait** do no harm: the call rings the number that was read, the documents asked for are those that were read, and the sheet is worked out from what was read.
+- **What a refusal tells** is no more than the page shows. The permission and the company are checked before the facts are read, the dial's first query included, and the log line carries none of it.
+- **The three advisory locks** (a partner's commission rules, a connector's keys, a company's first privacy contact) are each taken before the row, and only by the commands that write those rows, so no two wait for each other in a circle (read).
+
+#### Findings
+
+No critical, no high.
+
+**M1, medium, confirmed. An answer is sent though a message of the customer's was never shown.** `packages/domain/src/commands/messaging/send-message.ts:71-76`.
+- The newest message is chosen by `createdAt`, which for an inbound one is WhatsApp's own sent time (`app.whatsapp_record_inbound`). One that arrives late sorts under a reply already on the page.
+- **Case:** a colleague answers "At four.", the page shows it, and "Do not come today.", sent a minute before that reply, arrives. The next answer is sent, not refused. The report says that any newer message holds back an answer.
+- **Smallest mend:** newest by arrival, the greatest message id, in the command and in what the Leads page sends; and this case beside the others.
+
+**L1, low, confirmed. A dial can name a person who did not change the number.** `packages/domain/src/commands/calls/dial-call.ts:67-82`.
+- **Case:** the customer was joined into another. The refusal names whoever last saved the kept customer's contact, at a time before the page was opened.
+- **Smallest mend:** `by: {}`.
+
+**L2, low, confirmed. "Mark all as read" can mark a notice nobody saw.** `packages/domain/src/commands/notifications/own.ts:79-81`.
+- **Case:** a worker's transaction that began before the newest notice shown, and committed after the panel was read: its notice carries the earlier time and is marked. The window is as long as that transaction.
+- **Smallest mend:** say so in the comment; it stays in the list of notices either way.
+
+**L3, low, read. The three advisory locks are not in DATABASE.** `docs/05-database.md` names the others (the lead form's number, price lists). One line for each.
+
+**L4, low, read. No web test holds `seen` in the new key of a connector.** `apps/web/src/actions/tally.ts:109-125` builds the command's input anew; if `seen` fell out there, nothing would fail and every press would pass. One case in the web suite. `markAllNoticesRead()` (`apps/web/src/actions/notifications.ts:167`) still sends `{}`, as the report says, so that check starts only when the panel sends the notice.
+
+**L5, low, read. A dial refused in the first query leaves no `failed` row.** `packages/domain/src/calls/place-dial.ts:64-74`: the check there comes before the command, unlike every other refusal of this branch. A sentence in the comment, if it is wanted so.
+
+**L6, low, confirmed. Faults that no test sees.** The code is right in each; a later change could break it in silence. One assertion each:
+- `crm.opportunity.assign`: the check that the newest timeline row still tells of today's owner (`stands`, `packages/domain/src/commands/crm/opportunity-shared.ts`). Without it an older giver would be named.
+- `crm.contact.update`: `auditInput` taken off, so that the trail would keep the facts of `seen`.
+- `projects.crew.save`: `archived` not compared.
+- `hr.salary_sheet.issue`: the page's mark made of its 50 lines instead of the whole month. Every company with more than 50 people could then never issue a sheet.
+- `tally.connector.retire_key`: its turn taken out. The command itself is still held by the definer's row lock, but a new key made at that moment could be compared with keys that are gone.
+
+**For the lead, confirmed, as on `main` and not this branch's.** Triage's proposal to give a lead to somebody, approved in the Agent Inbox after a manager gave the lead to another person, takes it from the manager's choice without a word. Half a's list says of `agents.inbox.approve` that the state machine refuses a record that has moved on; for this action it does not. A follow-up: hold the approval to the owner the lead had when it was proposed.
+
+#### The tests' strength
+
+One fault at a time in a suite, put in, run and taken back.
+- **Seen to fail (11):** the kind of timeline row not asked; the customer read without a lock; the oldest message taken for the newest; the dial held only in the command; a commission rule that starts later closed too; the gate naming nobody; the order of the papers counted; the incentives' accruals counted for people; a playbook rule naming its maker; the transcript naming who saved the file; the first privacy contact without its turn.
+- **Not seen (6):** the five of L6, and the notices' `user_id` condition, which row-level security makes good by itself, so it needs no test.
+- **Not run yet (15):** `seen.email` masked in the trail; the site's trail; a new site said to be read; the chat not locked; another label of a template; a template naming the last writer; the dial held only before the command; the turn of a partner's commission rules; a revoke without its turn; the order of a crew's people; a visit booked or proposed not compared; the amount in the incentives' trail; the sheet's trail; the time in a playbook refusal; the words in the trail of a playbook approval.
+
+#### At the join
+
+Read against each head and tried with `git merge-tree`; every statement of the report holds.
+- Conflicts are where it lists them for half a, Visits, Projects, Settings (work), People and Settings (systems); Customers, Leads, Assistants, the shell's panels and `main` (7044118d4) have none.
+- Its three changes to half a's list are right: `shapeOf` reads one shape only, `projects.crew.save` is missing from the presses without a page, and the other seven are there.
+- The gap in `parseInput()` is mended on half a alone, as the report says, so half a goes first or with this one.
+- Only Visits sends these facts so far. For every other command the guard starts when its area's page sends `seen`.
