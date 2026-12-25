@@ -66,6 +66,12 @@ export async function seedHomeWork(d: HomeDayData) {
           values (${id}, ${who}, ${E}, ${roleId(role)})`;
       }
 
+      // The two engineers can sign in, so that a clash of theirs is one of the hours alone.
+      for (const id of [p.field_engineer.id, d.otherEngineer.id]) {
+        await tx`insert into users (id, name, email, status)
+          values (${id}, ${`Home work engineer ${d.tag}`}, ${`${id}@home-work.test`}, 'active')`;
+      }
+
       const order = async (id: string, state: string, expected: number | null) => {
         const sent = state !== 'approved';
         await tx`insert into purchase_orders (id, entity_id, po_no, vendor_id, deliver_to_warehouse_id, state, source,
@@ -423,6 +429,8 @@ export async function removeHomeWork(w: HomeWorkData, d: HomeDayData): Promise<v
       await tx`delete from checklists where id = ${w.checklist}`;
       await tx`delete from unavailability where id = ${w.away}`;
       await tx`delete from schedule_slots where id = any(${of(w.visits)}::uuid[])`;
+      await tx`delete from users
+                where id = any(${[d.people.field_engineer.id, d.otherEngineer.id]}::uuid[])`;
       await tx`delete from subsidy_gates where id = any(${of(w.gates)}::uuid[])`;
       await tx`delete from subsidy_applications where id = any(${of(w.applications)}::uuid[])`;
       await tx`delete from project_milestones where project_id = any(${of(w.projects)}::uuid[])`;

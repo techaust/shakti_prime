@@ -632,6 +632,28 @@ describe('the Project Manager’s day', () => {
     expect(JSON.stringify(tomorrow)).not.toMatch(/private|other"|"leave|kind/i);
   });
 
+  it('says of a visit whose person can go on none why, and only of that person', async () => {
+    const engineer = d.people.field_engineer.id;
+    const goneOf = async () => {
+      const { lanes } = await read(me(), (c) => homeSchedule(c, { day: 'tomorrow' }, NOW));
+      return Object.fromEntries(
+        lanes.map((l) => [
+          l.person.id === engineer ? 'engineer' : 'other',
+          l.visits.find((v) => v.id === d.visits.crewTomorrow)?.gone,
+        ]),
+      );
+    };
+    const status = (to: string) =>
+      asMigrator((m) => m`update users set status = ${to} where id = ${engineer}`);
+    expect(await goneOf()).toEqual({ engineer: null, other: null });
+    await status('suspended');
+    try {
+      expect(await goneOf()).toEqual({ engineer: 'no_sign_in', other: null });
+    } finally {
+      await status('active');
+    }
+  });
+
   it('leaves out of the General Manager’s count the times kept and not confirmed', async () => {
     // The finding the report names: `homeVisits()` counts confirmed and done visits alone.
     const visits = await read(me(), (c) => homeVisits(c, NOW));
