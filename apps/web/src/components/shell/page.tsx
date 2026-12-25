@@ -117,14 +117,8 @@ export function PageLayout({
           )}
         >
           <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
-            <div className={cn('flex items-start gap-x-2.5', form && 'flex-wrap')}>
-              <div
-                className={cn(
-                  'flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1',
-                  // The count goes under the title only where the title would have no room for a word.
-                  form && 'max-w-max grow basis-32',
-                )}
-              >
+            <div className="flex flex-wrap items-start gap-x-2.5">
+              <div className="page-title">
                 <h1 className="text-h1 min-w-0 tracking-[-0.018em] break-words">{title}</h1>
                 {badge}
               </div>
@@ -164,9 +158,7 @@ export function PageLayout({
                       {form.note}
                     </p>
                   ) : null}
-                  <div className="flex max-w-full items-center gap-2 max-md:items-stretch md:flex-wrap md:justify-end">
-                    {buttons}
-                  </div>
+                  <div className="page-buttons">{buttons}</div>
                 </>
               ) : (
                 buttons
