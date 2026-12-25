@@ -6,6 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
+import type { leadProblems } from '../../screens/lead-check';
 import { NewLeadForm } from './new-lead-form';
 
 // What the form does with a press on Save. Its checks and the words of a refusal come after the page
@@ -23,7 +24,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 vi.mock('../../screens/lead-check', async (original) => {
-  const real = await original<typeof import('../../screens/lead-check')>();
+  const real = await original<{ leadProblems: typeof leadProblems }>();
   await server.checks.held;
   return {
     get leadProblems() {
