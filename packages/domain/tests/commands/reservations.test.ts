@@ -48,6 +48,7 @@ import {
   type ReservationFixture,
 } from '../stock/reservation-fixture';
 import { stockFixture, type StockFixture } from '../stock/stock-fixture';
+import { asShown } from '../sales-shown';
 
 afterAll(closeDb);
 
@@ -73,13 +74,14 @@ const workers = (): Principal => ({
   id: SYSTEM_WORKERS_PRINCIPAL_ID,
 });
 
-function run<T = Record<string, unknown>>(
+async function run<T = Record<string, unknown>>(
   principal: Principal,
   command: AnyCommand,
   input: unknown,
 ): Promise<T> {
+  const pressed = await asShown(principal, {}, command, input);
   return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox }, input),
+    runCommand(command, { context, audit, outbox }, pressed),
   ) as Promise<T>;
 }
 

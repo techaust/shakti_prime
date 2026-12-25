@@ -949,7 +949,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     slice: 'TC3',
     kind: 'definer',
     pools: BOTH,
-    callers: anyOf(grant('inventory.dispatch.write', 'entity'), FINANCE_READ),
+    // Whoever reads the order learns that a payment is awaited, never how much.
+    callers: anyOf(
+      grant('inventory.dispatch.write', 'entity'),
+      FINANCE_READ,
+      allOf(PERSON, anyOf(grant('crm.lead.read', 'own'), grant('crm.account.read', 'own'))),
+    ),
   },
   'app.dealer_outstanding_from_tally(smallint,uuid)': {
     slice: 'TC3',

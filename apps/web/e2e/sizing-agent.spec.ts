@@ -7,12 +7,13 @@ import {
   snap,
   test,
 } from './support/fixtures';
+import { lostPress, numberOnPage, quantityOf, workingItOut } from './support/sales';
 import { inboxRow, openInbox, openSuggestion, tenSeconds } from './support/inbox';
 import { SIZING_AGENT } from './support/users';
 
 // The Sizing & Quote agent (AG1, docs/03-roadmap-appendix/phase6.md §5). The seed filed the agent's
-// suggested quote for four sized rooftop leads the Lead Converter owns, per project, through the
-// agent's own run with the fake transport (setup/sizing-agent.ts): one under Suggest and three
+// suggested quote for five sized rooftop leads the Lead Converter owns, per project, through the
+// agent's own run with the fake transport (setup/sizing-agent.ts): one under Suggest and four
 // under Needs approval. The card shows the sizing the quote rests on, its lines at the customer's
 // tier prices with their availability, the tax and the total, read as the card renders. Suggest
 // opens the builder filled in; Approve makes a draft quote at the tier's prices, never sent; a
@@ -59,17 +60,19 @@ test.describe('as the Lead Converter who owns the leads', () => {
 
     await item.getByRole('link', { name: 'Open in quote builder' }).click();
     await expect(
-      page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
+      page.getByRole('heading', { name: `New quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText("Filled in from the assistant's draft quote.", { exact: false }),
+      page.getByText('The Sizing and Quote agent suggested these lines. Check them', {
+        exact: false,
+      }),
     ).toBeVisible();
-    const items = page.getByLabel('Item or kit');
-    await expect(items).toHaveCount(2);
-    await expect(items.first().locator('option:checked')).toHaveText(new RegExp(`^${MODULE}`));
-    await expect(page.getByLabel('Quantity').last()).toHaveValue('20');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
-    await expect(page.getByRole('heading', { name: 'The quote as it will be made' })).toBeVisible();
+    // Its two lines are there with their quantities, and the server has worked them out.
+    const lines = page.getByRole('main').getByRole('list', { name: 'Items', exact: true });
+    await expect(lines.getByRole('listitem')).toHaveCount(2);
+    await expect(quantityOf(page, MODULE)).toHaveValue(/^\d+$/);
+    await expect(quantityOf(page, 'Solar cable 4 sq mm')).toHaveValue('20');
+    await expect(page.getByRole('status').filter({ hasText: /^Total with GST ₹/ })).toBeAttached();
     await expect(page.getByRole('button', { name: 'Make the quote' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -97,9 +100,7 @@ test.describe('as the Lead Converter who owns the leads', () => {
       .getByRole('link', { name: /^SS\/Q\/\d{4}-\d{2}\/\d{4,}$/ })
       .first()
       .click();
-    await expect(
-      page.getByRole('heading', { level: 1, name: /^SS\/Q\/\d{4}-\d{2}\/\d{4,}$/ }),
-    ).toBeVisible({ timeout: 60_000 });
+    expect(await numberOnPage(page, 'quote')).toMatch(/^SS\/Q\//);
     await expect(page.getByText('Not sent yet', { exact: true })).toBeVisible();
     await expect(page.getByText(MODULE_PRICE).filter({ visible: true }).first()).toBeVisible();
     await expectNoAxeViolations(page);
@@ -111,23 +112,51 @@ test.describe('as the Lead Converter who owns the leads', () => {
     await panelOf(item);
     await item.getByRole('link', { name: 'Change it in the quote builder' }).click();
     await expect(
-      page.getByRole('heading', { name: `Quote for ${lead.name}`, level: 1 }),
+      page.getByRole('heading', { name: `New quote for ${lead.name}`, level: 1 }),
     ).toBeVisible();
     await expect(
-      page.getByText('Change what you need, then approve it', { exact: false }),
+      page.getByText('Change what you need, then approve them', { exact: false }),
     ).toBeVisible();
-    await page.getByLabel('Quantity').last().fill('25');
-    await page.getByRole('button', { name: 'Work out the quote' }).click();
-    await expect(page.getByRole('heading', { name: 'The quote as it will be made' })).toBeVisible();
+    await quantityOf(page, 'Solar cable 4 sq mm').fill('25');
+    await expect(workingItOut(page)).toBeVisible();
+    await expect(page.getByRole('status').filter({ hasText: /^Total with GST ₹/ })).toBeAttached();
     await expectNoAxeViolations(page);
     // The quote's valid-until date moves with the day the journey runs.
     await snap(page, 'sizing-suggestion-builder', {
-      mask: [page.getByText(/^Valid until \d{2}-\d{2}-\d{4}$/)],
+      mask: [page.getByRole('complementary').getByText(/^\d{2}-\d{2}-\d{4}$/)],
     });
     await page.getByRole('button', { name: 'Approve these lines' }).click();
     await expect(page.getByText('Suggestion approved. The draft quote is made.')).toBeVisible();
     await expect(page).toHaveURL(/\/inbox$/);
     await expect(inboxRow(page, lead.name)).toHaveCount(0);
+  });
+
+  test('one whose answer was lost opens, loaded anew, with what became of it', async ({ page }) => {
+    test.setTimeout(120_000);
+    const lead = SIZING_AGENT.leads[projectName()].lost;
+    const item = await openQuote(page, lead.name);
+    await panelOf(item);
+    await item.getByRole('link', { name: 'Change it in the quote builder' }).click();
+    const approve = page.getByRole('button', { name: 'Approve these lines' });
+    await expect(page.getByRole('status').filter({ hasText: /^Total with GST ₹/ })).toBeAttached();
+    void lostPress(page, '**/quotes/new*');
+    await approve.click();
+    await expect(page.getByText("We don't know yet if the quote was made")).toBeVisible({
+      timeout: 45_000,
+    });
+    await page.unroute('**/quotes/new*');
+    page.once('dialog', (dialog) => void dialog.accept());
+    await page.reload();
+    // The suggestion is decided, by this very press, and the page leads to the quote.
+    await expect(page.getByText('Your earlier approval was saved')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Open lead' })).toBeVisible();
+    await expectNoAxeViolations(page);
+    await snap(page, 'sizing-suggestion-decided', {
+      mask: [page.getByText(/^Quote \S+ is made for this lead/)],
+    });
+    await page.getByRole('link', { name: 'Open that quote' }).click();
+    expect(await numberOnPage(page, 'quote')).toMatch(/^SS\/Q\//);
+    await expect(page.getByRole('heading', { name: lead.name, level: 1 })).toBeVisible();
   });
 
   test('one rejected makes nothing', async ({ page }) => {

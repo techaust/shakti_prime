@@ -193,6 +193,7 @@ import {
   DEALER_STANDING_VIEWS as CONTRACT_DEALER_STANDING_VIEWS,
   SavedViewScreenSchema,
   QUOTE_MAX_QTY as CONTRACT_QUOTE_MAX_QTY,
+  PRICED_SEARCH_LIMIT as CONTRACT_PRICED_SEARCH_LIMIT,
   SEARCH_MAX_CHARS as CONTRACT_SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS as CONTRACT_SEARCH_MIN_CHARS,
   SegmentSchema,
@@ -200,6 +201,8 @@ import {
   SizingAdvisorySchema,
   SizingKindSchema,
   QuoteStateSchema,
+  QuoteViewSchema,
+  OrderViewSchema,
   QuoteAcceptedViaSchema,
   SalesOrderStateSchema,
   TargetMetricSchema,
@@ -408,6 +411,7 @@ import {
   PUMP_TYPES,
   SAVED_VIEW_SCREENS,
   SCOPE_VALUES,
+  PRICED_SEARCH_LIMIT,
   QUOTE_MAX_QTY,
   SEARCH_MAX_CHARS,
   SEARCH_MIN_CHARS,
@@ -417,6 +421,8 @@ import {
   SIZING_INPUT_LIMITS,
   SIZING_KINDS,
   QUOTE_STATES,
+  QUOTE_VIEWS,
+  ORDER_VIEWS,
   SALES_ORDER_STATES,
   TARGET_METRICS,
   HOME_LANE_MARKS_MAX,
@@ -644,6 +650,8 @@ describe('the contract values copied for the browser', () => {
     expect(COMMISSION_BASES).toEqual(CommissionBasisSchema.options);
     expect(SIZING_KINDS).toEqual(SizingKindSchema.options);
     expect(QUOTE_STATES).toEqual(QuoteStateSchema.options);
+    expect(QUOTE_VIEWS).toEqual(QuoteViewSchema.options);
+    expect(ORDER_VIEWS).toEqual(OrderViewSchema.options);
     expect(SALES_ORDER_STATES).toEqual(SalesOrderStateSchema.options);
     expect(TARGET_SCOPES).toEqual(TargetScopeSchema.options);
     expect(WEBHOOK_PROVIDERS).toEqual(WebhookProviderSchema.options);
@@ -932,6 +940,7 @@ describe('the contract values copied for the browser', () => {
     expect(SEARCH_MIN_CHARS).toBe(CONTRACT_SEARCH_MIN_CHARS);
     expect(SEARCH_MAX_CHARS).toBe(CONTRACT_SEARCH_MAX_CHARS);
     expect(QUOTE_MAX_QTY).toBe(CONTRACT_QUOTE_MAX_QTY);
+    expect(PRICED_SEARCH_LIMIT).toBe(CONTRACT_PRICED_SEARCH_LIMIT);
     expect(CUSTOMER_SEARCH_MIN_CHARS).toBe(CONTRACT_CUSTOMER_SEARCH_MIN_CHARS);
     expect(TAB_COUNT_LIMIT).toBe(CONTRACT_TAB_COUNT_LIMIT);
     expect(SCOPE_VALUES).toEqual(SCOPES);

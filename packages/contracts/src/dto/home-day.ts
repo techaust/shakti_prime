@@ -128,13 +128,16 @@ export const HomeWaitingRowDto = z
     /** What the record is worth or owes; a purchase order's only with `procurement.rate.read`. */
     amount: MoneySchema.nullable().default(null),
     /**
-     * Why an order is held for credit, or an approver may not approve a purchase order; of a team's
-     * late call, which call it is; and of goods to be collected, the first thing that keeps them,
-     * or that Accounts sees to one the reader may not know (`DispatchHoldSchema`).
+     * Why an order is held for credit today, for whoever may read the dealer's credit or release it,
+     * or an approver may not approve a purchase order; of a team's late call, which call it is; and
+     * of goods to be collected, the first thing that keeps them, or that Accounts sees to one the
+     * reader may not know (`DispatchHoldSchema`).
      */
     reason: z.string().nullable().default(null),
-    /** How far a held order takes its dealer over the limit; only for who decides on credit. */
+    /** How far a held order takes its dealer over the limit today, for the same people. */
     overBy: MoneySchema.nullable().default(null),
+    /** A held order whose credit is in order by now: it can be confirmed, and nobody decides. */
+    ready: z.boolean().default(false),
     /** Whether the reader may decide this very record, where the record itself settles it. */
     mayDecide: z.boolean().nullable().default(null),
     /** How many items and kits of a price list have no price. */

@@ -1,15 +1,20 @@
 import {
+  hasGrant,
+  OrderContactDto,
   OrderHistoryDto,
   OrderPaidDto,
   OrderPapersDto,
+  OrderViewSizesDto,
   SalesOrderRefInput,
   type OrderHappening,
 } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
 import { sql, type SQL } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
+import { callOptOut } from '../calls/consent';
 import { parseQueryInput } from '../parse-input';
-import { checkOrderReader, requireOrder } from './order-readers';
+import { checkDispatcher, checkOrderReader, orderMissing, requireOrder } from './order-readers';
+import { seesOrdersWithoutPrices } from './orders-without-prices';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 type OrderRef = SalesOrderRefInput;
@@ -31,6 +36,44 @@ const LIFE: readonly OrderHappening[] = [
   'returned',
   'cancelled',
 ];
+
+interface Happened {
+  what: OrderHappening;
+  at: Date | string;
+  by: string | null;
+  no: number | null;
+  reason: string | null;
+}
+
+/** The happenings in their order, each with the name of its person where the row keeps one. */
+async function historyOf(ctx: Ctx, rows: readonly Happened[]): Promise<OrderHistoryDto> {
+  const people = [...new Set(rows.flatMap((r) => (r.by === null ? [] : [r.by])))];
+  const names = new Map(
+    (
+      (await ctx.tx.execute(sql`
+        select id, display_name as name from principals
+         where id = any(${`{${people.join(',')}}`}::uuid[])`)) as unknown as {
+        id: string;
+        name: string;
+      }[]
+    ).map((p) => [p.id, p.name]),
+  );
+  const events = rows
+    .map((r) => ({
+      what: r.what,
+      at: new Date(r.at).toISOString(),
+      byName: r.by === null ? null : (names.get(r.by) ?? null),
+      no: r.no,
+      reason: r.reason,
+    }))
+    .sort(
+      (a, b) =>
+        Date.parse(a.at) - Date.parse(b.at) ||
+        LIFE.indexOf(a.what) - LIFE.indexOf(b.what) ||
+        (a.no ?? 0) - (b.no ?? 0),
+    );
+  return OrderHistoryDto.parse({ events });
+}
 
 /** What happened to one order, in no order. Exported for its plan. */
 export const orderHistoryQuery = (input: OrderRef): SQL => sql`
@@ -99,39 +142,28 @@ export async function readOrderHistory(ctx: Ctx, rawInput: unknown): Promise<Ord
   const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
   checkOrderReader(ctx.principal, query);
   await requireOrder(ctx, input);
-  const rows = (await ctx.tx.execute(orderHistoryQuery(input))) as unknown as {
-    what: OrderHappening;
-    at: Date | string;
-    by: string | null;
-    no: number | null;
-    reason: string | null;
-  }[];
-  const people = [...new Set(rows.flatMap((r) => (r.by === null ? [] : [r.by])))];
-  const names = new Map(
-    (
-      (await ctx.tx.execute(sql`
-        select id, display_name as name from principals
-         where id = any(${`{${people.join(',')}}`}::uuid[])`)) as unknown as {
-        id: string;
-        name: string;
-      }[]
-    ).map((p) => [p.id, p.name]),
-  );
-  const events = rows
-    .map((r) => ({
-      what: r.what,
-      at: new Date(r.at).toISOString(),
-      byName: r.by === null ? null : (names.get(r.by) ?? null),
-      no: r.no,
-      reason: r.reason,
-    }))
-    .sort(
-      (a, b) =>
-        Date.parse(a.at) - Date.parse(b.at) ||
-        LIFE.indexOf(a.what) - LIFE.indexOf(b.what) ||
-        (a.no ?? 0) - (b.no ?? 0),
-    );
-  return OrderHistoryDto.parse({ events });
+  return historyOf(ctx, (await ctx.tx.execute(orderHistoryQuery(input))) as unknown as Happened[]);
+}
+
+/**
+ * The same history for whoever sends the goods and reads no order in full, from
+ * `app.order_history_without_prices()`: without the reasons people typed, which could name a sum.
+ */
+export async function readOrderHistoryWithoutPrices(
+  ctx: Ctx,
+  rawInput: unknown,
+): Promise<OrderHistoryDto> {
+  const query = 'sales.order.history_without_prices';
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
+  checkDispatcher(ctx, query, input.entityId);
+  const rows = (await ctx.tx.execute(sql`
+    select h.what, h.happened_at as at, h.by_id as by, h.number as no, null as reason
+      from app.orders_without_prices(array[${input.orderId}]::uuid[]) o
+      cross join lateral app.order_history_without_prices(o.order_id) h
+     where o.entity_id = ${input.entityId}`)) as unknown as Happened[];
+  // Every order was made, so one that is there has a first line.
+  if (rows.length === 0) throw orderMissing(input.orderId);
+  return historyOf(ctx, rows);
 }
 
 /**
@@ -164,5 +196,77 @@ export async function readOrderPapers(ctx: Ctx, rawInput: unknown): Promise<Orde
   }[];
   return OrderPapersDto.parse({
     papers: papers.map((p) => ({ ...p, at: new Date(p.at).toISOString() })),
+  });
+}
+
+/** What stands behind an order's views, counted under the reader's own policies. */
+export const orderViewSizesQuery = (input: OrderRef): SQL => sql`
+    select (select count(*)::int from dispatches d
+             where d.entity_id = ${input.entityId} and d.sales_order_id = ${input.orderId}) as dispatch,
+           (select count(*)::int from payment_milestones m
+             where m.entity_id = ${input.entityId} and m.sales_order_id = ${input.orderId}) as payments,
+           (select count(*)::int from (${orderPapersQuery(input)}) p) as papers`;
+
+/**
+ * The counts beside an order's views: its dispatches, its planned payments and its papers, a null
+ * for the ones whose rows the reader's permissions do not open. An order's rows are few, and each
+ * count is by the order's own index.
+ */
+export async function readOrderViewSizes(ctx: Ctx, rawInput: unknown): Promise<OrderViewSizesDto> {
+  const query = 'sales.order.view_sizes';
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
+  const { permissions } = ctx.principal;
+  if (seesOrdersWithoutPrices(ctx.principal)) checkDispatcher(ctx, query, input.entityId);
+  else {
+    checkOrderReader(ctx.principal, query);
+    await requireOrder(ctx, input);
+  }
+  const [sizes] = (await ctx.tx.execute(orderViewSizesQuery(input))) as unknown as {
+    dispatch: number;
+    payments: number;
+    papers: number;
+  }[];
+  const sends =
+    hasGrant(permissions, 'inventory.stock.read', 'entity') ||
+    hasGrant(permissions, 'inventory.dispatch.write', 'entity');
+  return OrderViewSizesDto.parse({
+    dispatch: sends ? sizes?.dispatch : null,
+    payments: hasGrant(permissions, 'finance.read', 'own') ? sizes?.payments : null,
+    papers: sizes?.papers,
+  });
+}
+
+/**
+ * The customer's main contact, for calling about the order: the owner's before anyone else's, with
+ * the number to call. Null for someone who reads the order and not its customer, and `mayCall` false
+ * where the customer's page offers no call either (a do-not-disturb number, consent withdrawn).
+ */
+export async function readOrderContact(ctx: Ctx, rawInput: unknown): Promise<OrderContactDto> {
+  const query = 'sales.order.contact';
+  const input = parseQueryInput(SalesOrderRefInput, rawInput, query);
+  checkOrderReader(ctx.principal, query);
+  await requireOrder(ctx, input);
+  if (!hasGrant(ctx.principal.permissions, 'crm.account.read', 'own')) return null;
+  const [contact] = (await ctx.tx.execute(sql`
+    select o.account_id as "accountId", c.name, ph.e164, coalesce(ph.is_dnd, false) as dnd
+      from sales_orders o
+      join account_entities ae on ae.account_id = o.account_id and ae.entity_id = o.entity_id
+      join account_contacts ac on ac.account_id = o.account_id
+      join contacts c on c.id = ac.contact_id and c.archived_at is null
+      left join contact_phones ph on ph.contact_id = c.id
+     where o.id = ${input.orderId} and o.entity_id = ${input.entityId}
+     order by ph.id is null, ac.role <> 'owner', ph.is_primary desc, c.name, ph.created_at, ph.id
+     limit 1`)) as unknown as {
+    accountId: string;
+    name: string;
+    e164: string | null;
+    dnd: boolean;
+  }[];
+  if (contact === undefined) return null;
+  const { accountId, name, e164, dnd } = contact;
+  return OrderContactDto.parse({
+    name,
+    e164,
+    mayCall: e164 !== null && !dnd && !(await callOptOut(ctx.tx, accountId)),
   });
 }

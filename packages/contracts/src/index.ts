@@ -105,6 +105,8 @@ export * from './dto/quote-lead';
 // AG1: the Sizing & Quote agent's suggestion as the Inbox and the builder read it.
 export * from './dto/quote-suggestion';
 export * from './dto/order-record';
+export * from './dto/last-change';
+export * from './dto/press-outcome';
 export * from './dto/sales-order';
 // An order without its prices, for whoever dispatches it.
 export * from './dto/order-without-prices';

@@ -2,16 +2,13 @@ import { DomainError, ItemOrdersDto, ItemRefInput, type ItemWaitingDto } from '@
 import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
-import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
 import { parseQueryInput } from '../parse-input';
 import { itemSupplyOf, NO_SUPPLY } from './item-supply';
 import { orderNamesForDispatcher } from '../sales/orders-without-prices';
-import { RESERVATION_LIST_LIMIT } from './reservations';
+import { holdEndsSoon, RESERVATION_LIST_LIMIT } from './reservations';
 import { companiesOf, companyItemKey } from './work-scope';
 
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface OrderRow {
   orderId: string;
@@ -94,7 +91,6 @@ export async function readItemOrders(
       ? row
       : { ...row, soNo: order.soNo, customerName: order.customerName };
   };
-  const reminded = now.getTime() + WORKSHOP_DEFAULTS.stock.reservationReminderDays * DAY_MS;
   const supply = await itemSupplyOf(ctx.tx, [input], now);
   return ItemOrdersDto.parse({
     ...input,
@@ -109,7 +105,7 @@ export async function readItemOrders(
       return {
         ...named(r),
         expiresAt: expiresAt.toISOString(),
-        endsSoon: expiresAt.getTime() <= reminded,
+        endsSoon: holdEndsSoon(expiresAt, now),
       };
     }),
     moreHolds: holds.length > RESERVATION_LIST_LIMIT,

@@ -3599,6 +3599,20 @@
       "when": 1798188488754,
       "tag": "0513_vs_systems_truth_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1798188489754,
+      "tag": "0514_order_views_without_prices_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1798188490754,
+      "tag": "0515_credit_release_position",
+      "breakpoints": true
     }
   ]
 }

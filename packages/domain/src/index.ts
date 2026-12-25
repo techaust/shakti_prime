@@ -779,8 +779,23 @@ export {
   listQuotesAcross,
   searchQuotes,
 } from './queries/sales/list-quotes';
-export { readOrderHistory, readOrderPaid, readOrderPapers } from './queries/sales/order-record';
-export { listOrderView } from './queries/sales/order-views';
+export {
+  readOrderContact,
+  readOrderHistory,
+  readOrderHistoryWithoutPrices,
+  readOrderPaid,
+  readOrderPapers,
+  readOrderViewSizes,
+} from './queries/sales/order-record';
+export { readOrderCancelEnds } from './queries/sales/order-cancel-ends';
+export { readPressOutcome } from './queries/press-outcome';
+export { listOrderDealers } from './queries/sales/order-dealers';
+export {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from './queries/sales/order-views';
+export { listSalespeople, seesOthersSales } from './queries/sales/salespeople';
 export { listQuoteLeads } from './queries/sales/quote-leads';
 export { listQuoteView } from './queries/sales/quote-views';
 export {
@@ -799,6 +814,13 @@ export {
   salesOrderListQuery,
   searchSalesOrders,
 } from './queries/sales/list-orders';
+export {
+  loadSalesOrderBuilder,
+  loadSalesOrderForm,
+  previewSalesOrder,
+  searchOrderItems,
+} from './queries/sales/order-facts';
+export { readDealerOrderCredit } from './queries/sales/order-credit';
 // An order without its prices, for whoever dispatches it.
 export {
   getOrderWithoutPrices,
@@ -808,13 +830,6 @@ export {
   searchOrdersWithoutPrices,
   seesOrdersWithoutPrices,
 } from './queries/sales/orders-without-prices';
-export {
-  loadSalesOrderBuilder,
-  loadSalesOrderForm,
-  previewSalesOrder,
-  searchOrderItems,
-} from './queries/sales/order-facts';
-export { readDealerOrderCredit } from './queries/sales/order-credit';
 export {
   dealerCreditHistory,
   dealerCreditQuery,

@@ -15,10 +15,6 @@ const STILL_IN_ONE_LUMP = [
   'inventory/surplus/page.tsx',
   'leads/board/page.tsx',
   'leads/page.tsx',
-  'orders/[entityId]/[orderId]/page.tsx',
-  'orders/new/page.tsx',
-  'quotes/[entityId]/[quoteId]/page.tsx',
-  'quotes/new/page.tsx',
 ];
 
 const pages = (dir: string): string[] =>
@@ -29,12 +25,7 @@ const pages = (dir: string): string[] =>
   });
 
 /** And the screens that draw their own `Page` from `components/`. */
-const SCREENS_IN_ONE_LUMP = [
-  'customers/account-screen.tsx',
-  'inventory/warranty-claim-screen.tsx',
-  'orders/order-screen.tsx',
-  'quotes/quote-screen.tsx',
-];
+const SCREENS_IN_ONE_LUMP = ['customers/account-screen.tsx', 'inventory/warranty-claim-screen.tsx'];
 
 /** The files under a folder that hand `Page` its buttons as one lump. */
 const inOneLump = (dir: string) =>

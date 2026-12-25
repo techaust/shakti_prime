@@ -1,11 +1,13 @@
 import {
   type AgentActionOvertaken,
   AgentRoleKeySchema,
+  ApproveInboxItemInput,
   DomainError,
   EditInboxItemInput,
   InboxDecisionDto,
   InboxItemDoneDto,
   InboxItemRefInput,
+  type ShownTotal,
   ORCHESTRATOR_ACTION_TYPES,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
@@ -184,10 +186,14 @@ async function record(
  * transaction, never as the agent; refused while a kill switch stops the agent (PRD AI-04). The
  * settings lock holds the switches still until the decision commits. Counted as edited only when
  * an editable field changed, a time compared as an instant.
+ *
+ * The total of a suggested quote that the person read (`seen`) goes to the command, which holds the
+ * press to it. A suggestion approved with changes was read on a form of its own; one approved as it
+ * was proposed may come from a card that sends no total (`approvedAsProposed`).
  */
 async function approve(
   ctx: CommandContext,
-  input: { entityId: number; itemId: string },
+  input: { entityId: number; itemId: string; seen?: ShownTotal | undefined },
   changes: Readonly<Record<string, string>> | undefined,
 ): Promise<InboxDecisionDto> {
   const { item, action } = await lockSuggestion(ctx, input);
@@ -208,9 +214,15 @@ async function approve(
   }
   // An action type that marks what it makes as the agent's draft takes the action's own id.
   const decided = edited ? runInput : proposed;
+  if (input.seen !== undefined) ctx.heldToPage?.();
   await ctx.run(
     type.command,
-    type.actionIdKey === undefined ? decided : { ...decided, [type.actionIdKey]: action.id },
+    {
+      ...decided,
+      ...(type.actionIdKey === undefined ? {} : { [type.actionIdKey]: action.id }),
+      ...(input.seen === undefined ? {} : { seen: input.seen }),
+    },
+    { approvedAsProposed: changes === undefined },
   );
   return record(ctx, item, action, {
     state: 'approved',
@@ -228,7 +240,7 @@ export const approveInboxItem = defineCommand({
   permission: 'agents.inbox.act',
   minScope: 'own',
   peopleOnly: true,
-  input: InboxItemRefInput,
+  input: ApproveInboxItemInput,
   output: InboxDecisionDto,
   auditFields: DECISION_FIELDS,
   handler: (ctx, input) => approve(ctx, input, undefined),

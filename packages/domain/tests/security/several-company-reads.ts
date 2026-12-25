@@ -66,8 +66,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
       'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
-      'apps/web/src/actions/orders.ts': ['listOrders read'],
-      'apps/web/src/actions/quotes.ts': ['listQuotes read'],
+      'apps/web/src/actions/orders.ts': ['listOrderDealers read', 'listOrderView read'],
+      'apps/web/src/actions/quotes.ts': ['listQuoteLeads read', 'listQuoteView read'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
       'packages/domain/src/ai/ask/tools.ts': [
@@ -187,7 +187,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'own rows',
     reason:
-      'The person’s own notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
+      'The person’s own notices, conversations, sign-ins, expenses and settings, the file they are uploading, or what became of their own press.',
     calls: {
       'apps/web/src/actions/ask.ts': ['listAskConversations listAskConversations'],
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
@@ -203,6 +203,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'notificationSettings loadNotificationSettings',
         'pushBrowser loadPushBrowser',
       ],
+      'apps/web/src/actions/press.ts': ['pressOutcome readPressOutcome'],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],
       'apps/web/src/actions/sign-ins.ts': ['listOwnSignIns listOwnSignIns'],
       'apps/web/src/actions/voice.ts': ['readVoiceToday voiceToday, readVoiceStopped'],
@@ -369,7 +370,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/inventory.ts': ['listHubs listHubs'],
       'apps/web/src/actions/labels.ts': ['resolveScannedCode resolveScannedCode'],
-      'apps/web/src/actions/orders.ts': ['listOrdersWithoutPrices listOrdersWithoutPrices'],
+      'apps/web/src/actions/orders.ts': ['listOrderViewWithoutPrices listOrderViewWithoutPrices'],
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',
@@ -498,6 +499,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readEmployeeLeaving readEmployeeLeaving',
         'readPersonStanding readPersonStanding',
       ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'The people whose quotes and orders a list may be kept to: a team lead’s by the teams they lead in each company, not by the team of the request.',
+    calls: {
+      'apps/web/src/actions/orders.ts': ['listSalespeople listSalespeople'],
     },
   },
   {

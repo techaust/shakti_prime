@@ -1,22 +1,23 @@
 import type { PermissionGrant } from '@shakti/contracts';
-import { Button } from '@shakti/ui';
+import { seesOthersSales } from '@shakti/domain';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { loadOrderBuilder } from '../../../../actions/orders';
-import { OrderBuilder } from '../../../../components/orders/order-builder';
-import { FailureMessage } from '../../../../components/screens/failure';
+import { dealerOrderCredit, listOrderDealers, loadOrderForm } from '../../../../actions/orders';
+import { OrderForm } from '../../../../components/orders/order-form';
+import { OrderDealers } from '../../../../components/orders/order-dealers';
+import { ListFailed } from '../../../../components/sales-lists/list-failed';
+import { ListFilters } from '../../../../components/shell/list-filters';
 import { Page } from '../../../../components/shell/page';
-import { screenAccess, screenTitle } from '../../../../screens/access';
-import { companyParam, customerHref } from '../../../../screens/customers';
+import { companyNames, screenAccess, screenTitle } from '../../../../screens/access';
+import { SEARCH_MIN_CHARS } from '../../../../screens/contract-values';
+import { companyParam } from '../../../../screens/customers';
 import { firstFailure } from '../../../../screens/result';
+import { idOf, searchedFor, type AddressParams } from '../../../../screens/sales-lists';
 
 export const dynamic = 'force-dynamic';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-// Making a dealer's order needs its own permission beside reading the dealer.
+// Making a dealer's order needs its own permission beside reading the customer.
 const BUILDER_REQUIRES: readonly PermissionGrant[] = [
   { key: 'crm.account.read', scope: 'own' },
   { key: 'sales.order.create', scope: 'own' },
@@ -27,46 +28,89 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * A dealer's order without a quote (docs/03-roadmap-appendix/phase1.md §8.3), opened from the dealer's
- * Account 360: `?company=<company>&dealer=<customer>`. A customer the caller may not read, one who
- * is not a dealer, or an address that names none, shows the not-found screen.
+ * A dealer's order without a quote (docs/03-roadmap-appendix/phase1.md §8.3): first who it is for,
+ * then the form of that dealer, `?company=<company>&dealer=<customer>`, which the dealer's own page
+ * opens too. A customer the caller may not read, one who is not a dealer, or an address that names no
+ * dealer rightly, shows the not-found screen.
  */
 export default async function NewOrderPage({
   searchParams,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Promise<AddressParams>;
 }) {
-  await screenAccess(BUILDER_REQUIRES);
-  const query = await searchParams;
-  const entityId = companyParam(query.company);
-  const dealer = Array.isArray(query.dealer) ? query.dealer[0] : query.dealer;
-  if (entityId === undefined || dealer === undefined || !UUID.test(dealer)) notFound();
+  const { principal, access, can } = await screenAccess(BUILDER_REQUIRES);
+  const params = await searchParams;
   const t = await getTranslations('orders');
-  const builder = await loadOrderBuilder({ entityId, accountId: dealer });
+  const back = { href: '/orders', label: t('list.title') } as const;
+  const companies = companyNames(access);
+
+  if (params.dealer === undefined && params.company === undefined) {
+    const q = searchedFor(params);
+    const found = await listOrderDealers(q === undefined ? {} : { q });
+    return (
+      <Page title={t('dealers.title')} description={t('dealers.intro')} back={back} width="detail">
+        <ListFilters
+          label={t('dealers.find')}
+          search={{ param: 'q', label: t('dealers.search'), least: SEARCH_MIN_CHARS }}
+          filters={[]}
+        />
+        {found.ok ? (
+          <OrderDealers
+            found={found.data}
+            narrowed={q !== undefined}
+            companies={principal.entityIds.length > 1 ? companies : undefined}
+            showOwner={seesOthersSales(principal)}
+          />
+        ) : (
+          <ListFailed
+            title={t('dealers.failedTitle')}
+            detail={t('list.failedDetail')}
+            failure={firstFailure(found)}
+          />
+        )}
+      </Page>
+    );
+  }
+
+  const entityId = companyParam(params.company);
+  const accountId = idOf(params, 'dealer');
+  if (entityId === undefined || accountId === undefined) notFound();
+  const [form, credit] = await Promise.all([
+    loadOrderForm({ entityId, accountId }),
+    dealerOrderCredit({ entityId, accountId }),
+  ]);
   if (
-    !builder.ok &&
-    ['account_missing', 'forbidden', 'order_needs_accepted_quote'].includes(builder.error)
+    !form.ok &&
+    ['account_missing', 'forbidden', 'order_needs_accepted_quote'].includes(form.error)
   ) {
     notFound();
   }
-  return builder.ok ? (
-    <Page
-      title={t('builder.for', { name: builder.data.customerName })}
-      description={t('builder.intro')}
-      width="detail"
-      actions={
-        <Button asChild variant="secondary">
-          <Link href={customerHref(builder.data.accountId, builder.data.entityId)}>
-            {t('builder.back')}
-          </Link>
-        </Button>
-      }
-    >
-      <OrderBuilder builder={builder.data} />
-    </Page>
-  ) : (
-    <Page title={t('builder.pageTitle')} width="detail">
-      <FailureMessage failure={firstFailure(builder)} />
-    </Page>
+  if (!form.ok) {
+    return (
+      <Page title={t('builder.pageTitle')} back={back} width="detail">
+        <ListFailed
+          title={t('builder.failedTitle')}
+          detail={t('builder.failedDetail')}
+          failure={firstFailure(form)}
+        />
+      </Page>
+    );
+  }
+  const { customerName, tierName } = form.data;
+  const company = companies[entityId] ?? '';
+  return (
+    <OrderForm
+      builder={form.data}
+      credit={credit.ok ? credit.data : null}
+      setsLists={can('pricing.write', 'all')}
+      page={{
+        title: t('builder.for', { name: customerName }),
+        description:
+          tierName === null
+            ? t('builder.aboutNoList', { company })
+            : t('builder.about', { company, list: tierName }),
+        back,
+      }}
+    />
   );
 }

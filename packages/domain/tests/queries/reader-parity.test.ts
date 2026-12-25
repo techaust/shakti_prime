@@ -385,17 +385,22 @@ import {
   listSalesOrdersAcross,
   searchSalesOrders,
 } from '../../src/queries/sales/list-orders';
+import { readOrderCancelEnds } from '../../src/queries/sales/order-cancel-ends';
 import {
-  getOrderWithoutPrices,
-  listOrdersWithoutPrices,
-  searchOrdersWithoutPrices,
-} from '../../src/queries/sales/orders-without-prices';
-import {
+  readOrderContact,
   readOrderHistory,
+  readOrderHistoryWithoutPrices,
   readOrderPaid,
   readOrderPapers,
+  readOrderViewSizes,
 } from '../../src/queries/sales/order-record';
-import { listOrderView } from '../../src/queries/sales/order-views';
+import {
+  listOrderView,
+  listOrderViewWithoutPrices,
+  readOrderWait,
+} from '../../src/queries/sales/order-views';
+import { listOrderDealers } from '../../src/queries/sales/order-dealers';
+import { listSalespeople } from '../../src/queries/sales/salespeople';
 import { listQuoteLeads } from '../../src/queries/sales/quote-leads';
 import { listQuoteView } from '../../src/queries/sales/quote-views';
 import { readDealerOrderCredit } from '../../src/queries/sales/order-credit';
@@ -411,7 +416,13 @@ import {
   previewQuote,
   searchQuoteItems,
 } from '../../src/queries/sales/quote-builder';
+import {
+  getOrderWithoutPrices,
+  listOrdersWithoutPrices,
+  searchOrdersWithoutPrices,
+} from '../../src/queries/sales/orders-without-prices';
 import { loadQuoteForPrint } from '../../src/queries/sales/quote-print';
+import { readPressOutcome } from '../../src/queries/press-outcome';
 import { quoteReadinessOf } from '../../src/queries/sales/quote-readiness';
 // FN1 proformas and payment milestones.
 import { listPaymentTerms, readOrderPayments } from '../../src/queries/finance/order-payments';
@@ -813,8 +824,13 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   listCommissionRules: (ctx) => listCommissionRules(ctx),
   listCodedReferralPartners: (ctx) => listCodedReferralPartners(ctx),
   readOrderHistory: (ctx) => readOrderHistory(ctx, { entityId: 1, orderId: newId() }),
+  readOrderWait: (ctx) => readOrderWait(ctx, { entityId: 1, orderId: newId() }),
   readOrderPaid: (ctx) => readOrderPaid(ctx, { entityId: 1, orderId: newId() }),
+  readOrderCancelEnds: (ctx) => readOrderCancelEnds(ctx, { entityId: 1, orderId: newId() }),
   readOrderPapers: (ctx) => readOrderPapers(ctx, { entityId: 1, orderId: newId() }),
+  readPressOutcome: (ctx) => readPressOutcome(ctx, { key: newId() }),
+  readOrderContact: (ctx) => readOrderContact(ctx, { entityId: 1, orderId: newId() }),
+  readOrderViewSizes: (ctx) => readOrderViewSizes(ctx, { entityId: 1, orderId: newId() }),
   readDealerOrderCredit: (ctx) =>
     readDealerOrderCredit(ctx, { entityId: 1, accountId: DEALER_WITH_LIMIT }, QUOTES_AT),
   searchLeads: (ctx) => searchLeads(ctx, { q: 'ram' }),
@@ -993,6 +1009,8 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
     listOrderView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }),
   listQuoteLeads: (ctx) =>
     listQuoteLeads(ctx.principal, (_, read) => read(ctx), { q: 'pari' }, QUOTES_AT),
+  listOrderDealers: (ctx) => listOrderDealers(ctx.principal, (_, read) => read(ctx), {}, QUOTES_AT),
+  listSalespeople: (ctx) => listSalespeople(ctx),
   listQuoteView: (ctx) =>
     listQuoteView(ctx.principal, (_, read) => read(ctx), { q: 'pari', limit: 20 }, QUOTES_AT),
   listTeamQueuesAcross: (ctx) =>
@@ -1164,6 +1182,10 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   // The same orders without a price, for whoever dispatches them.
   listOrdersWithoutPrices: (ctx) => listOrdersWithoutPrices(ctx, { limit: 20 }),
   searchOrdersWithoutPrices: (ctx) => searchOrdersWithoutPrices(ctx, { q: 'SO/2026', limit: 8 }),
+  listOrderViewWithoutPrices: (ctx) =>
+    listOrderViewWithoutPrices(ctx, { view: 'all', q: 'pari', limit: 20 }),
+  readOrderHistoryWithoutPrices: (ctx) =>
+    readOrderHistoryWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   getOrderWithoutPrices: (ctx) => getOrderWithoutPrices(ctx, { entityId: 1, orderId: newId() }),
   loadSalesOrderBuilder: (ctx) =>
     loadSalesOrderBuilder(ctx, { entityId: 1, accountId: newId() }, QUOTES_AT),

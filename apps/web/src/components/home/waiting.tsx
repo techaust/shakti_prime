@@ -91,6 +91,14 @@ async function recordWords(
     when: words.when(row.at),
     time: words.time(row.at),
   };
+  // Held before, and in order by now: somebody confirms it, and nobody decides.
+  if (kind === 'orders_held' && row.ready) {
+    return {
+      title: say('kind.orders_held.ready', values),
+      detail: say('kind.orders_held.readyDetail', values),
+      late: undefined,
+    };
+  }
   const detail =
     kind === 'team_calls_late' && row.reason === 'first_call'
       ? 'firstCall'
@@ -197,7 +205,10 @@ export async function WaitingLineItem({
     count === 1 && first !== undefined
       ? await recordWords(kind, first, { time: line.time, cannot, now, me: reach.me })
       : undefined;
-  const title = one?.title ?? say(`kind.${kind}.many`, { count });
+  // How many of them only wait to be confirmed, said when every one of them was read.
+  const ready = line.rows.length === count ? line.rows.filter((r) => r.ready).length : 0;
+  const title =
+    one?.title ?? say(`kind.${kind}.${ready === count ? 'manyReady' : 'many'}`, { count });
   const have = line.people.flatMap((p) =>
     p.name === null
       ? [say('nobody', { count: p.count })]
@@ -238,7 +249,10 @@ export async function WaitingLineItem({
               ? say('peopleMore', { names: people, count: have.length - 4 })
               : say('names', { names: people }),
           ]),
-      ...(cannot && say.has(cannotKey(kind, first)) ? [say(cannotKey(kind, first))] : []),
+      ...(ready > 0 && ready < count ? [say(`kind.${kind}.someReady`, { count: ready })] : []),
+      ...(cannot && ready < count && say.has(cannotKey(kind, first))
+        ? [say(cannotKey(kind, first))]
+        : []),
     ].join(' ');
   const { stop } = WAITING[kind];
   const late = !line.late

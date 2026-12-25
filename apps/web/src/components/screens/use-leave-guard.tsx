@@ -24,6 +24,9 @@ interface BrowserNavigation extends EventTarget {
  * (`unsaved.ts`), and by closing or reloading the tab, where the browser asks in its own words
  * (Safari on an iPhone is known not to).
  *
+ * `words` ask it where nobody knows whether the changes are saved (`usePress()`): they may be, and
+ * the words say where to look.
+ *
  * The screen shows `question` anywhere outside a form. For what drops the changes without leaving
  * the page (another company's list, a Back to list button) it calls `ask` with what to do then,
  * which runs at once when nothing is unsaved.

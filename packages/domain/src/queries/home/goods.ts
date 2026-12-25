@@ -104,8 +104,9 @@ const deliveredSql = (entityId: number, from: Date, to: Date): SQL => sql`
 
 /**
  * The company's dispatches of the day: those that left today at their hour, and those ready to
- * leave since they were packed, late when an e-way bill number is needed and missing. No hour is
- * planned for a dispatch, so one packed before today holds for the whole day.
+ * leave since they were packed, late when anything keeps them from leaving, as the dispatch's own
+ * page and the Dispatch list say it to the same reader (`dispatchHoldsOf()`). No hour is planned for
+ * a dispatch, so one packed before today holds for the whole day.
  */
 export async function homeDispatches(
   ctx: HomeCtx,
@@ -119,10 +120,15 @@ export async function homeDispatches(
     sql`select d.id, d.departed_at as starts_at, true as done ${leftSinceSql(entityId, today.from)}
           and d.departed_at < ${at(today.to)}`,
   );
-  const ready = await readLane<LaneRow & { eway_missing: boolean | null }>(
+  const ready = await readLane<LaneRow>(
     ctx,
-    sql`select d.id, d.state_changed_at as starts_at, false as done, ${EWAY_MISSING} as eway_missing
+    sql`select d.id, d.state_changed_at as starts_at, false as done
           from dispatches d where d.entity_id = ${entityId} and d.state = 'ready'`,
+  );
+  const holds = await dispatchHoldsOf(
+    ctx,
+    ready.rows.map((r) => r.id),
+    now,
   );
   const [arrived] = (await ctx.tx.execute(
     deliveredSql(entityId, today.from, today.to),
@@ -154,7 +160,7 @@ export async function homeDispatches(
       ready.rows.map((r) =>
         mark(
           r,
-          r.eway_missing === true ? 'late' : 'to_come',
+          (holds.get(r.id) ?? []).length > 0 ? 'late' : 'to_come',
           new Date(r.starts_at).getTime() < today.from.getTime(),
         ),
       ),

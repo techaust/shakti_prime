@@ -820,6 +820,8 @@ export function mayAct(
 ): boolean {
   const { needs } = WAITING[line.kind];
   const held = needs === undefined || line.entityIds.some((id) => reach.may(id, needs));
+  // Nobody has anything to decide of a held order that can be confirmed by now.
+  if (line.rows.length > 0 && line.rows.every((r) => r.ready)) return false;
   // A record that answers for itself (a purchase order's total, who drafted it) has the last word.
   const answers = line.rows.filter((r) => r.mayDecide !== null);
   return held && (answers.length === 0 || answers.some((r) => r.mayDecide === true));

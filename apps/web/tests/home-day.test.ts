@@ -79,7 +79,7 @@ const {
   homeWaiting,
   homeWaitingList,
 } = await import('../src/actions/home-day');
-const { listOrders } = await import('../src/actions/orders');
+const { listOrderView } = await import('../src/actions/orders');
 const { listChats } = await import('../src/actions/messaging');
 const { homeSections } = await import('../src/screens/home');
 const {
@@ -309,7 +309,7 @@ describe('an area’s own list shows the same number', () => {
     for (const people of [[one], [one, two]]) {
       as(...people);
       const held = await lineOf('orders_held');
-      const orders = await data(listOrders({ heldForCredit: true, limit: 100 }));
+      const orders = await data(listOrderView({ view: 'all', heldForCredit: true, limit: 100 }));
       expect(orders.nextCursor).toBeNull();
       expect(held?.count).toBeGreaterThan(0);
       expect(orders.items.length).toBe(held?.count);

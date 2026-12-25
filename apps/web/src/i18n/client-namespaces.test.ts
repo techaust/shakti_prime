@@ -201,6 +201,8 @@ describe('the error sentences of the staff pages', () => {
     expect(SHORT_ERROR_KEYS).toEqual([
       'connection_lost',
       'answer_lost',
+      'answer_unknown',
+      'answer_not_saved',
       'unauthorized',
       'rate_limited',
       'internal',
