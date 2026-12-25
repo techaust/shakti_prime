@@ -33,6 +33,7 @@ import {
 } from '../../src/commands/knowledge/playbook';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { expectHeldToPage } from '../held-to-page';
+import { asJustRead } from '../as-just-read';
 
 // The Playbook's commands on real Postgres (docs/03-roadmap-appendix/phase2.md §5.4, PRD AI-01).
 // The conflict check is the platform's job; here its outcome is written as the table owner, as
@@ -57,12 +58,16 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [1]);
 });
 
-const run = <I extends ZodType, O extends ZodType>(
+const run = async <I extends ZodType, O extends ZodType>(
   principal: Principal,
   command: Command<I, O>,
   input: unknown,
-): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+): Promise<output<O>> => {
+  const pressed = await asJustRead(command.name, input);
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, pressed),
+  );
+};
 
 /** One principal acting in fewer companies than it holds. */
 const actingIn = (principal: Principal, entityIds: number[]): Principal => ({

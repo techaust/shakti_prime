@@ -25,7 +25,6 @@ const STILL_IN_ONE_LUMP = [
   'inventory/stock/[entityId]/[itemId]/page.tsx',
   'inventory/surplus/page.tsx',
   'inventory/valuation/page.tsx',
-  'knowledge/files/[knowledgeFileId]/page.tsx',
   'leads/board/page.tsx',
   'leads/page.tsx',
   'orders/[entityId]/[orderId]/page.tsx',

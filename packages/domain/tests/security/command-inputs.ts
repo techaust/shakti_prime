@@ -382,7 +382,11 @@ export const RESTRICTED_INPUTS: Record<string, unknown> = {
     costPaise: 0,
   },
   'knowledge.ask.delete': { conversationId: newId() },
-  'knowledge.playbook.approve': { entityId: 1, directiveId: newId() },
+  'knowledge.playbook.approve': {
+    entityId: 1,
+    directiveId: newId(),
+    seen: { type: 'policy', audience: 'staff', title: 'Refused', text: 'Refused approve' },
+  },
   'knowledge.playbook.retire': { entityId: 1, directiveId: newId(), reason: 'Refused retire' },
   'knowledge.playbook.resolve_conflict': {
     entityId: 1,

@@ -62,8 +62,9 @@ export const CLIENT_SCOPES = {
     'unsaved',
     'users',
   ],
-  '/ask': ['ask'],
-  '/voice': ['ask', 'playbook', 'voice'],
+  '/ask': ['ask', 'knowledgePages'],
+  // The question before drafted rules nobody kept are left.
+  '/voice': ['ask', 'common', 'playbook', 'unsaved', 'voice'],
   '/calling': [
     'activity',
     'agents',
@@ -184,8 +185,20 @@ export const CLIENT_SCOPES = {
   '/imports': ['common', 'files', 'formPage', 'imports', 'leads', 'listWait', 'unsaved'],
   // AG1: a suggested quote's panel shows its lines, sizing and availability as the quote screens do;
   // AG2: a suggested document request names the documents it asks for.
-  '/inbox': ['activity', 'agents', 'common', 'customers', 'documents', 'holds', 'quotes'],
-  '/knowledge': ['common', 'files', 'knowledge', 'playbook'],
+  '/inbox': [
+    'activity',
+    'agentInbox',
+    'agents',
+    'common',
+    'customers',
+    'documents',
+    'holds',
+    'qualification',
+    'quotes',
+    // The question before words typed and not sent are left.
+    'unsaved',
+  ],
+  '/knowledge': ['common', 'files', 'knowledge', 'playbook', 'unsaved'],
   '/leads': ['common', 'leads', 'pinLookup', 'qualification'],
   '/messages': ['messaging'],
   '/orders': [

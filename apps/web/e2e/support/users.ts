@@ -518,22 +518,25 @@ export const SNAPSHOT_PLAYBOOK = {
  */
 export const INBOX_SUGGESTIONS: Record<
   ProjectName,
-  { approve: string; edit: string; dismiss: string }
+  { approve: string; edit: string; dismiss: string; leave: string }
 > = {
   'desktop-light': {
     approve: 'Call back about the borewell depth',
     edit: 'Ask for the latest electricity bill',
     dismiss: 'Check the pump warranty card',
+    leave: 'Ask which bank the loan is from',
   },
   'desktop-dark': {
     approve: 'Call back about the pump size',
     edit: 'Ask for a photo of the borewell',
     dismiss: 'Check the panel mounting plan',
+    leave: 'Ask who opens the gate',
   },
   phone: {
     approve: 'Call back about the solar panel count',
     edit: 'Ask about the field size',
     dismiss: 'Check the meter reading',
+    leave: 'Ask when the well was cleaned',
   },
 };
 

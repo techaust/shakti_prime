@@ -40,6 +40,7 @@ import { memoryKeyValue, type KeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
 import { getKnowledgeFile, searchKnowledge } from '../../src/queries/knowledge/vault';
 import { expectHeldToPage } from '../held-to-page';
+import { asJustRead } from '../as-just-read';
 
 // Vault recordings on real Postgres (docs/03-roadmap-appendix/phase2.md §6.4, K3): the index job
 // transcribes a recording through the speech service it is given (a fake here, as recorded
@@ -72,12 +73,16 @@ beforeAll(async () => {
   caller = await createTestPrincipal('tele_caller_cc', [1]);
 });
 
-const run = <I extends ZodType, O extends ZodType>(
+const run = async <I extends ZodType, O extends ZodType>(
   principal: Principal,
   command: Command<I, O>,
   input: unknown,
-): Promise<output<O>> =>
-  asPrincipal(principal, (context) => runCommand(command, { context, audit, outbox }, input));
+): Promise<output<O>> => {
+  const pressed = await asJustRead(command.name, input);
+  return asPrincipal(principal, (context) =>
+    runCommand(command, { context, audit, outbox }, pressed),
+  );
+};
 
 /** A vault upload of `uploader` that passed its checks: a recording unless it says otherwise. */
 async function upload(

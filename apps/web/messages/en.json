@@ -9,14 +9,6 @@
     "metaTitle": "Shakti Prime · Every lead, quote and order, in one place",
     "metaDescription": "One system for the four companies of the Shakti group: leads, calling, quotes, orders, stock, projects, payments and the team.",
     "previewAlt": "The Shakti Prime logo with the words: every lead, quote and order, in one place.",
-    "companies": {
-      "supreme": "Shakti Supreme",
-      "motorPumps": "Shakti Motor Pumps",
-      "agroSolar": "Agro Solar Hub",
-      "rcref": "RCREF"
-    },
-    "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
-    "newTab": " (opens in a new tab)",
     "heading": "Every lead, quote and order, in one place",
     "lead": "Callers, stores, engineers and accounts of the four Shakti companies work from the same records.",
     "day": {
@@ -66,7 +58,15 @@
     },
     "companiesHeading": "The four companies",
     "companiesAnswerHeading": "The four companies, and who answers for your personal details",
-    "officerRole": "For your personal details"
+    "officerRole": "For your personal details",
+    "companies": {
+      "supreme": "Shakti Supreme",
+      "motorPumps": "Shakti Motor Pumps",
+      "agroSolar": "Agro Solar Hub",
+      "rcref": "RCREF"
+    },
+    "credit": "© <yearMark>{year}</yearMark> Shakti Prime. Designed and developed by <link>TecHaust Technologies</link>.",
+    "newTab": " (opens in a new tab)"
   },
   "errors": {
     "knowledge_file_transition_not_allowed": "This file can't do that in its current status. Refresh the page to see where it stands.",
@@ -75,12 +75,13 @@
     "knowledge_upload_rejected": "This file did not pass its checks, so it cannot be added. Upload another copy.",
     "knowledge_upload_unfinished": "This file has not finished uploading. Wait for it to finish, then add it.",
     "knowledge_upload_not_ready": "This file is still being checked. Try again in a minute.",
-    "knowledge_file_missing": "We could not find this file in the Knowledge Vault. It may have been archived. Refresh the page.",
-    "knowledge_file_taken": "This file is already in the Knowledge Vault.",
+    "knowledge_file_missing": "We could not find this file. It may have been archived. Refresh the page.",
+    "knowledge_file_archived": "This file is archived, and it was added from a company you are not looking at now. Choose All companies at the top, or ask someone in that company to open it.",
+    "knowledge_file_taken": "This file is already in Files.",
     "knowledge_search_cap_reached": "Search has reached its limit for today. It works again tomorrow.",
     "knowledge_file_rejected": "This file did not pass its checks, so it cannot be read. Upload another copy.",
     "knowledge_pdf_page_too_dense": "One page of this PDF is too dense for us to check. Take a photo of each page and upload the photos instead.",
-    "knowledge_masking_unavailable": "The Knowledge Vault cannot check scanned pages and photos yet. Ask your administrator to finish setting it up, or upload a Word document or a workbook.",
+    "knowledge_masking_unavailable": "Scanned pages and photos cannot be checked yet. Ask your administrator to finish setting it up, or add a Word document or a workbook.",
     "knowledge_unreadable": "We could not read the text in this file. Check that it opens on your computer, then upload it again.",
     "knowledge_empty": "We found no text in this file to search.",
     "knowledge_too_long": "This file is too long to read in one go. Split it into smaller files and add each one.",
@@ -122,6 +123,10 @@
     "invite_email_taken": "Someone already has this email. Look for them in People.",
     "role_missing": "This role is not available. Choose one from the list.",
     "team_missing": "This team is not available for this company. It may have been archived. Choose another team.",
+    "team_outside_scope": "You can only add a team to the company you are viewing. Choose the company, or All companies, at the top of the screen and try again.",
+    "team_gone": "We couldn't find this team. It may have been archived. Refresh the page to see the current teams.",
+    "team_name_taken": "This company already has a team with this name. Choose another name.",
+    "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
     "user_missing": "We couldn't find this team member. The list may have changed.",
     "self_suspend": "You can't suspend your own access. Ask another Executive.",
     "self_two_factor_reset": "You can't reset your own authenticator app. Use one of your backup codes, or ask another Executive.",
@@ -165,6 +170,7 @@
     "code_attempts_exhausted": "Too many wrong codes. Sign in again and try with a fresh code.",
     "code_session_expired": "This sign-in took too long. Please sign in again.",
     "request_refused": "We couldn't do that just now. Refresh the page and try again.",
+    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
     "concurrent_change": "Someone else changed this at the same moment. Refresh the page and try again.",
     "idempotency_mismatch": "This form was already sent with different details. Refresh the page and try again.",
     "database_rejected": "Some details don't fit together. Please check them and try again.",
@@ -249,7 +255,7 @@
     "playbook_conflict_resolved": "Someone has already settled this clash. Refresh the page to see the rule as it stands.",
     "playbook_needs_all_companies": "Choose All companies at the top to change a rule for every company. If you do not work in every company, ask an Executive who does.",
     "playbook_audience_not_held": "You can only write a rule for people whose rules you can read. Choose who it is for again.",
-    "playbook_source_missing": "We couldn't find the Knowledge Vault file this rule comes from. It may have been archived.",
+    "playbook_source_missing": "We could not find the file this rule comes from. It may have been archived.",
     "playbook_source_exec_only": "Rules can't be drafted from a file only Executives can find. Choose another file.",
     "playbook_audience_above_source": "This rule comes from a file for managers, so it can only be for management. Choose Management.",
     "playbook_passage_missing": "A drafted rule points to a part of the file that is no longer there. Draft from the file again.",
@@ -288,7 +294,6 @@
     "import_template_name_taken": "A saved column layout already has this name. Choose a different name.",
     "import_nothing_to_commit": "None of the rows can be added. Correct the file and add it again.",
     "import_rollback_blocked": "Some records from this import are no longer yours to change, so nothing was undone. Ask an Executive to undo it.",
-    "import_opening_stock_moved": "Some of this stock has moved or been set aside for an order since it was added, so nothing was taken back. Correct the quantities with a stock count instead.",
     "import_store_failed": "We couldn't save this file. Nothing was added. Please try again in a minute.",
     "saved_view_name_taken": "You already have a view with this name on this screen. Choose a different name.",
     "saved_view_limit": "You have saved as many views as this screen can hold. Delete one you no longer use, then save again.",
@@ -312,6 +317,7 @@
     "consent_evidence_refused": "The proof file was refused by the safety check. Upload another copy of the proof.",
     "event_in_progress": "This update is already being handled. It will be tried again shortly.",
     "file_missing": "We could not find this file. It may have been removed, or it belongs to a company you do not work in.",
+    "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
     "file_type_not_allowed": "This kind of file cannot be used here. Choose one of the kinds listed.",
     "file_too_large": "This file is too large. Choose a smaller file.",
     "file_upload_mismatch": "The file did not arrive whole. Upload it again.",
@@ -326,7 +332,7 @@
     "file_pdf_active_content": "This PDF carries scripts or attached files, which we do not accept. Print it to a new PDF and upload that.",
     "file_pdf_too_many_pages": "This PDF has too many pages to read in one go. Split it into files of 12 pages or fewer and upload each one.",
     "file_pdf_page_too_dense": "One page of this PDF is too dense for us to check. Take a photo of each page and upload the photos instead.",
-    "file_masking_unavailable": "The Knowledge Vault cannot check scanned pages and photos yet. Ask your administrator to finish setting it up, or upload a Word document or a workbook.",
+    "file_masking_unavailable": "Scanned pages and photos cannot be checked yet. Ask your administrator to finish setting it up, or add a Word document or a workbook.",
     "file_mask_failed": "We could not find the numbers we must cover on this photo or page, so it was not kept. Use a clearer copy and upload it again.",
     "catalogue_item_missing": "This item is no longer in the catalogue. Refresh the page to see the current list.",
     "catalogue_kit_missing": "This kit is no longer in the catalogue. Refresh the page to see the current list.",
@@ -407,7 +413,11 @@
     "merge_lead_closed": "One of these leads is already won or lost, so they cannot be merged.",
     "merge_customers_first": "These leads belong to two different customers. Merge the customers first, then the leads.",
     "merge_other_company": "One of these customers is also with a company of the group you aren't working in now. Switch to all companies, or ask someone who works for both.",
+    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
+    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
     "merge_undo_later_first": "Someone has since merged this customer into another one. Undo that later merge first.",
+    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
+    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
     "merge_leads_other_segment": "These leads are for different kinds of work, so you can't merge them.",
     "merge_leads_two_partners": "Each lead came from a different referral partner, so you can't merge them. Close the lead that shouldn't count instead.",
     "merge_leads_keep_open": "Keep the open lead, and merge the lead set to follow up later into it.",
@@ -423,10 +433,10 @@
     "agent_action_unknown": "Agents cannot take this kind of action.",
     "agent_action_not_open": "This agent cannot take this kind of action.",
     "agent_proposal_invalid": "The agent’s suggestion was incomplete or did not match the lead it was for, so it was not filed.",
-    "agent_field_not_editable": "That part of the suggestion cannot be changed. Reject it if it is wrong.",
-    "agent_switched_off": "This agent is stopped, so its suggestions cannot be approved now. Reject it, or ask an Executive or General Manager to let the agent run again.",
-    "agent_suggestion_only": "This suggestion is for you to act on yourself. Open the customer to act on it, or dismiss it.",
-    "agent_needs_decision": "This suggestion needs a decision. Approve it, change it or reject it.",
+    "agent_field_not_editable": "That part cannot be changed here. Leave the suggestion if it is wrong.",
+    "agent_switched_off": "This assistant is switched off, so nothing it suggests can be carried out now. Leave this one, or ask an Executive to switch the assistant on.",
+    "agent_suggestion_only": "Nothing is carried out from here. Open the customer to act on it yourself, or leave it.",
+    "agent_needs_decision": "This one needs an answer. Carry it out, change it first, or leave it.",
     "nothing_to_change": "Choose a setting to change.",
     "agents_need_all_companies": "Choose All companies at the top to change a setting for the whole group. If you do not work in every company, ask an Executive who does.",
     "inbox_item_missing": "This is no longer in your inbox. Someone else may have dealt with it.",
@@ -463,6 +473,7 @@
     "merge_leads_has_sale": "The lead you are merging away has an open quote or an order. Keep that lead instead, or first withdraw its quote or cancel its order.",
     "call_logged_too_late": "A call that started before 9 PM can be logged until 9:15 PM. Log each call as soon as it ends.",
     "merge_dealer_mismatch": "One of these customers is a dealer and the other is not. Ask an Executive to make them the same kind of customer first.",
+    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
     "call_start_invalid": "This call started too long ago to be logged now. Log each call as soon as it ends.",
     "customer_anonymised": "This customer's details were removed because there was no contact for a long time. Add them again as a new customer.",
     "customer_paper_anonymised": "This customer's details were removed, so no paper can be added for them. Add them again as a new customer, then add the paper there.",
@@ -475,10 +486,6 @@
     "channel_provider_ref_taken": "Another number already uses this reference from the calling or WhatsApp service. Check the reference and try again.",
     "channel_missing": "We couldn't find this number. It may have been replaced. Refresh the page.",
     "channel_already_archived": "This number is already out of use.",
-    "channel_already_active": "This number is already in use.",
-    "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
-    "channel_number_elsewhere": "Another company uses this number now. Take it out of use there first.",
-    "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
     "recipient_on_dnd": "This number is on the do-not-disturb list, so a sales call to it is not allowed.",
     "webhook_not_failed": "This message is not on the failed list, so there is nothing to process again. Refresh the page to see where it stands.",
     "webhook_needs_all_companies": "This message is not filed under the company you are viewing. Choose All companies at the top of the screen and try again. If you do not work in every company, ask an Executive who does.",
@@ -526,9 +533,9 @@
     "recording_missing": "There is no recording of this call to play.",
     "ask_conversation_missing": "We couldn't find this conversation. It may have been deleted, or it covers companies you are not viewing.",
     "ask_citation_unreturned": "We couldn't keep this answer because it points to records we did not read. Ask the question again.",
-    "ask_unavailable": "Ask the Business is not set up yet. Try again later.",
-    "ask_person_cap_reached": "You have reached today's limit for Ask the Business. You can ask again tomorrow.",
-    "ask_cap_reached": "Ask the Business has reached today's limit for everyone. You can ask again tomorrow.",
+    "ask_unavailable": "Ask is not set up yet. Try again later.",
+    "ask_person_cap_reached": "You have asked as many questions as one person can in a day. You can ask again tomorrow.",
+    "ask_cap_reached": "Ask has answered as many questions as it can today. You can ask again tomorrow.",
     "ask_interrupted": "The answer did not arrive. Check your connection and ask again.",
     "whatsapp_consent_missing": "This customer has not agreed to get WhatsApp messages, so nothing was sent.",
     "copilot_lead_not_in_nurture": "This lead is no longer waiting for a follow-up, so the message was not sent.",
@@ -677,6 +684,12 @@
     "leave_request_missing": "This leave is no longer on the list. Refresh the page to see the current leave.",
     "leave_outside_scope": "You can decide leave only for the people you manage.",
     "leave_request_decided": "This leave was already decided. Refresh the page to see it.",
+    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
+    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
+    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
+    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
+    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
+    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
     "leave_own_decision": "You cannot decide your own leave. Someone else must approve it.",
     "leave_cancel_not_yours": "Only the person who asked for this leave can take it back. HR can take back leave that HR asked for.",
     "leave_request_transition_not_allowed": "This leave has changed since you opened it. Refresh the page to see how it stands.",
@@ -745,12 +758,18 @@
     "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
     "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again.",
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
+    "schedule_conflict_unseen": "Something new clashes with this visit. Check the clashes listed here, then save it again if your reason still holds, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
     "slot_ended_with_project": "This visit was cancelled when its project ended, so nothing was saved. Open the project to see why it ended.",
+    "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
+    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
+    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
     "slot_step_closed": "This step is already finished. Choose an open step of the project.",
     "slot_in_past": "This time has already passed. Choose a time from now on.",
+    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
+    "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
     "schedule_slot_person_outside": "This person no longer works for this company, or never did. Choose somebody else.",
@@ -762,12 +781,11 @@
     "crew_lead_not_member": "The crew lead must be one of the crew's members. Add them to the crew.",
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
     "unavailability_missing": "We couldn't find this time away. It may already have been removed.",
-    "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
     "unavailability_time_invalid": "The end must come after the start, within 90 days.",
-    "slot_step_required": "Choose the step this visit is for.",
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
     "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
+    "crew_schedule_conflict_unseen": "Something new clashes with this crew's visits. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
     "cursor_mismatch": "The Tally records arrived out of order. The connector will read them again from where the last ones stopped.",
     "tally_batch_invalid": "Some Tally records in this delivery don't fit together. The connector will read them again.",
     "tally_body_too_large": "This delivery from Tally is too large. The connector will send it again in smaller parts.",
@@ -879,6 +897,7 @@
     "attendance_visit_missing": "This site is not one of your visits. Check in at the office, or ask your manager to add you to the job.",
     "attendance_site_missing": "This office is no longer on the list. Refresh the page to see the current list.",
     "attendance_site_name_taken": "There is already an office or hub with this name. Choose another name.",
+    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent.",
     "expense_receipt_missing": "We couldn't find this receipt photo. Add the photo again.",
     "expense_receipt_used": "A receipt here is already on another spend of yours. Each bill is paid once, so take that spend off this claim.",
     "expense_project_missing": "This job is not one you can claim against. Choose another job, or claim it as office spending.",
@@ -914,9 +933,9 @@
     "visit_offer_missing": "We couldn't find the visit times offered in this chat. Offer new times.",
     "visit_offer_taken": "The customer already picked one of these visit times. Check the visit schedule.",
     "visit_offer_lapsed": "These visit times are no longer open. Offer the customer new times.",
+    "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
     "visit_offer_unsent": "The visit times were never sent to the customer. Send them first, then the customer can pick one.",
     "milestone_slot_mismatch": "A message about a site visit must name the visit, and no other message may.",
-    "reconciliation_link_changed": "Someone else has changed this match, so nothing was undone. Close this and look at the record in the list again.",
     "reconciliation_voucher_missing": "We couldn't find this Tally record. It may belong to another company.",
     "reconciliation_voucher_unusable": "This Tally record is cancelled or marked optional in Tally, so it can't be matched.",
     "reconciliation_order_not_open": "This order is closed or cancelled, so a Tally record can't be matched to it.",
@@ -990,8 +1009,8 @@
     "voice_command_not_allowed": "Your role cannot do this, so Shakti did not take it. Do it from the screen, or ask your manager.",
     "voice_command_time_past": "That time has already passed. Say a day and time still to come.",
     "voice_command_expired": "This was not confirmed in time, so it will not be done. Say it to Shakti again if it is still needed.",
-    "voice_command_missing": "This is no longer here. It may have been confirmed or put aside already.",
-    "voice_command_transition_not_allowed": "This has already been confirmed or put aside.",
+    "voice_command_missing": "This is no longer here. It may have been confirmed or left alone already.",
+    "voice_command_transition_not_allowed": "This has already been confirmed or left alone.",
     "voice_command_group_hidden": "Shakti found choices for this in more than one company. Choose All companies at the top, then try again.",
     "dcr_serials_none": "No panels have gone out to this site yet. Send them on a dispatch first, then mark the material delivered.",
     "dcr_certificate_invalid": "A certificate number has up to 80 letters, numbers and the signs / _ . - with no spaces. Check the number and try again.",
@@ -1090,25 +1109,16 @@
     "chief_briefing_recorded": "This company already has its morning briefing for today.",
     "chief_briefing_refused": "The morning briefing was not kept, because it held something a briefing may not hold.",
     "agent_run_missing": "We couldn't find this run. It may be more than 30 days old, or belong to another company.",
-    "knowledge_file_archived": "This file is archived, and it was added from a company you are not looking at now. Choose All companies at the top, or ask someone in that company to open it.",
-    "team_outside_scope": "You can only add a team to the company you are viewing. Choose the company, or All companies, at the top of the screen and try again.",
-    "team_gone": "We couldn't find this team. It may have been archived. Refresh the page to see the current teams.",
-    "team_name_taken": "This company already has a team with this name. Choose another name.",
-    "team_has_people": "People are still in this team. Move them to another team first, then archive it.",
-    "package_labels_deleted": "This label sheet was deleted 30 days after it was printed. Print it again from its record.",
-    "merge_other_company_lead": "One of these customers is also with a company of the group you aren't working in now. If you look after them there too, switch to all companies. If not, ask a General Manager or an Executive to do this.",
-    "member_needs_company": "Open this person from My team, where each person is listed with their company.",
-    "merge_undo_erased": "This merge can't be undone, because records of one of these customers have been erased.",
-    "merge_customer_erased": "These customers can't be merged, because records of one of them have been erased.",
-    "merge_ask_manager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to do this.",
-    "slot_project_on_hold": "Visits can only be booked for a project in progress. Resume the project first.",
-    "subsidy_details_changed": "Someone else changed these details while you had them open, so nothing was saved. Go back and open them again, then make your change.",
-    "project_people_changed": "Someone else changed the people on this project while you had them open, so nothing was saved. Go back and open them again, then make your change.",
-    "project_visits_changed": "The visits of this project changed while the question was open, so nothing was saved. Read what it says now, then try again.",
-    "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
-    "visit_reply_project_ended": "This reply is about a visit to a project that has ended, so it was not sent. Write to the customer yourself if they still wait for an answer.",
     "team_has_leads": "Open leads are still on this team. Move all leads of the people who left it first, then archive it.",
     "team_has_work": "Open tasks or enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive it.",
+    "import_opening_stock_moved": "Some of this stock has moved or been set aside for an order since it was added, so nothing was taken back. Correct the quantities with a stock count instead.",
+    "channel_already_active": "This number is already in use.",
+    "channel_in_use": "Another number is in use here. Take that one out of use first, then bring this one back.",
+    "channel_number_elsewhere": "Another company uses this number now. Take it out of use there first.",
+    "click_to_dial_off": "Calling from the screen is turned off for this company. Show the number, dial it by hand and save the call.",
+    "unavailability_approved_leave": "This time away comes from approved leave, so it can't be removed here. To book a visit on these days, save it with a reason.",
+    "slot_step_required": "Choose the step this visit is for.",
+    "reconciliation_link_changed": "Someone else has changed this match, so nothing was undone. Close this and look at the record in the list again.",
     "connection_lost": "The answer did not arrive. Check your connection and try again.",
     "not_saved": "This did not go through, so nothing was saved. Please try again.",
     "expense_month_changed": "The claims to be paid changed while this page was open. Look at the list again.",
@@ -1120,17 +1130,7 @@
     "reconciliation_record_matched": "This record is already matched. Close this and look at the list again.",
     "reconciliation_record_gone": "This record is gone from Tally, so there is nothing to match. Close this and look at the list again.",
     "stock_check_corrected": "A colleague changed this month's figures while this page was open. Open the month again to see them.",
-    "page_opened_before": "This page was open since before the system was updated. Load it again, then do this once more.",
-    "changed_since_read": "This changed while it was open on your screen, so nothing was saved. Check it as it is now, then try again.",
-    "leave_changed": "The days of this leave have changed since you opened it. Refresh the page and check them.",
-    "leave_second_approver": "You asked for this leave, so someone else who approves leave has to approve it.",
-    "leave_own_cancel": "You cannot cancel your own approved leave. Ask someone else who keeps the staff records to cancel it.",
-    "leave_last_day_before_first": "The last day to keep is before the leave starts. Choose a later day, or cancel all of it.",
-    "leave_last_day_not_earlier": "Choose a last day before the one the leave has now.",
-    "leave_nothing_left": "No working day would be left in this leave. Cancel all of it instead.",
-    "schedule_conflict_unseen": "Something new clashes with this visit. Check the clashes listed here, then save it again if your reason still holds, or choose another time.",
-    "crew_schedule_conflict_unseen": "Something new clashes with this crew's visits. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
-    "expense_day_to_come": "One of the days is still to come. Enter the day the money was spent."
+    "page_opened_before": "This page was open since before the system was updated. Load it again, then do this once more."
   },
   "auth": {
     "signIn": {
@@ -1258,7 +1258,7 @@
     "quotes": "Quotes",
     "inbox": "Agent Inbox",
     "adminAgents": "Agents",
-    "knowledge": "Knowledge",
+    "knowledge": "Files",
     "knowledgePlaybook": "Playbook",
     "orders": "Orders",
     "dealerCredit": "Dealer credit",
@@ -1267,7 +1267,7 @@
     "converting": "Converting",
     "messages": "Messages",
     "settingsLeadSources": "Lead sources",
-    "ask": "Ask the Business",
+    "ask": "Ask",
     "settingsWhatsAppTemplates": "Message templates",
     "voice": "Talk to Shakti",
     "procurement": "Buying",
@@ -1494,7 +1494,7 @@
       "quotes": "See the quotes of your leads, open their documents and send them.",
       "inbox": "Approve, change or reject what the agents suggest.",
       "adminAgents": "Set how far each agent may go, its daily spending limit, and stop agents.",
-      "knowledge": "Search what the business knows, from the files in the Knowledge Vault.",
+      "knowledge": "Find the company’s guides, terms, forms and recordings, or words inside them.",
       "knowledgePlaybook": "Review the rules staff and the assistants follow, and approve new ones.",
       "orders": "See orders from accepted quotes and dealers, and confirm, release or cancel them.",
       "dealerCredit": "Enter each dealer's credit limit, days and outstanding, and see what they owe.",
@@ -1608,9 +1608,9 @@
       "heading": "Dealer credit",
       "open": "Open dealer credit",
       "held": "Orders held for credit",
-      "openHeld": "{count} held for credit, open the list",
       "overLimit": "Dealers over their limit",
-      "overdue": "Dealers with an overdue invoice"
+      "overdue": "Dealers with an overdue invoice",
+      "openHeld": "{count} held for credit, open the list"
     },
     "executive": {
       "salesHeading": "Quotes and orders",
@@ -2162,6 +2162,15 @@
     }
   },
   "mail": {
+    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
+    "ifYou": {
+      "when": "If it was you",
+      "how": "There is nothing to do."
+    },
+    "ifNotYou": {
+      "when": "If it was not you",
+      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
+    },
     "setPassword": {
       "subject": "Your Shakti Prime sign-in",
       "intro": "Choose a password, and you can sign in to Shakti Prime.",
@@ -2247,15 +2256,6 @@
       "greeting": "Hello {name},",
       "attached": "Our purchase order {number} is attached to this email as a PDF.",
       "reply": "If you have a question about it, reply to this email."
-    },
-    "foot": "Sent by Shakti Prime, the system of the Shakti group. Nobody reads replies to this address.",
-    "ifYou": {
-      "when": "If it was you",
-      "how": "There is nothing to do."
-    },
-    "ifNotYou": {
-      "when": "If it was not you",
-      "how": "Tell your manager today, and choose a new password with \"{forgot}\" on the sign-in page."
     }
   },
   "roles": {
@@ -2859,12 +2859,6 @@
       "weight": "Weight of the packages",
       "weightHint": "In kg, with the packing.",
       "weightMissing": "Write the weight first.",
-      "swap": "Send another item",
-      "swapAsk": "Which item goes in its place?",
-      "swapDetail": "The order keeps its price.",
-      "swapNo": "Keep the item",
-      "swapItem": "The new item",
-      "swapMissing": "Choose an item from the list.",
       "changedSince": "A question about something that changed since",
       "pump": "Send the pumps",
       "pumpAsk": "Send the pumps of SO-1184?",
@@ -2879,7 +2873,13 @@
       "prices": "Start the new prices",
       "pricesAsk": "Start the new prices for dealers?",
       "pricesDetail": "Quotes use them from tomorrow.",
-      "pricesFact": "Prices"
+      "pricesFact": "Prices",
+      "swap": "Send another item",
+      "swapAsk": "Which item goes in its place?",
+      "swapDetail": "The order keeps its price.",
+      "swapNo": "Keep the item",
+      "swapItem": "The new item",
+      "swapMissing": "Choose an item from the list."
     },
     "viewForm": "A form",
     "form": {
@@ -3811,6 +3811,85 @@
       "attached": "{name} already has an open lead for this. The enquiry was added to it.",
       "routed": "{colleague} already looks after this customer, so we passed the enquiry to them. The form is ready for the next customer."
     }
+  },
+  "teams": {
+    "title": "Teams",
+    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in People.",
+    "add": "Add a team",
+    "rename": "Rename",
+    "archive": "Archive",
+    "empty": "A team lets its team lead see the team's leads, customers and calls, and lets you set targets for its callers. Add the first one.",
+    "noLead": "No team lead",
+    "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
+    "columns": {
+      "name": "Team",
+      "leads": "Team lead",
+      "people": "People"
+    },
+    "without": {
+      "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
+      "sees_own_work": "Without a team, these people see only their own work:",
+      "no_target": "These people are callers. No target can be set for them until they are in a team:",
+      "showAll": "Show all {count}",
+      "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
+      "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
+      "open": "See them in People",
+      "listOf": "People who need a team",
+      "mayListOf": "People who work without a team",
+      "noTeamYet": "Add a team first, then choose it for each of them."
+    },
+    "addDialog": {
+      "title": "Add a team",
+      "name": "Team name",
+      "nameHelper": "A name your staff will know, such as the town or the kind of work.",
+      "needsName": "Enter a name for the team.",
+      "submit": "Add the team",
+      "done": "{name} is added. Choose it for each person in People.",
+      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in People."
+    },
+    "renameDialog": {
+      "title": "Rename {name}",
+      "intro": "The new name shows everywhere at once, on past targets too.",
+      "submit": "Save name",
+      "done": "The team is now called {name}."
+    },
+    "archiveDialog": {
+      "title": "Archive {name}?",
+      "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
+      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in People, then archive it.} other {# people are still in this team. Move them to another team in People, then archive it.}}",
+      "submit": "Archive team",
+      "done": "{name} is archived.",
+      "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
+      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}",
+      "keep": "Keep the team"
+    },
+    "peopleSheet": {
+      "title": "People in {name}",
+      "intro": "Open a person to change their team with Change roles.",
+      "loading": "Loading the people in this team",
+      "empty": "No one is in this team.",
+      "leftHeading": "Open leads left behind",
+      "leftIntro": "These people are not in the team any more, but their open leads are still on it. Move the leads before you archive the team.",
+      "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
+      "leftUnnamed": "Someone no longer here",
+      "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
+      "openLeads": "Open Leads",
+      "moveLeads": "Move all leads",
+      "moveLeadsOf": "Move all leads of {name}",
+      "retry": "Try again",
+      "leftNotSeen": "You don't see every lead, so open leads that people left behind on this team are not listed. Ask a General Manager of the company to give them to someone on Leads."
+    },
+    "leadInvited": "{name} (invited)",
+    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
+    "captionOf": "Teams of {company}",
+    "openPeople": "Open the people of {name}",
+    "archivedTeams": "Archived teams",
+    "archivedCaption": "Archived teams of {company}",
+    "emptyTitle": "No team yet",
+    "rowLabel": "What to do with the team",
+    "more": "More actions for {name}",
+    "tabUrgent": "{count, plural, one {# person needs a team} other {# people need a team}}",
+    "leadsNotSeen": "You don't see every lead, so this page can't say if open leads were left behind on a team. If any are in the way when you archive a team, you are told how many."
   },
   "users": {
     "title": "People",
@@ -5925,8 +6004,49 @@
     }
   },
   "print": {
+    "paper": {
+      "number": "Number",
+      "date": "Date",
+      "order": "Order",
+      "for": "For",
+      "placeOfSupply": "Place of supply",
+      "columns": {
+        "position": "No.",
+        "item": "Item",
+        "hsn": "HSN",
+        "quantity": "Quantity",
+        "rate": "Rate (₹)",
+        "gst": "GST",
+        "beforeGst": "Before GST (₹)"
+      },
+      "beforeGst": "Before GST",
+      "rounding": "Rounding",
+      "total": "Total",
+      "inWords": "Total in words",
+      "taxRates": {
+        "rate": "GST rate",
+        "on": "On (₹)",
+        "tax": "{tax} (₹)"
+      },
+      "cancelled": "Cancelled",
+      "cancelledOn": "Cancelled on {date}",
+      "sign": {
+        "for": "For {company}",
+        "signature": "Signature",
+        "name": "Name",
+        "date": "Date",
+        "dateTime": "Date and time",
+        "accepted": "Accepted by the customer"
+      },
+      "foot": "{company} · {paper} {number}",
+      "printedOn": "Printed on {date}",
+      "page": "Page {page} of {total}"
+    },
     "quote": {
       "title": "Quotation",
+      "totalWithGst": "Total, with GST",
+      "pricesHold": "Prices hold until",
+      "ask": "To go ahead, or to ask",
       "terms": "Terms",
       "scan": "Scan to open this quotation",
       "placeOfSupplyState": "{state} ({code})",
@@ -5942,32 +6062,29 @@
         "kw": "kW",
         "hour": "h"
       },
-      "termValidity": "Prices and taxes on this quotation hold until {date}.",
-      "totalWithGst": "Total, with GST",
-      "pricesHold": "Prices hold until",
-      "ask": "To go ahead, or to ask"
+      "termValidity": "Prices and taxes on this quotation hold until {date}."
     },
     "label": {
       "serial": "Serial number",
       "hub": "Hub",
-      "challan": "Challan number",
       "packageOf": "{n} of {count}",
       "place": "Deliver to",
-      "fileName": "{count, plural, one {# label} other {# labels}}.pdf"
+      "fileName": "{count, plural, one {# label} other {# labels}}.pdf",
+      "challan": "Challan number"
     },
     "company": {
       "gstin": "GSTIN",
-      "phone": "Phone",
-      "email": "Email",
-      "website": "Website",
       "logo": "Logo of {name}",
       "bankHeading": "Bank account for payment",
       "bankName": "Bank",
+      "bankAndBranch": "{bank}, {branch}",
       "accountName": "Account name",
       "accountNumber": "Account number",
       "ifsc": "IFSC",
       "branch": "Branch",
-      "bankAndBranch": "{bank}, {branch}"
+      "phone": "Phone",
+      "email": "Email",
+      "website": "Website"
     },
     "proof": {
       "title": "Proof page of {name}",
@@ -6066,6 +6183,7 @@
       "title": "Proforma invoice",
       "upi": "UPI ID",
       "payHeading": "Pay by UPI",
+      "upiHeading": "Our UPI ID",
       "schedule": "Payments",
       "scheduleColumns": {
         "payment": "Payment",
@@ -6073,6 +6191,9 @@
         "amount": "Amount (₹)"
       },
       "note": "This proforma asks for payment. It is not a tax invoice; the tax invoice follows from our accounts.",
+      "notAsked": "The rest of the total is not asked for.",
+      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
+      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
       "noteReference": "Write {number} with your payment, so that we know it is yours.",
       "fileName": "Proforma {number}.pdf",
       "dueRule": {
@@ -6081,10 +6202,6 @@
         "on_installation": "On installation",
         "days_after_invoice": "{days, plural, one {# day} other {# days}} after the invoice"
       },
-      "upiHeading": "Our UPI ID",
-      "notAsked": "The rest of the total is not asked for.",
-      "afterLoan": "{rule}, once the loan is {loan, select, sanctioned {sanctioned} other {paid out}}",
-      "noteNothingDue": "This is not a tax invoice; the tax invoice follows from our accounts.",
       "cancelledNote": "Please do not pay against this proforma. If you have already paid, tell {company}.",
       "cancelledCall": "Please do not pay against this proforma. If you have already paid, call {company} on {phone}.",
       "pay": {
@@ -6105,15 +6222,15 @@
     "purchaseOrder": {
       "title": "Purchase order",
       "expected": "Deliver by",
+      "ask": "To ask about this order",
       "to": "To",
       "deliverTo": "Deliver to",
       "state": "{state} ({code})",
-      "note": "Note",
       "ratesWithheld": "Rates and amounts are shown only to people who may see supplier rates.",
       "totalsWaiting": "The total is shown once every line has its rate and a GST rate.",
+      "cancelledNote": "Please do not send goods against this order.",
       "fileName": "Purchase order {number}.pdf",
-      "ask": "To ask about this order",
-      "cancelledNote": "Please do not send goods against this order."
+      "note": "Note"
     },
     "stockCount": {
       "title": "Stock count sheet",
@@ -6134,13 +6251,13 @@
         "variance": "Difference",
         "value": "Value (₹)"
       },
-      "empty": "The records held no stock here when this count started.",
       "netValue": "Net value of the differences",
       "notCounted": "Not counted",
       "printedOn": "Printed on",
       "signCounted": "Counted by",
       "signReviewed": "Reviewed by",
       "signApproved": "Approved by",
+      "empty": "The records held no stock here when this count started.",
       "scopeOf": "Counted: {scope}",
       "differ": "Lines that differ from the records",
       "differOf": "{total, plural, =0 {None} other {{count} of {total}}}",
@@ -6157,10 +6274,12 @@
     "challan": {
       "title": "Delivery challan",
       "titleTransfer": "Delivery challan, stock transfer",
+      "hub": "{name} ({code})",
       "dispatch": "Dispatch number",
-      "to": "Deliver to",
-      "collectedBy": "Collected by",
       "from": "Leaves from",
+      "to": "Deliver to",
+      "goesTo": "Goes to",
+      "collectedFrom": "Collected from",
       "state": "{state} ({code})",
       "vehicle": "Vehicle",
       "driver": "Driver",
@@ -6173,9 +6292,7 @@
       "total": "Total value with GST",
       "transferNote": "Stock moved between the company's own hubs. This is not a sale.",
       "fileName": "Delivery challan {number}.pdf",
-      "hub": "{name} ({code})",
-      "goesTo": "Goes to",
-      "collectedFrom": "Collected from",
+      "collectedBy": "Collected by",
       "kitParts": "In this kit:",
       "cancelledNote": "Please do not send or hand over goods against this challan.",
       "sign": {
@@ -6331,8 +6448,8 @@
       "customer": "Customer",
       "holdsTitle": "What this kit holds",
       "holds": {
-        "items": "The other items delivered",
-        "warranty": "The warranty dates of each product with a serial number"
+        "warranty": "The warranty dates of each product with a serial number",
+        "items": "The other items delivered"
       },
       "cmcTitle": "Maintenance contract",
       "cmc": "{company} maintains this solar system from {start} until {end}.",
@@ -6355,6 +6472,11 @@
       "call": "If a product does not work, call {company} on {phone}. Keep its serial number at hand.",
       "write": "If a product does not work, write to {company} at {email}, with its serial number."
     },
+    "guide": {
+      "brand": "Shakti Prime, one-page guide",
+      "footer": "For more, open Help on any screen of Shakti Prime.",
+      "fileName": "{title}.pdf"
+    },
     "paperGaps": {
       "address": "registered address",
       "gstin": "GSTIN",
@@ -6362,49 +6484,6 @@
       "sizing": "the system size worked out for the customer",
       "warranty": "warranty months of {product}",
       "warrantyDates": "warranty dates of {product}"
-    },
-    "guide": {
-      "brand": "Shakti Prime, one-page guide",
-      "footer": "For more, open Help on any screen of Shakti Prime.",
-      "fileName": "{title}.pdf"
-    },
-    "paper": {
-      "number": "Number",
-      "date": "Date",
-      "order": "Order",
-      "for": "For",
-      "placeOfSupply": "Place of supply",
-      "columns": {
-        "position": "No.",
-        "item": "Item",
-        "hsn": "HSN",
-        "quantity": "Quantity",
-        "rate": "Rate (₹)",
-        "gst": "GST",
-        "beforeGst": "Before GST (₹)"
-      },
-      "beforeGst": "Before GST",
-      "rounding": "Rounding",
-      "total": "Total",
-      "inWords": "Total in words",
-      "taxRates": {
-        "rate": "GST rate",
-        "on": "On (₹)",
-        "tax": "{tax} (₹)"
-      },
-      "cancelled": "Cancelled",
-      "cancelledOn": "Cancelled on {date}",
-      "sign": {
-        "for": "For {company}",
-        "signature": "Signature",
-        "name": "Name",
-        "date": "Date",
-        "dateTime": "Date and time",
-        "accepted": "Accepted by the customer"
-      },
-      "foot": "{company} · {paper} {number}",
-      "printedOn": "Printed on {date}",
-      "page": "Page {page} of {total}"
     }
   },
   "imports": {
@@ -7369,6 +7448,7 @@
       "call_transcript": "Call transcript",
       "vendor_quote": "Supplier quote",
       "label_sheet": "Labels to print",
+      "package_label_sheet": "Package labels to print",
       "proforma_pdf": "Proforma",
       "purchase_order_pdf": "Purchase order PDF",
       "arrival_photo": "Photo of the material at the site",
@@ -7379,8 +7459,7 @@
       "discom_pack_pdf": "Pack for the electricity company",
       "handover_kit_pdf": "Handover kit",
       "role_guide": "One-page guide",
-      "salary_sheet": "Salary sheet for the CA",
-      "package_label_sheet": "Package labels to print"
+      "salary_sheet": "Salary sheet for the CA"
     },
     "types": {
       "jpeg": "JPEG picture",
@@ -8457,6 +8536,12 @@
       "savedAt": "Worked out on <time>{when}</time>",
       "inBounds": "Within limits",
       "outOfBounds": "Outside limits",
+      "nobodyToReview": {
+        "someone_now": "No one was there to review this sizing. Someone is now, so whoever worked out this size should do it again.",
+        "no_team": "This lead is in no team, so no team lead can review this sizing. Give the lead to a person in a team, then work out the size again.",
+        "only_recorder": "Only the person who worked out this size could review it, and someone else must. Once this company has another Executive or General Manager, work out the size again.",
+        "nobody": "No one in this company can review this sizing. Ask an Executive to add a team lead or a General Manager, then work out the size again."
+      },
       "advice": "Advice",
       "headTitle": "Total height to lift",
       "staticHead": "Water level and outlet height",
@@ -8492,13 +8577,7 @@
         "roof": "Set by the roof area",
         "sanctioned_load": "Set by the sanctioned load"
       },
-      "none": "None",
-      "nobodyToReview": {
-        "someone_now": "No one was there to review this sizing. Someone is now, so whoever worked out this size should do it again.",
-        "no_team": "This lead is in no team, so no team lead can review this sizing. Give the lead to a person in a team, then work out the size again.",
-        "only_recorder": "Only the person who worked out this size could review it, and someone else must. Once this company has another Executive or General Manager, work out the size again.",
-        "nobody": "No one in this company can review this sizing. Ask an Executive to add a team lead or a General Manager, then work out the size again."
-      }
+      "none": "None"
     },
     "units": {
       "m": "{value} m",
@@ -8710,6 +8789,7 @@
       "lead": "Possible duplicate lead"
     },
     "match": "{confidence}% match",
+    "mergeByManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them.",
     "reason": {
       "phone": "Same phone number",
       "name_village": "Same name and village"
@@ -8724,9 +8804,6 @@
     "noPhone": "No phone recorded",
     "noVillage": "No village recorded",
     "withCompanies": "With {companies}",
-    "added": "Added on {when}",
-    "addedBy": "Added on {when} by {name}",
-    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}",
     "lead": "{pipeline}, {stage}",
     "owner": "Looked after by {name}",
     "noOwner": "Not handed to anyone yet",
@@ -8748,12 +8825,12 @@
       "leadIntroKeepOpen": "You keep the open lead, because it's the one being worked on. The lead set to follow up later is closed, and its open tasks and tags move to the open lead. Its history stays with the customer. If only the closed lead came from a referral partner, the partner moves to the open lead.",
       "keepLegend": "Which one to keep",
       "moves": "What moves to the kept customer",
+      "movesNote": "These numbers count what you can see. Anything you can't see moves too.",
       "counts": {
         "contacts": "Contacts",
         "sites": "Sites",
         "relationships": "Companies",
         "leads": "Leads",
-        "archivedLeads": "Archived leads",
         "tasks": "Tasks",
         "tags": "Tags",
         "consents": "Consents",
@@ -8763,20 +8840,22 @@
         "projects": "Projects",
         "documents": "Documents",
         "products": "Products",
-        "claims": "Warranty claims"
+        "claims": "Warranty claims",
+        "archivedLeads": "Archived leads"
       },
       "submitCustomers": "Merge customers",
       "submitLeads": "Merge leads",
       "mergedToast": "Customers merged.",
-      "leadsMergedToast": "Leads merged.",
-      "movesNote": "These numbers count what you can see. Anything you can't see moves too."
+      "leadsMergedToast": "Leads merged."
     },
     "state": {
       "open": "Open",
       "merged": "Merged",
       "dismissed": "Set aside"
     },
-    "mergeByManager": "One of these customers is with more than one company, or someone outside your team looks after it. Ask a General Manager or an Executive to merge them."
+    "added": "Added on {when}",
+    "addedBy": "Added on {when} by {name}",
+    "holds": "You can see: {leads, plural, =0 {no leads} one {# lead} other {# leads}}, {quotes, plural, =0 {no quotes} one {# quote} other {# quotes}}, {orders, plural, =0 {no orders} one {# order} other {# orders}}"
   },
   "quotes": {
     "title": "Quotes",
@@ -9007,11 +9086,6 @@
       "dismissed": "Dismissed"
     },
     "inbox": {
-      "title": "Agent Inbox",
-      "intro": "Suggestions from the agents and enquiries passed to you, waiting for you. Nothing changes until you act on one.",
-      "caption": "Suggestions waiting for a decision",
-      "empty": "Nothing is waiting for you.",
-      "keys": "Keys: J and K move between suggestions. On a suggestion that needs approval, A approves, E opens Edit and R rejects. On one for you to act on yourself, O opens the customer and D dismisses it. On an enquiry passed to you, D marks it as done. A, R and D ask you first.",
       "actYourself": "For you to act on yourself. Nothing is carried out from here.",
       "summary": {
         "assigneeId": "Task for",
@@ -9024,71 +9098,18 @@
         "crewId": "Crew",
         "stepKey": "Step"
       },
-      "someone": "Someone you cannot see",
       "dismiss": "Dismiss",
       "dismissed": "Dismissed. Nothing was changed.",
-      "suggests": "{agent} suggests",
-      "forCustomer": "For {customer}",
-      "forUnknown": "For a lead you cannot open",
-      "received": "Suggested <time>{when}</time>",
-      "companyLine": "In {company}",
-      "openCustomer": "Open customer",
       "approve": "Approve",
-      "edit": "Edit",
       "reject": "Reject",
       "approved": "Approved. The suggestion has been carried out.",
       "rejected": "Rejected. Nothing was changed.",
-      "loadMore": "Show more",
-      "editTitle": "Change before approving",
-      "editIntro": "Change what you need. Approving carries it out with your changes.",
-      "submit": "Approve with changes",
-      "noValue": "Not set",
-      "dueHelper": "Date and time in India.",
-      "titleHelper": "Up to {max} characters. Leave it empty for no note.",
-      "routedFrom": "Enquiry passed to you",
-      "routedFor": "{customer} asked again",
-      "routedUnknown": "A customer you look after asked again",
-      "routedInterest": "Interested in",
-      "routedNote": "Note",
-      "routedConsent": "Consent to {channel, select, call {phone calls} whatsapp {WhatsApp messages} sms {text messages} other {email}} was given with this enquiry and is recorded on the customer.",
-      "routedReceived": "Passed on <time>{when}</time>",
-      "routedComplete": "Done",
-      "routedDone": "Marked done.",
-      "handoverFrom": "Qualified lead with no Lead Converter free",
-      "handoverFor": "{customer} is ready for a quote",
-      "occasion": {
-        "nurture": "Follow-up message",
-        "quote_expiry": "Reminder before the quote expires"
-      },
-      "refused": "The agent tried to do this on its own but could not, so it waits for your decision. What stopped it:",
-      "forProject": "For project {project}",
-      "forUnknownProject": "For a project you cannot open",
-      "openProject": "Open project",
-      "project": {
-        "step": "Step",
-        "daysLate": "Late by",
-        "days": "{count, plural, one {# day} other {# days}}",
-        "owner": "Project manager",
-        "noOwner": "Nobody runs it yet",
-        "missing": "Papers still needed",
-        "trip": "Trip from the visit before",
-        "minutes": "{count, plural, one {# minute} other {# minutes}}"
-      },
-      "bodyHelper": "The customer gets these words on WhatsApp. Up to {max} characters.",
-      "answers": "Customer wrote",
-      "answersFile": "A picture or file",
       "wroteAgain": "The customer has written again since, <time>{when}</time>. Read the chat before you send this.",
       "openChat": "Open the chat",
       "newTab": " (opens in a new tab)",
-      "ask": {
-        "approveTitle": "Approve this suggestion?",
-        "approveIntro": "{suggestion}. It is carried out as soon as you approve.",
-        "rejectTitle": "Reject this suggestion?",
-        "rejectIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
-        "dismissTitle": "Dismiss this suggestion?",
-        "dismissIntro": "{suggestion}. Nothing is changed, and it leaves your inbox.",
-        "doneTitle": "Mark this as done?",
-        "doneIntro": "{work}. It leaves your inbox."
+      "occasion": {
+        "nurture": "Follow-up message",
+        "quote_expiry": "Reminder before the quote expires"
       },
       "visitEnded": "This reply is about a visit to a project that has ended, so it cannot be sent. Write to the customer yourself if they still wait for an answer."
     },
@@ -9469,7 +9490,6 @@
       "sizedAgain": "Sized again since this was suggested. Make the quote from the new sizing instead.",
       "liveQuote": "This lead already has a quote.",
       "linesCaption": "Suggested lines at the customer's prices",
-      "openBuilder": "Open in quote builder",
       "change": "Change"
     },
     "runs": {
@@ -9530,28 +9550,45 @@
     }
   },
   "knowledge": {
-    "title": "Knowledge",
-    "intro": "Search what the business knows, and see the files it learns from.",
-    "search": {
-      "heading": "Search",
-      "label": "What do you want to know?",
-      "hint": "Type a question or a few words, such as a pump size or a scheme name.",
-      "search": "Search",
-      "notSwitchedOn": "Search is not switched on yet. It will work once it is set up.",
-      "none": "Nothing in the files you can read matches this. Try other words.",
-      "found": "{count, plural, one {# passage found} other {# passages found}}",
-      "from": "From {title}"
+    "title": "Files",
+    "intro": "The company’s guides, terms, forms and recordings.",
+    "filters": {
+      "label": "Find files",
+      "findLabel": "Find files or words",
+      "kind": "Kind of file",
+      "everyKind": "Every kind",
+      "company": "Which company’s files",
+      "everyCompany": "All files",
+      "groupOnly": "For every company"
     },
-    "files": {
-      "heading": "Files",
-      "empty": "No files yet. Files added to the Knowledge Vault appear here.",
+    "list": {
+      "caption": "Files",
+      "file": "File",
       "for": "For",
       "everyCompany": "Every company",
-      "findBy": "Who can find it",
-      "kind": "Kind",
-      "added": "Added on",
-      "passages": "{count, plural, one {# passage} other {# passages}}",
-      "actions": "Actions for {title}"
+      "whoFinds": "Who can find it",
+      "added": "Added",
+      "empty": {
+        "title": "No files yet",
+        "message": "A file you may read is listed here once it is added."
+      },
+      "none": {
+        "title": "No file like this",
+        "message": "Take a filter off to see more files."
+      }
+    },
+    "found": {
+      "names": "Files with this name",
+      "noName": "No file has these words in its name.",
+      "inside": "Words inside files",
+      "looking": "Looking inside the files",
+      "count": "{count, plural, =0 {No file is close to these words.} one {Found in one file.} other {Found in # files.}}",
+      "allFiles": "This looks inside every file you can read, whatever filter is on.",
+      "place": "<name>{title}</name>, part {part}",
+      "noOther": "No other file is close to these words.",
+      "ask": "Ask this question",
+      "askHint": "Want an answer in a sentence?",
+      "notSwitchedOn": "Looking inside files is not switched on yet. Files are found by their name until it is."
     },
     "sensitivity": {
       "staff_ai_ok": "All staff",
@@ -9559,9 +9596,9 @@
       "exec_only": "Executives only"
     },
     "sensitivityHelp": {
-      "staff_ai_ok": "Everyone on the team can find it, and so can the assistants that help callers.",
-      "management": "Executives, General Managers and Accounts can find it.",
-      "exec_only": "Only Executives can find it."
+      "staff_ai_ok": "Everyone on the team, and the assistants that help callers.",
+      "management": "Executives, General Managers and Accounts.",
+      "exec_only": "No one else sees it in the list or the search."
     },
     "source": {
       "pdf": "PDF",
@@ -9574,53 +9611,93 @@
       "waiting": "Being read",
       "indexed": "Ready to search",
       "failed": "Could not be read",
-      "unavailable": "Waiting for search",
+      "unavailable": "Waiting to be read",
       "archived": "Archived"
     },
-    "add": "Add a file",
-    "addTitle": "Add a file to the Knowledge Vault",
-    "addIntro": "Give it a title and choose who can find it, then upload a PDF, a photo, a Word document, an Excel workbook or a recording. Numbers on photos are covered before they are read, and numbers in a recording's transcript before it is kept.",
-    "titleLabel": "Title",
-    "titleHint": "A name people will recognise in search results.",
-    "titleMissing": "Give the file a title.",
-    "forLabel": "For",
-    "forHint": "A file for every company can be added only while All companies is chosen at the top.",
-    "findByLabel": "Who can find it",
-    "fileLabel": "File",
-    "uploaded": "Uploaded and checked. Add it to the vault.",
-    "uploadFirst": "Upload the file before you add it.",
-    "addToVault": "Add to the vault",
-    "addedNotice": "Added. The file is being read for search.",
-    "readAgain": "Read again",
-    "readAgainNotice": "The file is being read again.",
-    "archive": "Archive",
-    "archiveTitle": "Archive this file?",
-    "archiveIntro": "{title} will no longer appear in search. This cannot be undone.",
-    "archivedNotice": "Archived. The file no longer appears in search.",
-    "fileHint": "{types} up to {size}, or a recording as a WAV file up to {recordingSize}, which holds about 13 minutes of a standard recording",
-    "fileWrongType": "This kind of file cannot be added. Choose a {types} file. Save a recording as a WAV file first: MP3, M4A and OGG recordings cannot be added.",
-    "fileTooLarge": "This file is too large. A document or photo can be up to {size}, and a WAV recording up to {recordingSize}.",
+    "add": {
+      "openButton": "Add a file",
+      "title": "Add a file",
+      "file": "The file",
+      "kinds": "A PDF, photo, Word or Excel file, or a WAV recording.",
+      "chosen": "To be added: <name>{file}</name>",
+      "wrongType": "This file cannot be added. Choose a PDF, photo, Word or Excel file. Save an MP3, M4A or OGG recording as a WAV file first.",
+      "tooLarge": "This file is too large. A document or photo can be up to {size}, and a WAV recording up to {recordingSize}.",
+      "uploaded": "Uploaded and checked.",
+      "uploadFirst": "Choose the file first, and wait until it is uploaded.",
+      "name": "Name",
+      "nameHint": "What people will look for.",
+      "nameMissing": "Give the file a name.",
+      "for": "For",
+      "forHint": "To add a file for every company, choose All companies at the top first.",
+      "whoFinds": "Who can find it?",
+      "addButton": "Add the file",
+      "done": "The file is added. It can be searched in a few minutes."
+    },
     "file": {
-      "title": "Knowledge Vault file",
-      "back": "Back to Knowledge",
+      "title": "File",
+      "backFound": "Files with these words",
+      "openButton": "Open file",
+      "download": "Download file",
+      "downloadRecording": "Download recording",
+      "more": "More actions for {title}",
+      "readAgain": "Read the file again",
+      "readAgainWait": "It is being read now.",
+      "readAgainNotice": "The file is being read again.",
+      "correct": "Correct the words",
+      "correctWait": "It can be corrected once it has been read.",
+      "archive": {
+        "archiveButton": "Archive the file",
+        "title": "Archive this file?",
+        "detail": "“<name>{title}</name>” leaves the list and the search, and the assistants stop using it. This cannot be undone.",
+        "keepIt": "Keep it",
+        "done": "The file is archived.",
+        "failed": "This did not open. Check your connection and try again."
+      },
       "about": "About this file",
+      "kind": "Kind",
+      "addedBy": "Added by",
+      "correctedOn": "Words corrected",
+      "waiting": {
+        "title": "The file is being read",
+        "detail": "Its text shows here when that is done, in a few minutes at most."
+      },
+      "notRead": "This file could not be read",
+      "waitsForSearch": "This file is not read yet",
+      "archived": {
+        "title": "This file is archived",
+        "detail": "It is in no list and no search, and the assistants do not use it."
+      },
+      "text": "What it says",
+      "textNote": "The text as Shakti read it. The file itself has its pictures and its layout.",
+      "part": "Part {part} of {total}",
+      "opened": "The place you opened",
+      "partGone": "The place you opened is no longer in this file. This is its text from the start.",
+      "before": "Show the parts before",
+      "after": "Show the next parts",
+      "noText": "There is no text to show yet.",
       "recording": "Recording",
       "player": "Play the recording {title}",
       "cannotPlay": "This recording cannot be played here. Ask your administrator to check file storage.",
       "notPlayable": "This browser cannot play this recording. Download it to play it on your device.",
-      "downloadRecording": "Download the recording",
-      "transcript": "Transcript",
-      "transcriptLabel": "What was said",
-      "transcriptHint": "Correct any words the speech service heard wrongly, such as Rajasthani or Marwari words. Write in English letters. Numbers like Aadhaar and phone numbers are covered when you save.",
-      "transcriptMissing": "Write what was said before you save.",
-      "save": "Save transcript",
-      "savedNotice": "Saved. The recording is being read again for search from your transcript.",
-      "correctedOn": "Corrected on",
-      "transcribing": "The recording is being turned into text. The transcript shows here when it is ready.",
-      "readingAgain": "This transcript is being read again for search. You can correct it once that is done.",
-      "noTranscript": "There is no transcript yet. The reason is shown above.",
-      "open": "Open file",
-      "download": "Download file"
+      "said": "What was said",
+      "transcribing": "The recording is being turned into text. The words show here when that is done.",
+      "noTranscript": "The words of this recording are not written yet.",
+      "rules": {
+        "title": "Rules that come from it",
+        "none": "No rule comes from this file yet.",
+        "more": "The first {count} rules are shown. The Playbook has the rest.",
+        "openPlaybook": "Open the Playbook"
+      }
+    },
+    "correcting": {
+      "label": "What was said",
+      "hint": "Correct what was heard wrongly, in English letters. Phone and Aadhaar numbers are covered when you save.",
+      "missing": "Write what was said before you save.",
+      "saveButton": "Save the words",
+      "cancel": "Cancel",
+      "saved": "Saved. The search finds the new words in a few minutes.",
+      "keptNow": "The words as they are kept now",
+      "keptNowHint": "A colleague changed them while you were writing. What you save takes their place."
     }
   },
   "notifications": {
@@ -9647,14 +9724,13 @@
     "leftOpen": "They can still sign in.",
     "leftClosed": "Their sign-in is closed now.",
     "orderLine": "Order {orderNo}",
-    "companyLine": "In {company}",
     "types": {
       "lead_assigned": "A lead was given to you",
       "duplicate_found": "A customer or lead of yours may be a duplicate",
       "call_due": "A call of yours is due",
       "quote_expiring": "A quote on your lead lapses within a day",
       "first_call_late": "A new lead was not called in time",
-      "enquiry_routed": "An enquiry from your customer was passed to you",
+      "enquiry_routed": "An enquiry was passed to you",
       "order_credit_held": "A dealer order is held for credit",
       "whatsapp_reply_waiting": "A WhatsApp customer is waiting for your reply",
       "quote_accepted": "A quote on your lead was accepted",
@@ -9759,26 +9835,10 @@
       "template": "Template: {name}",
       "templateUnnamed": "a template no longer listed",
       "templateValues": "Filled in: {values}",
+      "anAmount": "an amount",
       "mediaNotKept": "The customer sent something this chat cannot show.",
-      "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
-      "fileChecking": "It is being checked. Open the chat again in a few minutes.",
-      "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
       "file": "File from the customer",
       "open": "Open",
-      "play": "Play",
-      "saveFile": "Save the file",
-      "playStopped": "The file stopped loading. Check your connection and press Play again.",
-      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
-      "fileKind": {
-        "photo": "Photo from the customer",
-        "pdf": "PDF from the customer",
-        "sound": "Voice note or sound from the customer",
-        "video": "Video from the customer",
-        "sticker": "Sticker from the customer"
-      },
-      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
-      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
-      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way.",
       "removed": {
         "summary": "{type} · {size} · {verdict}",
         "notice": "This file was removed after {years, plural, one {# year} other {# years}}. The message stays.",
@@ -9786,15 +9846,15 @@
         "photo": "Photo from the customer",
         "pdf": "PDF from the customer",
         "other": "File from the customer",
-        "sound": "Voice note or sound from the customer",
-        "video": "Video from the customer",
         "kb": "{value} KB",
         "mb": "{value} MB",
         "verdict": {
           "passed": "passed the file checks",
           "refused": "refused by the file checks",
           "unchecked": "not checked"
-        }
+        },
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer"
       },
       "status": {
         "queued": "Waiting to send",
@@ -9825,7 +9885,23 @@
       "sent": "Your message is on its way.",
       "takenOver": "You now answer this chat.",
       "givenBack": "The assistant drafts replies in this chat again.",
-      "anAmount": "an amount"
+      "videoNotKept": "The customer sent a video. Videos are not kept here. Ask the customer for a photo of it, or call them.",
+      "fileChecking": "It is being checked. Open the chat again in a few minutes.",
+      "fileRefused": "It did not pass the file checks, so it was not kept. Ask the customer to send it again, or another way.",
+      "play": "Play",
+      "saveFile": "Save the file",
+      "playStopped": "The file stopped loading. Check your connection and press Play again.",
+      "cannotPlay": "This browser cannot play the file. Save it and play it on your device.",
+      "fileKind": {
+        "photo": "Photo from the customer",
+        "pdf": "PDF from the customer",
+        "sound": "Voice note or sound from the customer",
+        "video": "Video from the customer",
+        "sticker": "Sticker from the customer"
+      },
+      "offerHeld": "Offers wait while WhatsApp rates this company's number Low. This one does not go out by itself later: send it again once the rating is better.",
+      "offerWaiting": "This offer was held back and does not go out by itself. Send it again if it still suits the customer.",
+      "updateHeld": "This message was held back and does not go out by itself. Share it with the customer another way."
     },
     "draft": {
       "heading": "Reply drafted by the assistant",
@@ -9886,7 +9962,7 @@
     },
     "enquiry_routed": {
       "title": "An enquiry was passed to you",
-      "body": "A customer you look after asked again. Tap to open your Agent Inbox."
+      "body": "It waits in your Agent Inbox. Tap to open it."
     },
     "order_credit_held": {
       "title": "A dealer order is held for credit",
@@ -10061,6 +10137,7 @@
     "page": {
       "back": "All orders",
       "madeOn": "Made on",
+      "goesTo": "Goes to",
       "madeBy": "Made by",
       "tier": "Price list",
       "confirmedOn": "Confirmed on",
@@ -10073,11 +10150,19 @@
       "confirmed": "Order confirmed.",
       "release": "Release the hold",
       "releaseIntro": "As an Executive you may release the hold with a reason. The order can then be confirmed once.",
-      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed.",
       "releasedToast": "Credit hold released. Confirm the order now.",
       "cancel": "Cancel the order",
       "cancelled": "Order cancelled.",
-      "goesTo": "Goes to"
+      "holdLifted": "The dealer's credit is in order now, so this order can be confirmed."
+    },
+    "waits": {
+      "heading": "What this order waits for",
+      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
+      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
+      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
+      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
+      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
+      "stock": "Some of the goods are not in stock yet. The items below show which."
     },
     "release": {
       "title": "Release the credit hold",
@@ -10136,18 +10221,9 @@
     "search": "Search",
     "clearSearch": "Show all",
     "emptySearch": "No orders have a number like this. Check the number and try again.",
+    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders.",
     "searchTooShort": "Type at least 2 characters of the order number.",
-    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one.",
-    "waits": {
-      "heading": "What this order waits for",
-      "confirmation": "The order is not confirmed yet. The goods can be sent once it is.",
-      "credit": "The order is held for the customer's credit. Ask Accounts about it. It can be confirmed once the credit is in order, or an Executive releases it.",
-      "payment": "A payment due before dispatch is not in. Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it.",
-      "loan": "The customer's loan has not reached the agreed stage. The goods can leave once it has.",
-      "loan_rejected": "The lender turned the customer's loan down. The goods can leave once a new loan reaches the agreed stage, or a manager lets the order go without one.",
-      "stock": "Some of the goods are not in stock yet. The items below show which."
-    },
-    "emptyPickCompany": "Your roles in these companies differ, so their orders are not listed together. Choose one company at the top of the page to see its orders."
+    "searchCapped": "Only the 200 newest orders with a number like this are shown. Type more of the number to find an older one."
   },
   "dealerCredit": {
     "title": "Dealer credit",
@@ -10555,122 +10631,191 @@
       "approved": "Approved",
       "retired": "Retired"
     },
-    "resolution": {
-      "not_a_conflict": "Not a clash",
-      "other_retired": "Other rule retired"
-    },
     "title": "Playbook",
-    "intro": "The rules staff and the assistants follow. A rule takes effect only once an Executive approves it.",
+    "intro": "The rules that staff and the assistants follow.",
+    "tabs": {
+      "label": "Rules by where they stand",
+      "draft": "To approve",
+      "approved": "In force",
+      "retired": "Retired"
+    },
     "filters": {
-      "label": "Show rules",
-      "state": "Status",
+      "label": "Narrow the rules",
       "type": "Kind of rule",
-      "company": "For",
-      "any": "All",
-      "everyCompany": "Every company"
+      "anyType": "Every kind",
+      "company": "Which company’s rules",
+      "anyCompany": "All rules",
+      "everyCompany": "For every company"
     },
     "list": {
-      "heading": "Rules",
-      "empty": "No rules match these choices.",
+      "draft": "Rules to approve",
+      "approved": "Rules in force",
+      "retired": "Retired rules",
       "everyCompany": "Every company",
-      "clashCount": "{count, plural, one {# clash to settle} other {# clashes to settle}}",
-      "checking": "Being checked"
-    },
-    "new": "New rule",
-    "draftFromFile": "Draft from a file",
-    "review": {
-      "heading": "Review",
-      "nothingChosen": "Choose a rule to review it.",
-      "keys": "Keys: J for the next rule, K for the one before, A to approve. A asks you first.",
-      "source": "Where it comes from",
-      "sourceFile": "From the Knowledge Vault file {title}",
-      "sourceGone": "This part of the file is no longer in the Knowledge Vault.",
-      "typedIn": "Typed in by a person.",
-      "checking": "We are checking this rule against the approved rules. This takes a minute.",
-      "clear": "It does not clash with any approved rule.",
-      "pairs": "Approved rules it was compared with",
-      "thisRule": "This rule",
-      "otherRule": "Approved rule",
-      "otherHidden": "You can't see this approved rule. Ask an Executive to settle it.",
-      "unlabelled": "We couldn't tell whether these clash. Read both and decide.",
-      "settled": "Settled: {resolution}",
-      "label": {
-        "conflict": "They clash",
-        "overlap": "They say the same thing",
-        "none": "No clash"
+      "clash": "To settle with an approved rule",
+      "overlap": "Says the same as an approved rule",
+      "unsure": "To compare with an approved rule",
+      "checking": "Being checked",
+      "ready": "Ready to approve",
+      "none": {
+        "title": "No rule like this",
+        "message": "Take a filter off to see more rules."
       },
-      "approved": "Approved on <date></date>",
-      "retired": "Retired on <date></date>: {reason}",
-      "actions": "What to do with {title}",
-      "wait": {
-        "not_set_up": "The check against the approved rules is not set up yet, so this rule can't be approved for now. Ask your administrator to switch it on.",
-        "limit_reached": "Today's limit for checking rules has been reached. The check runs again tomorrow; come back then to approve this rule.",
-        "running": "The check is taking longer than usual. Refresh the page in a few minutes to see it."
+      "nothing": {
+        "draft": {
+          "title": "No rule waits",
+          "message": "A new rule waits here until an Executive approves it."
+        },
+        "approved": {
+          "title": "No rule is in force yet",
+          "message": "A rule is in force once an Executive approves it."
+        },
+        "retired": {
+          "title": "No rule is retired",
+          "message": "A rule that no longer holds is kept here with the reason."
+        }
       }
     },
-    "approve": "Approve",
-    "edit": "Edit",
-    "retire": "Retire",
-    "notAClash": "Not a clash",
-    "retireOther": "Retire the other rule",
+    "newButton": "New rule",
+    "writeButton": "Write a rule",
+    "draftFromFile": "Draft from a file",
+    "review": {
+      "back": "All rules",
+      "nothingChosen": "Choose a rule to read it.",
+      "gone": "This rule is not one you can open. It may belong to a company you are not looking at now.",
+      "rule": "The rule",
+      "beside": "Beside the approved rules",
+      "clear": "It clashes with none of the rules in force.",
+      "otherHidden": "You cannot see this approved rule. An Executive who works in every company can settle it.",
+      "label": {
+        "conflict": "They clash.",
+        "overlap": "They say the same thing.",
+        "none": "They do not clash.",
+        "unsure": "We could not tell whether they clash."
+      },
+      "settled": {
+        "not_a_conflict": "Both can hold: {note}",
+        "other_retired": "The approved rule was retired: {note}"
+      },
+      "about": "About this rule",
+      "for": "For",
+      "who": "Who follows it",
+      "kind": "Kind of rule",
+      "from": "Comes from",
+      "writtenBy": "Written by",
+      "approvedBy": "Approved by",
+      "retiredOn": "Retired",
+      "why": "Why it was retired",
+      "notFromFile": "Not from a file",
+      "fromPart": "<name>{title}</name>, part {part}",
+      "passage": "The part of the file it comes from",
+      "passageGone": "This part is no longer in the file.",
+      "byOn": "{name}, <date></date>",
+      "someone": "A person no longer known",
+      "more": "More actions for {title}"
+    },
+    "band": {
+      "conflict": "Settle the clash first",
+      "overlap": "An approved rule says the same",
+      "unsure": "Compare it with an approved rule first",
+      "detail": "“<name>{title}</name>” is in force. Retire it, or say why both can hold.",
+      "others": "{count, plural, one {One more rule to settle after this one.} other {# more rules to settle after this one.}}",
+      "executiveSettles": "An Executive settles it.",
+      "checking": {
+        "title": "Being checked against the rules in force",
+        "detail": "This takes about a minute. The rule can be approved after it."
+      },
+      "waiting": {
+        "title": "The check has not run yet",
+        "not_set_up": "It is not set up yet, so this rule cannot be approved for now. Ask your administrator to switch it on.",
+        "limit_reached": "Today’s limit for checking rules has been reached. It runs again tomorrow.",
+        "running": "It is taking longer than usual. Look again in a few minutes."
+      },
+      "ready": "Ready to approve",
+      "executiveApproves": "An Executive approves it."
+    },
+    "keys": {
+      "heading": "Keys on this page",
+      "next": "The next rule",
+      "previous": "The rule before",
+      "toApprove": "Approve this rule; it asks you first"
+    },
+    "approve": {
+      "approveButton": "Approve rule",
+      "title": "Approve this rule?",
+      "detail": "All staff and the assistants follow “<name>{title}</name>” from now on. You can retire it later.",
+      "notYet": "Not yet",
+      "done": "The rule is in force. Staff and the assistants follow it now."
+    },
+    "edit": {
+      "openButton": "Edit"
+    },
+    "retire": {
+      "openButton": "Retire the rule",
+      "title": "Retire this rule?",
+      "detail": "Staff and the assistants stop following “<name>{title}</name>”. This cannot be undone.",
+      "draftDetail": "“<name>{title}</name>” is put away without being approved. This cannot be undone.",
+      "keepIt": "Keep it",
+      "why": "Why does it no longer hold?",
+      "whyDraft": "Why is it put away?",
+      "whyMissing": "Say why, so that people can read it later.",
+      "done": "The rule is retired."
+    },
+    "bothHold": {
+      "openButton": "Both can hold",
+      "title": "Can both rules hold?",
+      "detail": "“<name>{title}</name>” stays in force, and this rule can then be approved.",
+      "confirm": "Both can hold",
+      "keepIt": "Not yet",
+      "why": "Why can both be followed?",
+      "whyMissing": "Say why both can be followed.",
+      "done": "The clash is settled."
+    },
+    "retireOther": {
+      "openButton": "Retire the approved rule",
+      "title": "Retire the approved rule?",
+      "detail": "Staff and the assistants stop following “<name>{title}</name>”. This rule can then be approved. A retired rule does not come back.",
+      "confirm": "Retire it",
+      "keepIt": "Keep it",
+      "why": "Why does it no longer hold?",
+      "done": "The approved rule is retired. This one can be approved now."
+    },
+    "questionFailed": "This did not open. Check your connection and try again.",
     "form": {
       "newTitle": "New rule",
-      "editTitle": "Edit rule",
-      "intro": "Write the rule as staff or a customer should hear it. It is checked against the approved rules before anyone can approve it.",
+      "editTitle": "Edit the rule",
+      "intro": "Write it as staff or a customer should hear it. It is compared with the rules in force before an Executive can approve it.",
       "titleLabel": "Short name",
       "titleMissing": "Give the rule a short name.",
       "textLabel": "The rule",
       "textMissing": "Write the rule.",
       "typeLabel": "Kind of rule",
-      "audienceLabel": "Who it is for",
-      "audienceHint": "Customers: an assistant may say it to a customer. Management: only managers can see it.",
+      "stateLabel": "Where it stands",
+      "audienceLabel": "Who follows it",
+      "audienceHint": "Customers: an assistant may also say it to a customer. Management: only managers see it.",
       "forLabel": "For",
       "everyCompany": "Every company",
-      "save": "Save",
-      "cancel": "Cancel"
-    },
-    "retireDialog": {
-      "title": "Retire this rule",
-      "intro": "Staff and the assistants stop using {title}. Say why it no longer holds.",
-      "reasonLabel": "Why",
-      "reasonMissing": "Say why the rule is retired.",
-      "retire": "Retire",
-      "cancel": "Cancel"
-    },
-    "resolveDialog": {
-      "notAClashTitle": "Not a clash",
-      "notAClashIntro": "Both rules stay. Say why they can both be followed.",
-      "retireOtherTitle": "Retire the other rule",
-      "retireOtherIntro": "The approved rule {title} is retired and this rule can then be approved. Say why it no longer holds.",
-      "noteLabel": "Why",
-      "noteMissing": "Say why.",
-      "notAClash": "Not a clash",
-      "retireOther": "Retire the other rule",
-      "cancel": "Cancel"
+      "save": "Save the rule",
+      "cancel": "Cancel",
+      "done": "The rule is saved. It is being checked against the rules in force."
     },
     "drafting": {
       "title": "Draft rules from a file",
-      "intro": "We read a Knowledge Vault file and draft up to ten rules from it, each pointing to the part of the file it comes from. You review every draft before it is approved.",
+      "intro": "Shakti reads one of the Files and drafts up to ten rules from it, each with the part of the file it comes from. You read every draft before it is approved.",
       "fileLabel": "File",
-      "noFiles": "No Knowledge Vault file is ready to draft from.",
+      "noFiles": "No file is ready to draft from.",
       "forLabel": "For",
       "everyCompany": "Every company",
       "run": "Draft rules",
       "cancel": "Cancel",
       "working": "Reading the file. This can take a minute.",
       "searchLabel": "Find a file by its name",
-      "more": "More files"
+      "more": "More files",
+      "done": "{count, plural, =0 {The file states no rule we could draft.} one {# draft rule added.} other {# draft rules added.}}"
     },
-    "notices": {
-      "saved": "Rule saved. We are checking it against the approved rules.",
-      "approved": "Rule approved. Staff and the assistants now follow it.",
-      "retired": "Rule retired.",
-      "settled": "Clash settled.",
-      "drafted": "{count, plural, =0 {The file states no rule we could draft.} one {# draft rule added.} other {# draft rules added.}}"
-    },
-    "approveDialog": {
-      "title": "Approve this rule?",
-      "intro": "Staff and the assistants follow {title} as soon as you approve."
+    "resolution": {
+      "not_a_conflict": "Both can hold",
+      "other_retired": "The approved rule was retired"
     }
   },
   "leadSources": {
@@ -10826,34 +10971,56 @@
     "dialogIntro": "What the customer told us about their site and needs. A stage may need some of these before a lead moves on."
   },
   "ask": {
-    "title": "Ask the Business",
-    "intro": "Ask about your leads, quotes, orders, targets and the business's own files. Each answer shows the records it comes from, and only what you can see yourself.",
-    "conversations": {
-      "heading": "Your conversations",
+    "title": "Ask",
+    "newTitle": "What would you like to know?",
+    "intro": "Ask about your leads, quotes, orders, targets and the company’s files. An answer uses only what you can see yourself.",
+    "asked": "Asked <time>{when}</time>, answered from the records you can see.",
+    "askedNow": "Answered from the records you can see.",
+    "covers": "For {companies}.",
+    "newQuestion": "New question",
+    "more": "More for this question",
+    "earlier": {
+      "heading": "Earlier questions",
+      "open": "Earlier questions",
+      "back": "Back to the question",
       "empty": "You have not asked anything yet.",
-      "newConversation": "New conversation",
       "loadMore": "Show older",
-      "kept": "Conversations are removed 90 days after you last use them.",
-      "covers": "Covers {companies}"
+      "kept": "A question is kept for 90 days after you last ask in it."
     },
     "composer": {
       "label": "Your question",
-      "askButton": "Ask",
-      "working": "Finding the answer",
-      "followUp": "Ask a follow-up question in this conversation."
+      "more": "Ask something more about this",
+      "next": "You can type your next question.",
+      "askButton": "Ask"
     },
+    "working": "Finding the answer",
+    "arrived": "The answer: {answer}",
     "lookup": {
-      "search_vault": "Searching the Knowledge Vault",
+      "search_vault": "Searching the files",
       "read_playbook": "Reading the Playbook",
       "pipeline_by_stage": "Counting open leads by stage",
       "list_leads": "Reading leads",
       "list_quotes": "Reading quotes",
       "list_orders": "Reading orders",
-      "sales_this_month": "Reading this month's sales",
+      "sales_this_month": "Reading this month’s sales",
       "targets_progress": "Reading targets",
       "dealer_credit": "Reading dealer credit",
-      "find_items": "Finding catalogue items"
+      "find_items": "Finding items"
     },
+    "writing": "Writing the answer",
+    "start": {
+      "dealerCredit": "How much credit does each dealer have left?",
+      "salesThisMonth": "How much have we sold this month?",
+      "targets": "How far are we towards this month’s targets?",
+      "leadsByStage": "How many open leads are in each stage?",
+      "quotesWaiting": "Which quotes have been sent and not answered?",
+      "newestOrders": "Which orders are our newest, and what state are they in?",
+      "newestLeads": "Which leads changed last?",
+      "item": "Which pumps are in our item list?",
+      "rule": "What do our rules say about calling a customer back?",
+      "file": "What do our files say about the pump warranty?"
+    },
+    "startHeading": "To start with",
     "answer": {
       "you": "You asked",
       "unsourcedFigure": "a figure not found in the records",
@@ -10865,22 +11032,24 @@
       "sourceGone": "A record you can no longer open"
     },
     "kind": {
-      "knowledge_file": "Knowledge Vault file",
+      "knowledge_file": "File",
       "playbook_directive": "Playbook rule",
-      "pipeline_stage": "Pipeline stage",
+      "pipeline_stage": "Stage of a lead",
       "opportunity": "Lead",
       "quote": "Quote",
       "sales_order": "Order",
-      "account": "Dealer",
-      "item": "Catalogue item"
+      "account": "Customer",
+      "item": "Item"
     },
     "delete": {
-      "deleteButton": "Delete",
-      "deleteForGood": "Delete for good",
+      "deleteButton": "Delete this question",
+      "title": "Delete this question?",
+      "detail": "The question and all its answers are removed for good. The records it read stay as they are.",
+      "deleteForGood": "Delete it",
       "keepIt": "Keep it",
-      "question": "Delete this conversation and all its answers?",
-      "done": "Conversation deleted.",
-      "doneNamed": "The conversation “{title}” is deleted."
+      "done": "The question is deleted.",
+      "doneNamed": "The question “{title}” is deleted.",
+      "failed": "This did not open. Check your connection and try again."
     }
   },
   "whatsappTemplates": {
@@ -11061,105 +11230,156 @@
   },
   "voice": {
     "title": "Talk to Shakti",
-    "intro": "Ask about the business, or teach Shakti how you work, by speaking. Shakti answers aloud and shows what it hears.",
-    "notSetUp": "Talking to Shakti is not set up yet.",
-    "stopped": "Talking to Shakti is stopped for everyone right now.",
+    "intro": "Speak as you like, in Hindi or English. Shakti answers aloud, and the words appear on the screen.",
+    "notSetUp": "Talking to Shakti is not set up yet",
+    "stopped": {
+      "title": "Talking to Shakti is stopped for everyone right now",
+      "detail": "An Executive can start it again."
+    },
+    "write": "You can still ask in writing below.",
     "typed": {
-      "heading": "Type your question instead",
+      "heading": "Ask in writing instead",
       "intro": "Shakti answers in writing from the records you can see, and shows where each answer comes from."
     },
     "minutesLeft": "{minutes, plural, =0 {No minutes left today} one {# minute left today} other {# minutes left today}}",
     "sessionLength": "A talk lasts at most {minutes, plural, one {# minute} other {# minutes}}.",
     "start": {
-      "heading": "Start a talk",
       "mode": "What would you like to do?",
       "ask": "Ask about the business",
-      "askHint": "Shakti answers from the records you can see, and shows where each answer comes from.",
-      "teach": "Teach Shakti how we work",
-      "teachHint": "Shakti asks you questions, then drafts Playbook rules for you to check and save.",
-      "recording": "May Shakti keep a recording of this talk?",
-      "recordingHint": "A recording is kept only for a Teach talk, in the Knowledge Vault, for the Executive only.",
-      "recordYes": "Yes, keep a recording",
-      "recordNo": "No recording",
-      "answerFirst": "Answer the recording question to start.",
-      "startButton": "Start talking",
-      "starting": "Starting the talk…",
+      "askHint": "“Which orders are not sent yet?” The answer comes from the records you can see.",
       "command": "Tell Shakti what to set up",
-      "commandHint": "Say a callback, a follow-up or who should take a lead. You confirm each one on the screen before it is done."
+      "commandHint": "“Give this lead to Rohit.” Nothing is done until you confirm it on the screen.",
+      "teach": "Teach Shakti how we work",
+      "teachHint": "Shakti asks, you explain. Rules for the Playbook come out of it, for you to check.",
+      "recording": "May Shakti keep a recording of this talk?",
+      "recordingHint": "Only a talk that teaches is ever kept, in Files, for Executives only.",
+      "recordYes": "Yes, keep it",
+      "recordNo": "No recording",
+      "answerFirst": "Answer the question about the recording first.",
+      "noMinutes": "Today’s minutes are used up. You can talk again tomorrow.",
+      "startButton": "Start talking",
+      "starting": "Starting the talk…"
+    },
+    "microphone": {
+      "refused": {
+        "title": "The browser did not let Shakti use the microphone",
+        "detail": "Press the sign beside the page’s address at the top of the browser, set Microphone to Allow, and start again. On a phone, also check in the phone’s settings that the browser may use the microphone."
+      },
+      "none": {
+        "title": "No microphone was found",
+        "detail": "Connect a headset or a microphone, or use your phone, and start again."
+      },
+      "busy": {
+        "title": "The microphone is in use",
+        "detail": "Close the other call or app that uses it, and start again."
+      }
     },
     "live": {
       "heading": "Your talk",
-      "light": "What Shakti is doing",
-      "listening": "Listening",
-      "thinking": "Thinking",
-      "speaking": "Speaking",
+      "listening": "Shakti is listening",
+      "thinking": "Shakti is thinking",
+      "speaking": "Shakti is speaking",
       "push_to_talk": "Hold the button to speak",
+      "talkMinutesLeft": "{minutes, plural, =0 {No time left in this talk} one {# minute left in this talk} other {# minutes left in this talk}}",
       "captions": "What was said",
       "you": "You",
       "shakti": "Shakti",
-      "noCaptions": "Start speaking. Your words and Shakti's answers appear here.",
+      "noCaptions": "Speak, or type below. Your words and Shakti’s answers appear here.",
       "holdToTalk": "Hold to talk",
-      "holdOrType": "Hold the button to speak, or type below.",
+      "holdOrType": "Hold the button while you speak, or type. Your talk goes on.",
       "fault": {
         "speech": "Shakti cannot hear speech right now. The problem is on our side, not your connection.",
         "voice": "Shakti cannot speak right now, so read the answers here.",
         "reply": "Shakti cannot answer right now. The problem is on our side, not your connection. Ask again in a few minutes.",
         "network": "Your connection has been weak in this talk."
       },
-      "typeLabel": "Type instead",
-      "typeRequest": "Type what to set up",
-      "typeRequestHint": "What you type here is a task for Shakti, just like what you say. Nothing is done until you tap Confirm.",
+      "typeLabel": "Or type it here",
+      "typeRequest": "Or type what to set up",
+      "typeRequestHint": "Nothing is done until you tap Confirm.",
       "send": "Send",
       "makeDrafts": "Make drafts",
-      "end": "End talk",
+      "end": "End the talk",
       "cards": "Where this comes from",
-      "reconnecting": "The connection dropped. Joining the talk again…",
-      "soundBlocked": "Your browser has paused Shakti's voice. Turn on sound to hear the answers.",
+      "reconnecting": {
+        "title": "The connection dropped",
+        "detail": "Joining the talk again…"
+      },
+      "soundBlocked": {
+        "title": "Your browser has paused Shakti’s voice",
+        "detail": "Turn on sound to hear the answers."
+      },
       "turnOnSound": "Turn on sound",
-      "talkMinutesLeft": "{minutes, plural, =0 {No time left in this talk} one {# minute left in this talk} other {# minutes left in this talk}}"
+      "asking": {
+        "title": "Waiting for the microphone",
+        "detail": "If the browser asks, allow it."
+      },
+      "holding": "Let go when you have finished",
+      "notSent": "This was not sent. Send it again."
     },
     "drafts": {
-      "heading": "Drafts to check",
-      "intro": "Check each draft. Saving adds it to the Playbook as a draft for the Executive to approve.",
-      "company": "Company",
-      "save": "Save draft",
-      "saved": "Saved to the Playbook as a draft.",
-      "kind": "{type} for {audience}"
+      "heading": "{count, plural, one {One rule to check} other {# rules to check}}",
+      "intro": "A rule you keep goes to the Playbook, where an Executive approves it. A rule you do not keep is gone when you leave this page.",
+      "name": "Short name",
+      "text": "The rule",
+      "nameMissing": "Give the rule a short name.",
+      "textMissing": "Write the rule.",
+      "company": "For",
+      "kind": "{type} for {audience}",
+      "keep": "Keep this rule",
+      "leaveOut": "Leave it out",
+      "kept": "“{title}” waits in the Playbook.",
+      "open": "Open the rule",
+      "leftOut": "“{title}” is left out.",
+      "allChecked": "Every rule is checked"
     },
     "ended": {
+      "title": "The talk has ended",
       "time_up": "This talk reached its time.",
-      "day_limit": "Today's time for talking is used up. You can talk again tomorrow.",
-      "ended": "This talk has ended.",
-      "failed": "This talk stopped because something went wrong. Please start again.",
-      "lost": "The connection was lost, so this talk ended. Start again when your network is back.",
-      "again": "Start another talk"
+      "day_limit": "Today’s time for talking is used up. You can talk again tomorrow.",
+      "failed": "It stopped because something went wrong on our side.",
+      "lost": "The connection was lost. Start again when your network is back.",
+      "lasted": "It lasted {minutes, plural, one {about a minute} other {about # minutes}}.",
+      "noRecording": "No recording was kept.",
+      "recording": "You allowed a recording. Once it is ready it is in Files, for Executives only.",
+      "asked": "What you asked",
+      "said": "What you said",
+      "gone": "This page is not kept. It is gone when you leave it.",
+      "nothing": "Nothing was asked in this talk.",
+      "againButton": "Start another talk",
+      "noRules": "No rules were written in this talk."
     },
     "recording": {
       "fileName": "Teach session {date}.wav",
       "title": "Teach session of {date}"
     },
     "command": {
-      "heading": "Waiting for you to confirm",
-      "intro": "Shakti set these up from what you said or typed. Nothing is done until you tap Confirm.",
-      "cardLabel": "Spoken task",
-      "chooseLabel": "Spoken task with a choice",
       "choose": "Which one did you mean?",
-      "chooseFirst": "Choose one, then tap Confirm.",
       "confirmCommand": "Confirm",
-      "discard": "Discard",
-      "confirmed": "Confirmed. It is done.",
-      "discarded": "Put aside. Nothing was done.",
-      "expired": "This was not confirmed in time, so nothing was done.",
       "callback": "A callback",
       "followUp": "A follow-up",
       "you": "you",
       "unknownLead": "a lead you can no longer see",
       "unknownPerson": "a person you can no longer see",
-      "task": "{kind} for {person} on {customer}'s lead, {day} at {time}.",
-      "taskInVillage": "{kind} for {person} on {customer}'s lead in {village}, {day} at {time}.",
-      "giveLead": "Give {customer}'s lead to {person}.",
-      "assignInVillage": "Give {customer}'s lead in {village} to {person}."
-    }
+      "notRead": "Requests that wait for you to confirm could not be shown.",
+      "heading": "Waiting for you to confirm",
+      "intro": "Nothing is done until you tap Confirm.",
+      "more": "{count, plural, one {One more after this.} other {# more after this.}}",
+      "cardLabel": "Spoken task",
+      "chooseLabel": "Spoken task with a choice",
+      "chooseFirst": "Choose one, then tap Confirm.",
+      "leaveIt": "Leave it",
+      "doneHeading": "Done",
+      "notDoneHeading": "Not done",
+      "openLead": "Open the customer",
+      "confirmed": "Confirmed. It is done.",
+      "discarded": "Left alone. Nothing was done.",
+      "expired": "It was not confirmed in time, so nothing was done.",
+      "task": "{kind} for {person} on {customer}’s lead, {day} at {time}.",
+      "taskInVillage": "{kind} for {person} on {customer}’s lead in {village}, {day} at {time}.",
+      "giveLead": "Give {customer}’s lead to {person}.",
+      "assignInVillage": "Give {customer}’s lead in {village} to {person}."
+    },
+    "newTab": " (opens in a new tab)"
   },
   "procurement": {
     "wholeGroup": "All companies",
@@ -11829,12 +12049,6 @@
       "reprintBinIntro": "A new label for this bin of {hub}. Say why it needs one; the reason is kept with the bin's history.",
       "reprintSerialTitle": "New label for {serial}",
       "reprintSerialIntro": "A new label for this serial number. Say why it needs one; the reason is kept with the serial's history.",
-      "packages": "{count, plural, one {Print the label} other {Print labels}}",
-      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
-      "printPackagesTitle": "Package labels for dispatch {number}",
-      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
-      "reprintPackagesTitle": "New package labels for dispatch {number}",
-      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log.",
       "note": "Why it needs a new label",
       "noteHelper": "Such as a torn, faded or lost label. 3 to 300 characters.",
       "noteInvalid": "Say why in 3 to 300 characters.",
@@ -11843,7 +12057,13 @@
       "working": "Printing {count, plural, one {the label} other {# labels}}. This takes a few seconds.",
       "ready": "{count, plural, one {The label is} other {The labels are}} ready to print.",
       "slow": "The labels are taking longer than usual. Close this and try again in a minute.",
-      "openLabels": "Open the labels"
+      "openLabels": "Open the labels",
+      "packages": "{count, plural, one {Print the label} other {Print labels}}",
+      "packagesAgain": "{count, plural, one {Print the label again} other {Print labels again}}",
+      "printPackagesTitle": "Package labels for dispatch {number}",
+      "printPackagesIntro": "{count, plural, one {One label} other {# labels}}, one for each package. Open {count, plural, one {it} other {them}} when ready, print on the hub's label printer and stick {count, plural, one {it} other {them}} on before the dispatch leaves.",
+      "reprintPackagesTitle": "New package labels for dispatch {number}",
+      "reprintPackagesIntro": "{count, plural, one {A new label} other {# new labels}}, one for each package. Say why; the reason is kept in the Activity log."
     },
     "reorderRules": {
       "title": "Reorder rules",
@@ -15187,6 +15407,8 @@
       "openPhoto": "Open arrival photo",
       "cancel": "Cancel dispatch",
       "challanPrinting": "Challan {number} is being printed. Refresh the page in a moment to open it.",
+      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
+      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled.",
       "vehicle": "Vehicle number",
       "vehicleHelper": "As painted on the vehicle, like RJ 14 AB 1234.",
       "driverName": "Driver's name",
@@ -15229,9 +15451,7 @@
       "cancelConfirm": "Cancel dispatch",
       "cancelled": "Dispatch {number} is cancelled.",
       "reason": "Why",
-      "bar": "Actions for dispatch {number}",
-      "cancelledChallanPrinting": "Challan {number} is being printed again, marked cancelled. Refresh the page in a moment to open it.",
-      "challanPrintedBefore": "This challan was also printed before the dispatch was cancelled. Take back any copy without the word Cancelled."
+      "bar": "Actions for dispatch {number}"
     },
     "picking": {
       "title": "Pick a dispatch",
@@ -15262,19 +15482,6 @@
     },
     "gates": {
       "title": "Checks before it leaves",
-      "orderTitle": "What the next dispatch waits for",
-      "ewayLabel": "E-way bill",
-      "eway": {
-        "eway_bill_required": "Waits for the e-way bill number",
-        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
-        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
-        "eway_bill_expired": "Waits: the e-way bill has lapsed"
-      },
-      "paymentLabel": "Payment",
-      "payment": {
-        "waiting": "Waits for a payment due before dispatch",
-        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
-      },
       "loanLabel": "Customer's loan",
       "loan": {
         "waiting": "Waits for the customer's loan",
@@ -15309,6 +15516,19 @@
         "reasonHelper": "Say what happened, such as the certificate arriving after the panels.",
         "submit": "Save number",
         "recorded": "{count, plural, =0 {Every chosen serial already had this number} one {Certificate number saved on # serial} other {Certificate number saved on # serials}}"
+      },
+      "orderTitle": "What the next dispatch waits for",
+      "ewayLabel": "E-way bill",
+      "eway": {
+        "eway_bill_required": "Waits for the e-way bill number",
+        "vehicle_required": "Waits: the e-way bill does not name the vehicle it leaves in",
+        "eway_bill_not_yet_valid": "Waits until the e-way bill starts to be valid",
+        "eway_bill_expired": "Waits: the e-way bill has lapsed"
+      },
+      "paymentLabel": "Payment",
+      "payment": {
+        "waiting": "Waits for a payment due before dispatch",
+        "waitsFor": "Ask Accounts about it. The goods can leave once the payment is in, or an Executive waives it."
       }
     },
     "waiting": {
@@ -16244,7 +16464,9 @@
   "privacyNotice": {
     "metaTitle": "Privacy notice · Shakti Prime",
     "title": "Privacy notice",
+    "inForce": "In force since {date}.",
     "intro": "This notice explains how the companies of the Shakti group (Shakti Supreme, Shakti Motor Pumps, Agro Solar Hub and RCREF) use the personal details of customers, people who contact us and staff, and how you can use your rights under India's Digital Personal Data Protection Act, 2023.",
+    "partsLabel": "Parts of this notice",
     "sections": {
       "collect": {
         "heading": "What we collect",
@@ -16318,139 +16540,7 @@
         "body": "If a leak or loss puts your details at risk, we tell you and the Data Protection Board, and say what we are doing about it."
       }
     },
-    "contactsHeading": "Grievance officers",
-    "inForce": "In force since {date}.",
-    "partsLabel": "Parts of this notice"
-  },
-  "paperGaps": {
-    "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
-    "places": {
-      "company": "In Settings, Companies: {names}.",
-      "customer": "On the customer's page: {names}.",
-      "connection": "In the project's portal details: {names}.",
-      "order": "On the order: {names}.",
-      "item": "On the item in the Catalogue: {names}.",
-      "handover": "Set on the handover day, so they can't be added now: {names}.",
-      "sizing": "On the quote this order came from: {names}.",
-      "documents": "In the project's papers: {names}."
-    },
-    "next": "Record what you can first, or go on without it."
-  },
-  "leaving": {
-    "cancel": "Cancel",
-    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
-    "signIns": {
-      "heading": "Left, and can still sign in",
-      "title": "{name} left on {date}",
-      "titleNoDay": "{name} has left",
-      "takenOffTitle": "{name} may have left",
-      "hasRole": "They still have a role in {where}. Suspend them so that they can't sign in.",
-      "elsewhere": "They still work in another company, so they keep their sign-in. Take away their role in {where}.",
-      "takenOff": "Their sign-in was taken off a staff record that ended on {date}. Suspend them if they no longer work here.",
-      "takenOffNoDay": "Their sign-in was taken off a staff record that has ended. Suspend them if they no longer work here.",
-      "everyCompany": "Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
-      "suspend": "Suspend",
-      "suspendLabel": "Suspend {name}",
-      "changeRoles": "Change roles",
-      "changeRolesLabel": "Change roles of {name}",
-      "more": "The first {count} people."
-    },
-    "closed": {
-      "heading": "Sign-ins closed because they left",
-      "note": "In the last 7 days. If one still works here, put them back.",
-      "left": "Marked as left in {company}. Their sign-in is closed.",
-      "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
-      "returned": "Back on the staff list. Their sign-in is still closed.",
-      "returnedAsk": "Back on the staff list. Ask an Executive to reactivate their sign-in.",
-      "putBack": "Put back",
-      "putBackLabel": "Put back {name} on the staff list",
-      "open": "Reactivate",
-      "openLabel": "Reactivate {name}"
-    },
-    "suspend": {
-      "title": "Suspend {name}?",
-      "intro": "They are signed out on every device and can't sign in until someone reactivates them. Their work stays in their name until you hand it over.",
-      "reason": "Reason",
-      "reasonHelper": "Optional. Kept in the activity log.",
-      "submit": "Suspend",
-      "done": "{name} is suspended.",
-      "staffList": "The staff list",
-      "offStaffList": "They are not on it",
-      "onStaffList": "They are on it again"
-    },
-    "reactivate": {
-      "title": "Reactivate {name}?",
-      "intro": "They can sign in again with their own password and the roles they have now. If they never set a password, send them the invitation again.",
-      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
-      "submit": "Reactivate",
-      "done": "{name} can sign in again.",
-      "doneInvited": "{name} is invited again. Send them the invitation from their page in People."
-    },
-    "standing": {
-      "heading": "Still in the name of {name}",
-      "unread": "An Executive also sees what is not shown here, such as open leads and teams.",
-      "line": {
-        "openLeads": "{count, plural, one {# open lead} other {# open leads}}",
-        "visits": "{count, plural, one {# visit to come} other {# visits to come}}",
-        "leaveToDecide": "{count, plural, one {# leave decision to make} other {# leave decisions to make}}",
-        "correctionsToDecide": "{count, plural, one {# attendance correction to decide} other {# attendance corrections to decide}}",
-        "claimsToDecide": "{count, plural, one {# expense claim to decide} other {# expense claims to decide}}",
-        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}"
-      },
-      "link": {
-        "openLeads": "Move their leads",
-        "visits": "Open the schedule",
-        "leaveToDecide": "Open leave",
-        "correctionsToDecide": "Open attendance",
-        "claimsToDecide": "Open expenses",
-        "teams": "Open teams"
-      }
-    },
-    "question": {
-      "title": "Mark {name} as left?",
-      "titleChange": "Change the last day of {name}?",
-      "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
-      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but not undo the days between: those stay without check-ins.",
-      "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
-      "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
-      "signInClosed": "Their sign-in is closed already.",
-      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or no one is told to close it.",
-      "signInUnread": "Their sign-in could not be checked. If they can sign in, ask an Executive to suspend them.",
-      "linkSignIn": "Link their sign-in",
-      "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
-      "standing": "Still in their name:",
-      "standingLine": "{what}: {where}",
-      "standingUnread": "An Executive also sees what is not shown here, such as open leads and teams.",
-      "leftOn": "Last day on the staff",
-      "dateHelper": "As DD-MM-YYYY.",
-      "leftOnMissing": "Type their last day.",
-      "submit": "Mark as left",
-      "submitChange": "Change last day",
-      "saved": "The last day of {name} is {date}."
-    },
-    "leavesOn": {
-      "title": "The last day of {name} is {date}",
-      "detail": "Until that day is over they work as before.",
-      "takeBack": "Take it back",
-      "done": "{name} stays on the staff list."
-    },
-    "reinstate": {
-      "title": "Put {name} back on the staff list?",
-      "sameRecord": "The same record goes on, with their leave and joining date.",
-      "daysBetween": "The days since they left count as days on the staff list, so check them in attendance and in the salary sheet.",
-      "leaveNotBack": "This leave was cancelled and does not come back: {days}. Ask for it again if they still take it.",
-      "leaveSpan": "{from} to {to}",
-      "signIn": "If their sign-in was closed, an Executive reactivates it in People.",
-      "backFrom": "Back on the staff list from",
-      "dateHelper": "As DD-MM-YYYY.",
-      "dateHelperAfter": "As DD-MM-YYYY, after their last day on {date}.",
-      "backFromMissing": "Type the day they are back from.",
-      "reason": "Reason",
-      "reasonHelper": "Kept in the activity log.",
-      "reasonMissing": "Say why they are back on the staff list.",
-      "submit": "Put back",
-      "done": "{name} is back on the staff list."
-    }
+    "contactsHeading": "Grievance officers"
   },
   "discomPacks": {
     "empty": "No pack has been prepared for this approval yet.",
@@ -17621,85 +17711,6 @@
         "installed_base": "Each row is a product with a serial number that this company sold earlier, with the customer’s mobile number and the delivery date. Add the customers first. Stock does not change."
       }
     }
-  },
-  "teams": {
-    "title": "Teams",
-    "intro": "A team lead sees the work of their own team. Make the teams here, then choose each person's team in People.",
-    "add": "Add a team",
-    "rename": "Rename",
-    "archive": "Archive",
-    "empty": "A team lets its team lead see the team's leads, customers and calls, and lets you set targets for its callers. Add the first one.",
-    "noLead": "No team lead",
-    "peopleCount": "{count, plural, =0 {No one} one {# person} other {# people}}",
-    "columns": {
-      "name": "Team",
-      "leads": "Team lead",
-      "people": "People"
-    },
-    "without": {
-      "heading": "{count, plural, one {1 person needs a team} other {# people need a team}}",
-      "sees_own_work": "Without a team, these people see only their own work:",
-      "no_target": "These people are callers. No target can be set for them until they are in a team:",
-      "showAll": "Show all {count}",
-      "may_do_without": "This is as it should be when the shop is not part of a sales team. Put them in one only if its team lead should see the shop's customers and leads.",
-      "mayHeading": "{count, plural, one {1 person works without a team} other {# people work without a team}}",
-      "open": "See them in People",
-      "listOf": "People who need a team",
-      "mayListOf": "People who work without a team",
-      "noTeamYet": "Add a team first, then choose it for each of them."
-    },
-    "addDialog": {
-      "title": "Add a team",
-      "name": "Team name",
-      "nameHelper": "A name your staff will know, such as the town or the kind of work.",
-      "needsName": "Enter a name for the team.",
-      "submit": "Add the team",
-      "done": "{name} is added. Choose it for each person in People.",
-      "introCompany": "The team will belong to {company}. Once it is made, choose it for each person in People."
-    },
-    "renameDialog": {
-      "title": "Rename {name}",
-      "intro": "The new name shows everywhere at once, on past targets too.",
-      "submit": "Save name",
-      "done": "The team is now called {name}."
-    },
-    "archiveDialog": {
-      "title": "Archive {name}?",
-      "intro": "The team can't be chosen any more. Past targets keep its name. You can't undo this, but a new team can take the name.",
-      "peopleInTeam": "{count, plural, one {1 person is still in this team. Move them to another team in People, then archive it.} other {# people are still in this team. Move them to another team in People, then archive it.}}",
-      "submit": "Archive team",
-      "done": "{name} is archived.",
-      "leadsOnTeam": "{count, plural, one {1 open lead is still on this team. Its owner is no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.} other {# open leads are still on this team. Their owners are no longer in it. Close this, open the people of the team and choose Move all leads, then archive it.}}",
-      "workOnTeam": "{count, plural, one {1 open task or enquiry is still on this team. Ask a General Manager of the company to finish it, a task on the customer's page or an enquiry in Agent Inbox, then archive the team.} other {# open tasks and enquiries are still on this team. Ask a General Manager of the company to finish the tasks on the customers' pages and the enquiries in Agent Inbox, then archive the team.}}",
-      "keep": "Keep the team"
-    },
-    "peopleSheet": {
-      "title": "People in {name}",
-      "intro": "Open a person to change their team with Change roles.",
-      "loading": "Loading the people in this team",
-      "empty": "No one is in this team.",
-      "leftHeading": "Open leads left behind",
-      "leftIntro": "These people are not in the team any more, but their open leads are still on it. Move the leads before you archive the team.",
-      "leftBy": "{count, plural, one {# open lead} other {# open leads}}",
-      "leftUnnamed": "Someone no longer here",
-      "leftNobody": "{count, plural, one {1 open lead has no owner. Give it to someone on Leads.} other {# open leads have no owner. Give each one to someone on Leads.}}",
-      "openLeads": "Open Leads",
-      "moveLeads": "Move all leads",
-      "moveLeadsOf": "Move all leads of {name}",
-      "retry": "Try again",
-      "leftNotSeen": "You don't see every lead, so open leads that people left behind on this team are not listed. Ask a General Manager of the company to give them to someone on Leads."
-    },
-    "leadInvited": "{name} (invited)",
-    "leadsLeft": "{count, plural, one {# open lead left behind} other {# open leads left behind}}",
-    "captionOf": "Teams of {company}",
-    "openPeople": "Open the people of {name}",
-    "archivedTeams": "Archived teams",
-    "archivedCaption": "Archived teams of {company}",
-    "emptyTitle": "No team yet",
-    "rowLabel": "What to do with the team",
-    "more": "More actions for {name}",
-    "tabUrgent": "{count, plural, one {# person needs a team} other {# people need a team}}",
-    "leadsNotSeen": "You don't see every lead, so this page can't say if open leads were left behind on a team. If any are in the way when you archive a team, you are told how many."
   },
   "publicPages": {
     "skip": "Skip to the page",
@@ -19604,5 +19615,485 @@
       "commercial_epc": "Commercial solar projects",
       "dealer_wholesale": "Dealers"
     }
+  },
+  "paperGaps": {
+    "intro": "{paper, select, quote {This quote} proforma {This proforma} handover_kit {The handover kit} other {This pack}} will print without these details, which are not recorded yet:",
+    "places": {
+      "company": "In Settings, Companies: {names}.",
+      "customer": "On the customer's page: {names}.",
+      "connection": "In the project's portal details: {names}.",
+      "order": "On the order: {names}.",
+      "item": "On the item in the Catalogue: {names}.",
+      "handover": "Set on the handover day, so they can't be added now: {names}.",
+      "sizing": "On the quote this order came from: {names}.",
+      "documents": "In the project's papers: {names}."
+    },
+    "next": "Record what you can first, or go on without it."
+  },
+  "leaving": {
+    "cancel": "Cancel",
+    "openFailed": "This did not open. Check your connection, then try again or refresh the page.",
+    "signIns": {
+      "heading": "Left, and can still sign in",
+      "title": "{name} left on {date}",
+      "titleNoDay": "{name} has left",
+      "takenOffTitle": "{name} may have left",
+      "hasRole": "They still have a role in {where}. Suspend them so that they can't sign in.",
+      "elsewhere": "They still work in another company, so they keep their sign-in. Take away their role in {where}.",
+      "takenOff": "Their sign-in was taken off a staff record that ended on {date}. Suspend them if they no longer work here.",
+      "takenOffNoDay": "Their sign-in was taken off a staff record that has ended. Suspend them if they no longer work here.",
+      "everyCompany": "Choose All companies at the top of the screen first. If you do not work in every company, ask an Executive who does.",
+      "suspend": "Suspend",
+      "suspendLabel": "Suspend {name}",
+      "changeRoles": "Change roles",
+      "changeRolesLabel": "Change roles of {name}",
+      "more": "The first {count} people."
+    },
+    "closed": {
+      "heading": "Sign-ins closed because they left",
+      "note": "In the last 7 days. If one still works here, put them back.",
+      "left": "Marked as left in {company}. Their sign-in is closed.",
+      "leftOpen": "Marked as left in {company}. Their sign-in is open again.",
+      "returned": "Back on the staff list. Their sign-in is still closed.",
+      "returnedAsk": "Back on the staff list. Ask an Executive to reactivate their sign-in.",
+      "putBack": "Put back",
+      "putBackLabel": "Put back {name} on the staff list",
+      "open": "Reactivate",
+      "openLabel": "Reactivate {name}"
+    },
+    "suspend": {
+      "title": "Suspend {name}?",
+      "intro": "They are signed out on every device and can't sign in until someone reactivates them. Their work stays in their name until you hand it over.",
+      "reason": "Reason",
+      "reasonHelper": "Optional. Kept in the activity log.",
+      "submit": "Suspend",
+      "done": "{name} is suspended.",
+      "staffList": "The staff list",
+      "offStaffList": "They are not on it",
+      "onStaffList": "They are on it again"
+    },
+    "reactivate": {
+      "title": "Reactivate {name}?",
+      "intro": "They can sign in again with their own password and the roles they have now. If they never set a password, send them the invitation again.",
+      "left": "This person has left. If they are back at work, ask HR to put them back on the staff list too.",
+      "submit": "Reactivate",
+      "done": "{name} can sign in again.",
+      "doneInvited": "{name} is invited again. Send them the invitation from their page in People."
+    },
+    "standing": {
+      "heading": "Still in the name of {name}",
+      "unread": "An Executive also sees what is not shown here, such as open leads and teams.",
+      "line": {
+        "openLeads": "{count, plural, one {# open lead} other {# open leads}}",
+        "visits": "{count, plural, one {# visit to come} other {# visits to come}}",
+        "leaveToDecide": "{count, plural, one {# leave decision to make} other {# leave decisions to make}}",
+        "correctionsToDecide": "{count, plural, one {# attendance correction to decide} other {# attendance corrections to decide}}",
+        "claimsToDecide": "{count, plural, one {# expense claim to decide} other {# expense claims to decide}}",
+        "teams": "{count, plural, one {# team with no other team lead} other {# teams with no other team lead}}"
+      },
+      "link": {
+        "openLeads": "Move their leads",
+        "visits": "Open the schedule",
+        "leaveToDecide": "Open leave",
+        "correctionsToDecide": "Open attendance",
+        "claimsToDecide": "Open expenses",
+        "teams": "Open teams"
+      }
+    },
+    "question": {
+      "title": "Mark {name} as left?",
+      "titleChange": "Change the last day of {name}?",
+      "until": "Until their last day is over they work as before. Until then you can change the day or take it back.",
+      "after": "From the day after, they are off the staff list and can't check in or ask for leave. You can put them back later, but not undo the days between: those stay without check-ins.",
+      "signInOpen": "This does not close their sign-in. They can sign in until an Executive suspends them, and the Executives are told when the last day comes.",
+      "signInClosesItself": "They can sign in until the night after their last day, when their sign-in is closed. For an Executive, another Executive closes it.",
+      "signInClosed": "Their sign-in is closed already.",
+      "signInNone": "No sign-in is linked to this record. If they can sign in, link it first, or no one is told to close it.",
+      "signInUnread": "Their sign-in could not be checked. If they can sign in, ask an Executive to suspend them.",
+      "linkSignIn": "Link their sign-in",
+      "nobodyTold": "No other Executive works here, so no one would be told to close it. Make another person an Executive before they go.",
+      "standing": "Still in their name:",
+      "standingLine": "{what}: {where}",
+      "standingUnread": "An Executive also sees what is not shown here, such as open leads and teams.",
+      "leftOn": "Last day on the staff",
+      "dateHelper": "As DD-MM-YYYY.",
+      "leftOnMissing": "Type their last day.",
+      "submit": "Mark as left",
+      "submitChange": "Change last day",
+      "saved": "The last day of {name} is {date}."
+    },
+    "leavesOn": {
+      "title": "The last day of {name} is {date}",
+      "detail": "Until that day is over they work as before.",
+      "takeBack": "Take it back",
+      "done": "{name} stays on the staff list."
+    },
+    "reinstate": {
+      "title": "Put {name} back on the staff list?",
+      "sameRecord": "The same record goes on, with their leave and joining date.",
+      "daysBetween": "The days since they left count as days on the staff list, so check them in attendance and in the salary sheet.",
+      "leaveNotBack": "This leave was cancelled and does not come back: {days}. Ask for it again if they still take it.",
+      "leaveSpan": "{from} to {to}",
+      "signIn": "If their sign-in was closed, an Executive reactivates it in People.",
+      "backFrom": "Back on the staff list from",
+      "dateHelper": "As DD-MM-YYYY.",
+      "dateHelperAfter": "As DD-MM-YYYY, after their last day on {date}.",
+      "backFromMissing": "Type the day they are back from.",
+      "reason": "Reason",
+      "reasonHelper": "Kept in the activity log.",
+      "reasonMissing": "Say why they are back on the staff list.",
+      "submit": "Put back",
+      "done": "{name} is back on the staff list."
+    }
+  },
+  "agentInbox": {
+    "title": "Agent Inbox",
+    "intro": "What the assistants suggest. Nothing happens until you say so.",
+    "tabs": {
+      "label": "Views of the Agent Inbox",
+      "waiting": "Waiting",
+      "decided": "Decided"
+    },
+    "filters": {
+      "label": "Find a suggestion",
+      "kind": "Kind",
+      "everyKind": "Every kind",
+      "kindCount": "{kind} ({count})",
+      "company": "Company",
+      "everyCompany": "Every company"
+    },
+    "list": {
+      "label": "Suggestions that wait",
+      "back": "Agent Inbox",
+      "nothingChosen": "Choose a suggestion to read it and decide.",
+      "loadMore": "Load more",
+      "rest": "{count, plural, one {# more, show it} other {# more, show them}}",
+      "late": "{count, plural, one {# day late} other {# days late}}",
+      "notSent": "Did not go through",
+      "leads": "{count, plural, one {# lead} other {# leads}}",
+      "noWords": "A picture or file",
+      "lead": "A lead you cannot open",
+      "customer": "A customer you cannot open",
+      "project": "Project {project}",
+      "noProject": "A project you cannot open",
+      "gone": "This is no longer in your inbox. Somebody may have answered it already.",
+      "seeDecided": "See what was decided",
+      "away": "It goes in a moment. Choose another suggestion, or take it back with Undo."
+    },
+    "keys": {
+      "heading": "Keys you can use here",
+      "next": "Open the next one, or the one before",
+      "carryOut": "Send it or carry it out; you are asked first",
+      "leave": "Leave it, or mark it as done; you are asked first",
+      "toChange": "Go to the first box you can change",
+      "toOpen": "Open the customer or the project",
+      "toUndo": "Take your last answer back while it waits"
+    },
+    "empty": {
+      "title": "Nothing waits for you",
+      "message": "A suggestion appears here only when it is yours to decide.",
+      "home": "Go to Home",
+      "ofKind": "Nothing of this kind waits",
+      "ofKindMessage": "Other suggestions may still wait for you.",
+      "showAll": "Show everything"
+    },
+    "kinds": {
+      "reply": {
+        "heading": "Replies to send",
+        "approve": "Send reply",
+        "reject": "Do not send",
+        "happens": "The customer gets these words on WhatsApp.",
+        "goes": "The reply goes in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "The reply leaves your inbox unsent in {seconds, plural, one {# second} other {# seconds}}",
+        "done": "The reply is sent.",
+        "kept": "The reply was not sent.",
+        "past": "Reply to {name}",
+        "yes": "Sent as written",
+        "changed": "Sent with changes",
+        "no": "Not sent"
+      },
+      "step": {
+        "heading": "Late project steps",
+        "approve": "Send reminder",
+        "reject": "Not needed",
+        "happens": "Whoever runs the project is told that this step is late.",
+        "goes": "The reminder goes in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, with no reminder",
+        "done": "The reminder is sent.",
+        "kept": "No reminder was sent.",
+        "past": "Late step of {name}",
+        "yes": "Reminder sent",
+        "changed": "Reminder sent",
+        "no": "Not needed"
+      },
+      "papers": {
+        "heading": "Papers to ask for",
+        "approve": "Send message",
+        "reject": "Do not send",
+        "happens": "The customer gets a WhatsApp message that asks for these papers.",
+        "goes": "The message goes in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "The message leaves your inbox unsent in {seconds, plural, one {# second} other {# seconds}}",
+        "done": "The message is sent.",
+        "kept": "The message was not sent.",
+        "past": "Papers for {name}",
+        "yes": "Message sent",
+        "changed": "Message sent",
+        "no": "Not sent"
+      },
+      "visit": {
+        "heading": "Visits to propose",
+        "approve": "Propose visit",
+        "reject": "Do not propose",
+        "happens": "The visit goes on the visit schedule, where a person confirms it.",
+        "goes": "The visit is proposed in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, with no visit",
+        "done": "The visit is proposed.",
+        "kept": "No visit was proposed.",
+        "past": "Visit for {name}",
+        "yes": "Proposed",
+        "changed": "Proposed at another time",
+        "no": "Not proposed"
+      },
+      "quote": {
+        "heading": "Draft quotes",
+        "approve": "Make draft quote",
+        "reject": "Do not make",
+        "happens": "A draft quote is made for the lead. The customer gets nothing until you send it.",
+        "goes": "The draft quote is made in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, with no quote",
+        "done": "The draft quote is made.",
+        "kept": "No quote was made.",
+        "past": "Draft quote for {name}",
+        "yes": "Made",
+        "changed": "Made with changes",
+        "no": "Not made"
+      },
+      "details": {
+        "heading": "Details customers gave",
+        "approve": "Save details",
+        "reject": "Do not save",
+        "happens": "These details are saved on the lead.",
+        "goes": "The details are saved in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, and nothing is saved",
+        "done": "The details are saved.",
+        "kept": "Nothing was saved.",
+        "past": "Details of {name}",
+        "yes": "Saved",
+        "changed": "Saved with changes",
+        "no": "Not saved"
+      },
+      "task": {
+        "heading": "Calls to plan",
+        "approve": "Add task",
+        "reject": "Do not add",
+        "happens": "The task goes on the list of the person it is for.",
+        "goes": "The task is added in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, with no task",
+        "done": "The task is added.",
+        "kept": "No task was added.",
+        "past": "Call to {name}",
+        "yes": "Added",
+        "changed": "Added with changes",
+        "no": "Not added"
+      },
+      "message": {
+        "heading": "Messages to send",
+        "approve": "Send message",
+        "reject": "Do not send",
+        "happens": "The customer gets this message on WhatsApp.",
+        "goes": "The message goes in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "The message leaves your inbox unsent in {seconds, plural, one {# second} other {# seconds}}",
+        "done": "The message is sent.",
+        "kept": "The message was not sent.",
+        "past": "Message to {name}",
+        "yes": "Sent",
+        "changed": "Sent with changes",
+        "no": "Not sent"
+      },
+      "give": {
+        "heading": "Leads to give to someone",
+        "approve": "Give the lead",
+        "reject": "Do not give",
+        "happens": "The lead goes to this person, who sees it in their own list.",
+        "goes": "The lead goes in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, and the lead stays where it is",
+        "done": "The lead is given.",
+        "kept": "The lead stays where it was.",
+        "past": "Lead of {name}",
+        "yes": "Given",
+        "changed": "Given with changes",
+        "no": "Not given"
+      },
+      "same": {
+        "heading": "Leads that may be the same",
+        "approve": "Put on Duplicates",
+        "reject": "They are different",
+        "happens": "The two leads go on the Duplicates page, where you join them or keep both.",
+        "goes": "The two leads go on the Duplicates page in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, and the leads stay as they are",
+        "done": "The two leads are on the Duplicates page.",
+        "kept": "The leads stay as they were.",
+        "past": "Two leads of {name}",
+        "yes": "Put on Duplicates",
+        "changed": "Put on Duplicates",
+        "no": "Left as they are"
+      },
+      "passed": {
+        "heading": "Enquiries passed on",
+        "approve": "Done",
+        "reject": "Done",
+        "happens": "Open the customer to deal with it, then mark it as done here.",
+        "leadHappens": "Call the customer, or give the lead to someone. It leaves the inbox once the lead is given, or when you mark it as done.",
+        "says": {
+          "not_called": "A new enquiry. Nobody has called yet.",
+          "called": "An enquiry somebody has called already.",
+          "qualified": "Ready for a quote, and no Lead Converter was free.",
+          "customer": "This customer asked again.",
+          "other": "An enquiry to deal with."
+        },
+        "goes": "This is marked as done in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This is marked as done in {seconds, plural, one {# second} other {# seconds}}",
+        "done": "Marked as done.",
+        "kept": "Marked as done.",
+        "past": "Enquiry of {name}",
+        "yes": "Done",
+        "changed": "Done",
+        "no": "Done"
+      },
+      "other": {
+        "heading": "Other suggestions",
+        "approve": "Carry it out",
+        "reject": "Not needed",
+        "happens": "The assistant’s suggestion is carried out.",
+        "goes": "This is carried out in {seconds, plural, one {# second} other {# seconds}}",
+        "stays": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}, and nothing is changed",
+        "done": "It is carried out.",
+        "kept": "Nothing was changed.",
+        "past": "Suggestion about {name}",
+        "yes": "Carried out",
+        "changed": "Carried out with changes",
+        "no": "Not needed"
+      }
+    },
+    "item": {
+      "suggests": "{agent} suggests this",
+      "suggested": "Suggested <time>{when}</time>",
+      "passedOn": "Passed on <time>{when}</time>",
+      "openCustomer": "Open customer",
+      "openProject": "Open project",
+      "openChat": "Open the chat",
+      "openQuote": "Open in quote builder",
+      "changeQuote": "Change it in the quote builder",
+      "yourself": "The assistant may only suggest this kind of thing, so you do it yourself. Then mark it as not needed here.",
+      "notNeeded": "Not needed",
+      "goesAway": "This leaves your inbox in {seconds, plural, one {# second} other {# seconds}}",
+      "customerWrote": "What the customer wrote on WhatsApp",
+      "replyWords": "The assistant’s reply",
+      "replyHelper": "You can change the words before you send it. Up to {max} characters.",
+      "whatToDo": "What to do",
+      "whatHelper": "Up to {max} characters. Leave it empty for no note.",
+      "when": "When",
+      "start": "Starts",
+      "end": "Ends",
+      "timeHelper": "Date and time in India.",
+      "forPerson": "For",
+      "taskKind": "Kind of task",
+      "goesTo": "Goes to",
+      "engineer": "Engineer",
+      "crew": "Crew",
+      "step": "Step",
+      "late": "Late by",
+      "days": "{count, plural, one {# day} other {# days}}",
+      "runs": "Runs the project",
+      "runsNobody": "Nobody yet, so the General Managers are told",
+      "missing": "Papers still needed",
+      "trip": "Trip from the visit before",
+      "minutes": "{count, plural, one {# minute} other {# minutes}}",
+      "template": "Message",
+      "reason": "Sent for",
+      "interest": "Interested in",
+      "note": "Note",
+      "willSave": "What will be saved on the lead",
+      "twoLeads": "The two leads",
+      "stage": "Stage",
+      "owner": "Looked after by",
+      "nobody": "Nobody yet",
+      "since": "Asked on",
+      "lead": "Lead {number}",
+      "quoteHeading": "What the quote will hold",
+      "someone": "Someone you cannot see",
+      "notSet": "Not set",
+      "refusedEarlier": "The assistant tried to do this by itself and was stopped, so you decide.",
+      "noReply": "Write the words to send, or choose “Do not send”.",
+      "noTime": "Choose the date and the time.",
+      "consent": "Consent to {channel, select, call {phone calls} whatsapp {WhatsApp messages} sms {text messages} other {email}} came with this enquiry and is saved on the customer.",
+      "twoLeadsNote": "You may not open the other one."
+    },
+    "ask": {
+      "title": "{act}?",
+      "leaves": "It leaves your inbox, and nothing is changed.",
+      "done": "It leaves your inbox."
+    },
+    "held": {
+      "hint": "The clock stands still while you are here.",
+      "key": "Press U to undo.",
+      "undo": "Undo"
+    },
+    "refused": {
+      "title": "This did not go through: {what}",
+      "kept": "It is still in your inbox, with the words you typed.",
+      "open": "Open it",
+      "left": "This did not go through: {what}"
+    },
+    "leaving": {
+      "typedTitle": "Leave before you send it?",
+      "typed": "{count, plural, one {What you changed in “{what}” is not sent.} other {What you changed in # suggestions is not sent.}} You find it here again in this tab, until you sign out.",
+      "unsentTitle": "Leave before this is sent?",
+      "unsent": "{count, plural, one {“{what}” has not gone through.} other {# of your answers have not gone through.}} If you leave now, look in the Agent Inbox later: it may still wait there.",
+      "unsentWords": "Once you sign out, the words you typed are gone.",
+      "waiting": "Your last answer is sent first"
+    },
+    "together": {
+      "both": "Add both",
+      "all": "Add all {count}",
+      "bothFor": "Add both for {name}",
+      "allFor": "Add all {count} for {name}",
+      "title": "Add these {count} tasks?",
+      "detail": "Each one goes on the list of the person it is for.",
+      "confirm": "{count, plural, one {Add # task} other {Add # tasks}}",
+      "keep": "Look at each one",
+      "noNote": "Call {customer}",
+      "at": "{task}, <time>{when}</time>",
+      "added": "{count, plural, =0 {No task was added.} one {# task is added.} other {# tasks are added.}}",
+      "waits": "{count, plural, one {# did not go through and still waits.} other {# did not go through and still wait.}}",
+      "gone": "{count, plural, one {# had left your inbox already.} other {# had left your inbox already.}}",
+      "unsure": "{count, plural, one {# did not go through.} other {# did not go through.}}",
+      "failed": "This did not open. Check your connection and try again."
+    },
+    "decided": {
+      "intro": "What was decided in the last 30 days.",
+      "caption": "What was decided",
+      "what": "Suggestion",
+      "done": "What was done",
+      "by": "By",
+      "when": "When",
+      "company": "Company",
+      "you": "You",
+      "someone": "Someone you cannot see",
+      "earlier": "Show earlier",
+      "latest": "Back to the latest",
+      "emptyTitle": "Nothing has been decided yet",
+      "empty": "Suggestions you answer are listed here for 30 days.",
+      "customer": "a customer you cannot open",
+      "project": "a project you cannot open",
+      "projectName": "project {project}",
+      "notNeeded": "Not needed"
+    }
+  },
+  "knowledgePages": {
+    "label": "Pages beside this one",
+    "ask": "Ask",
+    "files": "Files",
+    "playbook": "Playbook"
   }
 }

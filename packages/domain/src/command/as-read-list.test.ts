@@ -29,7 +29,9 @@ const ASKS = `
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
-    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue`;
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
+    knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
+    knowledge.transcript.correct`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -128,12 +130,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'feat/vs-projects': {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
   },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',

@@ -1,7 +1,9 @@
+import type { Locator, Page } from '@playwright/test';
 import { SNAPSHOT_VAULT, SNAPSHOT_PLAYBOOK } from './support/users';
 import {
   expect,
   expectNoAxeViolations,
+  hydrated,
   projectName,
   signedInAs,
   snap,
@@ -20,104 +22,134 @@ function words(): string {
   return `visit${run} borewell${run}`;
 }
 
+/** Writes a rule for Shakti Supreme in the form the button New rule opens. */
+async function writeRule(page: Page, title: string, text: string): Promise<Locator> {
+  await (await hydrated(page.getByRole('button', { name: 'New rule' }))).click();
+  const dialog = page.getByRole('dialog', { name: 'New rule' });
+  await dialog.getByLabel('Short name').fill(title);
+  await dialog.getByLabel('The rule').fill(text);
+  await dialog.getByLabel('Who follows it').selectOption('staff');
+  const company = dialog.getByLabel('For', { exact: true });
+  if (await company.isVisible()) await company.selectOption({ label: 'Shakti Supreme' });
+  await expectNoAxeViolations(page);
+  await dialog.getByRole('button', { name: 'Save the rule' }).click();
+  await expect(dialog).toBeHidden();
+  // It opens beside the rules to approve.
+  const rule = page.getByRole('region', { name: title, exact: true });
+  await expect(rule).toBeVisible();
+  return rule;
+}
+
+/** Goes to one of the three lists of rules. */
+async function goToList(page: Page, name: 'To approve' | 'In force' | 'Retired'): Promise<void> {
+  await page
+    .getByRole('navigation', { name: 'Rules by where they stand' })
+    .getByRole('link', { name: new RegExp(`^${name}`) })
+    .click();
+}
+
 test.describe('as an Executive', () => {
   test.use(signedInAs('executive'));
 
-  test('drafts a rule, approves it, settles a clash with a second, and retires the first', async ({
+  test('writes a rule, approves it, settles a second against it, and retires the first', async ({
     page,
   }) => {
-    // Two drafts, each checked in the app after it is saved, then the decisions.
+    // Two rules, each checked in the app after it is saved, then the decisions.
     test.setTimeout(150_000);
     const shared = words();
     await page.goto('/knowledge/playbook');
     await expect(page.getByRole('heading', { name: 'Playbook', level: 1 })).toBeVisible();
     await expectNoAxeViolations(page);
 
-    // The first rule: nothing approved is near it, so once checked it can be approved.
-    await page.getByRole('button', { name: 'New rule' }).click();
-    let dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Short name').fill(`Pump ${shared} visits`);
-    await dialog
-      .getByLabel('The rule')
-      .fill(`Book the ${shared} visit within two days of the call.`);
-    await dialog.getByLabel('Who it is for').selectOption('staff');
-    await dialog.getByLabel('For', { exact: true }).selectOption({ label: 'Shakti Supreme' });
-    await expectNoAxeViolations(page);
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog).toBeHidden();
-    await expect(page.getByText('Rule saved.', { exact: false })).toBeVisible();
-    const review = page.getByRole('region', { name: `Pump ${shared} visits`, exact: true });
-    await expect(review.getByText('It does not clash with any approved rule.')).toBeVisible({
-      timeout: 45_000,
-    });
-    await review.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByText('Rule approved.', { exact: false })).toBeVisible();
+    // The first rule: nothing in force is near it, so once checked it can be approved.
+    const first = `Pump ${shared} visits`;
+    const firstRule = `Book the ${shared} visit within two days of the call.`;
+    const one = await writeRule(page, first, firstRule);
+    const approve = one.getByRole('button', { name: 'Approve rule' });
+    await expect(approve).toBeVisible({ timeout: 45_000 });
+    await expect(one.getByText('It clashes with none of the rules in force.')).toBeVisible();
+    await approve.click();
+    let question = page.getByRole('alertdialog', { name: 'Approve this rule?' });
+    await expect(question).toContainText(first);
+    await question.getByRole('button', { name: 'Approve rule' }).click();
+    await expect(
+      page.getByText('The rule is in force. Staff and the assistants follow it now.'),
+    ).toBeVisible();
 
     // The second rule says nearly the same: the check puts the first beside it, and the stand-in
     // model cannot tell, so approval waits for the Executive's decision.
-    await page.getByRole('button', { name: 'New rule' }).click();
-    dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Short name').fill(`Pump ${shared} visits again`);
-    await dialog
-      .getByLabel('The rule')
-      .fill(`Book the ${shared} visit within three days of the call.`);
-    await dialog.getByLabel('Who it is for').selectOption('staff');
-    await dialog.getByLabel('For', { exact: true }).selectOption({ label: 'Shakti Supreme' });
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    const second = page.getByRole('region', { name: `Pump ${shared} visits again`, exact: true });
-    await expect(
-      second.getByText("We couldn't tell whether these clash. Read both and decide."),
-    ).toBeVisible({ timeout: 45_000 });
-    await expect(
-      second.getByText(`Book the ${shared} visit within two days of the call.`),
-    ).toBeVisible();
-    await expect(second.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    const second = `Pump ${shared} visits again`;
+    const two = await writeRule(
+      page,
+      second,
+      `Book the ${shared} visit within three days of the call.`,
+    );
+    await expect(two.getByText('Compare it with an approved rule first')).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(two.getByText(firstRule)).toBeVisible();
+    await expect(two.getByRole('button', { name: 'Approve rule' })).toHaveCount(0);
     await expectNoAxeViolations(page);
-    await second.getByRole('button', { name: 'Not a clash' }).click();
-    dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Why').fill('The second rule is for the busy season.');
-    await dialog.getByRole('button', { name: 'Not a clash' }).click();
-    await expect(page.getByText('Clash settled.')).toBeVisible();
-    await expect(second.getByText('Settled: Not a clash', { exact: false })).toBeVisible();
-    // A asks about the rule under review; only the question's own button approves it.
+    await two.getByRole('button', { name: 'Both can hold' }).click();
+    question = page.getByRole('alertdialog', { name: 'Can both rules hold?' });
+    await question
+      .getByLabel('Why can both be followed?')
+      .fill('The second rule is for the busy season.');
+    await question.getByRole('button', { name: 'Both can hold' }).click();
+    await expect(page.getByText('The clash is settled.')).toBeVisible();
+    await expect(
+      two.getByText('Both can hold: The second rule is for the busy season.'),
+    ).toBeVisible();
+    // A asks about the rule that is open; only the question's own button approves it.
+    await two.focus();
     await page.keyboard.press('a');
-    dialog = page.getByRole('dialog', { name: 'Approve this rule?' });
-    await expect(dialog).toContainText(`Pump ${shared} visits again`);
-    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    question = page.getByRole('alertdialog', { name: 'Approve this rule?' });
+    await expect(question).toContainText(second);
     await expectNoAxeViolations(page);
     await page.keyboard.press('a');
     await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(second.getByRole('button', { name: 'Approve' })).toBeEnabled();
-    await page.keyboard.press('a');
-    await dialog.getByRole('button', { name: 'Approve' }).click();
-    await expect(page.getByText('Rule approved.', { exact: false })).toBeVisible();
-
-    // The first rule is retired with its reason.
-    await page
-      .getByRole('listitem')
-      .filter({ has: page.getByText(`Pump ${shared} visits`, { exact: true }) })
-      .getByRole('button')
-      .click();
-    const first = page.getByRole('region', { name: `Pump ${shared} visits`, exact: true });
-    await first.getByRole('button', { name: 'Retire' }).click();
-    dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Why').fill('Replaced by the busy season rule.');
-    await dialog.getByRole('button', { name: 'Retire' }).click();
-    await expect(page.getByText('Rule retired.')).toBeVisible();
+    await expect(question).toHaveCount(0);
+    await two.getByRole('button', { name: 'Approve rule' }).click();
+    await question.getByRole('button', { name: 'Approve rule' }).click();
     await expect(
-      first.getByText('Replaced by the busy season rule.', { exact: false }),
+      page.getByText('The rule is in force. Staff and the assistants follow it now.').first(),
     ).toBeVisible();
+
+    // The first rule is retired with its reason, which its list keeps.
+    await goToList(page, 'In force');
+    await page
+      .getByRole('list', { name: 'Rules in force' })
+      .getByRole('link', { name: new RegExp(`^${first}(?! again)`) })
+      .click();
+    const inForce = page.getByRole('region', { name: first, exact: true });
+    await inForce.getByRole('button', { name: 'Retire the rule' }).click();
+    question = page.getByRole('alertdialog', { name: 'Retire this rule?' });
+    await question
+      .getByLabel('Why does it no longer hold?')
+      .fill('Replaced by the busy season rule.');
+    await question.getByRole('button', { name: 'Retire the rule' }).click();
+    await expect(page.getByText('The rule is retired.')).toBeVisible();
+    await goToList(page, 'Retired');
+    await page
+      .getByRole('list', { name: 'Retired rules' })
+      .getByRole('link', { name: new RegExp(`^${first}(?! again)`) })
+      .click();
+    await expect(
+      page
+        .getByRole('region', { name: first, exact: true })
+        .getByText('Replaced by the busy season rule.'),
+    ).toBeVisible();
+    await expectNoAxeViolations(page);
   });
 
-  test('drafts from a vault file, which gives no rule while the model answers nothing', async ({
+  test('drafts from a file, which gives no rule while the model answers nothing', async ({
     page,
   }) => {
     await page.goto('/knowledge/playbook');
-    await page.getByRole('button', { name: 'Draft from a file' }).click();
+    await (await hydrated(page.getByRole('button', { name: 'Draft from a file' }))).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Draft rules from a file' })).toBeVisible();
-    // The file is found by its name, whichever page of the vault it is on.
+    // The file is found by its name, whichever page of the list it is on.
     await dialog.getByLabel('Find a file by its name').fill(SNAPSHOT_VAULT.title);
     await expect(dialog.getByLabel('File', { exact: true })).toHaveValue(/.+/);
     await dialog.getByLabel('File', { exact: true }).selectOption({ label: SNAPSHOT_VAULT.title });
@@ -131,21 +163,19 @@ test.describe('as an Executive', () => {
 test.describe('as a General Manager', () => {
   test.use(signedInAs('gm'));
 
-  test('drafts a rule but cannot approve it', async ({ page }) => {
+  test('writes a rule but cannot approve it, and reads who does', async ({ page }) => {
     test.setTimeout(90_000);
     const shared = words();
     await page.goto('/knowledge/playbook');
-    await page.getByRole('button', { name: 'New rule' }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Short name').fill(`Manager ${shared} rule`);
-    await dialog.getByLabel('The rule').fill(`Call back ${shared} customers before noon.`);
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    const review = page.getByRole('region', { name: `Manager ${shared} rule`, exact: true });
-    await expect(review.getByText('It does not clash with any approved rule.')).toBeVisible({
-      timeout: 45_000,
-    });
-    await expect(review.getByRole('button', { name: 'Approve' })).toHaveCount(0);
-    await expect(review.getByRole('button', { name: 'Edit' })).toBeVisible();
+    const rule = await writeRule(
+      page,
+      `Manager ${shared} rule`,
+      `Call back ${shared} customers before noon.`,
+    );
+    await expect(rule.getByText('Ready to approve')).toBeVisible({ timeout: 45_000 });
+    await expect(rule.getByText('An Executive approves it.')).toBeVisible();
+    await expect(rule.getByRole('button', { name: 'Approve rule' })).toHaveCount(0);
+    await expect(rule.getByRole('button', { name: 'Edit' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
 });
@@ -163,24 +193,21 @@ test.describe('as a tele-caller', () => {
 test.describe('as the snapshot company’s Executive', () => {
   test.use(signedInAs('snapshotExecutive'));
 
-  test('reviews a draft beside the approved rule it overlaps', async ({ page }) => {
+  test('reads a rule to approve beside the approved rule it overlaps', async ({ page }) => {
     await page.goto('/knowledge/playbook');
-    const review = page.getByRole('region', { name: SNAPSHOT_PLAYBOOK.draft.title, exact: true });
-    await expect(review.getByText(SNAPSHOT_PLAYBOOK.reason)).toBeVisible();
-    await expect(review.getByText(SNAPSHOT_PLAYBOOK.approved.text)).toBeVisible();
-    await expect(review.getByRole('button', { name: 'Approve' })).toBeDisabled();
-    // J and K move through the list (pressed again until the page has taken its keys).
-    const approvedReview = page.getByRole('region', {
-      name: SNAPSHOT_PLAYBOOK.approved.title,
-      exact: true,
-    });
-    await expect(async () => {
-      await page.keyboard.press('j');
-      await expect(approvedReview).toBeVisible({ timeout: 1_000 });
-    }).toPass();
-    await page.keyboard.press('k');
-    await expect(review).toBeVisible();
+    const list = page.getByRole('list', { name: 'Rules to approve' });
+    await list.getByRole('link', { name: new RegExp(SNAPSHOT_PLAYBOOK.draft.title) }).click();
+    const rule = page.getByRole('region', { name: SNAPSHOT_PLAYBOOK.draft.title, exact: true });
+    await expect(rule.getByText(SNAPSHOT_PLAYBOOK.reason, { exact: false })).toBeVisible();
+    await expect(rule.getByText(SNAPSHOT_PLAYBOOK.approved.text)).toBeVisible();
+    await expect(rule.getByRole('button', { name: 'Approve rule' })).toHaveCount(0);
+    await expect(rule.getByRole('button', { name: 'Retire the approved rule' })).toBeVisible();
+    if (projectName() === 'phone') {
+      // Alone on the page, with the way back above it.
+      await expect(list).toBeHidden();
+      await expect(rule.getByRole('link', { name: 'All rules' })).toBeVisible();
+    }
     await expectNoAxeViolations(page);
-    await snap(page, 'playbook');
+    await snap(page, 'playbook', { mask: [page.locator('main time')] });
   });
 });

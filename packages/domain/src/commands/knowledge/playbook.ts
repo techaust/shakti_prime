@@ -154,14 +154,12 @@ export const editPlaybookDirective = defineCommand({
   async handler(ctx, input) {
     requireEntity(ctx, input.entityId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: row,
-        dto: PlaybookWordsAsRead,
-        by: lastPerson(row),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: row,
+      dto: PlaybookWordsAsRead,
+      by: lastPerson(row),
+    });
     firePlaybookDirective(
       ctx,
       {
@@ -239,14 +237,12 @@ export const approvePlaybookDirective = defineCommand({
     // directive's own lock (the order the check's record takes them in).
     await lockPlaybookType(ctx, input.directiveId);
     const row = await lockPlaybookDirective(ctx, input.directiveId);
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: row,
-        dto: PlaybookWordsAsRead,
-        by: lastPerson(row),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: row,
+      dto: PlaybookWordsAsRead,
+      by: lastPerson(row),
+    });
     const state = directiveState(row);
     // A move the machine lacks is refused before the facts are read.
     const checked = state === 'draft' ? await checkIsFresh(ctx, row) : false;
