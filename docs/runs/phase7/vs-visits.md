@@ -5,9 +5,9 @@
 | Branch | `feat/vs-visits` on GitHub, from `main` once `feat/vs-projects` has merged |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)) |
-| Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026 |
-| State | the review's findings are mended (seat 9, 25-12-2026); the last checks wait for a fresh database |
-| Next step | a fresh database: the suites of `packages/db`, the journeys and the measurements, then the report is closed |
+| Usage | the early check on Opus 5.6 at high, seat 7, 23-12-2026; the brief drafted on seat 11 as part two of [vs-projects](vs-projects.md), Opus 5.6 at high, 23-12-2026; moved here whole on seat 2, 23-12-2026; the fix round on Opus 5.6 at high, seat 9, 25-12-2026 |
+| State | the review's findings are mended and checked (seat 9, 25-12-2026) |
+| Next step | the full security suite on GitHub, the pictures named in the fix round's report, then the merge |
 
 ## Brief
 Part two of [vs-projects](vs-projects.md), moved here word for word from that file. The sections "Two slices, not one", "What both must wait for", "Rules for both parts" and "How this slice runs" stand in both files, so that each is read alone. A choice the drafter made is marked **(lead to confirm)**; the answers are the rows "projects" of `visual-borders.md` §2. A function that is new in the drawing is marked **NEW**.
@@ -652,7 +652,10 @@ Every finding of the review is mended as the lead ruled. Two migrations of its o
 
 #### The merges
 - `origin/feat/vs-projects` at `1fc6ae422`, one merge commit, `42eec4d37`, before anything was migrated. Its pictures were taken where both had changed them.
-- That branch has moved since (`15fe07969`, `main` up to #493). I did not take it a second time. Against it the conflicts are five: `subsidy.spec.ts`, its picture `project-answer` in the three projects, and `documents-to-check.png`, which is deleted here.
+- That branch now stands at `15fe07969` (`main` up to #493). It was not taken a second time. A trial merge, undone afterwards, shows:
+  - **Conflicts git reports:** `subsidy.spec.ts`, its picture `project-answer` in the three projects (both to be made again after the merge), and `documents-to-check.png`, which is deleted here and stays deleted.
+  - **One break that no conflict shows:** `components/home/day.tsx` leads to the schedule with `{ tab: 'board', range: 'day', view: 'crew' }`, the old address, and the typecheck of `web` stops there. It becomes `scheduleHref({ entityId, tab: 'day', day })`, since Home counts every visit of the day.
+  - With `subsidy.spec.ts` in this branch's form, that was the only type error in contracts, domain and web; the unit tests of Home, the schedule, the words and `screens` (916) and copy-lint pass.
 
 #### The join of the three `seen` branches
 - **`projects.slot.confirm`, `fix/fu-as-read-a`:** the same `SlotAsRead` and the same comparison. The conflict is in imports and comments. `seen` stays optional, since `projects.visit.book` confirms the row it has just made; that command says so with `ctx.heldToPage()`.
@@ -668,25 +671,47 @@ Every finding of the review is mended as the lead ruled. Two migrations of its o
 - `app.notice_visit_cancel_people()` is dropped there, so this branch's use of it must be gone first. The migrations, the list of kinds in the check of `notifications` and the words of `visit_time_not_told` clash and are joined by hand.
 
 #### The screens looked at
-Seventeen states at 1280 and 400 px in light and dark, and at 320 px in light, on made-up visits of a day in 2098: nothing slides sideways, and no page wrote an error. The look changed these words and cards:
+Twenty-five states, each at 1280, 400 and 320 px in light and dark, on made-up visits of a day in 2098. Every picture was looked at, nothing slides sideways, and no page wrote an error. *Check a paper* had no paper left after the journeys; its screen is not changed by this round, and its committed pictures were looked at instead. The look changed these words and cards:
 - A narrow card leads with its hour, whether it is short or long.
 - "Busy in another company" is said the same way on the day, in the week, on the phone and beside the form.
 - A visit whose person left says "Somebody else has to go on this visit" and offers *Choose who goes*. A person who left is named whole under the box, and the form no longer says that they are told.
 - A time of another day has its day above it on the phone, and the line above the board says the day of a visit that began the evening before.
 
+#### Scores (light, dark, phone)
+| Screen | Seat 10 | Mine | What keeps it from 10 |
+|---|---|---|---|
+| Day and week | 8, 8, 8 | 9, 9, 9 | with many engineers a long name is cut; in the week "Busy in another company" stands above the day's visits, not among them |
+| One visit | 8, 8, 8 | 9, 9, 9 | a customer's long name takes three lines on a small phone |
+| Book and move | 7, 7, 7 | 9, 9, 9 | the hour's box is the browser's own; the box *Who goes* cuts "no longer works here", which stands whole under it |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | a day is typed, not picked |
+| Crews and their form | 6, 6, 6 | 9, 9, 9 | the next visit is one long link |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | the search box cuts its own hint, and at 320 px the filter runs past the edge and slides by itself: `ListFilters`, not of this slice |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | no *Turn* of the picture |
+
+These are the builder's own scores.
+
 #### Two mistakes of mine on the way
-- `14cff2775` went up with no subject and with two temporary files of the look. `a39a7d3bd` takes them out and says what the commit holds. They held no secret; the history keeps them, since a branch is never forced.
-- `0480_vs_visits_notices.sql` first added its two widened checks without `NOT VALID`. The unit test of the migrations' rules found it on the last whole run, and `37ea5dfe9` mends it. A database that ran the first form refuses the second, so it has to be made afresh.
+- `14cff2775` went up with no subject and with two temporary files, which `a39a7d3bd` takes out.
+- `0480_vs_visits_notices.sql` first added its two widened checks without `NOT VALID`. The unit test of the migrations' rules found it, and `37ea5dfe9` mends it. A database that ran the first form refuses the second, so it has to be made afresh.
 
 #### The checks
-- **On the final code:** all unit tests in one run (9,806 passed, 2 skipped, neither of this round): contracts 394, db 249, domain 4,597, ui 275, web 3,779 and the smaller packages.
-- **On the code before the last commit, which changed one migration only:** typecheck, whole lint, format, copy-lint, `db:generate` (nothing to add), `db:docs`, `machines:docs`, the build and the page weights. No limit was raised: `/projects` 191.0 of 192, the schedule 195.8 of 213, booking 203.4 of 210, moving 199.9 of 206, a crew 193.7 of 198, the approvals 190.4 of 202.
-- **On local Postgres, before that commit too:** seven files of `packages/domain` (307 passed) and three of `apps/web` (81 passed).
-- **Four files of `packages/db`** passed earlier in this round. On the last run they could not start, since the seeded rows of the journeys stood in the way.
-- **The link check** names one path, in `fu-label-files.md`, which is not of this slice.
-- **Not run:** the full security suite, the journeys and the pictures.
+fresh database needed: the full suite on GitHub, for the code at `37ea5dfe9` (after it only documents changed).
 
-**Still open, on a fresh database:** the four files of `packages/db` again (the sweep, phase 5's isolation, the grants, the lists), the measurements of the lists, and the journeys. This entry is a draft until they ran.
+- **Unit tests, on the final code:** 9,806 passed in one run, 2 skipped, neither of this round.
+- **Suites on an empty database, on the final code:** four files of `packages/db` (the sweep, phase 5's isolation, the grants, the lists) 637 passed; seven of `packages/domain` 307; three of `apps/web` 81.
+- **Journeys, retries off, on a database of their own seeded once:** `visits`, `project-visits`, `schedule`, `document-collection` (the approvals with it), `subsidy`, `orchestrator`, `field-notices` and `shadow-pack`. Desktop light 47 passed and 2 skipped, dark the same, phone 49 passed; the two are the phone's own. Pictures were not compared.
+- **On the code before `37ea5dfe9`, which changed one migration only:** typecheck, whole lint, format, copy-lint, `db:generate` (nothing to add), `db:docs`, `machines:docs`, the build and the page weights. The journeys ran on that build.
+- **Page weights, no limit raised:** `/projects` 191.0 of 192, the schedule 195.8 of 213, booking 203.4 of 210, moving 199.9 of 206, a crew 193.7 of 198, the approvals 190.4 of 202.
+- **The link check** names one path, in `fu-label-files.md`, which is not of this slice.
+- **Not run:** the full security suite, Lighthouse and the comparison of pictures.
+
+#### The measurements
+`approvals-explain.ts` on 10,064 projects and 28,174 visits, `app_user` and `app_reader`, whole reads: the board of a day 21 ms; the board of a week 128 and 114 ms; the visits of a step before its booking 4 to 5 ms; whether the customer hears of a booking 1 ms; a visit that clashes 14 ms; the crews 10 to 11 ms; Waiting for a visit 23 ms; the queue of an Executive over four companies 41 to 48 ms. The new rows stand in `docs/04-architecture-appendix/lists.md`.
+
+#### The pictures to make again
+Named by reading what each shows; none was made on this machine, which wrote nothing under `__screenshots__`.
+- **All three projects:** `schedule-book-clash`, `schedule-day-clash`, `schedule-visit-clash`, `schedule-week`, `visit-book-free-times`, `approvals`, `approvals-waiting`.
+- **Desktop light and dark:** `schedule-drop-asks`.
 
 ## Review
 

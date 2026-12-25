@@ -199,6 +199,12 @@ Measured on 23-12-2026 on the same VM with `packages/domain/tests/spike/approval
 | The free times for a visit being moved, seven days | | 27 |
 | The crews with their next visits | 1.2 | 7 |
 | Time away | | 4 |
+| The board of a day, one company | | 21 |
+| The board of a week, one company | | 114 to 128 |
+| The visits of a step, read before it is booked | | 4 to 5 |
+| Whether the customer hears of a booking | | 1 |
+
+The last four rows were measured on 25-12-2026 with the same script, on 10,064 projects and 28,174 visits.
 
 No read goes through a whole table but the 1,506 people whose names a page of the queue shows (0.1 ms). The checks to sign off have no index by company yet: with 8,672 checks the queue of checks alone takes 14 ms.
 
