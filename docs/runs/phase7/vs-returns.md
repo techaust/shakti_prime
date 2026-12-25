@@ -634,14 +634,25 @@ Four sentences did not say where the point goes and now do: *Write a number abov
 | Documents' links | the last tree | two broken, `fu-label-files.md` and `vs-assistants.md`, neither this slice's |
 
 - **The 33.** The ones of `agent-refusals.test.ts` were mine in part: the four commands had no `seen` in `command-inputs.ts`; they have it now. The others were `join/two`'s, and its `b8442f5e3` mended them. The whole `domain` suite did not run again after that merge.
-- **The one that timed out:** `order-views.test.ts`, *count as many as they list, for each reader over what they read*, over its 20 s. It failed again run alone. With a longer limit on the command line it passes in 38 s, so its numbers are right. It passed within the limit in the first whole run, when the database was newer. No limit is raised in the code. **The message of the empty commit 7f5aba427 says that the domain's files pass; this one did not.** Not yet timed on a new database.
-- **Not run after its last change:** `record-search-candidates.test.ts`, whose two mended lines give the same text as before; it needs a new database.
+- **The one that timed out:** `order-views.test.ts`, *count as many as they list, for each reader over what they read*, over its 20 s. It failed again run alone. With a longer limit on the command line it passes in 38 s, so its numbers are right. It passed within the limit in the first whole run, when the database was newer. No limit is raised in the code. **The message of the empty commit 7f5aba427 says that the domain's files pass; this one did not.** On a new database (e47154292) the file passes, 8 of 8, and that case takes 4.2 s: the list's cost grows with what a day of suites leaves behind, 38 s against 4, which is worth a look before the orders are many.
+- `record-search-candidates.test.ts`, after its two mended lines, on a new database: 38 of 38.
 
 Sizes in kB, of the limit: `/inventory/dispatch/[id]/pick` 195.6 of 206, `/inventory/warranty/new` 191.8 of 200, `/inventory/returns/[id]` 191.6 of 210, `/inventory/returns/new` 191.2 of 205, `/inventory/surplus/log` 191.2 of 205, `/inventory/dispatch/[id]` 189.1 of 211, `/inventory/serials/[id]` 183.3 of 211, `/inventory/warranty/[id]` 183.2 of 188, `/inventory/returns` 181.9 of 184, `/inventory/dispatch` 181.0 of 184, `/inventory/warranty` 181.0 of 191, `/inventory/surplus` 176.4 of 210.
 
+#### Journeys and pictures
+Run by the seat on the build of 7f5aba427, in the Linux image, each project on a new database of its own: `returns`, `warranty`, `dispatch`, `dispatch-gates`, `inventory-home`, `labels`, `inventory`, `orders`, `customers`, `job-costs`, `handover` and `stock-counts`.
+
+| Project | Passed | Failed |
+|---|---|---|
+| desktop-light | 111 | 0 |
+| desktop-dark | 109 | 0 |
+| phone | 109 | 0 |
+
+- **Pictures:** twelve in each project, seven new and five changed, all of `returns` and `warranty`: `return-form`, `return-to-decide`, `return-send-dialog`, `returns-list`, `leftovers-list`, `warranty-list`, `warranty-start`, `warranty-replace-dialog`, `warranty-send-dialog`, `warranty-answer-dialog`, `warranty-raise-dialog`, `warranty-claim-closed-gm`. Each was looked at; a further run of `returns`, `warranty`, `inventory-home` and `dispatch`, on new databases, matched every one. No other picture of these journeys changed.
+- **Two would not have held, mended in the journeys:** `warranty-start` showed serial numbers and a run's number that are new every time, since its cover looked for a `radiogroup` and the page has a `group`; on a phone the cover now hides the two buttons of the bar too. `warranty-replace-dialog` on a phone held the fading message *The question did not open*; it and `return-send-dialog` now wait until no message stands.
+- The journeys not named here were not run on the joined tree.
+
 #### Open
-- **The journeys on this build:** `returns`, `warranty`, `dispatch`, `dispatch-gates`; `inventory-home`, `labels`, `inventory`, `orders`, `customers` and `job-costs`, whose pages link to or hold these parts; `handover`, which came with `b8442f5e3`.
-- **Pictures that change or are new,** in the three projects: `return-form`, `return-to-decide`, `return-send-dialog`, `returns-list`, `leftovers-list`; `warranty-list`, `warranty-start`, `warranty-replace-dialog`, `warranty-send-dialog`, `warranty-answer-dialog`, `warranty-raise-dialog`, `warranty-claim-closed-gm`. The join itself should change no other picture.
 - **For the lead:** `inventory.return.update` has no screen. The lines of `feat/vs-stock` in the list (a dispatch's *Ready to go* and *Cancel*, the counts, *Adjust*, a hub and a bin) still wait: their `seen` is optional, and they are Stock's. `fix/fu-goods-and-money` can go on with its point 3.
 
 ## Review
