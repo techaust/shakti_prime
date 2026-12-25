@@ -13,10 +13,17 @@ import { phoneSender, type PhoneMessage, type PhoneSender } from '../../notifica
 import { pushSender, type PushMessage, type PushSender } from '../../notifications/push';
 import { noticeHref } from '../../screens/notices';
 
+/** The words of a notice's push; one for many leads given at once has its own. */
+function alertWords(notice: WrittenNoticeDto): { title: string; body: string } {
+  return notice.type === 'lead_assigned' && notice.payload.count !== undefined
+    ? en.pushAlerts.leads_given
+    : en.pushAlerts[notice.type];
+}
+
 /** The push of one notice: its kind's sentence and the screen it opens, never a name or number. */
 export function pushMessageOf(notice: WrittenNoticeDto): PushMessage {
   // The one catalogue is English (ADR 0014); a worker has no person's locale to resolve.
-  const words = en.pushAlerts[notice.type];
+  const words = alertWords(notice);
   return {
     title: words.title,
     body: words.body,
@@ -27,6 +34,7 @@ export function pushMessageOf(notice: WrittenNoticeDto): PushMessage {
       quoteId: notice.payload.quoteId ?? null,
       subjectId: notice.subjectId,
       projectId: notice.payload.projectId ?? null,
+      count: notice.payload.count ?? null,
     }),
     tag: notice.id,
   };

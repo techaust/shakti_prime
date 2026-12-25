@@ -23,6 +23,8 @@ export interface NoticeLinkFacts {
   projectId?: string | null;
   /** HP1: where the screen is that feedback is about, when the reader may read the feedback. */
   feedback?: { href: Route } | null;
+  /** How many the notice stands for, on one that counts. */
+  count?: number | null;
   /** The person who left, when the reader may read them. */
   left?: { userId: string } | null;
 }
@@ -35,7 +37,8 @@ export interface NoticeLinkFacts {
  * (where its interest and note are, and Done), the order for one held for credit (where the
  * Executive releases it) and for an order whose loan was turned down (where its Loan tab is), the project kept for a cancelled order (where its manager closes it) and the project of a visit, a turned-down quality check or dispatched material (F5), or of a cancelled visit whose customer is to be called, the chat for a WhatsApp customer waiting for a reply, and the customer's
  * Account 360, in the notice's
- * company, for a lead given to them, a possible duplicate or a late first call.
+ * company, for a lead given to them or a possible duplicate. One that counts opens the list on Home
+ * it counts: the leads given to the person, or those past their first call.
  */
 export function noticeHref(notice: NoticeLinkFacts): Route {
   switch (notice.type) {
@@ -100,6 +103,13 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'whatsapp_quote_expired':
     case 'whatsapp_quote_not_sent':
       return notice.quoteId === null ? '/quotes' : quoteHref(notice.entityId, notice.quoteId);
+    case 'lead_assigned':
+    case 'first_call_late':
+      if (notice.count != null) {
+        const list = notice.type === 'lead_assigned' ? 'leads_handed_over' : 'first_calls_late';
+        return `/home?list=${list}&company=${String(notice.entityId)}` as Route;
+      }
+      return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
     default:
       return notice.accountId === null ? '/home' : customerHref(notice.accountId, notice.entityId);
   }

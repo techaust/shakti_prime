@@ -86,7 +86,11 @@ export const NOTICE_ENDS: Readonly<Partial<Record<NoticeType, NoticeEnd>>> = {
   whatsapp_reply_waiting: {
     by: 'act',
     over: 'The customer was answered, or the chat is somebody else’s.',
-    acts: ['messaging.reply.send', 'messaging.message.send', 'messaging.thread.return_to_assistant'],
+    acts: [
+      'messaging.reply.send',
+      'messaging.message.send',
+      'messaging.thread.return_to_assistant',
+    ],
   },
   quote_expiring: {
     by: 'act',
@@ -216,7 +220,10 @@ export const NOTICE_ENDS: Readonly<Partial<Record<NoticeType, NoticeEnd>>> = {
     over: 'No lead of the company is past its first call.',
   },
   feedback_received: { by: 'click', why: 'It is there to be read.' },
-  agent_demoted: { by: 'click', why: 'It is there to be read; letting the agent act again is a choice.' },
+  agent_demoted: {
+    by: 'click',
+    why: 'It is there to be read; letting the agent act again is a choice.',
+  },
   visit_cancelled: { by: 'click', why: 'It is there to be read: there is nothing left to do.' },
   visit_cancel_not_told: {
     by: 'click',

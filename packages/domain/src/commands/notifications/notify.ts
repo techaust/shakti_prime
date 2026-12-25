@@ -509,17 +509,15 @@ async function leadsGivenOn(
   const given = row?.given;
   if (given === null || given === undefined) return undefined;
   if (given.leads.length === 0) return [];
-  const leads = given.leads.map(
-    (lead): NoticeDraft => ({
-      userId,
-      type: 'lead_assigned',
-      subjectType: 'opportunity',
-      subjectId: lead.leadId,
-      payload: { accountId: lead.accountId, opportunityId: lead.leadId },
-      dedupeKey: `lead_given_on:${lead.givenId}`,
-      happenedAt: new Date(lead.givenAt),
-    }),
-  );
+  const leads = given.leads.map((lead): NoticeDraft => ({
+    userId,
+    type: 'lead_assigned',
+    subjectType: 'opportunity',
+    subjectId: lead.leadId,
+    payload: { accountId: lead.accountId, opportunityId: lead.leadId },
+    dedupeKey: `lead_given_on:${lead.givenId}`,
+    happenedAt: new Date(lead.givenAt),
+  }));
   if (given.head === null && !given.together) return leads;
   const partOf = given.head ?? newId();
   const parts = leads.map((lead) => ({ ...lead, partOf }));

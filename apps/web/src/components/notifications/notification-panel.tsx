@@ -28,6 +28,7 @@ interface NoticePage {
 }
 import type { SlaDismissReason } from '@shakti/contracts';
 import { dismissLateStep } from '../../actions/projects';
+import { noticeTitle } from '../../screens/notice-words';
 import { noticeHref } from '../../screens/notices';
 import { DateTime } from '../date-time';
 import { PushToggle } from './push-toggle';
@@ -44,7 +45,8 @@ const IN_HAND: SlaDismissReason = 'in_hand';
  * The notification centre (docs/03-roadmap-appendix/phase1.md §8.1), a panel from the right: the caller's
  * notices in the companies being viewed, newest first, a page at a time. Opening a notice takes
  * the person to the screen they act on and marks it read; each unread notice can be marked read
- * where it is, and all of them at once. Loaded when the bell is first pressed; the list is read
+ * where it is, and all of them at once. One whose matter was dealt with, by whoever it was, stays
+ * and says Done; the bell no longer counts it. Loaded when the bell is first pressed; the list is read
  * afresh each time it opens.
  */
 export function NotificationPanel({
@@ -78,7 +80,7 @@ export function NotificationPanel({
   }, [open, load]);
 
   const items = page?.items ?? [];
-  const unread = items.filter((n) => n.readAt === null).length;
+  const unread = items.filter(waits).length;
 
   function markedRead(ids: readonly string[]) {
     const now = new Date().toISOString();
@@ -88,7 +90,7 @@ export function NotificationPanel({
         : {
             ...current,
             items: current.items.map((n) =>
-              ids.includes(n.id) && n.readAt === null ? { ...n, readAt: now } : n,
+              ids.includes(n.id) && waits(n) ? { ...n, readAt: now } : n,
             ),
           },
     );
@@ -195,6 +197,11 @@ export function NotificationPanel({
   );
 }
 
+/** Neither read nor done: what the bell counts. */
+function waits(notice: Pick<NoticeView, 'readAt' | 'endedAt'>): boolean {
+  return notice.readAt === null && notice.endedAt === null;
+}
+
 /** Who left, when, and whether their sign-in is still open as the panel is read. */
 function leftLine(
   left: NoticeView['left'],
@@ -225,7 +232,9 @@ function NoticeRow({
   // AG2: a late step's notice is marked Not needed where it is, with why.
   const dismiss = useCommand(dismissLateStep);
   const [alertOpen, setAlertOpen] = useState(notice.alertOpen === true);
-  const unread = notice.readAt === null;
+  const unread = waits(notice);
+  const words = noticeTitle(notice);
+  const title = t(words.key, { count: words.count });
   const href = noticeHref(notice);
   // HP1: who sent the feedback, about which screen.
   const feedbackScreen = notice.feedback?.screenName ?? '';
@@ -242,7 +251,9 @@ function NoticeRow({
         ? t('orderLine', { orderNo: notice.orderNo })
         : notice.quoteNo !== null
           ? t('quoteLine', { quoteNo: notice.quoteNo })
-          : notice.customerName);
+          : notice.count !== null && notice.companyName !== null
+            ? t('companyLine', { company: notice.companyName })
+            : notice.customerName);
 
   function read() {
     if (!unread || mark.pending) return;
@@ -274,7 +285,7 @@ function NoticeRow({
           onOpen();
         }}
       >
-        {t(`types.${notice.type}`)}
+        {title}
       </Link>
       {detail === null ? null : <p className="text-text text-sm">{detail}</p>}
       {notice.feedback === null ? null : (
@@ -287,20 +298,23 @@ function NoticeRow({
       <p className="text-text-muted flex flex-wrap items-center gap-x-2 text-xs">
         <DateTime value={notice.createdAt} />
         {unread ? <span>{t('unread')}</span> : null}
+        {notice.endedAt === null ? null : (
+          <span className="text-success font-medium">{t('done')}</span>
+        )}
       </p>
       {unread ? (
         <Button
           size="sm"
           variant="ghost"
           className="self-start"
-          aria-label={t('markReadLabel', { notice: t(`types.${notice.type}`) })}
+          aria-label={t('markReadLabel', { notice: title })}
           pending={mark.pending}
           onClick={read}
         >
           {t('markRead')}
         </Button>
       ) : null}
-      {notice.type === 'project_step_late' && alertOpen ? (
+      {notice.type === 'project_step_late' && notice.endedAt === null && alertOpen ? (
         <div
           role="group"
           aria-label={t('notNeededLabel')}
