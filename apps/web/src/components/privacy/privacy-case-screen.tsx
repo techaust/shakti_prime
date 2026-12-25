@@ -108,7 +108,8 @@ export function PrivacyCaseScreen({
           )}
         </span>
       }
-      description={t('case.receivedBy', { date: formatDate(request.receivedOn),
+      description={t('case.receivedBy', {
+        date: formatDate(request.receivedOn),
         company: companies[request.entityId] ?? '',
       })}
       primary={

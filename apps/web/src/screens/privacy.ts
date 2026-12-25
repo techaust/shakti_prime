@@ -95,10 +95,7 @@ export type PrivacyCaseWait =
   | 'answer';
 
 export function privacyCaseWait(
-  c: Pick<
-    PrivacyRequestDto,
-    'kind' | 'state' | 'export' | 'erasedAt' | 'leadOfSeveral' | 'waits'
-  >,
+  c: Pick<PrivacyRequestDto, 'kind' | 'state' | 'export' | 'erasedAt' | 'leadOfSeveral' | 'waits'>,
 ): PrivacyCaseWait | undefined {
   if (isClosed(c.state)) return undefined;
   if (c.state === 'received') return 'start';

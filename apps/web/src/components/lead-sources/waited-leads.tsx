@@ -60,9 +60,7 @@ export function WaitedLeads({ sourceId }: { sourceId: string | undefined }) {
               {of.waiting.causes.map((cause) => t(`cause.${cause}`)).join(' ')}
             </p>
           )}
-          {of.waiting.waiting === 0 ? null : (
-            <p>{t('waiting', { count: of.waiting.waiting })}</p>
-          )}
+          {of.waiting.waiting === 0 ? null : <p>{t('waiting', { count: of.waiting.waiting })}</p>}
         </div>
       )}
     </div>

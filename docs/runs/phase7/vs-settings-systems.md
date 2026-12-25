@@ -6,8 +6,8 @@
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A (confirmed, mark 1): it adds a write, `agents.settings.save`, and four reads. Two reviews |
 | Usage | the outline by the lead on the PC, Opus 5.6 at high, 23-12-2026; the brief drafted on seat 13 (lane 548), Opus 5.6 at high, 23-12-2026; brought up to date on seat 2 (lane 687), Opus 5.6 at high, 23-12-2026; cut on seat 12 (lane 694), Opus 5.6 at high, 23-12-2026; the early check, the screens and the journeys built on seat 18, Opus 5.6 at high, 24-12-2026; the fix round on seat 19 (lane 997), Opus 5.6 at high, 24-12-2026 |
-| State | done, 24-12-2026: the screens, the journeys in the three projects and the last checks; `feat/vs-shell` is in as of `c89dabd27`. The full `test:security` after that merge is GitHub's run |
-| Next step | the fix round's code is done (seat 19, lane 997); its suites, journeys and pictures on a fresh database, then seat 16 looks again; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
+| State | the last fix round on seat 3 (lane 1128), 25-12-2026: A to K mended, `origin/join/two` taken in, the three commands ask for what their page showed; the journeys and the whole `test:security` on fresh databases are next |
+| Next step | the journeys on a fresh database, then `test:security` on another; then seat 16 looks once more at A to H; at the pull request the owner's `checks-ok` for `js-budget.json`; the baselines at integration |
 
 ## Brief
 The settings become pages that say what is missing, what waits for a person and what a choice does. Read first, on `main`: `visual-build.md` and `visual-borders.md` (this folder), its *Settled after this page was drafted* included, which **holds where this brief says otherwise**; then the drawing's `pages/setup.js`, `setup.css` and `settings.js` with the lane `setup`'s report (all on `origin/docs/design-proposal`, folder `docs/13-client-packs/design-proposal/`, the report in the phase's run file `design-proposal.md`), and the audit [settings](../../14-reviews/2026-12-ux-audit/settings.md) (findings S1 to S26; those of this slice are S5, S7, S12, S15 to S19, S21, S22, S24 and S25).
@@ -517,6 +517,47 @@ After the domain suite ran nothing under `packages/` changed; the db suite is on
 - **I, the join:** take in `origin/join/two` by one merge commit: `main`, prices, projects, a person who leaves, the settings of work and people, purchasing and both parts of what a page showed. This slice's migrations move behind its last one. `agents.config.set`, `tally.connector.rotate` and `privacy.contact.set` have their `seen` there: the pages send it, it becomes required, and the three lines move from WAITS to ASKS in `as-read-list.test.ts`.
 
 Then `pnpm test:security` whole on a fresh database, the unit tests, the build with `js-budget`, this slice's journeys, and `report: vs-settings-systems ready`. Seat 16 looks once more at A to H, by the ways it found them.
+
+### 25-12-2026, seat 3, lane 1128 (cloud worktree): A to K, the join, and what the page showed
+
+**A to K.** Each test was run once against the code without its mend and failed; the number is how many did.
+
+| | The mend | Test, and how it was seen to fail |
+|---|---|---|
+| A | A system that was heard once and has no settings needs a person: "one of its settings is missing", with when the last came in. "Not set up" only when nothing ever came | `connections.test.ts` (two lines for each system that sends), `page.test.tsx` with the reviewer's own case; rule off: 11 fail |
+| B | Messages to a number no company has are a cause of their own (`number_unknown`), counted for a day by the messages and not the deliveries, and it needs a person, the developer named. The details list them for 30 days. A delivery that reached a company too keeps the code for the messages that did not | db `webhooks.test.ts`, web `whatsapp.test.ts`, `connections.test.ts`, `page.test.tsx`; count off: 1 fails, rule off: 2 |
+| C | Three or more turned away in the day with one let in since: the system works, the answer adds "Some messages were turned away in the last 24 hours. See What to do.", and the line says what to fetch and where | `connections.test.ts` for each system, `page.test.tsx`; limit off: 6 fail |
+| D | `LIMITS` in `screens/connection-limits.ts` holds every time of the page and of the Tally page. Changes to come and no record for 24 hours, or never one, cannot be told, on both pages | `connections.test.ts`, `tally-standing.test.ts`; off: 5 fail |
+| E | A post with no secret is counted and its time not kept; a wrong secret is counted on its own (`refusedWrong24h`) with its time | `receive.test.ts` at every provider; off: 1 fails |
+| F | The database keeps when a limit was last raised (`agent_configs.limit_raised_at`); a refusal older than that no longer counts. Another change of the setting, or a lower limit, does not make it count less | `agent-inbox.test.ts`, db `agents.test.ts`; off: 1 fails |
+| G | `app.agent_group_limits_spent()` answers the assistants' names alone; the day and the limit are not the caller's to choose. The page says "group limit spent", since a company's own higher limit would not help | `agent-inbox.test.ts`, db `agents.test.ts`; the old sum: 1 fails |
+| H | `crm.source.archive` files the form's waiting messages under nobody (`app.ingest_source_let_go()`). A message set aside, a form connected and a form let go take one lock on the form, and `app.webhook_mark()` looks at the form once more under it | db `lead-ingest.test.ts` (5 new, three with two connections at once), web `lead-ingest.test.ts` with the reviewer's own case; without the letting go 2 and 1 fail, without a lock 3 or 2, without the reading again 2 |
+| J | No green beside records set aside, on the card, the row and in the details; the first page names the company Tally is closed for | `tally-standing.test.ts`, `page.test.tsx` |
+| K | No number of late updates; "No office computer reads this company yet"; how many of an assistant's last pieces of work the AI service left unanswered, and no green beside it | `page.test.tsx`, `assistants.test.ts`, `agent-inbox.test.ts` |
+
+**The database changes** are in this slice's own two migrations, which no database but the seats' disposable ones had. My own database took the edited functions by hand, with their recorded hash, as earlier slices did; a fresh one applies them as written.
+
+**The join** (I): `origin/join/two` at `5e436eaa1`, one merge commit, `2f08bb7c3`.
+- The migrations are 0495 and 0496 now, behind 0494. They redefine `app.webhook_health`, `app.webhook_inbox_guard` and `app.webhook_mark`; nothing from 0443 to 0494 touches these, their tables' triggers or checks. `db:generate` finds nothing.
+- The privacy case: this slice's page with the joined tree's erasure in it. The band of what a case waits for stands back where the erasure says it itself, and a case that waits for an order is never called late. The list of cases took the badge.
+- Lead sources: the new form stays. Where leads had waited, saving leads to the form's own page, which says how many came in beside the questions those leads brought.
+- The words: 'Co-pilot' stays 'the assistant'. Two sides' lists of button names were joined; `systems.record.else.look` became `lookAt`.
+- 51 pictures took the joined tree's version (below).
+- **The web typecheck did not end** on the joined tree, after 9 minutes and with 9 GB: one annotation in `shadow-review-sheet.tsx` compared a translator with every message there is. Without it, under two minutes. The joined tree holds the same line.
+
+**What the page showed.** `privacy.contact.set`, `tally.connector.rotate` and `agents.config.set` require `seen` and stand on ASKS. The assistant's page does not press `agents.config.set` but `agents.settings.save`, so that one sends its whole page as `seen` too and stands beside them; no screen starts `agents.config.set` any more. Each form names what changed and by whom, keeps what was typed, and a second press agrees. Two people, both orders and at the same moment: `agent-settings-save.test.ts` (new for both commands), `privacy.test.ts`, `tally.test.ts`.
+
+**Checks so far**
+| Check | On | Result |
+|---|---|---|
+| Lint, whole repository | `6da56756f` | clean |
+| Typecheck, all workspaces | the commit of this entry | 12 of 12 |
+| Unit tests | `6da56756f`, `web` its two failures after the mend | `web` 4,779 passed, 1 skipped; `domain` 4,845; `contracts` 399; `db` 259; `ui` 307; `tokens` 218; `copy-lint` 20; `voice` 51; `voice-agent` 72; `tally-connector` 151, 1 skipped |
+| Build and `js-budget` | `efc06f8d5` | 185 pages within their limits, none raised here |
+| Format, copy lint, `db:generate`, `db:docs` | the commit of this entry | clean |
+| Links of the documents | `efc06f8d5` | 3 bad ones, all the joined tree's |
+
+`EXPLAIN` on 400,000 runs and 203,000 messages: the assistants' settings with the group's limits 67.1 ms; messages by cause with those to an unknown number 65.4 ms; 1,000 put back 62.5 ms; a form let go 145.0 ms.
 
 ## Review
 

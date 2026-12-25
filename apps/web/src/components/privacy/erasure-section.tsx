@@ -135,12 +135,7 @@ function Frame({ settled = '', children }: { settled?: string; children: ReactNo
   }, [settled]);
   return (
     <section className="flex flex-col gap-3" aria-labelledby="case-erasure">
-      <h2
-        id="case-erasure"
-        ref={heading}
-        tabIndex={-1}
-        className="text-h3 outline-none"
-      >
+      <h2 id="case-erasure" ref={heading} tabIndex={-1} className="text-h3 outline-none">
         {t('erasure.title')}
       </h2>
       {children}

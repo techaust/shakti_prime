@@ -90,7 +90,7 @@ async function fill(by: string): Promise<void> {
       // The ids the reads answer with are of version 7, as the app makes them. Rows straight in, without the triggers and foreign keys that slow a bulk load.
       await tx`set local session_replication_role = replica`;
       await tx`insert into accounts (id, type, name, created_by)
-        select gen_random_uuid(), 'farm', 'EXPLA account ' || g, ${by} from generate_series(1, 3000) g`;
+        select overlay(gen_random_uuid()::text placing '7' from 15 for 1)::uuid, 'farm', 'EXPLA account ' || g, ${by} from generate_series(1, 3000) g`;
       await tx`insert into account_entities (id, account_id, entity_id, created_by)
         select gen_random_uuid(), a.id, ${E}, ${by} from accounts a where a.name like 'EXPLA %'`;
       await tx`insert into opportunities (id, entity_id, account_id, pipeline_id, stage_id, created_by, created_at)

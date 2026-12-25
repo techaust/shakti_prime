@@ -29,9 +29,7 @@ describe('what a privacy case waits for', () => {
     counts: null,
     ...given,
   });
-  const waits = (
-    given: Partial<Parameters<typeof privacyCaseWait>[0]>,
-  ) =>
+  const waits = (given: Partial<Parameters<typeof privacyCaseWait>[0]>) =>
     privacyCaseWait({
       kind: 'access',
       state: 'in_progress',
