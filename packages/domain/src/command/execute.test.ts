@@ -319,7 +319,7 @@ describe('executeQuery timing', () => {
 });
 
 describe('a page drawn for another person', () => {
-  const run = async (drawnFor: string | null | undefined, who: Principal) => {
+  const run = async (drawnFor: string | null | undefined, who: Principal, key = {}) => {
     audited.rows.length = 0;
     audited.contexts.length = 0;
     const front = { get: vi.fn(), set: vi.fn() };
@@ -332,7 +332,7 @@ describe('a page drawn for another person', () => {
       {
         drawnFor,
         logger,
-        idempotencyKey: newId(),
+        ...key,
         idempotencyFront: { ...memoryKeyValue(), ...front },
       },
     ).then(
@@ -350,7 +350,9 @@ describe('a page drawn for another person', () => {
   it('is refused before the kept answers, a connection or a line of the trail', async () => {
     const who = principal();
     for (const drawnFor of [newId(), null, '', 'made up', ` ${who.id}`]) {
-      const { answer, asked, contexts, logger } = await run(drawnFor, who);
+      const { answer, asked, contexts, logger } = await run(drawnFor, who, {
+        idempotencyKey: newId(),
+      });
       expect(answer).toBe('person_changed');
       expect({ asked, contexts, trail: audited.rows }).toEqual({
         asked: 0,

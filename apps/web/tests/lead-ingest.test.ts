@@ -339,7 +339,7 @@ describe('Lead Ads', () => {
     );
     // Process again, by an Executive acting for the group, as Integration health offers it.
     const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    await processAgain(groupExec, newId(), { inboxId: row.id }, { drawnFor: undefined });
     expect(await settledRow(leadgenId)).toMatchObject({ processed: true });
     expect(await leadsOf(phone)).toHaveLength(1);
   });
@@ -409,7 +409,7 @@ describe('a delivery of several leads', () => {
       { pageToken: token },
     );
     const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    await processAgain(groupExec, newId(), { inboxId: row.id }, { drawnFor: undefined });
     expect(await settledRow(eventId)).toMatchObject({ processed: true });
     expect(await leadsOf(phoneA)).toHaveLength(1);
     expect(await leadsOf(phoneB)).toHaveLength(1);
@@ -487,7 +487,7 @@ describe('an identity number typed into a lead form', () => {
       NEED: 'message',
     });
     const groupExec = await createTestPrincipal('executive');
-    await processAgain(groupExec, newId(), { inboxId: row.id }, {});
+    await processAgain(groupExec, newId(), { inboxId: row.id }, { drawnFor: undefined });
     expect(await settledRow(leadId)).toMatchObject({ processed: true });
     const [lead] = await leadsOf(phone);
     expect(lead).toMatchObject({ source: 'google_ads', entity_id: ENTITY });
