@@ -1,12 +1,12 @@
 seat: 7
 max_agents: 2
-updated: 25-12-2026 10:06 UTC
+updated: 25-12-2026 12:16 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1147
+lane: 1182
 role: fix
 branch: fix/fu-erase-assistants
 run_file: docs/runs/phase7/fu-erase-assistants.md
 wait_for: none
 done_when: report: fu-erase-assistants ready
-note: You reviewed it and wrote its brief; its builder is at who reads a chat. The lead's ruling of 25-12-2026 at the end of the report is the list. Begin with R1-1, R2-1, R2-2, R2-3; the join with fix/fu-lead-asker comes when that one is reviewed.
+note: The last step: the lead's word at the end of the report: two small tests, the register's true reason, the join, the suites on a fresh database of your slot. The STOP has a branch of its own, later.
