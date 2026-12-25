@@ -483,6 +483,27 @@ The heading after a list on the details page stands further from the list than f
 - Outside the brief's files: `components/shell/list-filters.tsx` (`wraps`), and in the kit `todo-list.tsx` and `datagrid-box`; `components/lead-sources` for finding 1, which `vs-settings-work` also holds.
 - **Not done:** a phone or a screen reader in the hand; Facebook's own answers, which only a real Page gives.
 
+### 25-12-2026, seat 19, lane 1097 (was 997): the seat's own runs on the merged branch
+
+Each suite and each project on a fresh, seeded database of its own, in the Linux image for the journeys. They replace what the entry above says was not seen since the merge.
+
+| Check | On | Result |
+|---|---|---|
+| `@shakti/db` on Postgres | `39276221d` | 3,975 passed (122 files) |
+| `@shakti/domain` on Postgres | `d8322d498` | 3,708 passed (217 files) |
+| `web` on Postgres | `1a536a014` | in line, not run yet |
+| Every journey, desktop light, once | `207ea0ca4` | 706 passed, 13 skipped, 12 failed on pictures: 11 follow the new words, and `everything-working` followed other journeys (mended, above) |
+| The 30 specs whose pictures changed, compared | `6ce58f769`, the phone's picture beside it | light 233 passed, 1 skipped; dark 222 and 12; phone 222 and 12; none on a second try |
+
+After the domain suite ran nothing under `packages/` changed; the db suite is one round older, with the same `packages/`. The three journeys that had failed on a used database pass.
+
+**More pictures changed** than the entry above names, all by the new words, looked at against the old ones: `calling`, `converting-board`, `notification-settings`, the three `orchestrator-*-card`, all eight of `targets` (Home), `design`, `inventory-home-gm-view`, the assistants' reports and reviews, `sizing-suggestion-card`, `sizing-suggestion-builder` and `privacy-case-copy-ready`. In dark, the last run's were compared by where they differ, not opened one by one.
+
+**For the lead**
+- `main` has the new Home (#493) since this branch took it in, and the branch is more than a hundred commits behind: Home's pictures are drawn again at the join, and the two migrations here (0477, 0478) move behind `main`'s last.
+- `TodoItem` puts a thing to do's button under its words at full width on **every** phone page that has the list, Home's among them.
+- The page is still called *Agent Inbox* while its own words now say assistants. Nothing was renamed: it is not this area's.
+
 ## Review
 
 ### 24-12-2026, seat 16, lane 983: the first review
