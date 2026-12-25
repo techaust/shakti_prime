@@ -13,12 +13,13 @@ alter table order_money_settlements force row level security;
 --> statement-breakpoint
 create policy order_money_settlements_read on order_money_settlements for select to app_user, app_reader
   using (entity_id = any ((select app.entity_ids())::int[])
-         and app.order_finance_readable(sales_order_id));
+         and exists (select 1 from app.finance_readable_orders r
+                      where r.id = order_money_settlements.sales_order_id));
 --> statement-breakpoint
 revoke all on order_money_settlements
   from public, app_user, app_reader, readonly_reporter, auth_service, outbox_publisher, webhook_receiver;
 --> statement-breakpoint
-grant select on order_money_settlements to app_user, app_reader, readonly_reporter;
+grant select on order_money_settlements to app_user, app_reader;
 --> statement-breakpoint
 
 -- 2. order_money_back: what is owed back of each order, and since when. The one place it is worked

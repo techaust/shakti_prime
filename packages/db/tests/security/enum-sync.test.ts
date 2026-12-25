@@ -350,6 +350,7 @@ const PAIRS: Record<string, readonly string[]> = {
   payment_milestones_due_rule_check: MilestoneDueRuleSchema.options,
   // Only a payment due days after the invoice names its days.
   payment_milestones_due_days_check: MilestoneDueRuleSchema.extract(['days_after_invoice']).options,
+  payment_milestones_invoice_check: MilestoneDueRuleSchema.extract(['days_after_invoice']).options,
   payment_milestones_loan_gate_check: MilestoneLoanGateSchema.options,
   payment_milestones_state_check: PaymentMilestoneStateSchema.options,
   // What is paid matches the state: nothing while pending or due, part, or all.

@@ -15,7 +15,7 @@ import {
 
 /**
  * An order's money is read with `finance.read` over the order, and `app.order_finance_readable()`
- * says whether a person holds it. The policies of the four tables below ask the same of a set the
+ * says whether a person holds it. The policies of the tables below ask the same of a set the
  * planner can see into, `app.finance_readable_orders`, never the function row by row
  * (docs/04-architecture-appendix/finance.md), so this suite holds them to the function: for every role in every company, as the order's owner, as a member of
  * the owner's team, as someone else and with no team, each table shows exactly the rows whose
@@ -24,7 +24,13 @@ import {
  * a scope reads, so the function and the policies cannot be wrong together.
  */
 
-const TABLES = ['payment_milestones', 'proformas', 'reconciliation_links', 'payments'] as const;
+const TABLES = [
+  'payment_milestones',
+  'proformas',
+  'reconciliation_links',
+  'payments',
+  'order_money_settlements',
+] as const;
 type Table = (typeof TABLES)[number];
 
 /** Whom an order's lead, or a dealer's relationship, belongs to. */
@@ -170,6 +176,8 @@ async function writeOwn(): Promise<void> {
               tally_voucher_id, reconciliation_link_id, source, amount, paid_on, created_by)
             values (${id(e, s, 0x13)}, ${e}, ${account}, ${order}, ${id(e, s, 0x10)}, ${id(e, s, 6)},
               ${id(e, s, 0x12)}, 'tally_receipt', 100, '2098-04-01', ${ME})`;
+          await tx`insert into order_money_settlements (id, entity_id, sales_order_id, amount, note, created_by)
+            values (${id(e, s, 0x14)}, ${e}, ${order}, 1, 'settled in the fixture', ${ME})`;
         }
       }
     }),
@@ -359,7 +367,7 @@ describe('app.finance_readable_orders, the set the policies ask', () => {
     expect(view?.options).toEqual(['security_barrier=true']);
   });
 
-  it('is what the four read policies ask, none of them the function row by row', async () => {
+  it('is what the read policies ask, none of them the function row by row', async () => {
     const policies = await asMigrator(
       (m) => m<{ tablename: string; qual: string }[]>`
         select tablename, qual from pg_policies
@@ -416,7 +424,7 @@ describe('it fails closed', () => {
         { reader },
       );
       expect(Math.min(...before)).toBeGreaterThanOrEqual(READABLE_SHAPES * ALL_ENTITY_IDS.length);
-      expect(after).toEqual([0, 0, 0, 0, 0]);
+      expect(after).toEqual([...TABLES, 'orders'].map(() => 0));
     }
   });
 });

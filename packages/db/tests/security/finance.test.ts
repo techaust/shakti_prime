@@ -668,11 +668,7 @@ describe('finance.read and the gates', () => {
         /finance.milestones.process is required/,
       ],
       [
-        sql`select app.order_waiting_milestones(${orderId}::uuid) as x`,
-        /finance.milestones.process is required/,
-      ],
-      [
-        sql`select app.milestones_fall_due(${orderId}::uuid, '{}'::uuid[], ${INDIA_TODAY}) as x`,
+        sql`select app.orders_to_follow(${E}::smallint, null, 1) as x`,
         /finance.milestones.process is required/,
       ],
       [

@@ -303,6 +303,7 @@ describe('app_user role (docs/05-database.md §3)', () => {
     // owner, and never changed (reconciliation.test.ts).
     reconciliation_links: { i: false, u: false },
     payments: { i: false, u: false },
+    order_money_settlements: { i: false, u: false },
     // FN3: reminders are queued only by app.payment_reminder_queue(), as the table owner.
     payment_reminders: { i: false, u: false },
     // H2: needs and reservations are written only by the reservation definers, as the table
@@ -815,6 +816,8 @@ describe('app_reader role (docs/05-database.md §3, docs/03-roadmap-appendix/pha
       // The ⌘K and /orders search's candidate orders (RPT-03).
       'app.order_search_ids(text,text,integer)',
       'app.order_search_without_prices(text,integer)',
+      // The platform's morning look for payments whose day has come: ids alone.
+      'app.orders_to_follow(smallint,uuid,integer)',
       'app.orders_without_prices(uuid[])',
       'app.outbox_health(timestamp with time zone,uuid,integer)',
       // A company's package label files past their 30 days, which the hourly files sweep deletes,

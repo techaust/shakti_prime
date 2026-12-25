@@ -48,8 +48,10 @@ import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import * as ageingQ from '../../src/queries/finance/ageing';
 import * as expenseApprovalQ from '../../src/queries/finance/expense-approval';
 import * as financeDtoQ from '../../src/queries/finance/finance-dto';
+import * as giveBackQ from '../../src/queries/finance/give-back';
 import * as jobCostsQ from '../../src/queries/finance/job-costs';
 import * as orderPaymentsQ from '../../src/queries/finance/order-payments';
+import * as followQ from '../../src/queries/finance/orders-to-follow';
 import * as paymentsDueQ from '../../src/queries/finance/payments-due';
 import * as proformaPrintQ from '../../src/queries/finance/proforma-print';
 import * as reconciliationQ from '../../src/queries/finance/reconciliation';
@@ -187,6 +189,18 @@ const QUERIES: Readonly<Record<string, Query>> = {
     dto: 'ReconVoucherDto',
     run: (ctx) =>
       reconciliationQ.readReconVoucher(ctx, { entityId: 1, voucherId: waitingPurchase }),
+  },
+  listMoneyToGiveBack: {
+    dto: 'MoneyToGiveBackPageDto',
+    run: (ctx) => giveBackQ.listMoneyToGiveBack(ctx, { entityId: 1 }),
+  },
+  readOrderMoney: {
+    dto: 'OrderMoneyDto',
+    run: (ctx) => giveBackQ.readOrderMoney(ctx, { entityId: 1, orderId: PHASE5_RECORDS.order }),
+  },
+  readOrdersToFollow: {
+    dto: null,
+    run: (ctx) => followQ.readOrdersToFollow(ctx, { entityId: 1, afterId: null }),
   },
   readTallyWorkCounts: {
     dto: 'TallyWorkCountsDto',
@@ -520,6 +534,8 @@ const QUERY_MODULES = {
   proformaPrintQ,
   reconciliationQ,
   remindersQ,
+  giveBackQ,
+  followQ,
   stockValuationQ,
   tallyWorkQ,
   attendanceQ,

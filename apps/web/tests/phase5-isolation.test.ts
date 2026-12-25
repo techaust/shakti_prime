@@ -316,6 +316,8 @@ describe('each Phase 5 worker route refuses a call without QStash’s signature'
     Record<string, () => Promise<{ POST: (request: Request) => Promise<Response> }>>
   > = {
     'workers/finance/reminders': () => import('../src/app/api/v1/workers/finance/reminders/route'),
+    'workers/finance/payments-due': () =>
+      import('../src/app/api/v1/workers/finance/payments-due/route'),
     'workers/hr/incentives/close': () =>
       import('../src/app/api/v1/workers/hr/incentives/close/route'),
   };

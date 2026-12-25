@@ -192,7 +192,7 @@ const SAFE: Readonly<Record<string, string>> = {
     documents.trial.set documents.intake.view tally.connector.map tally.connector.unmap
     tally.connector.retire_key tally.connector.revoke tally.release.publish
     procurement.po.pdf.request procurement.reorder_rule.remove hr.employee.deactivate
-    finance.recon.unlink finance.stock_valuation.revise admin.flag.set field.device.revoke
+    finance.recon.unlink finance.order.money.unsettle finance.stock_valuation.revise admin.flag.set field.device.revoke
     crm.loan.gates.waive crm.lender.update projects.qc.submit hr.attendance.review
     projects.unavailability.remove projects.survey.save projects.survey.photo.add
     projects.survey.photo.remove projects.sla.dismiss hr.salary_sheet.download

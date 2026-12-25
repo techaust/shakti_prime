@@ -78,9 +78,9 @@ describe('chooseMatch (question 5 (a))', () => {
     });
   });
 
-  it('links a receipt only at or below what the order still owes', () => {
+  it('links a credit note only at or below what the order still owes, and nothing not planned', () => {
     expect(chooseMatch(receipt('10000.00'), [candidate()]).matched).toBe(true);
-    expect(chooseMatch(receipt('10000.01'), [candidate()])).toEqual({
+    expect(chooseMatch({ ...receipt('10000.01'), type: 'credit_note' }, [candidate()])).toEqual({
       matched: false,
       why: 'over_balance',
     });

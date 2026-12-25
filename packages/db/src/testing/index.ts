@@ -687,6 +687,7 @@ export const ENTITY_TABLES = [
   // finance.read over the order and written only by the reconciliation definers
   // (docs/03-roadmap-appendix/phase5.md §7.1)
   'reconciliation_links',
+  'order_money_settlements',
   'payments',
   // FN3: a milestone's payment reminders, read with finance.read over the order
   // (docs/03-roadmap-appendix/phase5.md §7.2)

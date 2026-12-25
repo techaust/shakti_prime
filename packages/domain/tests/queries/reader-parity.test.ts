@@ -410,6 +410,9 @@ import {
   searchReconOrders,
   searchReconTargets,
   listLinkedVouchers,
+  listMoneyToGiveBack,
+  readOrderMoney,
+  readOrdersToFollow,
   listReconQueue,
   readReconVoucher,
 } from '../../src/queries/finance/reconciliation';
@@ -1177,6 +1180,9 @@ const QUERIES: Record<string, (ctx: RequestContext) => Promise<unknown>> = {
   readSalarySheetStaff: (ctx) => readSalarySheetStaff(ctx, { entityId: 1, month: '2026-01' }),
   readSalarySheetContent: (ctx) => readSalarySheetContent(ctx, { entityId: 1, sheetId: newId() }),
   listLinkedVouchers: (ctx) => listLinkedVouchers(ctx, { entityId: 1, limit: 20 }),
+  listMoneyToGiveBack: (ctx) => listMoneyToGiveBack(ctx, { entityId: 1, limit: 20 }),
+  readOrderMoney: (ctx) => readOrderMoney(ctx, { entityId: 1, orderId: newId() }),
+  readOrdersToFollow: (ctx) => readOrdersToFollow(ctx, { entityId: 1, afterId: null }),
   searchReconTargets: (ctx) =>
     searchReconTargets(ctx, { entityId: 1, number: 'SS/SO/2026-27/0001' }),
   searchReconOrders: (ctx) => searchReconOrders(ctx, { entityId: 1, q: 'SO/20' }),

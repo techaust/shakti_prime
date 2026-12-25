@@ -313,6 +313,13 @@ export const PHASE5_TABLES = {
     gate: 'finance.read over the order',
     appendOnly: true,
   },
+  // fu-goods-and-money: what Accounts did with money an order has no use for.
+  order_money_settlements: {
+    slice: 'TC3',
+    read: FINANCE_READ,
+    gate: 'finance.read over the order',
+    appendOnly: true,
+  },
   // FN4: the month-end stock valuation checks.
   stock_valuation_checks: {
     slice: 'FN4',
@@ -495,6 +502,12 @@ export const PHASE5_VIEWS = {
     /** A purchase's row (`restricted`), read from `tally_purchase_vouchers`: its rate too. */
     restrictedRow: allOf(TALLY_READ, RATE_READ),
     gate: 'finance.read for the company; a purchase row with procurement.rate.read as well',
+  },
+  order_money_back: {
+    slice: 'TC3',
+    read: FINANCE_READ,
+    restrictedRow: null,
+    gate: 'finance.read over the order',
   },
 } as const;
 
@@ -783,10 +796,10 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: APP,
     callers: anyOf(MILESTONES, grant('finance.payment.write', 'entity')),
   },
-  'app.order_waiting_milestones(uuid)': {
+  'app.orders_to_follow(smallint,uuid,integer)': {
     slice: 'FN1',
     kind: 'definer',
-    pools: APP,
+    pools: BOTH,
     callers: MILESTONES,
   },
   'app.record_order_milestones(uuid,uuid,jsonb)': {
@@ -796,12 +809,6 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     callers: anyOf(MILESTONES, grant('finance.payment.write', 'entity')),
   },
   'app.record_order_milestone_failure(uuid,text)': {
-    slice: 'FN1',
-    kind: 'definer',
-    pools: APP,
-    callers: MILESTONES,
-  },
-  'app.milestones_fall_due(uuid,uuid[],date)': {
     slice: 'FN1',
     kind: 'definer',
     pools: APP,
@@ -892,11 +899,35 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
   },
   'app.recon_commission(uuid)': { slice: 'TC3', kind: 'definer', pools: APP, callers: RECONCILER },
   'app.recon_link(jsonb)': { slice: 'TC3', kind: 'definer', pools: APP, callers: RECONCILER },
-  'app.recon_milestones_fall_due(uuid,jsonb)': {
+  // fu-goods-and-money: an order's payments follow its goods, its invoices and the day.
+  'app.order_payments_follow(uuid,jsonb)': {
     slice: 'TC3',
     kind: 'definer',
     pools: APP,
     callers: RECONCILER,
+  },
+  'app.order_ready_on(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_installed_on(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.order_sales(uuid)': { slice: 'TC3', kind: 'internal' },
+  'app.recon_link_payments(uuid)': { slice: 'TC3', kind: 'internal' },
+  // fu-goods-and-money: money to give back, settled by a person who sees to payments.
+  'app.order_money_owed(uuid)': {
+    slice: 'TC3',
+    kind: 'definer',
+    pools: APP,
+    callers: allOf(PERSON, grant('finance.payment.write', 'entity')),
+  },
+  'app.order_money_settle(uuid,uuid,numeric,text)': {
+    slice: 'TC3',
+    kind: 'definer',
+    pools: APP,
+    callers: allOf(PERSON, grant('finance.payment.write', 'entity')),
+  },
+  'app.order_money_unsettle(uuid,uuid,text)': {
+    slice: 'TC3',
+    kind: 'definer',
+    pools: APP,
+    callers: allOf(PERSON, grant('finance.payment.write', 'entity')),
   },
   'app.recon_order(uuid,boolean)': {
     slice: 'TC3',
@@ -1493,6 +1524,7 @@ export const PHASE5_ROUTES: Readonly<
   'connector/tally/snapshot': { slice: 'TC2', auth: 'connector' },
   'pay/qr/[token]': { slice: 'FN3', auth: 'signed_address' },
   'workers/finance/reminders': { slice: 'FN3', auth: 'qstash' },
+  'workers/finance/payments-due': { slice: 'FN1', auth: 'qstash' },
   'workers/hr/incentives/close': { slice: 'HR3', auth: 'qstash' },
 };
 
@@ -1809,7 +1841,7 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   TallyWorkCountsDto: {
     slice: 'TC3',
-    fields: words('entityId heldChecks matched months monthsToRecord oldest toMatch'),
+    fields: words('entityId heldChecks matched months monthsToRecord oldest toGiveBack toMatch'),
   },
   TallyLastReadDto: { slice: 'TC3', fields: words('book entityId lastReadAt') },
   ReconQueuePageDto: {
@@ -1822,8 +1854,17 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
   },
   LinkedVoucherPageDto: {
     slice: 'TC3',
-    fields: words(`amount applied entityId items linkId linkedAt method nextCursor orderId partyName
-      refType soNo type voucherDate voucherId voucherNo`),
+    fields: words(`amount applied entityId items linkId linkedAt method nextCursor orderId over
+      partyName refType soNo type voucherDate voucherId voucherNo`),
+  },
+  MoneyToGiveBackPageDto: {
+    slice: 'TC3',
+    fields: words(`accountId customerName items left linkId nextCursor orderId orderState owed rests
+      since soNo voucherDate voucherId voucherNo`),
+  },
+  OrderMoneyDto: {
+    slice: 'TC3',
+    fields: words('amount at byName canSettle id note orderId owed settlements since takenBack'),
   },
   ReconCandidateDto: {
     slice: 'TC3',

@@ -187,6 +187,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   // TC3 reconciliation.
   reconciliation_links: 'x.id::text',
   payments: 'x.id::text',
+  order_money_settlements: 'x.id::text',
   // FN4 stock valuation reconciliation.
   stock_valuation_checks: 'x.id::text',
   // FN3 collections.
@@ -357,6 +358,9 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // TC3: a voucher's link and its payment name the voucher, the order and the milestone.
       await tx`alter table payments disable trigger payments_append_only`;
       await tx`alter table reconciliation_links disable trigger reconciliation_links_append_only`;
+      await tx`alter table order_money_settlements disable trigger order_money_settlements_append_only`;
+      await tx`delete from order_money_settlements where id::text like ${like}`;
+      await tx`alter table order_money_settlements enable trigger order_money_settlements_append_only`;
       await tx`delete from payments where id::text like ${like}`;
       await tx`delete from reconciliation_links where id::text like ${like}`;
       await tx`alter table payments enable trigger payments_append_only`;
@@ -864,6 +868,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     // TC3 reconciliation.
     reconciliation_links: [],
     payments: [],
+    order_money_settlements: [],
     // FN4 stock valuation reconciliation.
     stock_valuation_checks: [],
     // FN3 collections.
@@ -1869,6 +1874,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
         const only = [e];
         rows.reconciliation_links.push({ key: link, entities: only });
         rows.payments.push({ key: payment, entities: only });
+        // What was settled of money the order had no use for.
+        const settled = per(e, 0xf7);
+        await tx`insert into order_money_settlements (id, entity_id, sales_order_id, amount, note, created_by)
+          values (${settled}, ${e}, ${leadOrder}, 1.00, 'matrix settlement', ${ownerId})`;
+        rows.order_money_settlements.push({ key: settled, entities: only });
       }
 
       // FN4: per company a month's stock valuation check, of a month no suite records.

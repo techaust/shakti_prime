@@ -1025,6 +1025,26 @@ export const PEOPLE_ONLY_INPUTS: Record<string, unknown> = {
     shown: { version: 1, amount: '1000.00', owed: '1000.00' },
   },
   'finance.recon.unlink': { entityId: 1, voucherId: newId(), linkId: newId() },
+  // fu-goods-and-money: money to give back is people's to settle or to take to another order.
+  'finance.recon.link_rest': {
+    entityId: 1,
+    voucherId: newId(),
+    linkId: newId(),
+    orderId: newId(),
+    seen: { left: '100.00', owed: '1000.00' },
+  },
+  'finance.order.money.settle': {
+    entityId: 1,
+    orderId: newId(),
+    amount: '100.00',
+    note: 'Sent back to the bank account',
+    seen: { owed: '100.00' },
+  },
+  'finance.order.money.unsettle': {
+    entityId: 1,
+    settlementId: newId(),
+    note: 'Recorded by mistake',
+  },
   // FN3: the ageing view's audited download.
   'finance.ageing.export': { entityId: 1, kind: 'all' },
   // H4: a stock report's audited download.

@@ -425,7 +425,19 @@ function functionsOfPhase5Migrations(): string[] {
       if (m[1] !== undefined) names.add(`app.${m[1]}`);
     }
   }
-  return [...names].sort();
+  // One a later migration dropped, and none made again, is no more.
+  const standing = new Map<string, boolean>();
+  for (const file of readdirSync(MIGRATIONS)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()) {
+    const text = readFileSync(`${MIGRATIONS}${file}`, 'utf8');
+    for (const m of text.matchAll(
+      /(create\s+(?:or\s+replace\s+)?|drop\s+)function\s+(?:if\s+exists\s+)?app\.([a-z0-9_]+)\s*\(/gi,
+    )) {
+      standing.set(`app.${m[2] ?? ''}`, !(m[1] ?? '').toLowerCase().startsWith('drop'));
+    }
+  }
+  return [...names].filter((name) => standing.get(name) !== false).sort();
 }
 
 const eventGaps = (types: readonly string[]): string[] =>
@@ -833,6 +845,7 @@ describe('no request role writes beyond a table’s own insert rule (point 2)', 
         'job_budgets',
         'job_cost_entries',
         'payment_reminders',
+        'order_money_settlements',
         'payments',
         'reconciliation_links',
         'salary_sheet_lines',
@@ -1086,7 +1099,6 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
       }),
   },
   'app.notice_finance_people(smallint,uuid)': { p_order: () => uuid(SWEEP_RECORDS.unplannedOrder) },
-  'app.order_waiting_milestones(uuid)': { p_order: () => uuid(SWEEP_RECORDS.order) },
   'app.payment_reminder_queue(uuid,date,smallint[],jsonb,text)': { p_values: () => json([]) },
   'app.recon_candidates(smallint,text,text)': {
     p_buyer_order_no: () => sql`${SWEEP_ORDER_NO}::text`,
@@ -1104,10 +1116,27 @@ const ARGUMENTS: Readonly<Record<string, Readonly<Record<string, () => SQL>>>> =
         applied: 0,
       }),
   },
-  'app.recon_milestones_fall_due(uuid,jsonb)': {
+  // The fixture's payment that waits though its order is confirmed, brought due from that day.
+  'app.order_payments_follow(uuid,jsonb)': {
     p_order: () => uuid(SWEEP_RECORDS.order),
-    p_rows: () => json([{ id: SWEEP_RECORDS.waitingPayment, dueOn: '2020-01-01' }]),
+    p_rows: () => sql`(
+      select jsonb_agg(jsonb_build_object('id', m.id, 'isNew', false, 'seq', m.seq, 'splitFrom', null,
+               'amount', m.amount::text, 'state', 'due', 'invoiceLinkId', null,
+               'dueOn', (so.confirmed_at at time zone 'Asia/Kolkata')::date))
+        from payment_milestones m join sales_orders so on so.id = m.sales_order_id
+       where m.id = ${SWEEP_RECORDS.waitingPayment}::uuid)`,
   },
+  'app.order_money_owed(uuid)': { p_order: () => uuid(SWEEP_RECORDS.cancelledOrder) },
+  'app.order_money_settle(uuid,uuid,numeric,text)': {
+    p_order: () => uuid(SWEEP_RECORDS.cancelledOrder),
+    p_id: () => uuid(newId()),
+  },
+  // The entity matrix's settlement.
+  'app.order_money_unsettle(uuid,uuid,text)': {
+    p_settlement: () => uuid(matrixId(1, 0xf7)),
+    p_id: () => uuid(newId()),
+  },
+  'app.orders_to_follow(smallint,uuid,integer)': { p_after: () => sql`null::uuid` },
   'app.recon_undo(jsonb)': {
     p_undo: () => json({ linkId: PHASE5_RECORDS.link, undoId: newId(), reason: 'altered' }),
   },
@@ -1304,6 +1333,10 @@ const call = (
  * guard that shows a principal their rule names was let through, by its SQLSTATE and message.
  */
 const PAST_GUARD: Readonly<Record<string, readonly { code: string; message: RegExp }[]>> = {
+  // The fixture's cancelled order has no money to give back.
+  'app.order_money_settle(uuid,uuid,numeric,text)': [
+    { code: '23514', message: /no more is settled than is owed back/ },
+  ],
   'app.incentive_cancel(jsonb)': [
     {
       code: '23514',

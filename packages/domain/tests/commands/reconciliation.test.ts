@@ -517,10 +517,11 @@ describe('finance.recon.match: the platform links only a unique match (question 
     expect(await linkOf(213)).toMatchObject([{ sales_order_id: merged.id }]);
   });
 
-  it('queues a receipt above what the order still owes, and one that names nothing', async () => {
+  // A receipt that names its order and is more pays what is owed (give-back.test.ts).
+  it('queues a credit note above what the order still owes, and a receipt that names nothing', async () => {
     const o = await order();
     await send(
-      voucher(5, 'receipt', '10000.01', { buyerOrderNo: o.soNo }),
+      voucher(5, 'credit_note', '10000.01', { buyerOrderNo: o.soNo }),
       voucher(6, 'receipt', '100.00', { buyerOrderNo: 'NOT AN ORDER' }),
     );
     expect(await reconcile()).toMatchObject({ linked: 0, queued: 2 });
@@ -716,13 +717,13 @@ describe('finance.recon.link and finance.recon.unlink (Accounts, from the review
     });
   });
 
-  it('refuses a receipt above what the order still owes', async () => {
+  it('refuses a receipt for an order that owes nothing', async () => {
     const small = await order();
     await asMigrator(
       (
         m,
       ) => m`update payment_milestones set state = 'waived', waived_at = now(), waived_by = ${accounts.id},
-                 waive_reason = 'test' where id = ${small.advance}`,
+                 waive_reason = 'test' where sales_order_id = ${small.id}`,
     );
     expect(await failure(accounts, linkVoucher, await input(small.id))).toEqual({
       code: 'conflict',

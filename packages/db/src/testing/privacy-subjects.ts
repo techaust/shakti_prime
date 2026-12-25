@@ -427,6 +427,10 @@ async function customer(
     values (${payment}, 1, ${ids.account}, ${ids.order}, ${ids.milestone}, ${ids.voucher}, ${ids.link},
             'tally_receipt', 1.00, '2098-04-02', ${o})`;
   add(rows, 'payments', payment);
+  const settled = newId();
+  await tx`insert into order_money_settlements (id, entity_id, sales_order_id, amount, note, created_by)
+    values (${settled}, 1, ${ids.order}, 1.00, ${marker}, ${o})`;
+  add(rows, 'order_money_settlements', settled);
   const ledger = newId();
   await tx`insert into tally_ledgers (id, entity_id, tally_company, connector_id, guid, alter_id, name,
                                       parent, gstin, opening_balance, closing_balance, as_of, received_at,
