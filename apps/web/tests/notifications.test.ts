@@ -529,11 +529,15 @@ describe('a push whose notice ends before it leaves', () => {
       (m) => m<{ id: string }[]>`select id from call_dispositions
         where entity_id is null and next_action = 'retry' and archived_at is null limit 1`,
     );
-    await executeCommand(person, { entityIds: [1] }, logCall, {
-      entityId: 1,
-      opportunityId: called.id,
-      dispositionId: outcome?.id,
-    });
+    // At noon in India today: a call is logged for a start in calling hours only.
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    await executeCommand(
+      person,
+      { entityIds: [1] },
+      logCall,
+      { entityId: 1, opportunityId: called.id, dispositionId: outcome?.id },
+      { now: new Date(`${day}T12:00:00+05:30`) },
+    );
     const sender = fakePushSender();
     for (const { batch } of [called, waiting]) {
       await deliverNoticeBatch(workers, batch, { requestId: 'ended', sender });

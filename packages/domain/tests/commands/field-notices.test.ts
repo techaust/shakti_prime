@@ -80,6 +80,7 @@ async function removeRows(): Promise<void> {
       const projects = tx`select id from projects where id::text like ${`${P}%`}`;
       await tx`delete from notifications where subject_id in (${projects})`;
       await tx`delete from schedule_slots where project_id in (${projects})`;
+      await tx`delete from unavailability where id::text like ${`${P}%`}`;
       await tx`delete from qc_inspections where project_id in (${projects})`;
       await tx`delete from dispatches where id::text like ${`${P}%`}`;
       await tx`delete from crew_members where crew_id::text like ${`${P}%`}`;
@@ -467,20 +468,32 @@ describe('visit_person_away: leave approved over a visit, told to whoever looks 
   it('tells its owner once a visit and leave, and names nobody', async () => {
     const project = await makeProject([eng]);
     const slotId = await makeSlot(project, { engineerId: eng.id }, 'confirmed');
+    // The time away the platform writes for a leave, over the visit.
+    const away = async () => {
+      const id = nextId();
+      await asMigrator((m) =>
+        m.begin(async (tx) => {
+          await tx`set local session_replication_role = replica`;
+          await tx`insert into unavailability (id, entity_id, person_id, starts_at, ends_at, kind, created_by)
+            values (${id}, ${E}, ${eng.id}, ${START}, ${LATER}, 'leave', ${pm.id})`;
+        }),
+      );
+      return id;
+    };
     const event = {
       event: 'projects.visit.person_away',
       entityId: E,
       eventId: newId(),
       slotId,
       projectId: project.id,
-      awayId: newId(),
+      awayId: await away(),
     } as const;
     const batch = await notify(event);
     expect(batch.notices.map((n) => [n.userId, n.type, n.subjectId, n.payload])).toEqual([
       [pm.id, 'visit_person_away', project.id, {}],
     ]);
     expect((await notify({ ...event, eventId: newId() })).notices).toEqual([]);
-    expect((await notify({ ...event, awayId: newId() })).notices).toHaveLength(1);
+    expect((await notify({ ...event, awayId: await away() })).notices).toHaveLength(1);
     expect(await noticesOf(project.id, 'visit_person_away')).toEqual([pm.id, pm.id]);
   });
 });

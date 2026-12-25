@@ -35,8 +35,10 @@ import {
 import { releaseCredit } from '../../src/commands/sales/release-credit';
 import { databaseNoticeEnder } from '../../src/notifications/notice-ends';
 import { istMinute } from '../../src/notifications/push-plan';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { countNotices, listNotices, noticePushDue } from '../../src/queries/notifications/notices';
 import { heldCommand, meets } from '../held-command';
+import { asShown } from '../sales-shown';
 
 // How a notice ends when people work (docs/runs/phase7/fu-next-person.md, cut 1): the real commands, each
 // in its own transaction, and the notify worker beside them. A call ends the lead's notice as it is
@@ -107,7 +109,10 @@ const callInput = (leadId: string) => ({
   opportunityId: leadId,
   dispositionId: outcome,
 });
-const call = (who: Principal, leadId: string) => run(who, logCall, callInput(leadId));
+/** Noon in India today: a call is logged for a start in calling hours, whenever the suite runs. */
+const NOON = new Date(`${istCalendarDate(new Date())}T12:00:00+05:30`);
+const call = (who: Principal, leadId: string) =>
+  executeCommand(who, { entityIds: [E] }, logCall, callInput(leadId), { now: NOON });
 
 /** The assignments of leads as the outbox holds them, given to the notify worker as they came. */
 async function assignedEvents(leadIds: readonly string[], ownerId: string) {
@@ -141,7 +146,7 @@ const count = (who: Principal): Promise<number> =>
   executeQuery(who, { entityIds: [E] }, (c) => countNotices(c)).then((r) => r.unread);
 
 /** The ender of the real runner, for a command a test holds open. */
-const live = { notices: databaseNoticeEnder };
+const live = { notices: databaseNoticeEnder, now: NOON };
 
 class Undo extends Error {}
 
@@ -282,11 +287,12 @@ describe('the act ends the notice', () => {
       (await list(who)).filter((n) => n.subjectId === order).map((n) => n.endedAt !== null);
     await held();
     expect([await of(executive), await of(converter)]).toEqual([[false], [false]]);
-    await run(executive, releaseCredit, {
-      entityId: E,
-      orderId: order,
-      reason: 'The dealer paid today',
-    });
+    const release = { entityId: E, orderId: order, reason: 'The dealer paid today' };
+    await run(
+      executive,
+      releaseCredit,
+      await asShown(executive, { entityIds: [E] }, releaseCredit, release),
+    );
     expect([await of(executive), await of(converter)]).toEqual([[true], [true]]);
     // The event of the hold comes again after its release: nothing.
     expect((await held()).notices).toEqual([]);
