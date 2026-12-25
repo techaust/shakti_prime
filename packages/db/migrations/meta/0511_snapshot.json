@@ -1,5 +1,5 @@
 {
-  "id": "7483e128-a2ef-4b99-a836-11d18c43a8a3",
+  "id": "e5d576d5-fc71-4886-8fbe-c081adcdddc2",
   "prevId": "6394e51a-00c3-4eb4-806b-f676f2136b1d",
   "version": "7",
   "dialect": "postgresql",
@@ -22749,24 +22749,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "split_from": {
-          "name": "split_from",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoice_link_id": {
-          "name": "invoice_link_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invoiced_on": {
-          "name": "invoiced_on",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
         "waived_at": {
           "name": "waived_at",
           "type": "timestamp with time zone",
@@ -22849,44 +22831,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "payment_milestones_no_day_idx": {
-          "name": "payment_milestones_no_day_idx",
-          "columns": [
-            {
-              "expression": "entity_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "sales_order_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"payment_milestones\".\"due_on\" is null and \"payment_milestones\".\"state\" in ('pending', 'part_paid')",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "payment_milestones_invoice_link_idx": {
-          "name": "payment_milestones_invoice_link_idx",
-          "columns": [
-            {
-              "expression": "invoice_link_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"payment_milestones\".\"invoice_link_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -22896,32 +22840,6 @@
           "tableTo": "entities",
           "columnsFrom": [
             "entity_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_milestones_split_from_payment_milestones_id_fk": {
-          "name": "payment_milestones_split_from_payment_milestones_id_fk",
-          "tableFrom": "payment_milestones",
-          "tableTo": "payment_milestones",
-          "columnsFrom": [
-            "split_from"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "payment_milestones_invoice_link_id_reconciliation_links_id_fk": {
-          "name": "payment_milestones_invoice_link_id_reconciliation_links_id_fk",
-          "tableFrom": "payment_milestones",
-          "tableTo": "reconciliation_links",
-          "columnsFrom": [
-            "invoice_link_id"
           ],
           "columnsTo": [
             "id"
@@ -23020,11 +22938,7 @@
       "checkConstraints": {
         "payment_milestones_seq_check": {
           "name": "payment_milestones_seq_check",
-          "value": "\"payment_milestones\".\"seq\" between 1 and 200"
-        },
-        "payment_milestones_invoice_check": {
-          "name": "payment_milestones_invoice_check",
-          "value": "(\"payment_milestones\".\"invoice_link_id\" is null) = (\"payment_milestones\".\"invoiced_on\" is null)\n       and (\"payment_milestones\".\"due_rule\" = 'days_after_invoice' or (\"payment_milestones\".\"invoice_link_id\" is null and \"payment_milestones\".\"split_from\" is null))"
+          "value": "\"payment_milestones\".\"seq\" between 1 and 10"
         },
         "payment_milestones_key_check": {
           "name": "payment_milestones_key_check",
@@ -48714,6 +48628,33 @@
           ],
           "isUnique": false,
           "where": "\"whatsapp_threads\".\"needs_reply\"",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "whatsapp_threads_entity_latest_idx": {
+          "name": "whatsapp_threads_entity_latest_idx",
+          "columns": [
+            {
+              "expression": "entity_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "(case when \"last_inbound_at\" is null then \"created_at\" else \"last_inbound_at\" end)",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
           "concurrently": false,
           "method": "btree",
           "with": {}

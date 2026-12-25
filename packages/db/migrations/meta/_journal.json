@@ -3582,29 +3582,64 @@
     {
       "idx": 511,
       "version": "7",
-      "when": 1798197748478,
-      "tag": "0511_fu_goods_money_payments",
+      "when": 1798188486754,
+      "tag": "0511_vs_leads_chats_index",
       "breakpoints": true
     },
     {
       "idx": 512,
       "version": "7",
-      "when": 1798197807087,
-      "tag": "0512_fu_goods_money_follow_rls",
+      "when": 1798188487754,
+      "tag": "0512_vs_systems_truth",
       "breakpoints": true
     },
     {
       "idx": 513,
       "version": "7",
-      "when": 1798198562637,
-      "tag": "0513_fu_goods_money_give_back",
+      "when": 1798188488754,
+      "tag": "0513_vs_systems_truth_rls",
       "breakpoints": true
     },
     {
       "idx": 514,
       "version": "7",
+      "when": 1798188489754,
+      "tag": "0514_order_views_without_prices_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1798188490754,
+      "tag": "0515_credit_release_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1798197748478,
+      "tag": "0516_fu_goods_money_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 517,
+      "version": "7",
+      "when": 1798197807087,
+      "tag": "0517_fu_goods_money_follow_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 518,
+      "version": "7",
+      "when": 1798198562637,
+      "tag": "0518_fu_goods_money_give_back",
+      "breakpoints": true
+    },
+    {
+      "idx": 519,
+      "version": "7",
       "when": 1798198577338,
-      "tag": "0514_fu_goods_money_give_back_rls",
+      "tag": "0519_fu_goods_money_give_back_rls",
       "breakpoints": true
     }
   ]

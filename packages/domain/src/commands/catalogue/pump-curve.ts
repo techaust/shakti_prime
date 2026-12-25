@@ -49,18 +49,16 @@ export const setPumpCurve = defineCommand({
       .from(pc)
       .where(eq(pc.itemId, item.id))
       .orderBy(asc(pc.flowLph));
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        // As its page writes them, so that a point that did not change looks the same.
-        now: {
-          curve: before.map((p) => ({ flowLph: trimZeros(p.flowLph), headM: trimZeros(p.headM) })),
-        },
-        dto: PumpCurveAsRead,
-        // A curve is written whole, so any point says whose it is.
-        by: { id: before[0]?.by, at: before[0]?.at },
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      // As its page writes them, so that a point that did not change looks the same.
+      now: {
+        curve: before.map((p) => ({ flowLph: trimZeros(p.flowLph), headM: trimZeros(p.headM) })),
+      },
+      dto: PumpCurveAsRead,
+      // A curve is written whole, so any point says whose it is.
+      by: { id: before[0]?.by, at: before[0]?.at },
+    });
     await ctx.tx.delete(pc).where(eq(pc.itemId, item.id));
     await ctx.tx.insert(pc).values(
       input.points.map((p) => ({

@@ -1,6 +1,7 @@
 import { newId } from '@shakti/contracts';
 import { asMigrator } from '@shakti/db/testing';
 import type { AnyCommand } from '../src/command/define-command';
+import { asJustRead } from './as-just-read';
 
 // A visit is moved, cancelled and booked, and a crew changed, only from a page that says what it
 // showed (`seen`). A test that is not about that presses from a page opened just now.
@@ -80,6 +81,6 @@ export async function asShownNow(command: AnyCommand, input: unknown): Promise<u
         ? input
         : { ...given, seen: await crewNow(given.crewId) };
     default:
-      return input;
+      return asJustRead(command.name, input);
   }
 }

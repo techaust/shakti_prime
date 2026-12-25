@@ -8,10 +8,13 @@ import { FailedPart } from './home-part';
  */
 export async function LeavingPart({
   companies,
+  selfId,
   managesPeople,
   keepsStaffList,
 }: {
   companies: Readonly<Record<number, string>>;
+  /** The reader. */
+  selfId: string;
   /** `admin.users.write` in every company viewed, as People asks. */
   managesPeople: boolean;
   /** `hr.employee.write` in every company viewed, as the staff list asks. */
@@ -26,7 +29,9 @@ export async function LeavingPart({
   if (!closed.ok) return <FailedPart part="leaving" failure={closed} />;
   return (
     <>
-      {left === undefined ? null : <LeftSignIns left={left.data} companies={companies} />}
+      {left === undefined ? null : (
+        <LeftSignIns left={left.data} companies={companies} selfId={selfId} />
+      )}
       <ClosedLastNight
         closed={closed.data}
         companies={companies}

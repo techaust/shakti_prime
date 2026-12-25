@@ -4,9 +4,12 @@
 // quotes, 200 dealers with credit entries, 600 targets) and prints `EXPLAIN (ANALYZE, BUFFERS)`
 // for the progress definer, the target in force, the history, the pipeline by stage, the response
 // times, the month's sales and the dealer credit counts, run under the policies as the callers,
-// team lead, General Manager, Executive and Accounts run them. Everything it made is removed at
+// team lead, General Manager, Executive and Accounts run them. The grid of the Targets page
+// (docs/runs/phase7/vs-insight.md) is explained statement by statement, and timed over 100 runs on
+// both pools, as the team lead, the General Manager and the Executive. Everything it made is removed at
 // the end. Local database only (prepareDatabase refuses any other host). Not part of CI.
 import { newId, type Principal } from '@shakti/contracts';
+import type { RequestContext } from '@shakti/db';
 import {
   asMigrator,
   asPrincipal,
@@ -25,6 +28,8 @@ import {
   responseTimeSql,
   salesThisMonthSql,
 } from '../../src/queries/home/home';
+import { explainQuery } from './job-costs-explain';
+import { timed } from './finance-volume';
 import { dealerPositionsSql } from '../../src/queries/sales/dealer-credit';
 import { periodBounds, periodStartOn } from '../../src/sales/targets';
 import { teamQueueCountsSql } from '../../src/queries/calls/call-queue';
@@ -32,6 +37,7 @@ import {
   effectiveTargetsSql,
   targetActualsSql,
   targetHistorySql,
+  targetsGrid,
   teamActualsSql,
   currentStarts,
 } from '../../src/queries/sales/targets';
@@ -67,6 +73,8 @@ async function clean() {
       await tx`alter table targets disable trigger targets_append_only`;
       await tx`delete from targets where team_id in (select id from teams where name = 'EXPLT team')`;
       await tx`alter table targets enable trigger targets_append_only`;
+      // Two live teams never share a name, and a team is never deleted: an earlier run's steps aside.
+      await tx`update teams set name = 'EXPLT earlier ' || id where name = 'EXPLT team'`;
       await tx`alter table calls disable trigger calls_append_only`;
       await tx`delete from calls where opportunity_id in (select id from opportunities where owner_id in (select id from principals where display_name like 'EXPLT %'))`;
       await tx`alter table calls enable trigger calls_append_only`;
@@ -153,7 +161,7 @@ async function main() {
     await m`insert into dealer_outstanding (id, entity_id, account_id, outstanding, as_of, entered_by)
       select gen_random_uuid(), ${E}, a.id, 5000, (now() at time zone 'Asia/Kolkata')::date, ${exec.id} from accounts a where a.name like 'EXPLT account %' and a.type = 'dealer'`;
     await m`insert into targets (id, entity_id, scope, subject_id, team_id, metric, period, starts_on, value, set_by)
-      select gen_random_uuid(), ${E}, 'caller', (${ids}::uuid[])[1 + g % 25], ${team}, (array['calls','qualified','orders','kw'])[1 + g % 4],
+      select app.uuid_v7(), ${E}, 'caller', (${ids}::uuid[])[1 + g % 25], ${team}, (array['calls','qualified','orders','kw'])[1 + g % 4],
              'day', date '2026-01-01' + (g % 150), 10 + g % 50, ${exec.id}
         from generate_series(1, 600) g`;
     await m`analyze`;
@@ -189,6 +197,16 @@ async function main() {
     caller,
     effectiveTargetsSql(E, 'caller', [caller.id], starts),
   );
+  for (const [who, name] of [
+    [lead, 'team lead'],
+    [gm, 'GM'],
+    [exec, 'Executive'],
+  ] as const) {
+    const label = `the grid of this month, the ${name}`;
+    const grid = (ctx: RequestContext) => targetsGrid(ctx, { entityId: E }, NOW);
+    await explainQuery(label, who, false, grid);
+    for (const reader of [false, true]) await timed(label, who, reader, grid);
+  }
   await explain('history, the team lead', lead, targetHistorySql(E, 30));
   await explain('history, the GM', gm, targetHistorySql(E, 30));
   await explain('home queue counts, a caller', caller, teamQueueCountsSql([caller.id], [E], NOW));

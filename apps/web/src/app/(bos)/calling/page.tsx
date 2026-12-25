@@ -2,14 +2,21 @@ import { Button } from '@shakti/ui';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
-import { listCallQueue, listTeamQueues, loadCallLead } from '../../../actions/calling';
+import { listCallQueue, listTeamQueues, loadCallingTeam } from '../../../actions/calling';
+import { loadLeadPage } from '../../../actions/leads-page';
 import { CallingScreen } from '../../../components/calling/calling-screen';
 import { TeamQueues } from '../../../components/calling/team-queues';
-import { FailureMessage } from '../../../components/screens/failure';
+import { PartFailure } from '../../../components/calling/signal';
 import { Page } from '../../../components/shell/page';
 import { navRequires } from '../../../nav';
 import { companyNames, screenAccess, screenTitle } from '../../../screens/access';
-import { memberOf, memberTeamInput, queueInput } from '../../../screens/calling';
+import {
+  inShownOrder,
+  memberOf,
+  memberTeamInput,
+  MY_CALLS_HREF,
+  queueInput,
+} from '../../../screens/calling';
 import { isInTeam } from '../../../screens/in-team';
 import { firstFailure } from '../../../screens/result';
 
@@ -19,32 +26,11 @@ export async function generateMetadata(): Promise<Metadata> {
   return screenTitle(navRequires('calling'), (await getTranslations('calling'))('title'));
 }
 
-/** My queue or My team, for a caller who may see the team's queues. */
-async function ViewSwitch({ current }: { current: 'queue' | 'team' }) {
-  const t = await getTranslations('calling');
-  const link = (view: 'queue' | 'team') => (
-    <Button asChild variant={current === view ? 'secondary' : 'ghost'}>
-      <Link
-        href={view === 'queue' ? '/calling' : '/calling?view=team'}
-        aria-current={current === view ? 'page' : undefined}
-      >
-        {view === 'queue' ? t('myQueue') : t('myTeam')}
-      </Link>
-    </Button>
-  );
-  return (
-    <nav aria-label={t('viewLabel')} className="flex items-center gap-1">
-      {link('queue')}
-      {link('team')}
-    </nav>
-  );
-}
-
 /**
- * Calling (`/calling`, PRD TEL-01, docs/03-roadmap-appendix/phase1.md §7.2): the caller's queue and the
- * workspace, opened on the first lead of the queue. A team lead (`calls.log` at team scope or
- * wider) also has My team, the team's queues, and opens a caller's queue from there
- * (`?caller=<id>&company=<id>`).
+ * Calling (`/calling`, PRD TEL-01, docs/runs/phase7/vs-leads.md, points 3 and 7): one lead at a
+ * time, with the queue beside it. A team lead (`calls.log` at team scope or wider) opens on their
+ * team, a caller's queue from there (`?caller=<id>&company=<id>`), and their own calls from the
+ * header (`?view=mine`).
  */
 export default async function CallingPage({
   searchParams,
@@ -55,24 +41,32 @@ export default async function CallingPage({
   const query = await searchParams;
   const t = await getTranslations('calling');
   const canTeam = can('calls.log', 'team');
-  const team = canTeam && query.view === 'team';
   const member = canTeam ? memberOf(query.caller, query.company, principal.id) : undefined;
-  const companies = principal.entityIds.length > 1 ? companyNames(access) : undefined;
-  const actions = canTeam ? <ViewSwitch current={team ? 'team' : 'queue'} /> : undefined;
+  const mine = !canTeam || query.view === 'mine' || query.caller === principal.id;
+  const companies = companyNames(access);
+  const several = principal.entityIds.length > 1;
 
-  if (team) {
-    const rows = await listTeamQueues({});
+  if (member === undefined && !mine) {
+    const team = await loadCallingTeam({});
     return (
-      <Page title={t('title')} description={t('teamIntro')} actions={actions}>
-        {rows.ok ? (
+      <Page
+        title={t('title')}
+        description={t('teamIntro')}
+        secondary={
+          <Button asChild variant="secondary">
+            <Link href={MY_CALLS_HREF}>{t('myCalls')}</Link>
+          </Button>
+        }
+      >
+        {team.ok ? (
           <TeamQueues
-            rows={rows.data}
-            companies={companyNames(access)}
-            showCompany={principal.entityIds.length > 1}
+            team={team.data}
+            companies={companies}
+            showCompany={several}
             inTeam={can('calls.log', 'entity') || isInTeam(principal, principal.entityIds)}
           />
         ) : (
-          <FailureMessage failure={firstFailure(rows)} />
+          <PartFailure failure={firstFailure(team)} />
         )}
       </Page>
     );
@@ -82,46 +76,40 @@ export default async function CallingPage({
     listCallQueue(queueInput(member)),
     member === undefined ? undefined : listTeamQueues(memberTeamInput(member)),
   ]);
-  const first = queue.ok ? queue.data.items[0] : undefined;
+  const back = canTeam ? { href: '/calling' as const, label: t('backToTeam') } : undefined;
+  if (!queue.ok) {
+    return (
+      <Page title={t('title')} back={back}>
+        <PartFailure failure={firstFailure(queue)} />
+      </Page>
+    );
+  }
+  const first = inShownOrder(queue.data.items)[0];
   const lead =
     first === undefined
       ? undefined
-      : await loadCallLead({ entityId: first.entityId, opportunityId: first.opportunityId });
+      : await loadLeadPage({ entityId: first.entityId, opportunityId: first.opportunityId });
   const callerName =
     members?.ok === true
       ? members.data.find((m) => m.callerId === member?.callerId)?.callerName
       : undefined;
-  const company = member?.entityId === undefined ? undefined : companies?.[member.entityId];
+  const company =
+    member?.entityId === undefined || !several ? undefined : companies[member.entityId];
   return (
-    <Page
-      title={
-        callerName === undefined
-          ? t('title')
-          : company === undefined
-            ? t('viewing', { name: callerName })
-            : t('viewingIn', { name: callerName, company })
-      }
-      description={t('intro')}
-      actions={
-        member === undefined ? (
-          actions
-        ) : (
-          <Button asChild variant="secondary">
-            <Link href="/calling?view=team">{t('backToTeam')}</Link>
-          </Button>
-        )
-      }
-    >
-      {queue.ok ? (
-        <CallingScreen
-          initialQueue={queue.data}
-          initialLead={lead?.ok === true ? lead.data : null}
-          {...(member === undefined ? {} : { member })}
-          companies={companies}
-        />
-      ) : (
-        <FailureMessage failure={firstFailure(queue)} />
-      )}
-    </Page>
+    <CallingScreen
+      key={member === undefined ? 'mine' : `${member.callerId}-${String(member.entityId)}`}
+      initialQueue={queue.data}
+      initialLead={lead?.ok === true ? lead.data : null}
+      companies={companies}
+      severalCompanies={several}
+      {...(member === undefined ? {} : { member })}
+      {...(callerName === undefined
+        ? {}
+        : {
+            callerName:
+              company === undefined ? callerName : t('viewingIn', { name: callerName, company }),
+          })}
+      {...(back === undefined ? {} : { back })}
+    />
   );
 }

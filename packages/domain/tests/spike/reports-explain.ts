@@ -8,7 +8,9 @@
 // matched; J4's: one in three projects under PM Surya Ghar, each with its application and three
 // gates) and prints `EXPLAIN (ANALYZE, BUFFERS)` for every query each
 // report and home figure runs, as the Executive, the General Manager and the team lead run them,
-// under the policies. Everything it made is removed at the end. Local database only
+// under the policies. The report pages' own reads (docs/runs/phase7/vs-insight.md: a report and the
+// earlier days beside it, leads by business line, one kind of project) are timed over 100 runs
+// each too, on both pools, against NFR-01's 300 ms. Everything it made is removed at the end. Local database only
 // (prepareDatabase refuses any other host). Not part of CI.
 import type { Principal } from '@shakti/contracts';
 import type { RequestContext } from '@shakti/db';
@@ -29,11 +31,17 @@ import {
   readAdRoi,
   readFulfilment,
   readFunnel,
+  readLeadsAndOrders,
+  readLeadsAndOrdersBefore,
   readLoanStatus,
+  readOrdersConfirmed,
   readProjectCycle,
   readQuoteToOrder,
+  readReportBefore,
+  readReportPage,
   readSubsidyStatus,
 } from '../../src/queries/reports/index';
+import { timed } from './finance-volume';
 
 const E = 2;
 const NOW = new Date();
@@ -119,6 +127,7 @@ async function main(): Promise<void> {
   const gm = await createTestPrincipal('general_manager', [E]);
   const exec = await createTestPrincipal('executive', [E]);
   const pm = await createTestPrincipal('project_manager', [E]);
+  const accounts = await createTestPrincipal('accounts', [E]);
   const pipeline = PIPELINE_SEED[0];
   if (!pipeline) throw new Error('no pipeline');
   const ids = callers.map((c) => c.id);
@@ -321,6 +330,88 @@ async function main(): Promise<void> {
       readSubsidyStatus(c, { entityId: E, ...year }, NOW),
     );
   }
+
+  // The report pages. A page reads its own days, then the earlier ones in a read of their own. The
+  // rows run over the last year, so the comparison of a full year is read by asking for the year
+  // ahead, whose earlier days are the year that holds every row.
+  const day = (n: number) =>
+    new Date(NOW.getTime() + 5.5 * 3_600_000 + n * 86_400_000).toISOString().slice(0, 10);
+  const lastYear = { from: day(-364), to: day(0) };
+  const yearAhead = { from: day(1), to: day(365) };
+  const page = async (label: string, who: Principal, read: (ctx: Ctx) => Promise<unknown>) => {
+    await explained(label, who, read);
+    for (const reader of [false, true]) await timed(label, who, reader, read);
+  };
+  for (const [who, name] of [
+    [exec, 'Executive'],
+    [lead, 'team lead'],
+    [accounts, 'Accounts'],
+  ] as const) {
+    await page(`page: leads and orders by source, this month, the ${name}`, who, (c) =>
+      readLeadsAndOrders(c, { entityId: E, filters: {} }, NOW),
+    );
+    await page(`page: leads and orders by source, last 3 months, the ${name}`, who, (c) =>
+      readLeadsAndOrders(c, { entityId: E, period: 'last_3_months', filters: {} }, NOW),
+    );
+    for (const groupBy of ['source', 'campaign', 'caller', 'segment'] as const) {
+      await page(`page: leads and orders by ${groupBy}, a year, the ${name}`, who, (c) =>
+        readLeadsAndOrders(
+          c,
+          { entityId: E, period: 'dates', filters: { ...lastYear, groupBy } },
+          NOW,
+        ),
+      );
+    }
+    await page(`page: the orders confirmed in a year, the ${name}`, who, (c) =>
+      readOrdersConfirmed(c, { entityId: E, period: 'dates', filters: lastYear }, NOW),
+    );
+    await page(
+      `page: leads and orders, only the comparison of a full year, the ${name}`,
+      who,
+      (c) => readLeadsAndOrdersBefore(c, { entityId: E, period: 'dates', filters: yearAhead }, NOW),
+    );
+    await page(`page: quote to order by caller, a year, the ${name}`, who, (c) =>
+      readReportPage(
+        c,
+        {
+          report: 'quote_to_order',
+          entityId: E,
+          period: 'dates',
+          filters: { ...lastYear, groupBy: 'caller' },
+        },
+        NOW,
+      ),
+    );
+    await page(`page: quote to order, only the comparison of a full year, the ${name}`, who, (c) =>
+      readReportBefore(
+        c,
+        { report: 'quote_to_order', entityId: E, period: 'dates', filters: yearAhead },
+        NOW,
+      ),
+    );
+    if (who === lead) continue;
+    for (const report of ['fulfilment', 'project_cycle'] as const) {
+      await page(`page: ${report}, a year, the ${name}`, who, (c) =>
+        readReportPage(c, { report, entityId: E, period: 'dates', filters: lastYear }, NOW),
+      );
+      await page(`page: ${report}, only the comparison of a full year, the ${name}`, who, (c) =>
+        readReportBefore(c, { report, entityId: E, period: 'dates', filters: yearAhead }, NOW),
+      );
+    }
+    await page(`page: project cycle of farmer pumps, a year, the ${name}`, who, (c) =>
+      readReportPage(
+        c,
+        {
+          report: 'project_cycle',
+          entityId: E,
+          period: 'dates',
+          filters: { ...lastYear, kind: 'farmer_pumps' },
+        },
+        NOW,
+      ),
+    );
+  }
+
   await explained('sales by segment this month, the Executive', exec, (c) =>
     homeSalesBySegment(c, NOW),
   );

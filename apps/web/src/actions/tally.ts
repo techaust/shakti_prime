@@ -26,7 +26,6 @@ import {
   executeQuery,
   listHeldTallySnapshots as listHeldTallySnapshotsQuery,
   listHeldTallyVouchers as listHeldTallyVouchersQuery,
-  listTallyConnectors as listTallyConnectorsQuery,
   mapTallyCompany as mapTallyCompanyCommand,
   newConnectorKey,
   registerTallyConnector as registerTallyConnectorCommand,
@@ -62,20 +61,6 @@ async function withNewKey<T>(run: () => Promise<T>): Promise<T> {
 export interface TallyConnectorWithKey {
   connector: TallyConnectorDto;
   key: string;
-}
-
-/** Every connector, with the companies of the caller's request mapped to it. */
-export async function listTallyConnectors(): Promise<ActionResult<TallyConnectorDto[]>> {
-  return toResult('listTallyConnectors', async () => {
-    const principal = await signedIn();
-    const { requestId } = await requestMeta();
-    return executeQuery(
-      principal,
-      { entityIds: principal.entityIds, requestId },
-      (ctx) => listTallyConnectorsQuery(ctx),
-      { name: 'listTallyConnectors' },
-    );
-  });
 }
 
 /** Registers a connector: its key is made here and answered once. */

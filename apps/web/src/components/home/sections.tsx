@@ -1,18 +1,12 @@
 import type {
-  CreditHomeDto,
-  MoneyToGiveBackCountDto,
   PipelineStagesDto,
   ResponseTimeDto,
   SalesOverviewDto,
   SalesTotalDto,
 } from '@shakti/contracts';
-import { Button, CardList, EmptyState } from '@shakti/ui';
+import { CardList, EmptyState } from '@shakti/ui';
 import { getTranslations } from 'next-intl/server';
-import Link from 'next/link';
 import { formatCount, formatRupees } from '../../screens/format';
-import type { HomeReach } from '../../screens/home-waiting';
-import { ordersHref } from '../../screens/order-filter';
-import { recordsHref } from '../../screens/tally-work';
 import { ScrollTable } from './scroll-table';
 import { HomeBlock, Stat } from './progress';
 
@@ -115,105 +109,6 @@ export async function ManagerSection({
         <PipelineBlocks pipelines={pipelines} companies={companies} showCompany={showCompany} />
       </HomeBlock>
     </>
-  );
-}
-
-/** Accounts: the money to give back in each company that has any, with a way to its list. */
-export async function MoneyBackSection({
-  waiting,
-  companies,
-  reach,
-}: {
-  waiting: readonly MoneyToGiveBackCountDto[];
-  companies: Record<number, string>;
-  reach: HomeReach;
-}) {
-  if (waiting.length === 0) return null;
-  const [t, words] = await Promise.all([
-    getTranslations('home.accounts'),
-    getTranslations('moneyBack'),
-  ]);
-  return (
-    <HomeBlock id="home-accounts-money-back" title={words('caption')}>
-      {waiting.map((m) => (
-        <div key={m.entityId} className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-col gap-1">
-            <Company show={Object.keys(companies).length > 1} name={companies[m.entityId]} />
-            <p>
-              {t('moneyBack', {
-                count: m.orders,
-                shown: formatCount(m.orders),
-                owed: formatRupees(m.owed),
-              })}
-            </p>
-          </div>
-          {reach.opens(m.entityId, 'reconciliation') ? (
-            <Button asChild variant="secondary" size="sm">
-              <Link
-                href={recordsHref(String(m.entityId), 'give-back')}
-                aria-label={t('openMoneyBackOf', { company: companies[m.entityId] ?? '' })}
-              >
-                {t('openMoneyBack')}
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-      ))}
-    </HomeBlock>
-  );
-}
-
-/** Accounts: dealer credit at a glance, with a way to the dealers. */
-export async function AccountsSection({
-  credit,
-  companies,
-  reach,
-}: {
-  credit: readonly CreditHomeDto[];
-  companies: Record<number, string>;
-  reach: HomeReach;
-}) {
-  const t = await getTranslations('home.accounts');
-  return (
-    <HomeBlock
-      id="home-accounts-credit"
-      title={t('heading')}
-      actions={
-        reach.page('accounts', 'dealer-credit') ? (
-          <Button asChild variant="secondary">
-            <Link href="/dealer-credit">{t('open')}</Link>
-          </Button>
-        ) : undefined
-      }
-    >
-      {credit.map((c) => (
-        <div key={c.entityId} className="@container flex flex-col gap-2">
-          <Company show={credit.length > 1} name={companies[c.entityId]} />
-          <dl className="grid grid-cols-1 gap-3 @min-[28rem]:grid-cols-3">
-            <Stat
-              label={t('held')}
-              value={
-                // The orders page holds every company viewed, so one company's figure is its list
-                // only while that company is viewed alone.
-                reach.viewed.length === 1 && reach.opens(c.entityId, 'orders') ? (
-                  <Link
-                    href={ordersHref('held')}
-                    aria-label={t('openHeld', { count: formatCount(c.heldOrders) })}
-                    className="text-accent-text hover:underline"
-                  >
-                    {formatCount(c.heldOrders)}
-                  </Link>
-                ) : (
-                  formatCount(c.heldOrders)
-                )
-              }
-            />
-            <Stat label={t('overLimit')} value={formatCount(c.dealersOverLimit)} />
-            <Stat label={t('overdue')} value={formatCount(c.overdueInvoices)} />
-          </dl>
-        </div>
-      ))}
-    </HomeBlock>
   );
 }
 

@@ -246,7 +246,7 @@ export const SetPrivacyContactInput = z
     name: z.string().trim().min(2).max(120),
     email: EmailSchema,
     phone: PhoneInputSchema,
-    seen: PrivacyContactAsRead.strict().optional(),
+    seen: PrivacyContactAsRead.strict(),
   })
   .strict();
 export type SetPrivacyContactInput = z.input<typeof SetPrivacyContactInput>;

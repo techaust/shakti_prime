@@ -52,7 +52,8 @@ export default async function LeadSourcePage({
   if (source === undefined) notFound();
   return (
     <SourceForm
-      key={source.id}
+      // Leads that had waited may bring the form's questions: its boxes are drawn anew with them.
+      key={`${source.id} ${source.lastQuestions.map((q) => q.key).join(' ')}`}
       entityId={entityId}
       company={company.name}
       source={source}

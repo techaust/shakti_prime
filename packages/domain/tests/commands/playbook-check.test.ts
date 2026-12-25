@@ -430,7 +430,7 @@ describe('the conflict check', () => {
       const done = await runCommand(
         approvePlaybookDirective,
         { context, audit, outbox },
-        { entityId: 1, directiveId: y.id },
+        await asJustRead(approvePlaybookDirective.name, { entityId: 1, directiveId: y.id }),
       );
       await signal;
       return done;

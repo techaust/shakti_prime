@@ -469,7 +469,7 @@ export const SetCommissionRuleInput = z
     amount: Amount,
     effectiveFrom: EffectiveDate,
     lastDay: LastDay.optional(),
-    seen: OpenCommissionRuleAsRead.strict().optional(),
+    seen: OpenCommissionRuleAsRead.strict(),
   })
   .strict()
   .refine((v) => v.basis !== 'percent' || Number(v.amount) <= 100, {

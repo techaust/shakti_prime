@@ -15,7 +15,9 @@ What the assistants suggest, and the leads passed to you, wait here for your ans
 ## Good to know
 
 - Each item shows whom it is about, what the customer wrote, and which assistant suggests it.
+- A lead passed to you shows to you and to those who may give it to somebody, and to nobody else. It leaves your inbox once the lead is given.
 - A message to a customer always goes on its own, never with others in one press.
+- Words you typed and have not sent stay for you in the same tab until you sign out.
 - If something could not be carried out, it comes back to your inbox with the reason and your words.
 - The number beside **Agent Inbox** counts what waits for you.
 - How far each assistant may go on its own is set on [Assistants](/admin/agents).

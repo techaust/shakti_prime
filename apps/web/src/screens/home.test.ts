@@ -1,15 +1,13 @@
+import { STAFF_ROLE_KEYS } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
 import {
-  daySections,
   dayView,
   hasInventoryTab,
+  HOME_SECTIONS,
   homeSections,
   metricNumber,
-  parseSubject,
-  parseTargetValue,
   periodParam,
   sectionEntities,
-  subjectValue,
   targetPeriods,
   teamStay,
 } from './home';
@@ -23,8 +21,11 @@ describe('homeSections', () => {
     expect(homeSections(['general_manager'])).toEqual(['manager']);
     expect(homeSections(['accounts'])).toEqual(['accounts']);
     expect(homeSections(['executive'])).toEqual(['executive']);
-    // H4: the Inventory Manager's section is the Inventory home's figures.
+    expect(homeSections(['store_manager'])).toEqual(['store']);
     expect(homeSections(['inventory_manager'])).toEqual(['inventory']);
+    expect(homeSections(['project_manager'])).toEqual(['project']);
+    expect(homeSections(['field_engineer'])).toEqual(['field']);
+    expect(homeSections(['hr_admin'])).toEqual(['hr']);
   });
 
   it('offers the Inventory view to the General Manager and the Executive who read stock (H4)', () => {
@@ -33,17 +34,6 @@ describe('homeSections', () => {
     expect(hasInventoryTab(['executive'], 0)).toBe(false);
     expect(hasInventoryTab(['inventory'], 1)).toBe(false);
     expect(hasInventoryTab(['caller', 'accounts'], 1)).toBe(false);
-  });
-
-  it('gives a role with no section none, so only the shortcuts show', () => {
-    for (const role of [
-      'store_manager',
-      'project_manager',
-      'field_engineer',
-      'hr_admin',
-    ] as const) {
-      expect(homeSections([role])).toEqual([]);
-    }
   });
 
   it('shows a person with several roles the sections of each, once, in the page order', () => {
@@ -60,13 +50,10 @@ describe('homeSections', () => {
   });
 });
 
-describe('daySections and dayView', () => {
-  it('opens on the day for the five roles of Part A alone', () => {
-    expect(daySections(homeSections(['accounts', 'tele_caller_cc', 'executive']))).toEqual([
-      'caller',
-      'executive',
-    ]);
-    expect(daySections(homeSections(['accounts', 'inventory_manager', 'hr_admin']))).toEqual([]);
+describe('the day of every role', () => {
+  it('opens for each of them', () => {
+    for (const role of STAFF_ROLE_KEYS) expect(homeSections([role]), role).toHaveLength(1);
+    expect(new Set(homeSections(STAFF_ROLE_KEYS))).toEqual(new Set(HOME_SECTIONS));
   });
 
   it('gives a view only to who has it, and the day to everybody else', () => {
@@ -117,28 +104,6 @@ describe('metricNumber', () => {
     expect(metricNumber('kw', 3.5)).toBe('3.5');
     expect(metricNumber('kw', 12.345)).toBe('12.35');
     expect(metricNumber('orders', 2)).toBe('2');
-  });
-});
-
-describe('the Targets form', () => {
-  it('names a person or a team in one value and reads it back', () => {
-    expect(subjectValue('team', 'abc')).toBe('team:abc');
-    expect(parseSubject('caller:abc')).toEqual({ scope: 'caller', id: 'abc' });
-    expect(parseSubject('team:abc')).toEqual({ scope: 'team', id: 'abc' });
-    expect(parseSubject('other:abc')).toBeUndefined();
-    expect(parseSubject('caller:')).toBeUndefined();
-    expect(parseSubject('')).toBeUndefined();
-  });
-
-  it('reads a typed figure with up to two decimals and refuses the rest', () => {
-    expect(parseTargetValue('25')).toBe(25);
-    expect(parseTargetValue(' 7.5 ')).toBe(7.5);
-    expect(parseTargetValue('1,200')).toBe(1200);
-    expect(parseTargetValue('0')).toBe(0);
-    expect(parseTargetValue('-3')).toBeUndefined();
-    expect(parseTargetValue('2.555')).toBeUndefined();
-    expect(parseTargetValue('many')).toBeUndefined();
-    expect(parseTargetValue('')).toBeUndefined();
   });
 });
 

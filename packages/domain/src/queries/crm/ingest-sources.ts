@@ -5,12 +5,15 @@ import {
   IngestSourcesDto,
   ListIngestSourcesInput,
   ReadLeadQualificationInput,
+  ReadWaitingLeadsInput,
   UNOWNED_LEADS_SHOWN,
   UnownedIngestLeadsDto,
+  WaitingLeadsDto,
   type IngestFieldTarget,
   type IngestSourceConsent,
   type IngestSourceProvider,
   type LeadQualificationDto,
+  type WaitingLeadCause,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
 import { and, asc, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -58,6 +61,41 @@ export async function listIngestSources(ctx: Ctx, rawInput: unknown): Promise<In
   return IngestSourcesDto.parse({
     sources: sources.map(toIngestSourceDto),
     keys: keys.map(toIngestKeyDto),
+  });
+}
+
+/** What holds a set-aside message up, by the code its handler left. */
+const causeOf = (code: string): WaitingLeadCause =>
+  code === 'form_map_incomplete'
+    ? 'form_not_matched'
+    : code === 'page_token_missing' || code === 'page_token_refused'
+      ? 'page_access'
+      : 'other';
+
+/**
+ * `crm.source.waiting.read`: what became of the messages `crm.source.set` put back to be read, from
+ * what is stored of them (`app.ingest_source_outcomes()`: counts and codes, never a message). One
+ * that is not of this form counts nowhere, and one removed meanwhile is not counted either.
+ */
+export async function readWaitingLeads(ctx: Ctx, rawInput: unknown): Promise<WaitingLeadsDto> {
+  const input = ReadWaitingLeadsInput.parse(rawInput);
+  requireCompany(ctx, input.entityId);
+  const [row] = (await ctx.tx.execute(sql`
+    select came_in, tests, set_aside, causes, waiting
+      from app.ingest_source_outcomes(${input.sourceId}::uuid,
+                                      ${`{${input.inboxIds.join(',')}}`}::uuid[])`)) as unknown as {
+    came_in: number;
+    tests: number;
+    set_aside: number;
+    causes: string[];
+    waiting: number;
+  }[];
+  return WaitingLeadsDto.parse({
+    cameIn: row?.came_in ?? 0,
+    tests: row?.tests ?? 0,
+    setAside: row?.set_aside ?? 0,
+    causes: [...new Set((row?.causes ?? []).map(causeOf))].sort(),
+    waiting: row?.waiting ?? 0,
   });
 }
 

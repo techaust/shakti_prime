@@ -32,6 +32,7 @@ import { createTask } from '../../src/commands/crm/tasks';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { memoryKeyValue } from '../../src/ports/key-value';
 import { memoryLogger } from '../../src/ports/logger';
+import { callBackIn } from '../fixtures/call-back-time';
 import { age } from './retention-support';
 
 // Nothing of an anonymised person is left anywhere (BLUEPRINT §7.9; the owner's decision of
@@ -115,7 +116,7 @@ beforeAll(async () => {
     entityId: E,
     opportunityId: lead.id,
     kind: 'callback',
-    dueAt: new Date(Date.now() + 86_400_000).toISOString(),
+    dueAt: callBackIn(24),
     title: `Call ${MARK} back`,
   });
 

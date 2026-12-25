@@ -39,6 +39,7 @@ import { listContracts, readProjectBoard } from '../../src/queries/projects/proj
 import { companyPaperGaps } from '../../src/queries/org/paper-gaps';
 import { handoverKitGaps } from '../../src/queries/projects/paper-gaps';
 import { WORKSHOP_DEFAULTS } from '../../src/workshop-defaults';
+import { asShown } from '../as-shown';
 
 // J11 Handover, warranty and the CMC register (docs/03-roadmap-appendix/phase4.md §9.1, PRD PRJ-06
 // and PRJ-07): the handover recorded inside J1's completion and J4's net meter approval, the kit
@@ -181,8 +182,10 @@ async function atNetMeter(project: string): Promise<string> {
 }
 
 function run<T>(principal: Principal, command: AnyCommand, input: unknown, now?: Date): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, input),
+  return asShown(principal, command, input).then((shown) =>
+    asPrincipal(principal, (context) =>
+      runCommand(command, { context, audit, outbox, ...(now === undefined ? {} : { now }) }, shown),
+    ),
   ) as Promise<T>;
 }
 

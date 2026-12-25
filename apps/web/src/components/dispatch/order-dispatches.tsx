@@ -1,7 +1,7 @@
 import type { OrderDispatchesDto } from '@shakti/contracts';
 import { getTranslations } from 'next-intl/server';
+import { MakeDispatch } from '../orders/order-parts';
 import { DispatchTable } from './dispatch-table';
-import { MakeDispatch } from './make-dispatch';
 
 /**
  * An order's Dispatch tab (docs/03-roadmap-appendix/phase3.md §8.1): its dispatches, and, for a

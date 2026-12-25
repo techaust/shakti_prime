@@ -16,9 +16,11 @@ import { useTranslations } from 'next-intl';
 import type { SyntheticEvent } from 'react';
 import { cancelProforma, waiveMilestone } from '../../actions/finance';
 import { MILESTONE_REASON_MAX } from '../../screens/contract-values';
+import { formatRupees } from '../../screens/format';
+import { moreButton } from '../sales-lists/use-refusal';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
-import { useCommand } from '../screens/use-command';
+import { useRecordCommand } from '../screens/record-watch';
 
 /** What a reason dialog acts on: a payment to waive, or a proforma to cancel. */
 export type PaymentDialogTarget =
@@ -39,9 +41,12 @@ export function PaymentDialog({
   onDone: (saved: string) => void;
 }) {
   const t = useTranslations(`finance.${target.kind}`);
+  const named = useTranslations('finance.waive');
+  const tab = useTranslations('finance.tab');
   const common = useTranslations('common');
-  const waive = useCommand(waiveMilestone);
-  const cancel = useCommand(cancelProforma);
+  const reasonFor = `${target.kind}:${target.kind === 'waive' ? target.milestone.id : target.proforma.id}`;
+  const waive = useRecordCommand(waiveMilestone, { onUnsure: onClose, reasonFor });
+  const cancel = useRecordCommand(cancelProforma, { onUnsure: onClose, reasonFor });
   const command = target.kind === 'waive' ? waive : cancel;
   const { fieldError, formFailure } = useFieldFailure(command.failure, ['reason']);
 
@@ -72,13 +77,26 @@ export function PaymentDialog({
         if (!isOpen) onClose();
       }}
     >
-      <DialogContent closeLabel={common('close')}>
+      <DialogContent
+        closeLabel={common('close')}
+        {...(target.kind === 'cancel'
+          ? {
+              returnFocusTo: moreButton(
+                tab('moreProforma', { number: target.proforma.proformaNo }),
+              ),
+            }
+          : {})}
+      >
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('title')}</DialogTitle>
             <DialogDescription>
-              {t('intro')}{' '}
-              {target.kind === 'waive' ? target.milestone.label : target.proforma.proformaNo}
+              {target.kind === 'waive'
+                ? named('intro', {
+                    payment: target.milestone.label,
+                    amount: formatRupees(target.milestone.amount),
+                  })
+                : `${t('intro')} ${target.proforma.proformaNo}`}
             </DialogDescription>
           </DialogHeader>
           <Field
@@ -86,7 +104,13 @@ export function PaymentDialog({
             label={t('reason')}
             error={fieldError('reason')}
           >
-            <Textarea name="reason" maxLength={MILESTONE_REASON_MAX} rows={3} required />
+            <Textarea
+              name="reason"
+              defaultValue={command.typed}
+              maxLength={MILESTONE_REASON_MAX}
+              rows={3}
+              required
+            />
           </Field>
           <FailureMessage failure={formFailure} />
           <DialogFooter>

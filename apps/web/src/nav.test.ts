@@ -77,12 +77,8 @@ describe('NAV_ITEMS', () => {
     expect(isBosPath('/design')).toBe(true);
   });
 
-  it('has a menu name for every item and a home shortcut line for every item but Home', () => {
-    const hints: Record<string, string> = en.home.hint;
-    for (const item of NAV_ITEMS) {
-      expect(en.nav[item.label]).toBeTruthy();
-      if (item.id !== 'home') expect(hints[item.label]).toBeTruthy();
-    }
+  it('has a menu name for every item', () => {
+    for (const item of NAV_ITEMS) expect(en.nav[item.label]).toBeTruthy();
   });
 });
 

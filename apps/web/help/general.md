@@ -10,6 +10,10 @@ This screen is part of a record you opened, or of your own settings. The help of
 - The bell at the top shows your notifications. Open one to go straight to what it is about.
 - Your name at the foot of the menu opens your account: light or dark screens, taking new leads, and Password and devices, where you change your password.
 
+## Typing a number
+
+- Type a part with a point, such as 7.5. Commas are for thousands only, such as 1,200 or 1,25,000. With any other comma the number stays in the box, and the box says how to write it.
+
 ## Getting help
 
 - Press **?** on any screen, or Help at the top, to see the help of the screen you are on.

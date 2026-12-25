@@ -9,8 +9,6 @@ import {
   type SalesBySegmentOverviewDto,
   type Principal,
   type CallerHomeDto,
-  type CreditHomeDto,
-  type MoneyToGiveBackCountDto,
   type PipelineStagesDto,
   type ResponseTimeDto,
   type SalesOverviewDto,
@@ -27,8 +25,6 @@ import {
   homeSlas as homeSlasQuery,
   salesBySegmentGroupTotal,
   homeCaller as homeCallerQuery,
-  countMoneyToGiveBack,
-  homeCredit as homeCreditQuery,
   homePipeline as homePipelineQuery,
   homeResponseTimes as homeResponseTimesQuery,
   homeSales as homeSalesQuery,
@@ -100,34 +96,6 @@ export async function homeSales(): Promise<ActionResult<SalesOverviewDto>> {
     );
     return { companies, total: salesGroupTotal(companies) };
   });
-}
-
-/** Dealer credit, per company of Accounts. */
-export async function homeCredit(): Promise<ActionResult<CreditHomeDto[]>> {
-  return toResult('homeCredit', () =>
-    inEach('accounts', (principal, scope) =>
-      executeQuery(principal, scope, (context) => homeCreditQuery(context), {
-        name: 'homeCredit',
-      }),
-    ),
-  );
-}
-
-/** The orders with money to give back, per company where Accounts see to payments. */
-export async function homeMoneyBack(): Promise<ActionResult<MoneyToGiveBackCountDto[]>> {
-  return toResult('homeMoneyBack', () =>
-    inEach(
-      'accounts',
-      (principal, scope) =>
-        executeQuery(
-          principal,
-          scope,
-          (context) => Promise.all(scope.entityIds.map((id) => countMoneyToGiveBack(context, id))),
-          { name: 'homeMoneyBack' },
-        ),
-      can(['finance.payment.write', 'entity']),
-    ),
-  );
 }
 
 // RP1a: the Executive's sales by segment, cash and agents; the General Manager's service figures

@@ -384,7 +384,12 @@ describe('knowledge.transcript.correct', () => {
       runCommand(
         correctKnowledgeTranscript,
         { context: { ...context, requestId }, audit, outbox },
-        { entityId: 1, knowledgeFileId: vault.id, transcript: corrected },
+        {
+          entityId: 1,
+          knowledgeFileId: vault.id,
+          transcript: corrected,
+          seen: { transcriptCorrectedAt: null },
+        },
       ),
     );
     expect(answer).toMatchObject({ id: vault.id, state: 'waiting' });

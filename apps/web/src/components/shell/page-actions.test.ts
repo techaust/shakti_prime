@@ -11,26 +11,10 @@ const components = join(import.meta.dirname, '..');
  * page never joins, and the property goes with the last line.
  */
 const STILL_IN_ONE_LUMP = [
-  'admin/agents/concierge/page.tsx',
-  'admin/agents/copilot/page.tsx',
-  'admin/agents/page.tsx',
-  'admin/agents/runs/[id]/page.tsx',
-  'admin/agents/runs/page.tsx',
-  'admin/agents/shadow/page.tsx',
-  'calling/page.tsx',
-  'converting/page.tsx',
-  'inventory/reports/[report]/page.tsx',
   'inventory/returns/[id]/page.tsx',
   'inventory/surplus/page.tsx',
   'leads/board/page.tsx',
   'leads/page.tsx',
-  'orders/[entityId]/[orderId]/page.tsx',
-  'orders/new/page.tsx',
-  'quotes/[entityId]/[quoteId]/page.tsx',
-  'quotes/new/page.tsx',
-  'reports/[report]/page.tsx',
-  'reports/job-cost-variance/page.tsx',
-  'targets/page.tsx',
 ];
 
 const pages = (dir: string): string[] =>
@@ -41,16 +25,7 @@ const pages = (dir: string): string[] =>
   });
 
 /** And the screens that draw their own `Page` from `components/`. */
-const SCREENS_IN_ONE_LUMP = [
-  'agents/agent-shadow-report-page.tsx',
-  'agents/shadow-review-page.tsx',
-  'customers/account-screen.tsx',
-  'inventory/warranty-claim-screen.tsx',
-  'orders/order-screen.tsx',
-  'privacy/privacy-case-screen.tsx',
-  'privacy/privacy-incidents-screen.tsx',
-  'quotes/quote-screen.tsx',
-];
+const SCREENS_IN_ONE_LUMP = ['customers/account-screen.tsx', 'inventory/warranty-claim-screen.tsx'];
 
 /** The files under a folder that hand `Page` its buttons as one lump. */
 const inOneLump = (dir: string) =>

@@ -24,6 +24,7 @@ import { istCalendarDate } from '../../src/numbering/financial-year';
 import { getHub, listHubNames, listHubs } from '../../src/queries/inventory/hubs';
 import { readInventoryHome } from '../../src/queries/inventory/home';
 import { readItemOrders } from '../../src/queries/inventory/item-orders';
+import { listReservations } from '../../src/queries/inventory/reservations';
 import { readStockOnHand } from '../../src/queries/inventory/reports';
 import { readItemValue, readStockValuation } from '../../src/queries/inventory/stock';
 import {
@@ -361,8 +362,15 @@ describe('an item: who waits, who holds and what is due in', () => {
     const input = { entityId: ONE, itemId: item.bravo };
     const [hold] = (await read(exec, (ctx) => readItemOrders(ctx, input))).holds;
     const ends = new Date(hold?.expiresAt ?? '').getTime();
-    const at = async (time: number) =>
-      (await read(exec, (ctx) => readItemOrders(ctx, input, new Date(time)))).holds[0]?.endsSoon;
+    const at = async (time: number) => {
+      const now = new Date(time);
+      const ofItem = (await read(exec, (ctx) => readItemOrders(ctx, input, now))).holds[0]
+        ?.endsSoon;
+      // The order's page says it of the same hold.
+      const { items } = await read(exec, (ctx) => listReservations(ctx, input, now));
+      expect(items.find((r) => r.id === hold?.id)?.endsSoon).toBe(ofItem);
+      return ofItem;
+    };
     const day = 24 * 3_600_000;
     expect(await at(ends - 2 * day - 1000)).toBe(false);
     expect(await at(ends - 2 * day)).toBe(true);

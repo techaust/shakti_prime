@@ -50,8 +50,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/ask.ts': ['readAskConversation companyRead'],
       'apps/web/src/actions/calling.ts': [
         'listTeamQueues companyRead',
+        'loadCallingTeam companyRead',
         'searchCallLeads companyRead',
       ],
+      'apps/web/src/actions/converting.ts': ['loadConvertingTeam companyRead'],
       'apps/web/src/actions/crm.ts': [
         'listCustomers companyRead',
         'listLeads read',
@@ -62,10 +64,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listDuplicates companyRead',
       ],
       'apps/web/src/actions/files.ts': ['openFile.file companyRead'],
-      'apps/web/src/actions/messaging.ts': ['waitingPage companyRead'],
+      'apps/web/src/actions/messaging.ts': ['chatPage companyRead'],
       'apps/web/src/actions/notifications.ts': ['listNotices.page companyRead'],
-      'apps/web/src/actions/orders.ts': ['listOrders read'],
-      'apps/web/src/actions/quotes.ts': ['listQuotes read'],
+      'apps/web/src/actions/orders.ts': ['listOrderDealers read', 'listOrderView read'],
+      'apps/web/src/actions/quotes.ts': ['listQuoteLeads read', 'listQuoteView read'],
       'apps/web/src/actions/search.ts': ['searchPalette.found read'],
       'apps/web/src/ask/route-deps.ts': ['askRouteDeps.labels read'],
       'packages/domain/src/ai/ask/tools.ts': [
@@ -90,6 +92,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'The company of the customers it is about, for a team lead whose request covers several (`customerScope()`, `…PairScope()`, `dismissScope()`).',
     calls: {
       'apps/web/src/actions/crm.ts': ['loadAccount360.view loadAccount360'],
+      'apps/web/src/actions/leads-page.ts': [
+        'customerHolder loadCustomerHolder',
+        'leadPage loadLeadPage',
+      ],
       'apps/web/src/actions/duplicates.ts': [
         'dismissDuplicate.scope companyRead',
         'mergeCustomers companyRead',
@@ -108,7 +114,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'Always one company: the scope or the principal handed in is made for the company of the record, the month or the section.',
     calls: {
       'apps/web/src/actions/home-day.ts': [
-        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeDispatches',
+        'homeDayLanes.parts whereAllowed, homeCallbacks, homeQuotesToday, homeTeamCallbacks, homeVisits, homeOwnVisits, homeDispatches',
         'homeOrdersMonth homeOrdersByDay',
         'homePastDues homePastDue',
         'homePeopleToday homePeople',
@@ -118,11 +124,28 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'homeWaiting whereAllowed',
         'homeWeeks homeWeek',
       ],
+      'apps/web/src/actions/home-work.ts': [
+        'homeDealersOver homeDealersOverLimit',
+        'homeFieldDay homeOwnVisits, currentVisit, isOver, comingVisit, whereAllowed, homeJob',
+        'homeGoodsIn homeGoodsIn',
+        'homeGoodsOut listDispatchWork, countOf, readInventoryHome',
+        'homeLeaves homeLeaveAsked',
+        'homeMoneyDay homeMoneyWork, whereAllowed, readTallyLastRead',
+        'homeOpenCounts listCountWork, countOf, readCountTabs',
+        'homeOwnWork whereAllowed, readMyAttendanceMonth, istDay, getMyExpenses',
+        'homeRunningLow listRunningLow',
+        'homeStaffToday homePeople, homeRolesOf',
+        'homeStages readProjectBoard',
+        'homeStore listDispatchWork, readInventoryHome',
+        'homeTeamToday homePeople',
+        'homeWhoToAsk homeWhoToAsk',
+        'monthEnd previousMonth, istDay, whereAllowed, readTallyWorkCounts, listIncentiveMonths, listSalarySheets, homeHadStock',
+        'schedule homeSchedule',
+      ],
       'apps/web/src/actions/home.ts': [
         'homeAgents.agents homeAgents',
         'homeCaller homeCaller',
         'homeCash.companies homeCash',
-        'homeCredit homeCredit',
         'homeMargins.companies homeMargins',
         'homePipeline homePipeline',
         'homeResponseTimes homeResponseTimes',
@@ -152,8 +175,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
     reason:
       'Always with a company: every page names it. Without one the screen would be wrong for a team lead, so no page may leave it out. The two workspaces read one’s own leads without one, and refuse a team lead of several companies another person’s (`checkMember()`).',
     calls: {
-      'apps/web/src/actions/calling.ts': ['listCallQueue listCallQueue'],
-      'apps/web/src/actions/converting.ts': ['loadConvertingBoard loadConvertingBoard'],
+      'apps/web/src/actions/calling.ts': ['queuePage listCallQueue'],
+      'apps/web/src/actions/converting.ts': ['board loadConvertingBoard'],
       'apps/web/src/actions/crm.ts': [
         'listBoardLeads listBoardLeads',
         'listBoardStageLeads listBoardStageLeads',
@@ -164,7 +187,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
   {
     word: 'own rows',
     reason:
-      'The person’s own notices, conversations, sign-ins, expenses and settings, or the file they are uploading.',
+      'The person’s own notices, conversations, sign-ins, expenses and settings, the file they are uploading, or what became of their own press.',
     calls: {
       'apps/web/src/actions/ask.ts': ['listAskConversations listAskConversations'],
       'apps/web/src/actions/expenses.ts': ['getMyExpenses getMyExpenses'],
@@ -180,6 +203,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'notificationSettings loadNotificationSettings',
         'pushBrowser loadPushBrowser',
       ],
+      'apps/web/src/actions/press.ts': ['pressOutcome readPressOutcome'],
       'apps/web/src/actions/profile.ts': ['listSavedViews listSavedViews'],
       'apps/web/src/actions/sign-ins.ts': ['listOwnSignIns listOwnSignIns'],
       'apps/web/src/actions/voice.ts': ['readVoiceToday voiceToday, readVoiceStopped'],
@@ -224,7 +248,10 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'listUsers listUsers',
         'readUser readUser',
       ],
-      'apps/web/src/actions/agents.ts': ['agentSettings loadAgentSettings'],
+      'apps/web/src/actions/agents.ts': [
+        'agentSettings loadAgentSettings',
+        'agentSpendSummary loadAgentSpendSummary',
+      ],
       'apps/web/src/actions/catalogue.ts': [
         'getItem getItem',
         'getKit getKit',
@@ -268,11 +295,13 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readPricesOnLists readPricesOnLists',
       ],
       'apps/web/src/actions/quotes.ts': ['listTierOptions listPriceTierOptions'],
+      'apps/web/src/actions/tally-computers.ts': [
+        'tallyComputers listTallyConnectors, connectorHealth, readTallyConnectorHealth, requestCoversAllCompanies',
+      ],
       'apps/web/src/actions/tally-releases.ts': ['listTallyReleases listTallyReleases'],
       'apps/web/src/actions/tally.ts': [
         'listHeldTallySnapshots listHeldTallySnapshots',
         'listHeldTallyVouchers listHeldTallyVouchers',
-        'listTallyConnectors listTallyConnectors',
       ],
       'apps/web/src/actions/tax.ts': ['readTaxSettings readTaxSettings'],
       // Settings › Teams: `admin.users.write` alone, over the companies of the request.
@@ -280,8 +309,8 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       'apps/web/src/actions/whatsapp-templates.ts': [
         'loadWhatsAppTemplateSettings listWhatsAppTemplateSettings',
       ],
-      'apps/web/src/app/(bos)/admin/integrations/tally/page.tsx': [
-        'TallyConnectorsPage.coversGroup requestCoversAllCompanies',
+      'apps/web/src/app/(bos)/admin/integrations/tally/versions/page.tsx': [
+        'TallyVersionsPage requestCoversAllCompanies',
       ],
       'apps/web/src/app/(bos)/hr/holidays/page.tsx': ['HolidaysPage requestCoversAllCompanies'],
       'apps/web/src/app/(bos)/hr/leave-types/page.tsx': [
@@ -293,7 +322,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/observability/integration-health.ts': [
         'readIntegrationHealth.aiSpend readAgentSpend',
-        'readIntegrationHealth.connectors readTallyConnectorHealth',
+        'readIntegrationHealth.connectors readTallyConnectorHealth, readUnlinkedTallyConnectors, readVoiceStoppedAt',
         'readIntegrationHealth.jobs readScheduledJobs',
         'readIntegrationHealth.outbox readOutboxHealth',
         'readIntegrationHealth.stored readWebhookHealth',
@@ -341,7 +370,7 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
       ],
       'apps/web/src/actions/inventory.ts': ['listHubs listHubs'],
       'apps/web/src/actions/labels.ts': ['resolveScannedCode resolveScannedCode'],
-      'apps/web/src/actions/orders.ts': ['listOrdersWithoutPrices listOrdersWithoutPrices'],
+      'apps/web/src/actions/orders.ts': ['listOrderViewWithoutPrices listOrderViewWithoutPrices'],
       'apps/web/src/actions/procurement.ts': [
         'compareQuotes readQuoteComparison',
         'findVendorsNamed findVendorsNamed',
@@ -470,6 +499,14 @@ export const SEVERAL_COMPANY_READS: ReadGroup[] = [
         'readEmployeeLeaving readEmployeeLeaving',
         'readPersonStanding readPersonStanding',
       ],
+    },
+  },
+  {
+    word: 'no team rule',
+    reason:
+      'The people whose quotes and orders a list may be kept to: a team lead’s by the teams they lead in each company, not by the team of the request.',
+    calls: {
+      'apps/web/src/actions/orders.ts': ['listSalespeople listSalespeople'],
     },
   },
   {

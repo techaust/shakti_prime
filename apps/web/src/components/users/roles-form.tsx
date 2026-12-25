@@ -60,7 +60,9 @@ export function RolesForm({
   const [before] = useState<RoleChoices>(() => roleChoicesOf(user.entityRoles, companies));
   const [choices, setChoices] = useState(before);
   const [needsRole, setNeedsRole] = useState(false);
-  const changes = changedRoles(before, choices);
+  // What is saved is no longer asked about, though the form stands until the person's page is here.
+  const [saved, setSaved] = useState(false);
+  const changes = saved ? 0 : changedRoles(before, choices);
   const guard = useLeaveGuard(changes > 0);
   const { load } = useQuery<OpenLeadsDto[] | null>();
   const [openLeads, setOpenLeads] = useState<OpenLeadsDto[] | null | undefined>();
@@ -76,12 +78,13 @@ export function RolesForm({
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (pending) return;
+    if (pending || saved) return;
     const entityRoles = entityRolesFrom(choices, companies, user.entityRoles);
     setNeedsRole(entityRoles.length === 0);
     if (entityRoles.length === 0) return;
-    run({ userId: user.id, entityRoles }, (saved) => {
-      toast.success(t('done', { name: saved.displayName }));
+    run({ userId: user.id, entityRoles }, ({ displayName }) => {
+      setSaved(true);
+      toast.success(t('done', { name: displayName }));
       router.push(page);
     });
   }

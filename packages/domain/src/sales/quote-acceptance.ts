@@ -87,6 +87,7 @@ function withdrawRecord(state: QuoteMachineState): QuoteRecord {
     priceListId: null,
     sizingComplete: true,
     pumpCurveInBounds: true,
+    pumpChosen: true,
     dcrRuleMet: true,
     pdfFileId: null,
     validUntil: null,

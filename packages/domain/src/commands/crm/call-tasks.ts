@@ -3,6 +3,7 @@ import { schema } from '@shakti/db';
 import { and, eq, gt, inArray, ne, sql } from 'drizzle-orm';
 import type { CommandContext } from '../../command/context';
 import { nurtureCallTimes } from '../../telecom/call-schedule';
+import { nextCallingWindowStart } from '../../telecom/dial-policy';
 import type { OpportunityRow } from './opportunity-shared';
 import { cancelTask, createTask } from './tasks';
 
@@ -101,7 +102,8 @@ export async function cancelCallTasks(
  * Moves the lead's open callbacks and nurture calls to its new owner (`crm.opportunity.assign`),
  * so the time the customer asked for travels with the lead. A task's person is not a column the
  * app may change (0078's grant), so each moves as a new task for the new owner at the same time
- * (or now, when it is already due), through `crm.task.create`, and the old one is cancelled
+ * (or now, when it is already due; a callback that falls outside the calling hours, as one given
+ * out at night does, when they next begin), through `crm.task.create`, and the old one is cancelled
  * through `crm.task.cancel`; both are audited and on the timeline.
  */
 export async function moveCallTasks(
@@ -111,7 +113,8 @@ export async function moveCallTasks(
 ): Promise<number> {
   const open = await openCallTasks(ctx, lead, ['callback', 'nurture'], { except: ownerId });
   for (const task of open) {
-    const dueAt = new Date(Math.max(task.dueAt.getTime(), ctx.now.getTime()));
+    const at = new Date(Math.max(task.dueAt.getTime(), ctx.now.getTime()));
+    const dueAt = task.kind === 'callback' ? nextCallingWindowStart(at) : at;
     await ctx.run(createTask, {
       entityId: lead.entityId,
       opportunityId: lead.id,

@@ -7,18 +7,7 @@ import type {
   SubsidyStatusDto,
 } from '@shakti/contracts';
 import { describe, expect, it } from 'vitest';
-import en from '../../messages/en.json';
-import { navRequires } from '../nav';
-import {
-  isPeriodReport,
-  periodProblem,
-  REPORT_LIBRARY,
-  reportCsv,
-  reportFilters,
-  reportTable,
-  type ReportWords,
-} from './reports';
-import { REPORT_KEYS } from './contract-values';
+import { reportCsv, reportTable, type ReportWords } from './reports';
 
 const words: ReportWords = {
   heading: (column) => `[${column}]`,
@@ -47,58 +36,6 @@ const funnel: FunnelDto = {
   totals: { leads: 4, qualified: 2, quoted: 1, won: 1, lost: 1 },
 };
 
-describe('the report library', () => {
-  it('lists every report of the contract, and the two views with their own menu grants', () => {
-    const keys = REPORT_LIBRARY.map((e) => e.key);
-    for (const key of REPORT_KEYS) expect(keys).toContain(key);
-    const valuation = REPORT_LIBRARY.find((e) => e.key === 'stock_valuation');
-    expect(valuation?.requires).toEqual(navRequires('inventory-valuation'));
-    const ageing = REPORT_LIBRARY.find((e) => e.key === 'ageing');
-    expect(ageing?.requires).toEqual(navRequires('finance-ageing'));
-    expect(navRequires('reports')).toEqual([{ key: 'reports.read', scope: 'team' }]);
-  });
-
-  it('names every report in plain words', () => {
-    const entries: Record<string, { title: string; line: string }> = en.reports.entries;
-    for (const entry of REPORT_LIBRARY) {
-      expect(entries[entry.key]?.title, entry.key).toBeTruthy();
-      expect(entries[entry.key]?.line, entry.key).toBeTruthy();
-    }
-    expect(isPeriodReport('funnel')).toBe(true);
-    expect(isPeriodReport('stock_valuation')).toBe(false);
-  });
-});
-
-describe('reportFilters', () => {
-  it('keeps the dates, a grouping the report offers and a business line', () => {
-    expect(
-      reportFilters('funnel', {
-        from: '2026-11-01',
-        to: '2026-11-30',
-        group: 'caller',
-        segment: 'farmer_pumps',
-      }),
-    ).toEqual({ from: '2026-11-01', to: '2026-11-30', groupBy: 'caller', segment: 'farmer_pumps' });
-  });
-
-  it('leaves out what the report does not take', () => {
-    expect(
-      reportFilters('loan_status', { from: '1-11-2026', group: 'caller', segment: 'farmer_pumps' }),
-    ).toEqual({});
-    expect(reportFilters('quote_to_order', { group: 'campaign', segment: ['x'] })).toEqual({});
-  });
-});
-
-describe('periodProblem', () => {
-  it('refuses an end before the start and a period over a year', () => {
-    expect(periodProblem('2026-11-02', '2026-11-01')).toBe('backwards');
-    // 1-11-2025 to 1-11-2026 is 366 days, both ends counted; a day more is too long.
-    expect(periodProblem('2025-10-31', '2026-11-01')).toBe('tooLong');
-    expect(periodProblem('2025-11-01', '2026-11-01')).toBeUndefined();
-    expect(periodProblem('2026-11-01', '2026-11-01')).toBeUndefined();
-  });
-});
-
 describe('reportTable and reportCsv', () => {
   it('writes the funnel as the page shows it, with no cell read as a formula', () => {
     const table = reportTable(funnel, words);
@@ -119,6 +56,21 @@ describe('reportTable and reportCsv', () => {
         '',
       ].join('\r\n'),
     );
+  });
+
+  it('names the business lines of the funnel, never their codes', () => {
+    const table = reportTable(
+      {
+        ...funnel,
+        groupBy: 'segment',
+        rows: [
+          { key: 'farmer_pumps', name: null, leads: 4, qualified: 2, quoted: 1, won: 1, lost: 1 },
+        ],
+      },
+      words,
+    );
+    expect(table.columns[0]?.heading).toBe('<segment>');
+    expect(table.rows[0]?.cells[0]).toEqual({ kind: 'text', value: 'segment farmer_pumps' });
   });
 
   it('names segments and callers in quote to order, and leaves an empty rate empty', () => {
@@ -246,6 +198,7 @@ describe('reportTable and reportCsv', () => {
       from: '2026-11-01',
       to: '2026-11-30',
       truncated: false,
+      kind: null,
       projects: 2,
       rows: [
         {
@@ -256,6 +209,8 @@ describe('reportTable and reportCsv', () => {
           skipped: 0,
           open: 0,
           medianDays: 1.5,
+          p90Days: 3.5,
+          waitingNow: 1,
         },
       ],
       gates: [
@@ -288,8 +243,8 @@ describe('reportTable and reportCsv', () => {
     ]);
     expect(reportCsv(table)).toBe(
       [
-        '[step],[done],[skipped],[open],[medianDays]',
-        'step site_survey,2,0,0,1.5',
+        '[step],[done],[skipped],[open],[medianDays],[slowDays],[waitingNow]',
+        'step site_survey,2,0,0,1.5,3.5,1',
         '',
         '[gate],[approved],[returned],[waiting],[notSent],[answerDays]',
         'gate portal_registration,2,0,0,0,2',

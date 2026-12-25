@@ -1,8 +1,10 @@
 import { CreateQuoteInput, QuoteDto } from '@shakti/contracts';
 import { defineCommand } from '../../command/define-command';
+import { isAgent } from '../../command/run-command';
 import { buildQuote } from '../../queries/sales/quote-facts';
 import { readQuote } from '../../queries/sales/quote-dto';
 import { QUOTE_AUDIT_FIELDS, saveQuote } from '../../sales/save-quote';
+import { assertShownTotal } from '../../sales/shown-total';
 
 /**
  * `sales.quote.create` (docs/03-roadmap-appendix/phase1.md §7.3, PRD SAL-03, SAL-04): a quote for a lead. The
@@ -15,6 +17,11 @@ import { QUOTE_AUDIT_FIELDS, saveQuote } from '../../sales/save-quote';
  * or out of bounds, the pump is off its curve or the DCR rule fails (the quote machine's `create`
  * guards over C4's sizing facts). The insert policy holds the caller to `sales.quote.create` over
  * the lead's owner and team. The PDF is rendered after commit by the render worker.
+ *
+ * A quote is refused at another total than the one the person read (`seen`, `assertShownTotal()`).
+ * Two presses send none, and make the draft at today's prices for a person to read before it is
+ * sent: an assistant's own, which shows nobody a total, and a person's approval of an assistant's
+ * draft as it was proposed, from a card of the Agent Inbox that did not send the one it shows.
  */
 export const createQuote = defineCommand({
   name: 'sales.quote.create',
@@ -25,7 +32,11 @@ export const createQuote = defineCommand({
   auditFields: [...QUOTE_AUDIT_FIELDS],
   constraintReasons: { quotes_entity_quote_no_unique: 'concurrent_change' },
   async handler(ctx, input) {
-    const built = await buildQuote(ctx, input, true);
+    const { seen, ...draft } = input;
+    const built = await buildQuote(ctx, draft, true);
+    if (seen !== undefined || !(isAgent(ctx.principal) || ctx.approvedAsProposed === true)) {
+      await assertShownTotal(ctx, seen, built.priced.totals.grandTotal);
+    }
     const id = await saveQuote(ctx, built, null);
     return readQuote(ctx, built.lead.entityId, id);
   },

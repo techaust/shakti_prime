@@ -56,3 +56,9 @@ export function buildLeadInput(f: LeadFormFields): Record<string, unknown> {
 export function pipelinesFor(pipelines: readonly PipelineDto[], entityId: number): PipelineDto[] {
   return pipelines.filter((p) => p.entityId === null || p.entityId === entityId);
 }
+
+/** The company the form's list stands on; undefined while none is chosen. */
+export function chosenCompany(value: string): number | undefined {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : undefined;
+}

@@ -640,6 +640,7 @@ describe('the reasons an order waits, in words and never an amount', () => {
       entityId: E,
       loanId: ids.loan,
       reason: 'Papers incomplete',
+      seen: { state: 'applied' },
     });
     expect(await waits(ids.main)).toEqual(['loan_rejected', 'stock']);
 

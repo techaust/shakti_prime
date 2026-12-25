@@ -137,12 +137,20 @@ export const DisburseCustomerLoanInput = z
   .strict();
 export type DisburseCustomerLoanInput = z.input<typeof DisburseCustomerLoanInput>;
 
-/** `crm.loan.reject`: the lender turned the loan down, with the reason they gave. */
+/** What the form before a turn-down shows of the loan: how far the lender had come with it. */
+export const RejectLoanSeen = z.object({ state: CustomerLoanStateSchema }).strict();
+export type RejectLoanSeen = z.infer<typeof RejectLoanSeen>;
+
+/**
+ * `crm.loan.reject`: the lender turned the loan down, with the reason they gave and the state the
+ * person read it in, since a loan sanctioned meanwhile is not turned down unread.
+ */
 export const RejectCustomerLoanInput = z
   .object({
     entityId: EntityIdSchema,
     loanId: IdSchema,
     reason: z.string().trim().min(1).max(LOAN_REJECTED_REASON_MAX),
+    seen: RejectLoanSeen,
   })
   .strict();
 export type RejectCustomerLoanInput = z.input<typeof RejectCustomerLoanInput>;

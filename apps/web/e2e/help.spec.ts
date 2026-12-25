@@ -56,7 +56,7 @@ test.describe('the help panel', () => {
   }) => {
     await page.goto('/calling');
     const panel = await openHelp(page, 'Calling');
-    await expect(panel.getByRole('heading', { name: 'How to work the queue' })).toBeVisible();
+    await expect(panel.getByRole('heading', { name: 'How to work the list' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toBeVisible();
     // Radix keeps focus in the open panel and hides the page behind it, so the panel is checked.
@@ -66,7 +66,7 @@ test.describe('the help panel', () => {
     // pictured on a screen grown to the page's height, with the masks of the page's changing parts
     // across it.
     const help = panel.locator(':scope > div', {
-      has: page.getByRole('heading', { name: 'How to work the queue' }),
+      has: page.getByRole('heading', { name: 'How to work the list' }),
     });
     await snap(page, 'help-panel', { element: help });
     await page.keyboard.press('Escape');
@@ -174,8 +174,10 @@ test.describe('the ? key on Converting', () => {
   test('lists the workspace keys there, as before, and Help still opens the help', async ({
     page,
   }) => {
+    test.skip(projectName() === 'phone', 'a phone has no keys, so it shows no list of them');
     await page.goto('/converting');
-    await expect(page.getByRole('heading', { name: 'Converting', level: 1 })).toBeVisible();
+    // The open lead's name is the page's heading.
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     // The workspace's own list of keys opens, and the help panel does not.
     await pressUntil(page, '?', () =>
       expect(page.getByText('Show or hide this list', { exact: true })).toBeVisible({

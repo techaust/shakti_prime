@@ -9,6 +9,7 @@ import type { RequestContext } from '@shakti/db';
 import { sql } from 'drizzle-orm';
 import { checkPermission } from '../../command/run-command';
 import type { DialFacts, DialPlan } from '../../telecom/dial-plan';
+import { callingHoursTurn } from '../../telecom/dial-policy';
 
 interface FactsRow {
   entity_id: number;
@@ -92,8 +93,8 @@ export async function dialFacts(
   };
 }
 
-/** The plan as the workspaces show it. */
-export function toDialPlanDto(contactPhoneId: string, plan: DialPlan): DialPlanDto {
+/** The plan as the workspaces show it, as of `now`. */
+export function toDialPlanDto(contactPhoneId: string, plan: DialPlan, now: Date): DialPlanDto {
   const refusals = plan.decision.allowed ? [] : plan.decision.refusals;
   return DialPlanDto.parse({
     contactPhoneId,
@@ -106,6 +107,8 @@ export function toDialPlanDto(contactPhoneId: string, plan: DialPlan): DialPlanD
     dndCheckedAt: plan.dnd.checkedAt?.toISOString() ?? null,
     allowed: plan.decision.allowed,
     refusals,
+    asOf: now.toISOString(),
+    hoursTurnAt: callingHoursTurn(now).toISOString(),
   });
 }
 

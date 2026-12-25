@@ -169,7 +169,7 @@ describe('a step of the goods or of the loan', () => {
     ['inventory.dispatch.delivered', { dispatchId: newId(), orderComplete: false }],
     ['crm.loan.sanctioned', { accountId: newId(), state: 'sanctioned' }],
     ['crm.loan.disbursed', { accountId: newId(), state: 'disbursed' }],
-  ])(
+  ] as const)(
     '%s brings the order’s payment due, and a second delivery changes nothing',
     async (type, facts) => {
       const { milestoneId, orderId } = await forgotten();

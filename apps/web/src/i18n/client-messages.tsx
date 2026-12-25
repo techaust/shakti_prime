@@ -3,12 +3,7 @@ import { getMessages } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { publicErrorKeys } from '../auth/public-errors';
 import { AddMessages } from './add-messages';
-import {
-  CLIENT_SCOPES,
-  PAGE_WORDS,
-  type ClientScope,
-  type PageWithWords,
-} from './client-namespaces';
+import { CLIENT_SCOPES, type ClientScope } from './client-namespaces';
 import { errorWordsHref } from './error-words-file';
 import { ErrorWordsFile } from './error-words-provider';
 import { SHORT_ERROR_KEYS } from './short-errors';
@@ -37,6 +32,25 @@ export function keepMessages(
   return kept;
 }
 
+/** The groups named, and of a group named by its parts (`calling.near`) those parts alone. */
+export function pickMessages(
+  all: AbstractIntlMessages,
+  names: readonly string[],
+): AbstractIntlMessages {
+  const picked: AbstractIntlMessages = {};
+  for (const name of names) {
+    const [ns = '', part] = name.split('.');
+    const group = all[ns];
+    if (group === undefined || typeof group === 'string') continue;
+    const before = picked[ns];
+    if (part === undefined) picked[ns] = group;
+    else if (before !== group) {
+      picked[ns] = { ...(typeof before === 'object' ? before : {}), [part]: group[part] ?? {} };
+    }
+  }
+  return picked;
+}
+
 /**
  * The message groups of one part of the app, for its client components (WEB-1, `CLIENT_SCOPES`).
  * The root layout's provider starts the set; every other scope adds its own groups to it. No part
@@ -59,19 +73,7 @@ export async function ClientMessages({
   const namespaces: readonly string[] = CLIENT_SCOPES[scope];
   if (namespaces.length === 0) return children;
   const all = (await getMessages()) as AbstractIntlMessages;
-  const picked: AbstractIntlMessages = Object.fromEntries(
-    namespaces.flatMap((ns) => {
-      const group = all[ns];
-      return group === undefined ? [] : [[ns, group]];
-    }),
-  );
-  for (const words of Object.values(PAGE_WORDS)) {
-    const group = words.scope === scope ? picked[words.group] : undefined;
-    if (group === undefined || typeof group === 'string') continue;
-    picked[words.group] = Object.fromEntries(
-      Object.entries(group).filter(([part]) => part !== words.part),
-    );
-  }
+  const picked = pickMessages(all, namespaces);
   if (scope === 'public') {
     picked.auth = Object.fromEntries(
       Object.entries(all.auth as AbstractIntlMessages).filter(([group]) =>
@@ -116,19 +118,4 @@ export async function PageErrorSentences({
   if (shown.length === 0) return children;
   const errors = sentences(await getMessages(), shown);
   return <AddMessages messages={{ errors }}>{children}</AddMessages>;
-}
-
-/** The words one page alone shows (`PAGE_WORDS`), added to those of its part of the app. */
-export async function PageMessages({
-  page,
-  children,
-}: {
-  page: PageWithWords;
-  children: ReactNode;
-}) {
-  const { group, part } = PAGE_WORDS[page];
-  const words = ((await getMessages()) as AbstractIntlMessages)[group];
-  const own = typeof words === 'object' ? words[part] : undefined;
-  if (own === undefined) return children;
-  return <AddMessages messages={{ [group]: { [part]: own } }}>{children}</AddMessages>;
 }

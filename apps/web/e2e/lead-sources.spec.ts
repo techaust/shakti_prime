@@ -1,4 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { APIRequestContext, Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { JOURNEY_SERVER_ENV } from './setup/server-env';
 import {
   expect,
   expectNoAxeViolations,
@@ -8,18 +10,46 @@ import {
   tableOrCards,
   test,
 } from './support/fixtures';
+import { runLetters } from './support/run-letters';
 import { snap } from './support/snap';
 
 // I1 Lead Ads, lead forms and website ingest (docs/03-roadmap-appendix/phase2.md §6.2): an
 // Executive connects a company's website and matches its questions on Settings › Lead sources,
 // makes a website key (shown once) and turns it off; a tele-caller records a lead's details on the
-// qualification card from the leads board; Integration health lists the leads from other systems
+// qualification card from the leads board; the connections' details list the leads from other systems
 // that nobody owns. Company 4's sources and keys are this journey's alone.
 
 /** A mobile number no earlier run used, typed the way a caller types it. */
 function freshMobile(): string {
   const digits = `9${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`;
   return `${digits.slice(0, 5)} ${digits.slice(5)}`;
+}
+
+/** A lead of a Google form, posted to the route Google calls, as `tests/lead-ingest.test.ts` has it. */
+async function googleLead(
+  request: APIRequestContext,
+  formId: number,
+  name: string,
+): Promise<number> {
+  const answer = await request.post('/api/v1/webhooks/google/leadform', {
+    data: {
+      lead_id: randomUUID(),
+      api_version: '1.0',
+      form_id: formId,
+      campaign_id: 20000000001,
+      google_key: JOURNEY_SERVER_ENV.GOOGLE_LEADFORM_KEY,
+      is_test: false,
+      user_column_data: [
+        { column_id: 'FULL_NAME', column_name: 'Full Name', string_value: name },
+        {
+          column_id: 'PHONE_NUMBER',
+          column_name: 'User Phone',
+          string_value: `+91${freshMobile().replace(' ', '')}`,
+        },
+      ],
+    },
+  });
+  return answer.status();
 }
 
 /** Lead sources of company 4, whose sources and keys are this journey's alone. */
@@ -259,6 +289,81 @@ test.describe('lead sources as an Executive', () => {
     await expect(page.getByRole('heading', { name: 'Add a source', level: 1 })).toBeVisible();
   });
 
+  test('the leads that waited for a form come in as it is connected', async ({
+    page,
+    request,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop-light', 'the sources are edited in one project');
+    const run = String(Date.now()).slice(-9);
+    const formId = Number(`7${run}`);
+    const lead = `Hemraj ${runLetters(run.slice(-6))}`;
+    // The answer says that they wait, and leads to where the form is connected.
+    const waiting = page
+      .getByRole('list', { name: 'What to do' })
+      .getByRole('listitem')
+      .filter({ hasText: /leads? waits? for a form nobody connected/ })
+      .filter({ hasText: 'Google forms' });
+    /** How many leads of Google's forms wait there; other journeys' runs may have left some. */
+    const howMany = async (): Promise<number> => {
+      await page.goto('/admin/integrations');
+      await expect(page.getByRole('heading', { name: 'All connections' })).toBeVisible();
+      if ((await waiting.count()) === 0) return 0;
+      return Number(/(\d+) leads? wait/.exec(await waiting.innerText())?.[1]);
+    };
+    const before = await howMany();
+    for (const name of [lead, `${lead} Meena`]) {
+      expect(await googleLead(request, formId, name)).toBe(200);
+    }
+    await expect.poll(howMany).toBe(before + 2);
+    await expect(page.getByRole('status').filter({ hasText: /^No\. / })).toContainText('Google');
+    await waiting.getByRole('link', { name: 'Connect it' }).click();
+    await expect(page.getByRole('heading', { name: 'Lead sources', level: 1 })).toBeVisible();
+
+    await openLeadSources(page);
+    const form = `Google form ${run.slice(-6)}`;
+    await page.getByRole('link', { name: 'Add a source' }).first().click();
+    const kind = await hydrated(page.getByLabel('Kind of form'));
+    await kind.selectOption({ label: 'Google lead form' });
+    await page.getByLabel('Form ID').fill(String(formId));
+    await page.getByLabel('Name shown here').fill(form);
+    await page.getByLabel('Line of business').selectOption({ label: 'Farmer pumps' });
+    for (const [key, target] of [
+      ['FULL_NAME', 'Full name'],
+      ['PHONE_NUMBER', 'Mobile number'],
+    ] as const) {
+      await page.getByLabel('Add a question').fill(key);
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await page.getByLabel(key, { exact: true }).selectOption({ label: target });
+    }
+    // Two presses connect it once.
+    await page.getByRole('button', { name: 'Save source' }).dblclick();
+    try {
+      await expect(
+        page.getByRole('status').filter({ hasText: `2 leads that waited for ${form} came in.` }),
+      ).toBeVisible();
+      // The form's own page says so, with the questions the leads brought.
+      await expect(page.getByRole('heading', { name: form, level: 1 })).toBeVisible();
+      await expect(page.getByLabel('Full Name (FULL_NAME)')).toHaveValue('fullName');
+      await expectNoAxeViolations(page);
+      // They are leads of the company the form was connected to.
+      await page.goto('/customers');
+      const search = await hydrated(page.getByRole('searchbox', { name: 'Find a customer' }));
+      await search.fill(lead);
+      await search.press('Enter');
+      await expect(page.getByRole('link', { name: `${lead} Meena` }).first()).toBeVisible();
+      expect(await howMany()).toBe(before);
+    } finally {
+      await openLeadSources(page);
+      await rowOf(tableOrCards(page, 'Forms and websites'), form)
+        .getByRole('link', { name: form })
+        .click();
+      await (await hydrated(page.getByRole('button', { name: `More for ${form}` }))).click();
+      await page.getByRole('menuitem', { name: 'Disconnect' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+      await expect(page.getByText(`${form} is disconnected.`)).toBeVisible();
+    }
+  });
+
   test('shows the screen', async ({ page }) => {
     await openLeadSources(page);
     await expect(page.getByRole('heading', { name: 'Keys without a website' })).toBeVisible();
@@ -293,10 +398,10 @@ test.describe('lead sources as an Executive', () => {
     await expect(page).toHaveURL(/lead-sources\?company=4$/);
   });
 
-  test('lists the leads from other systems that nobody owns on Integration health', async ({
+  test('lists the leads from other systems that nobody owns, among the connections’ details', async ({
     page,
   }) => {
-    await page.goto('/admin/integrations');
+    await page.goto('/admin/integrations/details');
     await expect(page.getByRole('heading', { name: 'Leads nobody has yet' })).toBeVisible();
     await expectNoAxeViolations(page);
   });
@@ -323,12 +428,19 @@ test.describe('the qualification card as a tele-caller', () => {
     await expect(dialog.getByText('No details recorded yet.')).toBeVisible();
     await dialog.getByRole('button', { name: 'Change details' }).click();
     await dialog.getByLabel('Pump depth (feet)').fill('320');
-    await dialog.getByLabel('Monthly electricity bill (rupees)').fill('1800');
+    await dialog.getByLabel('Monthly electricity bill (rupees)').pressSequentially('1,800');
+    const power = dialog.getByLabel('Pump power needed (HP)');
+    await power.pressSequentially('7,5');
+    await dialog.getByRole('button', { name: 'Save details' }).click();
+    await expect(dialog.getByText('Write 7.5, with a point.')).toBeVisible();
+    await expect(power).toHaveValue('7,5');
+    await power.fill('7.5');
     await expectNoAxeViolations(page);
     await dialog.getByRole('button', { name: 'Save details' }).click();
     await expect(page.getByText('The lead details are saved.')).toBeVisible();
     // Exact: the lead's name ends in random digits, which may hold the same figures.
     await expect(dialog.getByText('320', { exact: true })).toBeVisible();
     await expect(dialog.getByText('1,800', { exact: true })).toBeVisible();
+    await expect(dialog.getByText('7.5', { exact: true })).toBeVisible();
   });
 });

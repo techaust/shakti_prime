@@ -119,7 +119,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     label: 'messages',
     icon: MessagesIcon,
     // The WhatsApp chats waiting for a reply that the caller may answer (messaging.send, design
-    // phase2 §6.1); listWaitingThreads keeps to the chats the caller's scope covers.
+    // phase2 §6.1); listChats keeps to the chats the caller's scope covers.
     requires: [{ key: 'messaging.send', scope: 'own' }],
   },
   {
@@ -421,7 +421,12 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: '/reports',
     label: 'reports',
     icon: ReportsIcon,
-    requires: [{ key: 'reports.read', scope: 'team' }],
+    // The stock reports are here too, and a reader of the company's stock needs no other grant.
+    requires: [],
+    anyOf: [
+      { key: 'reports.read', scope: 'team' },
+      { key: 'inventory.stock.read', scope: 'entity' },
+    ],
   },
   // FN5: Finance › Expense claims (docs/03-roadmap-appendix/phase5.md §8.1): the claims a person
   // decides (finance.expense.approve, a team lead's people at the narrowest) or verifies, and the

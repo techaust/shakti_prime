@@ -781,6 +781,7 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     pools: BOTH,
     callers: anyOf(CONNECTOR, allOf(PERSON, grant('finance.recon.write', 'entity'))),
   },
+  'app.tally_company_unreachable()': { slice: 'TC2', kind: 'trigger' },
   'app.tally_voucher_tombstones_guard()': { slice: 'TC2', kind: 'trigger' },
   // ---- FN1 -----------------------------------------------------------------------------------
   'app.attach_proforma_pdf(smallint,uuid,uuid,integer)': {
@@ -979,7 +980,12 @@ export const PHASE5_FUNCTIONS: Readonly<Record<string, Phase5Function>> = {
     slice: 'TC3',
     kind: 'definer',
     pools: BOTH,
-    callers: anyOf(grant('inventory.dispatch.write', 'entity'), FINANCE_READ),
+    // Whoever reads the order learns that a payment is awaited, never how much.
+    callers: anyOf(
+      grant('inventory.dispatch.write', 'entity'),
+      FINANCE_READ,
+      allOf(PERSON, anyOf(grant('crm.lead.read', 'own'), grant('crm.account.read', 'own'))),
+    ),
   },
   'app.dealer_outstanding_from_tally(smallint,uuid)': {
     slice: 'TC3',
@@ -1565,6 +1571,16 @@ export const PHASE5_PAGES: Readonly<Record<string, Phase5Page>> = {
     nav: 'admin-tally',
     requires: [g('admin.integrations.write', 'all')],
   },
+  'admin/integrations/tally/new': {
+    slice: 'TC2',
+    nav: 'admin-tally',
+    requires: [g('admin.integrations.write', 'all')],
+  },
+  'admin/integrations/tally/versions': {
+    slice: 'TC2',
+    nav: 'admin-tally',
+    requires: [g('admin.integrations.write', 'all')],
+  },
   'tally-checks': {
     slice: 'TC2',
     nav: 'tally-checks',
@@ -1819,8 +1835,9 @@ export const PHASE5_DTOS: Readonly<Record<string, Phase5Dto>> = {
     slice: 'TC2',
     fields: words(`company connectorId connectorVersion entityId health heldRows lag lastBatchAt
       lastHeartbeatAt latestVersion name problem queueDepth reachable reportedAt silent
-      updateAvailable updateFailed version`),
+      unreachableSince updateAvailable updateFailed version`),
   },
+  UnlinkedConnector: { slice: 'TC2', fields: words('connectorId health lastHeartbeatAt name') },
   // TC4: the releases an Executive lists, and the latest a connector reads.
   TallyReleaseDto: {
     slice: 'TC4',
