@@ -384,6 +384,12 @@ Seat 1 walked all areas as the people of the group will ([joined-walk](https://g
 - **W17:** a notice of a lead that has gone to a colleague opens "This customer is now with a colleague", not "may be old or typed wrongly".
 - **W19:** at 400 px with twice the text the company’s name can be read (with N6).
 
+### 25-12-2026, seat 16, lane 1144: the last mends and the merge (in work)
+
+The mends N1 to N6, C1, C2, W5, W17, W19 and W51 are in, and `join/two` (`b74a84a49`) is in by one merge commit (`924c411b5`). What still runs: the second round of journeys, then the whole lint and `pnpm test:security`.
+
+**The first round of journeys** (27 files, three projects, pictures not compared, 31 minutes): 885 passed, 121 skipped, 9 failed. Three were one line of `projects.spec.ts`, which asked for "Back to Projects" where the page says "Go to Projects": mended, and passes. **Six are two journeys of `design.spec.ts` in each project, and fail by what `join/two` holds:** the number with a minus and a plus now keeps a typed number outside its range, by the purchasing slice's choice, and the two journeys still expect it to come back to 20. Not touched here.
+
 ## Review
 
 ### People, seat 16, lane 1000, 24-12-2026
