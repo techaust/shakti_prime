@@ -192,6 +192,38 @@ export {
   homeSlas,
   salesBySegmentGroupTotal,
 } from './queries/home/home';
+// Home's day: the callers' and team lead's, the Lead Converter's, the Executive's, the projects',
+// the goods', the week's and the people's reads, each of one company.
+export {
+  homeCallbacks,
+  homeChatsWaiting,
+  homeLateCallbacks,
+  homeLateFirstCalls,
+  homeLeadsWithoutOwner,
+  homeNewLeads,
+  homeTeamCallbacks,
+  homeTeamCallsLate,
+} from './queries/home/calls';
+export {
+  homeLeadsHandedOver,
+  homeOrdersPaymentLate,
+  homeQuotesToday,
+  homeQuotesUnanswered,
+} from './queries/home/converter';
+export {
+  homeDispatches,
+  homeDispatchesToCollect,
+  homeDispatchesWithoutEway,
+  homePurchaseOrdersLate,
+  homePurchaseOrdersToApprove,
+} from './queries/home/goods';
+export { homeClaimsToCheck, homeLeaveToDecide } from './queries/home/answers';
+export { HOME_WAITING_READS } from './queries/home/kinds';
+export { homeHeldOrders, homeOrdersByDay, homeUnpricedLists } from './queries/home/orders';
+export { homePastDue } from './queries/home/past-due';
+export { homePeople } from './queries/home/people';
+export { homeLateProjects, homeOwnVisits, homeVisits } from './queries/home/projects';
+export { homeWeek } from './queries/home/week';
 export {
   isPeriodStart,
   periodBounds,

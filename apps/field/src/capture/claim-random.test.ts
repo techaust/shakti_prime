@@ -10,6 +10,7 @@ import {
   chooseVersion,
   claimRows,
   claimWork,
+  giveUpRefused,
   handOverClaim,
   openRefusedClaim,
   refusalOf,
@@ -21,12 +22,14 @@ import {
 import { closeDrafts, keptDrafts } from './drafts';
 
 // One claim through steps in an order nobody wrote down: spends typed here and added on the website,
-// answers and pulls lost, first sendings refused, the app closed, a choice made either way. However
-// it goes, a spend is at the office in the end, unless the person chose a version without it, and a
-// claim is sent for approval only with spends they have seen.
+// answers and pulls lost, any of its changes or its sending refused, given up, the app closed, a
+// choice made either way. However it goes, a spend is at the office in the end, unless the person
+// chose a version without it or gave it up, and a claim is sent for approval only with spends they
+// have seen, and never once it was given up.
 
 logger.silence();
-const RUNS = 200;
+/** Played each time; more by hand: `CLAIM_RUNS=5000`. */
+const RUNS = Number(process.env.CLAIM_RUNS ?? 200);
 const STEPS = 16;
 
 /** Numbers that come again in the same order for the same `seed` (mulberry32). */
@@ -58,8 +61,10 @@ async function run(seed: number): Promise<void> {
       return Promise.resolve({ ok: false, reason: 'offline' });
     },
     push: (key, commands) => {
-      const first = commands.find((c) => c.name === 'finance.expense.claim.create');
-      if (!refuse || first === undefined || office.records.has(first.id)) {
+      const [first] = commands;
+      // A first sending whose answer was lost is the office's already: it is not refused.
+      const again = first?.name === 'finance.expense.claim.create' && office.records.has(first.id);
+      if (!refuse || first === undefined || again) {
         return real.push(key, commands);
       }
       refuse = false;
@@ -120,8 +125,7 @@ async function run(seed: number): Promise<void> {
   const page = async (): Promise<ClaimWork | undefined> => {
     const { now, row } = await look();
     if (row === undefined && entered.size > 0) return undefined;
-    const back = refusalOf(id, now);
-    if (back !== undefined) await openRefusedClaim(engine, back.item, now);
+    if (refusalOf(id, now) !== undefined) await openRefusedClaim(engine, id);
     const standing = row?.standing ?? 'draft';
     if (!['onPhone', 'draft', 'refused'].includes(standing)) return undefined;
     return (
@@ -197,6 +201,17 @@ async function run(seed: number): Promise<void> {
       refuse = true;
       await engine.syncOnce();
     },
+    async giveUp() {
+      if (roll(3) > 0 || (await look()).row?.standing !== 'refused') return;
+      const there = atOffice();
+      await giveUpRefused(engine, id);
+      const had = words(there ?? {});
+      for (const word of entered) if (!had.includes(word)) givenUp.add(word);
+      await engine.syncOnce();
+      if (JSON.stringify(atOffice()) !== JSON.stringify(there)) {
+        throw new Error(`sent though given up: ${steps.join(' ')}`);
+      }
+    },
     async close() {
       await engine.syncOnce();
       closeDrafts(database);
@@ -247,4 +262,4 @@ it('keeps every spend, whatever the order of what happens to its claim', async (
     });
   }
   expect(failed).toEqual([]);
-}, 120_000);
+}, 600_000);

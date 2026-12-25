@@ -19,6 +19,7 @@ import {
   claimWork,
   dropReceipt,
   dropSpentDrafts,
+  giveUpRefused,
   giveUpTyped,
   handOverClaim,
   onlyTyped,
@@ -131,14 +132,12 @@ export function ExpensesScreen({
   );
 
   // Refused while it is open here, by the office's answer: it is put right where it stands.
-  const refusal = claimId === undefined ? undefined : refusalOf(claimId, sources);
-  const { office, waiting } = sources;
+  const refusalId = claimId === undefined ? undefined : refusalOf(claimId, sources)?.item.id;
   useEffect(() => {
-    if (!shown || sending || refusal === undefined) return;
-    // A full phone: it stays in Changes to check, and opens at the next reading.
-    void openRefusedClaim(engine, refusal.item, { office, waiting }).catch(() => undefined);
-    // Found anew at each showing, the refusal is another only when its row is.
-  }, [engine, shown, sending, refusal?.item.id]);
+    if (!shown || sending || claimId === undefined || refusalId === undefined) return;
+    // A full phone: it stays in Changes to check, and is opened again as the claim is left or sent.
+    void openRefusedClaim(engine, claimId).catch(() => undefined);
+  }, [engine, shown, sending, claimId, refusalId]);
 
   // A refused claim opened again takes the place of what this screen showed: a claim left open here
   // was handed over, or stays typed, as the person went.
@@ -262,12 +261,11 @@ export function ExpensesScreen({
         onOpen={(id) => {
           setSent(false);
           setFailed(false);
-          const back = refusalOf(id, sources);
-          if (back === undefined) {
+          if (refusalOf(id, sources) === undefined) {
             setClaimId(id);
             return;
           }
-          openRefusedClaim(engine, back.item, sources).then(
+          openRefusedClaim(engine, id).then(
             () => {
               setClaimId(id);
             },
@@ -414,7 +412,10 @@ export function ExpensesScreen({
       standing={standing ?? 'onPhone'}
       refused={work?.refused}
       onGiveUp={() => {
-        if (work !== undefined) void giveUpTyped(engine, work);
+        // Before the claim is left, which hands over what is typed of it.
+        giveUpRefused(engine, claim.id).catch(() => {
+          setFailed(true);
+        });
         leaveClaim();
       }}
       today={dayKey(now)}

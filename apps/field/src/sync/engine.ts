@@ -1317,16 +1317,18 @@ export function createSyncEngine(
     },
 
     /**
-     * Takes the person's commands of a record out of the outbox, refused or waiting behind one that
-     * was: what they hold is on the phone elsewhere, or is given up. With `before`, those made
-     * before that one alone.
+     * Takes the person's commands of a record that the office has not taken out of the outbox,
+     * those refused and those waiting behind them: what they hold is on the phone elsewhere, or is
+     * given up. Answers the photos they named.
      */
-    async takeBack(recordId: string, before?: number): Promise<void> {
-      const rows = (await outbox.query(mine, Q.where('record_id', recordId)).fetch()).filter(
-        (r) => before === undefined || r.seq < before,
-      );
+    async takeBack(recordId: string): Promise<string[]> {
+      const rows = await outbox
+        .query(mine, Q.where('record_id', recordId), Q.where('status', Q.notEq('sent')))
+        .fetch();
+      const photos = rows.flatMap((r) => r.photos);
       await write(() => database.batch(...rows.map((r) => r.prepareDestroyPermanently())));
       await refreshStatus();
+      return photos;
     },
 
     refreshStatus,

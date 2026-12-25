@@ -151,7 +151,10 @@ export function claimWork(id: string, sources: ClaimSources): ClaimWork | undefi
   );
 }
 
-/** The refused change of a claim that can be put right, and the claim as the person last had it. */
+/**
+ * The refused change of a claim that can be put right, and the claim as the person last had it, with
+ * what they have typed of it since.
+ */
 export function refusalOf<T extends RefusedChange>(
   id: string,
   { refused, ...sources }: Omit<ClaimSources, 'refused'> & { refused?: readonly T[] },
@@ -179,7 +182,7 @@ export function claimRows(sources: ClaimSources): ClaimRow[] {
   return [...ids]
     .flatMap((id): ClaimRow[] => {
       const back = refusalOf(id, sources);
-      const work = (back && (typedOf(id, drafts) ?? back.work)) ?? claimWork(id, sources);
+      const work = back?.work ?? claimWork(id, sources);
       const claim = work?.claim;
       const record = office.find((c) => c.id === id);
       if (work === undefined || claim === undefined || claim === null) return [];
@@ -320,7 +323,8 @@ export function reviseClaim(
 /**
  * Keeps the claim's command, and notes what it holds: what is typed meanwhile stays typed. A claim
  * the office has, or is about to, is changed and never made again: that is read from what the phone
- * has of it, since what a page or a draft knew of it may be older.
+ * has of it, since what a page or a draft knew of it may be older. One refused is opened again
+ * before (`openAgain`), and then knows that the office does not have it.
  */
 async function save(engine: SyncEngine, work: ClaimWork): Promise<boolean> {
   const { claim, saved, localPhotos } = work;
@@ -328,14 +332,10 @@ async function save(engine: SyncEngine, work: ClaimWork): Promise<boolean> {
   const { entityId, id } = claim;
   if (draftProblem(claim, false, await todayAtOffice(engine)) !== undefined) return false;
   const { office, waiting } = await readHandedOver(engine);
-  // One whose first sending was refused is not at the office, whatever the draft noted then.
-  const refused = (await engine.toCheck()).some(
-    (c) => c.status === 'rejected' && c.name === CREATE && c.input.id === id,
-  );
   const known =
+    claim.known ||
     office.some((c) => c.id === id) ||
-    waiting.some((w) => w.input.id === id && w.name === CREATE) ||
-    (!refused && (claim.known || waiting.some((w) => w.input.id === id && SAVES.has(w.name))));
+    waiting.some((w) => w.input.id === id && SAVES.has(w.name));
   const last = handedOver(id, { office: [], waiting, drafts: [] });
   await saveClaim(
     engine,
@@ -382,6 +382,8 @@ export function handOverClaim(
             },
       );
     }
+    // Refused meanwhile: what is typed takes the place of the refused change, and is one with it.
+    if ((await readWork(engine, id)) !== undefined) await openAgain(engine, id);
     const work = await readWork(engine, id);
     if (work === undefined || work.claim === null) return;
     const { office, waiting } = await readHandedOver(engine);
@@ -410,13 +412,14 @@ const asRefused = ({ claim, refused }: ClaimWork): boolean =>
 const NOT_AT_OFFICE: ReadonlySet<string> = new Set(['expense_claim_missing', 'record_removed']);
 
 /**
- * The claim of a refused change as the person last had it: the spends of the last change kept on
- * the phone, else those the office has (its draft, refused as it was sent). None for a claim that
- * is already sent, which nothing changes any more, nor where no spend of it is left.
+ * The claim of a refused change as the person last had it: what is typed of it on the phone, with
+ * the spends of the last change kept there, else those the office has (its draft, refused as it was
+ * sent). None for a claim that is already sent, which nothing changes any more, nor where no spend
+ * of it is left.
  */
 export function refusedClaim(
   item: RefusedChange,
-  { office, waiting }: Pick<ClaimSources, 'office' | 'waiting'>,
+  { office, waiting, drafts }: Pick<ClaimSources, 'office' | 'waiting' | 'drafts'>,
 ): ClaimWork | undefined {
   if (!isClaimCommand(item.name)) return undefined;
   const id = String(item.input.id);
@@ -424,12 +427,14 @@ export function refusedClaim(
   if (record !== undefined && record.state !== 'draft') return undefined;
   if (item.reason === 'expense_claim_not_draft') return undefined;
   if (item.status === 'conflict' && item.reason !== 'record_removed') return undefined;
-  const last = [item, ...waiting.filter((w) => w.input.id === id)]
-    .filter((change) => SAVES.has(change.name))
-    .at(-1);
-  // What the person began their change from, so that one the website made since is still seen: that
-  // of the change itself, else the last one the office took, whose record may not be here yet.
+  // The last change the office took, whose record may not be here yet: it came before the refused one.
   const taken = waiting.filter((w) => w.sent && w.input.id === id && SAVES.has(w.name)).at(-1);
+  const last =
+    [item, ...waiting.filter((w) => !w.sent && w.input.id === id)]
+      .filter((change) => SAVES.has(change.name))
+      .at(-1) ?? taken;
+  // What the person began their change from, so that one the website made since is still seen: that
+  // of the change itself, else the last one the office took.
   const began = SAVES.has(item.name) ? item.server?.lines : (taken?.input.lines ?? record?.lines);
   const saved: OpenClaim | null =
     record === undefined && taken === undefined
@@ -446,11 +451,35 @@ export function refusedClaim(
   const known =
     saved !== null ||
     (item.name !== 'finance.expense.claim.create' && !NOT_AT_OFFICE.has(item.reason ?? ''));
+  return withTyped(
+    {
+      claim: { id, entityId: Number(item.input.entityId), known, lines },
+      saved,
+      localPhotos: [...(last?.photos ?? [])],
+      refused: {
+        name: item.name,
+        reason: item.reason,
+        // Put right since and kept behind it, the claim is another than the one refused.
+        lines: SAVES.has(item.name) ? typedLines(item.input.lines as DraftLine[]) : lines,
+      },
+    },
+    drafts.find((d) => d.claim?.id === id),
+  );
+}
+
+/**
+ * A refused claim under what is typed of it: a refused spend the draft lacks comes back, unless the
+ * person took it out themselves, as the draft tells by what it began from.
+ */
+function withTyped(work: ClaimWork, now: ClaimWork | undefined): ClaimWork {
+  if (work.claim === null || now === undefined || now.claim === null) return work;
+  const seen = [now.claim.lines, now.saved?.lines ?? [], now.refused?.lines ?? []];
+  const known = new Set(seen.flat().map((l) => l.id));
+  const back = work.claim.lines.filter((l) => !known.has(l.id));
   return {
-    claim: { id, entityId: Number(item.input.entityId), known, lines },
-    saved,
-    localPhotos: [...(last?.photos ?? [])],
-    refused: { name: item.name, reason: item.reason, lines },
+    ...work,
+    claim: { ...now.claim, known: work.claim.known, lines: [...now.claim.lines, ...back] },
+    localPhotos: [...new Set([...now.localPhotos, ...work.localPhotos])],
   };
 }
 
@@ -464,51 +493,53 @@ async function goneFrom(engine: SyncEngine, photoIds: readonly string[]): Promis
   return new Set(photoIds.filter((id) => !here.has(id)));
 }
 
+/** What was refused of a claim, read from the phone as it is now. */
+async function readRefusal(engine: SyncEngine, id: string) {
+  const sources = await readHandedOver(engine);
+  const drafts = (await keptDrafts(engine))
+    .filter((d) => d.kind === claimKind(id))
+    .map((d) => d.value as ClaimWork);
+  return refusalOf(id, { ...sources, drafts, refused: await refusedChanges(engine) });
+}
+
 /**
  * *Open the claim again*: a refused claim becomes the claim being filled, with its spends, amounts
  * and receipts and what was refused, and its changes leave the outbox. They leave only once the
- * phone has written the claim down, so an app closed between the two loses neither. A claim typed
- * further since keeps what was typed, with the refused spends it does not have. Answers its id.
+ * phone has written the claim down, so an app closed between the two loses neither. It is read
+ * anew: what the page read may be older than the claim. Answers whether the phone has the claim.
  */
-export function openRefusedClaim(
-  engine: SyncEngine,
-  item: OutboxModel,
-  sources: Pick<ClaimSources, 'office' | 'waiting'>,
-): Promise<string | undefined> {
-  return inTurn(engine, async () => {
-    const work = refusedClaim(item, sources);
-    if (work === undefined || work.claim === null) return undefined;
-    const { claim } = work;
-    const gone = await goneFrom(engine, work.localPhotos);
-    const present = (lines: readonly DraftLine[]) =>
-      lines.map((l) =>
-        l.receiptFileId !== null && gone.has(l.receiptFileId) ? { ...l, receiptFileId: null } : l,
-      );
-    const lines = present(claim.lines);
-    const localPhotos = work.localPhotos.filter((id) => !gone.has(id));
-    changeDraft<ClaimWork>(engine, formOf(claim.id), (now) => {
-      if (now === undefined || now.claim === null) {
-        return { ...work, claim: { ...claim, lines }, localPhotos };
-      }
-      const typed = new Set(now.claim.lines.map((l) => l.id));
-      return {
-        ...work,
-        claim: {
-          ...now.claim,
-          known: claim.known,
-          lines: [...now.claim.lines, ...lines.filter((l) => !typed.has(l.id))],
-        },
-        localPhotos: [...new Set([...now.localPhotos, ...localPhotos])],
-      };
-    });
-    if (!(await draftsWritten(engine))) throw new Error('the claim was not kept');
-    await engine.takeBack(claim.id);
-    return claim.id;
-  });
+export function openRefusedClaim(engine: SyncEngine, id: string): Promise<boolean> {
+  return inTurn(engine, () => openAgain(engine, id));
+}
+
+async function openAgain(engine: SyncEngine, id: string): Promise<boolean> {
+  const work = (await readRefusal(engine, id))?.work;
+  // Opened a moment ago by another press or page, it is what it became.
+  if (work === undefined || work.claim === null) {
+    return (
+      (await readWork(engine, id)) !== undefined ||
+      handedOver(id, { ...(await readHandedOver(engine)), drafts: [] }) !== undefined
+    );
+  }
+  const gone = await goneFrom(engine, work.localPhotos);
+  const lines = work.claim.lines.map((l) =>
+    l.receiptFileId !== null && gone.has(l.receiptFileId) ? { ...l, receiptFileId: null } : l,
+  );
+  const again: ClaimWork = {
+    ...work,
+    claim: { ...work.claim, lines },
+    localPhotos: work.localPhotos.filter((photoId) => !gone.has(photoId)),
+  };
+  changeDraft<ClaimWork>(engine, formOf(id), () => again);
+  if (!(await draftsWritten(engine))) throw new Error('the claim was not kept');
+  await engine.takeBack(id);
+  return true;
 }
 
 /** Takes off the phone the receipts of a change given up that nothing else names. */
 async function dropUnnamed(engine: SyncEngine, photos: readonly string[]): Promise<void> {
+  // The drafts are looked through as the phone has written them, too.
+  await draftsWritten(engine);
   const named = await idsStillNamed(engine.database);
   for (const photoId of photos) {
     if (!named.has(photoId)) await engine.removePhoto(photoId);
@@ -516,26 +547,29 @@ async function dropUnnamed(engine: SyncEngine, photos: readonly string[]): Promi
 }
 
 /**
- * Takes a refused change of a claim off the list for good: with one that never reached the office go
- * the changes made after it, up to the claim made again, and the receipts nothing names any more,
- * unless the office has them.
+ * Gives a refused claim up, once the person has said so: what is typed of it goes, the refused
+ * change with those that wait behind it, its sending for approval among them, and the receipts
+ * nothing else names. What the office has of it stays as it is.
  */
-export async function takeOffClaim(engine: SyncEngine, item: OutboxModel): Promise<void> {
-  const { photos, recordId, seq } = item;
-  if (item.name === CREATE) {
-    const again = (await engine.unseenCommands()).find(
-      (c) => c.recordId === recordId && c.name === CREATE && c.seq > seq,
-    );
-    await engine.takeBack(recordId, again?.seq);
-    // The office has no claim of it, whatever the draft noted.
-    await keptDrafts(engine);
-    changeDraft<ClaimWork>(engine, formOf(recordId), (now) =>
-      now === undefined || now.claim === null || again !== undefined
-        ? now
-        : { ...now, claim: { ...now.claim, known: false }, saved: null },
-    );
-  } else await engine.resolve(item.id, 'theirs');
-  await dropUnnamed(engine, photos);
+export function giveUpRefused(engine: SyncEngine, id: string): Promise<void> {
+  return inTurn(engine, async () => {
+    const typed = await readWork(engine, id);
+    // The changes first: closed between the two, the phone still has the claim as it was typed.
+    const photos = await engine.takeBack(id);
+    changeDraft<ClaimWork>(engine, formOf(id), () => undefined);
+    await dropUnnamed(engine, [...photos, ...(typed?.localPhotos ?? [])]);
+  });
+}
+
+/**
+ * Takes off the list a refused change of a claim that is already sent for approval, which nothing
+ * changes any more, with what waits behind it: that would only be refused after it. What is typed
+ * of the claim stays, and is set beside the office's.
+ */
+export function takeOffRefused(engine: SyncEngine, id: string): Promise<void> {
+  return inTurn(engine, async () => {
+    await dropUnnamed(engine, await engine.takeBack(id));
+  });
 }
 
 /** The person's choice between their version of a claim and the office's, and what follows it. */
@@ -566,6 +600,7 @@ export function sendClaim(engine: SyncEngine, work: ClaimWork): Promise<boolean>
   return inTurn(engine, async () => {
     const id = work.claim?.id;
     if (id === undefined) return false;
+    await openAgain(engine, id);
     const { waiting } = await readHandedOver(engine);
     if (asksFirst(id, waiting)) return false;
     if (waiting.some((w) => w.input.id === id && w.name === SUBMIT)) return true;

@@ -39,17 +39,18 @@ const files: PhotoFiles = {
   drop: () => undefined,
 };
 
-/** Closes the app at its `last`th write from now: that one and every later one never end. */
-function closeAt(database: Database, last: number) {
-  let writes = 0;
-  let closed = false;
+/**
+ * Closes the app: at its nth write from `closeAt(n)`, or with `close()` at the next one. That write
+ * and every later one of the run never end, until the next run is opened with `open()`.
+ */
+function closable(database: Database) {
+  let left = Infinity;
   const never = new Promise<never>(() => undefined);
   const store = database.localStorage;
   const real = { write: database.write.bind(database), set: store.set.bind(store) };
   const gate = <T>(work: () => Promise<T>): Promise<T> => {
-    writes += 1;
-    if (writes >= last) closed = true;
-    return closed ? never : work();
+    left -= 1;
+    return left <= 0 ? never : work();
   };
   let inside = 0;
   // A write inside another is part of it: it is done with it, or not at all.
@@ -67,10 +68,14 @@ function closeAt(database: Database, last: number) {
   store.set = (key, value) =>
     inside > 0 ? real.set(key, value) : gate(() => real.set(key, value));
   return {
-    wasClosed: () => closed,
+    closeAt(last: number) {
+      left = last;
+    },
+    close() {
+      left = 0;
+    },
     open() {
-      database.write = real.write;
-      store.set = real.set;
+      left = Infinity;
     },
   };
 }
@@ -78,6 +83,9 @@ function closeAt(database: Database, last: number) {
 /** The modules as a new run of the app has them: nothing of the last run is in memory. */
 function nextRun() {
   jest.resetModules();
+  (
+    jest.requireActual('@nozbe/watermelondb/utils/common/logger') as { default: typeof logger }
+  ).default.silence();
   return {
     checkIn: jest.requireActual('./check-in') as typeof CheckIn,
     drafts: jest.requireActual('./drafts') as typeof Drafts,
@@ -94,7 +102,7 @@ function phone() {
   const database = memoryDatabase(`closed-${String(n)}`);
   const engineOf = (run: Run) =>
     run.engine.createSyncEngine(database, office.transport(), { owner: PERSON, now: office.now });
-  return { office, database, engineOf };
+  return { office, database, engineOf, app: closable(database) };
 }
 const outbox = (database: Database) =>
   database.get<OutboxModel>(SYNC_TABLES.outbox).query().fetch();
@@ -111,9 +119,9 @@ describe('the app closed at each step of a check-in', () => {
     async (found) => {
       const seen: string[] = [];
       for (const last of everyWrite) {
-        const { office, database, engineOf } = phone();
+        const { office, database, engineOf, app } = phone();
         const run = nextRun();
-        const app = closeAt(database, last);
+        app.closeAt(last);
         let kept = false;
         void run.checkIn
           .recordCheckIn(engineOf(run), {
@@ -169,7 +177,7 @@ describe('the app closed at each step of a signature', () => {
     async (found) => {
       const seen: string[] = [];
       for (const last of everyWrite) {
-        const { office, database, engineOf } = phone();
+        const { office, database, engineOf, app } = phone();
         const [projectId, stepId] = [officeId(), officeId()];
         const form = { kind: 'signature', projectId };
         // Drawn and named, as the screen keeps it; then Save, which gives it its id first.
@@ -182,7 +190,7 @@ describe('the app closed at each step of a signature', () => {
         }));
         expect(await run.drafts.draftsWritten(engine)).toBe(true);
 
-        const app = closeAt(database, last);
+        app.closeAt(last);
         const sign = (by: SyncEngine, id: string) =>
           run.actions.recordSignature(by, files, {
             entityId: ENTITY,
@@ -244,4 +252,167 @@ describe('the app closed at each step of a signature', () => {
     },
     TEST_MS,
   );
+});
+
+/** Numbers that come again in the same order for the same `seed` (mulberry32). */
+function dice(seed: number) {
+  let a = seed;
+  return (sides: number) => {
+    a = (a + 0x6d2b79f5) | 0;
+    let x = Math.imul(a ^ (a >>> 15), 1 | a);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return Math.floor((((x ^ (x >>> 14)) >>> 0) / 4294967296) * sides);
+  };
+}
+
+/** Played each time; a longer range by hand: `CLOSED_DAYS=200`. */
+const DAYS = Number(process.env.CLOSED_DAYS ?? 12);
+const STEPS = 9;
+
+/** A day of check-ins and signatures, the app closed at any write of any of it, answers lost. */
+async function playDay(seed: number): Promise<string[]> {
+  const roll = dice(seed);
+  const { office, database, engineOf, app: closer } = phone();
+  const steps: string[] = [];
+  const open = () => {
+    const run = nextRun();
+    const engine = run.uploads.withUploads(engineOf(run), office.transport().photos, {
+      now: office.now,
+    });
+    return { run, engine };
+  };
+  let app = open();
+  /** What the person did, by the moment of the press, and whether the app said that it is kept. */
+  const pressed: { at: string; what: 'check-in' | 'signature'; id?: string; kept: boolean }[] = [];
+  const place = () =>
+    new Promise<Position | undefined>((resolve) =>
+      setTimeout(() => {
+        resolve(roll(2) === 0 ? HERE : undefined);
+      }, roll(4)),
+    );
+  const sign = (id: string) => {
+    const { run, engine } = app;
+    const at = new Date(office.now()).toISOString();
+    const one: (typeof pressed)[number] = { at, what: 'signature', id, kept: false };
+    pressed.push(one);
+    const form = { kind: 'signature', projectId: id };
+    let signatureId = '';
+    run.drafts.changeDraft<SignatureDraft>(engine, form, (now) => {
+      signatureId = now?.signatureId ?? engine.newRecordId();
+      return { strokes: STROKES, name: 'Bhanwar Lal', signatureId };
+    });
+    void run.actions
+      .recordSignature(engine, files, {
+        entityId: ENTITY,
+        projectId: id,
+        signatureId,
+        handoverStepId: id,
+        strokes: STROKES,
+        pad: { width: 100, height: 50 },
+        signerName: 'Bhanwar Lal',
+        position: place,
+        at,
+      })
+      .then(() => {
+        run.drafts.changeDraft(engine, form, () => undefined);
+        one.kept = true;
+      });
+  };
+  const acts = {
+    checkIn() {
+      const at = new Date(office.now()).toISOString();
+      const one: (typeof pressed)[number] = { at, what: 'check-in', kept: false };
+      pressed.push(one);
+      const photo = {
+        uri: `file:///photos/${at}.jpg`,
+        contentType: 'image/jpeg' as const,
+        size: 9,
+        sha256: 'f'.repeat(64),
+      };
+      void app.run.checkIn
+        .recordCheckIn(app.engine, {
+          type: pressed.length % 2 === 0 ? 'office_out' : 'office_in',
+          entityId: ENTITY,
+          photo,
+          position: place(),
+          at,
+        })
+        .then(() => {
+          one.kept = true;
+        });
+    },
+    sign: () => {
+      sign(officeId());
+    },
+    sync: () => void app.engine.syncOnce().catch(() => undefined),
+    loseAnswer() {
+      office.loseNextAnswer();
+      void app.engine.syncOnce().catch(() => undefined);
+    },
+  };
+  const names = Object.keys(acts) as (keyof typeof acts)[];
+  /** What the app does as it opens and the person goes on: a signature on its pad is saved again. */
+  const goOn = async () => {
+    await app.run.checkIn.sendLeftCheckIns(app.engine);
+    for (const draft of await app.run.drafts.keptDrafts(app.engine)) {
+      if (draft.kind === 'signature' && draft.projectId !== null) sign(draft.projectId);
+    }
+  };
+  for (let i = 0; i < STEPS; i += 1) {
+    office.advance(60_000);
+    // The app is closed at one of the next writes, or stays open.
+    const closes = roll(2) === 0;
+    if (closes) closer.closeAt(1 + roll(8));
+    const name = names[roll(names.length)] ?? 'sync';
+    steps.push(closes ? `${name}, closed` : name);
+    acts[name]();
+    if (roll(3) === 0) acts.sync();
+    await pass();
+    if (!closes) continue;
+    // Closed at the latest now, whatever is still on its way.
+    closer.close();
+    await pass();
+    closer.open();
+    app = open();
+    await goOn();
+    await pass();
+  }
+  for (let i = 0; i < 4; i += 1) {
+    office.advance(61_000);
+    await app.engine.syncOnce();
+    await goOn();
+    await pass();
+  }
+  const wrong: string[] = [];
+  const is = (ok: boolean, what: string) => {
+    if (!ok) wrong.push(`${String(seed)}: ${what} (${steps.join('; ')})`);
+  };
+  const times = [...office.checkIns.values()].map((c) => String(c.deviceAt));
+  is(new Set(times).size === times.length, 'a check-in twice');
+  for (const { at, what, id, kept } of pressed) {
+    if (what === 'check-in') is(!kept || times.includes(at), `the check-in of ${at} is lost`);
+    else {
+      const there = [...office.signatures.values()].filter((s) => s.projectId === id);
+      const drafts = await app.run.drafts.keptDrafts(app.engine);
+      const onPad = drafts.some((d) => d.kind === 'signature' && d.projectId === id);
+      is(there.length + (onPad ? 1 : 0) <= 1, `the signature of ${at} twice`);
+      is(!kept || there.length === 1, `the signature of ${at} is lost`);
+    }
+  }
+  const presses = new Set(pressed.map((p) => p.at));
+  is(
+    times.every((at) => presses.has(at)),
+    'a check-in at another time than its press',
+  );
+  is((await app.engine.toCheck()).length === 0, 'something refused');
+  is((await outbox(database)).length === 0, 'something never sent');
+  return wrong;
+}
+
+describe('the app closed again and again, with answers lost', () => {
+  it('leaves each check-in and signature once, at the time of its press', async () => {
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= DAYS; seed += 1) wrong.push(...(await playDay(seed)));
+    expect(wrong).toEqual([]);
+  }, 240_000);
 });

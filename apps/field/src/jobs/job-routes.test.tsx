@@ -968,6 +968,23 @@ describe("a photo of a job, taken with the app's own camera", () => {
   }
 
   it(
+    'is no sooner kept than a signature, which waits for no place at Accept either',
+    async () => {
+      const { a, found } = await indoors();
+      await fromToday(a, WORK.signature);
+      await sign('Bhanwar Lal');
+      expect((await photos()).map((p) => [p.purpose, p.position])).toEqual([['signature', null]]);
+      expect(await inputs('projects.handover.sign')).toHaveLength(1);
+      await found(HERE);
+      await waitFor(async () => {
+        expect((await photos()).map((p) => p.position)).toEqual([HERE]);
+      });
+      expect(await inputs('projects.handover.sign')).toHaveLength(1);
+    },
+    TEST_MS,
+  );
+
+  it(
     'goes to the office with the place found after it was taken, and ahead of the survey',
     async () => {
       const { a, office, phone, found } = await indoors();

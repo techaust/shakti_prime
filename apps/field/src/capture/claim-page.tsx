@@ -145,7 +145,7 @@ export function ClaimPage({
       items={[
         {
           key: 'giveUp',
-          label: t('expenses.giveUpClaim'),
+          label: t(claim.known ? 'expenses.giveUpChange' : 'expenses.giveUpClaim'),
           icon: 'wentWrong',
           serious: true,
           onPress: () => {
@@ -278,7 +278,7 @@ export function AskGiveUpClaim({
   return (
     <Question
       open={open}
-      title={t('expenses.askGiveUpClaim')}
+      title={t(atOffice ? 'expenses.askGiveUpChange' : 'expenses.askGiveUpClaim')}
       detail={
         atOffice
           ? t('expenses.askGiveUpChangeWhy')

@@ -13,8 +13,8 @@ import {
   claimRows,
   claimWork,
   handOverClaim,
+  openRefusedClaim,
   sendClaim,
-  takeOffClaim,
   waitingClaims,
 } from './claims';
 import { closeDrafts, keptDrafts } from './drafts';
@@ -446,7 +446,7 @@ describe('an engine of before a lock', () => {
 
 describe('a claim whose first sending was refused', () => {
   it.each([['before'], ['after']])(
-    'is put right and sent as a new one, changed %s the refusal is taken off',
+    'is put right and sent as a new one, changed %s it is opened again',
     async (when) => {
       const p = phone();
       const id = p.engine.newRecordId();
@@ -477,7 +477,7 @@ describe('a claim whose first sending was refused', () => {
         await handOverClaim(p.engine, id, { left: true });
       };
       if (when === 'before') await right();
-      await takeOffClaim(p.engine, item);
+      await openRefusedClaim(p.engine, id);
       if (when === 'after') await right();
       await p.engine.syncOnce();
       expect(await p.engine.toCheck()).toEqual([]);
