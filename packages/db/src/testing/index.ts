@@ -17,6 +17,14 @@ import { inLetters, testTag } from './tag';
 
 export { closeDb } from '../client';
 export { testPhone } from './phone';
+export {
+  DAY,
+  HOUR,
+  homeDayClock,
+  removeHomeDay,
+  seedHomeDay,
+  type HomeDayData,
+} from './home-day-fixture';
 export { inLetters, testTag } from './tag';
 export { withoutIds } from './without-ids';
 export { onFormerNumber, whatsappChannel, whatsappCustomer } from './whatsapp-fixture';
