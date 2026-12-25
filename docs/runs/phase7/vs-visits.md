@@ -804,8 +804,68 @@ By the checklist, points 8 and 10 are not met yet; the rest hold but for L4 and 
 - `js-budget.json` changes, so the pull request waits for `checks-ok`.
 
 ### Check of the fixes, seat 10 (25-12-2026)
-**Not finished.** The fixes at `8b38c3f5a`, on my own rows and two connections. So far:
-- **Mended, ran:** H1, H2 (booking and move, both orders), H3 (both orders), M3, M4, M5, M6 (an archive beside a booking too), M7, L3. A move against a move, a cancellation and a confirmation end in one truth, in both orders, and the loser is told who changed what. The same press twice books once. A crew saved beside a booking, a move or a cancellation: 40 times, nobody untold, no lock held against another.
-- **The five definers** refuse another company, a tele-caller, an engineer, nobody at all, and a person who is a Project Manager here and an engineer next door, on both pools.
-- **Low, new:** a crew booked and joined before the queue ran tells whoever joined twice of one visit. A visit whose customer cannot be told, moved and moved back by the same person, asks nobody the second time.
-- Still to come: the screens, the tests with each mend taken out, the joins, the scores.
+**Judged: the code at `8b38c3f5a`. Verdict: ready. No critical or high finding is open, old or new.** Every finding of the review is mended as the lead ruled. One new medium finding (N1, untrue words) is a small mend that belongs in the merge round. The branch cannot go onto `main` as it stands: the joins below come first, and one of them loses a notice of `main` without a conflict anybody would notice.
+
+How: real commands, reads, event workers and messaging worker on this slot's new database, two connections, invented people, WhatsApp stood in for; and a production build on 3031, signed in as a Project Manager and an Executive at once.
+
+#### The findings, again
+| | State | What I ran |
+|---|---|---|
+| H1 | mended | A member and then the lead without a role: saved without them, archived; on the page "… no longer works here, and is taken off when you save", and the save goes through |
+| H2 | mended | Shown a gap on the road, a colleague books that hour at the same moment: a booking and a move, both orders. The reason is refused (`schedule_conflict_unseen`), the new clash is named with its customer, and the next press saves |
+| H3 | mended | One step booked by both, six times in turns: one visit, one message, one notice. On two screens: "This changed while it was open on your screen", who changed it, None beside the new visit; what was typed stays, and a second press books a second visit |
+| M1 | mended | The person who left and the archived crew stand in *Who goes*, marked, and have to be changed |
+| M2 | mended | Hours alone on the day, the phone and beside the form, on `app_user` and `app_reader`; no customer, place or company |
+| M3 | mended as ruled | Not offered, refused, and a visit they have asks for somebody else. The ruling leaves N1 |
+| M4 | mended as ruled | No chat: said before the save, and whoever booked is asked to call, for a first booking too. N3 is left, and goes with the join |
+| M5 | mended | Given to another: the first is told once, the second once |
+| M6 | mended | Archive beside a booking, six times in turns: one of the two is refused, and no visit is left on an archived crew. The question counts the visits and leads to them |
+| M7 | mended | Joined and taken off beside a booking, a move or a cancellation, 40 times: the joiner told of every visit that stands, once, and put on its project |
+| L1 to L8 | mended | Seen on the screens; L3 through a real approval, once to the project's owner |
+| L9 | as reported | Looked at by the builder; I did not double the text again |
+
+**Two at once, both orders:** move and move, move and cancel, move and confirm: one is saved, the other is told what changed and by whom, and the customer's last message is what stands. A booking against a move of the step's visit: the later booking is told, or both stand when the booking came first. **The same press twice, or pressed again after a lost answer:** one visit, one message, one notice. A page still open under a new press is told that you changed it yourself.
+
+#### New findings
+| | What, and where | How seen, and who suffers | Smallest mend |
+|---|---|---|---|
+| **N1, medium** | **An engineer who was invited and has not signed in yet "no longer works here".** `app.people_not_going()` (`0481`, part 1) answers one thing for four states; the words are `whoLeft`, `cannotGo`, `crews.gone`, `leadGone` and `schedule_slot_person_outside`. | Ran, on the screen: three invited engineers. Their visits say "Somebody else has to go", they cannot be put on a crew, and the next save of a crew they are in takes them off. A new engineer's first week, or a sign-in stopped for a day, reads as a person who left. | Refusing them is the ruling and stays. Say "cannot sign in yet" for `invited` and `suspended`, and take only those without a role or `offboarded` off a crew by itself. |
+| **N2, low** | **No test fails without the crew's lock.** `lockCrews()`, `schedule-shared.ts`. | Ran: with it taken out `schedule.test.ts` passes, 105 of 105; my 40 saves beside a booking then gave 20 refusals and left 14 joiners untold. | One test: a crew joined while a booking for it is held open. |
+| **N3, low** | **Moved and moved back, the call is asked for once.** The key `visit_time_not_told:<visit>:<start>` in `notify.ts`. | Ran: booked at 15:00, moved to 16:00, back to 15:00 by the same person, a customer without a chat: no notice for the way back. The form does say to call. | The key of `fix/fu-told-whatsapp`, which counts the times told before. Take theirs at the join. |
+| **N4, low** | **Told twice of one visit.** The keys of `visit_assigned` hold the event, and two events tell of it. | Ran: booked for a crew, somebody joins before the queue has run: two notices of the same visit. Given away and back before the queue ran: the one in between is told it is cancelled and never knew of it. A matter of seconds. | Leave out, for `joined`, whoever the booking's own event has told. |
+| **N5, low** | **A cancel question names the old engineer** after a colleague gave the visit to somebody else. `CancelQuestion`, `visit-acts.tsx`. | Ran: it says what changed, but "Engineer" has no name and the first line still says the old one is told. It asks to open the page again, and nothing is saved. | Leave that line out once something changed. |
+| **N6, low** | "2 visits clash with another booking" also counts visits whose person left. `clash-band.tsx`. | Ran. | "2 visits need a look". |
+
+#### The database
+- **The five definers** on both pools: refused for a Project Manager of another company, an engineer, a tele-caller, a person with no permission, and one who manages here and is an engineer next door under "All companies". Each answers only for whom it is made: `people_not_going` and `visit_booked_check` for who books, the other three for the workers. They answer ids, one word or an hour: no name, address or number. `notice_visit_change_people` and `visits_of_leave` are not granted to `app_reader`, and no read calls them.
+- **`app.visit_offer_busy()`** is `main`'s latest text (`0330`) and one line more.
+- **Locks:** project, visit, crew, people, always in that order; no deadlock in 64 races.
+- **`several-company-reads.ts`:** the two new reads take one company, so they need no line; the lines that changed there came with the merge of `main`, and their reasons are true.
+
+#### Tests with the mend taken out
+Each file was put back. Failed as they should: H2 (8 cases), H3 (2), a move or cancel not held to the page (3), M1 (4), M2 (2), M3 (3), M4 (3), M5 (2), M6 (3), M7 (1), L3 (1), the sensitive papers (1). Did not fail: the crew's lock (N2). H1's own test I read only.
+
+#### The joins still to come
+None of the three branches is in yet; `main` is, up to #491, and its `seen` helper is unchanged but for what `feat/vs-projects` added.
+- **`main` has moved, and this one is silent once the numbers are changed:** its `0477_fu_erase_own.sql` added the kind `erasure_ready`. `0480_vs_visits_notices.sql` writes both checks without it, `NOT VALID`, so the migration passes and every such notice is refused from then on. Both lists have to hold `erasure_ready`, `visit_time_not_told` and `visit_person_away`.
+- `main`'s 0477 and 0478 also clash with `feat/vs-projects`' 0477 to 0479, and `fix/fu-told-whatsapp` holds 0479 to 0482.
+- **`fix/fu-told-whatsapp`:** the builder's list is right. Its `not-reached.ts` also asks for a call when a waiting message is refused later, which this branch does not do (ran: consent taken back while a booking waited, nobody asked). Keep M4's rule for a first booking with it.
+- **`fix/fu-as-read-a` and `-b`:** the same shapes (read); `schedule-slots.ts`, `schedule-crews.ts` and `schedule.test.ts` conflict, and this branch's bodies hold theirs. `seenAway` must be gone.
+- **Page limits:** none is raised. Beside today's `main` four look higher (`/hr/leave`, `/hr/attendance`, its team page, `/expenses`), because `main` has lowered them since: take `main`'s.
+
+#### Scores (light, dark, phone)
+| Screen | First | Builder | Now | What keeps it from 10 |
+|---|---|---|---|---|
+| Day and week | 8, 8, 8 | 9, 9, 9 | 9, 9, 9 | N6; at 1280 px five columns fit, and an engineer busy only elsewhere stands last |
+| One visit | 8, 8, 8 | 9, 9, 9 | 9, 9, 9 | N1's words, N5 |
+| Book and move | 7, 7, 7 | 9, 9, 9 | 9, 9, 9 | the box *Who goes* cuts its words on a computer |
+| Time away and its form | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 | a day is typed |
+| Crews and their form | 6, 6, 6 | 9, 9, 9 | 8, 8, 8 | N1: it takes off somebody who has not started yet |
+| Papers and approvals | 8, 8, 8 | 8, 8, 8 | 8, 8, 8 | the search hint is cut; at 320 px the filter runs past the edge |
+| Check a paper | 9, 9, 9 | 9, 9, 9 | 9, 9, 9 | no *Turn* |
+
+#### Checked and sound
+19 addresses at 1280 and 400 px in light and dark and at 320 px: nothing slides sideways, no page error. No signal keeps what was typed. After a refusal the focus is on what changed. `schedule`, `visit-cancelled` and `approvals-queue` ran on this database.
+
+#### Not checked
+No journey was run and no committed picture compared; no axe, Lighthouse or page weight of my own; not the `EXPLAIN` figures, the whole security suite, the map, dragging by the mouse, a real phone, or the assistant's offer to a customer (its definer read, its suite not run). Text doubled was not looked at again. The joins were tried in memory only.
