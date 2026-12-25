@@ -1,15 +1,15 @@
 seat: 16
 max_agents: 2
-updated: 25-12-2026 02:24 UTC
+updated: 25-12-2026 02:25 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
 
-lane: 1086
+lane: 1102
 role: review
-branch: feat/vs-people-hr
-run_file: docs/runs/phase7/vs-people-hr.md
+branch: fix/fu-as-read-b
+run_file: docs/runs/phase7/fu-read-then-done.md
 wait_for: none
-done_when: review: vs-people-hr check
-note: First in line once a place is free: My people is what the people's settings and the merge line wait for. Your findings by the ways you found them, your scores, and the sheet once more against your own count.
+done_when: review: fu-as-read-b done
+note: Start now: part two is reported. Its author names six cases of the domain's suite that failed; see first whether each is mended. Each command by its own row: two people, two connections, the change still open; is the sentence true and the record as the second person left it; and does any caller that is no screen (a worker, the field app, an assistant) now get refused that should not.
 
 lane: 998
 role: review
