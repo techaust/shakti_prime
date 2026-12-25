@@ -265,7 +265,7 @@ test.describe('as the Executive, the reports', () => {
       ['ageing', 'Days since'],
       ['movements?reason=adjust_gain&period=last_3_months', 'Quantity'],
       ['backorders', 'Waiting'],
-      ['purchase-orders?period=last_3_months', 'Value received'],
+      ['purchase-orders?period=dates&from=2026-04-01&to=2026-04-30', 'Value received'],
     ] as const) {
       await page.setViewportSize({ width: 768, height: 900 });
       await page.goto(`/reports/${address}${address.includes('?') ? '&' : '?'}company=1`);
@@ -313,16 +313,20 @@ test.describe('as the Executive, the reports', () => {
     for (let i = 0; i < 30; i += 1) await page.keyboard.press('ArrowRight');
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect(right).toHaveCount(0);
-    // A finger.
+    // A finger, dragged from the table's right side to its left.
     await start();
     const at = await box.boundingBox();
+    if (at === null) throw new Error('The table has no place on the page.');
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.synthesizeScrollGesture', {
-      x: Math.round((at?.x ?? 0) + (at?.width ?? 0) / 2),
-      y: Math.round((at?.y ?? 0) + 60),
-      xDistance: -900,
-      gestureSourceType: 'touch',
-    });
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const finger = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y: at.y + 60 }],
+      });
+    await finger('touchStart', at.x + at.width - 40);
+    for (let x = at.x + at.width - 60; x > at.x + 20; x -= 20) await finger('touchMove', x);
+    await finger('touchEnd');
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect(right).toHaveCount(0);
   });
