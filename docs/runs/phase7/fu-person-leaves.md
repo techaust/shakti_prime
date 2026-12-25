@@ -288,7 +288,6 @@ Opus 5.6 at high. PC1 to PC7, PC9 and PC10 as ruled; PC8 is the kit's. The setti
 | `pnpm test` | `c35f32d41` | 12 of 12: domain 4,554; web 3688 passed, 1 skipped; contracts 392; ui 275; db 250 |
 | `db:generate`, `db:docs`, `machines:docs` | `c35f32d41` | no change |
 | `pnpm build`; `js-budget` | `c35f32d41` | pass; no limit moved |
-
 | `person-leaves`, `hr`, `admin`, `notifications` on a new seeded database, three projects, pictures not compared | `f6fa92d10` | 81 passed, 2 skipped (the store manager's journey, which runs in desktop-light alone), none tried twice |
 | `person-leaves` again, on the build made after the trial below, `--retries=0` | `f6fa92d10` | 6 of 6 |
 
@@ -312,7 +311,7 @@ After the suite only `apps/web` and this file changed ("Still in the name of" is
 - An Executive who opens the sign-in of somebody still marked as left sees them in both lists on Home: they can sign in, and the staff list still says they left.
 - `/home` sends the group `common` to the browser, for the notice of what changed.
 
-**Open, outside the ruling:** *Ask for leave* on the person's page is still loaded by a bare `dynamic()`, on `main` too, and has the fault of PC3.
+**Open, outside the ruling:** *Ask for leave* on the person's page is still loaded by a bare `dynamic()`, on `main` too, as the parts of PC3 were; read, not tried.
 
 **Plans**, 60,000 audit rows and 126 closings: `app.night_closed_sign_ins()` 13 ms; `app.people_on_staff()` for 100 people 0.9 ms; `app.caller_has_left()` 0.3 ms.
 
