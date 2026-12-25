@@ -21,6 +21,8 @@ import type { PhotoTransport, PhotoUpload, SignedUpload, SyncTransport } from '.
 
 export const ENTITY = 2;
 export const PERSON = '01a21d7b-ba63-77bb-afdc-c19e89ace56a';
+/** The names the office's records give, of the phone's own person and of anyone else. */
+export const nameOf = (by: string) => (by === PERSON ? 'Kishan Lal' : 'Sunita Devi');
 
 interface Stored {
   collection: SyncChange['collection'];
@@ -53,6 +55,7 @@ export function milestoneRecord(projectId: string, position: number): Record<str
     requires: [],
     doneAt: null,
     doneBy: null,
+    doneByName: null,
   };
 }
 
@@ -320,6 +323,47 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
     );
   }
 
+  /**
+   * Why a site check-in is not taken: the job is not the person's, or has another site. Their
+   * check-out of a job they are in at is taken whatever became of it.
+   */
+  function notAtJob(
+    input: Record<string, unknown>,
+  ): ((base: { idempotencyKey: string; id: string }) => SyncCommandResult) | undefined {
+    const { projectId } = input;
+    if (typeof projectId !== 'string') return undefined;
+    const job = records.get(projectId)?.record;
+    const known = (site: unknown) => input.siteId === undefined || input.siteId === site;
+    if (job !== undefined && known(job.siteId)) return undefined;
+    const out = input.type === 'site_out';
+    const last = [...checkIns.values()].filter((c) => c.projectId === projectId).at(-1);
+    if (out && last?.type === 'site_in' && known(last.siteId)) return undefined;
+    return (base) => ({
+      ...base,
+      status: 'rejected',
+      error: {
+        code: 'not_found',
+        reason: out ? 'attendance_not_checked_in' : 'attendance_visit_missing',
+      },
+    });
+  }
+
+  /** What two claims' spends say, to tell whether they are the same. */
+  const spendsOf = (lines: unknown) =>
+    JSON.stringify(
+      [...((lines ?? []) as Record<string, unknown>[])]
+        .map((l) => [
+          l.id,
+          l.category,
+          l.spentOn,
+          Number(l.amount),
+          l.description,
+          l.receiptFileId ?? null,
+          l.projectId ?? null,
+        ])
+        .sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    );
+
   /** F4: a check-in and an expense claim's commands, as the office plays them. */
   function runCapture(command: SyncCommand): SyncCommandResult | undefined {
     const base = { idempotencyKey: command.idempotencyKey, id: command.id };
@@ -335,7 +379,17 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
       case 'hr.attendance.check_in': {
         if (!fileIds().has(String(input.selfieFileId))) return missing('attendance_selfie_missing');
         if (!checkIns.has(command.id)) {
+          const refusal = notAtJob(input);
+          if (refusal !== undefined) return refusal(base);
           checkIns.set(command.id, input);
+          put('attendance_events', command.id, {
+            entityId: input.entityId,
+            type: input.type,
+            occurredAt: input.at,
+            attendanceSiteId: null,
+            projectId: input.projectId ?? null,
+            siteId: input.siteId ?? null,
+          });
           effect();
         }
         return { ...base, status: 'applied', output: { id: command.id } };
@@ -350,8 +404,20 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           }
         }
         const stored = records.get(command.id);
+        const other = (server: Record<string, unknown>): SyncCommandResult =>
+          server.state === 'draft'
+            ? {
+                ...base,
+                status: 'conflict',
+                reason: 'field_newer_on_server',
+                server,
+                fields: ['lines'],
+              }
+            : { ...base, status: 'conflict', reason: 'state_changed', server };
         if (command.name === 'finance.expense.claim.create' && stored !== undefined) {
-          return { ...base, status: 'applied', output: { id: command.id } };
+          return spendsOf(stored.record.lines) === spendsOf(lines)
+            ? { ...base, status: 'applied', output: { id: command.id } }
+            : other(stored.record);
         }
         if (command.name === 'finance.expense.claim.update') {
           if (stored === undefined)
@@ -359,12 +425,18 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           if (stored.record.state !== 'draft') {
             return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
           }
+          const seen = input.seen as { lines: unknown } | undefined;
+          const has = spendsOf(stored.record.lines);
+          if (seen !== undefined && has !== spendsOf(seen.lines) && has !== spendsOf(lines)) {
+            return other(stored.record);
+          }
         }
         put('expense_claims', command.id, {
           entityId: input.entityId,
           state: 'draft',
           total: totalOf(lines),
           submittedAt: null,
+          rejectionReason: null,
           createdAt:
             typeof stored?.record.createdAt === 'string'
               ? stored.record.createdAt
@@ -382,6 +454,16 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           return { ...base, status: 'conflict', reason: 'state_changed', server: stored.record };
         }
         const lines = stored.record.lines as Record<string, unknown>[];
+        const seen = input.seen as { lines: unknown } | undefined;
+        if (seen !== undefined && spendsOf(lines) !== spendsOf(seen.lines)) {
+          return {
+            ...base,
+            status: 'conflict',
+            reason: 'field_newer_on_server',
+            server: stored.record,
+            fields: ['lines'],
+          };
+        }
         if (lines.length === 0 || lines.some((l) => l.receiptFileId === null)) {
           return {
             ...base,
@@ -467,6 +549,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
           answeredAt: Object.fromEntries(
             [...fieldStamps].map(([f, st]) => [f, new Date(st.at).toISOString()]),
           ),
+          answeredBy: Object.fromEntries([...fieldStamps].map(([f, st]) => [f, nameOf(st.by)])),
           engineerId: found?.record.engineerId ?? by,
           submittedAt: null,
           submittedBy: null,
@@ -632,6 +715,7 @@ export function fakeOffice(options: { pageSize?: number } = {}) {
         state: 'done',
         doneAt: new Date(clock).toISOString(),
         doneBy: by,
+        doneByName: nameOf(by),
       });
       effects.push({ key: command.idempotencyKey, name: command.name, recordId: command.id });
       return { ...base, status: 'applied', output: { id: stored.record.projectId } };

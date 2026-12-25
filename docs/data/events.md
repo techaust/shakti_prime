@@ -58,7 +58,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 ## Event types
 
-146 types, 67 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
+152 types, 71 with a worker, grouped by the module that names them. *Emitted by* lists the commands that emit the type: `emittedBy` in the catalogue, which `packages/domain/src/command/event-emitters.test.ts` checks against the command sources (a command that runs another through `ctx.run` emits what that one emits).
 
 ### Organisation
 
@@ -144,6 +144,8 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`hr.leave.approved`](#hrleaveapproved) | A person's leave was approved: the request, the person on the staff and the first and last day, both included. | `hr.leave.approve` | `POST /api/v1/workers/outbox/hr.leave.approved` (QStash URL group `evt-hr.leave.approved`) |
 | [`hr.leave.changed`](#hrleavechanged) | HR cancelled approved leave, all of it or its last days: the request and the person on the staff. | `hr.leave.withdraw` | `POST /api/v1/workers/outbox/hr.leave.changed` (QStash URL group `evt-hr.leave.changed`) |
 | [`hr.employee.sign_in_changed`](#hremployeesign_in_changed) | The sign-in on a person's staff record was linked, changed or taken away. | `hr.employee.update` | `POST /api/v1/workers/outbox/hr.employee.sign_in_changed` (QStash URL group `evt-hr.employee.sign_in_changed`) |
+| [`hr.employee.left`](#hremployeeleft) | HR marked a person as left, on a last day past or still to come; the Executives of the company are told while the person can still sign in. | `hr.employee.deactivate` | `POST /api/v1/workers/outbox/hr.employee.left` (QStash URL group `evt-hr.employee.left`) |
+| [`hr.employee.reinstated`](#hremployeereinstated) | HR put a person back on the staff list who was marked as left; a sign-in closed meanwhile stays closed. | `hr.employee.leaving.cancel`, `hr.employee.reinstate` | none |
 
 ### projects
 
@@ -151,14 +153,17 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 |---|---|---|---|
 | [`projects.visit_people.changed`](#projectsvisit_peoplechanged) | A person's role in a company, a crew they are in, or the visits given to them changed, or a visit of theirs moved, so their leave may have to come on the schedule or go off it. | `admin.user.role.set`, `projects.crew.save`, `projects.slot.propose`, `projects.slot.move`, `projects.slot.cancel`, `projects.slot.done`, `projects.visit.book`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit_people.changed` (QStash URL group `evt-projects.visit_people.changed`) |
 | [`projects.project.drafted`](#projectsprojectdrafted) | A project was made for a confirmed order, by the platform or by a Project Manager, with its checklist copied; the Project Orchestrator looks at its first step. | `projects.project.draft`, `projects.project.create` | `POST /api/v1/workers/outbox/projects.project.drafted` (QStash URL group `evt-projects.project.drafted`) |
-| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step. | `projects.milestone.complete` | `POST /api/v1/workers/outbox/projects.project.milestone_completed` (QStash URL group `evt-projects.project.milestone_completed`) |
+| [`projects.project.milestone_completed`](#projectsprojectmilestone_completed) | A step of a project's checklist was done, in order; the Project Orchestrator looks at the next step. | `projects.milestone.complete`, `projects.qc.signoff` | `POST /api/v1/workers/outbox/projects.project.milestone_completed` (QStash URL group `evt-projects.project.milestone_completed`) |
 | [`projects.project.held`](#projectsprojectheld) | A project was put on hold; the reason stays on the project. | `projects.project.hold` | none |
 | [`projects.project.completed`](#projectsprojectcompleted) | A project was completed: with every step of its checklist done, or, for PM Surya Ghar, when the subsidy reached the customer (J4). | `projects.project.complete`, `projects.subsidy.credit` | none |
 | [`projects.project.cancelled`](#projectsprojectcancelled) | A project was cancelled, by a Project Manager (a PM Surya Ghar project with its subsidy flow) or by the platform because its order was cancelled before any step was done; the reason stays on the project. | `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.cancel` | none |
 | [`projects.project.order_cancelled`](#projectsprojectorder_cancelled) | The order of a project was cancelled after a step of the project was done, so the platform kept the project; the notify worker tells its owner, or the Project Managers of its company when it has none. | `projects.project.cancel_for_order` | `POST /api/v1/workers/outbox/projects.project.order_cancelled` (QStash URL group `evt-projects.project.order_cancelled`) |
+| [`projects.project.site_missing`](#projectsprojectsite_missing) | Someone checked in at a project whose site is not entered, so no distance could be measured; the notify worker tells its owner, or the Project Managers of its company when it has none, once a project. | `hr.attendance.check_in` | `POST /api/v1/workers/outbox/projects.project.site_missing` (QStash URL group `evt-projects.project.site_missing`) |
 | [`projects.sla.alerted`](#projectsslaalerted) | A step of a project in progress ran past its days; its owner, or the company's General Managers when it has none, is told. | `projects.sla.alert` | `POST /api/v1/workers/outbox/projects.sla.alerted` (QStash URL group `evt-projects.sla.alerted`) |
 | [`projects.visit.booked`](#projectsvisitbooked) | A person confirmed a visit to a project's step, or moved a confirmed one to another time, engineer or crew; the customer is told who comes and when, unless they were last told the same, and the engineer or crew on it are told on their phones and in Notifications. | `projects.slot.confirm`, `projects.slot.move`, `projects.visit.book` | `POST /api/v1/workers/outbox/projects.visit.booked` (QStash URL group `evt-projects.visit.booked`) |
 | [`projects.visit.cancelled`](#projectsvisitcancelled) | A confirmed visit to a project's step was cancelled, by a person or because its project was completed or cancelled before it; the people on it are told on their phones and in Notifications, and the customer on WhatsApp of every such visit whose time, as they were told it, is still to come, once for the whole act: `visits` lists the act's visits on its last event and is empty on the others. | `projects.slot.cancel`, `projects.project.complete`, `projects.project.cancel`, `projects.project.cancel_for_order`, `projects.subsidy.credit`, `projects.subsidy.cancel` | `POST /api/v1/workers/outbox/projects.visit.cancelled` (QStash URL group `evt-projects.visit.cancelled`) |
+| [`projects.visit.people_changed`](#projectsvisitpeople_changed) | A confirmed visit was taken from people, by moving it to somebody else or by taking them off its crew, or people joined its crew; each of them is told on their phones and in Notifications. Ids and the time only. | `projects.slot.move`, `projects.crew.save` | `POST /api/v1/workers/outbox/projects.visit.people_changed` (QStash URL group `evt-projects.visit.people_changed`) |
+| [`projects.visit.person_away`](#projectsvisitperson_away) | Leave was approved for a person who is on a visit still to come in those days; whoever looks after the project is told in Notifications. Ids and the visit's start only. | `projects.unavailability.record_leave` | `POST /api/v1/workers/outbox/projects.visit.person_away` (QStash URL group `evt-projects.visit.person_away`) |
 | [`projects.subsidy.opened`](#projectssubsidyopened) | A PM Surya Ghar project's subsidy flow was opened at the survey, with its portal registration, feasibility and net meter gates. | `projects.project.draft`, `projects.project.create`, `projects.subsidy.open` | none |
 | [`projects.subsidy.stage_moved`](#projectssubsidystage_moved) | A PM Surya Ghar project's subsidy flow moved to its next stage, or completed when the subsidy reached the customer, or was cancelled. | `projects.subsidy.load.enhance`, `projects.subsidy.survey.complete`, `projects.subsidy.load.sanction`, `projects.subsidy.registration.approve`, `projects.subsidy.feasibility.approve`, `projects.subsidy.agreement.sign`, `projects.subsidy.material.deliver`, `projects.subsidy.installation.complete`, `projects.subsidy.qc.signoff`, `projects.subsidy.net_meter.install`, `projects.subsidy.credit`, `projects.subsidy.cancel`, `projects.subsidy.gate.approve` | `POST /api/v1/workers/outbox/projects.subsidy.stage_moved` (QStash URL group `evt-projects.subsidy.stage_moved`) |
 | [`projects.subsidy.gate_submitted`](#projectssubsidygate_submitted) | A subsidy gate was submitted to the portal or the DISCOM with its documents filed, for the first time or again after a rejection. | `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit` | none |
@@ -182,9 +187,9 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
 | [`admin.user.invited`](#adminuserinvited) | A person was invited with a role; the server action then mails the link to set a password. | `admin.user.invite` | none |
-| [`admin.user.suspended`](#adminusersuspended) | A person was suspended and signed out everywhere. | `admin.user.suspend` | none |
+| [`admin.user.suspended`](#adminusersuspended) | The sign-in of a person was closed, by an Executive or because they left, and they were signed out everywhere. | `admin.user.suspend`, `hr.sign_in.close_left` | none |
 | [`admin.user.two_factor_reset`](#adminusertwo_factor_reset) | A person's lost authenticator app was removed and they were signed out everywhere. | `admin.user.two_factor.reset` | none |
-| [`admin.user.reactivated`](#adminuserreactivated) | A suspended person may sign in again. | `admin.user.reactivate` | none |
+| [`admin.user.reactivated`](#adminuserreactivated) | A closed sign-in was opened again: the person may sign in, or use their invitation. | `admin.user.reactivate` | none |
 | [`admin.user.roles_changed`](#adminuserroles_changed) | A person's roles in the request's companies were replaced and they were signed out everywhere. | `admin.user.role.set` | none |
 | [`admin.team.created`](#adminteamcreated) | A team was made in a company, with nobody in it yet. | `admin.team.create` | none |
 | [`admin.team.renamed`](#adminteamrenamed) | A team was given another name, which everything that names it shows at once. | `admin.team.rename` | none |
@@ -198,6 +203,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 | [`imports.job.committed`](#importsjobcommitted) | Every valid row of an import job is in. | `imports.job.commit_batch` | none |
 | [`imports.job.failed`](#importsjobfailed) | A batch of an import job failed, or its worker gave up after the last retry, and the job stopped; earlier batches stay until it is rolled back. | `imports.job.commit_batch`, `imports.job.fail` | none |
 | [`imports.job.rolled_back`](#importsjobrolled_back) | An import job was undone: its leads or customers archived, or the offices it added to the PIN code master removed. | `imports.job.rollback` | none |
+| [`imports.job.discarded`](#importsjobdiscarded) | An import job was thrown away before anything was added: its rows are cleared, and its file goes with the next import purge. | `imports.job.discard` | none |
 
 ### Platform
 
@@ -215,7 +221,7 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 
 | Type | Meaning | Emitted by | Worker |
 |---|---|---|---|
-| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
+| [`print.document.requested`](#printdocumentrequested) | A document is to be printed: the render worker loads it, prints it with Chromium and stores the PDF. | `print.proof.request`, `sales.quote.create`, `sales.quote.requote`, `procurement.po.approve`, `procurement.po.cancel`, `procurement.po.pdf.request`, `finance.proforma.issue`, `finance.proforma.cancel`, `inventory.dispatch.ready`, `inventory.dispatch.cancel`, `finance.order.settle_cancelled`, `projects.project.complete`, `projects.subsidy.net_meter.install`, `projects.subsidy.gate.approve`, `projects.handover.kit.prepare`, `help.guide.request`, `projects.subsidy.gate.submit`, `projects.subsidy.gate.resubmit`, `projects.subsidy.pack.prepare` | `POST /api/v1/workers/outbox/print.document.requested` (QStash URL group `evt-print.document.requested`) |
 | [`print.labels.requested`](#printlabelsrequested) | A sheet of QR labels is to be printed: the render worker reads the serials, bins or packages, prints the labels at the stock size and stores the PDF. | `inventory.label.print`, `inventory.label.reprint` | `POST /api/v1/workers/outbox/print.labels.requested` (QStash URL group `evt-print.labels.requested`) |
 
 ### knowledge
@@ -499,6 +505,18 @@ What the publisher sends a worker for one event (`DeliveredEvent`).
 |---|---|
 | `employeeId` | id |
 
+### hr.employee.left
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
+### hr.employee.reinstated
+
+| Field | Type |
+|---|---|
+| `employeeId` | id |
+
 ### projects.visit_people.changed
 
 | Field | Type |
@@ -755,6 +773,13 @@ No fields apart from `v`.
 |---|---|
 | `kind` | one of `leads`, `accounts`, `pin_codes`, `items`, `tally_masters`, `vendors`, `opening_stock`, `installed_base` |
 | `rolledBackRows` | whole number from 0 |
+
+### imports.job.discarded
+
+| Field | Type |
+|---|---|
+| `kind` | one of `leads`, `accounts`, `pin_codes`, `items`, `tally_masters`, `vendors`, `opening_stock`, `installed_base` |
+| `clearedRows` | whole number from 0 |
 
 ### files.file.uploaded
 
@@ -1169,6 +1194,12 @@ No fields apart from `v`.
 | `accountId` | id |
 | `salesOrderId` | id |
 
+### projects.project.site_missing
+
+| Field | Type |
+|---|---|
+| `checkInId` | id |
+
 ### projects.sla.alerted
 
 | Field | Type |
@@ -1190,6 +1221,23 @@ No fields apart from `v`.
 | `projectId` | id |
 | `cancelledBy` | id or null |
 | `visits` | list of object with `slotId`, `startsAt` |
+
+### projects.visit.people_changed
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `startsAt` | date and time (ISO 8601, UTC) |
+| `left` | list of ids |
+| `joined` | list of ids |
+
+### projects.visit.person_away
+
+| Field | Type |
+|---|---|
+| `projectId` | id |
+| `awayId` | id |
+| `startsAt` | date and time (ISO 8601, UTC) |
 
 ### crm.loan.created
 

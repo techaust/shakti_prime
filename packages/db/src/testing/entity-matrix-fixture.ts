@@ -234,6 +234,7 @@ export const MATRIX_ROW_KEY: Record<MatrixTable, string> = {
   privacy_requests: 'x.id::text',
   privacy_incidents: 'x.id::text',
   privacy_contacts: 'x.entity_id::text',
+  privacy_request_items: 'x.id::text',
   // J4 PM Surya Ghar and subsidy gates.
   subsidy_applications: 'x.id::text',
   subsidy_gates: 'x.id::text',
@@ -407,6 +408,7 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       // HP1: feedback is never removed by app_user; the fixture removes its own rows as owner.
       await tx`delete from help_feedback where id::text like ${like}`;
       // DP1: a request names a lead of the company; the grievance contact is the company's own.
+      await tx`delete from privacy_request_items where id::text like ${like}`;
       await tx`delete from privacy_requests where id::text like ${like}`;
       await tx`delete from privacy_incidents where id::text like ${like}`;
       await tx`delete from privacy_contacts where email like 'matrix-grievance-%@shakti.test'`;
@@ -445,6 +447,15 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`alter table checklists disable trigger checklists_append_only`;
       await tx`delete from checklists where id::text like ${like}`;
       await tx`alter table checklists enable trigger checklists_append_only`;
+      // HR2: a decision on a check-in is append-only and names it; a request names its employee.
+      // F4: a check-in is append-only and may name its project.
+      await tx`alter table attendance_event_reviews disable trigger attendance_event_reviews_append_only`;
+      await tx`delete from attendance_event_reviews where id::text like ${like}`;
+      await tx`alter table attendance_event_reviews enable trigger attendance_event_reviews_append_only`;
+      await tx`delete from regularisations where id::text like ${like}`;
+      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
+      await tx`delete from attendance_events where id::text like ${like}`;
+      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
       // J1: a project names its order and its checklist; published checklists never change, so
       // their trigger is set aside for the fixture's own rows.
       // F4: a claim's line may name its project.
@@ -459,20 +470,12 @@ export async function removeEntityMatrixFixture(): Promise<void> {
       await tx`delete from commission_accruals where id::text like ${like}`;
       await tx`alter table commission_accruals enable trigger commission_accruals_guard`;
       await tx`delete from commission_rules where id::text like ${like}`;
-      // F4: check-ins are append-only; check-ins and claims name an employee and a file.
+      // F4: a claim names an employee and a file.
       await tx`delete from expense_claims where id::text like ${like}`;
       // FN5: runs are append-only, and a paid claim names its run.
       await tx`alter table expense_reimbursements disable trigger expense_reimbursements_append_only`;
       await tx`delete from expense_reimbursements where id::text like ${like}`;
       await tx`alter table expense_reimbursements enable trigger expense_reimbursements_append_only`;
-      // HR2: a decision on a check-in is append-only and names it; a request names its employee.
-      await tx`alter table attendance_event_reviews disable trigger attendance_event_reviews_append_only`;
-      await tx`delete from attendance_event_reviews where id::text like ${like}`;
-      await tx`alter table attendance_event_reviews enable trigger attendance_event_reviews_append_only`;
-      await tx`delete from regularisations where id::text like ${like}`;
-      await tx`alter table attendance_events disable trigger attendance_events_append_only`;
-      await tx`delete from attendance_events where id::text like ${like}`;
-      await tx`alter table attendance_events enable trigger attendance_events_append_only`;
       await tx`delete from attendance_sites where id::text like ${like}`;
       // HR1: a balance's movements are append-only; requests and movements name their employee.
       await tx`alter table leave_balances disable trigger leave_balances_append_only`;
@@ -907,6 +910,7 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
     privacy_requests: [],
     privacy_incidents: [],
     privacy_contacts: [],
+    privacy_request_items: [],
     // J4 PM Surya Ghar and subsidy gates.
     subsidy_applications: [],
     subsidy_gates: [],
@@ -2105,6 +2109,11 @@ export async function entityMatrixFixture(): Promise<EntityMatrixFixture> {
           values (${e}, 'matrix grievance officer', ${`matrix-grievance-${e.toString()}@shakti.test`},
                   '+919700000000', ${ownerId})
           on conflict (entity_id) do nothing`;
+        // fu-erase-own: a choice made on a request, as the erasure's definer writes it.
+        const privacyItem = per(e, 0xe2);
+        await tx`insert into privacy_request_items (id, entity_id, request_id, kind, record_id, choice, created_by)
+          values (${privacyItem}, ${e}, ${privacyRequest}, 'lead', ${per(e, 0x08)}, 'keep', ${ownerId})`;
+        rows.privacy_request_items.push({ key: privacyItem, entities: [e] });
         rows.privacy_requests.push({ key: privacyRequest, entities: [e] });
         rows.privacy_incidents.push({ key: privacyIncident, entities: [e] });
         rows.privacy_contacts.push({ key: String(e), entities: [e] });

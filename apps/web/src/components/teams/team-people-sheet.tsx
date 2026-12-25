@@ -19,9 +19,9 @@ import { FailureMessage } from '../screens/failure';
 import { useQuery } from '../screens/use-command';
 
 /**
- * The people of one team, each leading to their row in Team members, where the team is changed;
+ * The people of one team, each leading to their page in People, where the team is changed;
  * and the open leads people who are not in it have left on it, moved from here: such a person may
- * work in another company now, and their row is then not in Team members of this one.
+ * work in another company now, and they are then not in People of this one.
  */
 export function TeamPeopleSheet({
   team,
@@ -97,15 +97,19 @@ export function TeamPeopleSheet({
   );
 }
 
-/** The open leads of people who are not in the team, with Move all leads for each of them. */
+/**
+ * The open leads of people who are not in the team, with Move all leads for each of them; or that
+ * they are not listed, for whoever does not see every lead.
+ */
 export function LeadsLeft({
   left,
   onMoveLeads,
 }: {
-  left: readonly TeamLeadsLeftDto[];
+  left: readonly TeamLeadsLeftDto[] | null;
   onMoveLeads: (from: { id: string; displayName: string }) => void;
 }) {
   const t = useTranslations('teams.peopleSheet');
+  if (left === null) return <p className="text-text-muted text-body mt-6">{t('leftNotSeen')}</p>;
   if (left.length === 0) return null;
   return (
     <section aria-labelledby="team-leads-left" className="mt-6 flex flex-col gap-3">

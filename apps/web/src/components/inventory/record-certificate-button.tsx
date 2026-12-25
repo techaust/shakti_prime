@@ -1,53 +1,62 @@
 'use client';
 
-import { Button } from '@shakti/ui';
+import { Button, toast, useDeferredPart } from '@shakti/ui';
 import { useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { AskedForm } from './asked-form';
 import type { CertificateSerial } from './serial-dcr';
 
-// The dialog loads on first use, so the order's and the dispatch's page ship only the button.
-const loadDialog = () => import('./serial-dcr');
+// The dialog loads on first use, so the order's and the serial's page ship only the button.
+const loadDialog = () => import('./serial-dcr').then((m) => m.CertificateDialog);
 
-/** Opens the form that records a DCR certificate number on the serials of a dispatch. */
+/** Opens the form that records a DCR certificate number on the serials. */
 export function RecordCertificateButton({
   entityId,
   serials,
   label,
+  current = null,
 }: {
   entityId: number;
   serials: readonly CertificateSerial[];
   label: string;
+  /** The number one serial already carries, offered to change. */
+  current?: string | null;
 }) {
-  const t = useTranslations('dispatch.gates.certificate');
+  const common = useTranslations('common');
+  const { pending, request } = useDeferredPart(loadDialog);
+  const [CertificateDialog, setDialog] = useState<Awaited<ReturnType<typeof loadDialog>>>();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const close = () => {
-    setOpen(false);
-  };
   return (
     <>
       <Button
         ref={button}
         variant="secondary"
-        onClick={() => {
-          setOpen(true);
+        pending={pending}
+        onClick={(e) => {
+          request(
+            [e.currentTarget],
+            (dialog) => {
+              setDialog(() => dialog);
+              setOpen(true);
+            },
+            () => {
+              toast.error(common('openFailed'));
+            },
+          );
         }}
       >
         {label}
       </Button>
-      {open ? (
-        <AskedForm load={loadDialog} coming={label} failed={t('notOpened')} onClose={close}>
-          {({ CertificateDialog }) => (
-            <CertificateDialog
-              entityId={entityId}
-              serials={serials}
-              current={null}
-              returnFocusTo={() => [button.current]}
-              onClose={close}
-            />
-          )}
-        </AskedForm>
+      {open && CertificateDialog !== undefined ? (
+        <CertificateDialog
+          entityId={entityId}
+          serials={serials}
+          current={current}
+          returnFocusTo={() => [button.current]}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
       ) : null}
     </>
   );

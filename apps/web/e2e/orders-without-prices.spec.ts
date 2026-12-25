@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { APIResponse, Page } from '@playwright/test';
 import { PLAIN_ORDER_JOURNEY as j } from './orders-without-prices-fixtures';
 import {
   chooseMore,
@@ -65,23 +65,44 @@ interface Answer {
  * Every page, page part and action answer of `/orders`, or of the pages asked for, the server sends from now on, read before the
  * browser has it: a streamed answer's text is lost to a listener once the page moves on.
  */
-async function answersOf(page: Page, of = /^\/orders(\/|$)/): Promise<Answer[]> {
-  const seen: Answer[] = [];
+async function answersOf(
+  page: Page,
+  of = /^\/orders(\/|$)/,
+): Promise<{ answers: Answer[]; allRead: () => Promise<void> }> {
+  const answers: Answer[] = [];
+  let unread = 0;
   await page.route(
     ({ pathname }) => of.test(pathname),
     async (route) => {
       const request = route.request();
-      const response = await route.fetch({ maxRedirects: 0 }).catch(() => undefined);
-      // The page closed or gave the part up: it never reached the browser.
-      if (response === undefined) return;
-      seen.push({
-        kind: request.method() === 'POST' ? 'action' : request.resourceType(),
-        text: await response.text(),
-      });
+      unread += 1;
+      let response: APIResponse;
+      try {
+        response = await route.fetch({ maxRedirects: 0 });
+        answers.push({
+          kind: request.method() === 'POST' ? 'action' : request.resourceType(),
+          text: await response.text(),
+        });
+      } catch (e) {
+        // The browser is told, and the journey fails there and then with the address.
+        await route.abort().catch(() => undefined);
+        throw new Error(`${request.method()} ${request.url()} gave no answer`, { cause: e });
+      } finally {
+        unread -= 1;
+      }
+      // Given up by the page meanwhile, it never reached the browser.
       await route.fulfill({ response }).catch(() => undefined);
     },
   );
-  return seen;
+  return {
+    answers,
+    // An answer still on its way is waited for, so none goes unread. Counted here, since the wait of
+    // `unrouteAll` never ends when the page gave up a part whose answer was being handed over.
+    allRead: async () => {
+      await expect.poll(() => unread, { message: 'every answer is read' }).toBe(0);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    },
+  };
 }
 
 test.describe('as the Inventory Manager', () => {
@@ -90,7 +111,7 @@ test.describe('as the Inventory Manager', () => {
   test('finds the order in the list and the search, and opens it with no price anywhere', async ({
     page,
   }) => {
-    const answers = await answersOf(page);
+    const { answers, allRead } = await answersOf(page);
     const soNo = j.orderNo[projectName()];
     await page.goto('/orders');
     const list = dataGrid(page, 'Orders');
@@ -131,8 +152,7 @@ test.describe('as the Inventory Manager', () => {
     await page.goto(orderPath());
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
-    // An answer still on its way is waited for, so none goes unread.
-    await page.unrouteAll({ behavior: 'wait' });
+    await allRead();
     for (const kind of ['document', 'fetch', 'action']) {
       expect(
         answers.some((a) => a.kind === kind && a.text.includes(soNo)),
@@ -190,7 +210,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
   test('opens from the dealer’s page with no price, and goes from its dispatch to Send off', async ({
     page,
   }) => {
-    const answers = await answersOf(page, /^\/(orders|customers)(\/|$)/);
+    const { answers, allRead } = await answersOf(page, /^\/(orders|customers)(\/|$)/);
     const project = projectName();
     const soNo = j.dealer.orderNo[project];
     const path = `/orders/${String(j.entityId)}/${j.dealer.orders[project]}`;
@@ -220,7 +240,7 @@ test.describe('as the Inventory Manager, a dealer’s own order', () => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1, name: soNo })).toBeVisible();
     expect(leaks(await page.content())).toEqual([]);
-    await page.unrouteAll({ behavior: 'wait' });
+    await allRead();
     expect(answers.some((a) => a.text.includes(soNo))).toBe(true);
     expect(answers.flatMap((a) => leaks(a.text))).toEqual([]);
 
@@ -255,11 +275,14 @@ test.describe('as the Inventory Manager, the prices', () => {
     page,
   }) => {
     await page.goto('/catalogue');
-    await expect(page.getByRole('heading', { name: 'Catalogue', level: 1 })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Price lists' })).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main').getByRole('link', { name: 'Price lists' })).toHaveCount(0);
     await expect(page.locator('main')).not.toContainText('₹');
+    // The address of the prices leads to the same items without them.
     await page.goto('/price-master');
-    await expect(page.getByRole('heading', { name: 'Price lists', level: 1 })).toHaveCount(0);
+    await expect(page).toHaveURL(/\/catalogue$/);
+    await expect(page.getByRole('heading', { name: 'Items and kits', level: 1 })).toBeVisible();
+    await expect(page.locator('main')).not.toContainText('₹');
   });
 });
 

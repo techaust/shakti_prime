@@ -76,6 +76,21 @@ export const DraftPlaybookDirectiveInput = z
   });
 export type DraftPlaybookDirectiveInput = z.input<typeof DraftPlaybookDirectiveInput>;
 
+/** A directive's words as the page showed them. */
+export const PlaybookWordsAsRead = z.object({
+  type: PlaybookDirectiveTypeSchema,
+  audience: PlaybookAudienceSchema,
+  title: z.string(),
+  text: z.string(),
+});
+export type PlaybookWordsAsRead = z.infer<typeof PlaybookWordsAsRead>;
+
+/** With whether it was in force: to retire a draft is another thing than to retire a rule. */
+export const PlaybookDirectiveAsRead = PlaybookWordsAsRead.extend({
+  state: PlaybookDirectiveStateSchema,
+});
+export type PlaybookDirectiveAsRead = z.infer<typeof PlaybookDirectiveAsRead>;
+
 /** `knowledge.playbook.edit`: a draft's new wording, type and audience. */
 export const EditPlaybookDirectiveInput = z
   .object({
@@ -85,19 +100,32 @@ export const EditPlaybookDirectiveInput = z
     audience: PlaybookAudienceSchema,
     title: PlaybookTitleSchema,
     text: PlaybookTextSchema,
+    seen: PlaybookWordsAsRead.strict(),
   })
   .strict();
 export type EditPlaybookDirectiveInput = z.input<typeof EditPlaybookDirectiveInput>;
 
-/** `knowledge.playbook.approve`: one draft. */
+/** `knowledge.playbook.approve`: one draft, in the words that were read. */
 export const PlaybookDirectiveRefInput = z
-  .object({ entityId: EntityIdSchema, directiveId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    directiveId: IdSchema,
+    seen: PlaybookWordsAsRead.strict(),
+  })
   .strict();
 export type PlaybookDirectiveRefInput = z.input<typeof PlaybookDirectiveRefInput>;
 
-/** `knowledge.playbook.retire`: a draft or an approved directive, with the reason. */
+/**
+ * `knowledge.playbook.retire`: a draft or an approved directive, with the reason. Only settling a
+ * clash runs it with no page of the directive behind it, and leaves `seen` out.
+ */
 export const RetirePlaybookDirectiveInput = z
-  .object({ entityId: EntityIdSchema, directiveId: IdSchema, reason: PlaybookNoteSchema })
+  .object({
+    entityId: EntityIdSchema,
+    directiveId: IdSchema,
+    reason: PlaybookNoteSchema,
+    seen: PlaybookDirectiveAsRead.strict().optional(),
+  })
   .strict();
 export type RetirePlaybookDirectiveInput = z.input<typeof RetirePlaybookDirectiveInput>;
 
@@ -280,6 +308,53 @@ export const PlaybookPageDto = z
   .object({ directives: z.array(PlaybookDirectiveDto), nextCursor: z.string().nullable() })
   .strict();
 export type PlaybookPageDto = z.infer<typeof PlaybookPageDto>;
+
+/** `countPlaybook`: the rules the list would show in each state, of a type and a company. */
+export const CountPlaybookInput = ListPlaybookInput.pick({ type: true, company: true });
+export type CountPlaybookInput = z.input<typeof CountPlaybookInput>;
+
+export const PlaybookCountsDto = z
+  .object({
+    draft: z.number().int().min(0),
+    approved: z.number().int().min(0),
+    retired: z.number().int().min(0),
+  })
+  .strict();
+export type PlaybookCountsDto = z.infer<typeof PlaybookCountsDto>;
+
+/** The most rules `listRulesFromFile` answers. */
+export const PLAYBOOK_RULES_FROM_FILE = 100;
+
+/** `listRulesFromFile`: the vault file the rules were made from. */
+export const RulesFromFileInput = z.object({ knowledgeFileId: IdSchema }).strict();
+export type RulesFromFileInput = z.input<typeof RulesFromFileInput>;
+
+/** The rules made from a file, in the file's order; `more` when it has yielded more than these. */
+export const RulesFromFileDto = z
+  .object({
+    rules: z.array(
+      z
+        .object({
+          id: IdSchema,
+          entityId: EntityIdSchema.nullable(),
+          type: PlaybookDirectiveTypeSchema,
+          title: z.string(),
+          state: PlaybookDirectiveStateSchema,
+          /** The passage the rule was taken from, as `KnowledgeFileTextDto` numbers them. */
+          sourcePosition: z.number().int().min(0).nullable(),
+        })
+        .strict(),
+    ),
+    more: z.boolean(),
+  })
+  .strict();
+export type RulesFromFileDto = z.infer<typeof RulesFromFileDto>;
+
+/** `loadPlaybookPeople`: who wrote a rule, and who approved it once somebody has. */
+export const PlaybookPeopleDto = z
+  .object({ writtenByName: z.string().nullable(), approvedByName: z.string().nullable() })
+  .strict();
+export type PlaybookPeopleDto = z.infer<typeof PlaybookPeopleDto>;
 
 /** One directive for the review sheet. */
 export const PlaybookReviewInput = z.object({ directiveId: IdSchema }).strict();

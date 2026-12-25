@@ -47,9 +47,16 @@ describe('the conflict reasons', () => {
         ['rejected', 'forbidden'],
         ['rejected', 'own_employee_missing'],
         ['rejected', 'attendance_visit_missing'],
+        ['rejected', 'attendance_not_checked_in'],
         ['rejected', 'attendance_selfie_missing'],
         ['rejected', 'expense_receipt_missing'],
         ['rejected', 'expense_project_missing'],
+        ['rejected', 'expense_receipts_missing'],
+        ['rejected', 'expense_claim_missing'],
+        ['rejected', 'expense_claim_not_draft'],
+        ['rejected', 'expense_claim_lines_differ'],
+        ['rejected', 'changed_since_read'],
+        ['rejected', 'qc_not_signed_off'],
         ['rejected', 'something_new'],
       ] as const) {
         const view = describeConflict({
@@ -79,5 +86,18 @@ describe('the conflict reasons', () => {
       }
     }
     for (const key of keys) expect(t(key)).not.toBe(key);
+  });
+
+  it('has a sentence of its own for each refusal of a check-in and of a changed claim', () => {
+    for (const [name, reason] of [
+      ['hr.attendance.check_in', 'attendance_visit_missing'],
+      ['hr.attendance.check_in', 'attendance_not_checked_in'],
+      ['hr.attendance.check_in', 'attendance_selfie_missing'],
+      ['finance.expense.claim.create', 'expense_claim_lines_differ'],
+      ['finance.expense.claim.update', 'changed_since_read'],
+    ] as const) {
+      const view = describeConflict({ name, status: 'rejected', reason, input: {}, server: null });
+      expect(view.why).toBe(`conflicts.refused.${reason}`);
+    }
   });
 });

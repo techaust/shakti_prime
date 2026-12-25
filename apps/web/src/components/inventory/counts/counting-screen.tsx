@@ -1,13 +1,21 @@
 'use client';
 
-import type { ItemDto, StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
+import type { StockCountBinDto, StockCountSheetDto } from '@shakti/contracts';
 import { Button, EmptyState, Field, Input, Select, StatusBadge } from '@shakti/ui';
 import { AddIcon, DoneIcon, SendIcon } from '@shakti/ui/icons';
+import { roomForButtons } from '@shakti/ui/join';
 import { useTranslations } from 'next-intl';
-import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import {
   countedQtyFromTyped,
   countHref,
@@ -15,20 +23,41 @@ import {
   type CountBin,
 } from '../../../screens/stock-counts';
 import { partOfPiece } from '../../../screens/whole-pieces';
+import { useFieldFailure } from '../../screens/failure';
 import { SaveFailure } from '../../screens/save-failure';
+import { useCommaWords } from '../../screens/use-comma-words';
+import { usePartOnPress } from '../../screens/use-part-on-press';
 import { Page } from '../../shell/page';
 import { WorkCard, WorkLines, WorkProgress } from '../bin-work';
-import { CountFailure, CountMore } from './count-tasks';
-import { COUNT_FORM, keyOf, useSaveCount, type CountFormProps, type Row } from './use-save-count';
+import { CountMore } from './count-more';
+import { CountFailure } from './count-tasks';
+import { loadSerialCount } from './load-serial-count';
+import {
+  COUNT_FORM,
+  keyOf,
+  useSaveCount,
+  type CountFormProps,
+  type Row,
+  type SerialCountProps,
+} from './use-save-count';
 
-// Most items have no serial numbers, so a sheet of those carries none of the scanning.
-const loadSerialCount = () => import('./serial-count').then((m) => m.SerialCount);
-const SerialCount = dynamic(loadSerialCount);
-const loadSendQuestion = () => import('./send-count-question').then((m) => m.SendCountQuestion);
-const SendCountQuestion = dynamic(loadSendQuestion);
-const UnlistedItemDialog = dynamic(() =>
-  import('./unlisted-item-dialog').then((m) => m.UnlistedItemDialog),
-);
+/**
+ * The form of an item with serial numbers. It stands in the server's page, so the first item has it
+ * from the start, and its own file follows; one that did not come says so and is asked for again.
+ */
+const newSerialForm = () =>
+  lazy(() =>
+    loadSerialCount().then(
+      (m) => ({ default: m.SerialCount }),
+      () => ({ default: SerialNotHere }),
+    ),
+  );
+
+// Nobody needs these for the first item. An item found where none was listed may have serial
+// numbers on a sheet that has none, so the form for them comes with the dialog.
+const loadUnlisted = () =>
+  Promise.all([import('./unlisted-item-dialog'), loadSerialCount()]).then(([dialog]) => dialog);
+const loadSendQuestion = () => import('./send-count-question');
 
 /**
  * The counting screen (`inventory.count.record`, docs/03-roadmap-appendix/phase3.md §7.3): one item in
@@ -64,9 +93,8 @@ export function CountingScreen({
   const router = useRouter();
   const { count, rows, progress } = sheet;
   const [chosen, setChosen] = useState<Row | undefined>();
-  const [adding, setAdding] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const unlisted = usePartOnPress(loadUnlisted);
+  const question = usePartOnPress(loadSendQuestion);
   const card = useRef<HTMLElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const sendButton = useRef<HTMLButtonElement>(null);
@@ -77,6 +105,9 @@ export function CountingScreen({
   const counted = rows.filter((row) => row.state === 'counted');
   const current = live ? (chosen ?? waiting[0]) : undefined;
   const currentKey = current === undefined ? undefined : keyOf(current);
+  const [SerialCount, setSerialCount] = useState(newSerialForm);
+  // The page's button waits while the item is saved, and until the form it saves is here.
+  const [waits, setWaits] = useState(current?.isSerialTracked === true);
 
   // The next item takes the keyboard's place once it stands there, never on arriving.
   const shown = useRef(currentKey);
@@ -86,11 +117,25 @@ export function CountingScreen({
     (card.current ?? sendButton.current)?.focus();
   }, [currentKey]);
 
+  // Enter in a box whose form is not here yet would leave the page, and lose what is in it.
+  useEffect(() => {
+    const stay = (e: Event) => {
+      e.preventDefault();
+    };
+    const item = card.current;
+    item?.addEventListener('submit', stay);
+    return () => item?.removeEventListener('submit', stay);
+  }, []);
+
   // Here before they are needed, with the signal there is now.
   const hasSerials = live && rows.some((row) => row.isSerialTracked);
   useEffect(() => {
     if (hasSerials) loadSerialCount().catch(() => undefined);
   }, [hasSerials]);
+  const started = live && counted.length > 0;
+  useEffect(() => {
+    if (started) loadUnlisted().catch(() => undefined);
+  }, [started]);
   const canSend = left === 0 && count.state === 'counting';
   useEffect(() => {
     if (canSend) loadSendQuestion().catch(() => undefined);
@@ -115,7 +160,7 @@ export function CountingScreen({
         : t('countIn', { unit: row.unit });
 
   const primary = !live ? undefined : current !== undefined ? (
-    <Button type="submit" form={COUNT_FORM} pending={saving}>
+    <Button type="submit" form={COUNT_FORM} pending={waits}>
       <DoneIcon aria-hidden />
       {waiting.some((row) => keyOf(row) !== currentKey) || left > rows.length
         ? t('saveNext')
@@ -128,8 +173,9 @@ export function CountingScreen({
   ) : count.state === 'counting' ? (
     <Button
       ref={sendButton}
-      onClick={() => {
-        setSending(true);
+      pending={question.pending}
+      onClick={(e) => {
+        question.open(e.currentTarget);
       }}
     >
       <SendIcon aria-hidden />
@@ -138,16 +184,19 @@ export function CountingScreen({
   ) : undefined;
 
   const addUnlisted = (
-    <Button
-      ref={addButton}
-      variant={rows.length === 0 ? 'secondary' : 'ghost'}
-      onClick={() => {
-        setAdding(true);
-      }}
-    >
-      <AddIcon aria-hidden />
-      {t('addUnlisted')}
-    </Button>
+    <div className={roomForButtons}>
+      <Button
+        ref={addButton}
+        variant={rows.length === 0 ? 'secondary' : 'ghost'}
+        pending={unlisted.pending}
+        onClick={(e) => {
+          unlisted.open(e.currentTarget);
+        }}
+      >
+        <AddIcon aria-hidden />
+        {t('addUnlisted')}
+      </Button>
+    </div>
   );
 
   return (
@@ -218,24 +267,29 @@ export function CountingScreen({
           }
         >
           {current.isSerialTracked ? (
-            <SerialCount
-              key={currentKey}
-              entityId={count.entityId}
-              countId={count.id}
-              row={current}
-              onPending={setSaving}
-              onSaved={saved}
-              onRemoved={() => {
-                card.current?.focus();
-              }}
-            />
+            <Suspense fallback={<SerialOnItsWay onPending={setWaits} />}>
+              <SerialCount
+                key={currentKey}
+                entityId={count.entityId}
+                countId={count.id}
+                row={current}
+                onPending={setWaits}
+                onSaved={saved}
+                onRemoved={() => {
+                  card.current?.focus();
+                }}
+                onAgain={() => {
+                  setSerialCount(newSerialForm);
+                }}
+              />
+            </Suspense>
           ) : (
             <QuantityCount
               key={currentKey}
               entityId={count.entityId}
               countId={count.id}
               row={current}
-              onPending={setSaving}
+              onPending={setWaits}
               onSaved={saved}
             />
           )}
@@ -262,7 +316,7 @@ export function CountingScreen({
             setChosen(waiting.find((row) => keyOf(row) === id));
           }}
         >
-          {bins.length === 0 ? null : <div>{addUnlisted}</div>}
+          {bins.length === 0 ? null : addUnlisted}
         </WorkLines>
       ) : null}
       <WorkLines
@@ -291,58 +345,70 @@ export function CountingScreen({
             }
           : {})}
       />
-      {adding ? (
-        <UnlistedItemDialog
+      {unlisted.opened === undefined ? null : (
+        <unlisted.opened.part.UnlistedItemDialog
           bins={bins}
           bin={shownBin ?? current?.binId ?? bins[0]?.id ?? ''}
           returnFocusTo={() => [card.current, addButton.current]}
-          onClose={() => {
-            setAdding(false);
-          }}
-          onChoose={(bin, item) => {
-            setAdding(false);
-            setChosen(
-              rows.find((row) => row.binId === bin.id && row.itemId === item.id) ??
-                unlisted(bin, item),
-            );
+          onClose={unlisted.close}
+          onChoose={(found) => {
+            unlisted.close();
+            setChosen(rows.find((row) => keyOf(row) === keyOf(found)) ?? found);
           }}
         />
-      ) : null}
-      {sending ? (
-        <SendCountQuestion
+      )}
+      {question.opened === undefined ? null : (
+        <question.opened.part.SendCountQuestion
           entityId={count.entityId}
           countId={count.id}
           hubName={count.hubName}
-          onClose={() => {
-            setSending(false);
-          }}
+          onClose={question.close}
         />
-      ) : null}
+      )}
     </Page>
   );
 }
 
-/** An item found in a bin the sheet did not list it in, to be counted like the others. */
-const unlisted = (bin: StockCountBinDto, item: ItemDto): Row => ({
-  binId: bin.id,
-  binCode: bin.code,
-  itemId: item.id,
-  itemName: item.name,
-  sku: item.sku,
-  unit: item.unit,
-  isSerialTracked: item.isSerialTracked,
-  serialPattern: null,
-  state: 'to_count',
-  countedQty: null,
-  serialNos: null,
-});
+function SerialOnItsWay({ onPending }: Pick<SerialCountProps, 'onPending'>) {
+  useEffect(() => {
+    onPending(true);
+  }, [onPending]);
+  return null;
+}
+
+/** In the place of the serial numbers' form when its file did not come: the page's button asks too. */
+function SerialNotHere({ onPending, onAgain }: SerialCountProps) {
+  const t = useTranslations('common');
+  useEffect(() => {
+    onPending(false);
+  }, [onPending]);
+  return (
+    <form
+      id={COUNT_FORM}
+      className="flex flex-col items-start gap-3"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onAgain();
+      }}
+    >
+      <p role="alert" className="text-danger text-sm">
+        {t('openFailed')}
+      </p>
+      <Button type="submit" variant="secondary">
+        {t('tryAgain')}
+      </Button>
+    </form>
+  );
+}
 
 /** How much of the item is in the bin, typed. */
 function QuantityCount(props: CountFormProps) {
   const t = useTranslations('inventory.counts.sheet');
   const shelf = useTranslations('inventory.shelf');
   const { row } = props;
-  const { save, fieldError, formFailure } = useSaveCount(props);
+  const { save, failure } = useSaveCount(props);
+  const { fieldError, formFailure } = useFieldFailure(failure, ['qty']);
+  const commaWords = useCommaWords();
   const [typed, setTyped] = useState(row.countedQty === null ? '' : String(Number(row.countedQty)));
   const [wrong, setWrong] = useState<'qty' | 'whole'>();
   return (
@@ -368,7 +434,7 @@ function QuantityCount(props: CountFormProps) {
             ? fieldError('qty')
             : wrong === 'whole'
               ? shelf('qtyWhole')
-              : t('qtyInvalid')
+              : (commaWords(typed, partOfPiece(row.unit, 0.5)) ?? t('qtyInvalid'))
         }
       >
         <Input

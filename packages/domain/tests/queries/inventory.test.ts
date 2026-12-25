@@ -4,9 +4,11 @@ import {
   asPrincipal,
   closeDb,
   createTestPrincipal,
+  databaseNow,
   principalFor,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { istCalendarDate } from '../../src/numbering/financial-year';
 import { listHubs } from '../../src/queries/inventory/hubs';
 import { readMovements } from '../../src/queries/inventory/reports';
 import {
@@ -282,6 +284,8 @@ describe('two movements of one batch', () => {
     expect(history.bin?.code).toBe('A1');
     expect(history.movements[0]?.to?.code).toBe('A1');
 
+    // The batch carries one time, so its day is the report's period.
+    const day = istCalendarDate(new Date(history.movements[0]?.movedAt ?? 0));
     // Seven at a time, so pages end inside the batch.
     const card = await pages((cursor) =>
       asPrincipal(manager, async (ctx) => {
@@ -294,6 +298,8 @@ describe('two movements of one batch', () => {
       asPrincipal(manager, async (ctx) => {
         const page = await readMovements(ctx, {
           entityId: 1,
+          from: day,
+          to: day,
           reason: 'transfer',
           limit: 7,
           cursor,
@@ -307,9 +313,8 @@ describe('two movements of one batch', () => {
 });
 
 describe('readStockValuation', () => {
-  const today = new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
-
   it('values each hub and category from the movements’ costs, for finance.cost.read only', async () => {
+    const today = istCalendarDate(await databaseNow());
     const accounts = principalFor('accounts', [1]);
     const valuation = await asPrincipal(accounts, (ctx) =>
       readStockValuation(ctx, { entityId: 1, asOf: today }),

@@ -11,11 +11,19 @@ import {
   homeView,
   visibleFigures,
 } from './inventory-home';
+import en from '../../messages/en.json';
 import { INVENTORY_HOME_FIGURES } from './contract-values';
 
 describe('the Inventory home (H4)', () => {
   it('groups every figure once, in the contract’s order', () => {
     expect(FIGURE_GROUPS.flatMap((g) => g.figures)).toEqual([...INVENTORY_HOME_FIGURES]);
+  });
+
+  it('names what is marked ready by its state, since some of it cannot leave yet', () => {
+    // The figure and the filter it opens say the same, and not what a row says that may go.
+    expect(en.inventoryHome.figures.ready).toBe('Marked ready');
+    expect(en.dispatch.filters.ready).toBe(en.inventoryHome.figures.ready);
+    expect(en.dispatch.work.ready).toBe('Ready to leave');
   });
 
   it('shows each figure whose list opens for the role, and the home only to stock readers', () => {

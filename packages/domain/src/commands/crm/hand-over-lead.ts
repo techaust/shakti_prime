@@ -12,7 +12,7 @@ import type { CommandContext } from '../../command/context';
 import { holdPersonsTeam } from '../../crm/hold-team';
 import { pickConverter, qualifiesAsConverter, type ConverterCandidate } from '../../crm/handover';
 import { WORKSHOP_DEFAULTS } from '../../workshop-defaults';
-import { requireEntity } from './opportunity-shared';
+import { closeRoutedWork, requireEntity } from './opportunity-shared';
 
 interface LeadFacts {
   state: string;
@@ -184,6 +184,8 @@ export const handOverLead = defineCommand({
       });
     }
 
+    // Before the Team Lead is handed the lead below, when nobody else could take it.
+    await closeRoutedWork(ctx, { id: input.opportunityId, entityId: input.entityId });
     const lockedUntil = new Date(assigned.locked_until ?? ctx.now).toISOString();
     const [moved] = (await ctx.tx.execute(
       sql`select status, relationship_id as "relationshipId", previous_team_id as "previousTeamId"

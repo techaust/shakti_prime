@@ -153,7 +153,11 @@ describe('a reason is no wider than it is true', () => {
         'apps/web/src/actions/crm-settings.ts',
         'listCodedReferralPartners listCodedReferralPartners',
       ],
-      ['apps/web/src/actions/crm-settings.ts', 'listCommissionRules listCommissionRules'],
+      [
+        'apps/web/src/actions/crm-settings.ts',
+        'listCommissionRules listCommissionRules, requestCoversAllCompanies',
+      ],
+      ['apps/web/src/actions/crm-settings.ts', 'pipelineSettings readPipelines'],
       ['apps/web/src/actions/crm-settings.ts', 'listReferralPartners listReferralPartners'],
       ['apps/web/src/actions/home.ts', 'homeMargins.group homeMarginsGroup'],
       ['apps/web/src/actions/job-costs.ts', 'readJobCostSummary readJobCostSummary'],
@@ -166,6 +170,18 @@ describe('a reason is no wider than it is true', () => {
       ['packages/domain/src/ai/ask/tools.ts', 'dealerCredit.run.rows listDealerCredit'],
     ] as const) {
       expect(reasonOf(file, call), call).toMatch(/^For the roles as seeded: /);
+    }
+  });
+
+  it('says of the counts of Teams who is given them', () => {
+    for (const call of [
+      'countOpenLeads countOpenLeads',
+      'listTeamPeople listTeamPeople',
+      'loadTeams teamsScreen',
+    ]) {
+      expect(reasonOf('apps/web/src/actions/teams.ts', call), call).toMatch(
+        /^Open leads are counted only for whoever reads every lead/,
+      );
     }
   });
 

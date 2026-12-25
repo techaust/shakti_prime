@@ -12,6 +12,7 @@ import {
 
 /** The facts that settle each hold, so the guard goes on to the next check. */
 const SETTLED: Record<PurchaseOrderApprovalHold, Partial<PurchaseOrderRecord>> = {
+  purchase_order_vendor_inactive: { vendorActive: true },
   po_lines_incomplete: { lineCount: 1, linesComplete: true, grandTotalPaise: 0n },
   po_self_approval: { draftedBy: '' },
   po_approval_limit: { grandTotalPaise: 0n },

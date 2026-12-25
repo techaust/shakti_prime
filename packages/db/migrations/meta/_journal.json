@@ -3324,84 +3324,301 @@
       "idx": 474,
       "version": "7",
       "when": 1798100351837,
-      "tag": "0474_vs_stock_dispatch_find_rls",
+      "tag": "0474_vs_print_cancelled_challan",
       "breakpoints": true
     },
     {
       "idx": 475,
       "version": "7",
       "when": 1798100352837,
-      "tag": "0475_vs_stock_list_indexes",
+      "tag": "0475_vs_print_papers",
       "breakpoints": true
     },
     {
       "idx": 476,
       "version": "7",
-      "when": 1798101088841,
-      "tag": "0476_vs_stock_count_by_another",
+      "when": 1798112185813,
+      "tag": "0476_vs_print_late_papers",
       "breakpoints": true
     },
     {
       "idx": 477,
       "version": "7",
-      "when": 1798101705706,
-      "tag": "0477_vs_stock_accounts_hold",
+      "when": 1798112186813,
+      "tag": "0477_fu_erase_own",
       "breakpoints": true
     },
     {
       "idx": 478,
       "version": "7",
-      "when": 1798107495883,
-      "tag": "0478_vs_stock_count_review_probes",
+      "when": 1798112187813,
+      "tag": "0478_fu_erase_own_rls",
       "breakpoints": true
     },
     {
       "idx": 479,
       "version": "7",
-      "when": 1798127245251,
-      "tag": "0479_vs_stock_blind_by_company",
+      "when": 1798133697265,
+      "tag": "0479_fu_person_leaves",
       "breakpoints": true
     },
     {
       "idx": 480,
       "version": "7",
-      "when": 1798127246251,
-      "tag": "0480_vs_returns_product_came",
+      "when": 1798133708996,
+      "tag": "0480_fu_person_leaves_rls",
       "breakpoints": true
     },
     {
       "idx": 481,
       "version": "7",
-      "when": 1798127247251,
-      "tag": "0481_vs_returns_product_came_rls",
+      "when": 1798156698088,
+      "tag": "0481_fu_person_leaves_check",
       "breakpoints": true
     },
     {
       "idx": 482,
       "version": "7",
-      "when": 1798127248251,
-      "tag": "0482_vs_returns_unneeded_indexes",
+      "when": 1798156699088,
+      "tag": "0482_dealer_order_credit_rls",
       "breakpoints": true
     },
     {
       "idx": 483,
       "version": "7",
-      "when": 1798127249251,
-      "tag": "0483_vs_returns_search_rls",
+      "when": 1798156700088,
+      "tag": "0483_price_readers_rls",
       "breakpoints": true
     },
     {
       "idx": 484,
       "version": "7",
-      "when": 1798134883555,
-      "tag": "0484_vs_returns_blind_by_company",
+      "when": 1798156701088,
+      "tag": "0484_dealer_credit_positions_rls",
       "breakpoints": true
     },
     {
       "idx": 485,
       "version": "7",
-      "when": 1798174460831,
-      "tag": "0485_vs_returns_claims_and_drafts_rls",
+      "when": 1798156702088,
+      "tag": "0485_vs_projects_handed_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 486,
+      "version": "7",
+      "when": 1798156703088,
+      "tag": "0486_vs_projects_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 487,
+      "version": "7",
+      "when": 1798156704088,
+      "tag": "0487_vs_projects_fix_round",
+      "breakpoints": true
+    },
+    {
+      "idx": 488,
+      "version": "7",
+      "when": 1798156705088,
+      "tag": "0488_fu_joined_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 489,
+      "version": "7",
+      "when": 1798156706088,
+      "tag": "0489_fu_joined_retention_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 490,
+      "version": "7",
+      "when": 1798156707088,
+      "tag": "0490_vs_buying_import_discard",
+      "breakpoints": true
+    },
+    {
+      "idx": 491,
+      "version": "7",
+      "when": 1798156708088,
+      "tag": "0491_vs_buying_import_discard_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 492,
+      "version": "7",
+      "when": 1798156709088,
+      "tag": "0492_vs_buying_ended_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 493,
+      "version": "7",
+      "when": 1798164102172,
+      "tag": "0493_vs_buying_receipt_reversal",
+      "breakpoints": true
+    },
+    {
+      "idx": 494,
+      "version": "7",
+      "when": 1798164103172,
+      "tag": "0494_vs_buying_import_undo_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 495,
+      "version": "7",
+      "when": 1798164104172,
+      "tag": "0495_vs_settings_tax_periods",
+      "breakpoints": true
+    },
+    {
+      "idx": 496,
+      "version": "7",
+      "when": 1798164105172,
+      "tag": "0496_vs_settings_tax_periods_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 497,
+      "version": "7",
+      "when": 1798164106172,
+      "tag": "0497_vs_settings_company_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 498,
+      "version": "7",
+      "when": 1798164107172,
+      "tag": "0498_vs_settings_company_rules_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 499,
+      "version": "7",
+      "when": 1798164108172,
+      "tag": "0499_vs_visits_notices",
+      "breakpoints": true
+    },
+    {
+      "idx": 500,
+      "version": "7",
+      "when": 1798164109172,
+      "tag": "0500_vs_visits_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 501,
+      "version": "7",
+      "when": 1798164110172,
+      "tag": "0501_hr4_sheet_leave_asked",
+      "breakpoints": true
+    },
+    {
+      "idx": 502,
+      "version": "7",
+      "when": 1798164111172,
+      "tag": "0502_vs_assistants_decided_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 503,
+      "version": "7",
+      "when": 1798188478754,
+      "tag": "0503_vs_assistants_routed_work_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 504,
+      "version": "7",
+      "when": 1798188479754,
+      "tag": "0504_fu_field_true_words",
+      "breakpoints": true
+    },
+    {
+      "idx": 505,
+      "version": "7",
+      "when": 1798188480754,
+      "tag": "0505_vs_stock_dispatch_find_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 506,
+      "version": "7",
+      "when": 1798188481754,
+      "tag": "0506_vs_stock_list_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 507,
+      "version": "7",
+      "when": 1798188482754,
+      "tag": "0507_vs_stock_count_by_another",
+      "breakpoints": true
+    },
+    {
+      "idx": 508,
+      "version": "7",
+      "when": 1798188483754,
+      "tag": "0508_vs_stock_accounts_hold",
+      "breakpoints": true
+    },
+    {
+      "idx": 509,
+      "version": "7",
+      "when": 1798188484754,
+      "tag": "0509_vs_stock_count_review_probes",
+      "breakpoints": true
+    },
+    {
+      "idx": 510,
+      "version": "7",
+      "when": 1798188485754,
+      "tag": "0510_vs_stock_blind_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 511,
+      "version": "7",
+      "when": 1798188486754,
+      "tag": "0511_vs_returns_product_came",
+      "breakpoints": true
+    },
+    {
+      "idx": 512,
+      "version": "7",
+      "when": 1798188487754,
+      "tag": "0512_vs_returns_product_came_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 513,
+      "version": "7",
+      "when": 1798188488754,
+      "tag": "0513_vs_returns_unneeded_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 514,
+      "version": "7",
+      "when": 1798188489754,
+      "tag": "0514_vs_returns_search_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 515,
+      "version": "7",
+      "when": 1798188490754,
+      "tag": "0515_vs_returns_blind_by_company",
+      "breakpoints": true
+    },
+    {
+      "idx": 516,
+      "version": "7",
+      "when": 1798188491754,
+      "tag": "0516_vs_returns_claims_and_drafts_rls",
       "breakpoints": true
     }
   ]

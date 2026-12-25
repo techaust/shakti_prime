@@ -9,6 +9,7 @@ import {
   asMigrator,
   asPrincipal,
   closeDb,
+  createTestExecutive,
   createTestPrincipal,
   createTestTeam,
   createTestUser,
@@ -44,7 +45,7 @@ const RUN = testTag(6);
 
 let exec: Principal;
 beforeAll(async () => {
-  exec = await createTestPrincipal('executive');
+  exec = await createTestExecutive();
 });
 
 /** The Executive looking at some companies only, as the company switcher narrows them. */
@@ -252,6 +253,62 @@ describe('the open leads that go along', () => {
     expect(await count(viewing(E, OTHER), caller.id)).toEqual([{ entityId: E, openLeads: 2 }]);
     expect(await count(viewing(OTHER), caller.id)).toEqual([]);
     expect(await count(viewing(E), exec.id)).toEqual([]);
+  });
+});
+
+describe('the open leads, for an Executive whose role reads a team’s leads alone', () => {
+  /** The same Executive once the role was edited: `crm.lead.read` at another scope, or gone. */
+  const reading = (
+    scope: 'own' | 'team' | 'entity' | undefined,
+    entityIds: number[],
+    teamId?: string,
+  ): Principal => ({
+    ...exec,
+    entityIds,
+    ...(teamId === undefined ? {} : { teamId }),
+    permissions: exec.permissions.flatMap((g) => {
+      if (g.key !== 'crm.lead.read') return [g];
+      return scope === undefined ? [] : [{ ...g, scope }];
+    }),
+  });
+
+  it('gives no number, in one company or several, and every number to who reads them all', async () => {
+    const [here, elsewhere] = [await newTeam(), await newTeam()];
+    const { id: callerId } = await person('tele_caller_cc', elsewhere.id);
+    const caller = principalFor('tele_caller_cc', [E], { id: callerId, teamId: elsewhere.id });
+    for (let i = 0; i < 2; i += 1) {
+      await run(caller, createLead, {
+        entityId: E,
+        pipelineKey: 'farmer_pumps',
+        contact: { name: `Unseen ${testTag(4)}`, phone: testPhone() },
+        account: { type: 'farm' },
+      });
+    }
+    // Out of the team with the leads still on it.
+    await asMigrator(
+      (m) => m`update user_entity_roles set team_id = null where user_id = ${callerId}`,
+    );
+    const counts = (principal: Principal) =>
+      asPrincipal(principal, async (c) => ({
+        row: (await teamsScreen(c)).teams.find((t) => t.id === elsewhere.id)?.leadsLeft,
+        sheet: (await listTeamPeople(c, { teamId: elsewhere.id })).leadsLeft?.map(
+          (x) => x.openLeads,
+        ),
+        person: await countOpenLeads(c, { userId: callerId }),
+      }));
+    const all = { row: 2, sheet: [2], person: [{ entityId: E, openLeads: 2 }] };
+    const none = { row: null, sheet: undefined, person: null };
+    for (const companies of [[E], [E, OTHER], [1, 2, 3, 4]]) {
+      expect(await counts(viewing(...companies))).toEqual(all);
+      expect(await counts(reading('entity', companies))).toEqual(all);
+      expect(await counts(reading('team', companies, here.id))).toEqual(none);
+      expect(await counts(reading('team', companies))).toEqual(none);
+      expect(await counts(reading('own', companies))).toEqual(none);
+      expect(await counts(reading(undefined, companies))).toEqual(none);
+    }
+    // The teams and their people are read as ever.
+    const narrow = await screen(reading('team', [E], here.id));
+    expect(narrow.teams).toHaveLength((await screen()).teams.length);
   });
 });
 

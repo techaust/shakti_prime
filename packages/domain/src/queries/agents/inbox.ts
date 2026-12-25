@@ -27,6 +27,7 @@ import { checkPermission, isAgent } from '../../command/run-command';
 import { readAcrossCompanies, type CompanyRead } from '../across-companies';
 import { mergeParts, type MergeOrder, type RowPlace } from '../keyset-sort';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
+import { inboxDetails } from './inbox-details';
 import { decidable } from './inbox-rights';
 import { crewNames, projectCardFacts } from './orchestrator-cards';
 import { repliesOfEndedVisits } from './visit-replies';
@@ -34,7 +35,7 @@ import { repliesOfEndedVisits } from './visit-replies';
 type Ctx = Pick<RequestContext, 'tx' | 'principal' | 'entityIds'>;
 
 /** The Agent Inbox is a person's: an agent never reads one (SECURITY §3.3). */
-function checkInbox(ctx: Ctx): void {
+export function checkInbox(ctx: Ctx): void {
   if (isAgent(ctx.principal)) {
     throw new DomainError('forbidden', 'the Agent Inbox is for people, not agents');
   }
@@ -63,7 +64,7 @@ const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}
 /** The list's statement: one page and one row more, after the cursor's row. */
 export function inboxPageQuery(
   ctx: Ctx,
-  input: { subjectId?: string | undefined; agent?: string | undefined; limit: number },
+  input: Omit<ListInboxInput, 'cursor'>,
   after: z.infer<typeof InboxCursor> | undefined,
 ) {
   const i = schema.inboxItems;
@@ -99,6 +100,13 @@ export function inboxPageQuery(
         decidable(ctx),
         input.subjectId === undefined ? undefined : eq(i.subjectId, input.subjectId),
         input.agent === undefined ? undefined : eq(a.agent, input.agent),
+        input.group === undefined
+          ? undefined
+          : input.group === 'routed_work'
+            ? eq(i.kind, 'routed_work')
+            : eq(a.actionType, input.group),
+        input.entityId === undefined ? undefined : eq(i.entityId, input.entityId),
+        input.itemId === undefined ? undefined : eq(i.id, input.itemId),
         after === undefined
           ? undefined
           : sql`(${i.createdAt}, ${i.id}) < (${after.t}::text::timestamptz, ${after.id}::uuid)`,
@@ -113,8 +121,9 @@ export function inboxPageQuery(
  * `(created_at, id)`: their own, their team's at team scope, the company's at company scope
  * (`inbox_items_read`), and of them only what the caller may decide (`decidable()`). A suggestion
  * shows its agent, its action type, what it does that a person cannot change (who the work is for,
- * its kind) and the fields a person may change under Needs approval; and the customer's name when
- * the caller reads the lead.
+ * its kind) and the fields a person may change under Needs approval; what it would do when neither
+ * says it (`inboxDetails()`); and the customer's name when the caller reads the lead. Narrowed to one
+ * kind, one company or one item, it is the same list.
  */
 export async function listInbox(ctx: Ctx, rawInput: unknown): Promise<InboxPageDto> {
   const input = parseQueryInput(ListInboxInput, rawInput, 'agents.inbox.list');
@@ -141,19 +150,23 @@ export async function listInboxAcross(
 
 /**
  * What an item is read under: the inbox's own grant, those of the work a suggestion proposes
- * (`decidable()`), and those of the customer and the chat its card names. The list and its count
- * go by the same ones.
+ * (`decidable()`), and those of the customer and the chat its card names. The list, its counts and
+ * what was decided go by the same ones.
  */
-const inboxGrants = (): readonly PermissionKey[] => [
+export const inboxGrants = (): readonly PermissionKey[] => [
   'agents.inbox.act',
   'crm.account.read',
   'crm.lead.read',
+  // Who may give a lead to somebody has the work handed over about it.
+  'crm.lead.assign',
+  'crm.lead.write',
   ...Object.values(AGENT_ACTION_TYPES).flatMap((type) =>
     type.requirements.map((r) => r.permission),
   ),
 ];
 
-const INBOX_ORDER: MergeOrder = {
+/** Newest first; what was decided is merged in the same order. */
+export const INBOX_ORDER: MergeOrder = {
   key: { type: 'timestamptz', nullable: false },
   direction: 'desc',
 };
@@ -193,12 +206,15 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
   }));
   const names = await peopleNames(
     ctx,
-    typed.flatMap(({ type, proposed }) =>
-      (type?.summary ?? [])
+    typed.flatMap(({ row, type, proposed }) => [
+      ...(row.item.kind === 'routed_work' && row.item.assigneeId !== null
+        ? [row.item.assigneeId]
+        : []),
+      ...(type?.summary ?? [])
         .filter((f) => f.kind === 'person')
         .map((f) => proposed[f.name])
         .filter((v): v is string => typeof v === 'string' && IdSchema.safeParse(v).success),
-    ),
+    ]),
   );
   const templates = await templateLabels(
     ctx,
@@ -224,6 +240,17 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
     ),
   );
   for (const [key, label] of crews) names.set(key, label);
+  const details = await inboxDetails(
+    ctx,
+    typed.map(({ row, proposed }) => ({
+      itemId: row.item.id,
+      handedLead: row.item.kind === 'routed_work' && row.item.subjectType === 'opportunity',
+      actionType: row.actionType,
+      subjectId: row.item.subjectId,
+      readsLead: row.accountId !== null,
+      input: proposed,
+    })),
+  );
   const projects = await projectCardFacts(
     ctx,
     typed
@@ -270,9 +297,11 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
         visitEnded: visitEnded.has(r.item.agentActionId ?? ''),
         project: projects.get(r.item.id) ?? null,
         answers: answered.get(r.item.id) ?? null,
-        summary: type === undefined ? [] : summaryFields(type, proposed, names),
+        summary:
+          type === undefined ? handedTo(r.item, names) : summaryFields(type, proposed, names),
         // Shown on every card; only a Needs approval card offers to change them.
         fields: type === undefined ? [] : editableFields(type, proposed),
+        details: details.get(r.item.id),
         segment: r.item.segment,
         note: r.item.note,
         consentChannel: r.item.consentChannel,
@@ -282,6 +311,22 @@ async function readInbox(ctx: Ctx, input: InboxInput): Promise<ListedItems> {
     more: rows.length > input.limit,
   };
 }
+
+/** Whom work was handed to: whoever may give its lead to somebody reads it too. */
+const handedTo = (
+  item: { kind: string; assigneeId: string | null },
+  names: ReadonlyMap<string, string>,
+): InboxItemDto['summary'] =>
+  item.kind !== 'routed_work' || item.assigneeId === null
+    ? []
+    : [
+        {
+          name: 'assigneeId',
+          kind: 'person',
+          value: item.assigneeId,
+          label: names.get(item.assigneeId) ?? null,
+        },
+      ];
 
 /** How long Meta goes on trying to deliver a message: one that comes late keeps when it was sent. */
 const LATE_DELIVERY_DAYS = 7;

@@ -17,11 +17,17 @@ export const CheckInRequest = z
     id: IdSchema,
     entityId: EntityIdSchema,
     type: AttendanceEventTypeSchema,
+    /** When it was made; the field app gives the office's time, as it last measured it. */
     at: z.iso.datetime(),
+    /** The same moment by the phone's own clock, kept beside it in the audit trail; optional. */
+    deviceAt: z.iso.datetime().optional(),
     geo: GeoPointSchema.optional(),
     /** An `attendance_selfie` file already completed through `/files/:id/complete`. */
     selfieFileId: IdSchema,
-    /** A site check-in: the customer site of the visit, and its project the person is on. */
+    /**
+     * A site check-in: its project, and the customer site of the visit, left out where the phone
+     * knows of none. The server looks up for itself whether the project has one by now.
+     */
     siteId: IdSchema.optional(),
     projectId: IdSchema.optional(),
   })
@@ -29,11 +35,11 @@ export const CheckInRequest = z
   .refine(
     (v) =>
       v.type.startsWith('site_')
-        ? v.siteId !== undefined && v.projectId !== undefined
+        ? v.projectId !== undefined
         : v.siteId === undefined && v.projectId === undefined,
     {
-      error: 'a site check-in names the project and site of the visit; an office one names neither',
-      path: ['siteId'],
+      error: 'a site check-in names the project of the visit; an office one no project and no site',
+      path: ['projectId'],
     },
   );
 export type CheckInRequest = z.infer<typeof CheckInRequest>;

@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  INBOX_COUNT_LIMIT,
   newId,
   type PermissionKey,
   type Principal,
@@ -26,6 +27,8 @@ import {
   listInbox,
   listInboxAcross,
 } from '../../src/queries/agents/inbox';
+import { listInboxDecidedAcross } from '../../src/queries/agents/inbox-decided';
+import { countInboxWaitingAcross } from '../../src/queries/agents/inbox-waiting';
 import {
   listCallQueue,
   listTeamQueues,
@@ -484,6 +487,52 @@ describe('the other reads of a team lead of two companies (All companies)', () =
     }
   });
 
+  it('the groups of the inbox and what was decided hold the teams’ items of each company', async () => {
+    const now = new Date('2026-11-20T06:00:00.000Z');
+    const at = '2026-11-18T06:00:00.123456Z';
+    const teamOf = (n: number) => f.teams[n]?.teamId ?? '';
+    const made: string[] = [];
+    await asMigrator(async (m) => {
+      for (const n of [0, 1, 2, 3]) {
+        const [entityId, lead, team] =
+          n % 2 === 0 ? [1, f.leads.A, teamOf(0)] : [2, f.leads.B, teamOf(1)];
+        const id = newId();
+        made.push(id);
+        await m`insert into inbox_items (id, entity_id, kind, subject_type, subject_id, team_id, segment, created_by, created_at, state, done_by, done_at)
+          values (${id}, ${entityId}, 'routed_work', 'opportunity', ${lead}, ${team}, 'farmer_pumps', ${f.lead.id}, ${at}::timestamptz, 'done', ${f.callers.one.id}, ${at}::timestamptz)`;
+      }
+    });
+    try {
+      const groups = async (who: Principal) =>
+        (await countInboxWaitingAcross(who, readOf(who))).groups;
+      const one = { entityId: 1, group: 'routed_work', open: 1 };
+      expect(await views(f.lead, groups)).toEqual([[one], [one], []]);
+
+      const expected = made.toSorted().reverse();
+      for (const limit of [1, 3, 50]) {
+        const ids: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const page = await listInboxDecidedAcross(
+            f.lead,
+            readOf(f.lead),
+            { limit, ...(cursor === undefined ? {} : { cursor }) },
+            now,
+          );
+          ids.push(...page.items.map((i) => i.id));
+          cursor = page.nextCursor ?? undefined;
+        } while (cursor !== undefined);
+        expect(ids, `pages of ${String(limit)}`).toEqual(expected);
+      }
+      const alone = inCompany(f.lead, 1);
+      const inOne = await listInboxDecidedAcross(alone, readOf(alone), { limit: 50 }, now);
+      expect(inOne.items.map((i) => i.id)).toEqual(expected.filter((_, n) => n % 2 === 1));
+      expect(inOne.items[0]).toMatchObject({ outcome: 'completed', edited: false, entityId: 1 });
+    } finally {
+      await asMigrator((m) => m`delete from inbox_items where id = any(${made}::uuid[])`);
+    }
+  });
+
   it('the inbox and its count hold the suggestions whose work the person does for a team', async () => {
     // An inbox of the whole company, and the work of a suggestion only for a team's leads.
     const gm = await manager();
@@ -510,10 +559,10 @@ describe('the other reads of a team lead of two companies (All companies)', () =
         true,
         true,
       ]);
-      // The number in the top bar is the list's.
+      // The number in the top bar is the list's, and each stops at the limit.
       const open = async (who: Principal) => (await countInboxAcross(who, readOf(who))).open;
       const [both, one, two] = await views(edited, open);
-      expect(both).toBe((one ?? 0) + (two ?? 0));
+      expect(both).toBe(Math.min((one ?? 0) + (two ?? 0), INBOX_COUNT_LIMIT));
     } finally {
       await asMigrator((m) =>
         m.begin(async (tx) => {

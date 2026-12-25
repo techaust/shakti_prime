@@ -1,3 +1,5 @@
+import { withoutCommas } from './commas';
+
 /** The least, the most and the step of a number a person sets. */
 export interface NumberRange {
   min?: number | undefined;
@@ -44,7 +46,8 @@ export function stepped(value: number | null, direction: 1 | -1, range: NumberRa
 
 /** What was typed as a number, or null for an empty box; undefined while it is not a number yet. */
 export function typedNumber(text: string): number | null | undefined {
-  const plain = text.replaceAll(',', '').trim();
+  const plain = withoutCommas(text);
+  if (plain === undefined) return undefined;
   if (plain === '') return null;
   return /^-?(?:\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : undefined;
 }

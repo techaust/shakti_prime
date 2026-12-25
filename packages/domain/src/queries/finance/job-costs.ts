@@ -9,7 +9,10 @@ import {
   JobCostSheetDto,
   JobCostSummaryDto,
   JobCostSummaryInput,
+  JobsOverBudgetPageDto,
   ListJobCostsInput,
+  ListJobsOverBudgetInput,
+  MoneySchema,
   type JobCostType,
   type Principal,
   type Scope,
@@ -29,6 +32,7 @@ import { fromPaise, moneyFromPaise, toPaise } from '../../money/paise';
 import { istCalendarDate } from '../../numbering/financial-year';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { orderSegmentSql } from '../sales/order-segment';
+import { containsPattern } from '../search-text';
 
 /**
  * FN6 job costing (docs/03-roadmap-appendix/phase5.md §8.2, PRD FIN-05, RPT-01's margins): a
@@ -211,6 +215,7 @@ function rollupDto(r: JobCostRollup): JobCostRollupDto {
     margin: fromPaise(r.margin),
     marginShareBp: r.marginShareBp,
     noRevenue: r.noRevenue,
+    credited: r.credited,
     budgetIncomplete: r.budgetIncomplete,
   };
 }
@@ -223,11 +228,13 @@ function groupDto(g: JobCostGroup, name: string | null): JobCostGroupDto {
     costs: costsDto(g.costs),
     totalCost: fromPaise(g.totalCost),
     budget: moneyFromPaise(g.budget),
+    budgetedMaterial: fromPaise(g.budgetedMaterial),
     variance: fromPaise(g.variance),
     revenue: fromPaise(g.revenue),
     margin: fromPaise(g.margin),
     marginShareBp: g.marginShareBp,
     noRevenueJobs: g.noRevenueJobs,
+    creditedJobs: g.creditedJobs,
     budgetIncompleteJobs: g.budgetIncompleteJobs,
   };
 }
@@ -246,21 +253,18 @@ interface JobRow extends CostColumns, BudgetColumns {
   segment: string | null;
 }
 
+type JobFilters = Pick<
+  z.output<typeof ListJobCostsInput>,
+  'entityId' | 'segment' | 'engineerId' | 'state' | 'q'
+>;
+
 /**
- * `/finance/job-costs`: one company's jobs confirmed in the period (this month in India by
- * default, at most a year), newest first, 50 a page (keyset on the confirmation and the order),
- * filtered by segment, engineer and the order's state.
+ * One company's jobs (`so`) confirmed in the period, by segment, engineer and the order's state,
+ * and by part of the order's number or of its customer's name, as the viewer reads customers.
  */
-export async function listJobCosts(
-  ctx: JobCostReadContext,
-  rawInput: unknown,
-  at: Date = new Date(),
-): Promise<JobCostPageDto> {
-  const input = parseQueryInput(ListJobCostsInput, rawInput, 'finance.job_costs.list');
-  requireJobCostReader(ctx, [input.entityId], 'entity');
-  const period = periodOf(input, at);
-  const after = input.cursor === undefined ? undefined : decodeCursor(ListCursor, input.cursor);
+function jobFilters(input: JobFilters, period: { from: string; to: string }): SQL {
   const segment = orderSegmentSql('so');
+  const pattern = input.q === undefined ? undefined : containsPattern(input.q);
   const visited = (who: SQL) => sql`exists (
       select 1 from projects pr
         join schedule_slots s on s.project_id = pr.id and s.entity_id = pr.entity_id
@@ -268,32 +272,43 @@ export async function listJobCosts(
                                  and cm.entity_id = s.entity_id
        where pr.sales_order_id = so.id and pr.entity_id = so.entity_id and s.state <> 'cancelled'
          and ${who})`;
-  const filters: SQL[] = [
-    sql`so.entity_id = ${input.entityId}`,
-    confirmedIn('so', period),
-    ...(input.state === undefined ? [] : [sql`so.state = ${input.state}`]),
-    ...(input.segment === undefined
-      ? []
-      : input.segment === 'none'
-        ? [sql`${segment} is null`]
-        : [sql`${segment} = ${input.segment}`]),
-    ...(input.engineerId === undefined
-      ? []
-      : input.engineerId === 'none'
-        ? [sql`not ${visited(sql`coalesce(s.engineer_id, cm.person_id) is not null`)}`]
-        : [visited(sql`coalesce(s.engineer_id, cm.person_id) = ${input.engineerId}::uuid`)]),
-    ...(after === undefined
-      ? []
-      : [sql`(so.confirmed_at, so.id) < (${after.at}::timestamptz, ${after.id}::uuid)`]),
-  ];
-  const rows = (await ctx.tx.execute(sql`
+  return sql.join(
+    [
+      sql`so.entity_id = ${input.entityId}`,
+      confirmedIn('so', period),
+      ...(input.state === undefined ? [] : [sql`so.state = ${input.state}`]),
+      ...(pattern === undefined
+        ? []
+        : [
+            sql`(so.so_no ilike ${pattern}
+                 or exists (select 1 from accounts a
+                             where a.id = so.account_id and a.name ilike ${pattern}))`,
+          ]),
+      ...(input.segment === undefined
+        ? []
+        : input.segment === 'none'
+          ? [sql`${segment} is null`]
+          : [sql`${segment} = ${input.segment}`]),
+      ...(input.engineerId === undefined
+        ? []
+        : input.engineerId === 'none'
+          ? [sql`not ${visited(sql`coalesce(s.engineer_id, cm.person_id) is not null`)}`]
+          : [visited(sql`coalesce(s.engineer_id, cm.person_id) = ${input.engineerId}::uuid`)]),
+    ],
+    sql` and `,
+  );
+}
+
+/** The jobs (`so`) a clause picks, newest first, with their costs by type and their budget. */
+async function readJobRows(tx: RequestTx, where: SQL, limit: number): Promise<JobRow[]> {
+  return (await tx.execute(sql`
     with page as (
       select so.id, so.entity_id, so.so_no, so.state, so.confirmed_at, so.account_id,
-             ${segment} as segment
+             ${orderSegmentSql('so')} as segment
         from sales_orders so
-       where ${sql.join(filters, sql` and `)}
+       where ${where}
        order by so.confirmed_at desc, so.id desc
-       limit ${input.limit + 1})
+       limit ${limit})
     select so.id, so.entity_id, so.so_no, so.state,
            to_json(so.confirmed_at)#>>'{}' as confirmed_at, so.segment,
            pj.id as project_id, pj.project_no, a.name as customer_name,
@@ -307,33 +322,145 @@ export async function listJobCosts(
       left join job_budgets b on b.sales_order_id = so.id and b.entity_id = so.entity_id
       ${costsLateral('so')}
      order by so.confirmed_at desc, so.id desc`)) as unknown as JobRow[];
-  const page = rows.slice(0, input.limit);
+}
+
+/** The rows of a page, each job's roll-up with its revenue. */
+async function jobCostRows(tx: RequestTx, page: readonly JobRow[]) {
   const revenue = revenueByOrder(
     await readRevenueVouchers(
-      ctx.tx,
+      tx,
       page.map((r) => r.id),
     ),
   );
+  return page.map((r) => ({
+    orderId: r.id,
+    entityId: r.entity_id,
+    soNo: r.so_no,
+    state: r.state,
+    confirmedAt: new Date(r.confirmed_at).toISOString(),
+    projectId: r.project_id,
+    projectNo: r.project_no,
+    customerName: r.customer_name,
+    segment: r.segment,
+    rollup: rollupDto(rollupOf(r, r, revenue.get(r.id) ?? [])),
+  }));
+}
+
+/**
+ * `/finance/job-costs`: one company's jobs confirmed in the period (this month in India by
+ * default, at most a year), newest first, 50 a page (keyset on the confirmation and the order),
+ * filtered by segment, engineer and the order's state, and searched by the order or the customer.
+ */
+export async function listJobCosts(
+  ctx: JobCostReadContext,
+  rawInput: unknown,
+  at: Date = new Date(),
+): Promise<JobCostPageDto> {
+  const input = parseQueryInput(ListJobCostsInput, rawInput, 'finance.job_costs.list');
+  requireJobCostReader(ctx, [input.entityId], 'entity');
+  const period = periodOf(input, at);
+  const after = input.cursor === undefined ? undefined : decodeCursor(ListCursor, input.cursor);
+  const filters = jobFilters(input, period);
+  const rows = await readJobRows(
+    ctx.tx,
+    after === undefined
+      ? filters
+      : sql`${filters} and (so.confirmed_at, so.id) < (${after.at}::timestamptz, ${after.id}::uuid)`,
+    input.limit + 1,
+  );
+  const page = rows.slice(0, input.limit);
   const last = page.at(-1);
   return JobCostPageDto.parse({
     entityId: input.entityId,
     from: period.from,
     to: period.to,
-    items: page.map((r) => ({
-      orderId: r.id,
-      entityId: r.entity_id,
-      soNo: r.so_no,
-      state: r.state,
-      confirmedAt: new Date(r.confirmed_at).toISOString(),
-      projectId: r.project_id,
-      projectNo: r.project_no,
-      customerName: r.customer_name,
-      segment: r.segment,
-      rollup: rollupDto(rollupOf(r, r, revenue.get(r.id) ?? [])),
-    })),
+    items: await jobCostRows(ctx.tx, page),
     nextCursor:
       rows.length > input.limit && last !== undefined
         ? encodeCursor({ at: last.confirmed_at, id: last.id })
+        : null,
+  });
+}
+
+const OverCursor = z.object({ over: MoneySchema, id: z.uuid() }).strict();
+
+/**
+ * `/finance/job-costs`, over budget: the jobs of the period and filters that used more material
+ * than their full budget (`overBudget()`), the furthest over first, 50 a page (keyset on how far
+ * and the order), with how many there are and how many jobs they are among. The choice adds up the
+ * material of the jobs that have a full budget and nothing else, in one statement with the counts;
+ * the page's jobs alone are then rolled up as the list rolls them up.
+ */
+export async function listJobsOverBudget(
+  ctx: JobCostReadContext,
+  rawInput: unknown,
+  at: Date = new Date(),
+): Promise<JobsOverBudgetPageDto> {
+  const input = parseQueryInput(ListJobsOverBudgetInput, rawInput, 'finance.job_costs.over_budget');
+  requireJobCostReader(ctx, [input.entityId], 'entity');
+  const period = periodOf(input, at);
+  const after = input.cursor === undefined ? undefined : decodeCursor(OverCursor, input.cursor);
+  const [found] = (await ctx.tx.execute(sql`
+    with jobs as materialized (
+      select so.id from sales_orders so where ${jobFilters(input, period)}),
+    budgets as materialized (
+      select b.sales_order_id as id, b.amount from job_budgets b
+       where b.entity_id = ${input.entityId} and b.uncosted_items = 0
+         and b.sales_order_id in (select j.id from jobs j)),
+    entries as (
+      select e.so_id as id, e.amount from job_cost_entries e
+       where e.entity_id = ${input.entityId} and e.type = 'material'
+         and e.so_id in (select b.id from budgets b)
+      union all
+      select pr.sales_order_id, e.amount from projects pr
+        join job_cost_entries e on e.project_id = pr.id and e.entity_id = pr.entity_id
+       where pr.entity_id = ${input.entityId} and e.type = 'material'
+         and pr.sales_order_id in (select b.id from budgets b)),
+    over as (
+      select b.id, sum(e.amount) - b.amount as over
+        from budgets b join entries e on e.id = b.id
+       group by b.id, b.amount
+      having sum(e.amount) > b.amount),
+    page as (
+      select o.id, o.over from over o
+       ${
+         after === undefined
+           ? sql``
+           : sql`where (o.over, o.id) < (${after.over}::numeric, ${after.id}::uuid)`
+       }
+       order by o.over desc, o.id desc
+       limit ${input.limit + 1})
+    select (select count(*)::int from jobs) as jobs,
+           (select count(*)::int from over) as "jobsOver",
+           (select coalesce(jsonb_agg(jsonb_build_object(
+                      'id', p.id, 'over', p.over::numeric(14, 2)::text) order by p.over desc, p.id desc),
+                    '[]'::jsonb) from page p) as page`)) as unknown as {
+    jobs: number;
+    jobsOver: number;
+    page: { id: string; over: string }[];
+  }[];
+  if (found === undefined) throw new DomainError('internal', 'the jobs over budget were not read');
+  const page = found.page.slice(0, input.limit);
+  const ids = page.map((p) => p.id);
+  const rows =
+    ids.length === 0
+      ? []
+      : await readJobRows(ctx.tx, sql`so.id = any (${uuidArray(ids)})`, ids.length);
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const last = page.at(-1);
+  return JobsOverBudgetPageDto.parse({
+    entityId: input.entityId,
+    from: period.from,
+    to: period.to,
+    jobsOver: found.jobsOver,
+    jobs: found.jobs,
+    items: await jobCostRows(
+      ctx.tx,
+      ids.flatMap((id) => byId.get(id) ?? []),
+    ),
+    nextCursor:
+      found.page.length > input.limit && last !== undefined
+        ? encodeCursor({ over: last.over, id: last.id })
         : null,
   });
 }
@@ -553,11 +680,13 @@ function emptyGroup(key: string): JobCostGroup {
     costs,
     totalCost: 0n,
     budget: 0n,
+    budgetedMaterial: 0n,
     variance: 0n,
     revenue: 0n,
     margin: 0n,
     marginShareBp: null,
     noRevenueJobs: 0,
+    creditedJobs: 0,
     budgetIncompleteJobs: 0,
   };
 }

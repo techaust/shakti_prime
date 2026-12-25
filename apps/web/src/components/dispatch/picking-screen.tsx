@@ -16,6 +16,7 @@ import { SerialEntry } from '../inventory/serial-entry';
 import { useSerialFailure } from '../inventory/use-serial-failure';
 import { SaveFailure } from '../screens/save-failure';
 import { settle } from '../screens/settle';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { Page } from '../shell/page';
 import { TaskButton } from './dispatch-tasks';
@@ -79,6 +80,7 @@ export function PickingScreen({
   const pick = useCommand(pickDispatch);
   const failure = useSerialFailure(pick.failure);
   const shelf = useTranslations('inventory.shelf');
+  const commaWords = useCommaWords();
   const card = useRef<HTMLElement>(null);
   const cameraButton = useRef<HTMLButtonElement>(null);
 
@@ -88,7 +90,7 @@ export function PickingScreen({
   const left = line === undefined ? 0 : leftOf(line);
   const codes = (line === undefined ? undefined : scanned[line.id]) ?? [];
   const [taken, setTaken] = useState<
-    { line: string; qty: number | null; pressed: boolean } | undefined
+    { line: string; qty: number | null; typed: string; pressed: boolean } | undefined
   >();
   const ofLine = taken?.line === line?.id ? taken : undefined;
   const qty = ofLine === undefined ? left : ofLine.qty;
@@ -131,7 +133,7 @@ export function PickingScreen({
   const save = async () => {
     if (line === undefined || pick.pending) return;
     if (!line.tracked && problem !== undefined) {
-      setTaken({ line: line.id, qty, pressed: true });
+      setTaken({ line: line.id, qty, typed: ofLine?.typed ?? '', pressed: true });
       document.getElementById(QTY_BOX)?.focus();
       return;
     }
@@ -180,6 +182,7 @@ export function PickingScreen({
   }
 
   const more = line.tracked && codes.length < left;
+  const pieces = partOfPiece(line.unit, 0.5);
   const saveWords = open.length > 1 ? t('saveNext') : t('save');
   const saving = {
     pending: pick.pending,
@@ -253,7 +256,7 @@ export function PickingScreen({
               said === undefined
                 ? undefined
                 : {
-                    missing: t('qtyMissing'),
+                    missing: commaWords(ofLine?.typed ?? '', pieces) ?? t('qtyMissing'),
                     more: t('qtyMore', { left: plainQty(stockQty(left)) }),
                     whole: shelf('qtyWhole'),
                     decimals: t('qtyDecimals'),
@@ -263,12 +266,12 @@ export function PickingScreen({
             <NumberStepper
               key={line.id}
               value={qty}
-              onValueChange={(next) => {
-                setTaken({ line: line.id, qty: next, pressed: false });
+              onValueChange={(next, typed = '') => {
+                setTaken({ line: line.id, qty: next, typed, pressed: false });
               }}
               min={0}
               max={left}
-              decimals={partOfPiece(line.unit, 0.5) ? 0 : 3}
+              decimals={pieces ? 0 : 3}
               lessLabel={t('less')}
               moreLabel={t('more')}
             />

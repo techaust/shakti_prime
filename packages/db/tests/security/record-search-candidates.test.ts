@@ -51,8 +51,8 @@ const KINDS: Record<
     lookup: (text: string) => SQL;
     /** The same rows read under the policies. */
     readable: (pattern: string) => SQL;
-    /** A text that finds the company's row, or every company's without one. */
-    text: (e?: number) => string;
+    /** A text that finds the company's row. */
+    text: (e: number) => string;
     /** Whether the lookup is for this person at all; anyone else is refused. */
     allowed: (p: Principal) => boolean;
     refusal: RegExp;
@@ -64,7 +64,7 @@ const KINDS: Record<
     readable: (pattern) =>
       sql`select distinct a.id from accounts a join account_entities ae on ae.account_id = a.id
            where a.name ilike ${pattern} and a.archived_at is null`,
-    text: (e) => (e === undefined ? 'matrix account' : `matrix account ${String(e)}`),
+    text: (e) => `matrix account ${String(e)}`,
     allowed: (p) =>
       hasGrant(p.permissions, 'crm.account.read', 'own') ||
       hasGrant(p.permissions, 'crm.lead.read', 'own'),
@@ -74,7 +74,7 @@ const KINDS: Record<
     signature: 'app.project_search_ids(text, real, integer)',
     lookup: (text) => sql`app.project_search_ids(${text}::text, null, 200)`,
     readable: (pattern) => sql`select id from projects where project_no ilike ${pattern}`,
-    text: (e) => (e === undefined ? '/PRJ/2098-99/0001' : `MX${String(e)}/PRJ/`),
+    text: (e) => `MX${String(e)}/PRJ/`,
     allowed: (p) => hasGrant(p.permissions, 'projects.read', 'own'),
     refusal: /a person with projects.read is required/,
   },
@@ -84,7 +84,7 @@ const KINDS: Record<
     readable: (pattern) =>
       sql`select d.id from dispatches d join delivery_challans c on c.dispatch_id = d.id
            where c.challan_no ilike ${pattern}`,
-    text: (e) => (e === undefined ? '/DC/2098-99/0001' : `MX${String(e)}/DC/`),
+    text: (e) => `MX${String(e)}/DC/`,
     // Narrower than the read policy: an order's own reader opens no dispatch page.
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
@@ -137,7 +137,7 @@ const KINDS: Record<
     signature: 'app.purchase_order_search_ids(text, integer)',
     lookup: (text) => sql`app.purchase_order_search_ids(${text}::text, 200)`,
     readable: (pattern) => sql`select id from purchase_orders where po_no ilike ${pattern}`,
-    text: (e) => (e === undefined ? '/PO/2098-99/0001' : `MX${String(e)}/PO/`),
+    text: (e) => `MX${String(e)}/PO/`,
     allowed: (p) =>
       hasGrant(p.permissions, 'inventory.stock.read', 'entity') ||
       hasGrant(p.permissions, 'procurement.po.write', 'entity'),
@@ -230,13 +230,18 @@ describe.each(EACH_KIND)('the lookup of %s', (kind) => {
       for (const e of ALL_ENTITY_IDS) {
         for (const who of [owner(role, e), principalFor(role, [e], { id: stranger.id })]) {
           const label = `${role} in ${String(e)}, ${who.id === fx.ownerId ? 'owner' : 'stranger'}`;
-          if (!allowed(who)) {
-            expect(await failure(ids(who, lookup(kind, text()))), label).toMatch(refusal);
-            continue;
+          // Each company's rows by their own text: a lookup answers 200 at most, and other files'
+          // rows have the same numbers after the company's code.
+          for (const company of ALL_ENTITY_IDS) {
+            const words = text(company);
+            if (!allowed(who)) {
+              expect(await failure(ids(who, lookup(kind, words))), label).toMatch(refusal);
+              continue;
+            }
+            const found = await ids(who, lookup(kind, words));
+            expect(found, `${label}, ${words}`).toEqual(await ids(who, readable(`%${words}%`)));
+            answered += found.length;
           }
-          const found = await ids(who, lookup(kind, text()));
-          expect(found, label).toEqual(await ids(who, readable(`%${text()}%`)));
-          answered += found.length;
         }
       }
     }

@@ -10,6 +10,7 @@ import {
   type SubmitEvent,
 } from 'react';
 import { Button } from './button';
+import { ChangedFacts } from './changed-facts';
 import {
   Dialog,
   DialogContent,
@@ -40,6 +41,7 @@ function Asked({
   serious = false,
   pending = false,
   error,
+  changed,
   onConfirm,
   field,
   reason,
@@ -89,6 +91,7 @@ function Asked({
         <DialogTitle className="text-question break-words">{title}</DialogTitle>
         <DialogDescription className="break-words">{detail}</DialogDescription>
       </DialogHeader>
+      {changed === undefined ? null : <ChangedFacts {...changed} />}
       {field === undefined ? null : (
         <div ref={fieldBox}>
           <Field
@@ -148,7 +151,7 @@ function Asked({
 }
 
 export function QuestionDialog(props: QuestionProps) {
-  const { open, onOpenChange, pending = false, serious = false, field, returnFocusTo } = props;
+  const { open, onOpenChange, pending = false, serious = false, field } = props;
   const fieldId = `${useId()}-field`;
   const keep = useRef<HTMLButtonElement>(null);
   // Radix gives the focus back to a dialog's own trigger, and a question has none.
@@ -174,8 +177,9 @@ export function QuestionDialog(props: QuestionProps) {
           else focusField(fieldId);
         }}
         returnFocusTo={() => [
+          ...(props.focusAfter?.() ?? []),
           opener.current instanceof HTMLElement ? opener.current : null,
-          ...(returnFocusTo?.() ?? []),
+          ...(props.returnFocusTo?.() ?? []),
         ]}
         // A press beside it is no answer, and would lose a reason half written.
         onInteractOutside={stay}

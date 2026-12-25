@@ -1,5 +1,7 @@
 import type * as DialogPrimitive from '@radix-ui/react-dialog';
 import type * as MenuPrimitive from '@radix-ui/react-dropdown-menu';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
@@ -212,6 +214,47 @@ describe('FilterToggle', () => {
   });
 });
 
+describe('RadioField as a switch and as cards', () => {
+  const draw = (look: 'switch' | 'cards') =>
+    html(
+      <RadioField
+        legend="Where does it go?"
+        name="goes"
+        look={look}
+        value="shelf"
+        onValueChange={nothing}
+        options={[
+          { value: 'shelf', label: 'Back on the shelf', detail: 'It can be sold again' },
+          { value: 'off', label: 'Written off', detail: 'An Executive decides', disabled: true },
+        ]}
+      />,
+    );
+
+  it.each(['switch', 'cards'] as const)('stays a group of radio buttons as a %s', (look) => {
+    const drawn = draw(look);
+    expect(drawn).toMatch(/^<fieldset[^>]*><legend[^>]*>Where does it go\?<\/legend>/);
+    expect(drawn.match(/<input type="radio"/g)).toHaveLength(2);
+    expect(drawn.match(/checked=""/g)).toHaveLength(1);
+    expect(drawn.match(/disabled=""/g)).toHaveLength(1);
+    // The ring of the keyboard is round the whole part, and a finger has 44 px.
+    expect(drawn).toContain('has-focus-visible:outline-2');
+  });
+
+  it('draws the chosen part of the switch with a line round it, which every theme shows', () => {
+    const [chosen = '', other = ''] = draw('switch').match(/<label class="[^"]*"/g) ?? [];
+    expect(chosen).toMatch(/border-border-strong bg-surface/);
+    expect(other).not.toMatch(/ border /);
+    expect(chosen).toContain('max-md:min-h-control-phone');
+  });
+
+  it('says on a card why it cannot be chosen', () => {
+    const cards = draw('cards');
+    const id = /disabled="" aria-labelledby="[^"]*" aria-describedby="([^"]*)"/.exec(cards)?.[1];
+    expect(cards).toContain(`<span id="${id ?? '-'}"`);
+    expect(cards).toMatch(/border-dashed[^>]*>.*Written off/);
+  });
+});
+
 describe('NumberStepper', () => {
   it('steps inside its range, without the stray digits of fractions', () => {
     const range = { min: 0, max: 10, step: 0.1 };
@@ -395,6 +438,59 @@ describe('Question', () => {
   });
 });
 
+describe('a question whose facts changed since it was opened', () => {
+  const asked = html(
+    <QuestionDialog
+      open
+      onOpenChange={nothing}
+      title="Send the pumps?"
+      detail="The store is told."
+      confirmLabel="Send the pumps"
+      keepLabel="Not yet"
+      changed={{
+        attempt: 1,
+        title: 'This changed',
+        detail: 'Last changed by Meera.',
+        wasLabel: 'What you read',
+        nowLabel: 'Now',
+        facts: [
+          { id: 'pumps', label: 'Pumps', values: { was: '10', now: '60' } },
+          { id: 'prices', label: 'Prices' },
+        ],
+        openAgain: { label: 'Open this page again', onPress: nothing },
+      }}
+      error="No answer came."
+      reason={{ label: 'Why', required: false, maxLength: 50, missingText: 'Say why' }}
+      onConfirm={nothing}
+      failed="It did not open."
+    />,
+  );
+
+  it('is a group named by what happened and described by who and what', () => {
+    const [, name = '-', words = '-'] =
+      /role="group" tabindex="-1" aria-labelledby="([^"]+)" aria-describedby="([^"]+)"/.exec(
+        asked,
+      ) ?? [];
+    expect(asked).toMatch(new RegExp(`id="${name}"[^>]*>This changed<`));
+    expect(asked).toMatch(new RegExp(`id="${words}"[^>]*><p[^>]*>Last changed by Meera.<`));
+    // The focus reads it out, so it is no alert as well; a press after it that failed is one.
+    expect(asked.match(/role="alert"/g)).toHaveLength(1);
+    expect(asked).toMatch(/<p role="alert"[^>]*>.*No answer came\./);
+  });
+
+  it('shows each fact as it was and as it is, or names it alone, above the box of the reason', () => {
+    expect(asked).toMatch(/>Pumps<.*What you read<.*>10<.*>Now<.*>60</);
+    expect(asked.match(/<dl/g)).toHaveLength(1);
+    expect(asked.indexOf('Prices')).toBeGreaterThan(asked.indexOf('60'));
+    expect(asked.indexOf('Prices')).toBeLessThan(asked.indexOf('<textarea'));
+  });
+
+  it('has a button of its own to read what is only named, which sends nothing', () => {
+    expect(asked).toMatch(/<button type="button"[^>]*>(<[^>]*>)*Open this page again</);
+    expect(asked.indexOf('Open this page again')).toBeLessThan(asked.indexOf('<textarea'));
+  });
+});
+
 describe('PhoneSort and the ticks of a phone card', () => {
   it('names every order, the current one chosen, below md only', () => {
     const sort = html(
@@ -415,7 +511,7 @@ describe('PhoneSort and the ticks of a phone card', () => {
     expect(sort).toContain(`<select id="${id}"`);
   });
 
-  it('gives the box of a card the margin around it to be pressed', () => {
+  it('gives the box of a row the space around it to be pressed', () => {
     const grid = html(
       <DataGrid
         caption="Leads"
@@ -433,6 +529,9 @@ describe('PhoneSort and the ticks of a phone card', () => {
       />,
     );
     const card = grid.slice(grid.indexOf('<ul'));
-    expect(card).toMatch(/<label class="[^"]*-my-3.5[^"]*py-3.5[^"]*"><input type="checkbox"/);
+    expect(card).toMatch(/<label class="phone-tick"><span><input type="checkbox"/);
+    // 12 px over and under a line of 22 px, and 14 px each side of a box of 16 px.
+    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    expect(styles).toMatch(/@utility phone-tick \{\s*@apply [^;]*-my-3 [^;]*px-3.5 py-3;/);
   });
 });

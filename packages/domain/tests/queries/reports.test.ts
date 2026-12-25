@@ -22,8 +22,9 @@ import type { z } from 'zod';
 import { getOrderLoans } from '../../src/queries/crm/loans';
 import { listOrderDispatches } from '../../src/queries/inventory/dispatch';
 import { listLeads } from '../../src/queries/crm/list-leads';
-import { getProject, listProjects } from '../../src/queries/projects/list-projects';
-import { getSubsidyFlow, listSubsidyQueue } from '../../src/queries/projects/subsidy';
+import { getProject } from '../../src/queries/projects/list-projects';
+import { listFinishedProjects, readProjectBoard } from '../../src/queries/projects/project-board';
+import { getSubsidyFlow } from '../../src/queries/projects/subsidy';
 import {
   readAdRoi,
   readFulfilment,
@@ -74,6 +75,26 @@ async function everyPage<T>(
     cursor = page.nextCursor;
   }
   throw new Error('the list did not end');
+}
+
+/** Every project the lists of `/projects` answer: going on, on hold and finished. */
+async function everyProject(who: Principal) {
+  const running = await Promise.all(
+    (['going', 'held'] as const).map((view) =>
+      everyPage((cursor) =>
+        as(who, (c) =>
+          readProjectBoard(c, { entityId: E, view, limit: 100, cursor }).then((p) => ({
+            items: p.rows,
+            nextCursor: p.nextCursor,
+          })),
+        ),
+      ),
+    ),
+  );
+  const finished = await everyPage((cursor) =>
+    as(who, (c) => listFinishedProjects(c, { entityId: E, cursor })),
+  );
+  return [...running.flat(), ...finished];
 }
 
 beforeAll(async () => {
@@ -235,11 +256,9 @@ describe('every figure equals its list, for each role (point 8)', () => {
           as(who, (c) => readProjectCycle(c, { entityId: E, ...period })),
         ).rejects.toMatchObject({ code: 'forbidden' });
       } else {
-        const projects = (
-          await everyPage((cursor) =>
-            as(who, (c) => listProjects(c, { entityId: E, limit: 100, cursor })),
-          )
-        ).filter((p) => data.projects.includes(p.id) && p.state !== 'cancelled');
+        const projects = (await everyProject(who)).filter(
+          (p) => data.projects.includes(p.id) && p.state !== 'cancelled',
+        );
         const cycle = await as(who, (c) => readProjectCycle(c, { entityId: E, ...period }));
         expect(cycle.projects).toBe(projects.length);
         // Each step's counts against the projects' own steps on their pages.
@@ -307,11 +326,9 @@ describe('every figure equals its list, for each role (point 8)', () => {
           as(who, (c) => readSubsidyStatus(c, { entityId: E, ...period })),
         ).rejects.toMatchObject({ code: 'forbidden' });
       } else {
-        const suryaGhar = (
-          await everyPage((cursor) =>
-            as(who, (c) => listProjects(c, { entityId: E, limit: 100, cursor })),
-          )
-        ).filter((p) => data.projects.includes(p.id) && p.flow === 'surya_ghar');
+        const suryaGhar = (await everyProject(who)).filter(
+          (p) => data.projects.includes(p.id) && p.flow === 'surya_ghar',
+        );
         const stages = (
           await Promise.all(
             suryaGhar.map((p) =>
@@ -327,15 +344,20 @@ describe('every figure equals its list, for each role (point 8)', () => {
             return n === 0 ? [] : [[stage, n]];
           }),
         );
-        // The queue lists each fixture flow waiting at a gated stage (none of their gates there
-        // is approved), as the status counts them at that stage.
-        const queue = await as(who, (c) => listSubsidyQueue(c, { entityId: E }));
-        expect(queue.more).toBe(false);
-        const waiting = queue.gates.filter((g) => data.projects.includes(g.projectId));
-        for (const gate of SUBSIDY_GATE_KEYS) {
-          expect(waiting.filter((g) => g.gate === gate).length, gate).toBe(
-            status.rows.find((r) => r.stage === gate)?.applications ?? 0,
+        // Projects has each flow that goes on at its stage, those on hold apart, as the status
+        // counts them there.
+        const board = async (view: 'going' | 'held') =>
+          everyPage((cursor) =>
+            as(who, (c) =>
+              readProjectBoard(c, { view, entityId: E, flow: 'surya_ghar', limit: 100, cursor }),
+            ).then((page) => ({ items: page.rows, nextCursor: page.nextCursor })),
           );
+        const going = [...(await board('going')), ...(await board('held'))].filter((p) =>
+          data.projects.includes(p.id),
+        );
+        for (const { stage, applications } of status.rows) {
+          if (stage === 'completed' || stage === 'cancelled') continue;
+          expect(going.filter((p) => p.step.key === stage).length, stage).toBe(applications);
         }
       }
 

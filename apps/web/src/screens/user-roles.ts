@@ -1,4 +1,4 @@
-import type { EntityRoleDto, TeamOptionsDto, UserDto } from '@shakti/contracts';
+import type { EntityRoleDto, TeamOptionsDto, UserDto, UserStatus } from '@shakti/contracts';
 import type { Route } from 'next';
 
 /** What the roles form holds for a company: a role key, or '' for no access, and the team or ''. */
@@ -65,7 +65,8 @@ export function roleNeed(roleKey: string, options: TeamOptionsDto): RoleNeed {
 /**
  * What the form says under a company's team (docs/07-security.md §3.1): what the change does to a
  * person who already works there, before it is saved, and who will see the work; or what their role
- * loses without a team. `openLeads` is undefined while they are being counted.
+ * loses without a team. `openLeads` is undefined while they are being counted, and when the reader
+ * does not see every lead.
  */
 export type TeamNote =
   | { kind: 'joins' | 'moves'; openLeads: number | undefined; sight: TeamSight }
@@ -95,18 +96,31 @@ export function teamNote(
   return choice.teamId === '' ? { kind: 'no_team', need } : { kind: 'in_team', sight };
 }
 
-/** The address that opens Team members narrowed to one person. */
+/** The address of a person's own page in Admin › People. */
 export function personHref(userId: string): Route {
-  return `/admin/users?person=${userId}` as Route;
+  return `/admin/users/${userId}` as Route;
 }
 
-/** Whether a row's changes wait for every company to be viewed, which the screen then says. */
-export function needsEveryCompany(user: UserDto, selfId: string): boolean {
-  return user.id !== selfId && user.status !== 'offboarded' && !user.canChangeAccess;
+/** The address of the form of a person's roles and teams, on their own page. */
+export function rolesHref(userId: string): Route {
+  return `${personHref(userId)}?change=roles` as Route;
 }
 
 /**
- * What an administrator may do to a row of the team list. Their roles, status and authenticator
+ * How a person's sign-in stands, as People says it: Left only while no staff list has them. Back on
+ * one, their closed sign-in reads Suspended, which *Reactivate* opens.
+ */
+export function shownStatus(user: Pick<UserDto, 'status' | 'left'>): UserStatus {
+  return user.status === 'offboarded' && !user.left ? 'suspended' : user.status;
+}
+
+/** Whether what is changed for a person waits for every company to be viewed, which their page says. */
+export function needsEveryCompany(user: UserDto, selfId: string): boolean {
+  return user.id !== selfId && !user.canChangeAccess;
+}
+
+/**
+ * What an administrator may do for a person. Their roles, status, authenticator app and sign-ins
  * reach every company they work in, so those change only where all of them are being viewed.
  */
 export function userActions(user: UserDto, selfId: string) {
@@ -114,11 +128,13 @@ export function userActions(user: UserDto, selfId: string) {
   const gone = user.status === 'offboarded';
   const access = !self && user.canChangeAccess;
   return {
-    changeRoles: access && !gone,
+    // Of somebody whose sign-in is closed too: they come back in the roles they are to have.
+    changeRoles: access,
     suspend: access && (user.status === 'active' || user.status === 'invited'),
-    reactivate: access && user.status === 'suspended',
+    reactivate: access && (user.status === 'suspended' || gone),
+    inviteAgain: access && user.status === 'invited' && user.entityRoles.length > 0,
     resetAuthenticator: access && !gone && user.twoFactorEnabled,
-    liftLock: !self && !gone,
+    letIn: access && !gone,
     // Somebody who lost their role in a company can still own open leads there.
     moveLeads: !self,
   };

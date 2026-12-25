@@ -5,12 +5,12 @@ import {
   canHideColumn,
   nextSort,
   selectionState,
-  sortRows,
   toggleAllSelection,
-  toggleColumn,
   toggleRowSelection,
   visibleColumns,
 } from './data-grid-state';
+import { toggleColumn } from './data-grid-chooser';
+import { sortRows } from './data-grid-sort';
 
 interface Lead {
   id: string;

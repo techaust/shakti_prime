@@ -116,7 +116,7 @@ const WITH_US = { ...CLAIMS, caption: 'Claims that need something from us' };
 /** Each figure on the home, then the list it opens. */
 const FIGURE_LISTS: readonly [RegExp, FigureList][] = [
   [/Dispatches to pick$/, { ...DISPATCHES, caption: 'To do' }],
-  [/Ready to leave$/, { ...DISPATCHES, caption: 'To do' }],
+  [/Marked ready$/, { ...DISPATCHES, caption: 'To do' }],
   [/E-way bills running out$/, { ...DISPATCHES, caption: 'On the road' }],
   [/Reorder alerts$/, ORDERS],
   [/Orders waiting for approval$/, ORDERS],
@@ -187,7 +187,6 @@ test.describe('the Inventory home', () => {
         page.getByRole('heading', { name: 'Inventory overview', level: 1 }),
       ).toBeVisible();
       await expect(figure(page, /Held in quarantine$/)).toBeVisible({ timeout: 30_000 });
-      await snap(page, 'inventory-home', { mask: [counts(page)] });
       await expectNoAxeViolations(page);
       await (
         await hydrated(page.getByRole('button', { name: /^Search or go to/ }).first())
@@ -206,12 +205,12 @@ test.describe('the Inventory home', () => {
   test.describe('as the General Manager', () => {
     test.use(signedInAs('gm'));
 
-    test('opens the Inventory view and the reports, with no value anywhere', async ({ page }) => {
+    test('opens the Stock view and the reports, with no value anywhere', async ({ page }) => {
       await page.goto('/home');
-      const views = page.getByRole('navigation', { name: 'Home views' });
-      await (await hydrated(views.getByRole('link', { name: 'Inventory' }))).click();
+      const views = page.getByRole('navigation', { name: 'Views of Home' });
+      await (await hydrated(views.getByRole('link', { name: 'Stock' }))).click();
       await expect(page).toHaveURL(/view=inventory/);
-      await expect(views.getByRole('link', { name: 'Inventory' })).toHaveAttribute(
+      await expect(views.getByRole('link', { name: 'Stock' })).toHaveAttribute(
         'aria-current',
         'page',
       );
@@ -252,6 +251,9 @@ test.describe('the Inventory home', () => {
       });
       await expect(figure(page, /^0/)).toHaveCount(0);
       await expectNoAxeViolations(page);
+      // The whole page too, of this company alone: no journey beside this one writes to it, so the
+      // same figures stand at zero in every run.
+      await snap(page, 'inventory-home', { mask: [counts(page)] });
       await snap(page, 'inventory-home-section', { element: company, mask: [counts(page)] });
       await unfold(page, /Dispatches to pick$/);
       await expect(figure(page, /^0/).first()).toBeVisible();

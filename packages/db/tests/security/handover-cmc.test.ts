@@ -304,9 +304,10 @@ const print = (handover: string): SQL =>
   sql`select app.handover_kit_for_print(${handover}::uuid) as kit`;
 const renew = (cmc: string, years: number, today: string): SQL =>
   sql`select app.renew_cmc(${cmc}::uuid, ${years}::int, ${today}::date) as next`;
-const remindRun = (e: number, today: string): SQL =>
+/** The daily run's batch of 200 CMC terms, those after `after` by their ids when it is given. */
+const remindRun = (e: number, today: string, after: string | null = null): SQL =>
   sql`select cmc_id::text, from_state, to_state, remind_year, is_last
-        from app.cmc_reminders_run(${e}::smallint, ${today}::date, 30, null, 200)`;
+        from app.cmc_reminders_run(${e}::smallint, ${today}::date, 30, ${after}::uuid, 200)`;
 const serialsNow = sql`select id::text, warranty_starts_on::text as starts, warranty_until::text as until
                          from serials where id::text like ${like} order by id`;
 
@@ -330,8 +331,8 @@ async function fileOf(
   purpose: string,
   status = 'ready',
   account?: string,
+  fileId: string = nextId(),
 ): Promise<string> {
-  const fileId = nextId();
   await asMigrator(
     (
       m,
@@ -576,6 +577,16 @@ describe('the handover kit', () => {
     expect(await act(workers(1), [attach(1, handover, kit)])).toEqual([
       { attached: { projectId: sg(1), changed: false } },
     ]);
+    // A kit's id is its request's, in the order of asking: one asked for later replaces it, and one
+    // asked for before that changes nothing, though its file was recorded last.
+    const [askedBefore, askedLast] = [nextId(), await fileOf(1, 'handover_kit_pdf')];
+    expect(await act(workers(1), [attach(1, handover, askedLast)])).toEqual([
+      { attached: { projectId: sg(1), changed: true } },
+    ]);
+    await fileOf(1, 'handover_kit_pdf', 'ready', undefined, askedBefore);
+    expect(await act(workers(1), [attach(1, handover, askedBefore)])).toEqual([
+      { attached: { projectId: sg(1), changed: false } },
+    ]);
   });
 
   it('is read only through its handover, by the project’s readers who are people and read the customer, on both pools', async () => {
@@ -685,7 +696,7 @@ describe('app.handover_kit_for_print()', () => {
           endsOn: '2027-11-30',
         },
       ],
-      items: [{ name: 'Handover suite cable', qty: '30.000' }],
+      items: [{ name: 'Handover suite cable', qty: '30.000', unit: 'metre' }],
       certificates: [
         {
           requirementKey: 'commissioning_report',
@@ -765,7 +776,13 @@ describe('the CMC definers', () => {
     // A day ahead of tomorrow in India is refused.
     expect(codeOf(await trial(workers(1), [remindRun(1, '2999-01-01')]))).toBe('23514');
     const { cmc } = await handoverOf(sg(1));
-    const rows = rowsOf(await trial(workers(1), [remindRun(1, '2026-12-01')])) as {
+    // The batch that holds it: those of other files come before.
+    const [before] = await asMigrator(
+      (m) => m<{ id: string }[]>`
+        select id from cmc_register where entity_id = 1 and id < ${cmc} order by id desc limit 1`,
+    );
+    const run = remindRun(1, '2026-12-01', before?.id);
+    const rows = rowsOf(await trial(workers(1), [run])) as {
       cmc_id: string;
     }[];
     expect(rows.find((r) => r.cmc_id === cmc)).toEqual({

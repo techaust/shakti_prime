@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../actions/result';
-import { LIST_STEPS_MAX, readGrown, stepsParam, withQuery } from './grown-list';
+import { LIST_STEPS_MAX, readGrown, searchParam, stepsParam, withQuery } from './grown-list';
 
 interface Page {
   items: number[];
@@ -22,6 +22,21 @@ function listOf(total: number) {
     return Promise.resolve<ActionResult<Page>>({ ok: true, data });
   });
 }
+
+describe('what an address searches for', () => {
+  it('is trimmed, no longer than the lists take, and none when too short', () => {
+    expect(searchParam('  asha ', 2)).toBe('asha');
+    expect(searchParam(' a ', 2)).toBeUndefined();
+    expect(searchParam(undefined, 2)).toBeUndefined();
+    expect(searchParam(['asha', 'ravi'], 2)).toBeUndefined();
+    expect(searchParam('x'.repeat(200), 2)).toHaveLength(80);
+  });
+
+  it('is searched without the character no record can hold', () => {
+    expect(searchParam('as\u0000ha\u0000', 2)).toBe('asha');
+    expect(searchParam('\u0000a', 2)).toBeUndefined();
+  });
+});
 
 describe('a list that grows', () => {
   it('reads one step at first, and says there is more', async () => {

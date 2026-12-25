@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { act, type ReactNode } from 'react';
 import { createRoot, hydrateRoot, type Root } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
+import { prerenderToNodeStream } from 'react-dom/static';
 import { vi } from 'vitest';
 import en from '../../messages/en.json';
 
@@ -13,6 +14,15 @@ import en from '../../messages/en.json';
 
 // jsdom lays nothing out, so it reports no boxes; the dialogs return focus only to what is shown.
 Element.prototype.getClientRects = () => [new DOMRect(0, 0, 1, 1)] as unknown as DOMRectList;
+
+// Nor does it scroll.
+Element.prototype.scrollIntoView = () => undefined;
+// Nor does it tell when a box changes size, which none does here.
+globalThis.ResizeObserver = class {
+  observe = vi.fn();
+  unobserve = vi.fn();
+  disconnect = vi.fn();
+};
 
 let root: Root | undefined;
 
@@ -53,6 +63,22 @@ export async function mountAfter(screen: ReactNode, early: () => void): Promise<
   });
 }
 
+/**
+ * `mountAfter` for a screen with a part whose file the server has and the browser is still
+ * fetching: `early` also makes the file late.
+ */
+export async function mountAfterWhole(screen: ReactNode, early: () => void): Promise<void> {
+  const page = document.body.appendChild(document.createElement('div'));
+  const { prelude } = await prerenderToNodeStream(words(screen));
+  let html = '';
+  for await (const part of prelude) html += String(part);
+  page.innerHTML = html;
+  early();
+  await acted(() => {
+    root = hydrateRoot(page, words(screen));
+  });
+}
+
 /** Takes the screen away, as going to another page does. */
 export async function unmount(): Promise<void> {
   await acted(() => root?.unmount());
@@ -75,6 +101,41 @@ export async function click(element: HTMLElement): Promise<void> {
     element.focus();
     element.click();
   });
+}
+
+/** Types into a box, as a keyboard does: the whole of its new value at once. */
+export async function type(box: HTMLInputElement | HTMLTextAreaElement, text: string) {
+  await acted(() => {
+    box.focus();
+    // React keeps a value of its own on the element, so the browser's setter is the one to use.
+    const kind = box instanceof HTMLTextAreaElement ? HTMLTextAreaElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(kind.prototype, 'value')?.set?.call(box, text);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** Chooses an option of a select, as a person does. */
+export async function choose(box: HTMLSelectElement, value: string) {
+  await acted(() => {
+    box.focus();
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set?.call(box, value);
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+    box.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+}
+
+/** The control with this id. */
+export function field(id: string): HTMLInputElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLInputElement)) throw new Error(`no field "${id}"`);
+  return found;
+}
+
+/** The choice with this id. */
+export function select(id: string): HTMLSelectElement {
+  const found = document.getElementById(id);
+  if (!(found instanceof HTMLSelectElement)) throw new Error(`no choice "${id}"`);
+  return found;
 }
 
 /** The button with exactly these words, inside `within` or the whole page. */

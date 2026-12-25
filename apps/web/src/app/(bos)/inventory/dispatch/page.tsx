@@ -3,7 +3,7 @@ import { Button, EmptyState } from '@shakti/ui';
 import { NoticeBand } from '@shakti/ui/notice-band';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
 import { OrdersIcon } from '@shakti/ui/icons';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -158,7 +158,7 @@ export default async function DispatchesPage({
                   ? { urgentText: t('toDoUrgent') }
                   : {})}
               >
-                <Link href={withQuery(PATH, { company: kept.company, view: tab }) as Route}>
+                <Link href={withQuery(PATH, { company: kept.company, view: tab })}>
                   {t(`work.tabs.${tab}`)}
                 </Link>
               </PageTab>

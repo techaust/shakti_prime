@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ActionResult } from '../../actions/result';
 import { mountHook, stubBrowser } from './mount-hook';
+import { askBeforeLeaving, heldPresses, unsavedParts, type UnsavedPart } from './unsaved';
 import { browserPage, pausePropsOf, useHeld, type HeldAction, type HoldOptions } from './use-held';
 
 afterEach(() => {
@@ -13,7 +14,7 @@ describe('the browser’s page, as the hold watches it', () => {
   it('tells of a hidden tab and of a page put away, and not of one that comes back', () => {
     const { document, window } = stubBrowser();
     const hidden = vi.fn();
-    const stop = browserPage.watch({ hidden, closing: () => false });
+    const stop = browserPage.watch({ hidden, closing: () => false, leaving: vi.fn() });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(browserPage.hidden()).toBe(false);
     expect(hidden).not.toHaveBeenCalled();
@@ -31,7 +32,11 @@ describe('the browser’s page, as the hold watches it', () => {
 
   it.each([true, false])('asks the browser’s question only when told to (%s)', (ask) => {
     const { window } = stubBrowser();
-    const stop = browserPage.watch({ hidden: () => undefined, closing: () => ask });
+    const stop = browserPage.watch({
+      hidden: () => undefined,
+      closing: () => ask,
+      leaving: vi.fn(),
+    });
     const closing = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(closing);
     expect(closing.defaultPrevented).toBe(ask);
@@ -72,6 +77,7 @@ describe('useHeld', () => {
         send: () => Promise.reject(new Error('nothing is sent')),
         onSent: () => undefined,
         onRefused: () => undefined,
+        onLeaving: () => undefined,
       });
       return <p>{JSON.stringify({ held, sending, endsAt })}</p>;
     }
@@ -95,6 +101,7 @@ describe('useHeld on a page', () => {
       onSent: (press) => calls.push(`${name} is told of ${press.input}`),
       onRefused: (press, { error }, { gone }) =>
         calls.push(`${name} is told ${error} for ${press.input}, ${gone ? 'gone' : 'there'}`),
+      onLeaving: () => calls.push(`${name} asks`),
     };
     return { options, calls, sent };
   }
@@ -139,5 +146,37 @@ describe('useHeld on a page', () => {
     await page.leave();
     expect(before.calls).toEqual([]);
     expect(after.calls).toEqual(['second sends no answer', 'second is told of no answer']);
+  });
+
+  it('sends what it holds before a sign-out goes on, after the question about what is unsaved', async () => {
+    const { options, calls } = screen('first');
+    const page = await mountHook(useHeld<string, string>, options);
+    await page.act(() => {
+      page.current().hold('no answer');
+    });
+    expect(heldPresses.size).toBe(1);
+    let leaveIt: () => void = () => undefined;
+    const part: UnsavedPart = {
+      ask: (leave) => {
+        calls.push('asks about the words');
+        leaveIt = leave;
+      },
+      givenUp: false,
+    };
+    unsavedParts.add(part);
+    askBeforeLeaving(() => {
+      calls.push('signs out');
+    });
+    expect(calls).toEqual(['asks about the words']);
+    unsavedParts.delete(part);
+    await page.act(leaveIt);
+    expect(calls).toEqual([
+      'asks about the words',
+      'first sends no answer',
+      'first is told of no answer',
+      'signs out',
+    ]);
+    expect(heldPresses.size).toBe(0);
+    await page.leave();
   });
 });

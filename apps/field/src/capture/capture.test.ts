@@ -12,14 +12,21 @@ import {
 } from '../test/fake-office';
 import { memoryDatabase } from '../test/memory-database';
 import {
+  dayTyped,
   draftProblem,
+  lineGaps,
   measure,
   moneyText,
-  recordCheckIn,
   keepReceipt,
   saveClaim,
+  sumOf,
+  toBePaidBack,
+  typedDay,
+  type ClaimWork,
   type DraftClaim,
 } from './capture';
+import { recordCheckIn } from './check-in';
+import { changeClaim, handOverClaim, sendClaim } from './claims';
 
 // F4 on the phone (docs/03-roadmap-appendix/phase4.md §8.5, PRD FLD-01 and HR-01): a check-in and
 // an expense claim made with no signal are kept on the phone with their photos, wait in the outbox
@@ -66,7 +73,7 @@ describe('a draft claim', () => {
   const line = {
     id: 'l1',
     category: 'fuel' as const,
-    spentOn: '2026-11-27',
+    spentOn: '27-11-2026',
     amount: '640.5',
     description: 'Diesel',
     receiptFileId: null,
@@ -82,6 +89,36 @@ describe('a draft claim', () => {
     expect(moneyText('ten')).toBeUndefined();
   });
 
+  it('reads an amount typed as the app writes one, with commas, and no other comma', () => {
+    expect(['1,240', '1,24,750.5', '12,34,567.05'].map(moneyText)).toEqual([
+      '1240.00',
+      '124750.50',
+      '1234567.05',
+    ]);
+    // Half a rupee as some write it, or a slip: asked again, never guessed.
+    for (const typed of ['640,50', '1,2', ',500', '1,,240', '1 240']) {
+      expect(moneyText(typed)).toBeUndefined();
+    }
+  });
+
+  it('reads a day as the app writes one, and none that is not in the calendar', () => {
+    expect(dayTyped('28-11-2026')).toBe('2026-11-28');
+    expect(dayTyped(' 5-3-2026 ')).toBe('2026-03-05');
+    expect(typedDay('2026-11-28')).toBe('28-11-2026');
+    for (const typed of ['', '31-11-2026', '2026-11-28', '28-11-26', 'today']) {
+      expect(dayTyped(typed)).toBeUndefined();
+    }
+  });
+
+  it('names what each spend still needs, and adds what can be read', () => {
+    expect(lineGaps(line)).toEqual(['receipt']);
+    expect(lineGaps({ ...line, receiptFileId: 'p1' })).toEqual([]);
+    expect(
+      lineGaps({ ...line, amount: '', category: null, spentOn: '31-11-2026', description: ' ' }),
+    ).toEqual(['amount', 'receipt', 'category', 'description', 'day']);
+    expect(sumOf(['0.10', '0.20', '1240.00'])).toBe('1240.30');
+  });
+
   it('saves without a receipt, and is sent for approval only with one on every line', () => {
     expect(draftProblem(draft, false)).toBeUndefined();
     expect(draftProblem(draft, true)).toBe('receiptMissing');
@@ -89,6 +126,33 @@ describe('a draft claim', () => {
     expect(draftProblem({ ...draft, lines: [{ ...line, amount: '0' }] }, false)).toBe(
       'amountInvalid',
     );
+  });
+});
+
+describe('what is to be paid back', () => {
+  const claim = (state: string, total: string) => ({ state, total });
+
+  it('adds the claims sent and neither paid back nor turned down, to the paisa', () => {
+    expect(
+      toBePaidBack([
+        claim('submitted', '640.50'),
+        claim('manager_approved', '1240.10'),
+        claim('approved', '80.20'),
+        claim('draft', '999.99'),
+        claim('rejected', '500.00'),
+        claim('reimbursed', '2500.00'),
+      ]),
+    ).toBe('1960.80');
+  });
+
+  it('loses no paisa where adding rupees would, and is nothing without a claim', () => {
+    expect(0.1 + 0.2).not.toBe(0.3);
+    expect(toBePaidBack([claim('submitted', '0.10'), claim('submitted', '0.20')])).toBe('0.30');
+    expect(toBePaidBack([claim('approved', '99999999.99'), claim('approved', '0.01')])).toBe(
+      '100000000.00',
+    );
+    expect(toBePaidBack([claim('approved', '0.05')])).toBe('0.05');
+    expect(toBePaidBack([])).toBe('0.00');
   });
 });
 
@@ -121,7 +185,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'fuel',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '410',
             description: 'Diesel for the visit',
             receiptFileId: receipt,
@@ -229,7 +293,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'fuel',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '410',
             description: 'Diesel for the visit',
             receiptFileId: receipt,
@@ -278,7 +342,7 @@ describe('FLD-01: a check-in and a claim made offline', () => {
           {
             id: engine.newRecordId(),
             category: 'food',
-            spentOn: '2026-11-27',
+            spentOn: '27-11-2026',
             amount: '90',
             description: 'Lunch at the site',
             receiptFileId: receipt,
@@ -291,5 +355,128 @@ describe('FLD-01: a check-in and a claim made offline', () => {
     await engine.syncOnce();
     expect(office.effects).toEqual([]);
     expect(engine.getStatus().waiting).toBe(2);
+  });
+});
+
+describe('a claim sent for approval', () => {
+  const claimOf = async (engine: SyncEngine): Promise<ClaimWork> => {
+    const receipt = await keepReceipt(engine, {
+      entityId: ENTITY,
+      photo: photo('bill'),
+      at: new Date(engine.now()).toISOString(),
+    });
+    const line = {
+      id: engine.newRecordId(),
+      category: 'fuel' as const,
+      spentOn: '27-11-2026',
+      amount: '410',
+      description: 'Diesel for the visit',
+      receiptFileId: receipt,
+      projectId: null,
+    };
+    return {
+      claim: { id: engine.newRecordId(), entityId: ENTITY, known: false, lines: [line] },
+      saved: null,
+      localPhotos: [receipt],
+    };
+  };
+
+  it('goes once, however often it is pressed in one instant', async () => {
+    const engine = phone(fakeOffice());
+    const work = await claimOf(engine);
+    changeClaim(engine, work, (now) => now);
+    await Promise.all([sendClaim(engine, work), sendClaim(engine, work), sendClaim(engine, work)]);
+    expect((await engine.waitingCommands()).map((c) => c.name)).toEqual([
+      'finance.expense.claim.create',
+      'finance.expense.claim.submit',
+    ]);
+    expect(await engine.syncOnce()).toMatchObject({ kind: 'done', toCheck: 0 });
+  });
+
+  it('is not sent with a day still to come', async () => {
+    const engine = phone(fakeOffice());
+    const work = await claimOf(engine);
+    const [line] = work.claim?.lines ?? [];
+    if (work.claim === null || line === undefined) throw new Error('no claim');
+    const late = { ...line, spentOn: '01-12-2099' };
+    expect(lineGaps(late)).toEqual([]);
+    expect(lineGaps(late, '2026-11-28')).toEqual(['day']);
+    expect(lineGaps({ ...line, spentOn: '28-11-2026' }, '2026-11-28')).toEqual([]);
+    const wrong = { ...work, claim: { ...work.claim, lines: [late] } };
+    changeClaim(engine, wrong, (now) => now);
+    await expect(sendClaim(engine, wrong)).rejects.toThrow('not ready');
+    await handOverClaim(engine, work.claim.id, { left: true });
+    expect(await engine.waitingCommands()).toEqual([]);
+  });
+});
+
+describe('a change of a claim the office holds to what it began from', () => {
+  const spend = (description: string, receiptFileId: string | null = null) => ({
+    id: officeId(),
+    category: 'fuel' as const,
+    spentOn: '27-11-2026',
+    amount: '640',
+    description,
+    receiptFileId,
+    projectId: null,
+  });
+  const wordsAt = (office: FakeOffice, id: string) =>
+    (office.records.get(id)?.record.lines as { description: string }[]).map((l) => l.description);
+
+  it('names a receipt as the office knows it, also when it was just sent from this phone', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const receipt = await keepReceipt(engine, {
+      entityId: ENTITY,
+      photo: photo('diesel'),
+      at: new Date(office.now()).toISOString(),
+    });
+    const localPhotos = new Set([receipt]);
+    const claim = { id: officeId(), entityId: ENTITY };
+    const [diesel, tea] = [spend('Diesel', receipt), spend('Tea')];
+    const save = (known: boolean, lines: DraftClaim['lines'], from?: DraftClaim['lines']) =>
+      saveClaim(
+        engine,
+        { ...claim, known, lines },
+        { submit: false, localPhotos, ...(from === undefined ? {} : { from }) },
+      );
+    // The claim with its photo, then that spend taken off for another, before the phone has heard of
+    // the first: only what the change began from names the photo.
+    await save(false, [diesel]);
+    await save(true, [tea], [diesel]);
+    await engine.syncOnce();
+    expect(await engine.toCheck()).toEqual([]);
+    expect(wordsAt(office, claim.id)).toEqual(['Tea']);
+    const seen = office.pushes.flat().find((c) => c.name === 'finance.expense.claim.update')?.input
+      .seen as { lines: { receiptFileId: string }[] };
+    expect(seen.lines[0]?.receiptFileId).not.toBe(receipt);
+  });
+
+  it('that was made anew over another is sent as a change once the person chose it', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const claim = { id: officeId(), entityId: ENTITY };
+    office.put('expense_claims', claim.id, {
+      entityId: ENTITY,
+      state: 'draft',
+      total: '90.00',
+      submittedAt: null,
+      rejectionReason: null,
+      createdAt: new Date(office.now()).toISOString(),
+      lines: [{ ...spend('Toll'), spentOn: '2026-11-27', amount: '90.00', overLimit: false }],
+    });
+    await saveClaim(
+      engine,
+      { ...claim, known: false, lines: [spend('Diesel')] },
+      { submit: false, localPhotos: new Set() },
+    );
+    await engine.syncOnce();
+    const [crossed] = await engine.toCheck();
+    expect(crossed).toMatchObject({ status: 'conflict', reason: 'field_newer_on_server' });
+    expect(wordsAt(office, claim.id)).toEqual(['Toll']);
+    await engine.resolve(crossed?.id ?? '', 'mine');
+    await engine.syncOnce();
+    expect(await engine.toCheck()).toEqual([]);
+    expect(wordsAt(office, claim.id)).toEqual(['Diesel']);
   });
 });

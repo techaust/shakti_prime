@@ -2,8 +2,10 @@
 // types. Pure functions, so the screens and their tests share them.
 
 import type { Route } from 'next';
-import { groupIndian } from '../print/format';
+import { groupIndian } from '../print/group-indian';
 import { withQuery } from './grown-list';
+
+export { quantityFromTyped } from './typed-quantity';
 
 /** A ledger quantity (`12.500`) as a person reads it: lakh grouping, no trailing zeros (`12.5`). */
 export function formatQty(qty: string): string {
@@ -13,11 +15,14 @@ export function formatQty(qty: string): string {
   return kept === '' ? grouped : `${grouped}.${kept}`;
 }
 
-/** A typed quantity as the commands take it: above zero, up to three decimals; else undefined. */
-export function quantityFromTyped(typed: string): string | undefined {
-  const text = typed.trim().replaceAll(',', '');
-  if (!/^\d{1,9}(\.\d{1,3})?$/.test(text)) return undefined;
-  return Number(text) > 0 ? text : undefined;
+/**
+ * What is on hand and neither held for orders nor free, as people read it: picked and waiting to
+ * leave, or in quarantine. Undefined when there is none, and the other two make up the whole.
+ */
+export function setApart(onHand: number, held: number, free: number): string | undefined {
+  // To the ledger's three decimals, without the stray digits of binary fractions.
+  const rest = (onHand - held - free).toFixed(3);
+  return Number(rest) > 0 ? formatQty(rest) : undefined;
 }
 
 /**

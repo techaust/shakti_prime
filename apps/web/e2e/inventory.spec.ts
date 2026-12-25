@@ -331,6 +331,14 @@ test.describe('as an Executive, the stock screens', () => {
     for (const item of STOCK_JOURNEY.snapshot.items) {
       await expect(rowOf(list, item.sku)).toBeVisible();
     }
+    if (projectName() === 'phone') {
+      // The figures first, with no name over them; then where it is, on a line of its own.
+      const [item] = STOCK_JOURNEY.snapshot.items;
+      const figures = rowOf(list, item.sku).getByText(/on hand, .* held, .* free/);
+      const where = rowOf(list, item.sku).getByText('Where it is');
+      const [above, below] = [await figures.boundingBox(), await where.boundingBox()];
+      expect(above?.y ?? Infinity).toBeLessThan(below?.y ?? 0);
+    }
     await expectNoAxeViolations(page);
     await snap(page, 'stock-list');
 

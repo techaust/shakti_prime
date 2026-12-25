@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Avatar, initials } from './avatar';
@@ -30,7 +32,7 @@ describe('Button', () => {
 });
 
 describe('CardList', () => {
-  it("shows a table's rows as labelled cards on a phone only, each with its title and lines", () => {
+  it("shows a table's rows as rows on a phone only, each with its title and lines", () => {
     const html = renderToStaticMarkup(
       <CardList
         label="Quote lines"
@@ -46,7 +48,9 @@ describe('CardList', () => {
     );
     expect(html).toMatch(/<ul class="[^"]*md:hidden[^"]*" aria-label="Quote lines">/);
     expect(html).toContain('5 HP pump');
-    expect(html).toMatch(/<dt[^>]*>Amount<\/dt><dd class="[^"]*tabular-nums[^"]*">₹12,000<\/dd>/);
+    expect(html).toMatch(
+      /<dt[^>]*>Amount<\/dt><dd class="[^"]*tabular-nums[^"]*"[^>]*>₹12,000<\/dd>/,
+    );
     expect(html).toContain('>Open<');
   });
 });
@@ -115,7 +119,16 @@ describe('StatusBadge', () => {
   it('gives way to large text: it may take a second line and grow with it', () => {
     const html = renderToStaticMarkup(<StatusBadge tone="danger">Nothing ordered</StatusBadge>);
     expect(html).toContain('min-h-5');
-    expect(html).not.toMatch(/whitespace-nowrap|(^|[ "])h-5/);
+    expect(html).not.toMatch(/(^|[ "])(whitespace-nowrap|h-5)/);
+  });
+
+  it('keeps a state of a few words on one line in a table, and lets a sentence go on in a second', () => {
+    expect(renderToStaticMarkup(<StatusBadge>Waiting for approval</StatusBadge>)).toContain(
+      'md:whitespace-nowrap',
+    );
+    expect(
+      renderToStaticMarkup(<StatusBadge>₹250.00 over the limit of ₹1,000.00</StatusBadge>),
+    ).not.toContain('nowrap');
   });
 });
 
@@ -172,7 +185,10 @@ describe('DataGrid', () => {
       />,
     );
     expect(html).toMatch(/<td class="[^"]*text-right[^"]*tabular-nums[^"]*">1,24,750.00<\/td>/);
-    expect(html).toContain('sticky top-0');
+    // Its headings stay in sight while the rows slide under them.
+    expect(html).toMatch(/<th scope="col" class="datagrid-head /);
+    const styles = readFileSync(join(import.meta.dirname, 'styles.css'), 'utf8');
+    expect(styles).toMatch(/@utility datagrid-head \{[^}]*sticky top-0/);
     expect(html).toContain('Load more');
     // the phone card list carries the same rows
     expect(html).toContain('md:hidden');

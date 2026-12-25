@@ -142,6 +142,30 @@ describe('how much was taken', () => {
     expect(pick.action).not.toHaveBeenCalled();
   });
 
+  it('asks for a point where a comma was typed for one, once it is to be saved', async () => {
+    await show(line({ qty: '30.000' }));
+    await typeIn(box(), '1,2');
+    // On the way to 1,200 as far as anybody knows.
+    expect(problem()).toBe('');
+    await save();
+    expect(box().value).toBe('1,2');
+    expect(problem()).toBe('Write 1.2, with a point.');
+    await typeIn(box(), '1,20,00');
+    expect(problem()).toBe('');
+    await save();
+    expect(problem()).toBe('Write the number without commas.');
+    expect(pick.action).not.toHaveBeenCalled();
+    await typeIn(box(), '1.2');
+    await save();
+    expect(sentQty()).toEqual(['1.200']);
+    await unmount();
+    // Nobody is sent for a part of a piece.
+    await show(line({ qty: '30.000', unit: 'nos' }));
+    await typeIn(box(), '1,2');
+    await save();
+    expect(problem()).toBe('Write the number without commas.');
+  });
+
   it('takes the odd part a line has left, though its item is counted in pieces', async () => {
     // Orders made before pieces were checked may hold one.
     await show(line({ qty: '2.500', unit: 'nos' }));
@@ -167,5 +191,23 @@ describe('serial numbers scanned on a slow line', () => {
     const list = document.querySelector(`ul[aria-label="${en.inventory.shelf.scanned}"]`);
     expect(list?.textContent).toContain('SN-1');
     expect(list?.textContent).toContain('SN-2');
+  });
+
+  it('waits at Save for a code that is still being looked up, and saves it with the others', async () => {
+    await show(line({ tracked: true, unit: 'nos', qty: '2.000' }));
+    const add = async (code: string) => {
+      await typeIn(boxOf('pick-serial'), code);
+      await click(button(en.inventory.shelf.add));
+    };
+    await add('SN-1');
+    await scan.answer(0, { ok: true, data: { verdict: 'known', value: 'SN-1' } });
+    await settled();
+    await add('SN-2');
+    // Save what is there, while the second is on its way.
+    await click(button('Save this one'));
+    expect(pick.action).not.toHaveBeenCalled();
+    await scan.answer(1, { ok: true, data: { verdict: 'known', value: 'SN-2' } });
+    await settled();
+    expect(pick.action.mock.calls[0]?.[0]).toMatchObject({ serialNos: ['SN-1', 'SN-2'] });
   });
 });

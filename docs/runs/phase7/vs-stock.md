@@ -5,9 +5,9 @@
 | Branch | `feat/vs-stock` on GitHub, from `main`; the parts split off on `feat/vs-returns` and `feat/vs-buying` (lead to confirm) |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A for all three parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers)): the lists read across a person's companies, and part B has a new write (lead to confirm) |
-| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893) |
-| State | part A is built, reviewed by seat 9 and mended (24-12-2026): the fix round is done |
-| Next step | the lead looks at the migration of the blind count, then the merge: `main` after 63a819c69 and the pictures on Linux |
+| Usage | briefed on seat 5, lane 544, Opus 5.6 at high, 23-12-2026; built by seat 17 (lanes 746 and 806), Opus 5.6 at high; fix round by Opus 5.6 at high, seat 10 (lane 893); last mends and `main` by seat 19 (lane 1053), room on the counting page by seat 19 (lane 1088), the join with the other areas by seat 19 (lane 1106) |
+| State | part A is built, reviewed and checked by seat 9, its last points mended, with `main` up to #491 in it (25-12-2026) |
+| Next step | the lead's pull request: the whole suites, the journeys and the pictures on Linux |
 
 ## Brief
 The owner approved the design on 23-12-2026. This slice gives the stock area its drawn screens. It is work done standing up, with a phone in one hand: picking, counting and receiving come before the desk.
@@ -584,6 +584,229 @@ Baselines that change (made by nobody here; the branch still carries the old scr
 **Skills loaded:** none in this round, though the agent's rules ask for those the brief names; AGENTS §5 and §6 were followed as written.
 **`packages/ui/package.json`** has one more line, an export of the number's own rules; its scripts are as they were.
 
+### 25-12-2026, the lead: the check, the last mends and the way to `main`
+
+147 readers and not one told what a live count hides. **Now, by the reviewer's fixes: both medium ones and the low ones of the table.** The comma is the kit's (`packages/ui/src/number-value.ts`), and it is mended **here for the whole product**: a comma counts only where it groups thousands, as people here write them ("1,200", "12,500", "1,25,000"); any other is refused in words that show how to write it ("Write 1.2, with a point"). The two other copies (`screens/inventory.ts`, `screens/stock-counts.ts`) go to it. `feat/vs-sales` found the same in its boxes (S4, S7) and takes this from here.
+
+**Then this branch is made ready, by the same lane:** `origin/main` (with #489 to #491) by a merge commit, each conflict read on both sides; its migrations after `main`'s last with their journal times, `pnpm db:generate` finding nothing and `pnpm db:docs`; every function, policy and check they redefine compared with `main`'s latest text (slice-integration §10). One is known: `app.order_dispatch_payment_gate()` is redefined by `feat/vs-sales` too; whichever merges second joins both by hand, so name yours in the report. Typecheck, lint, unit tests, build, page sizes. The suites and journeys run on GitHub: no database is waited for but for the tests of these points. The report lists the pictures that are new or changed. `report: vs-stock ready`; no further look but the lead's.
+
+### 25-12-2026, seat 19 (lane 1053), in the cloud: the last mends and the way to `main`
+Both medium points and every low one of the check's table are mended, each with a test; all but one (the *Stock movements* sentence) were seen to fail on the old code. `origin/main` (23547e136, #489 to #491) is in by one merge commit, b8a1efe1a, and nothing newer was on `main` when this was written. No limit, permission key or dependency changed.
+
+**For the lead first**
+1. **`app.order_dispatch_payment_gate()`** is this slice's in `0480_vs_stock_accounts_hold.sql`, and `feat/vs-sales` redefines it too. Here its answer moved word for word into `app.order_payment_gate_now(order)`, and the old name only asks who may read it and passes that on. Whoever merges second puts a changed rule into `order_payment_gate_now()`, or *Cannot leave yet* and the gate would tell two stories.
+2. **The field app reads "1,200" as 1.2** in a site survey and in a checklist's answer (`numberOf` in `capture/draft-kinds.ts` and `jobs/checklist-answers.ts`: one comma is a point there). It cannot import the kit and is not touched. The office asks for a point now, so the same person meets two rules: yours to say.
+3. **Import files still drop every comma** (`imports/items.ts` the purchase factor; `imports/opening-stock-preview.ts` the quantity and the cost): "1,5" in a cell is 15. A file is no typed box, so it is left; it wants the same rule in a slice of its own.
+4. **A return's form skips a line whose quantity it cannot read, and says nothing** (`typedQty` in `screens/returns.ts`; it takes no comma at all). That is `feat/vs-returns`'.
+5. **Counting has 35 bytes left of its 190 kB** (189,965), and *Calling* 242 of its 199 kB. With `main` in they stood at 190.9 and 199.1; see *Page sizes*. The next thing that every page loads takes counting over: its limit, or a part of the page loaded later, is yours to say.
+
+**The comma, for the whole product.** `packages/ui/src/commas.ts` holds the rule (`withoutCommas()`, `commaProblem()`), apart from `number-value.ts` so that a page of money carries no stepper. A comma counts only where it groups as people here write: "1,200", "12,500", "1,25,000". "1,2", "12,5", "1,20,00", "1,2,3", ",5", "0,125", "1.200,5" and the western "123,456" and "1,234,567" are refused. In a box where one comma can only be a point the words are built from what was typed: "Write 1.2, with a point."; else "Write the number without commas.", as for anything counted in pieces. Nothing is said while somebody still types: the words come once *Save* is pressed.
+
+| Place that takes a typed number | Before | Now |
+|---|---|---|
+| Picking, *Adjust*, *Move*, counting, reorder levels (`number-stepper.tsx`, `screens/inventory.ts`, `screens/stock-counts.ts`) | every comma dropped: 1,2 was 12 | the kit's rule, with the words above |
+| Money (`screens/typed-money.ts`): claims, stock value, incentive slabs, warranty credit, loans, dealer credit, prices, project costs | every comma dropped: 640,50 was 64,050 | the kit's rule; `₹` and spaces still taken; the box's own sentence shows a point |
+| A vendor's rate, a quote's least order, a payment step's figure, a target, an agent's limit | the same | the same |
+| Specifications, a pump's curve, units in one bought, sizing's measurements, a checklist's bounds and answers, a project's quantities | the same | the same |
+| Purchase order lines, orders and quotes, leave, shifts, offices, returns, a kit's quantities, percentages | refuse any comma | unchanged |
+| The field app's amounts (`capture.ts` `moneyText`) | take grouped commas only | unchanged; "123,456" passes there |
+| The field app's other numbers; import files | points 2 and 3 above | unchanged |
+| Tally's own figures, a lead form's text, what an assistant wrote | not typed into a box | unchanged |
+
+Held by 29 cases in `number-value.test.ts`, 46 in `typed-commas.test.ts` (13 readers, 20 sentences), and one in each of the three screens. On the old code 29 of 29 and 33 of 93 failed.
+
+**The rest of the table**
+
+| Point | Mend | Seen to fail |
+|---|---|---|
+| Figures that do not add up | "147 on hand, 0 held, 27 set apart" on the item, its hubs and *All items* (`setApart()`) | `stock-lists`, `item-parts` on the old code |
+| "Ready to leave" counts what cannot | the overview's figure and the filter say **Marked ready**; a row that may leave still says "Ready to leave" | `inventory-home.test.ts` |
+| The sheet at 200 % text | the button *Add an unlisted item* takes a second line (the kit's `roomForButtons`); *Save and go to the next* already does by `main`'s new page bar | the journey at 400 px with the button as it was |
+| *Stock movements* silent about counted shelves | its answer carries `hiddenByCount`, and the page says the sentence of the other two reports | **not run on the old code**, whose strict answer has no such field; `stock-two-roles` holds it |
+| Two policies nobody watched | `stock-two-roles` reads balances, movements, serial numbers and holds raw, on both pools | the old policy put back on `serials`, then on `reservations`, in this slot's database: 3 of 33 cases failed each time, by that table's name; the new one put back after (the policies' texts compare equal) and all 33 passed |
+| *Save* with a code still looked up | a case in `picking-screen.test.tsx` | with the codes read at once, it fails |
+| Two tests that failed by chance (the tests themselves mended) | `dispatch-work` looks for the figure as a whole number, never inside an id; `counting-screen` waits for the box, which the test now makes slow | the old pattern matches an id that holds 60000, tried alone; the box's race was not made to fail again |
+
+**The journey `stock-counts` could not see the overflow.** On a phone the window's own width grows with what runs off it, so the page was measured against itself. It measures against the width that was set now, at 400 and 320 px, before the first item and with all counted.
+
+**The merge**, each conflict read on both sides:
+- *The dispatch's page and its buttons.* `main` (vs-print) prints a cancelled dispatch's challan again, marked, and had added it to the old page. It stands on the new one: *Open the challan* opens the marked one, and the trip says that it is being printed again, or that a copy without the word may be about (`challanOf()`, 6 cases). The journey `dispatch` follows the new page (**not run here**).
+- *Kit.* The badge is `main`'s, with both tests; the number box is this slice's behaviour in `main`'s box with its unit inside.
+- `result.ts` (a comment, both kept), `design.spec.ts` (`main`'s new cases), `en.json` (no key changed by both), the journal and snapshots.
+
+| Migration | Was | What it redefines, against `main`'s latest text |
+|---|---|---|
+| `0477_vs_stock_dispatch_find_rls` | 0474 | nothing |
+| `0478_vs_stock_list_indexes` | 0475 | `stock_balances_entity_item_idx`, made again with the hub; `main` has it from 0230 alone |
+| `0479_vs_stock_count_by_another` | 0476 | nothing |
+| `0480_vs_stock_accounts_hold` | 0477 | `order_dispatch_payment_gate` (latest 0268) and `order_loan_gate` (0264): the same rules, moved whole into `…_now()` |
+| `0481_vs_stock_count_review_probes` | 0478 | `stock_count_review` (0437): only what moved since is summed in place |
+| `0482_vs_stock_blind_by_company` | 0479 | `stock_count_hidden`, `stock_count_hides` and the four `*_count_blind` policies (all 0303): the company's own role added |
+
+`main`'s 0474 to 0476 redefine other functions (the papers' readers and their attaching) and no policy or check, so nothing of `main` is dropped. The numbers in the reports above are those of their day. `db:generate` finds nothing; `db:docs` and `machines:docs` write nothing new.
+
+**Page sizes.** The rule of the commas and typed money stand in files of their own (*Calling* 198.8 kB); the count's *More* loads after the page, an unlisted item's line is made in its dialog, and the button uses the kit's class (counting 190.0 kB).
+
+**Checks**
+
+| Check | Result |
+|---|---|
+| Typecheck, whole repository | 12 of 12 |
+| Lint, the seven parts of `pnpm lint` | clean, no part out of memory; after the last mend the packages, and the inventory's pages and parts, again |
+| Format, copy lint | clean |
+| Unit tests | web 3,775 and 1 skipped; domain 4,546; contracts 392; ui 307; db 249; tokens 218; field 702; tally-connector 151 and 1 skipped; voice-agent 72; voice 51; copy-lint 20 |
+| Build; page sizes | passes; every page inside its limit |
+| Postgres, 13 files of `db`: counts, ledger, dispatch, holds, finance, loans, gates, grants, both pools, isolation, enums | 1,131 passed |
+| Postgres, 13 files of `domain`: two roles, dispatches and what holds them, counts, lists, overview, loans, finance | 257 passed |
+| Journey `stock-counts` on a phone, pictures not compared (for the 200 % text only) | 27 passed, sign-ins included |
+| Links of the documents | one bad, `main`'s own (`fu-label-files.md`) |
+
+The slot's database was still empty at the merge, so it was migrated once, with the new numbers, and no fresh one was needed.
+
+**Pictures, for the Linux run** (none was made here; each on desktop-light, desktop-dark and phone). None is new. Changed: seat 10's list above stands, with
+- `inventory-home`, `inventory-home-section`, `inventory-home-gm-view` (if the figure is in the picture) and `dispatch-list` for **Marked ready** as well;
+- `stock-list` and `stock-card` for *set apart*, if the seed sets any apart;
+- `dispatch-picking` also for the unit inside the number box, which is `main`'s;
+- `count-to-count` for the button's wrapper on a phone (its height there is as before by the class; look at it);
+- `design-parts` (the number box): `main` drew it anew and this slice changes only its refusal, so it should match `main`'s now. The badge looks as on `main`.
+
+**Decided without a word from the brief**
+- Only the Indian grouping is taken; the western one is refused, not guessed.
+- "Marked ready", not the check's "Picked": a dispatch can be wholly picked and not marked.
+- The sentences of fourteen boxes outside stock now show where the point goes; `qc-costs.spec.ts` follows two of them (**not run here**).
+
+**Not run:** the whole suites, every other journey (`dispatch`, `inventory-home`, `design`, `qc-costs` changed or follow changed words), the pictures. **Skills loaded:** none.
+
+### 25-12-2026, the lead: read, and what your five points become
+
+All of it stands; the whole product's comma is worth more than the area. **1** is written in the merge line's list. **2 and 3** (the field app's numbers, import files) become a slice of their own once this is on `main`: the same rule, `packages/ui/src/commas.ts`, copied for the app as its other shared rules are. **4** goes to `feat/vs-returns`. **5, now:** no limit is raised, and a page 35 bytes under its limit stops the next slice that touches anything shared (Home adds a line to the kit's table of classes). Counting gets at least **1 kB** of room: load later what nobody sees before the first item is counted (a dialog, *Finish*, the scanner, the review), each by `useDeferredPart()` so that no signal is said and what is typed stays. Then the unit tests, the journey `stock-counts` in three projects, the build and `js-budget`, and `report: vs-stock room`. GitHub draws the pictures meanwhile; blanks for the new ones are in.
+
+### 25-12-2026, the lead: one point from the pictures
+
+On a phone each row of *All items* reads "Where it is", then "300 on hand, 0 held, 300 free", and only then "Snapshot godown 300": the label stands over the wrong words. The figures come first with no label, then "Where it is Snapshot godown 300" on a line of its own; with several hubs each is there. With the room on the counting page, in the same push. The pictures of the area are drawn by GitHub's run 51704229412 meanwhile, and only `stock-list` is made again after this.
+
+### 25-12-2026, the lead: two pictures that would not hold
+
+- **`dispatch-sheet`** (`dispatch.spec.ts`): the steps say "Today, 07:42" on a computer. Every day and hour of the steps is covered, as the days elsewhere are (a `time` element is covered by itself).
+- **`inventory-home`** (`inventory-home.spec.ts`): figures at zero fold away, so the page changes with what other journeys do meanwhile: at 06:40 it had *Dispatch, Marked ready* and "11 figures are at zero", at 07:40 no *Dispatch* and 12. Picture it for a company no other journey writes to (`SNAPSHOT_COMPANY` or one the seed fills for this), so that the same figures stand in every run, or give the journey its own rows. The figures' own tests stay.
+
+The other pictures of run 51704229412 are in. With `report: vs-stock room`, or right after it.
+
+### 25-12-2026, seat 19 (lane 1088), in the cloud: room on the counting page, *All items* on a phone, two pictures
+
+**Room.** The counting page's first load is 188,682 bytes of 190,000, so 1,318 are free (35 before, at 189,965). No limit is raised and no page is over its own; *Calling* has 241 bytes free (198,759 of 199,000), as before this lane.
+
+| What comes later | How | Late, or with no signal |
+|---|---|---|
+| The dialog for an unlisted item, with the form for serial numbers | on the press, `usePartOnPress()` over `useDeferredPart()`; asked for ahead once something is counted | the button waits; no signal is said; what is typed and the keyboard's place stay; the next press opens it |
+| The question before *Send for review* | the same; asked for ahead once all is counted | the same |
+| Cancelling, with the reading before it (`cancel-count`) | the same, from *More* | the same; a count that cannot be read is said on the page |
+| Posting (`review-tasks`) | the same, and only the review page has it now | the same |
+| The form for serial numbers (`serial-count`) | React's `lazy`: it is in the server's page and its file follows | *Save* waits; a code typed meanwhile stays; Enter does not leave the page; with no signal a sentence and *Try again* stand in its place |
+| *The sheet could not be read* (`sheet-not-read`) | React's `lazy`, in the server's page | its words are there at once |
+
+**Why `lazy` for the serial form, and not `useDeferredPart()`:** an item with serial numbers can be the first to count, so its form has no press to wait for and must stand in the first page. Given by the server's page instead, the build counts it for every sheet (192,585 bytes, over the limit). `next/dynamic`, which it had, brings about 2 kB of its own and shows the page's error when the file does not come. **What it costs:** the browser asks for the form's file once the page runs, not beside the page's own files, so on a weak signal *Save* waits one more fetch on a sheet that starts with such an item.
+- *More* is in the page from the start again: a press before its file came was lost.
+- `serial-entry`, which picking shares, keeps a code that stood in its box before it was ready.
+
+**All items on a phone:** the name, the code, "300 on hand, 0 held, 300 free" with no label, then "Where it is Snapshot godown 300", a line for each hub. An item no hub holds has no *Where it is*. *Running low* stands by the figures; in the table by the hubs as before, and by the name where there is none.
+
+**The two pictures that would not hold:** the days of a dispatch's steps are `time` elements, which every picture covers by itself; `inventory-home` is the snapshot company's page, as the Executive, in the case that had its section already.
+
+| Check | Result |
+|---|---|
+| Web unit tests | 3,797 passed, 1 skipped (3,775 before) |
+| New cases | 22: 9 of the counting page and what comes later on it, late and with no signal; 7 of cancelling and posting; 1 of a sheet not read; 4 of *All items* (one hub, several, none, running low); 1 of the steps |
+| Whole `pnpm lint`; typecheck of `web`, `format:check`, `copy-lint`, build, `js-budget` | passed; after the two pictures' change lint again for its folders only |
+| `stock-counts`, three projects | 28 passed in each, sign-ins included; new: "loses nothing where the signal is slow or gone", on the real build |
+| `dispatch` and `inventory` (stock), three projects | 34 passed in each, before the steps' change |
+| `inventory-home`, three projects, after the change | passed in each |
+
+**Not run again:** `dispatch` after the steps' days became `time` elements. Its order can be delivered once per database and this one's is, so its first case stops at "No dispatch is made for this order yet." and 3 cases after it do not run. Looked at instead on the delivered dispatch, on a computer: both days are `time` elements and no other hour stands uncovered; a unit case holds the words. It needs a fresh database.
+
+**Pictures to draw:** `stock-list` on a phone (the table is meant to look as it did), `dispatch-sheet`, `inventory-home` in all three. None was written here.
+
+**`main` of the branch taken in:** the lead's documents and pictures only (`73cbb05e4`, `4d4cf241f`), by a merge. **Skills loaded:** none.
+
+### 25-12-2026, the lead: the join with prices and projects
+
+Read and approved: the room, the serial form by `lazy`, the row on a phone, both pictures. The area goes to `main` after `feat/vs-areas` (the erasure, a person who leaves, prices, projects; `origin/feat/vs-areas`, and `main` once its pull request is through). A trial join clashes in twelve files, and three of them you changed are gone there: `orders/dealer-credit-dialogs.tsx`, `pricing/price-master-screen.tsx`, `projects/costs-panel.tsx` were drawn anew. So this is building, not merging. Take `origin/feat/vs-areas` in (`renumber-migrations.mjs` moves your six migrations behind its last, 0487), then:
+
+- **Every box of the new pages where a number or money is typed takes the rule of the comma** with its sentence: prices and items (a price, a kit's quantities, an item's measures and curve, the dealer's limit and days), projects (a charge's quantity and rate, the load, the checklist's answers and bounds). `typed-commas.test.ts` gets a case for each reader; list in the report every box you looked at.
+- `actions/result.ts`, `use-command.ts`, `screens/format.ts`: both sides' fields stay.
+- `inventory-home.spec.ts`: your picture of the tabs. `qc-costs.spec.ts`: the new page's journey, with your sentences.
+- `serial-dcr.tsx`, `serial-screen.tsx`: the erasure made the same cut (`record-certificate-button.tsx`); its focus and its three cases stay, with your page.
+- **Home's link** "and n more" of the goods to leave goes to `/inventory/dispatch?company=…&view=ready` (`components/home/day.tsx`): it must open your list of what is marked ready.
+- The SQL shares no function, check or policy with the other areas (compared).
+
+Then lint, types, the unit tests, the suites of the three areas, the build and `js-budget` (counting keeps its room), the journeys `inventory`, `dispatch`, `stock-counts`, `qc-costs` and the prices', and `report: vs-stock joined`.
+
+### 25-12-2026, seat 19 (lane 1106), in the cloud: the join with prices, projects, people and settings
+
+**What is held.** `feat/vs-areas` at a30f04b06 (pull request #496 as it stood at 07:00 UTC), taken in two steps: 0b8b1cd95 first, then a30f04b06, each by a merge commit; #496 went to `main` with that very commit, and the merge of `main` (e9314a9c3) after it changed no file, so the branch stands on `main` itself. The six migrations of this branch stand behind its last, as 0490 to 0495, with their SQL unchanged; `db:generate` finds nothing. The functions, policies and indexes they define or make again were looked for in 0477 to 0489 of the other areas: none is touched there.
+
+**The clashes.**
+
+- `dealer-credit-dialogs.tsx`, `price-master-screen.tsx`, `costs-panel.tsx` and `stock-valuation-screen.tsx` are gone, as the other areas drew them; the rule of the comma moved to the forms that took their place. So are `incentive-rules-screen.tsx`'s old form and `claim-editor.tsx`'s.
+- `moneyFromTyped()` lives in `screens/typed-money.ts` alone; the seven files that read it from `screens/format.ts` read it there.
+- `actions/result.ts` and `use-command.ts` carry the fields of both sides (`serialNo`, `changed`, `moneyChanged`, `dayTimes`).
+- `grown-list.ts` and `more-link.tsx` were added on both sides: one is kept, the other areas', which does all this branch's did and more; `withQuery()` answers a `Route`, so five casts in the stock pages went.
+- `serial-dcr.tsx` keeps only the dialog; the button is `record-certificate-button.tsx`, with its focus and its three cases.
+- `inventory-home.spec.ts` keeps this branch's picture of the tabs; `qc-costs.spec.ts` is the new page's journey with this branch's sentences.
+- `en.json` stands in the other areas' order, so that its difference is only what is added here. `hr.attendance.team.openPhoto` is taken out: no screen shows it since that page was drawn anew, and the test of unused sentences missed it there only because a dispatch has a sentence of the same name, which is gone here.
+
+- **One clash no conflict showed.** The stepper of this branch hands over what is typed and leaves the refusal to the page; the new form of an office was written for the older one, which moved 7,000 metres to 5,000 by itself. The form now refuses a distance outside 10 to 5,000 metres, or one with decimals, in words (`office-form.tsx`, the sentence `withinWrong` in place of `withinMissing`; `office-form.test.tsx`, 9 cases). It is the only new page with a stepper.
+
+**The boxes: what each does with a comma.** "Read as 15" is what "1,5" became.
+
+| Box | Before | Now: "1,200", "1,5" |
+|---|---|---|
+| A price set by hand; a price on a list's sheet; a dealer's limit and dues; a charge's quantity and rate; an item's measures; a pump's curve; how much a bought unit holds; a checklist's answers and bounds | commas dropped: read as 15 | 1200; refused, with a sentence that shows a point |
+| The month-end stock in Tally; the amount of a spend; the amount of an incentive's level | commas dropped: read as 15 | 1200; refused, with a sentence that shows a point (the level's sentence is new: "Give an amount in rupees, such as 250 or 250.50.") |
+| A kit's quantities; a dealer's days; the load on the bill; the load they allow | any comma refused | 1200, where the box may hold as much; refused, with a sentence that shows a point (whole days for the dealer) |
+| How near to an office a check-in counts (metres) | the kit's stepper, which made another number of one it could not take | 1200; refused, "Give whole metres, from 10 to 5,000." |
+| Warranty months, HSN code | any comma refused | unchanged |
+
+Seen on the pages of people and settings and elsewhere, and left as they are, since none is the shared reader and one line:
+
+| Box | "1,200" | "1,5" |
+|---|---|---|
+| **The points, sizes and days of a call result's score (`score-form.tsx`)**, how many leads a caller holds (`converters-screen.tsx`), a lead's facts (`qualification-card.tsx`), the sizing on a quote (`sizing-panel.tsx`): `type="number"` | the browser lets no comma in, so 1200 | **15**, by the same: the one place where a comma is still lost |
+| The percentage of an incentive's level | refused, a level goes no higher | refused, "Give a percentage from 0 to 1,000." |
+| Days in a year of a kind of leave; days put on or taken off a person's leave | refused | refused, with a sentence that asks for whole or half days |
+| Lunch and the minutes allowed of a shift | refused | refused, "Type whole minutes, from 0 to {most}." |
+| Minutes to the first call and hours of a stage | refused | refused, a whole number is asked for |
+| A referral partner's commission (`commission-dialog.tsx`) | sent as typed and refused by the server | the same |
+| How many people a privacy incident touches | refused | refused, "Enter a whole number, 0 or more." |
+| The two numbers of an office's place | the comma parts the two numbers, by design | the same |
+
+**Other points of the lead.** Home's "and n more" of the goods to leave opens `/inventory/dispatch?company=…&view=ready`, held by three cases (`home/links.test.ts`). The first join put Home over its limit by 865 bytes: the lines of the stock's health load beside their figures now. The serial page's two dialogs open through the shared `usePartOnPress()`.
+
+**Tests added in this lane:** `typed-commas.test.ts` has a case for each reader (18 readers, the dealer's days, 24 sentences), `comma-boxes.test.tsx` 22 (eleven boxes in their forms), `serial-more.test.tsx` 6, `home/links.test.ts` 3, `home-stock-health.test.tsx` 2, `office-form.test.tsx` 9.
+
+**Checks.** The code is that of 091056c16; the merge of `main` over it changed no file.
+
+- `format:check`, `typecheck` of `web`, its unit tests (438 files, 4,608 passed, 1 skipped), `build` and `js-budget` ran on it whole. `lint` of the whole repository, `typecheck` of all 12 workspaces and the other workspaces' unit tests ran just before the office's form was mended, and its two files were linted alone: contracts 398, copy-lint 20, db 250, domain 4,690, tally-connector 151 (1 skipped), tokens 218, ui 308, voice 51, voice-agent 72 passed.
+- Database, on a fresh one: the files of the three areas and of what this branch touches, not the three suites whole: db 47 files, 2,714 passed; domain 91 files, 1,858 passed; web 19 files, 219 passed. The whole suites last passed at 616f98b50's code, before the second join (db 4,039, domain 4,196, web 1,042 passed and 3 skipped); GitHub runs them whole on the pull request.
+- `js-budget`: 185 pages within their limits, none raised. In bytes: counting 188,806 of 190,000 (1,194 free), Home 183,042 of 185,000, picking 194,194 of 206,000, a dispatch's list 180,943 of 184,000, the overview 180,621 of 185,000, a serial number 183,303 of 211,000.
+
+**For the lead.**
+
+- **Two pages of other areas stand at their limit on this tree:** calling has 96 bytes left (198,904 of 199,000) and projects 163 (191,837 of 192,000). `feat/vs-leads` (7bfc07292) gives calling 1,280. Next closest: payment terms 187,597 of 188,000, teams 209,516 of 210,000, an order 211,505 of 212,000.
+- The `type="number"` boxes of the second table still lose a comma. That the browser drops it is known of Chromium and was not tried here.
+
+**Journeys** (the seat's own run on this build, in the Linux image, each project on a fresh database of its own): `inventory`, `dispatch`, `stock-counts`, `qc-costs`, `price-master`, `catalogue`, `dealer-credit`, `inventory-home`, `dispatch-gates`, `subsidy`, `home`, `settings-hr` (the office form), `returns`, `reservations`, `labels`, `warranty`, `field-jobs`, `orders-without-prices`, `stock-valuation`, `expenses` and `design`.
+
+| Project | Passed | Failed | Skipped |
+|---|---|---|---|
+| desktop-light | 203 | 1 | 1 |
+| desktop-dark | 201 | 1 | 3 |
+| phone | 201 | 1 | 3 |
+
+- **The one failure, the same in all three:** `qc-costs`, the checklist's editor, waited for the sentence this branch reworded (`boundsWrong`). The journey has the new sentence now, and `qc-costs` whole passes in all three (32 each). No other journey names a sentence this branch reworded or took out (compared with `main`'s catalogue).
+
+**Pictures, drawn in the same image and each looked at beside the old one:** `dispatch-sheet`, `inventory-home`, `inventory-home-gm-view` (Home's new tabs) and `checklists-edit` (the sentence alone) in all three; `field-arrival` on the computer, light and dark (the days of the steps are masked now); `stock-list` on a phone. A second run on fresh databases, with `dispatch`, `field-jobs`, `inventory-home`, `inventory` and `qc-costs` alone, matched every one but `checklists-edit`, which was drawn after it and not compared again. No other picture of the 21 journeys changed; the journeys not named here were not run on the joined tree.
+
 ## Review
 
 **Verdict: not ready to merge. One high finding blocks it** (picking writes a quantity nobody typed); the second row of the table should be fixed with it, since both are small. No critical finding. The blind count, the costs and the figures held against everything tried.
@@ -708,3 +931,103 @@ The journeys' `expectBlind` reads the words on the page, not the data the browse
 - Two people were tried in two windows of one computer. *Move between bins*, *Make a dispatch* and a panel's certificate were read, not run, with a lost answer.
 - Six journeys behind the one that failed on the broken build did not run there, so the key's break was met by the rest only.
 - Pictures against the baselines prove nothing here: the fonts differ, and the baselines are the old screens'.
+
+### 24-12-2026, seat 9 (lane 894), in the cloud: the check of the fixes
+
+**0479, the blind count by company** (on Postgres, in copies of the seeded database).
+- **Who reads what:** every pair of the seven staff roles that read stock, one in each of two companies, with a live count of a whole hub in both; under either company alone and under *All companies*; the rows of balances, movements, serial numbers and holds; both pools; then the same with the policies of `main` put back. Of 147 readers none is told what a live count hides where their role counts blind; with `main`'s policies 18 answers told it. Nobody reads fewer rows than before who should not. The two pools never differ.
+- **On a million balances with counts live in four companies:** a reader who counts nowhere pays about 1 ms a statement and nothing by the row; a Store Manager waits as long as with `main`'s policies (6.1 and 6.0 s for a company's sum); a person of two roles pays only in the company where they count (9.3 s there, 0.2 s in the next).
+
+**Picking, by hand on the built app at 400 px, the row read after each press** (a transfer of 12.5 metres and 5 pieces): 7.5 is saved as 7.500; a touch changes nothing; 12.6, 20, 7.1234, an empty box, letters, 0, -1 and, for pieces, 2.5, 1.5 and 6 are each refused in words at the box and nothing is sent; a lost answer and a second press make one movement; a double press on the last 0.5 makes one. **Closed as it was found, with one rest:**
+- **Medium, open: a comma is read as nothing.** "1,2" typed of 30 metres left is saved as 12 ("Picked 12"). The same in *Adjust stock* ("1,5" took 15 metres out of the ledger) and in counting ("1,5" is kept as 15). The box goes on showing "1,2". `typedNumber()` in `packages/ui/src/number-value.ts` takes every comma out; one that is not a thousands mark (three digits after the last one, two or three between) should be refused in words. Confirmed, in the browser and in the ledger.
+
+**A dispatch that is held, as a Store Manager:** the list, the search, the dispatch, its picking page and the addresses `?task=depart` and `?task=eway` say the same words whether a loan holds it or a payment, and the pages' own data differ in nothing but the session's stamp and the page's key. "Cannot leave yet", "Accounts sees to it", no *Send off*. **Closed.**
+
+**Low, a test that fails by chance:** `dispatch-work` ("with no value and no amount") looks for `60000` in the whole answer, ids included; an id that held it failed the test on unchanged code. Leave the ids out of what it reads.
+
+**A counter who is Project Manager of the next company, in the browser** (a whole hub counted in both; 64 addresses, the four reports with their files, the search; with *All companies*, with the one and with the other): no answer held a serial number, a movement or a hold of the counted hub, and the next company's stock of the same hub is shown as before. **Low, older than the slice:** the report *Stock movements* leaves the counted shelves out without saying so, where *Stock on hand* and *Stock ageing* say it.
+
+**The other findings, each by the way it was found** (built app, the ledger read after): 3 closed (*Move* and *Make a dispatch* with the answer lost: the true sentence, one movement and one dispatch after the second press); 4 closed (item, movements and stock list of a Store Manager during a count); 5 closed (two quick codes and one again: both stand, the third is named as a repeat); 7 closed ("WRONG-9: We don't know this serial number…"); 10 closed (the header is `camera=(self)`, and the camera's picture runs in the dialog); 12 and 13 closed (every figure of the overview opened as Inventory Manager, General Manager and Store Manager: 51 figures, each equal to the rows of its list); 16 closed; 18 closed; 19 closed (a reload keeps the way back too); 20 closed.
+- **8 in part, low:** at 200 % text the card fits, but the sheet still moves sideways, 18 px at 400 px and 98 px at 320 px: the buttons *Add an unlisted item* and *Save and go to the next* do not wrap.
+- **Low, new: "Ready to leave" counts what cannot leave.** The overview's *Ready to leave 1* and the filter of that name hold a dispatch whose row and page say "Cannot leave yet". Call the figure by its state ("Picked"), or count only what nothing holds.
+
+**Rules taken out one at a time** (24, each put back; the database's on a copy, the code's under the lock; the tests are green before and after, but for the chance failure above):
+
+| Taken out | Who notices |
+|---|---|
+| Picking: the number made whole in the screen or in the box; more than is left let through; the message with the total | `picking-screen`, 1 to 3 cases each |
+| A part of a piece: in picking, counting and adjusting on the screen; in picking, counting and adjusting on the server | one test each |
+| A new key with each press | 5 cases in 3 files |
+| 0476: my own count told as another's | `stock-counts` (domain) |
+| 0477: any company; the payment left out; the right not asked | 1 to 3 cases of `dispatch-holds` and `dispatch-work` |
+| 0478: what moved during the count left out | 3 cases of `stock-counts` |
+| 0479: the role left out of `blind`, `hidden` or `hides`; the old policy on balances or movements | `stock-two-roles`, 3 to 6 cases |
+| **0479: the old policy on `serials` or on `reservations`** | **nobody: 270 cases of 18 files about stock, counts, dispatches, search and both pools** |
+| 0479: a role that also corrects stock counted as blind | nobody in those files; it hides too much, never too little |
+| *Save* no longer waits for a code still being looked up | nobody (1,384 cases) |
+
+**Low, a test that depends on the machine's pace:** `counting-screen` ("names the one the records do not know") failed once beside a break that does not touch it: the box is fetched later and `settled()` does not wait for it.
+
+#### The check of the fixes, together
+
+**Verdict: the high finding is closed, and nothing found now blocks the merge.**
+
+**What is open, by rank**
+
+| Rank | What | Where | When it goes wrong | The fix | Certainty |
+|---|---|---|---|---|---|
+| Critical, high | none | | | | |
+| Medium | A comma typed as a point is dropped: "1,2" is 12 | `packages/ui/src/number-value.ts` `typedNumber()`; the same line in `apps/web/src/screens/inventory.ts` (adjust, move) and `screens/stock-counts.ts` | a person used to a comma key, or a thumb beside the point: ten times the metres picked, taken out or counted, and the saved message is the only sign | take a comma only where it groups thousands (`1,200`, `12,500`, `1,25,000`); refuse any other in words. Older than the slice in the adjusting and counting boxes | confirmed: 12 for 1,2 in picking, 15 for 1,5 in the other two, in the ledger |
+| Medium | Nobody would notice the blind count of a two-role person falling off serial numbers or holds | `packages/domain/tests/queries/stock-two-roles.test.ts` | the policies hold today; with `main`'s old one put back on `serials` or `reservations`, 270 cases stay green while a counter reads the counted hub's 12 serial numbers and 30 holds | read both tables in the same cases as the balances | confirmed: each policy put back alone |
+| Low | The counting sheet moves sideways at 200 % text | `counting-screen.tsx`, the buttons *Add an unlisted item* and *Save and go to the next* | 18 px at 400 px, 98 px at 320 px | let the two buttons wrap | confirmed |
+| Low | "Ready to leave" counts a dispatch that cannot leave | the overview's figure and the filter `kind=ready` | "Ready to leave 1" opens a row that says "Cannot leave yet" | name it by its state, or count what nothing holds | confirmed |
+| Low | The figures of an item do not add up once a part is picked or in quarantine | the row of *All items* and the item's *Free now* | "147 on hand, 0 held, 120 free"; only the hub's line below says "27 set apart" | say what is set apart in the same line | confirmed |
+| Low | *Stock movements* leaves the counted shelves out in silence | the report's page; older than the slice | a counter takes a short report for a whole one | the sentence the two other reports have | confirmed |
+| Low | *Save* with a code still being looked up is held by no test | `picking-screen.tsx`, `scan.all()` | the break passes all 1,384 cases | one case with a slow answer | confirmed |
+| Low | Two tests that fail by chance | `dispatch-work` looks for `60000` in ids too; `counting-screen` does not wait for a box that is fetched | red on sound code | leave ids out; wait for the box | confirmed, each seen once |
+
+**The findings of the first review**
+
+| # | Now | Seen how |
+|---|---|---|
+| 1, 6 | closed, but for the comma above | the box and the ledger after each press at 400 px |
+| 2 | closed | seven addresses as Store Manager, for a loan, a payment, both and neither |
+| 3 | closed | the answer cut off after the server had it, in *Adjust*, *Move* and *Make a dispatch*: one row each after the second press. A panel's certificate by its test only |
+| 4 | closed | a Store Manager's item, movements, lists and dispatch during a count |
+| 5, 7 | closed | two quick codes and one again; one wrong code of three |
+| 8 | in part | the card fits; the sheet moves sideways (above) |
+| 9 | closed | a new key with each press fails 5 cases |
+| 10 | closed | the camera runs in the dialog, with a stand-in camera; no real phone |
+| 11 | in part, as seat 10 says | at a million balances the report's first page takes 53 ms at p95 as Inventory Manager and 185 ms as Store Manager with counts live. *Running low* over four companies with counts live stays over the 300 ms: 0.7 s by the appendix, 1.3 s here beside another lane's run |
+| 12, 13 | closed, but for the words "Ready to leave" | 51 figures against the rows of their lists, three roles |
+| 14 | closed | one statement; one count 100 ms at p95, eight at once 0.75 to 0.87 s here (0.38 s by the appendix) |
+| 15, 16, 17, 18, 19, 20 | closed | each on the page, 15 and 17 with the ledger |
+| 21 | in part | the item's three figures stand across and links are large enough; a phone's row is still about twice the drawing's |
+
+**0479, the blind count by company:** sound. 49 pairs of roles, each over both companies and over either, on both pools (147 readers): no answer tells a counter what is counted (18 did with `main`'s policies), and nobody reads less than before. It costs a person who counts nowhere about 1 ms a statement and a Store Manager what it cost before.
+**0476, 0477, 0478:** sound. *Counted by another* and *waits on Accounts* answer yes or no and nothing else, for the caller's own companies; the review's figures are unchanged.
+
+**Scores again** (mine; seat 10's in brackets where they differ)
+
+| Point | Stock, All items | An item | Dispatch | Picking | Stock counts | Counting | The review | Hubs and bins | Overview, value |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 Tokens, shared parts | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 2 Layout of its kind | 9 | 9 (10) | 10 | 10 | 8 (9) | 9 (10) | 10 | 9 | 10 |
+| 3 Actions | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 |
+| 4 Menu and way back | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 10 | 9 |
+| 5 Words and states | 9 (10) | 8 (10) | 9 (10) | 8 (10) | 10 | 8 (10) | 10 | 10 | 9 (10) |
+| 6 Accessibility | 9 | 9 | 9 | 9 | 9 | 8 (9) | 9 | 9 | 9 |
+| 7 Weight | 8 (9) | 9 | 9 | 9 | 9 | 8 | 9 | 9 | 9 |
+| 8 Journeys and pictures | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 | 8 |
+| 9 Beside the drawing | 9 | 9 (10) | 9 | 9 | 8 (9) | 9 | 9 | not drawn | not drawn |
+| 10 Critique | 9 | 9 | 9 | 8 (9) | 9 | 8 (9) | 9 | 9 | 9 |
+
+- **2, 9:** a phone's card of a count is some 210 px high with *Count* under its foot, where the drawing has 90 px with the button beside the name; the holds of an item are cards of the same kind. Counting has a choice of bin above its card that the drawing has not.
+- **5, 10:** the comma (picking, counting, adjusting an item); figures that do not add up; "Ready to leave".
+- **6:** axe is clean on every page of the slice as Inventory Manager and Store Manager, at 1280, 400 and 320 px, light and dark, and with doubled text; counting moves sideways there. Nobody has tried a screen reader or a real phone.
+- **7:** *Running low* as a Store Manager over all companies; counting has 0.1 kB left by the report.
+- **8:** the baselines are still to be made on Linux.
+
+**What ran:** the slot's own build; the ways of the first review again by hand (picking, adjusting, moving, counting, a held dispatch, two people on a count); 64 addresses with downloads and search as a person of two roles; axe and widths of the slice's pages as two roles; 24 breaks; the reads at a million balances. The journeys `inventory`, `inventory-home`, `stock-counts`, `dispatch` and `dispatch-gates` on a phone, pictures not compared: 55 passed, 20 of them sign-ins.
+
+**Not run:** the whole security suite and the page weights (seat 10's runs stand, on the same code), the pictures against their baselines, desktop projects of the journeys, a panel's certificate by hand, an assistant's answers in conversation (its tools were read: none reads stock), a screen reader, a real phone. What a page does with something read before is another branch's and left out here.

@@ -192,7 +192,7 @@ test.describe('a role with no guide', () => {
 
   test('sees the help and the feedback form, and no guide to download', async ({ page }) => {
     await page.goto('/hr/people');
-    const panel = await openHelp(page, 'People');
+    const panel = await openHelp(page, 'Staff');
     await expect(panel.getByRole('button', { name: 'Send feedback' })).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Get your guide' })).toHaveCount(0);
   });
@@ -262,7 +262,7 @@ test.describe('the role guides in print (ADR 0009), light only', () => {
       const pdf = await tab.pdf({
         format: 'A4',
         printBackground: true,
-        margin: { top: '14mm', right: '15mm', bottom: '16mm', left: '15mm' },
+        margin: { top: '15mm', right: '15mm', bottom: '18mm', left: '15mm' },
       });
       expect({ guide, pages: pages(pdf) }).toEqual({ guide, pages: 1 });
     }

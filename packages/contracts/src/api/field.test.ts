@@ -54,8 +54,16 @@ describe('uploads', () => {
 });
 
 describe('attendance', () => {
-  it('names the site on a site check-in', () => {
-    expect(CheckInRequest.safeParse({ ...checkIn, siteId: undefined }).success).toBe(false);
+  it('names the job on a site check-in, with its site unless it has none', () => {
+    expect(CheckInRequest.safeParse(checkIn).success).toBe(true);
+    // The server looks up whether the job has a site: the contract cannot know.
+    expect(CheckInRequest.safeParse({ ...checkIn, siteId: undefined }).success).toBe(true);
+    expect(CheckInRequest.safeParse({ ...checkIn, projectId: undefined }).success).toBe(false);
+    for (const named of [{ siteId: undefined }, { projectId: undefined }]) {
+      expect(CheckInRequest.safeParse({ ...checkIn, type: 'office_in', ...named }).success).toBe(
+        false,
+      );
+    }
     const office = { ...checkIn, type: 'office_in', siteId: undefined, projectId: undefined };
     expect(CheckInRequest.safeParse(office).success).toBe(true);
   });

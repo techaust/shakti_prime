@@ -22,6 +22,7 @@ import {
   databaseAuditSink,
   databaseOutboxSink,
   localDiskFileStore,
+  prepareHandoverKit,
   runCommand,
   uploadKey,
   type AnyCommand,
@@ -45,8 +46,14 @@ import type { PrintRenderer } from '../src/print/renderer';
 interface RenderState {
   store: FileStore | undefined;
   pages: string[];
+  /** Runs once in the middle of the next print, while Chromium is still at it. */
+  meanwhile: (() => Promise<void>) | undefined;
 }
-const state = vi.hoisted((): RenderState => ({ store: undefined, pages: [] }));
+const state = vi.hoisted((): RenderState => ({
+  store: undefined,
+  pages: [],
+  meanwhile: undefined,
+}));
 
 /** A PDF of one page as Chromium writes its page objects. */
 const PDF = new TextEncoder().encode(
@@ -64,9 +71,12 @@ vi.mock('../src/files/store', () => ({
 vi.mock('../src/workers/pdf/deps', () => ({
   renderDeps: (principal: Principal, requestId: string) => {
     const renderer: PrintRenderer = {
-      renderPdf: (html) => {
+      renderPdf: async (html) => {
         state.pages.push(html);
-        return Promise.resolve(Buffer.from(PDF));
+        const meanwhile = state.meanwhile;
+        state.meanwhile = undefined;
+        await meanwhile?.();
+        return Buffer.from(PDF);
       },
       renderLabel: () => Promise.reject(new Error('no labels here')),
       renderImage: () => Promise.reject(new Error('no images here')),
@@ -156,6 +166,7 @@ beforeEach(() => {
   process.env.QSTASH_NEXT_SIGNING_KEY = 'handover-kit-route-test-next-signing-key';
   process.env.BETTER_AUTH_URL = APP;
   state.pages.length = 0;
+  state.meanwhile = undefined;
 });
 afterEach(() => {
   for (const [name, value] of saved) {
@@ -217,8 +228,8 @@ async function handedOver(): Promise<Project> {
   const order = nextId();
   const project = nextId();
   const report = nextId();
-  const projectNo = `HK/PRJ/2098-99/${inLetters(project.slice(-4))}`;
-  const customer = `Handover kit customer ${inLetters(project.slice(-4))}`;
+  const projectNo = `HK/PRJ/2098-99/${inLetters(project.slice(-8))}`;
+  const customer = `Handover kit customer ${inLetters(project.slice(-8))}`;
   const reportKey = uploadKey(ENTITY, 'customer_document', report, 'image/png');
   const png = await sharp({
     create: { width: 4, height: 4, channels: 3, background: { r: 240, g: 240, b: 240 } },
@@ -238,7 +249,7 @@ async function handedOver(): Promise<Project> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${ENTITY}, ${`HK/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${account},
+        values (${order}, ${ENTITY}, ${`HK/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${account},
                 'household', ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
                 now(), ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,
@@ -351,7 +362,7 @@ describe('a handover kit through the render route', () => {
     expect(page).toContain('data:image/png;base64,');
     expect(page).not.toContain(kit.certificates.net_meter_certificate);
     expect(page).not.toMatch(/not recorded yet/i);
-    expect(page).toContain(kit.noCards);
+    expect(page).toContain(kit.noSerials);
     expect(page).not.toContain('₹');
 
     // The same delivery again records nothing more and says nothing more.
@@ -366,6 +377,30 @@ describe('a handover kit through the render route', () => {
     expect(count?.n).toBe(1);
     expect(await eventsOf(handover.id, 'projects.handover.kit_ready')).toHaveLength(1);
     expect(state.pages).toHaveLength(1);
+  });
+});
+
+describe('a kit asked for again while the first is still printing', () => {
+  it('is the one asked for last, though the first print ends after it', async () => {
+    const project = await handedOver();
+    const handover = await handoverOf(project.id);
+    const [first] = await eventsOf(handover.id, 'print.document.requested');
+    if (first === undefined) throw new Error('no request to print');
+    let again: DeliveredEvent | undefined;
+    state.meanwhile = async () => {
+      await run(manager, prepareHandoverKit, { entityId: ENTITY, projectId: project.id });
+      again = (await eventsOf(handover.id, 'print.document.requested'))[1];
+      if (again === undefined) throw new Error('no second request to print');
+      expect((await call(renderJobOf(again))).status).toBe(200);
+    };
+    expect((await call(renderJobOf(first))).status).toBe(200);
+    expect(state.pages).toHaveLength(2);
+    expect(await handoverOf(project.id)).toMatchObject({ kitFileId: again?.id, kitReady: true });
+    // The customer is told of the kit the handover names, once.
+    const ready = await eventsOf(handover.id, 'projects.handover.kit_ready');
+    expect(ready.map((e) => e.payload)).toEqual([
+      { projectId: project.id, fileId: again?.id, v: 1 },
+    ]);
   });
 });
 

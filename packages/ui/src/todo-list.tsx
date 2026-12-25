@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { join, roomForButtons } from './join';
+import { keepDates } from './keep-dates';
 
 /**
  * Things for a person to do, one line each (docs/08-design-system.md §6): what it is, a second line
@@ -57,7 +58,7 @@ export function TodoItem({
             <p className="text-text-muted text-body-dense break-words">
               {late ? <span className="text-danger font-medium">{lateText}</span> : null}
               {late && detail !== undefined ? ' · ' : null}
-              {detail}
+              {keepDates(detail)}
             </p>
           )}
         </div>

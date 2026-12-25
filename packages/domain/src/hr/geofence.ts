@@ -1,3 +1,5 @@
+import type { CheckInReviewCause } from '@shakti/contracts';
+
 /**
  * The geofence check of a check-in (docs/03-roadmap-appendix/phase4.md §8.5, PRD HR-01): pure, so
  * the command and its tests share it. A check-in is never refused for where it was; it is marked
@@ -66,4 +68,32 @@ export function measureCheckIn(
     withinGeofence,
     needsReview: !withinGeofence || point.accuracyM > nearest.place.radiusM,
   };
+}
+
+/** What a check-in marked for review carries of why. */
+export interface ReviewedCheckIn {
+  /** The phone sent where it was. */
+  placed: boolean;
+  /** At a job whose site was not entered. */
+  noJobSite: boolean;
+  distanceM: number | null;
+  withinGeofence: boolean;
+  /** The phone was surer of where it was than the radius asks. */
+  precise: boolean;
+  /** Its time is later than the office's own clock allows. */
+  clockAhead: boolean;
+}
+
+/**
+ * Why a check-in was marked for review, the first that applies: what `measureCheckIn()` found, or
+ * the phone's clock. Inside the radius with a precise fix and no clock ahead, it is a visit whose
+ * check-out does not fit its check-in's time, or whose site the phone did not know.
+ */
+export function checkInReviewCause(c: ReviewedCheckIn): CheckInReviewCause {
+  if (!c.placed) return 'no_place';
+  if (c.noJobSite) return 'no_job_site';
+  if (c.distanceM === null) return 'nothing_to_measure';
+  if (!c.withinGeofence) return 'outside';
+  if (c.clockAhead) return 'clock_ahead';
+  return c.precise ? 'time_or_site' : 'imprecise';
 }

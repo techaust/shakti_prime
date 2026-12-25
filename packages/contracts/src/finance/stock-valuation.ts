@@ -25,11 +25,16 @@ export const STOCK_CHECK_REASON_MAX = 300;
 
 const NoteSchema = z.string().trim().min(1).max(STOCK_CHECK_NOTE_MAX);
 
-/** `finance.stock_valuation.record`: the first check of a company's month, once the month is over. */
+/**
+ * `finance.stock_valuation.record`: the first check of a company's month, once the month is over.
+ * `shownValue` is the stock's value here as the person compared it: the command works out its own,
+ * and records nothing when the two differ (`stock_value_changed`).
+ */
 export const RecordStockValuationInput = z
   .object({
     entityId: EntityIdSchema,
     month: StockCheckMonthSchema,
+    shownValue: MoneySchema,
     /** Tally's closing stock value for the month's last day. */
     tallyValue: MoneySchema,
     note: NoteSchema.optional(),
@@ -106,3 +111,24 @@ export const StockValuationHistoryDto = z
   })
   .strict();
 export type StockValuationHistoryDto = z.infer<typeof StockValuationHistoryDto>;
+
+/** `/finance/stock-valuation/new`: the stock's value here at the close of a month that is over. */
+export const ReadMonthStockValueInput = z
+  .object({ entityId: EntityIdSchema, month: StockCheckMonthSchema })
+  .strict();
+export type ReadMonthStockValueInput = z.input<typeof ReadMonthStockValueInput>;
+
+/**
+ * What `finance.stock_valuation.record` would store as the BOS value if it ran now; the command
+ * works it out again and stores its own. `recorded` says the month already has its check.
+ */
+export const MonthStockValueDto = z
+  .object({
+    entityId: EntityIdSchema,
+    month: StockCheckMonthSchema,
+    monthEnd: CalendarDateSchema,
+    bosValue: MoneySchema,
+    recorded: z.boolean(),
+  })
+  .strict();
+export type MonthStockValueDto = z.infer<typeof MonthStockValueDto>;

@@ -11,7 +11,7 @@ import {
   snap,
   test,
 } from './support/fixtures';
-import { RETURNS_IDS, RETURNS_JOURNEY } from './support/users';
+import { RETURNS_IDS, RETURNS_JOURNEY, SNAPSHOT_VENDORS } from './support/users';
 
 // Returns and leftovers (docs/03-roadmap-appendix/phase3.md §9.1). The Inventory Manager of company 1
 // records a customer's return from a delivery, takes the goods in, decides each serial number and is
@@ -206,14 +206,20 @@ test.describe('returns and leftover stock', () => {
 
     test('sends goods back to the vendor from a receipt', async ({ page }) => {
       const project = projectName();
-      await page.goto('/procurement/receipts?company=1');
+      // The order the goods came on is among the received ones, found by its item.
+      const item = encodeURIComponent(RETURNS_JOURNEY.cable[project].name);
+      await page.goto(`/procurement/receipts?company=1&q=${item}`);
+      await page
+        .getByRole('main')
+        .getByRole('link', { name: SNAPSHOT_VENDORS.cables })
+        .filter({ visible: true })
+        .click();
       await (
-        await hydrated(
-          page.getByRole('link', {
-            name: `Return to supplier, receipt ${RETURNS_JOURNEY.grnNo[project]}`,
-          }),
-        )
+        await hydrated(page.getByRole('button', { name: /^More actions for /, exact: false }))
       ).click();
+      await page
+        .getByRole('menuitem', { name: `Return goods of ${RETURNS_JOURNEY.grnNo[project]}` })
+        .click();
       await expect(page.getByRole('heading', { level: 1, name: /^Goods back to / })).toBeVisible();
       const much = await hydrated(page.getByLabel(/^How much goes back/));
       await much.fill('9999');

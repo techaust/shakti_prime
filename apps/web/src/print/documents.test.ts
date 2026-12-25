@@ -4,6 +4,7 @@ import {
   localKeyProvider,
   sealBankDetails,
   type CompanyForPrint,
+  type ProformaForPrint,
   type EntityRow,
   type FileStore,
   type StoredFile,
@@ -27,7 +28,7 @@ function entity(id: number, overrides: Partial<EntityRow> = {}): EntityRow {
     code: `C${String(id)}`,
     legalName: `Company ${String(id)} Private Limited`,
     brandName: `Company ${String(id)}`,
-    gstin: '08AAKFA4821M1Z3',
+    gstin: '08AAKFA4821M1Z8',
     stateCode: '08',
     upiId: null,
     addressLine1: 'Plot 14, Sitapura Industrial Area',
@@ -107,7 +108,7 @@ describe('the selling company as the templates print it', () => {
       legalName: 'Company 3 Private Limited',
       brandName: 'Company 3',
       addressLines: ['Plot 14, Sitapura Industrial Area', 'Near the water tank', 'Jaipur 302022'],
-      gstin: '08AAKFA4821M1Z3',
+      gstin: '08AAKFA4821M1Z8',
       phone: '+91 98123 45678',
       email: 'office@company3.in',
       website: 'company3.in',
@@ -216,12 +217,13 @@ describe('the document registry', () => {
 });
 
 describe('a proforma as the template prints it (FN1)', () => {
-  const read = {
+  const read: ProformaForPrint = {
     id: newId(),
     entityId: 3,
     proformaNo: 'ASH/PI/2026-27/0001',
     state: 'issued' as const,
     createdAt: '2026-09-28T20:00:00.000Z',
+    cancelledAt: null,
     soNo: 'ASH/SO/2026-27/0007',
     placeOfSupplyState: '08',
     supplyKind: 'intra' as const,
@@ -257,35 +259,45 @@ describe('a proforma as the template prints it (FN1)', () => {
       {
         label: 'Advance',
         amount: '590.00',
+        paidAmount: '90.50',
+        dueOn: '2026-09-29',
         dueRule: 'on_confirmation' as const,
         dueDays: null,
         state: 'due' as const,
+        waitsForLoan: null,
       },
       {
         label: 'Waived',
         amount: '100.00',
+        paidAmount: '0.00',
+        dueOn: '2026-09-29',
         dueRule: 'on_installation' as const,
         dueDays: null,
         state: 'waived' as const,
+        waitsForLoan: null,
       },
       {
         label: 'Balance',
         amount: '490.00',
+        paidAmount: '0.00',
+        dueOn: null,
         dueRule: 'days_after_invoice' as const,
         dueDays: 30,
         state: 'pending' as const,
+        waitsForLoan: null,
       },
     ],
   };
 
   it('places the amounts as the proforma holds them, its date in India, and the payments not waived', () => {
-    const printed = proformaPrintOf(read, spikeCompany(), 'company@upi');
+    const printed = proformaPrintOf(read, spikeCompany(), 'company@upi', '2026-09-30');
     expect(printed).toMatchObject({
       number: read.proformaNo,
       orderNumber: read.soNo,
       date: '2026-09-29',
       upiId: 'company@upi',
-      cancelled: false,
+      cancelledOn: null,
+      asOn: '2026-09-30',
       totals: {
         taxable: '1000.00',
         taxes: [
@@ -308,13 +320,97 @@ describe('a proforma as the template prints it (FN1)', () => {
     ]);
   });
 
+  it('says that the rest is not asked for when a payment was waived, never on a cancelled one', () => {
+    const rest = (over: Partial<ProformaForPrint>) =>
+      proformaPrintOf({ ...read, ...over }, spikeCompany(), null, '2026-09-30').restNotAsked;
+    expect(rest({})).toBe(true);
+    expect(rest({ milestones: read.milestones.filter((m) => m.state !== 'waived') })).toBe(false);
+    expect(rest({ state: 'cancelled', cancelledAt: '2026-10-01T20:00:00.000Z' })).toBe(false);
+  });
+
+  it('says that a payment the loan holds back waits for it, and asks for nothing', () => {
+    const printed = proformaPrintOf(
+      { ...read, milestones: read.milestones.map((m) => ({ ...m, waitsForLoan: 'disbursed' })) },
+      spikeCompany(),
+      'company@upi',
+      '2026-09-30',
+    );
+    expect(printed.ask).toEqual({ kind: 'loan', until: 'disbursed', position: 1, of: 2 });
+    expect(printed.payLink).toBeNull();
+    expect(printed.payments.map((p) => p.due)).toEqual([
+      'On confirmation, once the loan is paid out',
+      '30 days after the invoice, once the loan is paid out',
+    ]);
+  });
+
   it('prints IGST alone across states', () => {
     const printed = proformaPrintOf(
       { ...read, supplyKind: 'inter', cgst: '0.00', sgst: '0.00', igst: '180.00' },
       spikeCompany(),
       null,
+      '2026-09-30',
     );
     expect(printed.totals.taxes).toEqual([{ tax: 'IGST', amount: '180.00' }]);
+  });
+
+  it('adds the tax of the lines up for each rate, a works contract under both of its rates', () => {
+    const line = read.lines[0];
+    if (line === undefined) throw new Error('no line');
+    const works = { taxRatePct: null, goodsRatePct: '12.00', servicesRatePct: '18.00' };
+    const printed = proformaPrintOf(
+      { ...read, lines: [line, { ...line, ...works, cgst: '69.00', sgst: '69.00' }, line] },
+      spikeCompany(),
+      null,
+      '2026-09-30',
+    );
+    expect(printed.taxRates).toEqual([
+      { rate: '18%', taxable: '2000.00', cgst: '180.00', sgst: '180.00', igst: '0.00' },
+      { rate: '12% and 18%', taxable: '1000.00', cgst: '69.00', sgst: '69.00', igst: '0.00' },
+    ]);
+  });
+
+  describe('the code to pay by UPI', () => {
+    const company = spikeCompany();
+    const printed = (over: Partial<ProformaForPrint> = {}, upiId: string | null = 'company@upi') =>
+      proformaPrintOf({ ...read, ...over }, company, upiId, '2026-09-30');
+
+    it('asks for what is unpaid of the payments due, to the company, for this proforma', () => {
+      const { ask, payLink } = printed();
+      expect(ask).toEqual({
+        kind: 'now',
+        amount: '499.50',
+        received: '90.50',
+        positions: [1],
+        of: 2,
+      });
+      const link = new URL((payLink ?? '').replace('upi://pay', 'https://upi.test/pay'));
+      expect(Object.fromEntries(link.searchParams)).toEqual({
+        pa: 'company@upi',
+        pn: company.brandName,
+        am: '499.50',
+        tn: read.proformaNo,
+      });
+    });
+
+    const conditions: [string, Partial<ProformaForPrint>, string | null][] = [
+      ['no UPI ID is recorded', {}, null],
+      [
+        'the proforma is cancelled',
+        { state: 'cancelled', cancelledAt: '2026-10-01T20:00:00.000Z' },
+        'company@upi',
+      ],
+      ['nothing is due yet', { milestones: read.milestones.slice(2) }, 'company@upi'],
+      ['no payment is planned', { milestones: [] }, 'company@upi'],
+    ];
+    it.each(conditions)('is not made when %s', (_why, over, upiId) => {
+      expect(printed(over, upiId).payLink).toBeNull();
+    });
+
+    it('gives the day of a cancel in India', () => {
+      const cancelled = printed({ state: 'cancelled', cancelledAt: '2026-10-01T20:00:00.000Z' });
+      expect(cancelled.ask).toEqual({ kind: 'cancelled' });
+      expect(cancelled.cancelledOn).toBe('2026-10-02');
+    });
   });
 });
 

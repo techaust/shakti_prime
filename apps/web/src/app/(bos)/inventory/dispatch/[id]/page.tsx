@@ -18,7 +18,7 @@ import {
   OpenFileButton,
   type DispatchMoreItem,
 } from '../../../../../components/dispatch/dispatch-tasks';
-import { EWAY_HOLDS, factsOf } from '../../../../../components/dispatch/dispatch-words';
+import { challanOf, EWAY_HOLDS, factsOf } from '../../../../../components/dispatch/dispatch-words';
 import { LeftoverStock } from '../../../../../components/returns/leftover-stock';
 import { ReadFailed } from '../../../../../components/screens/read-failed';
 import { Page } from '../../../../../components/shell/page';
@@ -141,7 +141,7 @@ export default async function DispatchPage({
     opensOrder && dispatch.salesOrderId !== null
       ? orderHref(entityId, dispatch.salesOrderId)
       : undefined;
-  const challan = dispatch.challan?.pdfFileId ?? null;
+  const { fileId: challan } = challanOf(dispatch);
   const left = dispatch.lines.some((line) => Number(line.qtyPicked) < Number(line.qty));
   const firstHold = holds[0];
   const bandBills = (firstHold !== undefined && EWAY_HOLDS.has(firstHold)) || billEnds;

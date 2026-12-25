@@ -1,7 +1,7 @@
 import { hasGrant, type CountWorkView } from '@shakti/contracts';
 import { Button, EmptyState } from '@shakti/ui';
 import { PageTab, PageTabs } from '@shakti/ui/page-tabs';
-import type { Metadata, Route } from 'next';
+import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
@@ -140,12 +140,10 @@ export default async function StockCountsPage({
                   : {})}
               >
                 <Link
-                  href={
-                    withQuery(PATH, {
-                      company: kept.company,
-                      view: tab,
-                    }) as Route
-                  }
+                  href={withQuery(PATH, {
+                    company: kept.company,
+                    view: tab,
+                  })}
                 >
                   {t(`tabs.${tab}`)}
                 </Link>

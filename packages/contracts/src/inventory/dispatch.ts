@@ -167,6 +167,12 @@ export const DispatchPackageInput = z
   .strict();
 export type DispatchPackageInput = z.input<typeof DispatchPackageInput>;
 
+/** What a dispatch's page showed whoever makes it ready: how much of each line is picked. */
+export const DispatchAsRead = z.object({
+  lines: z.array(z.object({ lineId: IdSchema, qtyPicked: StockQtySchema })),
+});
+export type DispatchAsRead = z.infer<typeof DispatchAsRead>;
+
 /** Picked and packed: the challan is numbered and the packages recorded. */
 export const ReadyDispatchInput = z
   .object({
@@ -174,6 +180,7 @@ export const ReadyDispatchInput = z
     dispatchId: IdSchema,
     packages: z.array(DispatchPackageInput).max(999).default([]),
     ...vehicleFields,
+    seen: DispatchAsRead.strict().optional(),
   })
   .strict();
 export type ReadyDispatchInput = z.input<typeof ReadyDispatchInput>;
@@ -228,9 +235,20 @@ export const ArriveDispatchInput = z
   .strict();
 export type ArriveDispatchInput = z.input<typeof ArriveDispatchInput>;
 
+/** How far a dispatch was as the question to cancel it was read. */
+export const DispatchStateAsRead = z.object({
+  state: DispatchStateSchema,
+});
+export type DispatchStateAsRead = z.infer<typeof DispatchStateAsRead>;
+
 /** Cancel a dispatch not yet gone, with why; its picked stock goes back. */
 export const CancelDispatchInput = z
-  .object({ entityId: EntityIdSchema, dispatchId: IdSchema, reason: Reason })
+  .object({
+    entityId: EntityIdSchema,
+    dispatchId: IdSchema,
+    reason: Reason,
+    seen: DispatchStateAsRead.strict().optional(),
+  })
   .strict();
 export type CancelDispatchInput = z.input<typeof CancelDispatchInput>;
 
@@ -275,9 +293,22 @@ export const EwayWatchDto = z
   .strict();
 export type EwayWatchDto = z.infer<typeof EwayWatchDto>;
 
-/** The render worker attaches a delivery challan's PDF to its challan. */
+/**
+ * A delivery challan is printed as the goods went out (1) and, when its dispatch is cancelled after
+ * that, once more marked cancelled (2). Both files are kept (docs/03-roadmap-appendix/phase3.md §8.1).
+ */
+export type ChallanPdfVersion = 1 | 2;
+export const CHALLAN_PDF_AS_READY: ChallanPdfVersion = 1;
+export const CHALLAN_PDF_CANCELLED: ChallanPdfVersion = 2;
+
+/** The render worker attaches a delivery challan's PDF to its challan, as the version it printed. */
 export const AttachChallanPdfInput = z
-  .object({ entityId: EntityIdSchema, challanId: IdSchema, fileId: IdSchema })
+  .object({
+    entityId: EntityIdSchema,
+    challanId: IdSchema,
+    fileId: IdSchema,
+    version: z.union([z.literal(CHALLAN_PDF_AS_READY), z.literal(CHALLAN_PDF_CANCELLED)]),
+  })
   .strict();
 export type AttachChallanPdfInput = z.input<typeof AttachChallanPdfInput>;
 
@@ -333,6 +364,8 @@ export const ChallanForPrintSchema = z
     dispatchNo: z.number().int(),
     kind: DispatchKindSchema,
     state: DispatchStateSchema,
+    /** When its dispatch was cancelled; null while it stands. */
+    cancelledAt: z.string().nullable(),
     vehicleNo: z.string().nullable(),
     driverName: z.string().nullable(),
     consignmentValue: z.string().nullable(),
@@ -514,7 +547,14 @@ export const DispatchSheetDto = DispatchRowDto.extend({
   cancelReason: z.string().nullable(),
   arrivalPhotoFileId: IdSchema.nullable(),
   challan: z
-    .object({ id: IdSchema, challanNo: z.string(), pdfFileId: IdSchema.nullable() })
+    .object({
+      id: IdSchema,
+      challanNo: z.string(),
+      /** As it was printed when the dispatch was ready. */
+      pdfFileId: IdSchema.nullable(),
+      /** The one marked cancelled, printed once the dispatch was cancelled. */
+      cancelledPdfFileId: IdSchema.nullable(),
+    })
     .strict()
     .nullable(),
   lines: z.array(DispatchLineDto),

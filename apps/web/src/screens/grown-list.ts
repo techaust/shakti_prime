@@ -1,6 +1,7 @@
 // A list that grows in place: "Load more" is a link that asks for more of the same list, so the way
 // back finds it as long as it was, and a filter chosen meanwhile starts nothing over.
 
+import type { Route } from 'next';
 import type { ActionResult } from '../actions/result';
 
 /** How many rows each step adds. */
@@ -56,11 +57,27 @@ export async function readGrown<T, P extends ListPage<T>>(
 export function withQuery(
   pathname: string,
   query: Readonly<Record<string, string | undefined>>,
-): string {
+): Route {
   const params = new URLSearchParams();
   for (const [name, value] of Object.entries(query)) {
     if (value !== undefined && value !== '') params.set(name, value);
   }
   const rest = params.toString();
-  return rest === '' ? pathname : `${pathname}?${rest}`;
+  return `${pathname}${rest === '' ? '' : '?'}${rest}` as Route;
+}
+
+/** The most of a typed search the lists take (`SearchTextSchema`). */
+const SEARCH_MAX_CHARS = 80;
+
+/**
+ * What an address searches a list for: trimmed, and none when it is shorter than the list takes.
+ * The NUL character, which nobody types and no record can hold, is taken out: the database refuses it.
+ */
+export function searchParam(
+  value: string | string[] | undefined,
+  least: number,
+): string | undefined {
+  const typed = typeof value === 'string' ? value.replaceAll('\u0000', '') : '';
+  const text = typed.trim().slice(0, SEARCH_MAX_CHARS).trim();
+  return text.length >= least ? text : undefined;
 }

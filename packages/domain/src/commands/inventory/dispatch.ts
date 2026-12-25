@@ -1,8 +1,12 @@
 import {
   CancelDispatchInput,
+  CHALLAN_PDF_AS_READY,
+  CHALLAN_PDF_CANCELLED,
   CreateDispatchInput,
   DeliverDispatchInput,
   DepartDispatchInput,
+  DispatchAsRead,
+  DispatchStateAsRead,
   DispatchChangedDto,
   DispatchPickedDto,
   DomainError,
@@ -14,6 +18,8 @@ import {
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { eq, sql } from 'drizzle-orm';
+import type { z } from 'zod';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { nextDocumentNo } from '../../numbering/next-document-no';
@@ -22,6 +28,7 @@ import { salesOrderRecordOf } from '../../queries/sales/order-dto';
 import { transition, type Actor } from '../../state-machines/define-machine';
 import { dispatchMachine, type DispatchRecord } from '../../state-machines/machines/dispatch';
 import { salesOrderMachine } from '../../state-machines/machines/sales-order';
+import { requestChallanPrint } from '../../stock/challan-print';
 import { emitDispatchMoves } from '../../stock/dispatch-moves';
 import { assertWholePieces } from '../../stock/whole-pieces';
 import { requireEntity } from '../crm/opportunity-shared';
@@ -219,10 +226,30 @@ async function companyCode(ctx: CommandContext, entityId: number): Promise<strin
 }
 
 /**
+ * Holds the readied dispatch to the picks its page showed. Only `app.dispatch_ready()` may lock a
+ * dispatch, so they are read after it, while it keeps every other pick waiting; a refusal takes back
+ * the number and all it wrote. Nobody is named: leftovers freed from a line leave no row of who did.
+ */
+async function assertPicksAsRead(
+  ctx: CommandContext,
+  dispatchId: string,
+  seen: z.input<typeof DispatchAsRead>,
+): Promise<void> {
+  const l = schema.dispatchLines;
+  const lines = await ctx.tx
+    .select({ lineId: l.id, qtyPicked: l.qtyPicked })
+    .from(l)
+    .where(eq(l.dispatchId, dispatchId))
+    .orderBy(l.position);
+  await assertAsRead(ctx, { seen, now: { lines }, dto: DispatchAsRead, by: {} });
+}
+
+/**
  * `inventory.dispatch.ready`: picked and packed. The challan is numbered from the company's
  * `challan` series in this transaction (no gaps), the packages recorded, the value set; the
  * challan's PDF prints from `print.document.requested`. The packages' labels are
- * printed on their own, with `inventory.label.print`.
+ * printed on their own, with `inventory.label.print`. The page sends what it showed picked
+ * (`seen`), since the challan names what is picked by then.
  * `inventory.dispatch.write`.
  */
 export const readyDispatch = defineCommand({
@@ -259,6 +286,7 @@ export const readyDispatch = defineCommand({
                  ${input.driverName ?? null}, ${input.driverPhone ?? null}) as "challanId"`,
     );
     if (!row) throw new DomainError('internal', 'the dispatch answered no challan');
+    if (input.seen !== undefined) await assertPicksAsRead(ctx, d.id, input.seen);
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
@@ -271,14 +299,7 @@ export const readyDispatch = defineCommand({
         packageCount: input.packages.length,
       },
     });
-    // The render worker prints the challan on the company's letterhead and attaches its PDF.
-    ctx.emit({
-      type: 'print.document.requested',
-      entityId: d.entityId,
-      aggregateType: 'dispatch',
-      aggregateId: d.id,
-      payload: { documentType: 'delivery_challan', documentId: row.challanId, version: 1 },
-    });
+    requestChallanPrint(ctx, d, row.challanId, CHALLAN_PDF_AS_READY);
     return changed(ctx, d);
   },
 });
@@ -475,7 +496,9 @@ export const deliverDispatch = defineCommand({
 
 /**
  * `inventory.dispatch.cancel`: a dispatch not yet gone is cancelled with a reason; its picks go
- * back to their bins and their reservations hold the stock again. `inventory.dispatch.write`.
+ * back to their bins and their reservations hold the stock again. A challan it had is printed once
+ * more, marked cancelled, since the driver may hold the first. The page sends how far it showed the
+ * dispatch (`seen`). `inventory.dispatch.write`.
  */
 export const cancelDispatch = defineCommand({
   name: 'inventory.dispatch.cancel',
@@ -496,11 +519,24 @@ export const cancelDispatch = defineCommand({
       ctx.tx,
       sql`select app.dispatch_cancel(${d.id}::uuid, ${input.reason}) as ids`,
     );
+    // The definer waited for whoever held the dispatch, and a `ready` that went first numbered a
+    // challan which `d`, read before that, does not know.
+    const { challanId } = await readDispatch(ctx, d.entityId, d.id);
+    // A challan is numbered at `ready`, so a dispatch that has one was ready.
+    const was = challanId === null ? d.state : 'ready';
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { state: was },
+        dto: DispatchStateAsRead,
+        by: {},
+      });
+    }
     ctx.audit({
       aggregateType: 'dispatch',
       aggregateId: d.id,
       entityId: d.entityId,
-      before: { dispatchState: d.state },
+      before: { dispatchState: was },
       after: { dispatchState: cancelled.to, cancelReason: input.reason },
     });
     ctx.emit({
@@ -510,6 +546,7 @@ export const cancelDispatch = defineCommand({
       aggregateId: d.id,
       payload: { dispatchId: d.id, salesOrderId: d.salesOrderId },
     });
+    if (challanId !== null) requestChallanPrint(ctx, d, challanId, CHALLAN_PDF_CANCELLED);
     await emitDispatchMoves(ctx, d.entityId, row?.ids ?? []);
     return changed(ctx, d);
   },

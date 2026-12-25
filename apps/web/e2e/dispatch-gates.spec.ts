@@ -229,10 +229,13 @@ test.describe('a PM Surya Ghar dispatch of made-in-India panels', () => {
     test.use(signedInAs('projectManager'));
 
     test('records Material delivered', async ({ page }) => {
-      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}?tab=subsidy`);
-      await (await hydrated(page.getByRole('button', { name: 'Material delivered' }))).click();
+      await page.goto(`/projects/${String(g.entityId)}/${g.projects[projectName()]}`);
+      const delivered = page.getByRole('main').getByRole('button', { name: 'Material delivered' });
+      await (await hydrated(delivered)).click();
+      const question = page.getByRole('alertdialog', { name: 'Has the material arrived?' });
+      await question.getByRole('button', { name: 'Material delivered' }).click();
       await expect(page.getByText('The project moved on to its next stage.')).toBeVisible();
-      await expect(page.getByRole('button', { name: 'Installation done' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Installation', level: 2 })).toBeVisible();
     });
   });
 });
@@ -245,8 +248,8 @@ test.describe('made-in-India panels received with their certificate number', () 
     const certificate = g.receivedCertificate[projectName()];
     const order = g.purchaseOrders[projectName()];
     await page.goto(`/procurement/orders/${order}/receive`);
-    const serials = await hydrated(page.getByLabel('Serial numbers'));
-    await page.getByLabel('Received now (Piece)').fill('1');
+    await (await hydrated(page.getByLabel('How many came'))).fill('1');
+    const serials = page.getByLabel('Serial numbers', { exact: true });
     await serials.fill(serial);
     await serials.press('Enter');
     const number = page.getByLabel('DCR certificate number');
@@ -260,7 +263,11 @@ test.describe('made-in-India panels received with their certificate number', () 
     await number.press('Enter');
     await expect(page.getByText(`${certificate} added`)).toBeVisible();
     await expectNoAxeViolations(page);
-    await page.getByRole('button', { name: 'Save receipt' }).click();
+    await page.getByRole('button', { name: 'Save the receipt' }).filter({ visible: true }).click();
+    await page
+      .getByRole('alertdialog', { name: 'Save this receipt?' })
+      .getByRole('button', { name: 'Save the receipt' })
+      .click();
     await expect(page).toHaveURL(new RegExp(`/procurement/orders/${order}$`));
 
     await page.goto(`/inventory/stock/${String(g.entityId)}/${g.panel.id}`);

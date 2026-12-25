@@ -31,6 +31,7 @@ function rated(state: PurchaseOrderWithRatesDto['state'], approvedAt: string | n
     poNo: 'SS/PO/2026-27/0007',
     vendorId: ID,
     vendorName: 'Mewar Cables',
+    vendorArchived: false,
     deliverToWarehouseId: ID,
     hubName: 'Jaipur hub',
     state,
@@ -98,8 +99,18 @@ function data(order: PurchaseOrderPrintData['order']): PurchaseOrderPrintData {
     },
     vendor: { name: 'Mewar Cables', gstin: null, addressLines: ['Udaipur'] },
     hub: { addressLines: ['Plot 9, Sitapura', '302022'] },
+    // 01:00 in India on the 6th.
+    cancelledAt: order.state === 'cancelled' ? '2026-11-05T19:30:00.000Z' : null,
   };
 }
+
+/** The words of a run of markup, in reading order. */
+const words = (html: string) =>
+  html
+    .replace(/<style>[\s\S]*?<\/style>/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 
 describe('the purchase order PDF', () => {
   it('prints on the letterhead, dated the day it was approved, rates as the sheet shows them', () => {
@@ -111,19 +122,19 @@ describe('the purchase order PDF', () => {
     expect(html).toContain('class="letterhead-strip"');
     expect(html).toContain('class="logo"');
     expect(html).toContain('Phone: +91 98123 45678');
-    expect(html).toContain('Email: purchase@shaktisupreme.in');
+    expect(html).toContain('purchase@shaktisupreme.in');
     expect(html).toContain('03-11-2026');
     expect(html).not.toContain('01-11-2026');
     // ₹1,234.5678 on the sheet: the same figure, grouped, in the rate column.
     expect(html).toContain('1,234.5678');
     expect(html).not.toContain('1234.5678');
-    expect(html).not.toContain('class="cancelled"');
+    expect(html).not.toContain('class="void"');
   });
 
   it('tells the vendor where the hub is, and prints the order’s note as text', () => {
     const order = rated('sent', '2026-11-03T06:00:00.000Z');
     const { html } = renderPurchaseOrder(data(order), company, '2026-11-27');
-    expect(html).toMatch(/Jaipur hub<\/strong><\/p>\s*<p>Plot 9, Sitapura<\/p>\s*<p>302022<\/p>/);
+    expect(html).toMatch(/Jaipur hub<\/strong>\s*<p>Plot 9, Sitapura,\u00a0302022<\/p>/);
     expect(html).not.toContain('class="note"');
     const noted = renderPurchaseOrder(
       data({ ...order, notes: 'Deliver before noon.\nCall <the gate> first.' }),
@@ -135,16 +146,35 @@ describe('the purchase order PDF', () => {
     );
   });
 
-  it('marks a cancelled order across the page, and keeps its version as approved unmarked', () => {
+  it('says first where to deliver, by when and whom to ask, and is signed by who approved it', () => {
+    const order = {
+      ...rated('sent', '2026-11-03T06:00:00.000Z'),
+      expectedAt: '2026-11-20',
+      approvedByName: 'Anita Rathore',
+    };
+    const { html } = renderPurchaseOrder(data(order), company, '2026-11-27');
+    const band = /<section class="band">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '';
+    expect(words(band)).toBe(
+      'Deliver to Jaipur hub Plot 9, Sitapura, 302022 Deliver by 20-11-2026 To ask about this order Anita Rathore +91 98123 45678',
+    );
+    const signs = /<section class="signs[\s\S]*?<\/section>/.exec(html)?.[0] ?? '';
+    expect(words(signs)).toBe('For Shakti Supreme Private Limited Signature Name Anita Rathore');
+  });
+
+  it('says a cancelled order is cancelled, and the day in India, never why, and keeps its version as approved unmarked', () => {
     const cancelled = data(rated('cancelled', '2026-11-03T06:00:00.000Z'));
     for (const version of [undefined, 2] as const) {
-      const { html } = renderPurchaseOrder(cancelled, company, '2026-11-27', version);
-      expect(html).toContain('class="cancelled"');
-      expect(html).toContain(`>${en.print.purchaseOrder.cancelled}<`);
+      const { html, options } = renderPurchaseOrder(cancelled, company, '2026-11-27', version);
+      expect(words(options.footerTemplate ?? '')).toContain('Cancelled on 06-11-2026');
+      const said = /<section class="void">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '';
+      expect(words(said)).toBe(`Cancelled on 06-11-2026 ${en.print.purchaseOrder.cancelledNote}`);
+      expect(html).not.toContain('Ordered twice');
+      // Where the goods were to go still stands on it.
+      expect(words(html)).toContain('Deliver to Jaipur hub Plot 9, Sitapura, 302022');
     }
-    expect(renderPurchaseOrder(cancelled, company, '2026-11-27', 1).html).not.toContain(
-      'class="cancelled"',
-    );
+    const asApproved = renderPurchaseOrder(cancelled, company, '2026-11-27', 1);
+    expect(asApproved.html).not.toContain('class="void"');
+    expect(words(asApproved.options.footerTemplate ?? '')).not.toContain('Cancelled');
   });
 
   it('never prints a draft, an order cancelled before its approval, or a live order as cancelled', () => {

@@ -196,7 +196,16 @@ export async function readItemLinks(
   const iv = schema.itemVendors;
   const i = schema.items;
   const rows = await tx
-    .select({ link: iv, item: { sku: i.sku, name: i.name, category: i.category, unit: i.unit } })
+    .select({
+      link: iv,
+      item: {
+        sku: i.sku,
+        name: i.name,
+        category: i.category,
+        unit: i.unit,
+        bought: i.purchaseUnit,
+      },
+    })
     .from(iv)
     .innerJoin(i, eq(i.id, iv.itemId))
     .where(
@@ -212,7 +221,7 @@ export async function readItemLinks(
     sku: r.item.sku,
     itemName: r.item.name,
     category: r.item.category as ItemVendorDto['category'],
-    unit: r.item.unit as ItemVendorDto['unit'],
+    unit: (r.item.bought ?? r.item.unit) as ItemVendorDto['unit'],
     vendorItemCode: r.link.vendorItemCode,
     isPreferred: r.link.isPreferred,
   }));
@@ -266,7 +275,7 @@ export async function readQuotes(
     .select({
       quote: q,
       vendorName: v.name,
-      item: { sku: i.sku, name: i.name, unit: i.unit },
+      item: { sku: i.sku, name: i.name, unit: i.unit, bought: i.purchaseUnit },
     })
     .from(q)
     .innerJoin(v, eq(v.id, q.vendorId))
@@ -281,7 +290,7 @@ export async function readQuotes(
     itemId: r.quote.itemId,
     sku: r.item.sku,
     itemName: r.item.name,
-    unit: r.item.unit as VendorQuoteDto['unit'],
+    unit: (r.item.bought ?? r.item.unit) as VendorQuoteDto['unit'],
     entityId: r.quote.entityId,
     rate: r.quote.rate,
     moq: r.quote.moq,

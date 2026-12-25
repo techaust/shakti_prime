@@ -3,7 +3,8 @@ import { createTranslator, NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
-import { Carries } from './dispatch-sheet';
+import { Carries, DispatchSteps } from './dispatch-sheet';
+import { challanOf } from './dispatch-words';
 
 vi.mock('next-intl/server', () => ({
   getTranslations: (namespace: string) =>
@@ -49,5 +50,60 @@ describe('what a dispatch carries', () => {
     expect(hidden).toContain('Being counted');
     expect(hidden).not.toContain('No bin holds it');
     expect(await carried({ bins: [], counted: false })).toContain('No bin holds it');
+  });
+});
+
+describe('the steps of a dispatch', () => {
+  it('says when it left and when it arrived, each as a time of its own', async () => {
+    const left = '2026-12-24T04:30:00.000Z';
+    const arrived = '2026-12-25T02:12:00.000Z';
+    const steps = renderToStaticMarkup(
+      await DispatchSteps({
+        dispatch: { ...dispatch, state: 'delivered', departedAt: left, deliveredAt: arrived },
+        held: false,
+        now: new Date('2026-12-25T06:00:00.000Z'),
+      }),
+    );
+    expect(steps).toMatch(
+      new RegExp(`<time dateTime="${left}">24-12-2026, 10:00( am)?</time>`, 'i'),
+    );
+    expect(steps).toMatch(
+      new RegExp(`<time dateTime="${arrived}">Today, 0?7:42( am)?</time>`, 'i'),
+    );
+  });
+});
+
+describe('the challan of a dispatch', () => {
+  const challan = (pdfFileId: string | null, cancelledPdfFileId: string | null) => ({
+    id: '01990000-0000-7000-8000-00000000d201',
+    challanNo: 'DC/26-27/0001',
+    pdfFileId,
+    cancelledPdfFileId,
+  });
+
+  it.each([
+    ['none before it is ready', 'draft', null, { fileId: null }],
+    ['on its way', 'ready', challan(null, null), { fileId: null, note: 'challanPrinting' }],
+    ['the one printed', 'in_transit', challan('first', null), { fileId: 'first' }],
+    [
+      'never the first of a cancelled dispatch',
+      'cancelled',
+      challan('first', null),
+      { fileId: null, note: 'cancelledChallanPrinting' },
+    ],
+    [
+      'the one marked cancelled, with a word on the first',
+      'cancelled',
+      challan('first', 'marked'),
+      { fileId: 'marked', note: 'challanPrintedBefore' },
+    ],
+    [
+      'the one marked cancelled alone, when no first was printed',
+      'cancelled',
+      challan(null, 'marked'),
+      { fileId: 'marked' },
+    ],
+  ] as const)('is %s', (_, state, paper, shown) => {
+    expect(challanOf({ state, challan: paper })).toEqual(shown);
   });
 });

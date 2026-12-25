@@ -1,3 +1,4 @@
+import { CancelDispatchInput, DomainError } from '@shakti/contracts';
 import { describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted((): { principal: { id: string } | undefined; held: boolean } => ({
@@ -13,7 +14,7 @@ vi.mock('../auth/current-principal', () => ({
   currentPrincipalIn: () => Promise.resolve(state.held ? state.principal : undefined),
 }));
 
-const { readAsHeld, signedInIn } = await import('./support');
+const { parseInput, readAsHeld, signedInIn } = await import('./support');
 
 describe('signedInIn', () => {
   it('throws unauthorized when nobody is signed in, as signedIn does', async () => {
@@ -78,5 +79,36 @@ describe('readAsHeld', () => {
       expect(await read(input)).toMatchObject({ ok: false, error: 'unauthorized' });
     }
     state.held = true;
+  });
+});
+
+describe('parseInput', () => {
+  const input = {
+    entityId: 1,
+    dispatchId: '018f0000-0000-7000-8000-000000000001',
+    reason: 'Made twice',
+    seen: { state: 'draft' },
+  };
+  const refusalOf = (raw: unknown) => {
+    try {
+      parseInput(CancelDispatchInput, raw);
+    } catch (error) {
+      return error instanceof DomainError ? { ...error.details, code: error.code } : error;
+    }
+    return undefined;
+  };
+
+  it('asks to refresh a page whose facts have another form, and nothing else', () => {
+    expect(refusalOf(input)).toBeUndefined();
+    for (const seen of [{}, { state: 'draft', total: '1.00' }, 'draft', null]) {
+      expect(refusalOf({ ...input, seen })).toEqual({ code: 'conflict', reason: 'conflict' });
+    }
+  });
+
+  it('names what was typed wrong, whatever the page showed', () => {
+    expect(refusalOf({ ...input, reason: '', seen: {} })).toMatchObject({
+      code: 'validation_failed',
+      issues: [{ path: 'reason' }, { path: 'seen.state' }],
+    });
   });
 });

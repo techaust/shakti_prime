@@ -1,16 +1,24 @@
+import type { EntityChannelDto } from '@shakti/contracts';
 import {
   asMigrator,
   asPrincipal,
   closeDb,
   createTestPrincipal,
   principalFor,
+  testGstin,
 } from '@shakti/db/testing';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { databaseAuditSink as audit, memoryAuditSink } from '../../src/audit/sink';
 import { databaseOutboxSink as outbox, memoryOutboxSink } from '../../src/outbox/sink';
 import { runCommand } from '../../src/command/run-command';
 import { updateEntity } from '../../src/commands/org/update-entity';
 import { listEntities } from '../../src/queries/org/list-entities';
+import { executeCommand } from '../../src/command/execute';
+import { toldOf } from '../as-read-press';
+import { heldCommand, meets } from '../held-command';
+import { expectHeldToPage } from '../held-to-page';
+import { archiveEntityChannel, setEntityChannel } from '../../src/commands/org/channels';
+import { listEntityChannels } from '../../src/queries/org/list-channels';
 
 afterAll(closeDb);
 
@@ -141,21 +149,68 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
     await expect(run({ gstin: '08ABCDE1234F1Z' })).rejects.toMatchObject({
       code: 'validation_failed',
     });
-    await expect(run({ gstin: '99ABCDE1234F1Z5' })).rejects.toMatchObject({
+    await expect(run({ gstin: '99ABCDE1234F1ZP' })).rejects.toMatchObject({
       code: 'validation_failed',
     });
     await expect(run({ stateCode: '39' })).rejects.toMatchObject({ code: 'validation_failed' });
     // Sent together, the two must agree; the input check refuses them before the command runs.
-    await expect(run({ gstin: '27ABCDE1234F1Z5', stateCode: '08' })).rejects.toMatchObject({
+    await expect(run({ gstin: '27ABCDE1234F1Z0', stateCode: '08' })).rejects.toMatchObject({
       code: 'validation_failed',
       details: { issues: [expect.objectContaining({ path: 'gstin' })] },
     });
     // Sent alone, the GSTIN is checked against the state code the company already has (08).
-    await expect(run({ gstin: '27ABCDE1234F1Z5' })).rejects.toMatchObject({
+    await expect(run({ gstin: '27ABCDE1234F1Z0' })).rejects.toMatchObject({
       code: 'validation_failed',
       details: { reason: 'gstin_state_mismatch' },
     });
     await expect(run({ pin: '012345' })).rejects.toMatchObject({ code: 'validation_failed' });
+  });
+
+  it('refuses one whose check character is wrong (M3), and names the company that has it (D7)', async () => {
+    await expect(run({ gstin: '08ABCDE1234F1Z5' })).rejects.toMatchObject({
+      code: 'validation_failed',
+      details: { issues: [{ path: 'gstin', message: 'gstin_invalid' }] },
+    });
+    const { gstin } = testGstin('08');
+    const { gstin: other } = testGstin('08');
+    const [first, second] = [3, 4];
+    const kept = await asMigrator(
+      (m) => m<{ id: number; gstin: string | null; state_code: string; legal_name: string }[]>`
+        select id, gstin, state_code, legal_name from entities where id in (3, 4) order by id`,
+    );
+    const set = async (entityId: number, value: string) =>
+      asPrincipal(await createTestPrincipal('executive', [entityId]), (context) =>
+        runCommand(
+          updateEntity,
+          { context, audit, outbox },
+          { entityId, gstin: value, stateCode: '08' },
+        ),
+      );
+    try {
+      await set(first, gstin);
+      // Asked from the second company alone, which cannot read the first.
+      await expect(set(second, gstin)).rejects.toMatchObject({
+        code: 'conflict',
+        details: { reason: 'gstin_taken', field: 'gstin', heldBy: kept[0]?.legal_name },
+      });
+      // The company's own, saved again, is nobody else's.
+      await expect(set(first, gstin)).resolves.toMatchObject({ gstin });
+      // Both at the same moment: one company has it, and the other is refused.
+      const both = await Promise.allSettled([set(first, other), set(second, other)]);
+      expect(both.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+      expect(both.find((r) => r.status === 'rejected')?.reason).toMatchObject({
+        code: 'conflict',
+        details: { reason: 'gstin_taken' },
+      });
+    } finally {
+      await asMigrator(async (m) => {
+        await m`update entities set gstin = null where id in (3, 4)`;
+        for (const row of kept) {
+          await m`update entities set gstin = ${row.gstin}, state_code = ${row.state_code}
+                   where id = ${row.id}`;
+        }
+      });
+    }
   });
 
   it('records the GSTIN and address, in capitals and trimmed, and audits what changed', async () => {
@@ -184,7 +239,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
           { context, audit: recorded, outbox: emitted },
           {
             entityId: 1,
-            gstin: ' 08abcde1234f1z5 ',
+            gstin: ' 08abcde1234f1z0 ',
             addressLine1: 'Plot 14, Industrial Area',
             addressLine2: null,
             city: 'Jaipur',
@@ -193,7 +248,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
         ),
       );
       expect(dto).toMatchObject({
-        gstin: '08ABCDE1234F1Z5',
+        gstin: '08ABCDE1234F1Z0',
         stateCode: before.state_code,
         addressLine1: 'Plot 14, Industrial Area',
         addressLine2: null,
@@ -212,7 +267,7 @@ describe('org.entity.update: GSTIN and registered address (workshop pack SALE-2)
             pin: before.pin,
           },
           after: {
-            gstin: '08ABCDE1234F1Z5',
+            gstin: '08ABCDE1234F1Z0',
             addressLine1: 'Plot 14, Industrial Area',
             addressLine2: null,
             city: 'Jaipur',
@@ -349,5 +404,122 @@ describe('listEntities', () => {
         'upiId',
         'website',
       ]);
+  });
+});
+
+describe('org.channel.set: what the form of a number showed (AGENTS.md §5)', () => {
+  it('a number a colleague put in its place is waited for, found and told', async () => {
+    const [mine, other] = [
+      await createTestPrincipal('executive'),
+      await createTestPrincipal('executive'),
+    ];
+    const channel = { entityId: 3, channel: 'ivr' as const };
+    const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const [one, two, three] = [`+9180${digits()}`, `+9180${digits()}`, `+9180${digits()}`];
+    const page = async (ctx: Parameters<typeof listEntityChannels>[0]) => {
+      const row = (await listEntityChannels(ctx, { entityId: 3 })).find((c) => c.channel === 'ivr');
+      return {
+        numberE164: row?.numberE164 ?? null,
+        providerRef: row?.providerRef ?? null,
+        dltHeader: row?.dltHeader ?? null,
+        verified: (row?.verifiedAt ?? null) !== null,
+      };
+    };
+    const put = (number: string) => ({
+      by: other,
+      command: setEntityChannel,
+      // A long number, as a provider's reference may be.
+      input: { ...channel, number, providerRef: '234567890124', verified: true },
+    });
+    const { told, answer } = await expectHeldToPage({
+      reader: mine,
+      page,
+      first: put(one),
+      second: put(two),
+      press: (seen) =>
+        executeCommand(mine, {}, setEntityChannel, {
+          ...channel,
+          number: three,
+          verified: false,
+          seen,
+        }),
+      record: () =>
+        asMigrator(
+          (m) =>
+            m`select * from entity_channels where entity_id = 3 and channel = 'ivr' order by id`,
+        ),
+    });
+    expect(told).toMatchObject({
+      now: { numberE164: one, providerRef: '234567890124', verified: true },
+      by: { kind: 'person' },
+    });
+    expect(answer).toMatchObject({ numberE164: three, isActive: true });
+    await executeCommand(mine, {}, archiveEntityChannel, { entityId: 3, channelId: answer.id });
+  });
+
+  it('a second number put in its place, while the press waits for the first, does not hide the number', async () => {
+    const mine = await createTestPrincipal('executive');
+    const others = [await createTestPrincipal('executive'), await createTestPrincipal('executive')];
+    const digits = () => String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    const [zero, one, two, three] = [0, 1, 2, 3].map(() => `+9180${digits()}`);
+    const put = (number: string | undefined) => ({
+      entityId: 3,
+      channel: 'ivr' as const,
+      number: number ?? '',
+      verified: false,
+    });
+    const shown = await executeCommand(mine, {}, setEntityChannel, put(zero));
+    const first = await heldCommand(others[0] ?? mine, setEntityChannel, put(one));
+    const waitingFor = async (...pids: number[]) => {
+      const [row] = await asMigrator(
+        (m) => m<{ n: number }[]>`
+          select count(*)::int as n from pg_stat_activity
+           where pg_blocking_pids(pid) && ${pids}::int[]`,
+      );
+      return row?.n;
+    };
+
+    // Somebody else has the first row locked for a moment, ahead of the press.
+    let release!: () => void;
+    const over = new Promise<void>((resolve) => (release = resolve));
+    let pid!: (is: number) => void;
+    const lockerPid = new Promise<number>((resolve) => (pid = resolve));
+    const locker = asMigrator((m) =>
+      m.begin(async (tx) => {
+        const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
+        pid(me?.pid ?? 0);
+        await tx`select id from entity_channels where id = ${shown.id} for update`;
+        await over;
+      }),
+    );
+    const ahead = await lockerPid;
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid)).toBe(1);
+    }, 10_000);
+    const press = toldOf(
+      executeCommand(mine, {}, setEntityChannel, {
+        ...put(three),
+        seen: { numberE164: zero ?? '', providerRef: null, dltHeader: null, verified: false },
+      }),
+    );
+    await vi.waitFor(async () => {
+      expect(await waitingFor(first.pid, ahead)).toBe(2);
+    }, 10_000);
+
+    await first.commit();
+    const second = await heldCommand<EntityChannelDto>(
+      others[1] ?? mine,
+      setEntityChannel,
+      put(two),
+    );
+    release();
+    await locker;
+    const met = await meets(second, () => press);
+    expect(met.other).toMatchObject({
+      changed: ['numberE164'],
+      now: { numberE164: one },
+      by: { kind: 'person' },
+    });
+    await executeCommand(mine, {}, archiveEntityChannel, { entityId: 3, channelId: met.held.id });
   });
 });

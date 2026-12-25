@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import {
   chooseMore,
   dataGrid,
@@ -63,6 +63,38 @@ async function countCable(page: Page, bin: string, qty: string): Promise<void> {
   ).fill(qty);
   await page.getByRole('button', { name: /^Save( and go to the next)?$/ }).click();
   await expect(lineIn(page, 'Counted', bin, cable.name)).toContainText(`You entered ${qty} metres`);
+}
+
+/**
+ * On a phone with the text at double size, a narrow one too: nothing runs off the side of the
+ * screen, no button of the bar at its foot either, which the page's width does not count; and
+ * `name` keeps its room.
+ */
+async function expectRoomForLargeText(page: Page, name?: Locator): Promise<void> {
+  const own = page.viewportSize();
+  if (projectName() !== 'phone' || own === null) return;
+  const text = (size: string) =>
+    page.evaluate((to) => {
+      document.documentElement.style.fontSize = to;
+    }, size);
+  await text('200%');
+  for (const width of [own.width, 400, 320]) {
+    await page.setViewportSize({ width, height: own.height });
+    // Against the width that was set: on a phone the window's own grows with what runs off it.
+    const beyond = await page.evaluate(
+      (screen) => [
+        ...(document.documentElement.scrollWidth > screen ? ['the page'] : []),
+        ...[...document.querySelectorAll('main :is(button, a, input, select, h1, h2, li)')]
+          .filter((part) => part.getBoundingClientRect().right > screen + 0.5)
+          .map((part) => part.textContent),
+      ],
+      width,
+    );
+    expect(beyond, `off a screen of ${String(width)} px`).toEqual([]);
+  }
+  await page.setViewportSize(own);
+  if (name !== undefined) expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
+  await text('');
 }
 
 /** Starts a count of the project's whole hub, or of one bin, from the list, which opens it. */
@@ -173,6 +205,69 @@ test.describe('a stock count', () => {
       await counting.close();
     });
 
+    test('loses nothing where the signal is slow or gone', async ({ page }) => {
+      const { cable, pump, serials } = journey();
+      const [first] = STOCK_COUNT_JOURNEY.bins;
+      const code = '**/_next/static/chunks/**';
+      await startCount(page, first);
+      await takeUp(page, first, cable.name);
+      const qty = await hydrated(cardOf(page, cable.name).getByLabel('How many metres are here?'));
+      await qty.fill('38');
+
+      // The form for an unlisted item is fetched on the press: with no signal that is said, what is
+      // typed stays, and the next press opens it.
+      await page.waitForLoadState('networkidle');
+      await page.route(code, (route) => route.abort('internetdisconnected'));
+      const add = page.getByRole('button', { name: 'Add an unlisted item' });
+      await add.click();
+      await expect(page.getByText('This did not open. Check your connection')).toBeVisible();
+      await expect(qty).toHaveValue('38');
+      await expect(add).toBeFocused();
+      await page.unroute(code);
+      await add.click();
+      const unlisted = page.getByRole('dialog');
+      await expect(unlisted).toBeVisible();
+      await unlisted.getByRole('button', { name: 'Not now' }).click();
+      await expect(qty).toHaveValue('38');
+      await countCable(page, first, '38');
+
+      // The pump is next. Its box stands in the server's own page.
+      const html = await (await page.request.get(page.url())).text();
+      expect(html).toContain('id="count-serial"');
+      const known = new Set(html.match(/\/_next\/static\/chunks\/[^"'\\?]+/g));
+      let release: () => void = () => undefined;
+      const signal = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      await page.route(code, async (route) => {
+        // What the server's page does not name itself comes late.
+        if (!known.has(new URL(route.request().url()).pathname)) await signal;
+        await route.continue();
+      });
+      await page.goto(page.url(), { waitUntil: 'commit' });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      await hydrated(page.getByRole('button', { name: 'Add an unlisted item' }));
+      await expect(save).toHaveAttribute('aria-busy', 'true');
+      const serial = cardOf(page, pump.name).getByLabel('Or type the serial number');
+      const address = page.url();
+      await serial.fill(serials[0]);
+      await serial.press('Enter');
+      await save.click({ force: true });
+      release();
+      await expect(save).not.toHaveAttribute('aria-busy', 'true');
+      expect(page.url()).toBe(address);
+      await expect(serial).toHaveValue(serials[0]);
+      await serial.press('Enter');
+      await expect(cardOf(page, pump.name).getByText('1 serial number so far.')).toBeVisible();
+      await page.unroute(code);
+
+      await chooseMore(page, MORE, 'Cancel the count');
+      const cancel = page.getByRole('dialog', { name: 'Cancel this count' });
+      await cancel.getByLabel('Reason').fill('Started to try the signal');
+      await cancel.getByRole('button', { name: 'Cancel the count' }).click();
+      await expect(page.getByText('Count cancelled.')).toBeVisible();
+    });
+
     test('is started for a hub', async ({ page }) => {
       const { hub, cable } = journey();
       // The cable's page, to open again as the counter.
@@ -228,18 +323,7 @@ test.describe('a stock count', () => {
 
       // With the text at double size on a phone the item's name keeps its room beside or under its
       // bin, and nothing runs off the screen.
-      if (projectName() === 'phone') {
-        const name = page.getByRole('heading', { level: 2 }).first();
-        const text = (size: string) =>
-          page.evaluate((to) => {
-            document.documentElement.style.fontSize = to;
-          }, size);
-        await text('200%');
-        const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-        expect(wide).toBeLessThanOrEqual(0);
-        expect((await name.boundingBox())?.width ?? 0).toBeGreaterThan(200);
-        await text('');
-      }
+      await expectRoomForLargeText(page, page.getByRole('heading', { level: 2 }).first());
 
       // The cable in the first bin: 38 metres on the shelf. Nothing typed is no count.
       await takeUp(page, first, cable.name);
@@ -274,6 +358,8 @@ test.describe('a stock count', () => {
       await expect(lineIn(page, 'Counted', first, pump.name)).toContainText(
         'You found 2 serial numbers',
       );
+      // Nor with everything counted, each line with its button.
+      await expectRoomForLargeText(page);
 
       await expect(page.getByText('Every item is counted.')).toBeVisible();
       await expectBlind(page);

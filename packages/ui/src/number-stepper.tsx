@@ -3,16 +3,16 @@
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from './button';
 import { AddIcon, LessIcon } from './icons';
-import { Input } from './input';
 import { boxText, decimalsOf, stepped, typedValue } from './number-value';
+import { UnitInput } from './unit-input';
 
 /**
  * A number with a minus and a plus (docs/08-design-system.md §6), for a small count such as the pumps
  * on an order line. It can be typed, and the up and down arrows change it. The steps are for the
  * two buttons and the arrows: a number that is typed stays as it was typed and is handed over as it
  * is, one outside the range too. The caller refuses such a number in words, with the field's
- * `error` (`numberProblem()` in `number-value.ts` finds it). It stands inside a `Field`, which
- * names it.
+ * `error` (`numberProblem()` in `number-value.ts` and `commaProblem()` in `commas.ts` find it). It
+ * stands inside a `Field`, which names it.
  */
 export function NumberStepper({
   value,
@@ -28,14 +28,15 @@ export function NumberStepper({
 }: {
   /** Null while no number stands in the box. */
   value: number | null;
-  onValueChange: (value: number | null) => void;
+  /** `typed` is what stands in the box, for the words of a number that cannot be taken. */
+  onValueChange: (value: number | null, typed?: string) => void;
   /** The ends of the two buttons. */
   min?: number;
   max?: number;
   step?: number;
   /** How many digits after the point may be typed, where they are more than the step's. */
   decimals?: number;
-  /** What is counted, beside the box: "pumps", "kW". */
+  /** What is counted, in the box and read out with its name: "pumps", "kW". */
   unit?: ReactNode;
   /** The names of the two buttons: "One less", "One more". */
   lessLabel: string;
@@ -77,14 +78,15 @@ export function NumberStepper({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {button(-1)}
-      <Input
+      <UnitInput
+        unit={unit}
         name={name}
         inputMode={decimals === 0 ? 'numeric' : 'decimal'}
         autoComplete="off"
         value={boxText(typed, value)}
         onChange={(event) => {
           setTyped(event.target.value);
-          onValueChange(typedValue(event.target.value));
+          onValueChange(typedValue(event.target.value), event.target.value);
         }}
         onKeyDown={(event: KeyboardEvent) => {
           if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
@@ -92,10 +94,9 @@ export function NumberStepper({
           const direction = event.key === 'ArrowUp' ? 1 : -1;
           if (!atEnd(direction)) change(direction);
         }}
-        className="w-20 text-center tabular-nums"
+        className={unit === undefined ? 'w-20 text-center tabular-nums' : 'w-14 text-center'}
       />
       {button(1)}
-      {unit === undefined ? null : <span className="text-text-muted">{unit}</span>}
       <span aria-live="polite" className="sr-only">
         {said}
       </span>
