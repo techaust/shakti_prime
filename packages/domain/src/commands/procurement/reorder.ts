@@ -11,6 +11,7 @@ import {
 import { schema } from '@shakti/db';
 import { and, eq, sql } from 'drizzle-orm';
 import { assertAsRead, lastChangeOf } from '../../command/as-read';
+import { lockSetting } from '../../command/changed-meanwhile';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { toScaled } from '../../money/paise';
@@ -35,8 +36,8 @@ function qty3(value: string): string {
 }
 
 /**
- * `procurement.reorder_rule.set`: makes or changes the rule of a company, item and hub,
- * held to the one the form showed (`seen`).
+ * `procurement.reorder_rule.set`: makes or changes the rule of a company, item and hub, held to the
+ * one the form showed (`seen`), or to there being none.
  */
 export const setReorderRule = defineCommand({
   name: 'procurement.reorder_rule.set',
@@ -82,6 +83,8 @@ export const setReorderRule = defineCommand({
         },
       );
     }
+    // Two people who set the first rule of a hub have no row to wait for: they take turns here.
+    await lockSetting(ctx, 'reorder-rule', input.entityId, input.itemId, input.warehouseId);
     const r = schema.reorderRules;
     const [existing] = await ctx.tx
       .select()
@@ -95,17 +98,15 @@ export const setReorderRule = defineCommand({
       )
       .limit(1)
       .for('update');
-    if (input.seen !== undefined) {
-      await assertAsRead(ctx, {
-        seen: input.seen,
-        now: {
-          reorderLevel: existing?.reorderLevel ?? null,
-          reorderQty: existing?.reorderQty ?? null,
-        },
-        dto: ReorderRuleAsRead,
-        by: lastChangeOf(existing === undefined ? [] : [existing]),
-      });
-    }
+    await assertAsRead(ctx, {
+      seen: input.seen,
+      now: {
+        reorderLevel: existing?.reorderLevel ?? null,
+        reorderQty: existing?.reorderQty ?? null,
+      },
+      dto: ReorderRuleAsRead,
+      by: lastChangeOf(existing === undefined ? [] : [existing]),
+    });
     let id: string;
     if (existing) {
       id = existing.id;

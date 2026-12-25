@@ -55,8 +55,8 @@ export function leftSignInsSql(day: string, recordedBefore: string | null, limit
 
 /**
  * The people who left and can still sign in to a company of the request (`admin.users.write` at
- * group scope, as whoever may close a sign-in): what waits for the Executives on Home and Team
- * members, the longest gone first, each with the roles they still hold and where. Read from the
+ * group scope, as whoever may close a sign-in): what waits for the Executives on Home and in
+ * People, the longest gone first, each with the roles they still hold and where. Read from the
  * staff lists and the sign-ins as they stand, so a person goes from it whatever closed their
  * sign-in or took their roles away, or when they are back on the staff list, and comes back to it
  * if their sign-in is opened again.

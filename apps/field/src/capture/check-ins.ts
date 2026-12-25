@@ -11,7 +11,7 @@ export interface CheckIn {
   at: string;
   /** The job of the visit it was made at, or null at an office. */
   projectId: string | null;
-  /** The site of that job, which a check-out there names, whatever became of the job. */
+  /** The site of that job, if it had one, which a check-out there names, whatever became of it. */
   siteId: string | null;
   /** The office or hub the office measured it against, once it has. */
   placeId: string | null;

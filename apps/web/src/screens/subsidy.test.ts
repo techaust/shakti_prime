@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGatedStage, mayMove, stageMove, subsidyQueueHref, type SubsidyRights } from './subsidy';
+import { isGatedStage, mayMove, stageMove, type SubsidyRights } from './subsidy';
 
 const NONE: SubsidyRights = { write: false, manage: false, decide: false, signQc: false };
 
@@ -32,9 +32,5 @@ describe('the Subsidy tab’s stage moves (J4)', () => {
     expect(mayMove('qc', { ...NONE, signQc: true })).toBe(true);
     expect(mayMove('manager', { ...NONE, write: true })).toBe(false);
     expect(mayMove('manager', { ...NONE, manage: true })).toBe(true);
-  });
-
-  it('links the approvals page of a company', () => {
-    expect(subsidyQueueHref(2)).toBe('/projects/subsidy?company=2');
   });
 });

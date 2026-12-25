@@ -19,7 +19,8 @@ what they read? If not, it is ASKS. The recipe is in AGENTS.md §5, "What the pa
 
 /** Its press sends what the page showed, as `seen` or under another name (`shown`, `opened`). */
 const ASKS = `
-    projects.slot.propose projects.visit.book admin.role.permissions.set procurement.po.approve
+    projects.slot.propose projects.slot.confirm projects.slot.move projects.slot.cancel
+    projects.crew.save projects.visit.book admin.role.permissions.set procurement.po.approve
     projects.project.complete projects.project.cancel projects.subsidy.credit
     projects.subsidy.cancel hr.leave.withdraw privacy.request.erase
     projects.project.assign projects.subsidy.application.update projects.template.publish
@@ -28,9 +29,12 @@ const ASKS = `
     finance.expense.reimburse finance.expense.to_pay.export finance.stock_valuation.record
     tally.snapshot.confirm hr.shift.set hr.leave_type.set hr.attendance.site.set hr.holiday.set
     hr.incentive.rule.publish hr.incentive.rule.archive hr.incentive.rule.resume
+    hr.employee.update hr.incentive.confirm_month hr.salary_sheet.issue
+    knowledge.playbook.approve knowledge.playbook.edit knowledge.playbook.retire
+    knowledge.transcript.correct finance.expense.claim.update finance.expense.claim.submit
     procurement.po.update procurement.po.cancel procurement.vendor.update
     procurement.vendor.contact.set procurement.item_vendor.set procurement.grn.post
-    imports.job.map imports.job.commit`;
+    procurement.reorder_rule.set imports.job.map imports.job.commit`;
 
 /**
  * Not yet: the screen does not send what it showed, and `seen` is still optional or not there. The
@@ -55,9 +59,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'crm.loan.reject': "An order's loan: Turned down",
     'crm.account.tier.set': 'A customer: Price tier',
   },
-  'feat/vs-buying': {
-    'procurement.reorder_rule.set': 'An item: Reorder level',
-  },
   'feat/vs-stock': {
     'inventory.count.post': "A stock count's review: Post",
     'inventory.count.cancel': 'A stock count: Cancel',
@@ -79,14 +80,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'finance.milestone.plan': 'An order: Plan the payments',
     'finance.terms.publish': 'Payment terms: Publish',
   },
-  'fix/fu-field-server': {
-    'finance.expense.claim.update': "One's own claim: Edit",
-  },
-  'feat/vs-people-hr': {
-    'hr.employee.update': 'An employee: Edit',
-    'hr.incentive.confirm_month': 'Incentives: Confirm the month',
-    'hr.salary_sheet.issue': 'Salary sheet: Issue',
-  },
   'feat/vs-settings': {
     'org.entity.update': 'A company: Bank account',
     'org.channel.set': 'A company: Phone numbers and mail',
@@ -95,12 +88,17 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'messaging.milestone.set': 'WhatsApp: Messages sent by themselves',
     'tax.rate.set': 'Tax rates: Set',
     'tax.composite.set': 'Tax rates: Supplies taxed in parts',
-    'admin.user.invite': 'Team members: Invite',
-    'admin.user.two_factor.reset': 'A team member: Reset the second step',
-    'admin.user.suspend': 'A team member: Suspend',
+    'tax.rate.take_back': 'Tax rates: Take back, and what goes on in its place',
+    'tax.composite.take_back': 'Tax rates: Take back a split, and what goes on in its place',
+    'admin.user.invite': 'People: Invite a person',
+    'admin.user.two_factor.reset': 'A person: Reset the authenticator app',
+    'admin.user.suspend': 'A person: Suspend, but beside whoever left, which sends it',
   },
   'fix/fu-two-tabs': {
     'admin.user.role.set': 'A team member: Roles',
+  },
+  'fix/fu-seen-areas': {
+    'crm.commission_rule.set': 'Settings, work: Commission',
   },
   'feat/vs-settings-systems': {
     'agents.config.set': 'Settings, systems: An assistant',
@@ -122,18 +120,6 @@ const WAITS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     'projects.subsidy.gate.approve': 'A subsidy: Approve the papers',
     'documents.request.create': "A customer's papers: Ask for",
   },
-  'feat/vs-visits': {
-    'projects.slot.confirm': 'The schedule: Confirm a visit',
-    'projects.slot.move': 'The schedule: Move a visit',
-    'projects.slot.cancel': 'The schedule: Cancel a visit',
-    'projects.crew.save': 'The schedule: A crew',
-  },
-  'feat/vs-assistants': {
-    'knowledge.playbook.approve': 'A playbook rule: Approve',
-    'knowledge.playbook.edit': 'A playbook rule: Edit',
-    'knowledge.playbook.retire': 'A playbook rule: Retire',
-    'knowledge.transcript.correct': "A recording's text: Correct",
-  },
   'feat/vs-shell': {
     'notifications.notice.read_all': 'Notices: Mark all as read',
   },
@@ -148,10 +134,14 @@ const ALSO_WITHOUT_A_PAGE: Readonly<Record<string, string>> = {
     crm.opportunity.assign documents.request.create projects.slot.propose messaging.message.send`,
   'another command, which runs it within its own change': `
     projects.slot.confirm crm.opportunity.stage.move knowledge.playbook.retire`,
+  'a new record, which nobody has read; its input asks for `seen` of a change': `
+    projects.crew.save`,
   'an import, and its undo: the file is what was read': `
     catalogue.item.update procurement.vendor.update procurement.vendor.contact.set`,
   'the field app, which holds a record made offline to its own stamp when it sends it': `
     crm.site.upsert finance.expense.claim.update`,
+  'the field app of before this release, which sends a claim without what it showed': `
+    finance.expense.claim.submit`,
 };
 
 /** Nothing a colleague does meanwhile changes what the press does, for the reason given. */
@@ -175,7 +165,7 @@ const SAFE: Readonly<Record<string, string>> = {
     projects.unavailability.record help.feedback.submit help.guide.request privacy.request.log
     privacy.incident.record privacy.incident.note projects.subsidy.open
     projects.subsidy.pack.prepare reports.report.export projects.handover.kit.prepare
-    projects.cmc.renew imports.job.preview crm.commission_rule.set`,
+    projects.cmc.renew imports.job.preview`,
   'its input names the whole of what it does': `
     org.channel.archive org.channel.restore crm.lead.qualification.set crm.source.archive
     crm.ingest_key.revoke crm.caller_profile.set_presence crm.caller_profile.set_dial_phone
@@ -217,8 +207,7 @@ const SAFE: Readonly<Record<string, string>> = {
     hr.leave.approve hr.leave.reject hr.leave.cancel finance.proforma.issue
     finance.proforma.cancel projects.milestone.complete projects.project.hold
     projects.project.resume crm.loan.sanction crm.loan.disburse projects.qc.signoff
-    projects.qc.reject projects.cost.reverse finance.expense.claim.submit
-    hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
+    projects.qc.reject projects.cost.reverse hr.regularisation.approve hr.regularisation.reject hr.regularisation.cancel
     finance.expense.claim.manager_approve finance.expense.claim.accounts_approve
     finance.expense.claim.reject projects.slot.done privacy.request.start privacy.request.answer
     privacy.request.refuse privacy.request.export privacy.incident.notify privacy.incident.close

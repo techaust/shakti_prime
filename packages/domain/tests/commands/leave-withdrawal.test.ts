@@ -1,5 +1,6 @@
 import {
   AGENT_PRINCIPAL_IDS,
+  EmployeeFormFacts,
   newId,
   SYSTEM_WORKERS_PRINCIPAL_ID,
   type EmployeeDto,
@@ -50,7 +51,9 @@ import {
 import { saveCrew } from '../../src/commands/projects/schedule-crews';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
 import { getEmployee, getLeaveScreen, getLeaveWithdrawal } from '../../src/queries/hr/hr';
+import { checkSalarySheetMonth } from '../../src/queries/hr/salary-sheets';
 import { listUnavailability, scheduleBoard } from '../../src/queries/projects/schedule-board';
+import { asShownNow } from '../schedule-shown';
 
 // Cancelling approved leave, taking back a waiting request, the second approver, and the time away
 // that follows (docs/03-roadmap-appendix/phase5.md §6.4). The people, shift, leave types and
@@ -88,9 +91,15 @@ function run<T>(
   input: unknown,
   now = new Date(),
 ): Promise<T> {
-  return asPrincipal(principal, (context) =>
-    runCommand(command, { context, audit, outbox, now }, input),
-  ) as Promise<T>;
+  return asPrincipal(
+    principal,
+    async (context) =>
+      (await runCommand(
+        command,
+        { context, audit, outbox, now },
+        await asShownNow(command, input),
+      )) as T,
+  );
 }
 
 const reasonOf = (error: unknown) => {
@@ -107,10 +116,14 @@ async function failure(principal: Principal, command: AnyCommand, input: unknown
   );
 }
 
-async function person(role: RoleKey, entityIds: number[] = [E]): Promise<Principal> {
+async function person(
+  role: RoleKey,
+  entityIds: number[] = [E],
+  name = `Withdraw suite ${role}`,
+): Promise<Principal> {
   const user = await createTestUser(
     entityIds.map((entityId) => ({ entityId, roleKey: role })),
-    { name: `Withdraw suite ${role}` },
+    { name },
   );
   return createTestPrincipal(role, entityIds, { id: user.id });
 }
@@ -289,6 +302,16 @@ beforeAll(async () => {
     managerId: leadEmployee.id,
   });
   hrEmployee = await onStaff('HR', { userId: hr.id, shiftId: shift.id });
+  // The leave screen shows the 50 requests that have waited longest, of all the reader's companies,
+  // and nothing answers those of a file that has ended: they would keep this file's off it.
+  await asMigrator((m) =>
+    m.begin(async (tx) => {
+      await tx`set local session_replication_role = replica`;
+      await tx`update leave_requests
+                  set state = 'cancelled', decided_by = ${hr.id}, decided_at = now()
+                where state = 'requested'`;
+    }),
+  );
 });
 
 afterAll(async () => {
@@ -849,8 +872,18 @@ describe('hr.leave.approve: leave HR asked for needs a second person', () => {
     const alone = await ask(exec, free.employee.id, '2035-11-19');
     const withLead = await ask(exec, managed.employee.id, '2035-11-19');
     const byHr = await ask(hr, free.employee.id, '2035-11-20');
+    // The month's salary sheet says of such leave what Leave to decide does.
+    const third = await staff('tele_caller_lc');
+    await ask(exec, third.employee.id, '2035-11-21');
+    const forOthersOnSheet = async () => {
+      const { warnings } = await asPrincipal(exec, (ctx) =>
+        checkSalarySheetMonth(ctx, { entityId: E, month: '2035-11' }),
+      );
+      return warnings.leaveAsked.find((p) => p.employeeId === third.employee.id)?.forOthers;
+    };
     // One other approver is enough to be asked.
     await withOnlyApprovers([exec, gm], async () => {
+      expect(await forOthersOnSheet()).toBe(true);
       expect((await failure(exec, approveLeave, { id: alone.id })).reason).toBe(
         'leave_second_approver',
       );
@@ -862,6 +895,7 @@ describe('hr.leave.approve: leave HR asked for needs a second person', () => {
       );
       const { toDecide } = await asPrincipal(exec, (ctx) => getLeaveScreen(ctx));
       expect(toDecide.find((r) => r.id === alone.id)?.canApprove).toBe(true);
+      expect(await forOthersOnSheet()).toBe(false);
       await expect(run(exec, approveLeave, { id: alone.id })).resolves.toMatchObject({
         state: 'approved',
       });
@@ -975,12 +1009,16 @@ describe('hr.employee.sign_in_changed: the leave follows the person', () => {
       managerId: employee.managerId,
       shiftId: employee.shiftId,
       joinedOn: employee.joinedOn,
+      seen: EmployeeFormFacts.parse(employee),
       ...more,
     });
   const signInEvents = (employeeId: string) => eventsOf('hr.employee.sign_in_changed', employeeId);
 
   it('linked late, corrected to another person, and taken away; leave gone by stays off', async () => {
-    const [first, second] = [await person('field_engineer'), await person('field_engineer')];
+    // The board shows 200 engineers by name, and every suite's people stay in the company: names
+    // that come first keep these two on it.
+    const onBoard = () => person('field_engineer', [E], '0 Withdraw suite engineer');
+    const [first, second] = [await onBoard(), await onBoard()];
     const helper = await onStaff('Linked late', { joinedOn: '2020-01-01' });
     // A leave long over, and one to come.
     const past = await approved(helper.id, '2021-03-01', '2021-03-02');

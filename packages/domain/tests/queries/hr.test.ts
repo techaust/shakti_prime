@@ -1,4 +1,5 @@
 import {
+  newId,
   type EmployeeDto,
   type LeaveRequestDto,
   type LeaveTypeDto,
@@ -12,6 +13,7 @@ import {
   closeDb,
   createTestPrincipal,
   createTestUser,
+  asMigrator,
   testTag,
 } from '@shakti/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -41,7 +43,7 @@ import { asRead, holidayReadAt } from '../fixtures/as-read';
 
 const E = 3;
 const OTHER = 4;
-const TAG = testTag(6);
+const TAG = testTag(12);
 const NOW = new Date();
 
 let hr: Principal;
@@ -228,8 +230,8 @@ describe('getEmployee', () => {
     expect(sheet.managerName).toBe(`Lead ${TAG}`);
     expect(sheet.balances).toEqual(
       expect.arrayContaining([
-        { leaveTypeId: casual.id, leaveTypeName: casual.name, days: 8 },
-        { leaveTypeId: unused.id, leaveTypeName: unused.name, days: 0 },
+        { leaveTypeId: casual.id, leaveTypeName: casual.name, isPaid: true, days: 8 },
+        { leaveTypeId: unused.id, leaveTypeName: unused.name, isPaid: false, days: 0 },
       ]),
     );
     expect(sheet.requests.map((r) => r.state)).toEqual(['requested', 'approved']);
@@ -261,10 +263,27 @@ describe('getEmployee', () => {
     await run(hr, setLeaveType, { ...asRead(archived), archived: true });
     const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: helper.id }));
     expect(sheet.employee.userId).toBeNull();
-    expect(sheet.balances.map((b) => b.leaveTypeId)).toContain(archived.id);
+    expect(sheet.balances.find((b) => b.leaveTypeId === archived.id)).toMatchObject({
+      isPaid: false,
+      days: 2,
+    });
     const offered = sheet.leaveTypes.map((t) => t.id);
     expect(offered).toEqual(expect.arrayContaining([casual.id, unused.id]));
     expect(offered).not.toContain(archived.id);
+  });
+
+  it('says how many changes and leaves there are when it reads the newest 50', async () => {
+    const long = await employee('Long');
+    await asMigrator(
+      (m) => m`insert into leave_balances (id, entity_id, employee_id, leave_type_id, kind, days,
+                                           reason, created_by)
+               select x.id, ${E}, ${long.id}, ${casual.id}, 'grant', 1, 'Test grant',
+                      ${hr.id}
+                 from unnest(${Array.from({ length: 53 }, () => newId())}::uuid[]) x(id)`,
+    );
+    const sheet = await asPrincipal(hr, (ctx) => getEmployee(ctx, { id: long.id }));
+    expect(sheet.movements).toHaveLength(50);
+    expect(sheet).toMatchObject({ movementCount: 53, requestCount: 0, requests: [] });
   });
 
   it('gives the phone to HR alone: a team lead and the GM read the record without it', async () => {

@@ -31,9 +31,10 @@ export async function peopleOnStaff(
 export async function peopleGone(
   tx: RequestTx,
   users: readonly { id: string; status: string }[],
+  now: Date = new Date(),
 ): Promise<ReadonlySet<string>> {
   const closed = users.filter((u) => u.status === 'offboarded').map((u) => u.id);
-  const back = await peopleOnStaff(tx, closed);
+  const back = await peopleOnStaff(tx, closed, now);
   return new Set(closed.filter((id) => !back.has(id)));
 }
 

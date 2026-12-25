@@ -3,8 +3,9 @@ import {
   asMigrator,
   createTestPrincipal,
   createTestUser,
+  inLetters,
   principalFor,
-  testPhone,
+  testPhoneEnding,
   testTag,
   tierId,
 } from '@shakti/db/testing';
@@ -108,7 +109,9 @@ export async function seedMarginsData(caps: {
     other: newId(),
   };
   const payees = { released: '', waiting: '', partner: newId() };
-  const partnerPhone = testPhone();
+  // Its last four digits are looked for where no phone may be: four digits that no year (2200 to
+  // 2899), day or amount of this fixture holds, since a random four could be the year's.
+  const partnerPhone = testPhoneEnding('7391');
   const fy = `${String(year)}-${String((year + 1) % 100).padStart(2, '0')}`;
   const at = (day: number, month = 6) =>
     `${String(year)}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}T12:00:00+05:30`;
@@ -140,7 +143,7 @@ export async function seedMarginsData(caps: {
                                      place_of_supply_state, supply_kind, state, subtotal, cgst, sgst,
                                      igst, tax_total, round_off, grand_total, confirmed_at,
                                      confirmed_by, created_by)
-          values (${id}, ${e}, ${`MRG/${tag}/${id.slice(-6)}`}, ${fy}, ${account}, ${type},
+          values (${id}, ${e}, ${`MRG/${tag}/${inLetters(id.slice(-6))}`}, ${fy}, ${account}, ${type},
                   ${tierId('dealer')}, '08', 'intra', 'dispatched', 10000, 0, 0, 0, 0, 0, 10000,
                   ${confirmedAt}, ${by}, ${by})`;
       await order(jobs.j1, E, farm, 'farm', at(5));
@@ -162,7 +165,7 @@ export async function seedMarginsData(caps: {
         projects[job] = project;
         await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id,
                                        segment, scheme, flow, owner_id, created_by)
-          values (${project}, ${e}, ${`MRGP/${tag}/${project.slice(-6)}`}, ${fy}, ${job},
+          values (${project}, ${e}, ${`MRGP/${tag}/${inLetters(project.slice(-6))}`}, ${fy}, ${job},
                   ${e === E ? farm : farmOther}, ${segment}, 'none', 'standard', ${by}, ${by})`;
       }
 
@@ -210,7 +213,7 @@ export async function seedMarginsData(caps: {
                    alter_id, type, type_name, voucher_no, voucher_date, amount, is_cancelled,
                    is_optional, payload_json, state, state_changed_at, received_at, updated_at)
           values (${id}, ${e}, ${`Margins ${tag}`}, ${connector}, ${id}, 1, ${kind}, ${kind},
-                  ${`MRGV/${tag}/${id.slice(-6)}`}, ${`${String(year)}-06-28`}, ${gross}, false,
+                  ${`MRGV/${tag}/${inLetters(id.slice(-6))}`}, ${`${String(year)}-06-28`}, ${gross}, false,
                   false,
                   ${tx.json({
                     ledgerEntries: [

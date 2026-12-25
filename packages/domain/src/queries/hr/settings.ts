@@ -23,7 +23,7 @@ export async function countShiftPeople(ctx: QueryContext): Promise<ShiftPeopleDt
     with worked as (
       select e.shift_id, count(*)::int as people
         from employees e
-       where e.active
+       where app.on_staff(e.left_on)
        group by e.shift_id)
     select coalesce((select jsonb_agg(jsonb_build_object(
                               'shiftId', s.id, 'people', coalesce(w.people, 0)) order by s.id)

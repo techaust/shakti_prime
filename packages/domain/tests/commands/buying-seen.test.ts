@@ -1,4 +1,4 @@
-// What the pages of a purchase order, a vendor and an import showed (AGENTS.md §5, "What the page
+// What the pages of a purchase order, a vendor, an item's reorder level and an import showed (AGENTS.md §5, "What the page
 // showed"), each press held to it by two people on two connections, in both orders: the first
 // change still open, then saved or taken back. And what a press does with a mark or a rate that is
 // not the writer's own: a preferred mark another vendor holds, and the rates of a draft whose writer
@@ -24,10 +24,11 @@ import {
   createPurchaseOrder,
   updatePurchaseOrder,
 } from '../../src/commands/procurement/orders';
+import { setReorderRule } from '../../src/commands/procurement/reorder';
 import { setItemVendor, setVendorContacts } from '../../src/commands/procurement/vendor-links';
 import { archiveVendor, createVendor, updateVendor } from '../../src/commands/procurement/vendors';
 import { getImportJob } from '../../src/queries/imports/import-queries';
-import { getPurchaseOrder } from '../../src/queries/procurement/order-queries';
+import { getPurchaseOrder, listReorderRules } from '../../src/queries/procurement/order-queries';
 import { getItemVendorFacts, getVendor } from '../../src/queries/procurement/vendor-queries';
 import { readBefore, toldOf } from '../as-read-press';
 import { heldCommand, meets } from '../held-command';
@@ -164,6 +165,7 @@ async function everything(ids: readonly string[]) {
       await m`select * from vendor_contacts where vendor_id = any(${all}::uuid[]) order by id`,
     links: await m`select * from item_vendors
                     where vendor_id = any(${all}::uuid[]) or item_id = any(${all}::uuid[]) order by id`,
+    rules: await m`select * from reorder_rules where item_id = any(${all}::uuid[]) order by id`,
     imports: await m`select * from import_jobs where id = any(${all}::uuid[]) order by id`,
     rows: await m`select * from import_rows where job_id = any(${all}::uuid[]) order by job_id, row_no`,
     events: await m`select id from outbox_events where aggregate_id = any(${all}) order by id`,
@@ -214,6 +216,37 @@ interface Pressed {
   changed: (first: 'mine' | 'theirs') => string[];
   /** The press of the page as it was told, where the record still takes one. */
   over?: boolean;
+}
+
+/** The reorder level of an item nobody else uses, first with the rules given. */
+async function levelOf(rules: readonly { level: string; qty: string }[]): Promise<Pressed> {
+  const itemId = newId();
+  await asMigrator(
+    (m) => m`insert into items (id, sku, name, category, hsn, unit, is_active) values
+      (${itemId}, ${`SEEN-${tag}-${next()}`}, ${`Seen wire ${tag}`}, 'cable', '8544', 'metre', true)`,
+  );
+  const key = { entityId: 1, itemId, warehouseId: f.hub };
+  const none = { reorderLevel: null, reorderQty: null };
+  for (const { level, qty } of rules)
+    await press(mine, setReorderRule, { ...key, reorderLevel: level, reorderQty: qty, seen: none });
+  return {
+    ids: [itemId],
+    page: async (ctx) => {
+      const [rule] = await listReorderRules(ctx, { entityId: 1, itemId });
+      return rule === undefined
+        ? none
+        : { reorderLevel: rule.reorderLevel, reorderQty: rule.reorderQty };
+    },
+    people: [mine, theirs],
+    command: setReorderRule,
+    input: (who, seen) => ({
+      ...key,
+      reorderLevel: who === 'mine' ? '10' : '20',
+      reorderQty: who === 'mine' ? '100' : '200',
+      seen,
+    }),
+    changed: () => ['reorderLevel', 'reorderQty'],
+  };
 }
 
 const cases: Readonly<Record<string, () => Promise<Pressed>>> = {
@@ -306,6 +339,9 @@ const cases: Readonly<Record<string, () => Promise<Pressed>>> = {
       changed: () => ['preferredVendor'],
     };
   },
+  // The first rule of a hub, which has no row to wait for, and one that stands.
+  'procurement.reorder_rule.set': () => levelOf([]),
+  'procurement.reorder_rule.set (one that stands)': () => levelOf([{ level: '5', qty: '50' }]),
   'imports.job.map': async () => {
     const jobId = await checkedImport();
     return {

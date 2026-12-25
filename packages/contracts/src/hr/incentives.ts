@@ -204,9 +204,20 @@ export type CopyPartnerAccrualInput = z.input<typeof CopyPartnerAccrualInput>;
 export const IncentiveMoveOutcome = z.object({ moved: z.number().int().min(0) }).strict();
 export type IncentiveMoveOutcome = z.infer<typeof IncentiveMoveOutcome>;
 
+/** What the page said the confirmation pays out: to how many people and partners, and how much. */
+export const IncentiveMonthAsRead = z.object({
+  people: z.number().int().min(0),
+  amount: MoneySchema,
+});
+export type IncentiveMonthAsRead = z.infer<typeof IncentiveMonthAsRead>;
+
 /** `hr.incentive.confirm_month`: HR confirms a closed month's statement for the company. */
 export const ConfirmIncentiveMonthInput = z
-  .object({ entityId: EntityIdSchema, month: IncentiveMonthSchema })
+  .object({
+    entityId: EntityIdSchema,
+    month: IncentiveMonthSchema,
+    seen: IncentiveMonthAsRead.strict(),
+  })
   .strict();
 export type ConfirmIncentiveMonthInput = z.input<typeof ConfirmIncentiveMonthInput>;
 

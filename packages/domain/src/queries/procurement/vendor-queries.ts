@@ -6,7 +6,11 @@ import {
   FindVendorsNamedInput,
   GetItemVendorFactsInput,
   GetVendorInput,
+  ItemRefInput,
+  ItemSuppliersDto,
   ItemVendorAsRead,
+  ItemVendorRatesDto,
+  ListItemVendorsInput,
   ListVendorsInput,
   VendorListPageDto,
   VendorSheetDto,
@@ -15,9 +19,10 @@ import {
   type CompareRowDto,
   type ItemCategory,
   type ItemUnit,
+  type ItemVendorRateDto,
 } from '@shakti/contracts';
 import { schema, type RequestContext } from '@shakti/db';
-import { and, asc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { decodeCursor, encodeCursor, parseQueryInput } from '../parse-input';
 import { containsPattern } from '../search-text';
@@ -162,6 +167,30 @@ interface CellRow extends Record<string, unknown> {
 }
 
 /**
+ * A quote a company can use on `today`, over the alias `q` (vendor_quotes): the group's or the
+ * company's, of an active vendor, not withdrawn, started, and live or ended at most `expiredDays`
+ * ago. Row security narrows them again.
+ */
+function usableQuote(entityId: number, today: string, expiredDays: number): SQL {
+  return sql`(q.entity_id is null or q.entity_id = ${entityId})
+      and q.withdrawn_at is null
+      and q.valid_from <= ${today}::date
+      and q.valid_until >= ${today}::date - ${expiredDays}::int
+      and exists (select 1 from vendors v where v.id = q.vendor_id and v.is_active)`;
+}
+
+/** Marks the lowest rate of an item's live quotes; every quote at that rate is lowest. */
+function markLowest(live: { rate: string; isLowest: boolean }[]): void {
+  const first = live[0];
+  if (first === undefined) return;
+  const lowest = live.reduce(
+    (min, c) => (rateUnits(c.rate) < min ? rateUnits(c.rate) : min),
+    rateUnits(first.rate),
+  );
+  for (const c of live) c.isLowest = rateUnits(c.rate) === lowest;
+}
+
+/**
  * Procurement › Compare: for one company, the items of a category down and the vendors with a
  * quote across, a page of `COMPARE_PAGE_ITEMS` items at a time by name. The database chooses each
  * cell (review M6): of an active vendor's quotes for the item (the group's or the company's, not
@@ -184,13 +213,8 @@ export async function readQuoteComparison(
   }
   const today = quoteDay(now);
   const after = input.cursor === undefined ? undefined : decodeCursor(CompareCursor, input.cursor);
-  // The quotes a cell may show: the group's or the company's, of an active vendor, not withdrawn,
-  // started, and live or ended within the window. Row security narrows them again.
-  const shown = sql`(q.entity_id is null or q.entity_id = ${input.entityId})
-      and q.withdrawn_at is null
-      and q.valid_from <= ${today}::date
-      and q.valid_until >= ${today}::date - ${COMPARE_EXPIRED_DAYS}::int
-      and exists (select 1 from vendors v where v.id = q.vendor_id and v.is_active)`;
+  // The quotes a cell may show: live, or ended within the window.
+  const shown = usableQuote(input.entityId, today, COMPARE_EXPIRED_DAYS);
   const rows = (await ctx.tx.execute(sql`
     with page as (
       select i.id, i.sku, i.name, i.category, coalesce(i.purchase_unit, i.unit) as unit
@@ -261,16 +285,7 @@ export async function readQuoteComparison(
       fileId: r.fileId,
     });
   }
-  for (const item of items.values()) {
-    const live = item.cells.filter((c) => c.status === 'live');
-    const first = live[0];
-    if (first === undefined) continue;
-    const lowest = live.reduce(
-      (min, c) => (rateUnits(c.rate) < min ? rateUnits(c.rate) : min),
-      rateUnits(first.rate),
-    );
-    for (const c of live) c.isLowest = rateUnits(c.rate) === lowest;
-  }
+  for (const item of items.values()) markLowest(item.cells.filter((c) => c.status === 'live'));
 
   return CompareQuotesDto.parse({
     entityId: input.entityId,
@@ -282,4 +297,73 @@ export async function readQuoteComparison(
     rows: [...items.values()],
     nextCursor: lastItem === undefined ? null : encodeCursor({ name: lastName, id: lastItem }),
   });
+}
+
+/** Vendors of one item, at most: far more than any item has. */
+const ITEM_VENDOR_LIMIT = 100;
+
+/**
+ * Who supplies one item, the preferred vendor first (vs-stock, the item's page): active vendors
+ * with the days their record says, for every reader of the vendor master. `vendor_quotes` is not
+ * read, so no rate can reach the answer.
+ */
+export async function listItemVendors(
+  ctx: QueryContext,
+  rawInput: unknown,
+): Promise<ItemSuppliersDto> {
+  assertVendorReader(ctx.principal);
+  const input = parseQueryInput(ListItemVendorsInput, rawInput, 'procurement.item.vendors');
+  const v = schema.vendors;
+  const iv = schema.itemVendors;
+  const vendors = await ctx.tx
+    .select({
+      vendorId: v.id,
+      vendorName: v.name,
+      vendorItemCode: iv.vendorItemCode,
+      isPreferred: iv.isPreferred,
+      leadTimeDays: v.leadTimeDays,
+    })
+    .from(iv)
+    .innerJoin(v, eq(v.id, iv.vendorId))
+    .where(and(eq(iv.itemId, input.itemId), eq(v.isActive, true)))
+    .orderBy(desc(iv.isPreferred), asc(v.name), asc(v.id))
+    .limit(ITEM_VENDOR_LIMIT);
+  return ItemSuppliersDto.parse({ itemId: input.itemId, vendors });
+}
+
+/**
+ * Every live quote for one item that a company can use, lowest rate first, for a holder of
+ * `procurement.rate.read` (vs-stock, the item's page). Which quotes count and which is lowest are
+ * the comparison's own rules (`usableQuote()`, `markLowest()`).
+ */
+export async function listItemVendorRates(
+  ctx: QueryContext,
+  rawInput: unknown,
+  now: Date = new Date(),
+): Promise<ItemVendorRatesDto> {
+  assertRateReader(ctx.principal);
+  const input = parseQueryInput(ItemRefInput, rawInput, 'procurement.item.rates');
+  if (!ctx.entityIds.includes(input.entityId)) {
+    throw new DomainError('forbidden', 'entity outside the request scope', {
+      entityId: input.entityId,
+    });
+  }
+  const asOf = quoteDay(now);
+  const [item] = (await ctx.tx.execute(sql`
+    select unit from items where id = ${input.itemId}`)) as unknown as { unit: string }[];
+  if (item === undefined) {
+    throw new DomainError('not_found', 'item not found', { reason: 'stock_item_missing' });
+  }
+  const quotes = (await ctx.tx.execute(sql`
+    select q.id as "quoteId", q.vendor_id as "vendorId", v.name as "vendorName",
+           q.entity_id as "entityId", q.rate::text as rate, q.moq::text as moq,
+           q.lead_time_days as "leadTimeDays", q.valid_until::text as "validUntil"
+      from vendor_quotes q
+      join vendors v on v.id = q.vendor_id
+     where q.item_id = ${input.itemId} and ${usableQuote(input.entityId, asOf, 0)}
+     order by q.rate, v.name, q.valid_until desc, q.id
+     limit ${ITEM_VENDOR_LIMIT}`)) as unknown as Omit<ItemVendorRateDto, 'isLowest'>[];
+  const rates = quotes.map((q) => ({ ...q, isLowest: false }));
+  markLowest(rates);
+  return ItemVendorRatesDto.parse({ ...input, unit: item.unit, asOf, rates });
 }

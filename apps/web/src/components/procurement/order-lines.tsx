@@ -9,6 +9,7 @@ import type { ReactNode } from 'react';
 import { vendorHref } from '../../screens/buying-links';
 import { lastEnded } from '../../screens/ended-quote';
 import { formatDate, formatRupees } from '../../screens/format';
+import { rupeesOfRate } from '../../screens/inventory';
 import { itemLine, lineBox, shownRate, type DraftLine } from '../../screens/order-draft';
 import {
   lineWrong,
@@ -204,7 +205,7 @@ function OrderLines({
                   quote !== undefined ? (
                     <>
                       {t.rich(line.taken?.id === quote.id ? 'quoteTaken' : 'quoteIs', {
-                        rate: formatRupees(quote.rate),
+                        rate: formatRupees(rupeesOfRate(quote.rate)),
                         until: formatDate(quote.validUntil),
                         date: wholeDay,
                       })}

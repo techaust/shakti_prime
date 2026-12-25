@@ -122,6 +122,17 @@ describe('OrderForm', () => {
     expect(none).not.toMatch(/rate|quote|amount/i);
   });
 
+  it('says a quote of three or four decimals to the paisa, as Stock does', async () => {
+    const rated = (rate: string) =>
+      render({
+        sheet: { ...sheet, quotes: quotes.map((q) => ({ ...q, rate })) } as VendorSheet,
+        itemId: 'cable',
+      });
+    const words = async (rate: string) => (await rated(rate)).replaceAll(/<[^>]*>/g, '');
+    expect(await words('41.3456')).toContain('The vendor quotes ₹41.35, valid until');
+    expect(await words('0.4250')).toContain('The vendor quotes ₹0.43, valid until');
+  });
+
   it('keeps a draft’s lines and vendor when what the vendor supplies could not be read', async () => {
     const line = { itemId: 'cable', name: 'Cable 6 sq mm', sku: 'CAB-006', unit: 'metre' } as const;
     const saved = draft('south').draft;

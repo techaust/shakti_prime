@@ -22,7 +22,7 @@ import { whatsappTemplates, whatsappThreads } from './whatsapp';
  * Written by an Executive in Settings › WhatsApp templates (`messaging.milestone.set`,
  * `messaging.templates.write:all`), read by every principal acting in the company. A milestone
  * whose template is not approved is held, not sent; `is_active` false stops it without losing the
- * map. Each later phase adds only the handler of its milestone's event.
+ * map, and stops one that never had a template. Each later phase adds only the handler of its milestone's event.
  */
 export const whatsappMilestones = pgTable(
   'whatsapp_milestones',
@@ -32,7 +32,7 @@ export const whatsappMilestones = pgTable(
       .notNull()
       .references(() => entities.id),
     milestone: text('milestone').notNull(),
-    templateId: uuid('template_id').notNull(),
+    templateId: uuid('template_id'),
     isActive: boolean('is_active').notNull().default(true),
     ...timestamps,
     ...actorsRequired,
@@ -48,6 +48,10 @@ export const whatsappMilestones = pgTable(
     check(
       'whatsapp_milestones_milestone_check',
       sql`${t.milestone} in ('quote_sent', 'order_confirmed', 'dispatched', 'visit_booked', 'visit_reminder', 'visit_cancelled', 'installed', 'payment_due', 'handover_kit')`,
+    ),
+    check(
+      'whatsapp_milestones_active_check',
+      sql`${t.templateId} is not null or not ${t.isActive}`,
     ),
     index('whatsapp_milestones_template_idx').on(t.templateId),
   ],

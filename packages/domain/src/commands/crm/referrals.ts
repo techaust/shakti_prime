@@ -4,14 +4,16 @@ import {
   DomainError,
   ReferralPartnerRowDto,
   newId,
+  OpenCommissionRuleAsRead,
   ReferralPartnerDto,
   SetCommissionRuleInput,
   SetReferralPartnerInput,
   type ChangedThing,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
-import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { changedMeanwhile, lastChangers, lockSetting } from '../../command/changed-meanwhile';
+import { assertAsRead, lastChangeOf } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import { commitAccountBatch } from '../../imports/commit-accounts';
@@ -221,7 +223,8 @@ export const createReferralPartner = defineCommand({
  * `crm.commission_rule.set` (workshop CRM-5): a partner's commission rule, or the group default,
  * from a date. Commission rules carry no company, so only a request acting for every company may
  * set one (the shared set-up rule). The rule that was open-ended until then counts for the last
- * time on the day before the new one starts; any other overlap is refused by the table's exclusion
+ * time on the day before the new one starts, and is the one the page showed (`seen`); any other
+ * overlap is refused by the table's exclusion
  * constraint, so no day has two rules. No rule exists until the workshop answers; accruals are made
  * when an order is confirmed.
  *
@@ -254,23 +257,28 @@ export const setCommissionRule = defineCommand({
         });
       }
     }
+    // Two people who set a rule of one partner take turns: the second is held to the first one's.
+    const turn = `crm.commission_rule:${input.partnerId ?? 'all'}`;
+    await ctx.tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`);
     const samePartner =
       input.partnerId === null ? isNull(cr.partnerId) : eq(cr.partnerId, input.partnerId);
     const actor = ctx.principal.id;
     const [open] = await ctx.tx
-      .select({ id: cr.id })
+      .select()
       .from(cr)
-      .where(
-        and(
-          samePartner,
-          isNull(cr.archivedAt),
-          isNull(cr.effectiveTo),
-          lt(cr.effectiveFrom, input.effectiveFrom),
-        ),
-      )
+      .where(and(samePartner, isNull(cr.archivedAt), isNull(cr.effectiveTo)))
       .limit(1)
       .for('update');
-    if (open) {
+    if (input.seen !== undefined) {
+      await assertAsRead(ctx, {
+        seen: input.seen,
+        now: { openRule: open ?? null },
+        dto: OpenCommissionRuleAsRead,
+        by: open === undefined ? {} : lastChangeOf([open]),
+      });
+    }
+    // One that starts later than the new rule, or with it, is an overlap the table refuses.
+    if (open !== undefined && open.effectiveFrom < input.effectiveFrom) {
       await ctx.tx
         .update(cr)
         .set({ effectiveTo: input.effectiveFrom, updatedBy: actor })

@@ -409,3 +409,74 @@ describe('a claim sent for approval', () => {
     expect(await engine.waitingCommands()).toEqual([]);
   });
 });
+
+describe('a change of a claim the office holds to what it began from', () => {
+  const spend = (description: string, receiptFileId: string | null = null) => ({
+    id: officeId(),
+    category: 'fuel' as const,
+    spentOn: '27-11-2026',
+    amount: '640',
+    description,
+    receiptFileId,
+    projectId: null,
+  });
+  const wordsAt = (office: FakeOffice, id: string) =>
+    (office.records.get(id)?.record.lines as { description: string }[]).map((l) => l.description);
+
+  it('names a receipt as the office knows it, also when it was just sent from this phone', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const receipt = await keepReceipt(engine, {
+      entityId: ENTITY,
+      photo: photo('diesel'),
+      at: new Date(office.now()).toISOString(),
+    });
+    const localPhotos = new Set([receipt]);
+    const claim = { id: officeId(), entityId: ENTITY };
+    const [diesel, tea] = [spend('Diesel', receipt), spend('Tea')];
+    const save = (known: boolean, lines: DraftClaim['lines'], from?: DraftClaim['lines']) =>
+      saveClaim(
+        engine,
+        { ...claim, known, lines },
+        { submit: false, localPhotos, ...(from === undefined ? {} : { from }) },
+      );
+    // The claim with its photo, then that spend taken off for another, before the phone has heard of
+    // the first: only what the change began from names the photo.
+    await save(false, [diesel]);
+    await save(true, [tea], [diesel]);
+    await engine.syncOnce();
+    expect(await engine.toCheck()).toEqual([]);
+    expect(wordsAt(office, claim.id)).toEqual(['Tea']);
+    const seen = office.pushes.flat().find((c) => c.name === 'finance.expense.claim.update')?.input
+      .seen as { lines: { receiptFileId: string }[] };
+    expect(seen.lines[0]?.receiptFileId).not.toBe(receipt);
+  });
+
+  it('that was made anew over another is sent as a change once the person chose it', async () => {
+    const office = fakeOffice();
+    const engine = phone(office);
+    const claim = { id: officeId(), entityId: ENTITY };
+    office.put('expense_claims', claim.id, {
+      entityId: ENTITY,
+      state: 'draft',
+      total: '90.00',
+      submittedAt: null,
+      rejectionReason: null,
+      createdAt: new Date(office.now()).toISOString(),
+      lines: [{ ...spend('Toll'), spentOn: '2026-11-27', amount: '90.00', overLimit: false }],
+    });
+    await saveClaim(
+      engine,
+      { ...claim, known: false, lines: [spend('Diesel')] },
+      { submit: false, localPhotos: new Set() },
+    );
+    await engine.syncOnce();
+    const [crossed] = await engine.toCheck();
+    expect(crossed).toMatchObject({ status: 'conflict', reason: 'field_newer_on_server' });
+    expect(wordsAt(office, claim.id)).toEqual(['Toll']);
+    await engine.resolve(crossed?.id ?? '', 'mine');
+    await engine.syncOnce();
+    expect(await engine.toCheck()).toEqual([]);
+    expect(wordsAt(office, claim.id)).toEqual(['Diesel']);
+  });
+});

@@ -68,11 +68,20 @@ export const MILESTONE_DUE_DAYS_MAX = 365;
 export const MilestoneStepSchema = z
   .object({
     key: MilestoneKeySchema,
-    label: z.string().trim().min(MILESTONE_LABEL_MIN).max(MILESTONE_LABEL_MAX),
+    label: z
+      .string()
+      .trim()
+      .min(MILESTONE_LABEL_MIN, { error: 'payment_name_invalid' })
+      .max(MILESTONE_LABEL_MAX, { error: 'payment_name_invalid' }),
     percent: PercentSchema.nullable(),
     amount: MoneySchema.nullable(),
     dueRule: MilestoneDueRuleSchema,
-    dueDays: z.number().int().min(1).max(MILESTONE_DUE_DAYS_MAX).nullable(),
+    dueDays: z
+      .number({ error: 'payment_days_invalid' })
+      .int({ error: 'payment_days_invalid' })
+      .min(1, { error: 'payment_days_invalid' })
+      .max(MILESTONE_DUE_DAYS_MAX, { error: 'payment_days_invalid' })
+      .nullable(),
     loanGate: MilestoneLoanGateSchema,
   })
   .strict()
@@ -81,11 +90,11 @@ export const MilestoneStepSchema = z
     path: ['percent'],
   })
   .refine((s) => s.percent === null || Number(s.percent) > 0, {
-    error: 'a percentage above zero',
+    error: 'payment_share_invalid',
     path: ['percent'],
   })
   .refine((s) => s.amount === null || Number(s.amount) > 0, {
-    error: 'an amount above zero',
+    error: 'payment_amount_invalid',
     path: ['amount'],
   })
   .refine((s) => (s.dueRule === 'days_after_invoice') === (s.dueDays !== null), {
@@ -109,12 +118,12 @@ export const MilestoneStepsSchema = z
     error: 'each step has its own key',
   })
   .refine((steps) => steps.at(-1)?.percent !== null, {
-    error: 'the last step is a percentage, which takes what is left',
+    error: 'last_payment_not_share',
   })
   .refine(
     (steps) =>
       steps.reduce((sum, s) => sum + (s.percent === null ? 0 : hundredths(s.percent)), 0) === 10000,
-    { error: 'the percentages add up to 100' },
+    { error: 'payment_shares_not_whole' },
   );
 export type MilestoneSteps = z.infer<typeof MilestoneStepsSchema>;
 

@@ -228,8 +228,8 @@ async function handedOver(): Promise<Project> {
   const order = nextId();
   const project = nextId();
   const report = nextId();
-  const projectNo = `HK/PRJ/2098-99/${inLetters(project.slice(-4))}`;
-  const customer = `Handover kit customer ${inLetters(project.slice(-4))}`;
+  const projectNo = `HK/PRJ/2098-99/${inLetters(project.slice(-8))}`;
+  const customer = `Handover kit customer ${inLetters(project.slice(-8))}`;
   const reportKey = uploadKey(ENTITY, 'customer_document', report, 'image/png');
   const png = await sharp({
     create: { width: 4, height: 4, channels: 3, background: { r: 240, g: 240, b: 240 } },
@@ -249,7 +249,7 @@ async function handedOver(): Promise<Project> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, site_id, tier_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${ENTITY}, ${`HK/SO/2098-99/${inLetters(order.slice(-4))}`}, '2098-99', ${account},
+        values (${order}, ${ENTITY}, ${`HK/SO/2098-99/${inLetters(order.slice(-8))}`}, '2098-99', ${account},
                 'household', ${site}, ${tierId('dealer')}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0,
                 now(), ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, site_id,

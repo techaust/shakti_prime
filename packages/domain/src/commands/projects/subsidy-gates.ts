@@ -3,12 +3,14 @@ import {
   DomainError,
   RejectSubsidyGateInput,
   SubsidyFlowDto,
+  SubsidyGateAsRead,
   SubsidyGateInput,
   type SubsidyGateKey,
   type SubsidyGateState,
 } from '@shakti/contracts';
 import { schema } from '@shakti/db';
 import { and, eq } from 'drizzle-orm';
+import { assertAsRead } from '../../command/as-read';
 import type { CommandContext } from '../../command/context';
 import { defineCommand } from '../../command/define-command';
 import {
@@ -289,7 +291,8 @@ export const resubmitSubsidyGate = defineCommand({
  * sanctioned load not recorded), nothing is approved. The day of the answer, when it is given, is
  * written on the application first, that one field with its own audit row; the load, when it is
  * given, is held against the one the gate was sent with, frozen since then
- * (`sanctioned_load_under_review`).
+ * (`sanctioned_load_under_review`). Papers returned and sent again since the page was read (`seen`)
+ * are read first: another load may have gone with them.
  */
 export const approveSubsidyGate = defineCommand({
   name: 'projects.subsidy.gate.approve',
@@ -300,7 +303,16 @@ export const approveSubsidyGate = defineCommand({
   output: SubsidyFlowDto,
   auditFields: [...GATE_AUDIT_FIELDS, ...ANSWER_AUDIT_FIELDS],
   constraintReasons: SUBSIDY_CONSTRAINT_REASONS,
-  async handler(ctx, input) {
+  async handler(ctx, { seen, ...input }) {
+    if (seen !== undefined) {
+      const { gate: read } = await lockGate(ctx, input.entityId, input.gateId);
+      await assertAsRead(ctx, {
+        seen,
+        now: { submittedAt: read.submittedAt?.toISOString() ?? null },
+        dto: SubsidyGateAsRead,
+        by: { id: read.submittedBy, at: read.submittedAt },
+      });
+    }
     const moved = await moveGate(ctx, input, 'approve');
     const gate = moved.gate.gate as SubsidyGateKey;
     await recordAnswer(ctx, moved.gate, gate, input);

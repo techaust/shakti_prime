@@ -6,16 +6,22 @@ import { useTranslations } from 'next-intl';
 import { reactivateUser } from '../../actions/admin';
 import { useAct } from './use-act';
 
-/** Opens the sign-in of somebody back on the staff list. Drawn for one opening. */
+/**
+ * Opens a sign-in that was closed: of somebody back on the staff list, and from a person's own page.
+ * Drawn for one opening.
+ */
 export function ReactivateQuestion({
   userId,
   name,
+  left = false,
   returnFocusTo,
   onClose,
   onDone,
 }: {
   userId: string;
   name: string;
+  /** No staff list has them, which is said, since HR puts them back on one. */
+  left?: boolean;
   returnFocusTo: ReturnFocusTo;
   onClose: () => void;
   onDone: () => void;
@@ -28,7 +34,7 @@ export function ReactivateQuestion({
       open
       onOpenChange={onClose}
       title={t('title', { name })}
-      detail={t('intro')}
+      detail={left ? `${t('intro')} ${t('left')}` : t('intro')}
       confirmLabel={t('submit')}
       keepLabel={common('cancel')}
       pending={pending}

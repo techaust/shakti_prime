@@ -142,6 +142,8 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'help.guide.request': { edition: HEX },
   // HR4: the stored workbook's SHA-256, recorded with a version of the sheet for the CA.
   'hr.salary_sheet.file.record': { sha256: HEX },
+  // The rows of the month as the check showed them, one word of 43 characters.
+  'hr.salary_sheet.issue': { 'seen.figures': TALLY_KEY },
   // DP1: a person's export, its stored archive's SHA-256.
   'privacy.export.record': { sha256: HEX },
   // fu-erase-own: the digest of what the last question before an erasure showed.
@@ -161,7 +163,10 @@ const EXEMPT_EXAMPLES: Record<string, Record<string, unknown>> = {
   'crm.referral_partner.set': { code: AADHAAR },
   'crm.referral_partner.create': { code: AADHAAR },
   'crm.commission_rule.set': { amount: AADHAAR },
-  'crm.contact.update': { email: `${MOBILE_91}@gmail.com` },
+  'crm.contact.update': {
+    email: `${MOBILE_91}@gmail.com`,
+    'seen.email': `${MOBILE_91}@gmail.com`,
+  },
   'admin.user.invite': { email: `${MOBILE_91}@gmail.com` },
   'notifications.push.subscribe': {
     endpoint: `https://fcm.googleapis.com/fcm/send/${AADHAAR}`,
@@ -230,10 +235,10 @@ const MASKED_ON_PURPOSE: readonly { command: string; path: string }[] = [
  * as the input schema parses it, comes through the masker unchanged.
  */
 const KEPT_EXAMPLES: readonly { command: string; path: string; value: unknown }[] = [
-  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
+  { command: 'org.entity.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
   { command: 'org.entity.update', path: 'bankDetails.ifsc', value: 'SBIN0001234' },
   { command: 'org.entity.update', path: 'pin', value: '302001' },
-  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z5' },
+  { command: 'crm.account.update', path: 'gstin', value: '08ABCDE1234F1Z0' },
   { command: 'tax.rate.set', path: 'hsn', value: '85414300' },
   { command: 'pricing.price.set', path: 'price', value: `${AADHAAR}.00` },
   { command: 'sales.dealer_terms.set', path: 'creditLimit', value: `${AADHAAR}.00` },

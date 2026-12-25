@@ -35,12 +35,12 @@ export function normaliseIndianPhone(raw: string): E164 | null {
 export const PhoneInputSchema = z
   .string()
   .trim()
-  .min(6)
-  .max(20)
+  .min(6, { error: 'phone_invalid' })
+  .max(20, { error: 'phone_invalid' })
   .transform((value, ctx) => {
     const e164 = normaliseIndianPhone(value);
     if (e164 === null) {
-      ctx.addIssue({ code: 'custom', message: 'phone is not a valid number' });
+      ctx.addIssue({ code: 'custom', message: 'phone_invalid' });
       return z.NEVER;
     }
     return e164;

@@ -326,7 +326,7 @@ describe('the demo data loader', () => {
       }
     }
 
-    // Team members: every demo account is switched off and its cached access dropped.
+    // People: every demo account is switched off and its cached access dropped.
     const users = await demoUsers();
     expect(users.map((u) => u.status)).toEqual(users.map(() => 'suspended'));
     expect(new Set(forgotten)).toEqual(new Set(users.map((u) => u.id)));

@@ -125,12 +125,12 @@ async function makeProject(entityId = E): Promise<string> {
       await tx`insert into sales_orders (id, entity_id, so_no, fy, account_id, account_type, tier_id, price_list_id,
                  place_of_supply_state, supply_kind, state, subtotal, cgst, sgst, igst, tax_total, round_off,
                  grand_total, confirmed_at, confirmed_by, created_by)
-        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-4)}`}, '2098-99', ${account}, 'farm',
+        values (${order}, ${entityId}, ${`QC/SO/2098-99/${order.slice(-8)}`}, '2098-99', ${account}, 'farm',
                 ${tierId('dealer')}, ${PRICE_LIST}, '08', 'intra', 'confirmed', 0, 0, 0, 0, 0, 0, 0, now(),
                 ${owner}, ${owner})`;
       await tx`insert into projects (id, entity_id, project_no, fy, sales_order_id, account_id, segment, scheme,
                  flow, owner_id, created_by)
-        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-4)}`}, '2098-99',
+        values (${project}, ${entityId}, ${`QC${entityId.toString()}/PRJ/2098-99/${project.slice(-8)}`}, '2098-99',
                 ${order}, ${account}, ${SEGMENT}, 'none', 'standard', ${entityId === E ? owner : otherManager.id},
                 ${owner})`;
       await tx`insert into project_milestones (id, entity_id, project_id, position, key) values

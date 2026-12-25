@@ -74,12 +74,15 @@ async function switchTo(page: Page, name: string): Promise<void> {
 async function ownPhone(page: Page): Promise<void> {
   await page.goto('/settings/profile');
   const section = page.locator('#dial-phone');
-  await expect(section.getByRole('heading', { name: 'Your phone for calls' })).toBeVisible();
+  await expect(section.getByRole('heading', { name: 'Your mobile numbers' })).toBeVisible();
   const field = await hydrated(section.getByLabel('Your phone number'));
-  await field.fill('98000 00191');
   await expectNoAxeViolations(page);
-  await section.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
+  // A number saved by an earlier journey is no change, and nothing is sent for it.
+  if ((await field.inputValue()) !== '+91 98000 00191') {
+    await field.fill('98000 00191');
+    await section.getByRole('button', { name: 'Save numbers' }).click();
+    await expect(page.getByText('Your phone for calls is saved.')).toBeVisible({ timeout: 30_000 });
+  }
   await expect(field).toHaveValue('+91 98000 00191');
 }
 
@@ -153,7 +156,7 @@ test.describe('click-to-dial as a tele-caller', () => {
     const section = page.locator('#dial-phone');
     const field = await hydrated(section.getByLabel('Your phone number'));
     await field.fill('12345');
-    await section.getByRole('button', { name: 'Save' }).click();
+    await section.getByRole('button', { name: 'Save numbers' }).click();
     await expect(
       section.getByText('Please check the phone number. Enter the 10-digit mobile number.'),
     ).toBeVisible();
