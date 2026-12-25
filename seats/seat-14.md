@@ -1,7 +1,15 @@
 seat: 14
 max_agents: 2
-updated: 25-12-2026 03:20 UTC
+updated: 25-12-2026 04:45 UTC
 note: The push from 23-12-2026 (seats protocol v2.2, seats/readme.md). Never stop while you wait: run wait.sh again on WAIT. Nothing hosted in any lane.
+
+lane: 1110
+role: review
+branch: feat/vs-customers
+run_file: docs/runs/phase7/vs-customers.md
+wait_for: none
+done_when: review: vs-customers done
+note: First in line once a place is free. Beside the frame's panels, opens when Customers is reported done. As a caller who looks a customer up with the phone at the ear, a Store Manager, a Team Lead, Accounts, of one company and two: a customer of two companies, two customers with one name, one merged, one erased, one who asked not to be called; who sees a number, a chat, a price, a colleague's customer, in every answer. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 
 lane: 1098
 role: build
@@ -18,14 +26,6 @@ run_file: docs/runs/phase7/fu-phone-empty.md
 wait_for: none
 done_when: report: fu-phone-empty done
 note: Start now. Moved here from seat 2, whose account waits for its limit; go on from what is pushed (cf23efa28). The app's part, now: fix/fu-phone-keeps is written and pushed, no need to wait for its report. The lead's word stands at the end of the report.
-
-lane: 909
-role: review
-branch: feat/vs-customers
-run_file: docs/runs/phase7/vs-customers.md
-wait_for: report: vs-customers done
-done_when: review: vs-customers done
-note: Beside the frame's panels, opens when Customers is reported done. As a caller who looks a customer up with the phone at the ear, a Store Manager, a Team Lead, Accounts, of one company and two: a customer of two companies, two customers with one name, one merged, one erased, one who asked not to be called; who sees a number, a chat, a price, a colleague's customer, in every answer. Then screen by screen beside the approved drawing and the 10/10 checklist, computer, 400 and 320 px, light and dark, twice the text, by keyboard, with no signal, with your own scores.
 
 lane: 1020
 role: review
