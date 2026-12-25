@@ -352,6 +352,11 @@ export const ProjectPapersDto = z
     stepKey: StepKeySchema.nullable(),
     neededNow: z.array(NeededPaperDto),
     neededLater: z.array(NeededPaperDto),
+    /**
+     * Of the current step and each later one, every paper it still lacks: also one that stands
+     * above under an earlier step, since an ask for the step's papers names them all.
+     */
+    missingOf: z.record(StepKeySchema, z.array(DocumentRequirementKeySchema)),
     /** The papers the reader may open, the newest first. */
     filed: z.array(FiledPaperDto),
     /** Asked for and filed, but not this reader's to open: that it is filed, and no more. */

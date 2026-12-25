@@ -401,12 +401,17 @@ describe('documents.request.create', () => {
     const customer = await customerProject();
     await filePaper(customer, 'electricity_bill');
     await filePaper(customer, 'site_photo', 'site_photos');
+    // The step the project's Papers tab stands at.
+    await asMigrator(
+      (m) => m`insert into project_milestones (id, entity_id, project_id, position, key)
+               values (${newId()}, ${E}, ${customer.projectId}, 1, 'survey')`,
+    );
     const missing = async (ctx: Parameters<typeof readProjectPapers>[0]) => {
       const papers = await readProjectPapers(ctx, {
         entityId: E,
         projectId: customer.projectId,
       });
-      return { requirementKeys: papers.neededNow.map((n) => n.requirementKey) };
+      return { requirementKeys: papers.missingOf.survey ?? [] };
     };
     const [bill] = await asMigrator(
       (m) => m<{ id: string }[]>`select id from documents
