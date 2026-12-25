@@ -4,7 +4,7 @@ import { KNOWLEDGE_SOURCE_VALUES } from './contract-values';
 
 // Addresses of Files and the Playbook. Pure functions; browser code.
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /** One value of an address, when it is a word and not a list. */
 const one = (value: string | string[] | undefined): string | undefined =>

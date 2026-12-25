@@ -366,7 +366,8 @@ test.describe('as a General Manager', () => {
       await expectNoAxeViolations(page);
     }
 
-    // No signal: the page says so, whichever of its parts it could not fetch.
+    // No signal, with the BOS's own address for a talk.
+    await page.unroute('**/api/v1/voice/session');
     await page.context().setOffline(true);
     try {
       await answerRecording(page, 'No recording');

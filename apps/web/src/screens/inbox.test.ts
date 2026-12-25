@@ -69,6 +69,11 @@ describe('the address of the Agent Inbox', () => {
       view: 'waiting',
       ...none,
     });
+    // The shape of an id that no record has: the page says the item is gone, not that a box is wrong.
+    expect(inboxAddress({ item: '01a2aa8e-82e9-0000-0000-000000000000' })).toEqual({
+      view: 'waiting',
+      ...none,
+    });
   });
 });
 
