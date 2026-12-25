@@ -1,0 +1,2 @@
+# broke.sh <run>: the type and build faults of a run whose journeys' build failed
+R=techaust/shakti_prime; j=$(gh api "repos/$R/actions/runs/$1/jobs?per_page=60" --jq '[.jobs[]|select(.conclusion=="failure")|.id][0]'); gh api --allow-escape-sequences repos/$R/actions/jobs/$j/logs | sed -E 's/\x1b\[[0-9;]*m//g' | cut -c30- | grep -E "error TS|Type error|Failed to compile|Module not found|doesn't exist in target|timed out" | sort -u | cut -c1-300 | head -20
