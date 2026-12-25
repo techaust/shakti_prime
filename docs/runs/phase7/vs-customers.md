@@ -5,9 +5,9 @@
 | Branch | `feat/vs-customers` on GitHub, which the lead makes; from `feat/vs-leads` or, once part 1 has merged, from `main` |
 | Runs on | a seat of the push from 23-12-2026 (seats protocol v2.2) |
 | Tier | A, both parts ([models-and-usage §2](../../runbooks/models-and-usage.md#2-slice-tiers); lead to confirm): part 1 reads across companies for a team, part 2 does too and adds one new write |
-| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026 |
-| State | early check reported on 24-12-2026: the reads, the new write and their tests, no screen; brief drafted as part 2 of `vs-leads` and moved here whole, its points still numbered 9 to 15. Each choice marked (lead to confirm), and the questions at the end, are answered by the rows of `leads` in `visual-borders.md` §2, which holds where this brief says otherwise |
-| Next step | the lead gives it a branch and a seat; it can start after the early check of [vs-leads](vs-leads.md), and merges second |
+| Usage | the outline by the lead on the PC, the brief drafted on seat 1, both Opus 5.6 at high, 23-12-2026; the early check on seat 13 (lanes 814 and 865), Opus 5.6 at high, 24-12-2026; the screens on seat 13 and, from 25-12-2026, seat 10 (lane 1073), Opus 5.6 at high |
+| State | built and reported on 25-12-2026; it stands on `feat/vs-leads` at `33582219d`, which holds `main` to #491; no migration and no package |
+| Next step | a review by another seat, then the prep: `main` in, the pictures made in Linux (listed in the report), the whole set of journeys |
 
 ## Brief
 These are the screens a caller, a converter and their team lead work in all day. Read first: `visual-build.md` (`git show origin/docs/design-approved:docs/runs/phase7/visual-build.md` until it is on `main`), the audit `leads` in `docs/14-reviews/2026-12-ux-audit/`, and the drawing: `pages/workspaces.js` and its CSS, the page `leadform` in `pages/sales.js`, and the report of the lane `workspaces` in `design-proposal.md`, all on `origin/docs/design-proposal`. Open the drawn pages, change the role and the width, and look; a report does not replace that. Codes such as L3 are the audit's.

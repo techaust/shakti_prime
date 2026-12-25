@@ -629,7 +629,9 @@ describe('command and query actions answer a result, never a thrown error (revie
     const first = ok(await listLeadRows({ view: 'open', limit: 1 }));
     expect(first.items.map((l) => l.id)).toEqual([b.id]);
     expect(first.nextCursor).not.toBeNull();
-    const second = ok(await listLeadRows({ view: 'open', limit: 1, cursor: first.nextCursor ?? '' }));
+    const second = ok(
+      await listLeadRows({ view: 'open', limit: 1, cursor: first.nextCursor ?? '' }),
+    );
     expect(second.items.map((l) => l.id)).toEqual([a.id]);
     const options = ok(await leadFormOptions());
     expect(options.pipelines.map((p) => p.key)).toContain('farmer_pumps');

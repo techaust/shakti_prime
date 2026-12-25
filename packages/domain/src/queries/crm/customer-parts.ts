@@ -263,11 +263,7 @@ export async function leadsWith(ctx: Ctx, here: CustomerHere) {
     .innerJoin(ps, eq(ps.id, o.stageId))
     .leftJoin(p, eq(p.id, o.ownerId))
     .where(
-      and(
-        eq(o.accountId, here.account.id),
-        eq(o.entityId, here.entityId),
-        isNull(o.archivedAt),
-      ),
+      and(eq(o.accountId, here.account.id), eq(o.entityId, here.entityId), isNull(o.archivedAt)),
     )
     .orderBy(desc(o.updatedAt), desc(o.id))
     .limit(50);
