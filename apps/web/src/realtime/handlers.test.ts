@@ -6,7 +6,7 @@ import {
   type Principal,
 } from '@shakti/contracts';
 import { memoryKeyValue } from '@shakti/domain';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { JwksResponse, OpenIdConfiguration, RealtimeTokenResponse } from './claims';
 import {
   issueRealtimeToken,
@@ -267,6 +267,24 @@ describe('POST /api/v1/realtime/token', () => {
     expect(response.status).toBe(403);
     expect((await envelope(response)).code).toBe('forbidden');
     expect(issued.length).toBe(before);
+  });
+
+  it('gives no token to a page of another person, nor to one that does not say, and counts none', async () => {
+    const incr = vi.fn();
+    const deps = {
+      principal: () => Promise.resolve(person),
+      issue,
+      keyValue: { ...memoryKeyValue(), incr },
+      env: await env(),
+    };
+    const before = issued.length;
+    for (const page of [pageOf(newId()), { origin: ISSUER }]) {
+      const response = await issueRealtimeToken(post(page), deps);
+      expect(response.status).toBe(403);
+      expect((await envelope(response)).details).toEqual({ reason: 'person_changed' });
+    }
+    expect(issued).toHaveLength(before);
+    expect(incr).not.toHaveBeenCalled();
   });
 
   it('caps the tokens one person is issued, answering how long to wait', async () => {
