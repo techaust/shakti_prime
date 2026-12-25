@@ -30,6 +30,7 @@ import { sameRecord, useSetsWhatStands } from '../sales-lists/after-lost';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { mayBeSaved } from '../screens/settle';
+import { useCommaWords } from '../screens/use-comma-words';
 import { useCommand } from '../screens/use-command';
 import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useLeaveGuard } from '../screens/use-leave-guard';
@@ -138,6 +139,7 @@ const FORM = 'item-form';
  */
 export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase }) {
   const t = useTranslations('catalogue.itemForm');
+  const commaWords = useCommaWords();
   const words = useTranslations('catalogue');
   const common = useTranslations('common');
   const router = useRouter();
@@ -194,7 +196,10 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
     if (f.kind === 'number') {
       const value = specNumber(typed, f);
       if (value === undefined) {
-        return t('numberWrong', { min: f.min, max: f.max, decimals: f.decimals });
+        return (
+          commaWords(typed, f.decimals === 0) ??
+          t('numberWrong', { min: f.min, max: f.max, decimals: f.decimals })
+        );
       }
       specs[f.key] = value;
       return undefined;
@@ -225,7 +230,9 @@ export function ItemForm({ item, base }: { item?: ItemDetailDto; base: ItemsBase
     }
     const factorTyped = formText(data, 'purchaseUnitFactor');
     const factor = needsFactor ? purchaseFactor(factorTyped) : undefined;
-    if (needsFactor && factor === undefined) problems.purchaseUnitFactor = t('factorWrong');
+    if (needsFactor && factor === undefined) {
+      problems.purchaseUnitFactor = commaWords(factorTyped) ?? t('factorWrong');
+    }
     const barcode = formText(data, 'barcode').trim();
     const serialPattern = formText(data, 'serialPattern').trim();
     setStockProblems(problems);

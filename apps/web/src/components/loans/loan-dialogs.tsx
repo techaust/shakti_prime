@@ -29,6 +29,7 @@ import { lenderNameOk, LOAN_REFERENCE } from '../../screens/loans';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 
 export type LoanDialogKind = 'create' | 'sanction' | 'disburse' | 'reject' | 'waive';
 
@@ -111,6 +112,7 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
     'gates',
   ]);
   const [problem, setProblem] = useState<'lender' | 'amount' | 'reference' | undefined>();
+  const commas = useSentCommas();
   const fromList = view.lenders.length > 0;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -119,6 +121,7 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
     const data = new FormData(e.currentTarget);
     const lender = formText(data, 'lender').trim();
     const amount = amountOf(formText(data, 'amount'));
+    commas.keep(e.currentTarget, ['amount']);
     const reference = formText(data, 'reference').trim();
     const dispatch = formText(data, 'dispatch');
     const wrong = (fromList ? lender === '' : !lenderNameOk(lender))
@@ -186,7 +189,11 @@ function CreateForm({ view, onClose, onSaved }: FormProps) {
         id="loan-amount"
         label={t('create.amount')}
         helper={t('create.amountHelper')}
-        error={problem === 'amount' ? t('create.amountInvalid') : fieldError('amount')}
+        error={
+          problem === 'amount'
+            ? (commas.said('amount') ?? t('create.amountInvalid'))
+            : fieldError('amount')
+        }
       >
         <Input name="amount" inputMode="decimal" autoComplete="off" maxLength={20} required />
       </Field>
@@ -223,6 +230,7 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
   const { run, pending, failure } = useCommand(sanctionLoan);
   const { fieldError, formFailure } = useFieldFailure(failure, ['sanctionedAmount', 'reference']);
   const [problem, setProblem] = useState<'amount' | 'reference' | undefined>();
+  const commas = useSentCommas();
   if (loan === undefined) return null;
 
   function submit(e: SyntheticEvent<HTMLFormElement>) {
@@ -230,6 +238,7 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
     if (pending || loan === undefined) return;
     const data = new FormData(e.currentTarget);
     const amount = amountOf(formText(data, 'sanctionedAmount'));
+    commas.keep(e.currentTarget, ['sanctionedAmount']);
     const reference = formText(data, 'reference').trim();
     const wrong =
       amount === undefined
@@ -262,7 +271,11 @@ function SanctionForm({ view, loan, onClose, onSaved }: FormProps) {
         id="loan-sanctioned-amount"
         label={t('sanction.amount')}
         helper={t('create.amountHelper')}
-        error={problem === 'amount' ? t('create.amountInvalid') : fieldError('sanctionedAmount')}
+        error={
+          problem === 'amount'
+            ? (commas.said('sanctionedAmount') ?? t('create.amountInvalid'))
+            : fieldError('sanctionedAmount')
+        }
       >
         <Input
           name="sanctionedAmount"

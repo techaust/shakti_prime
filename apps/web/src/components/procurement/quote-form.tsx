@@ -21,6 +21,7 @@ import { sendFile } from '../files/send-file';
 import { FailureMessage, useFieldFailure } from '../screens/failure';
 import { formText } from '../screens/form-data';
 import { useCommand } from '../screens/use-command';
+import { useSentCommas } from '../screens/use-sent-commas';
 import { FormDialog, type OpenedForm } from './form-dialog';
 import { ItemSearch, type FoundItem } from './item-search';
 
@@ -71,6 +72,7 @@ export function QuoteFormDialog({
   const [picked, setPicked] = useState<FoundItem | undefined>();
   const [company, setCompany] = useState<string>(String(companies[0]?.entityId ?? ''));
   const [problem, setProblem] = useState<Problem | undefined>();
+  const commas = useSentCommas();
   const [fileId, setFileId] = useState<string | undefined>();
   const [uploading, setUploading] = useState(false);
   const recorded = useRef<string | undefined>(undefined);
@@ -129,6 +131,7 @@ export function QuoteFormDialog({
     const rate = rateFromTyped(formText(data, 'rate'));
     const moqText = withoutCommas(formText(data, 'moq').replaceAll(/\s/g, ''));
     const leadText = formText(data, 'leadTimeDays').trim();
+    commas.keep(e.currentTarget, ['rate', 'moq']);
     const validFrom = formText(data, 'validFrom');
     const validUntil = formText(data, 'validUntil');
     const found: Problem | undefined =
@@ -233,7 +236,7 @@ export function QuoteFormDialog({
           {...(unit === undefined
             ? {}
             : { actions: <span className="text-text-muted">{each(unit)}</span> })}
-          error={problem === 'rate' ? t('rateWrong') : fieldError('rate')}
+          error={problem === 'rate' ? (commas.said('rate') ?? t('rateWrong')) : fieldError('rate')}
         >
           <Input
             name="rate"
@@ -250,7 +253,7 @@ export function QuoteFormDialog({
           {...(unit === undefined
             ? {}
             : { actions: <span className="text-text-muted">{many(unit)}</span> })}
-          error={problem === 'moq' ? t('moqWrong') : fieldError('moq')}
+          error={problem === 'moq' ? (commas.said('moq') ?? t('moqWrong')) : fieldError('moq')}
         >
           <Input
             name="moq"

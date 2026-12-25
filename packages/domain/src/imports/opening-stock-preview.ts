@@ -6,6 +6,7 @@ import {
 } from '@shakti/contracts';
 import { schema, type RequestTx } from '@shakti/db';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { numberCell } from './number-cell';
 
 /**
  * The preview of H1's opening stock import (docs/03-roadmap-appendix/phase3.md §6.2): each row
@@ -145,12 +146,19 @@ export async function previewOpeningStock(
     else if (item === undefined) add({ field: 'sku', code: 'sku_unknown' });
     else if (!item.active) add({ field: 'sku', code: 'item_not_stockable' });
     const serialCell = cell('serialNo');
-    const qtyCell = cell('qty') === '' && serialCell !== '' ? '1' : cell('qty').replaceAll(',', '');
-    if (qtyCell === '') add({ field: 'qty', code: 'required' });
-    else if (!QTY.test(qtyCell) || Number(qtyCell) <= 0) add({ field: 'qty', code: 'invalid' });
-    const costCell = cell('unitCost').replaceAll(',', '');
-    if (costCell === '') add({ field: 'unitCost', code: 'required' });
-    else if (!COST.test(costCell)) add({ field: 'unitCost', code: 'invalid' });
+    const number = (field: 'qty' | 'unitCost', text: string, is: (digits: string) => boolean) => {
+      const read = numberCell(text);
+      if (read === '') add({ field, code: 'required' });
+      else if (typeof read !== 'string') add({ field, ...read });
+      else if (!is(read)) add({ field, code: 'invalid' });
+      return typeof read === 'string' ? read : '';
+    };
+    const qtyCell = number(
+      'qty',
+      cell('qty') === '' && serialCell !== '' ? '1' : cell('qty'),
+      (qty) => QTY.test(qty) && Number(qty) > 0,
+    );
+    const costCell = number('unitCost', cell('unitCost'), (cost) => COST.test(cost));
     if (item !== undefined) {
       if (item.tracked && serialCell === '') add({ field: 'serialNo', code: 'serial_required' });
       else if (!item.tracked && serialCell !== '') {
