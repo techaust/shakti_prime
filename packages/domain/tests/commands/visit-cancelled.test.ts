@@ -577,10 +577,15 @@ describe('what the visit worker and the sweep read', () => {
       kind: 'agent',
     });
     const refused = { cause: { code: '42501' } };
-    for (const read of [readActsWaiting, readVisitUntold]) {
+    // Nobody waits for it, and nobody was told of it.
+    const answers = [
+      { read: readActsWaiting, answer: [] },
+      { read: readVisitUntold, answer: { startsAt: visit.startsAt } },
+    ];
+    for (const { read, answer } of answers) {
       const ask = (who: Principal, entityId = E) =>
         asPrincipal(who, (ctx): Promise<unknown> => read(ctx, { entityId, ...at }));
-      expect((await ask(workers())) ?? []).toEqual([]);
+      expect(await ask(workers())).toMatchObject(answer);
       for (const who of [exec, manager, agent])
         await expect(ask(who)).rejects.toMatchObject(refused);
       await expect(ask(workers([OTHER]))).rejects.toMatchObject(refused);

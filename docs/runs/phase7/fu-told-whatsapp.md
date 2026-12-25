@@ -322,15 +322,17 @@ The rest of that one case of `e2e/notifications.spec.ts` was run afterwards (nex
 Seat 4's own seeds could not be run again, since its script is deleted: F1 is shown by the cases above, and by lives of my own on the joined code, still to be made.
 
 #### Where it stands
-18:10 UTC, after the join.
+The joined code on a fresh database (54331).
 - **Done:** F1 `7f8c2211d`, F2 `995ff53fa`, F3 `da4c93948`, F4 `55f26297c`, F6 `ef3dd839f`, F5 `a72cf5197`, F8 `4c7b48d97`, the seven interim migrations folded (`9ebfc2a754`, "folded into the slice's own": all 764 functions of `app` had the same text, `search_path` and grants). The join is one merge commit, `36d1dbd14`, of `origin/join/two` at `b80598ef2`; the commit after it takes out a second case of `projects.visit.time_not_told` in `notify.ts` that the merge had left without a conflict, and brings `notice-reach.test.ts` along.
 - **Run on the joined code, without a database:** typecheck of contracts, db, domain and web, `eslint` of every file this branch changes (its own exit code 0), `db:generate` (no change), `db:docs`, `machines:docs`, and a script that compares both parents with the join: nothing lost of `en.json`, the test cases, the exports, the testing lists, the reader's list and the domain's index but `readVisitBookedBy()` and `app.visit_booked_by()`, which go on purpose; `js-budget.json` is `join/two`'s.
-- **Open:** everything that needs a database on the joined code: the web, domain and db suites, N3's case, a hundred lives, the grants of a database made from nothing against the ones before, the journeys; then the build with its page weights, format, copy lint, and in this report the tables of notices, kinds and functions.
-- **Our migrations are 0526 to 0529.** Whoever comes after must take the next numbers; if `join/two` takes ours, `node tools/integration/renumber-migrations.mjs origin/join/two HEAD` moves them, and the two lists of kinds in `0528` are compared again.
-- **Not on GitHub:** nothing of the code. The database of 54331 is of the old numbers and is not true any more: **a fresh one is needed.**
-- **Unit tests of the joined code:** contracts 408, db 259, domain 4,948 passed; web 6,695 passed, 1 skipped and 1 failed: `src/screens/ask-start.test.ts`, "are only those a lookup answers under the person's grants" (`leadsByStage` is missing), a file and code this branch does not touch, so it is `join/two`'s own. Format and copy lint clean.
-- **Failed last:** that one.
-- **Next step:** a fresh database on 54331, `pnpm db:migrate`, `pnpm db:seed`, then `apps/web/tests/visit-*.test.ts` and `whatsapp-out-of-use.test.ts`.
+- **Run on 54331 made anew:** the four web files of the visits' messages (171 cases with the new ones, among them the move back that asks again), nine files of the domain (visits, schedule, notice reach, reader parity, quotes, collections, papers: 390), db `grants`, `phase4-sweep`, `enum-sync`, `shared-writes` (631). The functions of a database made from nothing are the ones the seven interim migrations left, `search_path` and grants with them, but for three changed on purpose in the join (`visit_untold`, `whatsapp_claim_send`, `whatsapp_record_send`).
+- **Lives:** the first 72 showed two small gaps, mended in `0530_fu_told_whatsapp_lives_rls.sql`: a visit only an erased relative was told of counts as told to nobody, and two cancelled visits of one hour that nobody was told of are one call. **0530 holds four functions of 0529 again** because the database had 0529 applied; it may be folded into 0529 before the next fresh database, or stay. The lives run again from the start on it.
+- **Open:** the lives on the last functions, lint folder by folder, the whole suites, unit tests again, build and weights, journeys, the tables of this report.
+- **Our migrations are 0526 to 0530.** If `join/two` takes these numbers, `node tools/integration/renumber-migrations.mjs origin/join/two HEAD` moves them, and the two lists of kinds in `0528` are compared again.
+- **Unit tests of the joined code (before 0530):** contracts 408, db 259, domain 4,948 passed; web 6,695 passed, 1 skipped, 1 failed: `src/screens/ask-start.test.ts` (`leadsByStage` is missing), untouched by this branch, so `join/two`'s own.
+- **Not on GitHub:** the runner of the lives, on purpose (`apps/web/tests/zz-lives.test.ts` in the worktree while it runs).
+- **Failed last:** nothing.
+- **Next step:** the lives, then the checks above in that order.
 
 ## Review
 

@@ -562,6 +562,20 @@ describe('a relative who was erased since', () => {
     );
   });
 
+  it('nor counts as told of a visit nobody else heard of', async () => {
+    const c = await customer();
+    const project = await projectOf(c);
+    const son = await relativeOf(c);
+    const visit = await toldVisit(project, 3 * DAY_MS);
+    await asMigrator((m) => m`update whatsapp_threads set wa_id = null where id = ${son.threadId}`);
+    await deliver(await bookings(visit));
+    const said = await messagesOf(project);
+    expect(said.map((m) => m.thread_id)).toEqual([son.threadId, c.threadId]);
+    await stops(c.threadId);
+    await sender().send(said.at(-1)?.id);
+    expect(await timeNotTold(project)).toEqual([manager.id]);
+  });
+
   it('nor asks for a call when everybody else hears', async () => {
     const { c, project, visit } = await relativeErased();
     await cancelByHand(visit);
@@ -589,6 +603,18 @@ describe('one word for two visits cancelled at one time', () => {
       [{ visitIds: [one.id, other.id].sort() }],
     );
     expect(await cancellations(project)).toHaveLength(1);
+  });
+
+  it('nor for two visits of one time that nobody was told of', async () => {
+    const project = await projectOf(await customer({ chat: false }));
+    const one = await visitOf(project, 3 * DAY_MS);
+    const other = await visitOf(project, one.startsAt);
+    await cancelByHand(one);
+    await cancelByHand(other);
+    await deliver(await eventsOf([one, other]), 2);
+    expect((await noticeRows(project, 'visit_cancel_not_told')).map((n) => n.payload_json)).toEqual(
+      [{ visitIds: [one.id, other.id].sort() }],
+    );
   });
 
   it('but not about one that another person still hears of', async () => {
