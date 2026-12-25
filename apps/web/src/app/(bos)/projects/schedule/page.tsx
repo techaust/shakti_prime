@@ -252,7 +252,11 @@ async function BoardView({
   const names = Object.fromEntries(
     [...read.data.people, ...read.data.rows].map((person) => [person.id, person.name]),
   );
-  const crewNames = Object.fromEntries(crews.data.crews.map((crew) => [crew.id, crew.name]));
+  // The board's own, so that a visit of a crew archived since still says whose it is.
+  const crewNames: Record<string, string> = Object.fromEntries([
+    ...crews.data.crews.map((crew): [string, string] => [crew.id, crew.name]),
+    ...board.crewMembers.map((crew): [string, string] => [crew.crewId, crew.name]),
+  ]);
   const waiting =
     queue === undefined
       ? undefined
@@ -270,12 +274,13 @@ async function BoardView({
         address={address}
         days={days}
         today={today}
+        holiday={week ? undefined : board.holidays.find((one) => one.day === day)?.name}
         engineers={
           people === undefined
             ? read.data.rows.map(({ id, name }) => ({ id, name }))
             : people.ok
               ? people.data.people
-                  .filter((person) => person.roleKey === 'field_engineer')
+                  .filter((person) => person.goes && person.roleKey === 'field_engineer')
                   .map(({ id, name }) => ({ id, name }))
               : []
         }

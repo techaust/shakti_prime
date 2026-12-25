@@ -146,6 +146,8 @@ export const EVENT_JOB_ROUTES: Readonly<
   // `inventory.dispatch.departed` also notify, but each runs its customer's message too, so they
   // stay on their own event routes.
   'projects.qc.rejected': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.people_changed': { path: NOTIFY_PATH, body: (event) => event },
+  'projects.visit.person_away': { path: NOTIFY_PATH, body: (event) => event },
 };
 
 function jobRoute(type: string) {

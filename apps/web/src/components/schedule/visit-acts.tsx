@@ -9,12 +9,14 @@ import { useRef, useState } from 'react';
 import { cancelSlot, confirmSlot, doneSlot, moveSlot } from '../../actions/schedule';
 import { formatDate, formatPhone } from '../../screens/format';
 import { istDay } from '../../screens/ist';
-import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
+import { endWords, istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { ActButton, ActQuestion } from '../projects/act-question';
 import { customerToBeCalled, CustomerToldLine, type CustomerTold } from '../projects/customer-told';
 import { PageMore } from '../shell/page-more';
+import { BookedToldLine } from './booked-told';
 import { useClashAtSave, withClashes } from './use-clash-at-save';
 import type { Names } from './use-conflict-words';
+import { useVisitAsRead } from './use-visit-as-read';
 import { useVisitName } from './use-visit-words';
 
 /** The longest note a finished visit keeps, and the longest reason (`DoneSlotInput`, `CancelSlotInput`). */
@@ -62,28 +64,41 @@ export function ConfirmVisit({
   } & Look) {
   const t = useTranslations('schedule.visit');
   const nameOf = useVisitName();
+  const clash = useClashAtSave('schedule.visit.confirm', names, conflicts);
+  const read = useVisitAsRead(visit);
+  const { startsAt, endsAt, engineerId, crewId } = read.seen;
   const told = t('confirm.detail', {
     who,
-    day: formatDate(visit.startsAt),
-    from: istTime(visit.startsAt),
-    to: istTime(visit.endsAt),
+    day: formatDate(startsAt),
+    from: istTime(startsAt),
+    to: endWords(read.seen),
   });
-  const clash = useClashAtSave('schedule.visit.confirm', names, conflicts);
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof confirmSlot>[0]>
       {...look}
       {...clash.question}
+      onFailed={(failure) => {
+        clash.question.onFailed(failure);
+        read.onFailed(failure);
+      }}
+      changed={read.changed}
       action={confirmSlot}
       input={(reason) => ({
         entityId,
         slotId: visit.id,
+        seen: { startsAt, endsAt, engineerId, crewId },
         ...clash.given(reason),
       })}
       title={t('confirm.title', { name: nameOf(visit) })}
       detail={
-        clash.clashes === undefined
-          ? told
-          : `${t('confirm.clash', { clashes: clash.clashes })} ${told}`
+        <span className="flex flex-col gap-2">
+          <span>
+            {clash.clashes === undefined
+              ? told
+              : `${t('confirm.clash', { clashes: clash.clashes })} ${told}`}
+          </span>
+          <BookedToldLine entityId={entityId} projectId={visit.projectId} />
+        </span>
       }
       confirmLabel={t('confirm.submit')}
       done={t('confirm.done')}
@@ -119,6 +134,30 @@ export function RecordDone({ entityId, visit, ...look }: Omit<ActedVisit, 'who'>
   );
 }
 
+/** What a move does: the clashes it goes over, and who is told of a visit that is booked. */
+export function MoveDetail({
+  entityId,
+  visit,
+  clashes,
+  who,
+}: {
+  entityId: number;
+  visit: Pick<BoardSlotDto, 'projectId' | 'state' | 'customerName' | 'village'>;
+  clashes: string | undefined;
+  /** Whoever goes once it is moved. */
+  who: string;
+}) {
+  const t = useTranslations('schedule.drop');
+  const name = useVisitName()(visit);
+  const booked = visit.state === 'confirmed';
+  return (
+    <span className="flex flex-col gap-2">
+      <span>{withClashes(clashes, t(booked ? 'booked' : 'kept', { name, who }))}</span>
+      {booked ? <BookedToldLine entityId={entityId} projectId={visit.projectId} /> : null}
+    </span>
+  );
+}
+
 /** The way out of a clash: the first time everybody on the visit is free. */
 export function MoveTo({
   entityId,
@@ -129,14 +168,19 @@ export function MoveTo({
   ...look
 }: ActedVisit & Going & { to: { startsAt: string; endsAt: string } } & Look) {
   const t = useTranslations('schedule');
-  const nameOf = useVisitName();
   const [day, time] = [istDay(new Date(to.startsAt)), istTime(to.startsAt)];
   const sameDay = day === istDay(new Date(visit.startsAt));
   const clash = useClashAtSave('schedule.form', names);
+  const read = useVisitAsRead(visit);
   return (
     <ActButton<ScheduleSlotDto, Parameters<typeof moveSlot>[0]>
       {...look}
       {...clash.question}
+      onFailed={(failure) => {
+        clash.question.onFailed(failure);
+        read.onFailed(failure);
+      }}
+      changed={read.changed}
       action={moveSlot}
       input={(reason) => ({
         entityId,
@@ -144,13 +188,18 @@ export function MoveTo({
         engineerId: visit.engineerId,
         crewId: visit.crewId,
         ...to,
+        seen: read.seen,
         ...clash.given(reason),
       })}
       title={t('drop.title', { weekday: weekdayOf(day), date: formatDate(day), time, who })}
-      detail={withClashes(
-        clash.clashes,
-        t(visit.state === 'confirmed' ? 'drop.booked' : 'drop.kept', { name: nameOf(visit), who }),
-      )}
+      detail={
+        <MoveDetail
+          entityId={entityId}
+          visit={{ ...visit, state: read.seen.state }}
+          clashes={clash.clashes}
+          who={who}
+        />
+      }
       confirmLabel={t('drop.submitMove')}
       done={t('drop.done')}
     >
@@ -231,38 +280,71 @@ export function VisitMore({
     <span ref={place} className="contents">
       <PageMore label={t('more', { name })} items={items} />
       {asking ? (
-        <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
-          open
-          onOpenChange={(open) => {
-            if (!open) setAsking(false);
+        <CancelQuestion
+          entityId={entityId}
+          visit={visit}
+          who={who}
+          notToCall={notToCall}
+          onClose={() => {
+            setAsking(false);
           }}
           // The menu's item that opened the question has gone by then: back to the menu's button.
           returnFocusTo={() => [place.current?.querySelector('button')]}
-          action={cancelSlot}
-          input={(reason) => ({ entityId, slotId: visit.id, reason })}
-          title={t('cancel.title', { name })}
-          detail={
-            visit.state !== 'confirmed' ? (
-              t('cancel.kept')
-            ) : (
-              <span className="flex flex-col gap-2">
-                <span>{t('cancel.booked', { who })}</span>
-                <CustomerOfCancelled entityId={entityId} visit={visit} notToCall={notToCall} />
-              </span>
-            )
-          }
-          reason={{
-            label: t('cancel.reason'),
-            helper: t('cancel.reasonHelper'),
-            missingText: t('cancel.reasonMissing'),
-            required: true,
-            maxLength: REASON_MAX,
-          }}
-          serious
-          confirmLabel={t('cancel.submit')}
-          done={t('cancel.done')}
         />
       ) : null}
     </span>
+  );
+}
+
+/** The question before a cancel, mounted as it opens: a visit booked or moved since is told first. */
+function CancelQuestion({
+  entityId,
+  visit,
+  who,
+  notToCall,
+  onClose,
+  returnFocusTo,
+}: ActedVisit & {
+  notToCall: string | undefined;
+  onClose: () => void;
+  returnFocusTo: () => readonly (HTMLElement | null | undefined)[];
+}) {
+  const t = useTranslations('schedule.visit');
+  const name = useVisitName()(visit);
+  const read = useVisitAsRead(visit);
+  return (
+    <ActQuestion<ScheduleSlotDto, Parameters<typeof cancelSlot>[0]>
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      returnFocusTo={returnFocusTo}
+      onFailed={read.onFailed}
+      changed={read.changed}
+      action={cancelSlot}
+      input={(reason) => ({ entityId, slotId: visit.id, reason, seen: read.seen })}
+      title={t('cancel.title', { name })}
+      detail={
+        // What is told follows what was read last: a visit booked meanwhile is told to its people.
+        read.seen.state !== 'confirmed' ? (
+          t('cancel.kept')
+        ) : (
+          <span className="flex flex-col gap-2">
+            <span>{t('cancel.booked', { who })}</span>
+            <CustomerOfCancelled entityId={entityId} visit={visit} notToCall={notToCall} />
+          </span>
+        )
+      }
+      reason={{
+        label: t('cancel.reason'),
+        helper: t('cancel.reasonHelper'),
+        missingText: t('cancel.reasonMissing'),
+        required: true,
+        maxLength: REASON_MAX,
+      }}
+      serious
+      confirmLabel={t('cancel.submit')}
+      done={t('cancel.done')}
+    />
   );
 }

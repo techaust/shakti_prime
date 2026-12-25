@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import type { BoardSlotDto, ScheduleConflictDto, ScheduleSlotDto } from '@shakti/contracts';
+import type {
+  BoardSlotDto,
+  CrewListItemDto,
+  ScheduleConflictDto,
+  ScheduleSlotDto,
+  SeenClash,
+} from '@shakti/contracts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import en from '../../../messages/en.json';
 import { acted, button, click, heldAction, mount, settled, unmount } from '../../testing/mount';
@@ -11,7 +17,8 @@ import { VisitForm, type VisitTarget } from './visit-form';
 // A save may be refused for approved leave that the check before it did not name, because the
 // schedule does not hold it yet. Wherever a visit or a crew is saved the person is then told who is
 // on leave, asked why, and goes on with the reason; what they had chosen stays. A reason typed for
-// another clash goes no further than what was shown.
+// another clash goes no further than what was shown. A visit or a crew a colleague changed since the
+// page was read is told in the same place, and saved only once that was read.
 
 const actions = vi.hoisted(() => ({
   checkScheduleVisit: vi.fn(),
@@ -21,6 +28,7 @@ const actions = vi.hoisted(() => ({
   saveCrew: vi.fn(),
   scheduleBoard: vi.fn(),
   suggestScheduleSlots: vi.fn(),
+  visitBookedCheck: vi.fn(),
 }));
 const bookVisit = vi.hoisted(() => vi.fn());
 vi.mock('../../actions/schedule', () => ({ ...actions, cancelSlot: vi.fn(), doneSlot: vi.fn() }));
@@ -51,6 +59,7 @@ const clash = (over: Partial<ScheduleConflictDto>): ScheduleConflictDto => ({
   personId: RAVI,
   slotId: null,
   projectNo: null,
+  customerName: null,
   unavailabilityId: null,
   unavailabilityKind: null,
   neededMin: null,
@@ -58,7 +67,12 @@ const clash = (over: Partial<ScheduleConflictDto>): ScheduleConflictDto => ({
   ...over,
 });
 const LEAVE = clash({ unavailabilityKind: 'leave' });
-const OTHER_VISIT = clash({ kind: 'double_booking', slotId: id(9), projectNo: 'PRJ/0002' });
+const OTHER_VISIT = clash({
+  kind: 'double_booking',
+  slotId: id(9),
+  projectNo: 'PRJ/0002',
+  customerName: 'Gita Bai',
+});
 const refused = (error: string, ...conflicts: ScheduleConflictDto[]) => ({
   ok: false as const,
   error,
@@ -66,9 +80,23 @@ const refused = (error: string, ...conflicts: ScheduleConflictDto[]) => ({
 });
 const REFUSED = refused('schedule_conflict', LEAVE);
 const ON_LEAVE = 'Ravi is on leave at this time.';
-const BUSY = 'Ravi already has a visit for PRJ/0002 at this time.';
-/** The time away the person was shown before the reason was sent. */
-const SEEN = [{ personId: RAVI, kind: 'leave' }];
+const BUSY = 'Ravi already has a visit for Gita Bai at this time.';
+/** A clash as it was shown before the reason was sent. */
+const shown = (c: ScheduleConflictDto): SeenClash => ({
+  kind: c.kind,
+  personId: c.personId,
+  slotId: c.slotId,
+  unavailabilityKind: c.unavailabilityKind,
+  neededMin: c.neededMin,
+  gapMin: c.gapMin,
+});
+/** What a colleague changed of the visit since the page was read. */
+const changedSince = (now: object, ...changed: string[]) => ({
+  ok: false as const,
+  error: 'changed_since_read',
+  asRead: { changed, by: { kind: 'person', name: 'Asha' }, at: at('09:15'), now },
+});
+const HEADING = en.common.changed.heading;
 const names = { [RAVI]: 'Ravi', [MEERA]: 'Meera' };
 
 const visit: BoardSlotDto = {
@@ -110,11 +138,12 @@ async function type(box: HTMLInputElement | HTMLTextAreaElement | null, words: s
 }
 /** What a command was sent, call by call. */
 const sent = (action: { mock: { calls: unknown[][] } }) =>
-  action.mock.calls.map(([input]) => input as { overrideReason: string | null; seenAway: unknown });
+  action.mock.calls.map(([input]) => input as { overrideReason: string | null; seenClashes: unknown });
 
 beforeEach(() => {
   actions.scheduleBoard.mockResolvedValue({ ok: false, error: 'internal' });
   actions.checkScheduleVisit.mockResolvedValue({ ok: true, data: { conflicts: [] } });
+  actions.visitBookedCheck.mockResolvedValue({ ok: true, data: { answer: 'queued' } });
 });
 afterEach(async () => {
   await settled();
@@ -191,8 +220,8 @@ describe('a question whose save is refused for leave the check did not name', ()
     await click(button(c.go, question()));
     await answers.answer(1, saved);
     expect(sent(c.action)).toEqual([
-      expect.objectContaining({ overrideReason: null, seenAway: [] }),
-      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
+      expect.objectContaining({ overrideReason: null, seenClashes: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenClashes: [shown(LEAVE)] }),
     ]);
   });
 
@@ -216,14 +245,18 @@ describe('a question whose save is refused for leave the check did not name', ()
     await click(button(confirm.submit));
     await settled();
     expect(page()).toContain(BUSY);
-    expect(page()).toContain(ON_LEAVE);
+    expect(page()).toContain(`New: ${ON_LEAVE}`);
+    expect(page()).not.toContain(`New: ${BUSY}`);
     expect(page()).toContain(en.errors.schedule_conflict_unseen);
     expect(reasonBox()?.value).toBe(WHY);
     await click(button(confirm.submit));
     await settled();
     expect(sent(actions.confirmSlot)).toEqual([
-      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
-      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
+      expect.objectContaining({ overrideReason: WHY, seenClashes: [shown(OTHER_VISIT)] }),
+      expect.objectContaining({
+        overrideReason: WHY,
+        seenClashes: [shown(OTHER_VISIT), shown(LEAVE)],
+      }),
     ]);
   });
 
@@ -253,10 +286,10 @@ describe('the form that books or moves a visit, refused in the same way', () => 
         plan={{ who: `e:${RAVI}`, day: '2099-03-03', start: '14:00', length: 60 }}
         clashes={[]}
         free={[]}
+        holidays={[]}
         today="2099-03-01"
         assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
         names={names}
-        customer="Kamla Devi"
         beside={null}
       />,
     );
@@ -266,13 +299,14 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     projectId: PROJECT,
     milestoneId: null,
     subsidyStage: 'survey',
+    visits: [],
   };
   const move: VisitTarget = {
     mode: 'move',
     entityId: 1,
     projectId: PROJECT,
     slotId: VISIT,
-    confirmed: false,
+    visit: { ...to, engineerId: RAVI, crewId: null, state: 'proposed' },
   };
 
   it.each([
@@ -298,8 +332,8 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await click(button(c.press));
     await answers.answer(1, saved);
     expect(sent(c.action)).toEqual([
-      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: null, seenAway: [] }),
-      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: WHY, seenAway: SEEN }),
+      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: null, seenClashes: [] }),
+      expect.objectContaining({ engineerId: RAVI, ...to, overrideReason: WHY, seenClashes: [shown(LEAVE)] }),
     ]);
   });
 
@@ -321,8 +355,11 @@ describe('the form that books or moves a visit, refused in the same way', () => 
     await click(button(words.submitMove));
     await settled();
     expect(sent(actions.moveSlot)).toEqual([
-      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
-      expect.objectContaining({ overrideReason: WHY, seenAway: SEEN }),
+      expect.objectContaining({ overrideReason: WHY, seenClashes: [shown(OTHER_VISIT)] }),
+      expect.objectContaining({
+        overrideReason: WHY,
+        seenClashes: [shown(OTHER_VISIT), shown(LEAVE)],
+      }),
     ]);
   });
 
@@ -356,11 +393,12 @@ describe('the free times of a booking', () => {
     projectId: PROJECT,
     milestoneId: null,
     subsidyStage: 'survey',
+    visits: [],
   };
   const radios = () => document.querySelectorAll<HTMLInputElement>('input[name="visit-time"]');
 
   it('are three at first, then all of them, then those a week later; the choice stays', async () => {
-    actions.suggestScheduleSlots.mockResolvedValue({ ok: true, data: { suggestions: free } });
+    actions.suggestScheduleSlots.mockResolvedValue({ ok: true, data: { suggestions: free, holidays: [] } });
     await mount(
       <VisitForm
         target={target}
@@ -370,13 +408,16 @@ describe('the free times of a booking', () => {
         plan={undefined}
         clashes={[]}
         free={free}
+        holidays={[{ day: '2099-03-02', name: 'Holi' }]}
         today="2099-03-01"
         assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
         names={{ [RAVI]: 'Ravi' }}
-        customer="Kamla Devi"
         beside={null}
       />,
     );
+    // The day of the first of them is a public holiday, which refuses nothing.
+    expect(page()).toContain('The first visit of the day. Public holiday: Holi');
+    expect(page().split('Public holiday')).toHaveLength(2);
     // The last of them is always the way to another time.
     expect(radios()).toHaveLength(4);
     const third = radios()[2];
@@ -397,6 +438,216 @@ describe('the free times of a booking', () => {
   });
 });
 
+/** A crew as its page reads it. */
+const crewOf = (
+  members: readonly { id: string; name: string; goes: boolean }[],
+  over: Partial<CrewListItemDto> = {},
+): CrewListItemDto => ({
+  id: CREW,
+  entityId: 1,
+  name: 'Pumps',
+  leadId: members[0]?.id ?? '',
+  memberIds: members.map((one) => one.id),
+  members: [...members],
+  visitsToCome: 0,
+  archivedAt: null,
+  nextVisit: null,
+  ...over,
+});
+const [THE_RAVI, THE_MEERA] = [
+  { id: RAVI, name: 'Ravi', goes: true },
+  { id: MEERA, name: 'Meera', goes: true },
+];
+const pumps = crewOf([THE_RAVI, THE_MEERA]);
+const showCrew = (crew: CrewListItemDto, people: readonly { id: string; name: string }[]) =>
+  mount(
+    <CrewForm
+      entityId={1}
+      crew={crew}
+      people={people}
+      back={{ href: '/projects/schedule', label: 'Visit schedule' }}
+    />,
+  );
+
+describe('a visit a colleague changed since the page was read', () => {
+  const words = en.schedule;
+  const asked = () => {
+    const found = document.querySelector('[role="alertdialog"]');
+    if (found === null) throw new Error('the question is not open');
+    return found;
+  };
+
+  it('is not confirmed at an hour nobody was shown; the new hour is, once it was read', async () => {
+    const later = { startsAt: at('16:00'), endsAt: at('17:00') };
+    actions.confirmSlot
+      .mockResolvedValueOnce(
+        changedSince({ ...later, engineerId: RAVI, crewId: null }, 'startsAt', 'endsAt'),
+      )
+      .mockResolvedValueOnce(saved);
+    await mount(<ConfirmVisit entityId={1} visit={visit} who="Ravi" names={names} conflicts={[]} />);
+    await click(button(words.visit.confirmVisit));
+    await settled();
+    expect(asked().textContent).toContain('10:30 to 11:30');
+    await click(button(words.visit.confirm.submit, asked()));
+    await settled();
+    expect(asked().textContent).toContain(HEADING);
+    expect(asked().textContent).toContain('03-03-2099 10:30');
+    expect(asked().textContent).toContain('03-03-2099 16:00');
+    expect(asked().textContent).toContain('16:00 to 17:00');
+    await click(button(words.visit.confirm.submit, asked()));
+    await settled();
+    const seen = { startsAt: visit.startsAt, endsAt: visit.endsAt, engineerId: RAVI, crewId: null };
+    expect(sent(actions.confirmSlot)).toEqual([
+      expect.objectContaining({ seen }),
+      expect.objectContaining({ seen: { ...seen, ...later } }),
+    ]);
+  });
+
+  it('is not moved over another hour a colleague gave it, and what was typed stays', async () => {
+    const now = { startsAt: at('16:00'), endsAt: at('17:00') };
+    actions.moveSlot
+      .mockResolvedValueOnce(changedSince(now, 'startsAt', 'endsAt'))
+      .mockResolvedValueOnce(saved);
+    const read = { startsAt: visit.startsAt, endsAt: visit.endsAt };
+    await mount(
+      <VisitForm
+        target={{
+          mode: 'move',
+          entityId: 1,
+          projectId: PROJECT,
+          slotId: VISIT,
+          visit: { ...read, engineerId: RAVI, crewId: null, state: 'proposed' },
+        }}
+        title="Visit"
+        description=""
+        back={{ href: '/projects/schedule', label: 'Visit schedule' }}
+        plan={{ who: `e:${RAVI}`, day: '2099-03-03', start: '14:00', length: 60 }}
+        clashes={[]}
+        free={[]}
+        holidays={[]}
+        today="2099-03-01"
+        assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
+        names={names}
+        beside={null}
+      />,
+    );
+    await click(button(words.form.submitMove));
+    await settled();
+    expect(page()).toContain(HEADING);
+    expect(page()).toContain('03-03-2099 16:00');
+    expect(document.querySelector<HTMLInputElement>('input[type="time"]')?.value).toBe('14:00');
+    await click(button(words.form.submitMove));
+    await settled();
+    const who = { engineerId: RAVI, crewId: null, state: 'proposed' };
+    expect(sent(actions.moveSlot)).toEqual([
+      expect.objectContaining({ ...to, seen: { ...read, ...who } }),
+      expect.objectContaining({ ...to, seen: { ...now, ...who } }),
+    ]);
+  });
+
+  it('is not booked a second time for a step a colleague booked meanwhile', async () => {
+    const other = { id: id(20), startsAt: at('10:00'), engineerId: MEERA, crewId: null };
+    bookVisit
+      .mockResolvedValueOnce(changedSince({ visits: [other] }, 'visits'))
+      .mockResolvedValueOnce(saved);
+    await mount(
+      <VisitForm
+        target={{
+          mode: 'book',
+          entityId: 1,
+          projectId: PROJECT,
+          milestoneId: null,
+          subsidyStage: 'survey',
+          visits: [],
+        }}
+        title="Visit"
+        description=""
+        back={{ href: '/projects/schedule', label: 'Visit schedule' }}
+        plan={{ who: `e:${RAVI}`, day: '2099-03-03', start: '14:00', length: 60 }}
+        clashes={[]}
+        free={[]}
+        holidays={[]}
+        today="2099-03-01"
+        assignees={{ engineers: [{ id: RAVI, name: 'Ravi' }], crews: [] }}
+        names={names}
+        beside={null}
+      />,
+    );
+    await click(button(words.form.bookIt));
+    await settled();
+    expect(page()).toContain(HEADING);
+    expect(page()).toContain(words.read.visits);
+    expect(page()).toContain(words.read.none);
+    expect(page()).toContain('03-03-2099 10:00, Meera');
+    await click(button(words.form.bookIt));
+    await settled();
+    expect(sent(bookVisit)).toEqual([
+      expect.objectContaining({ seen: { visits: [] } }),
+      expect.objectContaining({ seen: { visits: [other] } }),
+    ]);
+  });
+});
+
+describe('a crew somebody of has left the company', () => {
+  const words = en.schedule.crews;
+  const LEFT = { id: RAVI, name: 'Ravi', goes: false };
+
+  it('is saved without them, and says so before', async () => {
+    actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
+    await showCrew(crewOf([THE_MEERA, LEFT]), [{ id: MEERA, name: 'Meera' }]);
+    expect(page()).toContain('Ravi no longer works here, and is taken off when you save.');
+    await click(button(words.save));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({
+        leadId: MEERA,
+        memberIds: [MEERA],
+        seen: { name: 'Pumps', leadId: MEERA, memberIds: [RAVI, MEERA], archived: false },
+      }),
+    ]);
+  });
+
+  it('asks who leads it now when they led it', async () => {
+    await showCrew(crewOf([LEFT, THE_MEERA]), [{ id: MEERA, name: 'Meera' }]);
+    await click(button(words.save));
+    expect(page()).toContain('Ravi led the crew and no longer works here.');
+    expect(actions.saveCrew).not.toHaveBeenCalled();
+  });
+
+  it('is archived as it is, once it has no visit to come', async () => {
+    actions.saveCrew.mockResolvedValue({ ok: true, data: {} });
+    await showCrew(crewOf([LEFT, THE_MEERA]), [{ id: MEERA, name: 'Meera' }]);
+    await click(button('More for Pumps'));
+    await click(button(words.archive));
+    await settled();
+    await click(button(words.archiveAsk.submit));
+    await settled();
+    expect(sent(actions.saveCrew)).toEqual([
+      expect.objectContaining({ archived: true, leadId: RAVI, memberIds: [RAVI, MEERA] }),
+    ]);
+  });
+
+  it('is not archived while it has visits to come: they are counted and led to', async () => {
+    const nextVisit = {
+      id: VISIT,
+      state: 'confirmed' as const,
+      projectNo: 'PRJ/0001',
+      startsAt: visit.startsAt,
+      endsAt: visit.endsAt,
+      customerName: null,
+      village: null,
+    };
+    await showCrew({ ...pumps, visitsToCome: 3, nextVisit }, [THE_RAVI, THE_MEERA]);
+    await click(button('More for Pumps'));
+    await click(button(words.archive));
+    await settled();
+    expect(page()).toContain('3 visits of this crew are still to come.');
+    await click(button(words.archiveAsk.seeVisits));
+    expect(actions.saveCrew).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith(expect.stringMatching(/tab=week.*day=2099-03-03.*who=crews/));
+  });
+});
+
 describe('somebody added to a crew who is on leave when it has a visit', () => {
   it('is named, once for all the visits the leave meets, and asked about again', async () => {
     const words = en.schedule.crews;
@@ -405,34 +656,26 @@ describe('somebody added to a crew who is on leave when it has a visit', () => {
       .mockResolvedValueOnce(refused('crew_schedule_conflict', OTHER_VISIT))
       .mockResolvedValueOnce(refused('crew_schedule_conflict_unseen', OTHER_VISIT, leave, leave))
       .mockResolvedValueOnce({ ok: true, data: {} });
-    await mount(
-      <CrewForm
-        entityId={1}
-        crew={{ id: CREW, name: 'Pumps', leadId: RAVI, memberIds: [RAVI, MEERA] }}
-        people={[
-          { id: RAVI, name: 'Ravi' },
-          { id: MEERA, name: 'Meera' },
-        ]}
-        back={{ href: '/projects/schedule', label: 'Visit schedule' }}
-      />,
-    );
+    await showCrew(pumps, [THE_RAVI, THE_MEERA]);
     await click(button(words.save));
     await settled();
-    expect(page()).toContain('Ravi already has a visit for PRJ/0002 when the crew has one.');
+    expect(page()).toContain('Ravi already has a visit for Gita Bai when the crew has one.');
     await type(reasonBox(), WHY);
     await click(button(words.save));
     await settled();
-    expect(page().split('Meera is on leave when the crew has a visit.')).toHaveLength(2);
+    // What is new leads, and says so.
+    expect(page().split('New: Meera is on leave when the crew has a visit.')).toHaveLength(2);
+    expect(page()).not.toContain('New: Ravi');
     expect(page()).toContain('2 clashes with visits of the crew');
     expect(page()).toContain(en.errors.crew_schedule_conflict_unseen);
     await click(button(words.save));
     await settled();
     expect(sent(actions.saveCrew)).toEqual([
-      expect.objectContaining({ overrideReason: null, seenAway: [] }),
-      expect.objectContaining({ overrideReason: WHY, seenAway: [] }),
+      expect.objectContaining({ overrideReason: null, seenClashes: [] }),
+      expect.objectContaining({ overrideReason: WHY, seenClashes: [shown(OTHER_VISIT)] }),
       expect.objectContaining({
         overrideReason: WHY,
-        seenAway: [{ personId: MEERA, kind: 'leave' }],
+        seenClashes: [shown(OTHER_VISIT), shown(leave)],
       }),
     ]);
   });

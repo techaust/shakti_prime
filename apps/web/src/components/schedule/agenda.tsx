@@ -14,7 +14,7 @@ import {
   weekdayOf,
 } from '../../screens/schedule';
 import type { Names } from './use-conflict-words';
-import { useVisitWords } from './use-visit-words';
+import { useTimes, useVisitWords } from './use-visit-words';
 import { clashes } from './visit-card';
 
 const AWAY = { leave: 'leaveUntil', training: 'trainingUntil', other: 'awayUntil' } as const;
@@ -39,6 +39,7 @@ export function Agenda({
 }) {
   const t = useTranslations('schedule.agenda');
   const words = useTranslations('schedule.board');
+  const timesOf = useTimes();
   const week = days.length > 1;
   const rowIds = new Set(board.rows.map((row) => row.id));
   const shown = days.map((day) => ({
@@ -46,9 +47,19 @@ export function Agenda({
     visits: board.slots.filter((visit) => minutesInDay(visit, day) !== undefined),
   }));
   const away = board.away.filter((one) => rowIds.has(one.personId));
+  const busy = board.busy.filter(
+    (one) => rowIds.has(one.personId) && days.some((day) => minutesInDay(one, day) !== undefined),
+  );
+  // The bar above names the holiday of a single day.
+  const holidays = week ? board.holidays.filter((one) => days.includes(one.day)) : [];
   const none = shown.every(({ visits }) => visits.length === 0);
   return (
     <div className="flex min-w-0 flex-col gap-5">
+      {holidays.map((one) => (
+        <p key={one.day} className="text-text-muted">
+          {t('holidayOn', { day: formatDate(one.day), name: one.name })}
+        </p>
+      ))}
       {none ? <p className="text-text-muted">{t(week ? 'noneWeek' : 'none')}</p> : null}
       {shown.map(({ day, visits }) =>
         visits.length === 0 ? null : (
@@ -64,6 +75,7 @@ export function Agenda({
                   key={visit.id}
                   entityId={entityId}
                   visit={visit}
+                  day={day}
                   who={
                     (visit.engineerId === null
                       ? crews[visit.crewId ?? '']
@@ -75,7 +87,7 @@ export function Agenda({
           </section>
         ),
       )}
-      {away.length === 0 ? null : (
+      {away.length + busy.length === 0 ? null : (
         <ul className="text-text-muted flex flex-col gap-1">
           {away.map((one) => {
             const last = lastMinuteAway(one.endsAt);
@@ -89,6 +101,16 @@ export function Agenda({
               </li>
             );
           })}
+          {busy.map((one) => (
+            <li key={`${one.personId}:${one.startsAt}`}>
+              {t('elsewhere', {
+                person: names[one.personId] ?? '',
+                times: week
+                  ? `${formatDate(one.startsAt)} ${timesOf(one).times}`
+                  : timesOf(one).times,
+              })}
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -98,15 +120,23 @@ export function Agenda({
 function AgendaVisit({
   entityId,
   visit,
+  day,
   who,
 }: {
   entityId: number;
   visit: BoardSlotDto;
+  /** The day it is listed under: a time of another day says which. */
+  day: string;
   who: string;
 }) {
   const t = useTranslations('schedule.agenda');
   const words = useVisitWords()(visit);
   const clash = clashes(visit);
+  const board = useTranslations('schedule.board');
+  const time = (at: string) => {
+    const on = istDay(new Date(at));
+    return on === day ? istTime(at) : board('dayTime', { day: dayOfMonth(on), time: istTime(at) });
+  };
   return (
     <li className="border-border border-b last:border-b-0">
       <Link
@@ -114,16 +144,19 @@ function AgendaVisit({
         className="hover:bg-surface-2 min-h-control-phone -mx-2 flex items-center gap-3 rounded-md px-2 py-3"
       >
         <span className="flex w-11 shrink-0 flex-col tabular-nums">
-          <span className="font-semibold">{istTime(visit.startsAt)}</span>
-          <span className="text-text-muted text-body-dense">{istTime(visit.endsAt)}</span>
+          <span className="font-semibold">{time(visit.startsAt)}</span>
+          <span className="text-text-muted text-body-dense">{time(visit.endsAt)}</span>
         </span>
-        <span className="flex min-w-0 grow flex-col [overflow-wrap:anywhere]">
-          <span className="font-medium">{words.name}</span>
-          <span className="text-text-muted">{t('workWho', { work: words.work, who })}</span>
+        {/* With larger text the state goes under the name, which then keeps its words whole. */}
+        <span className="flex min-w-0 grow flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="flex min-w-0 grow basis-40 flex-col [overflow-wrap:anywhere]">
+            <span className="font-medium">{words.name}</span>
+            <span className="text-text-muted">{t('workWho', { work: words.work, who })}</span>
+          </span>
+          <StatusBadge tone={clash ? 'danger' : SLOT_STATE_TONE[visit.state]}>
+            {clash ? t('clash') : words.state}
+          </StatusBadge>
         </span>
-        <StatusBadge tone={clash ? 'danger' : SLOT_STATE_TONE[visit.state]}>
-          {clash ? t('clash') : words.state}
-        </StatusBadge>
       </Link>
     </li>
   );

@@ -39,7 +39,13 @@ export function CrewList({
   names: Names;
 }) {
   const t = useTranslations('schedule.crews');
-  const people = useCrewPeople(names);
+  // Somebody who left the company stands in their crews until they are taken off.
+  const people = useCrewPeople({
+    ...names,
+    ...Object.fromEntries(
+      crews.flatMap((crew) => crew.members.map((one): [string, string] => [one.id, one.name])),
+    ),
+  });
   const nameOf = useVisitName();
   if (crews.length === 0) {
     return <EmptyState icon={<PeopleIcon />} title={t('emptyTitle')} message={t('empty')} />;

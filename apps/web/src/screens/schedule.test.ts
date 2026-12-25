@@ -6,6 +6,7 @@ import {
   crewHref,
   dayColumn,
   dayPoints,
+  endWords,
   hoursShown,
   isDay,
   istInstant,
@@ -17,6 +18,7 @@ import {
   moveToDay,
   moveToMinute,
   moveVisitHref,
+  newClashes,
   offeredMapTiles,
   placeOf,
   placeOfMove,
@@ -26,7 +28,7 @@ import {
   sameMove,
   scheduleAddress,
   scheduleHref,
-  seenAwayIn,
+  seenClashesIn,
   slotInRow,
   visitActs,
   visitHref,
@@ -304,26 +306,43 @@ describe('the plan of the visit forms', () => {
     });
   });
 
-  it('sends with the reason the time away that was shown, each person and kind once', () => {
+  it('sends with the reason every clash that was shown, each once', () => {
     const away = {
       kind: 'unavailable' as const,
       personId: 'e1',
       slotId: null,
       projectNo: null,
+      customerName: null,
       unavailabilityId: null,
       unavailabilityKind: 'leave' as const,
       neededMin: null,
       gapMin: null,
     };
-    const visit = { ...away, kind: 'double_booking' as const, slotId: 'slot-2' };
-    expect(seenAwayIn([away, { ...away, unavailabilityId: 'u1' }, visit])).toEqual([
-      { personId: 'e1', kind: 'leave' },
+    const visit = {
+      ...away,
+      kind: 'double_booking' as const,
+      slotId: 'slot-2',
+      projectNo: 'PRJ/0002',
+      customerName: 'Gita Bai',
+      unavailabilityKind: null,
+    };
+    const facts = { personId: 'e1', neededMin: null, gapMin: null };
+    expect(seenClashesIn([away, { ...away, unavailabilityId: 'u1' }, visit])).toEqual([
+      { ...facts, kind: 'unavailable', slotId: null, unavailabilityKind: 'leave' },
+      { ...facts, kind: 'double_booking', slotId: 'slot-2', unavailabilityKind: null },
     ]);
-    // Another company's comes without its kind.
-    expect(seenAwayIn([{ ...away, unavailabilityKind: null }])).toEqual([
-      { personId: 'e1', kind: null },
-    ]);
-    expect(seenAwayIn([visit])).toEqual([]);
+    expect(newClashes([away, visit], [away])).toEqual([visit]);
+    // Nothing is new where nothing was shown before.
+    expect(newClashes([away, visit], [])).toEqual([]);
+  });
+
+  it('says the day of an end that is not the day of the start', () => {
+    expect(endWords({ startsAt: at('2026-12-03T10:00'), endsAt: at('2026-12-03T11:00') })).toBe(
+      '11:00',
+    );
+    expect(endWords({ startsAt: at('2026-12-03T23:00'), endsAt: at('2026-12-04T02:00') })).toBe(
+      '04-12 02:00',
+    );
   });
 
   it('says what it still lacks, one thing at a time', () => {

@@ -26,11 +26,13 @@ import {
   placeOf,
   placeOfMove,
   planAt,
+  plannedAsRead,
   visitActs,
   visitHref,
   visitOf,
+  whoOf,
 } from '../../../../../../../screens/schedule';
-import { visitFormReads } from '../../../../../../../screens/visit-form-reads';
+import { visitAssignees, visitFormReads } from '../../../../../../../screens/visit-form-reads';
 
 export const dynamic = 'force-dynamic';
 
@@ -91,10 +93,17 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
       </Page>
     );
   }
+  const own = whoOf(visit.engineerId, visit.crewId);
+  const offered = visitAssignees({
+    people: people.data.people,
+    crews: crews.data.crews,
+    own: { who: own, name: who },
+    droppedOn: place?.who,
+  });
   return (
     <VisitForm
       key={`${place?.who ?? ''}:${place?.at ?? ''}`}
-      target={{ mode: 'move', ...project, slotId, confirmed: visit.state === 'confirmed' }}
+      target={{ mode: 'move', ...project, slotId, visit: plannedAsRead(visit) }}
       title={t('moveTitle')}
       description={
         <StepWords
@@ -109,16 +118,13 @@ export default async function MoveVisitPage({ params, searchParams }: Props) {
         />
       }
       back={back}
-      plan={plan}
+      plan={offered.offers(plan.who) ? plan : { ...plan, who: '' }}
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
+      holidays={free.data.holidays}
       today={today}
-      assignees={{
-        engineers: people.data.people.filter((person) => person.roleKey === 'field_engineer'),
-        crews: crews.data.crews.map((crew) => ({ id: crew.id, name: crew.name })),
-      }}
-      names={Object.fromEntries(people.data.people.map((person) => [person.id, person.name]))}
-      customer={visit.customerName ?? t('theCustomer')}
+      assignees={offered.assignees}
+      names={offered.names}
       beside={
         <CustomerBeside
           view={view.data}

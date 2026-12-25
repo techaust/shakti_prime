@@ -705,7 +705,7 @@
     "sync_command_unknown": "This change can't be sent from the field app. Make it on the website instead.",
     "site_edit_no_fields": "This change to the site didn't say which details were changed, so nothing was saved. Make the change again.",
     "schedule_conflict": "This visit clashes with another booking or someone's time away. Give a reason to book it anyway, or choose another time.",
-    "schedule_conflict_unseen": "Someone on this visit is also away at that time. Check the clashes listed here, then book it again if your reason still holds, or choose another time.",
+    "schedule_conflict_unseen": "Something new clashes with this visit. Check the clashes listed here, then save it again if your reason still holds, or choose another time.",
     "slot_missing": "We couldn't find this visit. It may have been cancelled, or belong to another company.",
     "crew_missing": "We couldn't find this crew. It may have been archived. Choose another crew or an engineer.",
     "slot_project_not_active": "Visits can only be booked for a project in progress.",
@@ -718,8 +718,9 @@
     "slot_step_has_visit": "This step already has a visit, so this suggestion cannot be approved. Reject it, or book a second visit from the project.",
     "slot_not_started": "A visit can be marked done only once it has started.",
     "schedule_slot_transition_not_allowed": "This visit can't do that in its current status. Refresh the board to see where it stands.",
-    "schedule_slot_person_outside": "The engineer must work for this project's company. Choose someone from this company.",
-    "crew_person_outside": "Everyone in a crew must work for its company. Choose people from this company.",
+    "schedule_slot_person_outside": "This person no longer works for this company, or never did. Choose somebody else.",
+    "crew_person_outside": "Everyone in a crew must work for its company now. Take off whoever has left, and choose people from this company.",
+    "crew_has_visits": "{count, plural, one {This crew has a visit} other {This crew has # visits}} still to come. Move or cancel them first, then archive the crew.",
     "crew_name_taken": "Another crew of this company has that name. Choose a different name.",
     "crew_lead_not_member": "The crew lead must be one of the crew's members. Add them to the crew.",
     "unavailability_person_outside": "This person doesn't work for this company. Choose someone from this company.",
@@ -728,7 +729,7 @@
     "slot_assignee_required": "Choose either an engineer or a crew for the visit.",
     "slot_time_invalid": "The visit must end after it starts, and last no more than 12 hours.",
     "crew_schedule_conflict": "Someone you are adding already has a visit or time away when this crew has a visit. Give a reason to add them anyway, or choose someone else.",
-    "crew_schedule_conflict_unseen": "Someone you are adding is also away when this crew has a visit. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
+    "crew_schedule_conflict_unseen": "Something new clashes with this crew's visits. Check the clashes listed here, then save again if your reason still holds, or choose someone else.",
     "cursor_mismatch": "The Tally records arrived out of order. The connector will read them again from where the last ones stopped.",
     "tally_batch_invalid": "Some Tally records in this delivery don't fit together. The connector will read them again.",
     "tally_body_too_large": "This delivery from Tally is too large. The connector will send it again in smaller parts.",
@@ -3974,6 +3975,8 @@
       "cmcReminderDue": "Maintenance year coming up",
       "feedbackSubmitted": "Feedback sent",
       "visitCancelled": "Confirmed site visit cancelled",
+      "visitPeopleChanged": "People who go on visits changed",
+      "visitPersonAway": "Leave approved over a site visit",
       "returnReceived": "Return received",
       "returnClosed": "Return closed",
       "returnSent": "Return sent to the supplier",
@@ -3986,8 +3989,7 @@
       "teamRenamed": "Team renamed",
       "teamArchived": "Team archived",
       "leaveChanged": "Approved leave cancelled or shortened",
-      "staffSignInChanged": "Sign-in changed on a staff record",
-      "visitPeopleChanged": "People who go on visits changed"
+      "staffSignInChanged": "Sign-in changed on a staff record"
     },
     "sheet": {
       "title": "{action}",
@@ -8635,6 +8637,8 @@
       "visit_assigned": "A visit was booked for you",
       "visit_cancelled": "A visit of yours was cancelled",
       "visit_cancel_not_told": "Call a customer about a cancelled visit",
+      "visit_time_not_told": "Call a customer about the time of a visit",
+      "visit_person_away": "Somebody on a visit will be on leave",
       "qc_rejected": "A quality check you sent was turned down",
       "material_dispatched": "Material for your project is on its way",
       "chief_briefing": "Your morning briefing is ready"
@@ -8935,6 +8939,14 @@
     "visit_cancel_not_told": {
       "title": "Call a customer about a cancelled visit",
       "body": "A confirmed visit was cancelled and the customer was not told on WhatsApp. Open the project and call them. If they asked not to be called, call once, about this visit only."
+    },
+    "visit_time_not_told": {
+      "title": "Call a customer about the time of a visit",
+      "body": "A visit was booked or moved, and the customer was not told on WhatsApp. They may expect another time, or nobody. Open the project and call them. If they asked not to be called, call once, about this visit only."
+    },
+    "visit_person_away": {
+      "title": "Somebody on a visit will be on leave",
+      "body": "Leave was approved for somebody who goes on a visit of your project in those days. Open the project, and give the visit to somebody else or another time."
     },
     "qc_rejected": {
       "title": "Quality check turned down",
@@ -13453,6 +13465,16 @@
       "done": "Done",
       "cancelled": "Cancelled"
     },
+    "read": {
+      "startsAt": "Starts",
+      "endsAt": "Ends",
+      "engineer": "Engineer",
+      "crew": "Crew",
+      "state": "State",
+      "visits": "Visits for this step",
+      "visit": "{when}, {who}",
+      "none": "None"
+    },
     "clash": {
       "title": "{count, plural, one {One visit clashes with another booking} other {# visits clash with another booking}}",
       "at": "{name}, at {time}.",
@@ -13462,16 +13484,19 @@
       "word": "Clash",
       "short": "Clash: {minutes} min short",
       "busy": "Clash: busy then",
-      "away": "Clash: away then"
+      "away": "Clash: away then",
+      "gone": "Clash: person left"
     },
     "conflicts": {
       "title": "{count, plural, one {This clashes with another booking} other {This clashes with # other bookings}}",
       "busy": "{person} already has a visit at this time.",
-      "busyFor": "{person} already has a visit for {projectNo} at this time.",
+      "busyFor": "{person} already has a visit for {name} at this time.",
       "travel": "{person} needs {needed} minutes on the road and has {gap}.",
       "leave": "{person} is on leave at this time.",
       "training": "{person} is in training at this time.",
-      "other": "{person} is away at this time."
+      "other": "{person} is away at this time.",
+      "cannotGo": "{person} no longer works here. Choose somebody else.",
+      "new": "New: {clash}"
     },
     "map": {
       "title": "Map of the day",
@@ -13490,6 +13515,9 @@
       "columnName": "{name}, {visits}",
       "now": "It is {time}",
       "times": "{from} to {to}",
+      "timesDays": "{fromDay} {from} to {toDay} {to}",
+      "dayTime": "{day} {time}",
+      "shortHour": "{time} {customer}",
       "workPlace": "{work}, {place}",
       "timePlace": "{time}, {place}",
       "workState": "{work}, {state}",
@@ -13508,6 +13536,8 @@
       "onLeave": "On leave",
       "inTraining": "In training",
       "isAway": "Away",
+      "elsewhere": "Busy in another company",
+      "holiday": "Public holiday: {name}",
       "until": "{what} until {end}",
       "from": "{what} from {start}",
       "between": "{what}, {start} to {end}",
@@ -13531,7 +13561,9 @@
       "noneWeek": "No visit is booked in this week.",
       "leaveUntil": "{person} is on leave until {end}.",
       "trainingUntil": "{person} is in training until {end}.",
-      "awayUntil": "{person} is away until {end}."
+      "awayUntil": "{person} is away until {end}.",
+      "elsewhere": "{person} is busy in another company, {times}.",
+      "holidayOn": "{day} is a public holiday: {name}"
     },
     "waiting": {
       "title": "Waiting for a visit",
@@ -13545,7 +13577,7 @@
     },
     "drop": {
       "title": "Move to {weekday} {date}, {time} with {who}?",
-      "booked": "The visit to {name} is booked, so the change is told: the customer on WhatsApp, if they may be messaged, and {who} in the app.",
+      "booked": "The visit to {name} is booked, so {who} is told in the app.",
       "kept": "The visit to {name} is not confirmed yet, so nobody is told.",
       "submitMove": "Move the visit",
       "done": "The visit is moved."
@@ -13585,7 +13617,7 @@
       "seeDay": "See the whole day",
       "band": {
         "clash": "This visit clashes with another booking",
-        "clashKept": "It is not confirmed yet.",
+        "clashKept": "This visit is not confirmed yet.",
         "moveTo": "Move it to {time}",
         "moveToDay": "Move it to {day}, {time}",
         "anotherTime": "Find another time",
@@ -13608,7 +13640,7 @@
       "cancelVisit": "Cancel the visit",
       "confirm": {
         "title": "Confirm the visit to {name}?",
-        "detail": "{who} goes on {day}, {from} to {to}. The customer is told on WhatsApp, if they may be messaged, and {who} in the app.",
+        "detail": "{who} goes on {day}, {from} to {to}, and is told in the app.",
         "clash": "{clashes} Confirm it only when you know it still works.",
         "reason": "Why confirm it anyway",
         "reasonHelper": "Kept with the visit and in the activity log.",
@@ -13659,6 +13691,7 @@
       "freeAt": "{weekday} {day}, {time}, {who}",
       "freeFirst": "The first visit of the day",
       "freeRoad": "{minutes, plural, one {# minute} other {# minutes}} on the road from the visit before",
+      "freeHoliday": "{detail}. Public holiday: {name}",
       "noFreeTitle": "No free time in the next seven days",
       "noFree": "Choose a shorter visit, or another time below.",
       "moreFree": "More free times",
@@ -13667,6 +13700,9 @@
       "who": "Who goes",
       "whoChoose": "Choose who goes",
       "whoMissing": "Choose an engineer or a crew.",
+      "whoGone": "Choose somebody who still works here.",
+      "whoLeft": "{name}, no longer works here",
+      "whoArchived": "{name}, archived",
       "engineers": "Engineers",
       "crews": "Crews",
       "day": "Day",
@@ -13678,10 +13714,10 @@
       "reason": "Why this time anyway",
       "reasonHelper": "Kept with the visit and in the activity log.",
       "reasonMissing": "Say why, or choose another time.",
-      "tellsBoth": "Booking tells {customer} on WhatsApp, if they may be messaged, and {who} in the app. Keeping the time tells nobody.",
+      "tellsBoth": "Booking tells {who} in the app. Keeping the time tells nobody.",
       "tellsNobody": "This visit is not confirmed yet, so moving it tells nobody.",
-      "tellsMove": "This visit is booked, so {customer} is told the new time on WhatsApp, if they may be messaged, and {who} in the app.",
-      "theCustomer": "the customer",
+      "tellsMove": "This visit is booked, so {who} is told in the app.",
+      "notMapped": "The customer is not told: this company has no approved WhatsApp template for a booked visit yet. Please call them.",
       "whoGoes": "whoever goes",
       "keepTime": "Only keep the time",
       "bookIt": "Book the visit",
@@ -13762,7 +13798,12 @@
       "leadMissing": "Choose who leads the crew.",
       "leadChoose": "Choose a person",
       "members": "Who is in it",
+      "onBoard": "On the board",
+      "archived": "Archived",
+      "place": "Where it stands",
       "leadAlways": "Leads the crew",
+      "gone": "{person} no longer works here, and is taken off when you save.",
+      "leadGone": "{person} led the crew and no longer works here. Choose who leads it now.",
       "save": "Save the crew",
       "saved": "The crew is saved.",
       "clashReason": "Why add them anyway",
@@ -13770,19 +13811,24 @@
       "clashes": {
         "title": "{count, plural, one {This clashes with a visit of the crew} other {# clashes with visits of the crew}}",
         "busy": "{person} already has a visit when the crew has one.",
-        "busyFor": "{person} already has a visit for {projectNo} when the crew has one.",
+        "busyFor": "{person} already has a visit for {name} when the crew has one.",
         "travel": "{person} needs {needed} minutes on the road between a visit of the crew and another, and has {gap}.",
         "leave": "{person} is on leave when the crew has a visit.",
         "training": "{person} is in training when the crew has a visit.",
-        "other": "{person} is away when the crew has a visit."
+        "other": "{person} is away when the crew has a visit.",
+        "cannotGo": "{person} no longer works here.",
+        "new": "New: {clash}"
       },
       "archive": "Archive the crew",
       "more": "More for {crew}",
       "archiveAsk": {
         "title": "Archive {crew}?",
-        "detail": "No new visit can be booked for it. The visits it already has stay as they are.",
+        "detail": "It leaves the board, and no new visit can be booked for it. It has no visit still to come.",
         "submit": "Archive the crew",
-        "done": "The crew is archived."
+        "done": "The crew is archived.",
+        "visitsTitle": "{crew} still has visits",
+        "visits": "{count, plural, one {A visit of this crew is} other {# visits of this crew are}} still to come. Move each to somebody else, or cancel it, before you archive the crew.",
+        "seeVisits": "See its visits"
       }
     }
   },
@@ -16402,7 +16448,7 @@
       "label": "Narrow the list",
       "typed": "Customer, village or project number",
       "kind": "Kind",
-      "anyKind": "Papers, approvals and checks",
+      "anyKind": "Everything",
       "kinds": {
         "approval": "Approvals",
         "paper": "Papers",

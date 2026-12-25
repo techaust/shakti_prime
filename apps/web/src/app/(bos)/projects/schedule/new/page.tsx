@@ -12,6 +12,7 @@ import {
   scheduleCounts,
   scheduleQueue,
   visitContact,
+  visitsOfStep,
 } from '../../../../../actions/schedule';
 import { ReadFailed } from '../../../../../components/projects/read-failed';
 import { CustomerBeside } from '../../../../../components/schedule/customer-beside';
@@ -39,7 +40,7 @@ import {
   visitOf,
 } from '../../../../../screens/schedule';
 import { openSchedule } from '../../../../../screens/schedule-company';
-import { visitFormReads } from '../../../../../screens/visit-form-reads';
+import { visitAssignees, visitFormReads } from '../../../../../screens/visit-form-reads';
 
 export const dynamic = 'force-dynamic';
 
@@ -124,19 +125,26 @@ export default async function BookVisitPage({
     );
   }
   const plan = place === undefined ? undefined : planAt(place);
-  const [{ people, crews, free }, contact, check] = await Promise.all([
+  const step = { milestoneId: next.milestoneId, subsidyStage: next.subsidyStage };
+  const [{ people, crews, free }, contact, ofStep, check] = await Promise.all([
     visitFormReads({ ...ref, slotId: null, today }),
     visitContact(ref),
+    visitsOfStep({ ...ref, ...step }),
     plan === undefined ? undefined : checkScheduleVisit({ ...ref, slotId: null, ...visitOf(plan) }),
   ]);
-  if (!people.ok || !crews.ok || !free.ok) {
+  if (!people.ok || !crews.ok || !free.ok || !ofStep.ok) {
     return (
       <Page title={t('bookTitle')} back={back} width="form">
-        <ReadFailed failure={firstFailure(people, crews, free)} />
+        <ReadFailed failure={firstFailure(people, crews, free, ofStep)} />
       </Page>
     );
   }
   const booked = visits.data.open[0];
+  const offered = visitAssignees({
+    people: people.data.people,
+    crews: crews.data.crews,
+    droppedOn: place?.who,
+  });
   return (
     <VisitForm
       // Another project or another time dropped on starts the form afresh.
@@ -144,22 +152,24 @@ export default async function BookVisitPage({
       target={{
         mode: 'book',
         ...ref,
-        milestoneId: next.milestoneId,
-        subsidyStage: next.subsidyStage,
+        ...step,
+        visits: ofStep.data.visits.map(({ id, startsAt, engineerId, crewId }) => ({
+          id,
+          startsAt,
+          engineerId,
+          crewId,
+        })),
       }}
       title={t('bookTitle')}
       description={<StepWords step={next} name={name} />}
       back={back}
-      plan={plan}
+      plan={plan === undefined || offered.offers(plan.who) ? plan : { ...plan, who: '' }}
       clashes={check?.ok === true ? check.data.conflicts : []}
       free={free.data.suggestions}
+      holidays={free.data.holidays}
       today={today}
-      assignees={{
-        engineers: people.data.people.filter((person) => person.roleKey === 'field_engineer'),
-        crews: crews.data.crews.map(({ id, name: crew }) => ({ id, name: crew })),
-      }}
-      names={Object.fromEntries(people.data.people.map((person) => [person.id, person.name]))}
-      customer={view.data.customerName ?? t('theCustomer')}
+      assignees={offered.assignees}
+      names={offered.names}
       notice={
         booked === undefined ? undefined : (
           <NoticeBand

@@ -10,7 +10,7 @@ import type { ComponentProps } from 'react';
 import { formatDate } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import { projectHref } from '../../screens/projects';
-import { istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
+import { endWords, istTime, moveVisitHref, weekdayOf } from '../../screens/schedule';
 import { useClashText, type Names } from './use-conflict-words';
 import { useVisitStepName } from './use-visit-step-name';
 import { ConfirmVisit, MoveTo, type ActedVisit } from './visit-acts';
@@ -50,6 +50,10 @@ export function StepWords({
 const namesOf = (people: ScheduleVisitDto['people']): Names =>
   Object.fromEntries(people.map((person) => [person.id, person.name]));
 
+/** Another time or another person starts a question afresh: it holds what it was opened on. */
+const factsKey = (visit: ScheduleVisitDto['visit']): string =>
+  [visit.state, visit.startsAt, visit.endsAt, visit.engineerId ?? visit.crewId ?? ''].join(':');
+
 /** Confirm, with the clashes as they stand when there are any. */
 export function ConfirmButton({
   read,
@@ -62,7 +66,7 @@ export function ConfirmButton({
   return (
     <ConfirmVisit
       // What a refused save found belongs to the time it was refused for.
-      key={`${read.visit.startsAt}:${read.visit.engineerId ?? read.visit.crewId ?? ''}`}
+      key={factsKey(read.visit)}
       {...props}
       names={namesOf(read.people)}
       conflicts={clashing ? read.visit.conflicts : []}
@@ -75,11 +79,13 @@ export function VisitBand({
   read,
   acted,
   clashing,
+  now,
 }: {
   read: ScheduleVisitDto;
   acted: ActedVisit;
   /** It clashes and can still be moved. */
   clashing: boolean;
+  now: Date;
 }) {
   const t = useTranslations('schedule.visit.band');
   const names = namesOf(read.people);
@@ -113,6 +119,7 @@ export function VisitBand({
             </Button>
           ) : (
             <MoveTo
+              key={factsKey(visit)}
               {...acted}
               names={names}
               to={{ startsAt: moveTo.startsAt, endsAt: moveTo.endsAt }}
@@ -123,11 +130,13 @@ export function VisitBand({
     );
   }
   if (visit.state === 'proposed') {
+    // Once it has begun it can no longer be confirmed, so nobody is asked to.
+    const begun = Date.parse(visit.startsAt) <= now.getTime();
     return (
       <WaitBand
         tone="others"
-        title={t(passed ? 'keptPassed' : 'kept')}
-        detail={t(passed ? 'keptPassedDetail' : 'keptDetail')}
+        title={t(begun ? 'keptPassed' : 'kept')}
+        detail={t(begun ? 'keptPassedDetail' : 'keptDetail')}
       />
     );
   }
@@ -153,7 +162,7 @@ export function VisitFacts({ read, entityId }: { read: ScheduleVisitDto; entityI
         weekday: weekdayOf(day),
         day: formatDate(day),
         from: istTime(visit.startsAt),
-        to: istTime(visit.endsAt),
+        to: endWords(visit),
       }),
     },
     { id: 'who', label: t('who'), value: crew },

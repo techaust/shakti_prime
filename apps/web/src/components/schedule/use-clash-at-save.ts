@@ -1,10 +1,10 @@
 'use client';
 
-import type { ScheduleConflictDto, SeenAway } from '@shakti/contracts';
+import type { ScheduleConflictDto, SeenClash } from '@shakti/contracts';
 import type { QuestionReason } from '@shakti/ui/question';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { seenAwayIn } from '../../screens/schedule';
+import { seenClashesIn } from '../../screens/schedule';
 import type { CommandFailure } from '../screens/use-command';
 import { useClashText, type Names } from './use-conflict-words';
 
@@ -12,9 +12,10 @@ import { useClashText, type Names } from './use-conflict-words';
 const REASON_MAX = 300;
 
 /**
- * A question whose save may find a clash the check before it did not name: approved leave the
- * schedule does not hold yet. It then stays open, names every clash the save found and asks the
- * reason; the reason goes with the time away that was shown, so that none is saved over unseen.
+ * A question whose save may find a clash the check before it did not name: a visit a colleague
+ * booked meanwhile, or approved leave the schedule does not hold yet. It then stays open, names every
+ * clash the save found, what is new first, and asks the reason, which goes with the clashes that were
+ * shown, so that none is saved over unseen.
  * `known` are the clashes named before the question is asked.
  */
 export function useClashAtSave(
@@ -23,10 +24,13 @@ export function useClashAtSave(
   known: readonly ScheduleConflictDto[] = [],
 ) {
   const t = useTranslations(words);
-  const [found, setFound] = useState<readonly ScheduleConflictDto[] | undefined>();
-  const conflicts = found ?? known;
+  const [found, setFound] = useState<{
+    conflicts: readonly ScheduleConflictDto[];
+    before: readonly ScheduleConflictDto[];
+  }>();
+  const conflicts = found?.conflicts ?? known;
   const asks = conflicts.length > 0;
-  const text = useClashText(names)(conflicts);
+  const text = useClashText(names)(conflicts, found?.before);
   const reason: QuestionReason = {
     label: t('reason'),
     helper: t('reasonHelper'),
@@ -40,14 +44,16 @@ export function useClashAtSave(
     question: {
       ...(asks ? { reason } : {}),
       onFailed: (failure: CommandFailure) => {
-        if (failure.conflicts !== undefined) setFound(failure.conflicts);
+        if (failure.conflicts !== undefined) {
+          setFound({ conflicts: failure.conflicts, before: conflicts });
+        }
       },
     },
     /** What the command is given: the reason once one is asked, and what it was given for. */
-    given: (typed: string): { overrideReason: string | null; seenAway: SeenAway[] } =>
+    given: (typed: string): { overrideReason: string | null; seenClashes: SeenClash[] } =>
       asks
-        ? { overrideReason: typed, seenAway: seenAwayIn(conflicts) }
-        : { overrideReason: null, seenAway: [] },
+        ? { overrideReason: typed, seenClashes: seenClashesIn(conflicts) }
+        : { overrideReason: null, seenClashes: [] },
   };
 }
 

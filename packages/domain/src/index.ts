@@ -1282,6 +1282,7 @@ export {
 export {
   listWhatsAppTemplateSettings,
   readMilestoneSubject,
+  readVisitBookedBy,
   readVisitsTold,
   readStatusSummary,
   type MilestoneSubject,

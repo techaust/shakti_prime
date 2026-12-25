@@ -4,6 +4,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type {
   BoardAwayDto,
   BoardSlotDto,
+  BusyElsewhereDto,
   ScheduleBoardDto,
   ScheduleRowDto,
 } from '@shakti/contracts';
@@ -19,6 +20,7 @@ import {
 } from '../../screens/schedule';
 import { useAwayWords } from './use-away-words';
 import type { Names } from './use-conflict-words';
+import { useTimes } from './use-visit-words';
 import { VisitCard } from './visit-card';
 
 /** How high an hour stands, in rem, so that it grows with the text. */
@@ -65,7 +67,10 @@ export function DayColumns({
     () => new Map(board.crewMembers.map((crew) => [crew.crewId, crew.memberIds])),
     [board.crewMembers],
   );
-  const { first, last } = useMemo(() => hoursShown(board.slots, day), [board.slots, day]);
+  const { first, last } = useMemo(
+    () => hoursShown([...board.slots, ...board.busy], day),
+    [board.slots, board.busy, day],
+  );
   const hours = Array.from({ length: last - first }, (_, i) => first + i);
   const [from, to] = [first * 60, last * 60];
   const minute = minutesInDay(
@@ -114,6 +119,7 @@ export function DayColumns({
           line={line}
           visits={dayColumn(board.slots, row, day, crewMembers)}
           away={board.away.filter((one) => peopleOf(row).includes(one.personId))}
+          busy={board.busy.filter((one) => peopleOf(row).includes(one.personId))}
           ghost={ghost?.rowId === row.id ? ghost : undefined}
         />
       ))}
@@ -135,6 +141,7 @@ function Column({
   line,
   visits,
   away,
+  busy,
   ghost,
 }: {
   entityId: number;
@@ -148,16 +155,23 @@ function Column({
   line: number | undefined;
   visits: readonly PlacedVisit<BoardSlotDto>[];
   away: readonly BoardAwayDto[];
+  /** On visits of another company, whose hours alone are known. */
+  busy: readonly BusyElsewhereDto[];
   ghost: Ghost | undefined;
 }) {
   const t = useTranslations('schedule.board');
   const awayWords = useAwayWords();
+  const timesOf = useTimes();
   const { setNodeRef } = useDroppable({ id: row.id });
   const count = t('visits', { count: visits.length });
   const spans = away.flatMap((one) => {
     const at = minutesInDay(one, day);
     if (at === undefined || at.to <= from || at.from >= to) return [];
     return [{ one, from: Math.max(at.from, from), to: Math.min(at.to, to) }];
+  });
+  const elsewhere = busy.flatMap((one) => {
+    const at = minutesInDay(one, day);
+    return at === undefined ? [] : [{ one, ...at }];
   });
   const allDay = spans.find((span) => span.from === from && span.to === to);
   const place = (start: number, end: number): CSSProperties => ({
@@ -176,7 +190,9 @@ function Column({
         <p className="text-text-muted text-caption truncate">
           {row.kind === 'engineer' && allDay !== undefined && visits.length === 0
             ? awayWords.kind(allDay.one)
-            : count}
+            : visits.length === 0 && elsewhere.length > 0
+              ? t('elsewhere')
+              : count}
         </p>
       </div>
       <div
@@ -205,6 +221,21 @@ function Column({
                   person: names[span.one.personId] ?? '',
                   what: awayWords.inDay(span.one, day),
                 })}
+          </p>
+        ))}
+        {elsewhere.map((span) => (
+          <p
+            key={`${span.one.personId}:${span.one.startsAt}`}
+            style={place(span.from, span.to)}
+            className="bg-surface-2 text-text-muted text-caption border-border absolute inset-x-0 overflow-hidden border-y px-2 py-1 [overflow-wrap:anywhere]"
+          >
+            {row.kind === 'engineer'
+              ? t('elsewhere')
+              : t('personAway', {
+                  person: names[span.one.personId] ?? '',
+                  what: t('elsewhere'),
+                })}
+            <span className="block tabular-nums">{timesOf(span.one).times}</span>
           </p>
         ))}
         {line === undefined ? null : (
@@ -247,7 +278,7 @@ function Column({
 function Placed({
   entityId,
   rowId,
-  placed: { visit, how, from, to },
+  placed: { visit, how, from, to, lanes },
 }: {
   entityId: number;
   rowId: string;
@@ -258,6 +289,7 @@ function Placed({
     visit,
     on: 'day' as const,
     short: to - from < ONE_LINE_MIN,
+    narrow: lanes > 1,
     className: 'h-full min-h-6',
   };
   if (how === 'member') return <VisitCard {...card} member />;

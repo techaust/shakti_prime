@@ -397,6 +397,10 @@ export const EVENT_WORKERS: Partial<Record<EventType, EventWorker>> = {
       if (message[0].status === 'rejected') throw message[0].reason;
     },
   },
+  // A confirmed visit taken from people, or joined with their crew: each of them is told.
+  'projects.visit.people_changed': { ordering: 'every', handle: notify },
+  // Leave approved over a visit to come: the project's people are told.
+  'projects.visit.person_away': { ordering: 'every', handle: notify },
   // F5: a quality check turned down, told to the person who submitted it.
   'projects.qc.rejected': { ordering: 'every', handle: notify },
   // J2: a loan turned down, told to the owner of the order's lead or customer.

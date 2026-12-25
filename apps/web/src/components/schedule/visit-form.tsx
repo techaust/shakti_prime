@@ -1,13 +1,16 @@
 'use client';
 
 import type {
+  PlannedSlotAsRead,
   ScheduleConflictDto,
   ScheduleSlotDto,
   SlotSuggestionsDto,
+  StepVisitsAsRead,
   SubsidyVisitStage,
   VisitCheckDto,
 } from '@shakti/contracts';
 import { Button, DateInput, Field, Input, Select, Textarea, toast } from '@shakti/ui';
+import { ChangedFacts } from '@shakti/ui/changed-facts';
 import { RadioField, type RadioOption } from '@shakti/ui/radio-field';
 import { useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
@@ -18,33 +21,51 @@ import {
   suggestScheduleSlots,
 } from '../../actions/schedule';
 import { bookVisit } from '../../actions/visits';
-import { formatDate } from '../../screens/format';
+import { formatDate, formatDateTime } from '../../screens/format';
 import { istDay } from '../../screens/ist';
 import {
   addDays,
   istTime,
+  plannedAsRead,
   planProblem,
-  seenAwayIn,
+  seenClashesIn,
   VISIT_LENGTHS,
   visitHref,
   visitOf,
   weekdayOf,
+  type Assignees,
   type SlotMove,
   type VisitPlan,
 } from '../../screens/schedule';
 import { ActFailure } from '../projects/act-failure';
 import { toFirstWrong } from '../projects/to-first-wrong';
 import { useFieldFailure } from '../screens/failure';
+import { useAsRead, type AsReadWords } from '../screens/use-as-read';
 import { useCommand, useQuery, type CommandFailure } from '../screens/use-command';
 import { FormPage } from '../shell/form-page';
 import type { PageBack } from '../shell/page-header-parts';
+import { BookedToldLine } from './booked-told';
 import { ConflictList } from './conflict-list';
 import { DayOfWho } from './day-of-who';
 import type { Names } from './use-conflict-words';
 import { usePageForm } from './use-page-form';
-import { WhoOptions, type Assignees } from './who-options';
+import { useVisitFacts } from './use-visit-as-read';
+import { WhoOptions } from './who-options';
 
 type FreeTime = SlotSuggestionsDto['suggestions'][number];
+type Holiday = SlotSuggestionsDto['holidays'][number];
+
+/** What the page showed: the visit that is moved, or the visits that stand for the step booked. */
+type Shown = PlannedSlotAsRead & StepVisitsAsRead;
+
+/** The facts of a visit that is not there yet: never sent. */
+const NO_VISIT: PlannedSlotAsRead = {
+  startsAt: '',
+  endsAt: '',
+  engineerId: null,
+  crewId: null,
+  state: 'proposed',
+};
 
 /** The choice of a time that is not one of the free ones. */
 const OTHER = 'other';
@@ -60,14 +81,16 @@ export type VisitTarget =
       projectId: string;
       milestoneId: string | null;
       subsidyStage: SubsidyVisitStage | null;
+      /** The visits that stand for it already, as the page shows them. */
+      visits: StepVisitsAsRead['visits'];
     }
   | {
       mode: 'move';
       entityId: number;
       projectId: string;
       slotId: string;
-      /** The customer and whoever goes know of it. */
-      confirmed: boolean;
+      /** The visit as the page shows it; once confirmed, the customer and whoever goes know of it. */
+      visit: PlannedSlotAsRead;
     };
 
 export interface VisitFormProps {
@@ -81,11 +104,11 @@ export interface VisitFormProps {
   clashes: readonly ScheduleConflictDto[];
   /** The first free times, from today on. */
   free: readonly FreeTime[];
+  /** The public holidays of the days those times were looked for in. */
+  holidays: readonly Holiday[];
   today: string;
   assignees: Assignees;
   names: Names;
-  /** The customer as the sentence about who is told names them. */
-  customer: string;
   /** What to know before the form is filled in: another visit is booked already. */
   notice?: ReactNode;
   /** The customer beside the form. */
@@ -99,6 +122,8 @@ const FIRST_FREE = 3;
  * Book a visit, or move one, on a page of its own (docs/runs/phase7/vs-visits.md, points 6 and 9):
  * the free times to choose from, or any other time, checked before it is saved. A clash is named
  * and asks for a reason. A new visit has two endings, which say who is told: booked, or only kept.
+ * What a colleague changed since the page was read is told before anything is saved, and what was
+ * typed stays.
  */
 export function VisitForm({
   target,
@@ -108,10 +133,10 @@ export function VisitForm({
   plan,
   clashes,
   free: firstFree,
+  holidays: firstHolidays,
   today,
   assignees,
   names,
-  customer,
   notice,
   beside,
 }: VisitFormProps) {
@@ -133,11 +158,21 @@ export function VisitForm({
     reason: '',
   });
   const { values, set } = form;
-  const [free, setFree] = useState({ from: today, times: firstFree });
+  const [free, setFree] = useState({
+    from: today,
+    times: firstFree,
+    holidays: firstHolidays,
+  });
   const [allFree, setAllFree] = useState(false);
-  const [conflicts, setConflicts] = useState(clashes);
+  const [{ conflicts, before }, setClashes] = useState<{
+    conflicts: readonly ScheduleConflictDto[];
+    /** Those shown before the save found others. */
+    before: readonly ScheduleConflictDto[];
+  }>({ conflicts: clashes, before: [] });
   const clashing = conflicts.length > 0;
-  const [wrong, setWrong] = useState<'who' | 'day' | 'start' | 'pick' | 'reason' | undefined>();
+  const [wrong, setWrong] = useState<
+    'who' | 'gone' | 'day' | 'start' | 'pick' | 'reason' | undefined
+  >();
   const [ending, setEnding] = useState<'book' | 'keep'>('book');
   const check = useQuery<VisitCheckDto>();
   const looking = useQuery<SlotSuggestionsDto>();
@@ -145,14 +180,26 @@ export function VisitForm({
   const keep = useCommand(proposeSlot);
   const move = useCommand(moveSlot);
   const command = target.mode === 'move' ? move : ending === 'book' ? book : keep;
-  const { fieldError, formFailure } = useFieldFailure(command.failure, ['overrideReason']);
+  // The facts the form was opened with, however the page is read again beside it.
+  const [opened] = useState<Shown>(() =>
+    target.mode === 'move'
+      ? { ...plannedAsRead(target.visit), visits: [] }
+      : { ...NO_VISIT, visits: target.visits },
+  );
+  const crewNames = Object.fromEntries(assignees.crews.map((one) => [one.id, one.name]));
+  const { seen, changed, otherFailure } = useAsRead(
+    opened,
+    command.failure,
+    useShownWords(names, crewNames),
+  );
+  const { fieldError, formFailure } = useFieldFailure(otherFailure, ['overrideReason']);
   const busy = command.pending || check.pending;
   const chosen = free.times.find((time) => freeKey(time) === values.pick);
   const other = values.pick === OTHER;
 
   const change = (next: Partial<typeof values>) => {
     set(next);
-    setConflicts([]);
+    setClashes({ conflicts: [], before: [] });
     setWrong(undefined);
   };
 
@@ -166,14 +213,20 @@ export function VisitForm({
           durationMin: length,
           slotId: target.mode === 'move' ? target.slotId : null,
         }),
-      ({ suggestions }) => {
-        setFree({ from, times: suggestions });
+      ({ suggestions, holidays }) => {
+        setFree({ from, times: suggestions, holidays });
         setAllFree(false);
         // The times before are of another length or week, so none of them stays chosen.
         if (!other) set({ pick: suggestions.map(freeKey)[0] });
       },
     );
   }
+
+  /** Whether nobody new can be given to them: the visit's own person who left, or its old crew. */
+  const goneOf = (chosenWho: string) =>
+    (chosenWho.startsWith('c:') ? assignees.crews : assignees.engineers).some(
+      (one) => one.id === chosenWho.slice(2) && one.gone !== undefined,
+    );
 
   /** The time as it is chosen, or what it lacks. */
   function visitChosen(): SlotMove | undefined {
@@ -182,7 +235,8 @@ export function VisitForm({
       return { engineerId, crewId: null, startsAt, endsAt };
     }
     const typed: VisitPlan = values;
-    const lacks = other ? planProblem(typed) : 'pick';
+    const chosenGone = goneOf(typed.who);
+    const lacks = other ? (planProblem(typed) ?? (chosenGone ? 'gone' : undefined)) : 'pick';
     setWrong(lacks);
     if (lacks === undefined) return visitOf(typed);
     toFirstWrong();
@@ -211,7 +265,7 @@ export function VisitForm({
           ...visit,
         }),
       (answer) => {
-        setConflicts(answer.conflicts);
+        setClashes({ conflicts: answer.conflicts, before: [] });
         if (answer.conflicts.length === 0) send(ends, visit, null);
       },
     );
@@ -219,10 +273,10 @@ export function VisitForm({
 
   function send(ends: 'book' | 'keep', visit: SlotMove, overrideReason: string | null) {
     const { entityId } = target;
-    // The reason was given for the clashes shown; the save asks again about any other time away.
+    // The reason was given for the clashes shown; the save asks again about any other.
     const over = {
       overrideReason,
-      seenAway: overrideReason === null ? [] : seenAwayIn(conflicts),
+      seenClashes: overrideReason === null ? [] : seenClashesIn(conflicts),
     };
     const done = (words: 'booked' | 'kept' | 'moved') => (saved: ScheduleSlotDto) => {
       toast.success(t(words));
@@ -230,17 +284,31 @@ export function VisitForm({
     };
     const options = {
       onFailed: (failure: CommandFailure) => {
-        // The save alone names approved leave the schedule does not hold yet.
-        if (failure.conflicts !== undefined) setConflicts(failure.conflicts);
+        // What a colleague booked since the check, or leave the schedule does not hold yet.
+        if (failure.conflicts !== undefined) {
+          setClashes({ conflicts: failure.conflicts, before: conflicts });
+        }
       },
     };
     if (target.mode === 'move') {
       const { slotId } = target;
-      move.run({ entityId, slotId, ...visit, ...over }, done('moved'), options);
+      move.run(
+        { entityId, slotId, ...visit, ...over, seen: plannedAsRead(seen) },
+        done('moved'),
+        options,
+      );
       return;
     }
     const { projectId, milestoneId, subsidyStage } = target;
-    const input = { entityId, projectId, milestoneId, subsidyStage, ...visit, ...over };
+    const input = {
+      entityId,
+      projectId,
+      milestoneId,
+      subsidyStage,
+      ...visit,
+      ...over,
+      seen: { visits: seen.visits },
+    };
     if (ends === 'book') book.run(input, done('booked'), options);
     else keep.run(input, done('kept'), options);
   }
@@ -257,6 +325,14 @@ export function VisitForm({
         : length % 60 === 30
           ? t('hoursHalf', { hours: Math.floor(length / 60) })
           : t('minutes', { minutes: length });
+  /** The road before a free time, and the holiday it is on: work is done on holidays too. */
+  const detailOf = (time: FreeTime) => {
+    const detail =
+      time.travelMin === null ? t('freeFirst') : t('freeRoad', { minutes: time.travelMin });
+    const on = istDay(new Date(time.startsAt));
+    const holiday = free.holidays.find((one) => one.day === on);
+    return holiday === undefined ? detail : t('freeHoliday', { detail, name: holiday.name });
+  };
   // Nothing chosen leaves the list, whichever place it had in it.
   const few =
     !allFree && free.times.slice(FIRST_FREE).every((time) => freeKey(time) !== values.pick);
@@ -270,11 +346,12 @@ export function VisitForm({
         time: istTime(time.startsAt),
         who: names[time.engineerId] ?? '',
       }),
-      detail: time.travelMin === null ? t('freeFirst') : t('freeRoad', { minutes: time.travelMin }),
+      detail: detailOf(time),
     })),
     { value: OTHER, label: t('anotherTime') },
   ];
   const told = whoName ?? t('whoGoes');
+  const tellsCustomer = target.mode === 'book' || seen.state === 'confirmed';
 
   return (
     <FormPage
@@ -375,7 +452,9 @@ export function VisitForm({
               <Field
                 id="visit-who"
                 label={t('who')}
-                error={wrong === 'who' ? t('whoMissing') : undefined}
+                error={
+                  wrong === 'who' ? t('whoMissing') : wrong === 'gone' ? t('whoGone') : undefined
+                }
               >
                 <Select
                   value={values.who}
@@ -416,7 +495,7 @@ export function VisitForm({
           ) : null}
           {clashing ? (
             <>
-              <ConflictList conflicts={conflicts} names={names} />
+              <ConflictList conflicts={conflicts} before={before} names={names} />
               <Field
                 id="visit-reason"
                 label={t('reason')}
@@ -435,11 +514,19 @@ export function VisitForm({
               </Field>
             </>
           ) : null}
-          <p className="text-text-muted">
-            {target.mode === 'book'
-              ? t('tellsBoth', { customer, who: told })
-              : t(target.confirmed ? 'tellsMove' : 'tellsNobody', { customer, who: told })}
-          </p>
+          {changed === undefined ? null : <ChangedFacts {...changed} />}
+          <div className="text-text-muted flex flex-col gap-1">
+            <p>
+              {target.mode === 'book'
+                ? t('tellsBoth', { who: told })
+                : tellsCustomer
+                  ? t('tellsMove', { who: told })
+                  : t('tellsNobody')}
+            </p>
+            {tellsCustomer ? (
+              <BookedToldLine entityId={target.entityId} projectId={target.projectId} />
+            ) : null}
+          </div>
           <ActFailure failure={check.failure} />
           <ActFailure
             // The time that was refused is no longer the one chosen.
@@ -464,4 +551,26 @@ export function VisitForm({
       {form.question}
     </FormPage>
   );
+}
+
+/** How each fact the form was opened with is said when it changed since. */
+function useShownWords(names: Names, crews: Names): AsReadWords<Shown> {
+  const t = useTranslations('schedule');
+  return {
+    ...useVisitFacts({ names, crews }),
+    visits: {
+      label: t('read.visits'),
+      show: (visits) =>
+        visits.length === 0
+          ? t('read.none')
+          : visits
+              .map((one) =>
+                t('read.visit', {
+                  when: formatDateTime(one.startsAt),
+                  who: names[one.engineerId ?? ''] ?? crews[one.crewId ?? ''] ?? t('someone'),
+                }),
+              )
+              .join('; '),
+    },
+  };
 }

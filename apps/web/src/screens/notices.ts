@@ -59,6 +59,8 @@ export function noticeHref(notice: NoticeLinkFacts): Route {
     case 'qc_rejected':
     case 'material_dispatched':
     case 'visit_cancel_not_told':
+    case 'visit_time_not_told':
+    case 'visit_person_away':
       return projectHref(notice.entityId, notice.subjectId);
     // AG2: the project whose step is late, and the project an agent acted on.
     case 'agent_acted':
