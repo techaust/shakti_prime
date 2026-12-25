@@ -54,7 +54,7 @@ async function draw() {
     await Promise.resolve();
   });
 }
-const box = () => page.querySelector('input') as HTMLInputElement;
+const box = () => page.querySelector('input') ?? document.createElement('input');
 const mine = () => [...page.querySelectorAll('button')].find((b) => b.textContent === 'My orders');
 async function type(words: string) {
   await act(async () => {

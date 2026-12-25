@@ -192,7 +192,7 @@ function oneLetterOff(typed: string, word: string): boolean {
     ours.slice(1) === theirs.slice(1) ||
     ours.slice(1) === theirs ||
     ours === theirs.slice(1) ||
-    (ours[0] === theirs[1] && ours[1] === theirs[0] && ours.slice(2) === theirs.slice(2))
+    theirs === ours.charAt(1) + ours.charAt(0) + ours.slice(2)
   );
 }
 
