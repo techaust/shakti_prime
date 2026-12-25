@@ -557,6 +557,8 @@ const CLOSED: Readonly<Record<string, string>> = {
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
   'app.erase_privacy_projects(smallint,uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[],uuid[])':
     'DP1: a part of app.erase_privacy_subject(), which checks its caller',
+  'app.files_held(smallint)':
+    'the round of stored files: whether a legal hold is on, for its definers, which check their caller',
   'app.goes_on_visits(uuid)':
     'HR1: a part of the definers of a leave’s time away, which check their caller',
   'app.handover_certificate_file(uuid,text)':

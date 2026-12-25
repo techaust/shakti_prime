@@ -28,11 +28,7 @@ import {
 import { deleteUnheldFile, recordStoredRound } from '../../src/commands/files/stored-round';
 import { sweepUploads } from '../../src/commands/files/sweep-uploads';
 import { attachWhatsAppMedia, recordInboundWhatsApp } from '../../src/commands/messaging/platform';
-import {
-  erasePrivacyRequest,
-  logPrivacyRequest,
-  startPrivacyRequest,
-} from '../../src/commands/privacy/requests';
+import { erasePrivacyRequest } from '../../src/commands/privacy/requests';
 import { uploadKey } from '../../src/files/limits';
 import { storeBeside, StoredBytesMissing, storeRowFirst } from '../../src/files/row-first';
 import { databaseOutboxSink as outbox } from '../../src/outbox/sink';
@@ -42,6 +38,7 @@ import {
   refusedFiles,
   refusedLeftOvers,
 } from '../../src/queries/files/file-queries';
+import { choose, eraseNow, erasureExecutive, inHand, itemsOf, seenNow } from './erasure-support';
 
 /*
  * No file without its row, and no row without its file (docs/04-architecture.md §9), on real
@@ -57,10 +54,13 @@ const priceList = newId();
 const PDF = new TextEncoder().encode('%PDF-1.4 a paper');
 const OTHER = new TextEncoder().encode('%PDF-1.4 a paper, printed again');
 let exec: Principal;
+/** The Executive the erasures of `erasure-support.ts` run as. */
+let eraser: Principal;
 let worker: Principal;
 
 beforeAll(async () => {
   exec = await createTestPrincipal('executive');
+  eraser = await erasureExecutive();
   worker = await createTestPrincipal('system:workers', [E]);
   await asMigrator(
     (m) => m`insert into price_lists (id, tier_id, entity_id, version, effective_from, archived_at)
@@ -423,23 +423,19 @@ describe('an erasure that comes between two steps wins', () => {
     return c;
   }
 
-  async function asked(subject: { kind: string; id: string }): Promise<string> {
-    const made = await run<{ id: string }>(exec, logPrivacyRequest, {
-      entityId: E,
-      kind: 'erasure',
-      subject,
-      receivedOn: '2026-11-25',
-      details: 'Asked by letter',
-    });
-    await run(exec, startPrivacyRequest, { entityId: E, requestId: made.id });
-    return made.id;
+  type Subject = { kind: string; id: string };
+  /** The request in hand, with everything it asks about chosen to go. */
+  async function asked(subject: Subject): Promise<string> {
+    const requestId = await inHand('erasure', subject);
+    for (const item of await itemsOf(requestId)) await choose(requestId, item, 'erase');
+    return requestId;
   }
-  const erase = async (subject: { kind: string; id: string }) =>
-    run(exec, erasePrivacyRequest, { entityId: E, requestId: await asked(subject), confirm: true });
+  const erase = async (subject: Subject) => eraseNow(await asked(subject));
 
   /** An erasure that has done its work and not yet committed, until `end`. */
-  async function erasing(subject: { kind: string; id: string }) {
+  async function erasing(subject: Subject) {
     const requestId = await asked(subject);
+    const seen = await seenNow(requestId);
     let end: () => void = () => undefined;
     const ended = new Promise<void>((done) => {
       end = done;
@@ -448,17 +444,33 @@ describe('an erasure that comes between two steps wins', () => {
     const done = new Promise<void>((resolve) => {
       worked = resolve;
     });
-    const committed = asPrincipal(exec, async (context) => {
+    const committed = asPrincipal(eraser, async (context) => {
       await runCommand(
         erasePrivacyRequest,
         { context, audit, outbox },
-        { entityId: E, requestId, confirm: true },
+        { entityId: E, requestId, confirm: true, seen },
       );
       worked();
       await ended;
     });
-    await done;
+    await Promise.race([done, committed]);
     return { end, committed };
+  }
+
+  /** One more person of the customer's, so an erasure of one leaves the customer to the others. */
+  async function another(c: Customer): Promise<string> {
+    const id = newId();
+    await asMigrator((m) =>
+      m.begin(async (tx) => {
+        await tx`insert into contacts (id, name, created_by)
+          values (${id}, ${`Another ${testTag(10)}`}, ${exec.id})`;
+        await tx`insert into contact_phones (id, contact_id, e164, created_by)
+          values (${newId()}, ${id}, ${`+91${testPhone()}`}, ${exec.id})`;
+        await tx`insert into account_contacts (account_id, contact_id, role, created_by)
+          values (${c.account}, ${id}, 'family', ${exec.id})`;
+      }),
+    );
+    return id;
   }
 
   async function quoteOf(c: Customer): Promise<string> {
@@ -557,6 +569,37 @@ describe('an erasure that comes between two steps wins', () => {
     expect(await row(fileId)).toMatchObject({ deleted: true, due: true });
   });
 
+  it('over a quote of a customer an erasure reached before: a later one of another person is seen too', async () => {
+    const store = memoryFileStore(bucketOf());
+    const c = await customer();
+    const second = await another(c);
+    await another(c);
+    await erase({ kind: 'contact', id: c.person });
+    const reached = () =>
+      asMigrator(
+        (m) => m<{ at: string | null }[]>`
+          select erasure_reached_at::text as at from accounts where id = ${c.account}`,
+      );
+    const first = await reached();
+    expect(first[0]?.at).not.toBeNull();
+    const quote = await quoteOf(c);
+    const { outcome } = await printed(store, quote, async () => {
+      // Their enquiry goes with them, and its quote's copies; the customer's own mark stays the first.
+      await erase({ kind: 'contact', id: second });
+    });
+    const [lead] = await asMigrator(
+      (m) => m<{ gone: boolean }[]>`
+        select anonymised_at is not null as gone from opportunities where id = ${c.lead}`,
+    );
+    expect(await reached()).toEqual(first);
+    // Whatever the erasure took of the enquiry decides it, and never a copy that outlives it.
+    if (lead?.gone === true) {
+      expect(outcome).toMatchObject({ code: 'conflict' });
+      expect(await pdfOf(quote)).toBeNull();
+    } else expect(outcome).toBe('stored');
+    expect(lead?.gone).toBe(true);
+  });
+
   async function callOf(c: Customer): Promise<string> {
     const call = newId();
     await asMigrator(
@@ -596,15 +639,8 @@ describe('an erasure that comes between two steps wins', () => {
     ] as const) {
       const c = await customer();
       if (who === 'the person') {
-        // Someone else belongs to the customer too, so the customer and the lead stay.
-        const second = newId();
-        await asMigrator((m) =>
-          m.begin(async (tx) => {
-            await tx`insert into contacts (id, name, created_by) values (${second}, 'Second', ${exec.id})`;
-            await tx`insert into account_contacts (account_id, contact_id, role, created_by)
-              values (${c.account}, ${second}, 'family', ${exec.id})`;
-          }),
-        );
+        // Someone else belongs to the customer too, so the customer stays.
+        await another(c);
       }
       const call = await callOf(c);
       const file = recordingOf(store, call);

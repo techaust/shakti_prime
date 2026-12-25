@@ -58,7 +58,8 @@ export const recordRenderedFile = defineCommand({
       scanner: 'none',
       sanitising: 'rendered',
       ...(input.documentVersion === undefined ? {} : { documentVersion: input.documentVersion }),
-      ...(input.erasureSeen === undefined ? {} : { erasureSeen: input.erasureSeen }),
+      // Asked for again by the attach below, in this transaction, which takes it out of the row.
+      ...(waits || input.erasureSeen === undefined ? {} : { erasureSeen: input.erasureSeen }),
     };
     const after = {
       fileStatus: waits ? 'pending' : 'ready',

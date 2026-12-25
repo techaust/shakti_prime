@@ -200,9 +200,9 @@ export async function packageLabelsDue(
 }
 
 /**
- * How the customer of a quote stands with erasure, before the quote is read for its PDF: `none`, or
- * when one last reached them (`app.quote_erasure_mark()`, `files.process`). Kept with the PDF, so an
- * erasure in between is seen when the PDF is attached.
+ * How the customer of a quote stands before the quote is read for its PDF: a digest of what the paper
+ * says of them and of every erasure that reached them (`app.quote_erasure_mark()`,
+ * `files.process`). The record of the PDF asks again, so an erasure in between is seen.
  */
 export async function quoteErasureMark(
   ctx: Pick<RequestContext, 'tx'>,

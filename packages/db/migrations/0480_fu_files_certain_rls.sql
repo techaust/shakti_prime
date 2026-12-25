@@ -113,7 +113,7 @@ create or replace function app.attach_call_recording(
   language plpgsql volatile security definer set search_path = '' as $$
 declare
   v_call public.provider_calls%rowtype;
-  v_opportunity uuid;
+  v_account uuid;
   v_contact uuid;
   v_file public.files%rowtype;
 begin
@@ -126,13 +126,14 @@ begin
        || (case p_content_type when 'audio/mpeg' then '.mp3' else '.wav' end)) then
     raise exception 'a call recording is stored under its own key' using errcode = 'check_violation';
   end if;
-  -- The lead, then the person, then the call: the order an erasure takes them in, so the one that
+  -- The customer, then the person, then the call: the order an erasure takes them in, so the one that
   -- comes second waits, and sees what the first left.
-  select pc.opportunity_id, cp.contact_id into v_opportunity, v_contact
+  select o.account_id, cp.contact_id into v_account, v_contact
     from public.provider_calls pc
+    left join public.opportunities o on o.id = pc.opportunity_id
     left join public.contact_phones cp on cp.id = pc.contact_phone_id
    where pc.id = p_call and pc.entity_id = p_entity;
-  perform 1 from public.opportunities o where o.id = v_opportunity for share;
+  perform 1 from public.accounts a where a.id = v_account for share;
   perform 1 from public.contacts c where c.id = v_contact for share;
   select * into v_call from public.provider_calls pc
    where pc.id = p_call and pc.entity_id = p_entity
@@ -316,6 +317,11 @@ begin
   if app.user_id() is null or not app.has_perm('documents.classify:entity') then
     raise exception 'documents.classify is required' using errcode = '42501';
   end if;
+  -- The customer before the paper, as an erasure takes them.
+  perform 1 from public.accounts a
+   where a.id = (select i.account_id from public.document_intakes i
+                  where i.id = p_intake and i.entity_id = any (coalesce(app.entity_ids(), '{}'::int[])))
+     for key share;
   select * into v_intake from public.document_intakes i
    where i.id = p_intake and i.entity_id = any (coalesce(app.entity_ids(), '{}'::int[]))
    for update;
@@ -465,8 +471,10 @@ grant execute on function app.whatsapp_attach_media(uuid, uuid) to app_user;
 
 -- 9. app.attach_quote_pdf(): false for a quote whose customer was erased after the quote was read for
 --    the print: the render worker reads app.quote_erasure_mark() before the quote and keeps it with the
---    file (`erasureSeen`), and the mark must be the same once the customer is held. A mark and not a
---    time, since an erasure that began before the read may end after it. The other papers that name a customer are kept by law, so an erasure
+--    file while it is recorded (`erasureSeen`), and the mark must be the same once the customer is held.
+--    A mark and not a time, since an erasure that began before the read may end after it; and one of
+--    everything the paper says of the customer and of every erasure that reached them, the lead or the
+--    order it waited for, since a customer others share may be reached more than once. The other papers that name a customer are kept by law, so an erasure
 --    leaves them.
 create or replace function app.quote_erasure_mark(p_entity smallint, p_quote uuid) returns text
   language plpgsql stable security definer set search_path = '' as $$
@@ -477,8 +485,15 @@ begin
   if not (p_entity = any (coalesce(app.entity_ids(), '{}'::int[]))) then
     raise exception 'the company is outside the request' using errcode = '42501';
   end if;
-  return coalesce((select greatest(a.anonymised_at, a.erasure_reached_at)::text
-                     from public.quotes q join public.accounts a on a.id = q.account_id
+  return coalesce((select pg_catalog.md5(pg_catalog.concat_ws('|', a.name, a.gstin, a.anonymised_at,
+                                    a.erasure_reached_at, o.anonymised_at, cs.address, cs.village, cs.pin,
+                                    (select pg_catalog.max(i.done_at) from public.privacy_request_items i
+                                       join public.sales_orders so on so.id = i.order_id
+                                      where so.quote_id = q.id)))
+                     from public.quotes q
+                     join public.accounts a on a.id = q.account_id
+                     left join public.opportunities o on o.id = q.opportunity_id
+                     left join public.customer_sites cs on cs.id = q.site_id
                     where q.id = p_quote and q.entity_id = p_entity), 'none');
 end
 $$;
@@ -521,6 +536,10 @@ begin
      and q.entity_id = p_entity
      and (q.pdf_file_id is null or q.pdf_file_id = p_file)
   returning q.pdf_file_id into v_attached;
+  -- The mark has done its work: nothing made from the customer's details stays with the file.
+  if v_attached is not null and v_seen is not null then
+    update public.files f set scan_result = f.scan_result - 'erasureSeen' where f.id = p_file;
+  end if;
   return v_attached is not null;
 end
 $$;
@@ -740,7 +759,10 @@ begin
              when exists (select 1 from public.files r
                            where r.id = f.id and r.bucket = p_bucket
                              and (r.bytes_pending
-                                  or (r.deleted_at is null and r.status not in ('ready', 'rejected')))) then 'recorded'
+                                  or (r.deleted_at is null
+                                      and (r.status not in ('ready', 'rejected')
+                                           or (r.status = 'rejected'
+                                               and r.scan_result ->> 'rejectReason' in ('file_replaced', 'file_unused')))))) then 'recorded'
              when exists (select 1 from public.files r
                            where r.bucket = p_bucket and r.scan_result ->> 'originalKey' = f.key
                              and r.id <> f.id and r.deleted_at is null and r.status <> 'rejected') then 'recorded'
