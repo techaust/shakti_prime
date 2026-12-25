@@ -77,6 +77,19 @@ const grant = (key: PermissionKey, scope: Scope): Rule => ({ kind: 'grant', key,
 const ACCOUNT_READ = grant('crm.account.read', 'own');
 const LEAD_READ = grant('crm.lead.read', 'own');
 /**
+ * A customer's WhatsApp chat: a person who may open the customer and reads leads or sends messages;
+ * an agent only the chat its run is bound to, and here no run is. Each kind of customer and each
+ * role, one by one, is in chat-readers.test.ts.
+ */
+const CHAT_READ: Rule = {
+  kind: 'all',
+  rules: [
+    ACCOUNT_READ,
+    { kind: 'any', rules: [LEAD_READ, grant('messaging.send', 'own')] },
+    { kind: 'person' },
+  ],
+};
+/**
  * A dealer's own order, with its amounts: read with the dealer, but where the dealer is read only
  * because every customer of the company is, by whoever reads leads too. So the
  * Inventory Manager, who reads every customer and no lead, reads none.
@@ -267,7 +280,7 @@ const FILE_PURPOSE_READ: Readonly<Record<string, Rule>> = {
   // J3: a customer document is read with its document (the fixture's are filed).
   customer_document: DOCUMENT_READ,
   // A customer's WhatsApp file is read with its message, here on the customer's own chat (0185).
-  whatsapp_media: ACCOUNT_READ,
+  whatsapp_media: CHAT_READ,
   // Q1: a sheet of QR labels, read by the stock handlers who print them.
   label_sheet: grant('inventory.stock.move', 'own'),
   // A sheet of a dispatch's package labels, read as the other labels are.
@@ -494,7 +507,7 @@ const RULES: Record<MatrixTable, TableRule> = {
   cmc_register: { read: grant('projects.read', 'own'), leak: otherCompany },
   // J10: a gate's DISCOM packs, with the project, by a person who reads the customer.
   discom_packs: { read: DISCOM_PACK_READ, leak: otherCompany },
-  // J9: an offer with its chat (the customer's read rule, as the thread), or by the company's
+  // J9: an offer with its chat (the thread's read rule), or by the company's
   // schedulers and project readers.
   visit_offers: {
     read: {
@@ -502,7 +515,7 @@ const RULES: Record<MatrixTable, TableRule> = {
       rules: [
         grant('projects.schedule.write', 'entity'),
         grant('projects.read', 'entity'),
-        ACCOUNT_READ,
+        CHAT_READ,
       ],
     },
     throughLead: LEAD_READ,
@@ -667,17 +680,17 @@ const RULES: Record<MatrixTable, TableRule> = {
   },
   // A company's numbers: every principal acting in the company reads them (design phase2 §5.2).
   entity_channels: { read: CONTEXT, leak: otherCompany },
-  // A WhatsApp thread and its messages are read under the customer's read rule, as Account 360;
-  // one matched to no customer yet only with messaging.send for the company (design phase2 §6.1).
+  // A WhatsApp thread and its messages are read by who works with the customer's leads or writes to
+  // them (fu-chat-readers); one matched to no customer yet only with messaging.send for the company (design phase2 §6.1).
   whatsapp_threads: {
-    read: ACCOUNT_READ,
-    readRow: (row) => (row.unmatched === true ? grant('messaging.send', 'entity') : ACCOUNT_READ),
+    read: CHAT_READ,
+    readRow: (row) => (row.unmatched === true ? grant('messaging.send', 'entity') : CHAT_READ),
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
   whatsapp_messages: {
-    read: ACCOUNT_READ,
-    readRow: (row) => (row.unmatched === true ? grant('messaging.send', 'entity') : ACCOUNT_READ),
+    read: CHAT_READ,
+    readRow: (row) => (row.unmatched === true ? grant('messaging.send', 'entity') : CHAT_READ),
     throughLead: LEAD_READ,
     leak: otherCompany,
   },
